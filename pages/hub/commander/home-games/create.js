@@ -29,18 +29,12 @@ import {
   Trophy,
   Plus,
 } from 'lucide-react';
-// SSR-TDZ-FIX: CreateGameForm re-exports from @smarter-poker/commander-shared
-// which pulls in its own authUtils/supabase modules. When statically imported
-// those create a circular-dep chain with World Hub's src/lib/* modules,
-// producing `ReferenceError: Cannot access 'O' before initialization` during
-// Next.js static prerendering. Dynamic import with ssr:false breaks the chain.
-// CreateGameForm is only rendered at Step 4 (after group creation succeeds),
-// so lazy loading is semantically correct with zero UX impact.
 import dynamic from 'next/dynamic';
 const HomeSetupInvite = dynamic(
   () => import('../../../../src/components/home-games/HomeSetupInvite'),
   { ssr: false }
 );
+// Only loaded when a new host schedules the first occurrence.
 const CreateGameForm = dynamic(
   () => import('../../../../src/components/commander/home-games/CreateGameForm'),
   { ssr: false }
@@ -1519,7 +1513,7 @@ function SetupWizard({owner}) {
                             onClick={() => toggleDay(value)}
                             className={`px-4 py-2 rounded-lg border text-sm font-semibold transition-all ${
                               formData.schedule_days.includes(value)
-                                ? 'border-[#5AA9FF] bg-[#5AA9FF]/15 text-[#C4B5FD] shadow-[0_0_8px_rgba(90, 169, 255,0.2)]'
+                                ? 'border-[#5AA9FF] bg-[#5AA9FF]/15 text-[#AADBFF] shadow-[0_0_8px_rgba(90, 169, 255,0.2)]'
                                 : 'border-[#445E77] text-[#9FB3C8] hover:bg-[#132240]'
                             }`}
                           >
@@ -1554,8 +1548,8 @@ function SetupWizard({owner}) {
                     </div>
                     {getScheduleSummary() && (
                       <div className="p-3 bg-[#5AA9FF]/10 rounded-lg border border-[#5AA9FF]/25 flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-[#C4B5FD]" />
-                        <span className="text-sm text-[#C4B5FD] font-medium">
+                        <Calendar className="w-4 h-4 text-[#AADBFF]" />
+                        <span className="text-sm text-[#AADBFF] font-medium">
                           {getScheduleSummary()}
                         </span>
                       </div>
@@ -1818,7 +1812,7 @@ function SetupWizard({owner}) {
                                     }}
                                     className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
                                       sel
-                                        ? 'border-[#5AA9FF] bg-[#5AA9FF]/15 text-[#C4B5FD] shadow-[0_0_8px_rgba(90, 169, 255,0.2)]'
+                                        ? 'border-[#5AA9FF] bg-[#5AA9FF]/15 text-[#AADBFF] shadow-[0_0_8px_rgba(90, 169, 255,0.2)]'
                                         : 'border-[#445E77] text-[#9FB3C8] hover:bg-[#132240]'
                                     }`}
                                   >
@@ -2017,6 +2011,8 @@ function SetupWizard({owner}) {
                 </div>
                 <h2 className="text-xl font-bold text-white">Group Created</h2>
                 <div className="flex flex-wrap gap-2 my-3">
+                  {createdSocialPage?.slug && !createdGroup.is_private && <a className="cmd-btn" href={'/hub/home-games/'+encodeURIComponent(createdSocialPage.slug)}>View Player Page</a>}
+                  <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=events'}>Review Dates And Seats</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=members'}>Import Players</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=planner'}>Rules And Invitations</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=settings'}>Listing And Amenities</a>
@@ -2067,7 +2063,7 @@ function SetupWizard({owner}) {
                       done: !!(sp.cover_url || sp.metadata?.cover_photo_url),
                     },
                     { label: 'Location', icon: MapPin, done: !!sp.location_city },
-                    { label: 'Schedule Set', icon: Clock, done: formData.schedule_days.length > 0 },
+                    ...(tournamentPublication ? [{ label: 'First Tournament Confirmed', icon: Clock, done: !!tournamentPublication.confirmed.length }] : []),
                   ];
                   const completed = checks.filter((c) => c.done).length;
                   const pct = Math.round((completed / checks.length) * 100);
@@ -2083,7 +2079,7 @@ function SetupWizard({owner}) {
                             Complete Your Page So Players Can Follow And Find Your Game
                           </p>
                         </div>
-                        <span className="text-xs font-bold text-[#C4B5FD]">{pct}%</span>
+                        <span className="text-xs font-bold text-[#AADBFF]">{pct}%</span>
                       </div>
                       {/* Progress bar */}
                       <div className="h-2 bg-[#1E293B] rounded-full overflow-hidden">
@@ -2094,7 +2090,7 @@ function SetupWizard({owner}) {
                             background:
                               pct === 100
                                 ? 'linear-gradient(90deg, #86DAFF, #22D3EE)'
-                                : 'linear-gradient(90deg, #5AA9FF, #C4B5FD)',
+                                : 'linear-gradient(90deg, #5AA9FF, #AADBFF)',
                           }}
                         />
                       </div>
@@ -2209,13 +2205,6 @@ function SetupWizard({owner}) {
                     // Start/end time: prefill from group's typical schedule
                     start_time: formData.start_time || '',
                     end_time: formData.end_time || '',
-                    // City/state/zip: prefill from group address. Street address must come
-                    // from the user - group only stores approximate location, no exact street.
-                    city: formData.city || '',
-                    state: formData.state || '',
-                    zip: formData.zip_code || '',
-                    // requires_approval: carry the group setting forward
-                    requires_approval: !!formData.requires_approval,
                   }}
                   onSubmit={async (eventData) => {
                     if (eventSubmissionLockRef.current || firstGameNeedsReview) return;
@@ -2234,14 +2223,6 @@ function SetupWizard({owner}) {
                         setFirstGameError('Please Sign In Again - Your Session Expired.');
                         return;
                       }
-                      const fullAddress = [
-                        eventData.address,
-                        eventData.city,
-                        eventData.state,
-                        eventData.zip,
-                      ]
-                        .filter((v) => v && String(v).trim().length > 0)
-                        .join(', ');
                       const apiPayload = {
                         group_id: eventData.group_id,
                         title: eventData.title,
@@ -2255,9 +2236,6 @@ function SetupWizard({owner}) {
                         scheduled_date: eventData.event_date,
                         start_time: eventData.start_time,
                         end_time: eventData.end_time,
-                        // CreateGameForm collects 4 separate address fields; API
-                        // takes one combined string.
-                        address: fullAddress || undefined,
                         max_players: eventData.max_players,
                         allow_guests: !!eventData.allow_guests,
                         // API expects special_rules, NOT notes.

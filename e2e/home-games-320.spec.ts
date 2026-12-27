@@ -3,10 +3,15 @@
 // and at least 44 pixels tall. Pages are filled from the in-memory room
 // (e2e/fixtures/homeGamesRoom.ts), so they are measured with a real lineup in
 // them, not an empty state.
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect as playwrightExpect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { ANA, BEN, GAME_ID, GROUP_ID, HOST, HomeGamesRoom, PUBLIC_SLUG, called, type Person } from './fixtures/homeGamesRoom';
 
 test.describe.configure({ timeout: 90_000 });
+// Two browsers and the server share one machine here. Four of 218 runs failed
+// on Playwright's five seconds while the screenshot already showed the right
+// page (2026-12-25 to 27), so a state gets fifteen. What is asked is unchanged.
+const SETTLE = 15_000;
+const expect = playwrightExpect.configure({ timeout: SETTLE });
 const WIDTH = 320;
 
 let context: BrowserContext | undefined;
@@ -61,7 +66,7 @@ async function usable(target: Locator, where: string) {
     });
     expect(result, where).toEqual({ height: expect.any(Number), insideTheScreen: true, onTop: true });
     expect(result.height, `${where} is tall enough to tap`).toBeGreaterThanOrEqual(44);
-  }).toPass({ timeout: 5_000 });
+  }).toPass({ timeout: SETTLE });
 }
 
 async function buttons(scope: Page | Locator, names: string[], where: string) {
@@ -94,8 +99,10 @@ test('my poker nights and the lineup', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
   await expect(page.getByRole('heading', { name: called('Friday Night Holdem') })).toBeVisible();
   await noSidewaysScroll(page, 'My Poker Nights');
-  await buttons(page.getByRole('main'), ['View Table', 'Get Directions', 'I’m On My Way', 'Refresh Schedule', 'Ticket And Check-In'], 'My Poker Nights');
+  await buttons(page.getByRole('main'), ['View Table', 'Game Planner', 'I’m On My Way', 'Refresh Schedule', 'Ticket And Check-In'], 'My Poker Nights');
 
+  await expect(page.getByRole('link', { name: called('Contact Host') })).toHaveAttribute('href', /messenger\?recipientId=/);
+  await expect(page.getByRole('button', { name: /Directions/i })).toHaveCount(0);
   await page.getByRole('button', { name: called('Ticket And Check-In') }).click();
   await expect(lineup(page).getByRole('group', { name: /^Table 1 Seats/i })).toBeVisible();
   await noSidewaysScroll(page, 'the lineup map');
@@ -814,10 +821,13 @@ for (const tool of ['home-game-director', 'home-game-kit']) {
 // a player saves a search, turns its alert on, reads what a radius search
 // stores before anything is stored, and finds the same search after a reload.
 test('saved searches: save to the account, opt in to alerts and read the location notice', async ({ browser, baseURL }) => {
-  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  // The search is put on the phone from a page that does not read it. Putting it
+  // there from the Home Games page raced that page's own first read: when it won,
+  // the search moved before the reload and the notice was never shown again.
+  const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
   await page.evaluate((user) => localStorage.setItem('pnm.home.saved.v1.' + user, JSON.stringify([{ name: 'From This Phone',
     value: { search: '', sortBy: 'default', prefs: {}, filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'TX' } }, events: [] }])), ANA.id);
-  await page.reload();
+  await page.goto('/hub/home-games');
   const panel = page.locator('details').filter({ has: page.getByText(/^Saved Searches \(/) });
   const summary = panel.locator('summary');
   await expect(summary).toHaveText('Saved Searches (1)');

@@ -73,3 +73,13 @@ body [data-pnm-home-games='true'] .event > div:first-child p { font-size: 18px; 
   .rsvps :global(.grid-cols-5) { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .rsvps :global(.grid-cols-5) > :last-child { grid-column: 1/-1; }
 }
+
+.summaryTile {
+  min-width:0; display:grid; justify-items:center; align-content:start;
+  background:radial-gradient(ellipse at top,#1a416c,transparent 72%),linear-gradient(#0c1c31,#040e1f);
+  border:1px solid #527299; border-top-color:#a6cbef; border-radius:14px;
+  padding:8px 3px; color:#d7ebff; box-shadow:inset 0 -3px 10px #136ad945,0 4px 10px #0006;
+  font-size:13px; font-weight:700; text-align:center; overflow-wrap:anywhere;
+}
+.summaryTile img { height:clamp(40px,10vw,64px); max-width:90%; object-fit:contain; }
+.summaryTile strong { color:white; font-size:22px; line-height:1.3; }

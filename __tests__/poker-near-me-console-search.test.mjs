@@ -32,6 +32,7 @@ import { execFileSync } from 'node:child_process';
 import { fuzzyMatchScore } from '../src/components/poker-near-me/pnm-utils.js';
 import * as discoverySearch from '../src/lib/poker-near-me/discoverySearch.mjs';
 import { buildLiveCashGameIndex, findLiveCashGameEntry } from '../src/lib/poker-near-me/liveCashGameData.js';
+import * as venueCount from '../src/lib/venueCount.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => process.env.PNM_SEARCH_SOURCE_REV && rel === 'src/components/poker-near-me/GlobalSearchOverlay.jsx'

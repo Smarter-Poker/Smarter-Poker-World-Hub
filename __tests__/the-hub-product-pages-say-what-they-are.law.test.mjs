@@ -81,8 +81,9 @@ test('the copy obeys the house rules and does not contradict the landing page', 
   // The landing page and these pages must define the products the same way:
   // an AI engine repeats the definition it sees most often.
   const landing = read('src/components/landing/LandingProductSummary.js');
-  for (const claim of ['No Real-Money Gambling', 'No Cash Value']) {
+  for (const claim of ['Free To Play', 'No Cash Value']) {
     assert.ok(src.includes(claim) || landing.includes(claim), `"${claim}" appears in the shared definitions`);
   }
-  assert.match(src, /Free To Play\. 18\+\./, 'the compliance line is present');
+  assert.match(src, /Free To Play\. No Buy-In Necessary\./, 'the compliance line is present');
+  assert.doesNotMatch(src, /18\+|Play Chips|No Real-Money|No Real Money/i, 'banned public phrases stay off hub summaries');
 });

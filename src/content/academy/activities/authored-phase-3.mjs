@@ -171,13 +171,13 @@ add('compare-starting-hands', 0, 'multi', { ans: ['a', 'b', 'c', 'd'] },
     x: 'Un par ya está hecho, las cartas altas forman pares fuertes, y los rangos cercanos y los palos iguales ayudan a formar escaleras y colores.',
     w: { e: 'Las cartas bajas y separadas, como siete-dos, rara vez forman un par fuerte, una escalera o un color.' } });
 
-add('compare-starting-hands', 1, 'order', { ans: ['b', 'c', 'a'] },
+add('compare-starting-hands', 1, 'order', { ans: ['a', 'b', 'c'] },
   { p: 'Put the beginner preflop routine in order.',
     o: ['Check your seat at the table', 'Look at your two hole cards', 'Sort the hand into one of five tiers'],
-    x: 'Look at your cards, sort them into a tier, then check your seat to see which tiers that seat unlocks.' },
+    x: 'Find your position, look at your cards, then identify your hand tier.' },
   { p: 'Ordena la rutina de antes del flop para principiantes.',
     o: ['Mira tu asiento en la mesa', 'Mira tus dos cartas propias', 'Clasifica la mano en uno de los cinco niveles'],
-    x: 'Mira tus cartas, clasifícalas en un nivel y luego mira tu asiento para ver qué niveles desbloquea.' });
+    x: 'Identifica tu posición, mira tus cartas y clasifica tu mano.' });
 
 add('compare-starting-hands', 10, 'multi', { ans: ['a', 'b', 'c'], sc: { position: 'UTG' } },
   { p: 'Under the gun at a six-player table, everyone else is still to act. Tap every hand you open.',
@@ -238,11 +238,11 @@ add('compare-starting-hands', 6, 'multi', { ans: ['a', 'b', 'c'] },
 add('compare-starting-hands', 7, 'scenario', { ans: 'a', sc: { position: 'CO', heroCards: ['Ad', '9c'] } },
   { p: 'Everyone folds to you in the cutoff with A♦ 9♣. Which tier is it, and what is the play?',
     o: ['Tier 3: open-raise', 'Tier 5: fold', 'Tier 1: limp to trap'],
-    x: 'A9o is inside ATo-A8o, so it is Tier 3, a good open from middle and late position.',
+    x: 'A9o is in Tier 3. The cutoff chart includes it when everyone folds to you.',
     w: { b: 'ATo-A8o are Tier 3, so A9o is a playable open here.', c: 'A9o is not premium, and limping to trap is not the plan for any tier.' } },
   { p: 'Todos se retiran hasta ti en el cutoff con A♦ 9♣. ¿De qué nivel es y qué haces?',
     o: ['Nivel 3: abrir subiendo', 'Nivel 5: retirarte', 'Nivel 1: limp para atrapar'],
-    x: 'A9o está dentro de ATo-A8o, así que es Nivel 3, una buena apertura desde posición media y tardía.',
+    x: 'A9o es de Nivel 3. La tabla del cutoff la incluye cuando todos se retiran hasta ti.',
     w: { b: 'ATo-A8o son Nivel 3, así que A9o es una apertura jugable aquí.', c: 'A9o no es premium, y entrar de limp para atrapar no es el plan de ningún nivel.' } });
 
 add('compare-starting-hands', 8, 'multi', { ans: ['a', 'b', 'c'] },
@@ -259,12 +259,12 @@ add('compare-starting-hands', 9, 'scenario', { ans: 'a', sc: { position: 'BB', h
   { p: 'Nobody raised and the action reaches you in the big blind with 7♣ 2♦. What is your play?',
     o: ['Check', 'Fold', 'Raise'],
     n: 'You can see the flop for free.',
-    x: 'Tier 5 hands fold from every seat except when you get a free check in the big blind, so take the free flop.',
+    x: 'With 72o in the big blind and no raise to call, check and see the flop for free.',
     w: { b: 'Folding when checking costs nothing throws away a free flop.', c: 'Raising builds a pot with one of the weakest hands in the deck.' } },
   { p: 'Nadie subió y la acción te llega en la ciega grande con 7♣ 2♦. ¿Qué haces?',
     o: ['Pasar', 'Retirarte', 'Subir'],
     n: 'Puedes ver el flop gratis.',
-    x: 'Las manos de Nivel 5 se tiran desde cualquier asiento salvo cuando puedes pasar gratis en la ciega grande, así que toma el flop gratis.',
+    x: 'Con 72o en la ciega grande y sin subida, pasa para ver el flop gratis.',
     w: { b: 'Tirar la mano cuando pasar no cuesta nada desperdicia un flop gratis.', c: 'Subir construye un bote con una de las manos más débiles de la baraja.' } });
 
 add('compare-starting-hands', 11, 'scenario', { ans: 'a', sc: { position: 'CO', heroCards: ['Qd', '4s'] } },
@@ -288,34 +288,34 @@ add('compare-starting-hands', 12, 'order', { ans: ['b', 'c', 'a'], cards: [['7c'
 // ─── Lesson 3.1.3: Suitedness And Connectivity ────────────────────────────
 
 add('connected-cards', 0, 'multi', { ans: ['a', 'b'], sc: { heroCards: ['8h', '7h'] } },
-  { p: 'Tap every hand that eight-seven of hearts can make with help from the board.',
+  { p: 'Which hands can you make using both the eight and seven of hearts?',
     o: ['A flush', 'A straight', 'A royal flush'],
     x: 'Matching suits can make a flush, and close ranks like eight and seven can make a straight.',
     w: { c: 'A royal flush is ten through ace of one suit, so an eight and a seven can never be part of it.' } },
-  { p: 'Toca cada mano que ocho-siete de corazones puede formar con ayuda del tablero.',
+  { p: '¿Qué manos puedes formar usando tanto el ocho como el siete de corazones?',
     o: ['Un color', 'Una escalera', 'Una escalera real'],
     x: 'Los palos iguales pueden formar un color, y los rangos cercanos como ocho y siete pueden formar una escalera.',
     w: { c: 'Una escalera real va del diez al as de un mismo palo, así que un ocho y un siete nunca forman parte de ella.' } });
 
 add('connected-cards', 1, 'choice', { ans: 'a' },
-  { p: 'A hand has 30% equity against another hand. Out of 100 such deals played to the river, about how many does it win?',
+  { p: 'Your equity is 30%. If ties are impossible, how many wins would you expect in 100 deals?',
     o: ['30', '70', '3'],
-    x: 'Equity is your share of the pot from how often you win: 30% means about 30 wins in 100 deals.',
+    x: 'With no ties, your equity equals your chance to win. Expect about 30 wins in 100 deals.',
     w: { b: '70 is how often the other hand wins.', c: '30% means 30 out of 100, not 3.' } },
-  { p: 'Una mano tiene 30% de equity contra otra. De 100 repartos así jugados hasta el river, ¿cuántos gana más o menos?',
+  { p: 'Tienes un 30% de equity. Si no hay posibilidad de empate, ¿cuántas victorias esperas en 100 repartos?',
     o: ['30', '70', '3'],
-    x: 'La equity es tu parte del bote según cuántas veces ganas: 30% significa unas 30 victorias de cada 100 repartos.',
+    x: 'Sin empates, la equity equivale a la probabilidad de ganar. Esperas unas 30 victorias en 100 repartos.',
     w: { b: '70 es cuántas veces gana la otra mano.', c: '30% significa 30 de cada 100, no 3.' } });
 
 add('connected-cards', 2, 'choice', { ans: 'a' },
   { p: 'About how much preflop equity does being suited add against a random hand?',
     o: ['About 2 to 3 percentage points', 'About 10 to 15 percentage points', 'It doubles your equity', 'Nothing at all'],
-    x: 'Suits help, but only a little: eight-seven wins about 45% offsuit and about 48% suited.',
-    w: { b: 'Far too high: 87s against 87o is roughly 48% against 45%.', c: 'Suits help, but nowhere near that much.', d: 'Being suited does add a little, about 2 to 3 points.' } },
+    x: 'Against a random hand, sharing a suit typically adds a few percentage points of equity.',
+    w: { b: 'Compare both hands against a random opponent. The difference is usually much smaller than ten points.', c: 'Suits help, but nowhere near that much.', d: 'Being suited does add a little, about 2 to 3 points.' } },
   { p: '¿Cuánta equity antes del flop añade que la mano sea suited contra una mano al azar?',
     o: ['Cerca de 2 a 3 puntos', 'Cerca de 10 a 15 puntos', 'Duplica tu equity', 'Nada'],
-    x: 'El palo ayuda, pero poco: ocho-siete gana cerca del 45% offsuit y cerca del 48% suited.',
-    w: { b: 'Demasiado: 87s contra 87o es más o menos 48% contra 45%.', c: 'El palo ayuda, pero ni de lejos tanto.', d: 'Ser suited sí añade algo, cerca de 2 a 3 puntos.' } });
+    x: 'Contra una mano aleatoria, compartir palo suele sumar unos pocos puntos de equity.',
+    w: { b: 'Compara ambas manos contra un rival aleatorio. La diferencia suele ser mucho menor que diez puntos.', c: 'El palo ayuda, pero ni de lejos tanto.', d: 'Ser suited sí añade algo, cerca de 2 a 3 puntos.' } });
 
 add('connected-cards', 3, 'choice', { ans: 'a' },
   { p: 'With a suited hand, how often do you flop a completed flush?',
@@ -325,16 +325,16 @@ add('connected-cards', 3, 'choice', { ans: 'a' },
   { p: 'Con una mano suited, ¿con qué frecuencia ligas un color completo en el flop?',
     o: ['Menos del 1%', 'Cerca del 11%', 'Cerca del 35%', 'Cerca del 25%'],
     x: 'Ligas un color hecho en el flop solo cerca del 0.84% de las veces. Cerca del 10.9% de los flops te dan un proyecto de color de cuatro cartas.',
-    w: { b: 'Cerca del 10.9% es la frecuencia de ligar un proyecto de color, no un color hecho.', c: 'El 35% es la probabilidad de completar un proyecto de color antes del river.' } });
+    w: { b: 'Cerca del 10.9% es la frecuencia de ligar un proyecto de color, no un color hecho.', c: 'El 35% es la probabilidad de completar un proyecto de color en el turn o el river.' } });
 
 add('connected-cards', 4, 'scenario', { ans: 'b', sc: { heroCards: ['Ah', '5h'], board: ['Kh', '9h', '2c'] } },
   { p: 'You flopped a flush draw (9 outs). How often will you complete it by the river?',
     o: ['19.1%', '35%', '50%', '9%'],
     x: 'A flopped flush draw gets there about 35% of the time by the river; the turn alone is 19.1%.',
     w: { a: '19.1% is the turn card alone; you see two more cards.', c: 'Even a 9-out draw misses most of the time.', d: '9 is your number of outs, not your percentage.' } },
-  { p: 'Ligaste un proyecto de color en el flop (9 outs). ¿Con qué frecuencia lo completarás antes del river?',
+  { p: 'Ligaste un proyecto de color en el flop (9 outs). ¿Con qué frecuencia lo completarás en el turn o el river?',
     o: ['19.1%', '35%', '50%', '9%'],
-    x: 'Un proyecto de color en el flop se completa cerca del 35% de las veces antes del river; solo en el turn es el 19.1%.',
+    x: 'Un proyecto de color en el flop se completa cerca del 35% de las veces en el turn o el river; solo en el turn es el 19.1%.',
     w: { a: 'El 19.1% es solo la carta del turn; ves dos cartas más.', c: 'Incluso un proyecto de 9 outs falla la mayoría de las veces.', d: '9 es tu número de outs, no tu porcentaje.' } });
 
 add('connected-cards', 5, 'scenario', { ans: 'a', sc: { heroCards: ['8d', '7d'], board: ['Kd', '4s', '2c'] } },
@@ -413,12 +413,12 @@ add('second-best-pair', 0, 'choice', { ans: 'a' },
 
 add('second-best-pair', 1, 'multi', { ans: ['a', 'b'] },
   { p: 'Tap every matchup where your hand is dominated.',
-    o: ['Your AK against their AQ', 'Your K8 against their KJ', 'Your A5 against their KQ', 'Your QJ against their 88'],
-    x: 'You are dominated when the other player shares your high card and holds a bigger kicker, like K8 against KJ or A5 against AQ.',
+    o: ['Your AQ against their AK', 'Your K8 against their KJ', 'Your A5 against their KQ', 'Your QJ against their 88'],
+    x: 'You are dominated when the other player shares your high card and holds a bigger kicker, like AQ against AK or K8 against KJ.',
     w: { c: 'They hold no ace, so your ace is the high card and you are not dominated.', d: 'Their pair is ahead, but domination means they share your high card with a better kicker.' } },
   { p: 'Toca cada enfrentamiento en el que tu mano está dominada.',
-    o: ['Tu AK contra su AQ', 'Tu K8 contra su KJ', 'Tu A5 contra su KQ', 'Tu QJ contra su 88'],
-    x: 'Estás dominado cuando el otro jugador comparte tu carta alta y tiene un kicker mayor, como K8 contra KJ o A5 contra AQ.',
+    o: ['Tu AQ contra su AK', 'Tu K8 contra su KJ', 'Tu A5 contra su KQ', 'Tu QJ contra su 88'],
+    x: 'Estás dominado cuando el otro jugador comparte tu carta alta y tiene un kicker mayor, como AQ contra AK o K8 contra KJ.',
     w: { c: 'No tiene as, así que tu as es la carta alta y no estás dominado.', d: 'Su par va por delante, pero dominar significa compartir tu carta alta con un kicker mejor.' } });
 
 add('second-best-pair', 2, 'scenario', { ans: 'a', sc: { heroCards: ['Ad', '5c'], villainCards: ['As', 'Qs'], board: ['Ac', '9d', '3s'] } },
@@ -522,19 +522,19 @@ add('fold-and-wait', 1, 'multi', { ans: ['a', 'b'] },
 add('fold-and-wait', 2, 'choice', { ans: 'a' },
   { p: 'What VPIP does a strong TAG player usually run at a 6-max table?',
     o: ['22% to 26%', '17% to 21%', '40% to 50%', '8% to 12%'],
-    x: 'Strong TAGs play about 22% to 26% at 6-max and about 17% to 21% at 9-max, so roughly three hands in four go straight to the muck.',
+    x: 'Strong TAGs play about 22% to 26% at 6-max and about 17% to 21% at 9-max, including calls and raises but excluding free checks.',
     w: { b: 'That is the full-ring 9-max range.', c: 'Playing that many hands pulls in lots of Tier 5 trash.', d: 'That is tighter than winning 6-max players need to be.' } },
   { p: '¿Qué VPIP suele tener un jugador TAG sólido en una mesa 6-max?',
     o: ['22% a 26%', '17% a 21%', '40% a 50%', '8% a 12%'],
-    x: 'Los TAG sólidos juegan cerca del 22% al 26% en 6-max y cerca del 17% al 21% en 9-max, así que aproximadamente tres de cada cuatro manos van directo a los descartes.',
+    x: 'Los TAG sólidos juegan cerca del 22% al 26% en 6-max y cerca del 17% al 21% en 9-max, contando las igualadas y subidas pero excluyendo los pases gratuitos.',
     w: { b: 'Ese es el rango de mesa completa 9-max.', c: 'Jugar tantas manos mete mucha basura de Nivel 5.', d: 'Eso es más ajustado de lo que necesitan los ganadores en 6-max.' } });
 
 add('fold-and-wait', 3, 'multi', { ans: ['a', 'b', 'c'] },
-  { p: 'Tap every hand whose fold saves chips over hundreds of hands.',
+  { p: 'You act first at a six-player table. Which hands does the course chart fold?',
     o: ['J5o', 'Q7o', 'T7o', 'KQo', '99'],
     x: 'J5o, Q7o and T7o lose chips on average, so folding them is a good decision. KQo and 99 are strong Tier 2 hands.',
     w: { d: 'KQo is a Tier 2 hand you play.', e: '99 is a Tier 2 pair you play.' } },
-  { p: 'Toca cada mano cuya retirada ahorra fichas a lo largo de cientos de manos.',
+  { p: 'Actúas primero en una mesa de seis. ¿Qué manos descarta la tabla del curso?',
     o: ['J5o', 'Q7o', 'T7o', 'KQo', '99'],
     x: 'J5o, Q7o y T7o pierden fichas en promedio, así que tirarlas es una buena decisión. KQo y 99 son manos fuertes de Nivel 2.',
     w: { d: 'KQo es una mano de Nivel 2 que juegas.', e: '99 es un par de Nivel 2 que juegas.' } });
@@ -624,11 +624,11 @@ add('be-first-to-raise', 3, 'truefalse', { ans: 'f' },
     x: 'La ciega grande siempre puede pasar, así que un limp no tiene fold equity. Subir primero es lo que te permite ganar las ciegas en ese momento.' });
 
 add('be-first-to-raise', 4, 'choice', { ans: 'a' },
-  { p: 'AJo wins about 64% against one random hand. About how often does it win when four random hands see the flop with it?',
+  { p: 'AJo has about 64% equity against one random hand. What is its equity against four random hands?',
     o: ['About 29%', 'About 50%', 'About 64%', 'About 10%'],
     x: 'Multiway equity collapses: AJo drops to about 29% against four random hands, which is why limping and inviting a crowd costs you.',
     w: { b: 'More opponents cut your share much further than that.', c: '64% is the heads-up figure against one hand.' } },
-  { p: 'AJo gana cerca del 64% contra una mano al azar. ¿Con qué frecuencia gana cuando cuatro manos al azar ven el flop con ella?',
+  { p: 'AJo tiene cerca del 64% de equity contra una mano al azar. ¿Cuánta equity tiene contra cuatro manos al azar?',
     o: ['Cerca del 29%', 'Cerca del 50%', 'Cerca del 64%', 'Cerca del 10%'],
     x: 'La equity se desploma en botes multijugador: AJo baja a cerca del 29% contra cuatro manos al azar, por eso entrar de limp e invitar a muchos te cuesta.',
     w: { b: 'Más rivales recortan tu parte mucho más que eso.', c: 'El 64% es la cifra contra una sola mano.' } });
@@ -646,12 +646,12 @@ add('be-first-to-raise', 5, 'choice', { ans: 'a' },
 add('be-first-to-raise', 6, 'choice', { ans: 'a' },
   { p: 'Which spot fits the advanced over-limp exception?',
     o: ['33 behind two limpers, no raise likely', 'AA first in, to be sneaky', 'KQs folded to you on the button', '72o behind one limper'],
-    x: 'Over-limping means calling behind 2+ existing limpers with a tiny pocket pair like 33 when a raise behind you is unlikely.',
-    w: { b: 'Limping aces when first in is the classic backfire.', c: 'When it folds to you, raise or fold; KQs is a raise.', d: '72o is a fold, and one limper is not the 2+ the exception needs.' } },
+    x: 'Calling after even one limper is an over-limp. With deep stacks, 33 can be a candidate behind two limpers if a raise is unlikely.',
+    w: { b: 'Limping aces when first in is the classic backfire.', c: 'When it folds to you, raise or fold; KQs is a raise.', d: 'Fold 72o. It rarely makes a strong hand.' } },
   { p: '¿Qué situación encaja con la excepción avanzada del over-limp?',
     o: ['33 tras dos limpers, sin subida probable', 'AA primero, para disimular', 'KQs en el botón sin nadie dentro', '72o tras un limper'],
-    x: 'El over-limp es igualar detrás de 2+ limpers que ya entraron con un par muy pequeño como 33 cuando es poco probable una subida detrás de ti.',
-    w: { b: 'Entrar de limp con ases cuando eres el primero es el error clásico.', c: 'Cuando nadie entró antes, subes o te retiras; con KQs subes.', d: '72o se tira, y un limper no son los 2+ que pide la excepción.' } });
+    x: 'Basta con igualar tras un limper para hacer over-limp. Con stacks profundos, 33 puede servir tras dos limpers si es poco probable que alguien suba.',
+    w: { b: 'Entrar de limp con ases cuando eres el primero es el error clásico.', c: 'Cuando nadie entró antes, subes o te retiras; con KQs subes.', d: 'Retírate con 72o. Rara vez forma una mano fuerte.' } });
 
 add('be-first-to-raise', 7, 'scenario', { ans: 'a', sc: { position: 'HJ', heroCards: ['Kh', 'Qh'] } },
   { p: 'Everyone folds to you in the hijack with K♥ Q♥. What is your play?',
@@ -808,11 +808,11 @@ add('open-middle-position', 2, 'multi', { ans: ['a', 'b', 'c'], sc: { position: 
 add('open-middle-position', 3, 'multi', { ans: ['a', 'b', 'c'] },
   { p: 'Tap every hand you unlock when widening from UTG toward the hijack.',
     o: ['K7s', '65s', 'J8s', 'K9o', '75s', 'A9o'],
-    x: 'You add suited K8s, K7s, Q8s, J8s, T8s and connectors 97s, 87s, 76s, 65s and 54s. K9o, 75s and A9o are not added.',
+    x: 'You add suited K8s, K7s, Q8s, J8s, T8s, the suited one-gapper 97s and the suited connectors 87s, 76s, 65s and 54s. K9o, 75s and A9o are not added.',
     w: { d: 'Weak offsuit kings like K9o stay in the fold pile.', e: '75s is not in the unlocked list.', f: 'Weaker offsuit aces A9o-A2o still fold.' } },
   { p: 'Toca cada mano que desbloqueas al ampliar desde UTG hacia el hijack.',
     o: ['K7s', '65s', 'J8s', 'K9o', '75s', 'A9o'],
-    x: 'Añades K8s, K7s, Q8s, J8s y T8s suited y los conectores 97s, 87s, 76s, 65s y 54s. K9o, 75s y A9o no se añaden.',
+    x: 'Añades K8s, K7s, Q8s, J8s y T8s suited, 97s con un hueco y los conectores 87s, 76s, 65s y 54s. K9o, 75s y A9o no se añaden.',
     w: { d: 'Los reyes offsuit débiles como K9o siguen en el montón para tirar.', e: '75s no está en la lista desbloqueada.', f: 'Los ases offsuit más débiles A9o-A2o se siguen tirando.' } });
 
 add('open-middle-position', 4, 'scenario', { ans: 'a', sc: { position: 'HJ', heroCards: ['Ad', '9s'] } },
@@ -987,11 +987,11 @@ add('opening-size', 3, 'choice', { ans: 'b' },
   { p: 'Live cash game with blinds of 1 and 3, everyone folds to you. Which open fits the live standard?',
     o: ['Raise to 5', 'Raise to 10', 'Raise to 25'],
     x: 'Live players call wider, so open 3BB to 4BB: 9 to 12 chips with blinds of 1 and 3. A raise to 10 fits.',
-    w: { a: '5 chips is under 2BB, far too cheap for a live table.', c: '25 chips is over 8BB, well beyond the live standard.' } },
+    w: { a: 'With a big blind of 3, the minimum full opening raise is to 6. Only a short all-in can raise to 5.', c: '25 chips is over 8BB, well beyond the live standard.' } },
   { p: 'Partida de cash en vivo con ciegas de 1 y 3, todos se retiran hasta ti. ¿Qué apertura encaja con el estándar en vivo?',
     o: ['Subir a 5', 'Subir a 10', 'Subir a 25'],
     x: 'Los jugadores en vivo igualan más, así que abre de 3BB a 4BB: de 9 a 12 fichas con ciegas de 1 y 3. Subir a 10 encaja.',
-    w: { a: '5 fichas no llega a 2BB, demasiado barato para una mesa en vivo.', c: '25 fichas son más de 8BB, muy por encima del estándar en vivo.' } });
+    w: { a: 'Con una ciega grande de 3, la subida mínima completa es a 6. Solo puedes subir a 5 si vas all-in.', c: '25 fichas son más de 8BB, muy por encima del estándar en vivo.' } });
 
 add('opening-size', 4, 'scenario', { ans: 'a', sc: { position: 'BTN', heroCards: ['Ad', 'Qc'] } },
   { p: 'Live game with blinds of 1 and 2: two players limp to you on the button. What isolation raise?',
@@ -1075,9 +1075,9 @@ add('face-an-opening-raise', 2, 'choice', { ans: 'a' },
 
 add('face-an-opening-raise', 3, 'truefalse', { ans: 'f' },
   { p: 'After you call a raise preflop, you can still win the pot right there if the raiser folds.',
-    x: 'Calling gives up preflop fold equity: the raiser will not fold to a call, so you must beat their cards after the flop.' },
+    x: 'A call cannot force the raiser to fold. A later bet or raise could still win the pot without a showdown.' },
   { p: 'Después de igualar una subida preflop, todavía puedes ganar el bote ahí mismo si quien subió se retira.',
-    x: 'Igualar renuncia a la fold equity preflop: quien subió no se va a retirar ante un call, así que tienes que superar sus cartas después del flop.' });
+    x: 'Igualar no obliga a quien subió a retirarse. Una apuesta o subida posterior aún podría ganar el bote sin mostrar las cartas.' });
 
 add('face-an-opening-raise', 4, 'multi', { ans: ['a', 'b', 'c'], sc: { heroCards: ['Ad', 'Tc'] } },
   { p: 'An UTG player raises and you hold A♦ T♣. Tap every hand in their range that has you well behind.',
@@ -1929,7 +1929,7 @@ add('beyond-one-result', 6, 'choice', { ans: 'a' },
   { p: '¿Con qué frecuencia un par de mano liga un set o algo mejor en el flop?',
     o: ['11.8%', '25%', '4%', '35%'],
     x: 'Un par de mano liga un set o algo mejor en el flop el 11.8% de las veces, así que buscar sets necesita grandes ganancias extra cuando ligas.',
-    w: { d: 'El 35% es la probabilidad de completar un proyecto de color antes del river.' } });
+    w: { d: 'El 35% es la probabilidad de completar un proyecto de color en el turn o el river.' } });
 
 add('beyond-one-result', 7, 'scenario', { ans: 'a', sc: { heroCards: ['5c', '5d'], stack: 30 } },
   { p: 'A player raises to 3BB and you hold 5♣ 5♦. You and the raiser both have 30BB. What does the 15-to-1 rule say?',

@@ -9,7 +9,15 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { askProviders, credentialAlerts, CREDENTIALS, runCredentialWatch } from '../src/lib/security/credentialWatch.mjs';
+import {
+  askProviders,
+  credentialAlerts,
+  CREDENTIALS,
+  evaluateExpiryLeadTime,
+  EXPIRING_SOON_DAYS,
+  parseJwtExpMs,
+  runCredentialWatch,
+} from '../src/lib/security/credentialWatch.mjs';
 import { runProviderAccountWatch } from '../src/lib/security/providerAccountWatch.mjs';
 
 const NOW = Date.parse('2026-12-25T18:00:00Z');
@@ -111,4 +119,72 @@ test('every credential asked about is one the application uses', () => {
     const users = execFileSync('git', ['grep', '-lw', name, '--', 'pages', 'src'], { encoding: 'utf8' }).trim().split('\n').filter((f) => !own.test(f));
     assert.ok(users.length, `${name} is asked about and nothing uses it`);
   }
+});
+
+function makeJwtWithExp(expSec) {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ sub: 'svc', exp: expSec })).toString('base64url');
+  return `${header}.${payload}.sig`;
+}
+
+test('proactive 14-day expiring_soon evaluation handles JWT exp claims, explicit metadata, and never downgrades rejected credentials', async () => {
+  assert.equal(EXPIRING_SOON_DAYS, 14);
+  const expIn5DaysSec = Math.floor((NOW + 5 * DAY) / 1000);
+  const expIn30DaysSec = Math.floor((NOW + 30 * DAY) / 1000);
+  const jwtSoon = makeJwtWithExp(expIn5DaysSec);
+  const jwtLater = makeJwtWithExp(expIn30DaysSec);
+
+  assert.equal(parseJwtExpMs(jwtSoon), expIn5DaysSec * 1000);
+  assert.equal(parseJwtExpMs('not-a-jwt'), null);
+
+  // JWT expiring within 14 days emits warning-level expiring_soon verdict.
+  const [soonRes] = await askProviders({
+    env: { PRINTFUL_API_TOKEN: jwtSoon },
+    now: NOW,
+    confirmMs: 0,
+    fetchImpl: async () => json(200, {}),
+  });
+  assert.equal(soonRes.verdict, 'expiring');
+  assert.equal(soonRes.expiryStatus, 'expiring_soon');
+  assert.equal(soonRes.daysRemaining, 5);
+  const [soonAlert] = credentialAlerts([soonRes], new Set(), { PRINTFUL_AUTO_CONFIRM: 'true' });
+  assert.equal(soonAlert.severity, 'warning');
+  assert.equal(soonAlert.payload.expiry_status, 'expiring_soon');
+
+  // JWT expiring in 30 days stays accepted/ok.
+  const [laterRes] = await askProviders({
+    env: { PRINTFUL_API_TOKEN: jwtLater },
+    now: NOW,
+    confirmMs: 0,
+    fetchImpl: async () => json(200, {}),
+  });
+  assert.equal(laterRes.verdict, 'accepted');
+  assert.equal(laterRes.expiryStatus, 'ok');
+
+  // Explicit expiresAt metadata within 14 days triggers expiring_soon.
+  const [metaRes] = await askProviders({
+    env: { ANTHROPIC_API_KEY: SECRET },
+    now: NOW,
+    confirmMs: 0,
+    metadataByName: { ANTHROPIC_API_KEY: { expiresAt: new Date(NOW + 7 * DAY).toISOString() } },
+    fetchImpl: async () => json(200, {}),
+  });
+  assert.equal(metaRes.verdict, 'expiring');
+  assert.equal(metaRes.expiryStatus, 'expiring_soon');
+
+  // Already-rejected (401/403) credential is NEVER downgraded to expiring_soon even if JWT exp is within 14 days.
+  const [rejectedRes] = await askProviders({
+    env: { PRINTFUL_API_TOKEN: jwtSoon },
+    now: NOW,
+    confirmMs: 0,
+    fetchImpl: async () => json(401, {}),
+  });
+  assert.equal(rejectedRes.verdict, 'rejected');
+  assert.deepEqual(
+    evaluateExpiryLeadTime({ verdict: 'rejected', expiresAt: NOW + 2 * DAY, now: NOW }),
+    { verdict: 'rejected', expiryStatus: 'rejected', daysRemaining: null },
+  );
+  const [rejectedAlert] = credentialAlerts([rejectedRes], new Set(), { PRINTFUL_AUTO_CONFIRM: 'true' });
+  assert.equal(rejectedAlert.severity, 'critical');
+  assert.equal(rejectedAlert.payload.state, 'rejected');
 });

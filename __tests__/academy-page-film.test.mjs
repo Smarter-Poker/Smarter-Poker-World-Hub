@@ -1,3 +1,4 @@
+import { masterUrl } from '../src/components/training/academy/masterUrl.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ test('every reader page has matching film beats, legal artwork and a recorded so
   const lessons = [...first,...first.map(l => lessonForCourseLang(l,'es',topics)),...Object.values(COURSE2_LESSON_CONTENT)];
   const scenes = JSON.parse(readFileSync('src/content/academy/openerScenes.json','utf8'));
   const cache = new Map();
+  const masters = new Set();
   let pages = 0;
   for (const lesson of lessons) {
     const id = lesson.id;
@@ -24,9 +26,15 @@ test('every reader page has matching film beats, legal artwork and a recorded so
     const path = 'public'+voiceManifestUrl(id);
     if (!cache.has(path)) cache.set(path,JSON.parse(readFileSync(path,'utf8')));
     const manifest = cache.get(path);
-    assert.ok(scenes[authoredKeyFor(id)],id);
+    const topic = authoredKeyFor(id);
+    assert.ok(scenes[topic],id);
+    const films = JSON.parse(readFileSync('public/academy/films/'+topic+'.json','utf8'));
     buildLessonReaderPages(lesson).forEach((page,i) => {
       const url = pageVoiceUrl(manifest,id,i,lang);
+      const movie = masterUrl(films,i,lang,url);
+      assert.ok(movie,topic+' '+i+' '+lang);
+      assert.ok(!masters.has(movie),'Repeated film '+movie);
+      masters.add(movie);
       const timings = pageVoiceTimings(manifest,id,i,lang);
       const duration = timings ? timings.at(-1)[1]/1000+.25 : 24;
       const { beats } = filmPlan(page,lang,url,duration,timings);
@@ -74,4 +82,49 @@ test('button, burn and betting explanations preserve the exceptions being taught
   assert.doesNotMatch(streets,/Each new card starts a new betting round|dealt one at a time from the small blind|makes that knowledge useless/);
   assert.match(streets,/all-in for less/i);
   assert.match(read('lesson-1-1-5'),/If you have less, you can bet all your remaining chips/i);
+});
+
+test('video sources are immutable, language-specific and pinned to the current narration',()=>{
+  const voice='a'.repeat(64);
+  const file='b3/'+'c'.repeat(64)+'.mp4';
+  const base='https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/';
+  const url=base+'academy-voice/en/'+voice+'.m4a';
+  const entries=[{en:{voice,file}}];
+  assert.equal(masterUrl(entries,0,'en',url),base+'academy-films/'+file);
+  assert.equal(masterUrl(entries,0,'es',url),null);
+  assert.equal(masterUrl(entries,0,'en',url.replace(voice,'b'.repeat(64))),null);
+  assert.equal(masterUrl(entries,1,'en',url),null);
+  for(const bad of ['../'+file,'https://example.org/'+file,file+'?id=1']){
+    assert.equal(masterUrl([{en:{voice,file:bad}}],0,'en',url),null);
+  }
+});
+
+test('no-limit reopening, count requests and straight flush comparisons use the full conditions',async()=>{
+  const topics=await createSpanishLoader().lessonsForPhase('phase-1');
+  const pages=lang=>Object.values(ALL_LESSON_CONTENT).filter(l=>l.id.startsWith('lesson-1-'))
+    .flatMap(l=>buildLessonReaderPages(lang==='en'?l:lessonForCourseLang(l,lang,topics)));
+  const en=JSON.stringify(pages('en'));
+  const es=JSON.stringify(pages('es'));
+  assert.doesNotMatch(en,/may always go all-in|Going all-in is always allowed|only card that can sit at either end/);
+  assert.match(en,/right to raise to go all-in/);
+  assert.match(en,/Several short all-ins can reopen betting/);
+  assert.match(en,/exact count when it is your turn and you face an all-in/);
+  assert.match(en,/Both are five-high straight flushes/);
+  assert.match(es,/Ambas son escaleras de color al cinco/);
+  assert.match(es,/Varios all-ins cortos pueden reabrir/);
+  assert.match(es,/recuento exacto cuando te toca actuar/);
+});
+
+test('domination and voluntary preflop actions agree with both answer keys',()=>{
+  const {lessons} = JSON.parse(readFileSync('public/academy/activities/phase-3.json','utf8'));
+  for (const lang of ['en','es']) {
+    const domination = lessons['second-best-pair'][1][lang];
+    const correct = domination.options.filter(o=>domination.answer.includes(o.id));
+    assert.deepEqual(correct.map(o=>o.label.match(/[AKQJ8]{2}/g)),[['AQ','AK'],['K8','KJ']]);
+    const vpip = lessons['fold-and-wait'][1][lang];
+    assert.deepEqual(vpip.answer,['a','b']);
+    assert.match(vpip.options[0].label,/call|igualar/i);
+    assert.match(vpip.options[1].label,/rais|subi/i);
+    assert.match(vpip.options[2].label,/big blind|ciega grande/i);
+  }
 });

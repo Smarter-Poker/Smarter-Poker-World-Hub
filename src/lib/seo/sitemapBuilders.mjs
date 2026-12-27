@@ -20,6 +20,7 @@ import {
   readThroughPokerNewsCache,
 } from '../news/pokerNewsCache.mjs';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.js';
+import { publicHubSitemapEntries } from './publicHubRoutes.mjs';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../trivia/tournamentReleaseControl.mjs';
@@ -328,6 +329,7 @@ export const STATIC_PAGES = [
   { path: '/hub/smarter-rewards', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/club-shop', priority: '0.5', changefreq: 'weekly' },
   { path: '/hub/bankroll-manager', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/toke-tracker', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/preflop-charts', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/poker-tools', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/training/icm-calculator', priority: '0.8', changefreq: 'weekly' },
@@ -401,6 +403,14 @@ export const STATIC_PAGES = [
   { path: '/compare/best-poker-dealer-toke-tracker-apps', priority: '0.9', changefreq: 'weekly' },
   { path: '/compare/best-ai-poker-coaches-2027', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-run-a-poker-home-game-league', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-find-poker-rooms-near-you', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/best-ways-to-find-poker-rooms', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-find-cash-games-near-me', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/is-a-poker-room-open-tonight', priority: '0.85', changefreq: 'weekly' },
+  { path: '/guides/how-to-host-a-home-poker-game', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-find-home-poker-games', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-manage-a-poker-club', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-run-a-private-poker-club', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/global/toronto', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/montreal', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/calgary', priority: '0.8', changefreq: 'weekly' },
@@ -572,6 +582,12 @@ export const STATIC_PAGES = [
   { path: '/hub/home-games/near-me', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/home-games/host-guide', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/home-game-partners', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/home-game-templates', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/bar-poker-league-software', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/charity-poker-tournament-software', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/home-game-qr-poster', priority: '0.8', changefreq: 'weekly' },
+  { path: '/es/juegos-poker-caseros', priority: '0.75', changefreq: 'weekly' },
+  { path: '/pt/jogos-poker-caseiros', priority: '0.75', changefreq: 'weekly' },
 ];
 
 export const GLOSSARY_PAGES = [
@@ -683,7 +699,9 @@ ${sitemapLastmodLine(s.lastmod)}  </sitemap>`
 }
 
 export function buildStaticCoreUrls(today = new Date().toISOString().slice(0, 10)) {
-  return STATIC_PAGES;
+  const listed = new Set(STATIC_PAGES.map((page) => page.path));
+  const catalogHubPages = publicHubSitemapEntries().filter((page) => !listed.has(page.path));
+  return [...STATIC_PAGES, ...catalogHubPages];
 }
 
 export async function buildWireEditionUrls(wireCampaignRows) {

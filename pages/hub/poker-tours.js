@@ -1,3 +1,4 @@
+import { scopeTourDirectory } from '../../src/lib/poker-near-me/scheduleDiscovery.mjs';
 import { savedDiscovery, hostPoint, localTours } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Tours — Premium Touring Poker Series Directory
@@ -159,12 +160,38 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const [dateRange, setDateRange] = useState('all');
     const [buyinFilter, setBuyinFilter] = useState('all');
     const [distanceFilter, setDistanceFilter] = useState('all');
-    const tours = useMemo(() => distanceFilter !== 'all' && !userLocation ? [] : localTours(allTours, userLocation, distanceFilter, allVenues), [allTours, userLocation, distanceFilter, allVenues]);
+
     const [liveOnly, setLiveOnly] = useState(false);
     const searchInputRef = useRef(null);
     const [searchFocused, setSearchFocused] = useState(false);
     const [isInitialized, setIsInitialized] = useState(false);
     const [nowTick, setNowTick] = useState(0);
+
+    // ─── Date range cutoff computation ───
+    const dateRangeCutoff = useMemo(() => {
+        if (dateRange === 'all') return null;
+        const now = pokerCalendarStart();
+        const daysMap = {
+            '7d': 7, '14d': 14, '30d': 30, '60d': 60, '90d': 90,
+            '6m': 180, '1y': 365,
+        };
+        const days = daysMap[dateRange];
+        if (!days) return null;
+        const cutoff = new Date(now);
+        cutoff.setUTCDate(cutoff.getUTCDate() + days);
+        return { start: now, end: cutoff };
+    }, [dateRange, nowTick]);
+
+    const tours = useMemo(() => {
+        if (distanceFilter !== 'all' && !userLocation) return [];
+        const nearby = localTours(allTours, userLocation, distanceFilter, allVenues);
+        if (distanceFilter === 'all' && selectedState === 'all') return nearby;
+        const range = dateRangeCutoff && {
+            start: dateRangeCutoff.start.toISOString().slice(0, 10),
+            end: dateRangeCutoff.end.toISOString().slice(0, 10),
+        };
+        return scopeTourDirectory(nearby, selectedState, searchQuery, range, tourStopRange);
+    }, [allTours, userLocation, distanceFilter, allVenues, selectedState, searchQuery, dateRangeCutoff]);
 
     // Hydrate device-only favorites after mount so SSR and initial client render match.
     const [favorites, setFavorites] = useState({});
@@ -487,21 +514,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         });
         return Array.from(regions).sort();
     }, [tours]);
-
-    // ─── Date range cutoff computation ───
-    const dateRangeCutoff = useMemo(() => {
-        if (dateRange === 'all') return null;
-        const now = pokerCalendarStart();
-        const daysMap = {
-            '7d': 7, '14d': 14, '30d': 30, '60d': 60, '90d': 90,
-            '6m': 180, '1y': 365,
-        };
-        const days = daysMap[dateRange];
-        if (!days) return null;
-        const cutoff = new Date(now);
-        cutoff.setUTCDate(cutoff.getUTCDate() + days);
-        return { start: now, end: cutoff };
-    }, [dateRange, nowTick]);
 
     // ─── Filtered & sorted tours ───
     const filteredTours = useMemo(() => {

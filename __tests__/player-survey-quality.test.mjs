@@ -157,17 +157,20 @@ test('consistency traps catch age, years, stakes, and ZIP mismatches', () => {
   assert.equal(result.passed, false);
 });
 
-test('straight-lining both grids fails the response', () => {
+test('uniform answers in both grids keep the penalties but pass at 70', () => {
   const answers = passingAnswers();
-  answers.habit_grid = { play_online: 'often', play_live: 'often', study: 'often', home_game: 'often' };
-  answers.interest_grid = { training: 'very', near_me: 'very', clubs: 'very', bankroll: 'very' };
-  const result = scoreSurveyQuality({
-    answers,
-    timingsMs: passingTimings(answers),
-    totalSeconds: 280,
-  });
-  assert.equal(result.passed, false);
+  answers.habit_grid = { play_online: 'rarely', play_live: 'rarely', study: 'rarely', home_game: 'rarely' };
+  answers.interest_grid = { training: 'slight', near_me: 'slight', clubs: 'slight', bankroll: 'slight' };
+  const input = { answers, timingsMs: passingTimings(answers), totalSeconds: 280 };
+  const result = scoreSurveyQuality(input);
+  assert.equal(result.score, 70);
+  assert.equal(result.passed, true);
   assert.ok(result.flags.includes('zero_variance_grids'));
+
+  const below = scoreSurveyQuality({ ...input, answers: { ...answers, attn_rarely: 'often' } });
+  assert.equal(below.score, 55);
+  assert.equal(below.passed, false);
+  assert.equal(scoreSurveyQuality({ ...input, totalSeconds: MIN_TOTAL_SECONDS - 1 }).passed, false);
 });
 
 test('open-ended quality rejects mash, copies, short answers, and duplicates', () => {
@@ -323,6 +326,14 @@ test('survey device checks require a signed cookie round trip and send only scop
   assert.match(calls[1].p_login_hash, /^[a-f0-9]{64}$/);
   assert.ok(!JSON.stringify(calls).includes(login));
   assert.ok(!JSON.stringify(calls).includes(cookie.split('=')[1].split('.')[0]));
+  for (const [code, reason] of [['PS002', 'verify_phone'], ['PS003', 'phone_changed']]) {
+    const res = fakeRes();
+    const dbError = { rpc: async () => ({ error: { code, message: 'private' } }) };
+    assert.equal(await checkSurveyDevice(req, res, dbError, 'second', true), false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.reason, reason);
+    assert.doesNotMatch(JSON.stringify(res.body), /private/);
+  }
   for (const reply of [{ data: false }, { data: null }, { data: 'true' }, { data: true, error: { message: 'private' } }]) {
     const res = fakeRes();
     assert.equal(await checkSurveyDevice(req, res, { rpc: async () => reply }, 'second', true), false);

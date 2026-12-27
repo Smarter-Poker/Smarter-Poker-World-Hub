@@ -271,7 +271,7 @@ function GameCard({ game }) {
             {game.follower_count > 0 && <>{game.follower_count} {game.follower_count === 1 ? 'Follower' : 'Followers'}</>}
           </div>
           <div className="text-[11px] text-[#38BDF8] font-semibold pt-1">
-            Address Revealed After Host Approval
+            General Location · Contact The Host Directly For The Address
           </div>
         </div>
       </Link>
@@ -326,7 +326,7 @@ export default function HomeGamesByCity({
     },
     {
       question: `Are Home Game Locations In ${cityTitle}, ${stateCode} Private?`,
-      answer: `Yes. Exact Residential Street Addresses In ${cityTitle} Are Never Published On Public Directory Pages And Are Disclosed Only To Players Whose RSVP Seat Request Is Approved By The Host.`,
+      answer: `Yes. Exact Residential Street Addresses In ${cityTitle} Are Never Published On Public Directory Pages. Contact The Host Directly For The Address.`,
     },
     {
       question: `What Free Tools Can ${cityTitle} Home Game Hosts Use?`,
@@ -427,7 +427,7 @@ export default function HomeGamesByCity({
                   name: `Are Home Game Locations In ${cityTitle}, ${stateCode} Private?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Yes. Exact Residential Street Addresses In ${cityTitle} Are Never Published On Public Directory Pages And Are Disclosed Only To Players Whose RSVP Seat Request Is Approved By The Host.`,
+                    text: `Yes. Exact Residential Street Addresses In ${cityTitle} Are Never Published On Public Directory Pages. Contact The Host Directly For The Address.`,
                   },
                 },
                 {

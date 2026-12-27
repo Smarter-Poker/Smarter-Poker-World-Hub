@@ -7,7 +7,6 @@
 import PassportProfileAccents from '../../../src/components/rewards/PassportProfileAccents';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import { useState, useEffect, useRef } from 'react';
@@ -250,12 +249,27 @@ function ProfileReelMedia({ reel }) {
   );
 }
 
+function ProfileAvatarImage({ src, ...props }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+  const fallback = '/default-avatar.png';
+  const url = src && src !== failedSrc ? src : fallback;
+  return (
+    <img
+      {...props}
+      src={url}
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      onError={url === fallback ? undefined : () => setFailedSrc(src)}
+    />
+  );
+}
+
 // Avatar Component with online status
 function Avatar({ src, name, size = 120 }) {
   return (
     <div style={{ position: 'relative', display: 'inline-block' }}>
-      <img
-        src={src || '/default-avatar.png'}
+      <ProfileAvatarImage
+        src={src}
         alt={name || 'Player'}
         style={{
           width: size,
@@ -265,11 +279,6 @@ function Avatar({ src, name, size = 120 }) {
           border: '4px solid white',
           boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
           background: '#1a1a2e',
-        }}
-        loading="lazy"
-        onError={(e) => {
-          e.target.onerror = null;
-          e.target.src = '/default-avatar.png';
         }}
       />
     </div>
@@ -284,18 +293,18 @@ function FriendAvatar({ friend }) {
       href={`/hub/user/${friend.username}`}
       style={{ textDecoration: 'none', textAlign: 'center' }}
     >
-      <div style={{ position: 'relative', marginBottom: 8 }}>
-        <Image
-          src={friend.avatar_url || '/default-avatar.png'}
-          alt={friend.username || 'Friend'}
-          fill
-          sizes="(max-width: 768px) 100px, 120px"
-          style={{
-            objectFit: 'cover',
-            borderRadius: '50%',
-          }}
-        />
-      </div>
+      <ProfileAvatarImage
+        src={friend.avatar_url}
+        alt={friend.username || 'Friend'}
+        style={{
+          display: 'block',
+          marginBottom: 8,
+          width: '100%',
+          aspectRatio: '1 / 1',
+          objectFit: 'cover',
+          borderRadius: '50%',
+        }}
+      />
       <div
         style={{
           fontSize: 13,
@@ -706,8 +715,8 @@ function FriendsModal({ isOpen, onClose, profileId, profileName, currentUserId, 
                   transition: 'background 0.1s',
                 }}
               >
-                <img
-                  src={friend.avatar_url || '/default-avatar.png'}
+                <ProfileAvatarImage
+                  src={friend.avatar_url}
                   alt={friend.username}
                   style={{
                     width: 56,
@@ -2052,15 +2061,41 @@ function PostCard({
   );
 }
 
-export default function UserProfilePage() {
+export async function getServerSideProps({ params }) {
+  const username = typeof params?.username === 'string' ? params.username.trim() : '';
+  if (!username) {
+    return { props: { seoProfile: null, seoUsername: '' } };
+  }
+  try {
+    const { createClient } = await import('../../../src/lib/supabaseServerClient');
+    const { PUBLIC_PROFILE_FIELDS, parsePublicUsername, isPublicProfileEligible, publicProfileSnapshot } =
+      await import('../../api/profile/public');
+    const lookup = parsePublicUsername(username);
+    if (!lookup) return { props: { seoProfile: null, seoUsername: username } };
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('profiles')
+      .select([...PUBLIC_PROFILE_FIELDS, 'status'].join(', '))
+      .eq('username', lookup.toLowerCase())
+      .maybeSingle();
+    if (error || !data || !isPublicProfileEligible(data)) {
+      return { props: { seoProfile: null, seoUsername: lookup } };
+    }
+    return { props: { seoProfile: publicProfileSnapshot(data), seoUsername: lookup } };
+  } catch (_err) {
+    return { props: { seoProfile: null, seoUsername: username } };
+  }
+}
+
+export default function UserProfilePage({ seoProfile = null, seoUsername = '' }) {
   const router = useRouter();
   useTrainingBus('user-profile');
-  const { username } = router.query;
+  const username = (typeof router.query.username === 'string' && router.query.username) || seoUsername;
 
   // Core state
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState(seoProfile);
   const [profileLookupStatus, setProfileLookupStatus] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!seoProfile);
   const [contentLoading, setContentLoading] = useState(true);
   const [pokerLoading, setPokerLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(() => {
@@ -3905,8 +3940,26 @@ export default function UserProfilePage() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showProfileMenu]);
 
+  const profileHead = (
+      <SEOHead
+        title={`${profile?.display_name || profile?.username || seoProfile?.display_name || seoProfile?.username || username || 'Player'} Player Profile`}
+        description={`View ${(profile?.display_name || profile?.username || seoProfile?.display_name || seoProfile?.username || username || 'this player')}'s poker profile, stats, and achievements on Smarter.Poker.`}
+        ogImage={profile?.avatar_url || profile?.cover_photo_url || seoProfile?.avatar_url || seoProfile?.cover_photo_url || undefined}
+        canonical={username ? `/hub/user/${username}` : '/hub/user'}
+        noindex={!profile && !seoProfile}
+      />
+  );
+
   if (loading) {
-    return <ProfileSkeleton />;
+    return (
+      <>
+        {profileHead}
+        <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+          {(seoProfile?.display_name || seoProfile?.username || username || 'Player')} Player Profile
+        </h1>
+        <ProfileSkeleton />
+      </>
+    );
   }
 
   if (!profile) {
@@ -3926,11 +3979,12 @@ export default function UserProfilePage() {
           justifyContent: 'center',
         }}
       >
+        {profileHead}
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}></div>
-          <h2 style={{ color: C.text, margin: '0 0 8px' }}>
+          <h1 style={{ color: C.text, margin: '0 0 8px' }}>
             {unavailable ? 'Profile Temporarily Unavailable' : 'User Not Found'}
-          </h2>
+          </h1>
           <p style={{ color: C.textSec }}>
             {unavailable
               ? 'Please Try Again In A Moment.'
@@ -3965,12 +4019,7 @@ export default function UserProfilePage() {
 
   return (
     <PageTransition>
-      <SEOHead
-        title={`${displayName} - Player Profile`}
-        description={`View ${displayName}'s poker profile, stats, and achievements on Smarter.Poker.`}
-        ogImage={profile.avatar_url || profile.cover_photo_url || undefined}
-        canonical={`/hub/user/${profile.username}`}
-      />
+      {profileHead}
 
       {/* BUG FIX (USER-LAYOUT-1): explicit width + box-sizing prevents the page
                 from rendering in a narrow column when an ancestor container has a

@@ -19,6 +19,7 @@ import {
   findNextStartingTournament,
   gradeTournamentStructure,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { comparisonRooms, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
 import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
@@ -119,8 +120,8 @@ export default function PokerRoomComparePage({
 }) {
   const router = useRouter();
   const distanceUnit = useDistanceUnit();
-  const [selectedVenues, setSelectedVenues] = useState(initialVenues);
-  const [catalog, setCatalog] = useState([]);
+  const [pickedRooms, setSelectedVenues] = useState(isCustomComparison ? initialVenues : null);
+  const [directory, setCatalog] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
   const [liveByVenueId, setLiveByVenueId] = useState({});
@@ -131,6 +132,10 @@ export default function PokerRoomComparePage({
   const [metricsRetryNonce, setMetricsRetryNonce] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
   const [userCoords, setUserCoords] = useState(null);
+  const nearby = useMemo(() => comparisonRooms(directory, userCoords), [directory, userCoords]);
+  const catalog = userCoords ? nearby : directory;
+  const nearest = useMemo(() => nearby.slice(0, 3), [nearby]);
+  const selectedVenues = pickedRooms ?? nearest;
   const [gpsStatus, setGpsStatus] = useState('idle');
   const [sortByNearest, setSortByNearest] = useState(false);
   const [compareMode, setCompareMode] = useState(() => (router?.query?.mode === 'tournaments' ? 'tournaments' : 'rooms'));
@@ -171,17 +176,7 @@ export default function PokerRoomComparePage({
 
   // Silently restore cached user GPS if previously granted on Smarter.Poker
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('sp-user-gps') || localStorage.getItem('pnm_last_location');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const lat = Number(parsed?.lat ?? parsed?.latitude);
-        const lng = Number(parsed?.lng ?? parsed?.longitude);
-        if (Number.isFinite(lat) && Number.isFinite(lng)) {
-          setUserCoords({ lat, lng });
-        }
-      }
-    } catch { /* ignore */ }
+    setUserCoords(savedDiscovery());
     return () => {
       if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     };
@@ -313,8 +308,9 @@ export default function PokerRoomComparePage({
   };
 
   const handleRestoreDefaults = () => {
-    setSelectedVenues(defaultVenues);
-    syncUrl(defaultVenues);
+    const rooms = userCoords ? nearest : defaultVenues;
+    setSelectedVenues(rooms);
+    syncUrl(rooms);
   };
 
   const handleApplyPreset = (stateCode) => {
@@ -331,7 +327,9 @@ export default function PokerRoomComparePage({
 
   const handleCopyShareLink = () => {
     if (typeof window === 'undefined') return;
-    const url = window.location.href;
+    const shareUrl = new URL(window.location.href);
+    if (selectedVenues.length) shareUrl.searchParams.set('venues', selectedVenues.map(v => v.id).join(','));
+    const url = shareUrl.toString();
     const onCopied = () => {
       setShareCopied(true);
       if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
@@ -366,11 +364,11 @@ export default function PokerRoomComparePage({
     setGpsStatus('loading');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude, radius: savedDiscovery()?.radius ?? 50 };
         setUserCoords(coords);
         setGpsStatus('ready');
         try {
-          localStorage.setItem('sp-user-gps', JSON.stringify({ ...coords, ts: Date.now() }));
+          localStorage.setItem('sp-user-gps', JSON.stringify({ ...coords, time: Date.now() }));
         } catch { /* ignore */ }
       },
       () => setGpsStatus('denied'),
@@ -567,7 +565,7 @@ export default function PokerRoomComparePage({
           )}
           {hadUnknownParam && (
             <div className="pnm-cmp-notice" role="status">
-              Requested Room IDs Were Not Found In The Active Directory. Showing Featured Rooms Instead.
+              Requested Room IDs Were Not Found In The Active Directory.
             </div>
           )}
 
@@ -609,7 +607,7 @@ export default function PokerRoomComparePage({
               )}
             </div>
 
-            {catalog.length > 0 && (
+            {!userCoords && catalog.length > 0 && (
               <div className="pnm-cmp-presets" aria-label="Quick Matchup Presets">
                 <span className="pnm-cmp-preset-label">Quick Matchups:</span>
                 <button type="button" onClick={() => handleApplyPreset('NV')} className="pnm-cmp-preset-btn">Las Vegas</button>
@@ -621,6 +619,7 @@ export default function PokerRoomComparePage({
           </div>
 
           <div className="pnm-cmp-live-region" aria-live="polite">
+            {userCoords && !pickedRooms && <span>Within {userCoords.radius} Mi · </span>}
             Comparing {selectedVenues.length} Poker {selectedVenues.length === 1 ? 'Room' : 'Rooms'}
             {metricsLoading ? ' · Updating Live Metrics...' : ''}
           </div>
@@ -676,9 +675,9 @@ export default function PokerRoomComparePage({
 
           {selectedVenues.length === 0 ? (
             <div className="pnm-cmp-empty">
-              <p>No Rooms Selected. Search Above To Add Poker Rooms Or Restore The Featured Comparison.</p>
-              <button type="button" onClick={handleRestoreDefaults} className="pnm-cmp-primary-btn">
-                Restore Featured Rooms
+              <p>No Rooms Selected. Search Above Or Use Your Location To Find Nearby Rooms.</p>
+              <button type="button" onClick={handleRestoreDefaults} disabled={!!userCoords && !nearest.length} className="pnm-cmp-primary-btn">
+                {userCoords ? 'Restore Nearby Rooms' : 'Restore Featured Rooms'}
               </button>
             </div>
           ) : (
@@ -1415,7 +1414,7 @@ export async function getServerSideProps(context) {
   context.res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
   return {
     props: {
-      initialVenues: finalVenues,
+      initialVenues: requested,
       defaultVenues,
       hadUnknownParam,
       isCustomComparison: requested.length > 0,

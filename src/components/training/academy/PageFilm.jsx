@@ -3,11 +3,12 @@ import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordi
 import { loadVoiceManifest, voiceManifestUrl, pageVoiceTimings, pageVoiceUrl, voiceLangFor } from '../../../lib/academy/lessonVoice.mjs';
 import { lessonIdForAuthoredKey } from '../../../content/academy/activities/authoredKey.mjs';
 import scenes from '../../../content/academy/openerScenes.json';
+import { readAlongPlan, voiceHashFromUrl } from '../../../lib/academy/readAlong.mjs';
 import { filmPlan } from './filmPlan.mjs';
-import { studio } from './filmStudio.mjs';
+import { masterUrl } from './masterUrl.mjs';
 import styles from './PageFilm.module.css';
 
-export default function PageFilm({ topic, page, index, lang }) {
+function LiveScene({ topic, page, index, lang }) {
   const canvas = useRef(null);
   const audio = useRef(null);
   const [beat, setBeat] = useState(null);
@@ -59,7 +60,9 @@ export default function PageFilm({ topic, page, index, lang }) {
       track.addEventListener('loadedmetadata',async () => {
         try {
           const timings = pageVoiceTimings(manifest,lesson,index,language);
-          const plan = filmPlan(page,language,url,track.duration,timings);
+          const plan = filmPlan(page,language,url,track.duration,timings,topic);
+          const { studio } = await import('./filmStudio.mjs');
+          if (signal.aborted) return;
           draw = await studio(surface,plan,'/images/smarterdesign/headers/'+scenes[topic]+'-scene.webp',signal);
           paint();
         } catch { fail(); }
@@ -89,4 +92,73 @@ export default function PageFilm({ topic, page, index, lang }) {
     }}>{es ? 'Reintentar vídeo' : 'Retry Video'}</button> : beat && <p>{beat.text}</p>}
     <audio ref={audio} preload="metadata" controls hidden={!beat || failed} aria-label={es ? 'Controles del vídeo' : 'Film controls'} />
   </div>;
+}
+
+function Movie({url,page,lang,topic,index,onFallback}) {
+  const video=useRef(null);
+  useEffect(()=>{
+    const track=video.current;
+    const media=academyMediaCoordinator();
+    const id='film-'+topic+'-'+index;
+    const pause=()=>track.pause();
+    const unregister=media.register(id,{
+      kind:'video',silence:pause,
+      metadata:{title:page.title,artist:'Smarter.Poker',album:'Poker Academy'},
+      handlers:{play:()=>track.play().catch(onFallback),pause,stop:pause},
+    });
+    const playing=()=>media.setPlaying(id,true);
+    const paused=()=>media.setPlaying(id,false);
+    track.addEventListener('play',playing);
+    track.addEventListener('pause',paused);
+    track.addEventListener('error',onFallback);
+    track.src=url+'#t=0.01';
+    return ()=>{
+      track.removeEventListener('error',onFallback);
+      track.removeEventListener('play',playing);
+      track.removeEventListener('pause',paused);
+      pause();
+      unregister();
+      track.removeAttribute('src');
+      track.load();
+    };
+  },[url,page,topic,index,onFallback]);
+  return <div className={styles.player}>
+    <video ref={video} className={styles.movie} controls playsInline preload="metadata"
+      aria-label={(lang==='es'?'Vídeo con subtítulos · ':'Captioned film · ')+page.title} />
+  </div>;
+}
+
+function PageScreen(props) {
+  const {topic,index,lang,page}=props;
+  const [file,setFile]=useState(undefined);
+  const fallback=React.useCallback(()=>setFile(null),[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const {signal}=controller;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const lesson=lessonIdForAuthoredKey(topic);
+    if (motion.matches || !lesson || !/^[a-z0-9-]+$/.test(topic)) {
+      fallback();
+      return;
+    }
+    motion.addEventListener('change',fallback,{signal});
+    Promise.all([
+      loadVoiceManifest(voiceManifestUrl(lesson)),
+      fetch('/academy/films/'+topic+'.json',{signal}).then(res=>res.ok?res.json():null),
+    ]).then(([manifest,entries])=>{
+      if(signal.aborted || motion.matches)return;
+      const language=voiceLangFor(lesson,lang);
+      const voice=pageVoiceUrl(manifest,lesson,index,language);
+      // Check that the current page still matches its recording.
+      if (!voice || !readAlongPlan(page,language,voiceHashFromUrl(voice))) return fallback();
+      setFile(masterUrl(entries,index,language,voice));
+    }).catch(()=>{if(!signal.aborted)fallback()});
+    return ()=>controller.abort();
+  },[topic,index,lang,page,fallback]);
+  if(file===undefined)return <span role="status">{lang==='es'?'Preparando la escena…':'Preparing the scene…'}</span>;
+  return file?<Movie {...props} url={file} onFallback={fallback} />:<LiveScene {...props}/>;
+}
+
+export default function PageFilm(props){
+  return <PageScreen key={[props.topic,props.index,props.lang].join('/')} {...props}/>;
 }

@@ -10,3 +10,4 @@
 .player p { font:500 1rem/1.45 system-ui,sans-serif; color:#e7f4ff; margin:.75rem .3rem; }
 .player audio { width:100%; color-scheme:dark; }
 .player button { background:#163c74; border:1px solid #99cfff; padding:12px; color:white; border-radius:8px; }
+.movie { display:block; width:100%; aspect-ratio:16/9; background:#030912; border-radius:8px; }

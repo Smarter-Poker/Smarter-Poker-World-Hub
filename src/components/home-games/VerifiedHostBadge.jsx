@@ -19,7 +19,7 @@ const seal = {
 export default function VerifiedHostBadge({ row, size }) {
   if (!hostVerified(row)) return null;
   return <span style={size === 'large' ? { ...badge, fontSize: '0.95rem' } : badge}
-    title="This Host Confirmed A Phone Number With Smarter.Poker" aria-label="Verified Host">
-    <span style={seal} aria-hidden="true">&#10003;</span>Verified Host
+    title="This Host Confirmed A Phone Number With Smarter.Poker" aria-label="Phone Verified">
+    <span style={seal} aria-hidden="true">&#10003;</span>Phone Verified
   </span>;
 }

@@ -122,6 +122,9 @@ export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = nu
               <p>Next Game Times Are Local To The Host. Recommended Games Prioritize Friends, Playing Now, Starts Within Three Hours, Open Seats And Verified Pages.</p>
               <div className="pnm-lobby-pod__field-row">
                 {!sort && choose('sort', 'Sort', [['', 'Recommended'], ['start', 'Next Start'], ...(displayGames.some(v => v.distance_mi != null) ? [['distance', 'Nearest']] : [])])}
+                <LobbyPodField label="Next Game Date" icon="filter">
+                  <input type="date" aria-label="Next Game Date" value={prefs.date || ''} onChange={e => change('date', e.target.value)} />
+                </LobbyPodField>
                 {choose('day', 'Game Day', [['', 'Any Day'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, i) => [String(i), day])])}
                 <LobbyPodField label="Starts At Or After" icon="filter">
                   <input type="time" value={prefs.start || ''} onChange={e => change('start', e.target.value)} />

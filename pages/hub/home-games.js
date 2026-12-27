@@ -9,28 +9,9 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
-const HOME_GAMES_FAQS = [
-    {
-        question: 'How Do I Find Poker Home Games Near Me?',
-        answer: 'Smarter.Poker Home Games Directory Provides An Interactive Map And Verified Listings Of Private Poker Home Games, Social Clubs, And Player-Hosted Games Nationwide With Location And Schedule Details.',
-    },
-    {
-        question: 'Are Poker Home Games Legal To Host?',
-        answer: 'In Most US Jurisdictions, Private Poker Games In A Residence Where No Rake, Admission Fee, Or Commercial Profit Is Taken By The Host Are Legal Social Gambling. Always Review Local Municipal Ordinances.',
-    },
-    {
-        question: 'Can I Charge Rake At A Private Poker Home Game?',
-        answer: 'No. Taking A Rake, Seat Fee, Or Time Collection From Poker Pots Generally Violates Social Gambling Exemptions And Requires Commercial Casino Licensing. Smarter.Poker Is Free To Use And Prohibits Real-Money Gambling On Platform.',
-    },
-    {
-        question: 'How Does Smarter.Poker Help Home Game Hosts?',
-        answer: 'Smarter.Poker Provides Free Host Tools Including RSVP Seat Management, Digital Waitlists, Blind Timer Clocks, Automated Player SMS Reminders, And Chip Distribution Calculators.',
-    },
-    {
-        question: 'Can Players RSVP And Join Waitlists Online?',
-        answer: 'Yes. Players Can Browse Upcoming Home Game Schedules, Reserve Open Seats, And Join Digital Waitlists Directly From Mobile And Desktop Browsers.',
-    },
-];
+import { HOME_GAMES_FAQS as HOME_GAMES_DISCOVERY_FAQS, HOME_GAMES_INTRO } from '../../src/content/seo/discoveryFeatureCopy.mjs';
+
+const HOME_GAMES_FAQS = HOME_GAMES_DISCOVERY_FAQS;
 
 // AEO phase 3 (2026-09-17): 4,942 server-rendered words, the largest page
 // on the site, and no structured data at all.
@@ -38,7 +19,7 @@ const HOME_GAMES_SCHEMA = hubProductSchema({
     path: '/hub/home-games',
     name: 'Smarter.Poker Home Games',
     description:
-        'Find Private Poker Home Games Near You, Join The Local Community, Or Host Your Own With Invites, Seating And Results Handled For You. Free To Play, No Real-Money Gambling.',
+        'Find Private Poker Home Games Near You, Join The Local Community, Or Host Your Own With Invites, Seating And Results Handled For You. Free To Play. No Buy-In Necessary.',
     trail: [['Hub', '/hub'], ['Home Games', '/hub/home-games']],
     faqs: HOME_GAMES_FAQS,
 });
@@ -75,6 +56,7 @@ import { US_STATES_BY_CODE } from '../../src/lib/home-games/locationUtils';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 
 const PAGE_SIZE = 12;
 
@@ -122,7 +104,7 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
 
     // ── Derived values ──────────────────────────────────────────────
     const stakesLine = [
-        venue.default_game_type ? venue.default_game_type.toUpperCase() : '',
+        venue.games_offered?.length ? venue.games_offered.join(' · ') : venue.default_game_type ? venue.default_game_type.toUpperCase() : '',
         venue.default_stakes || '',
     ].filter(Boolean).join(' ');
     const buyinLine = formatBuyin();
@@ -248,8 +230,8 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
             <NightBadges game={game} compact onCamera={onCamera} />
             <footer className="hgd-card__footer">
                 <div className="hgd-card__stats">
-                    <span><strong>{venue.member_count || 0}</strong> Members</span>
-                    <span><strong>{venue.saves_count || 0}</strong> Followers</span>
+                    <span><strong>{venue.member_count || 0}</strong> {venue.member_count === 1 ? 'Member' : 'Members'}</span>
+                    <span><strong>{venue.saves_count || 0}</strong> {venue.saves_count === 1 ? 'Follower' : 'Followers'}</span>
                     {venue.games_hosted > 0 ? <span><strong>{venue.games_hosted}</strong> Hosted</span> : null}
                 </div>
                 <button
@@ -672,7 +654,7 @@ export default function HomeGamesPage() {
         <>
             <SEOHead
                 title="Poker Home Games Near You: Find Or Host One"
-                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Real-Money Gambling."
+                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Buy-In Necessary."
                 canonical="/hub/home-games"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
@@ -700,9 +682,14 @@ export default function HomeGamesPage() {
                     <div className="smarterdesign pnm-sd-top">
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
+                    <nav className="hgd-quick" aria-label="Home Game Shortcuts">
+                        <Link href="/hub/home-games/near-me"><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
+                        <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
+                        <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
+                    </nav>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Home Game Groups'} · General Location Only. Contact The Host Directly For The Address.</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -845,24 +832,12 @@ export default function HomeGamesPage() {
                                     </div>
                                 </div>
 
-                                <div className="hgd-filter-field">
-                                    <span>Browse Directories</span>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-                                        <Link href="/hub/home-games/in" className="hgd-painted-button hgd-painted-button--secondary">
-                                            Browse By State
-                                        </Link>
-                                        <Link href="/hub/home-games/near-me" className="hgd-painted-button hgd-painted-button--secondary">
-                                            Near Me Finder
-                                        </Link>
-                                    </div>
-                                </div>
                             </div>
 
                             <HostHomeGameButton className="hgd-host-action" />
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
-                            {userId && <a className="sd-button mb-2 inline-flex items-center" href="/hub/my-poker-nights">My Poker Nights</a>}
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}
@@ -932,7 +907,7 @@ export default function HomeGamesPage() {
                                     >
                                         <div className="hgd-results-count">
                                             <PokerNearMeConsoleIcon name="community" />
-                                            <span>{sortedVenues.length} Home Game{sortedVenues.length !== 1 ? 's' : ''} Found</span>
+                                            <span>{sortedVenues.length} {sortedVenues.length === 1 ? 'Home Game' : 'Home Games'} Found</span>
                                         </div>
                                         <div className="hgd-sort-control">
                                             <label htmlFor="home-games-sort">Sort</label>
@@ -1104,7 +1079,16 @@ export default function HomeGamesPage() {
                     title="Request Seats, Save Local Home Games & Host Your Own Poker Night Free"
                     redirectPath="/hub/home-games"
                 />
+                <HomeGameSeoFooterKit
+                    canonicalPath="/hub/home-games"
+                    title="Poker Home Games Directory & Club Commander Software"
+                    slug="hub-home-games"
+                    includeUnlockGate={false}
+                />
             </div>
+            <p style={{ maxWidth: 920, margin: '24px auto', padding: '0 16px', color: '#dbe7f3', lineHeight: 1.6 }}>
+                {HOME_GAMES_INTRO}
+            </p>
             <FaqSection faqs={HOME_GAMES_FAQS} />
             <HubPageSummary page="home-games" />
         </>

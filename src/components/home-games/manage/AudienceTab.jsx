@@ -1,9 +1,17 @@
+import FollowRequests from './FollowRequests';
 import { Heart } from 'lucide-react';
 import { safeImageUrl } from '../../../lib/security/imageHosts.js';
 
 // `total` counts everybody who saved the game. `savers` names only members and
 // followers; the rest have not told this host who they are.
-export default function AudienceTab({ audience, unread, fetchData }) {
+export default function AudienceTab({ socialPageId, ...props }) {
+  return <>
+    {socialPageId && <FollowRequests key={socialPageId} pageId={socialPageId} />}
+    <GroupSaves {...props} />
+  </>;
+}
+
+function GroupSaves({ audience, unread, fetchData }) {
   const { total, savers } = audience;
   const others = total - savers.length;
   if (unread && total === 0) {

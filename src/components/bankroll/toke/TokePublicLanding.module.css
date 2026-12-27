@@ -1,0 +1,84 @@
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 16px 96px;
+  color: #f2f7ff;
+  font-family: var(--font-inter, Inter), system-ui, sans-serif;
+}
+.kicker {
+  margin: 0 0 8px;
+  color: #86daff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.h1 {
+  margin: 0 0 14px;
+  color: #f2f7ff;
+  font-family: var(--font-roboto-condensed, "Arial Narrow"), Arial, sans-serif;
+  font-size: clamp(28px, 6vw, 42px);
+  font-weight: 800;
+  line-height: 1.12;
+}
+.lead,
+.pricing,
+.section p,
+.faq p,
+.steps {
+  margin: 0 0 14px;
+  color: #bdd0e2;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.pricing {
+  color: #86daff;
+  font-weight: 650;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 28px;
+}
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 15px;
+}
+.primary {
+  background: linear-gradient(180deg, #1981ec, #0c55c0);
+  color: #fff;
+}
+.secondary {
+  border: 1px solid #3a7fbd;
+  color: #86daff;
+  background: #071322;
+}
+.section {
+  margin: 0 0 26px;
+}
+.section h2,
+.faq h3 {
+  margin: 0 0 8px;
+  color: #f2f7ff;
+  font-family: var(--font-roboto-condensed, "Arial Narrow"), Arial, sans-serif;
+  font-weight: 800;
+}
+.section h2 {
+  font-size: 24px;
+}
+.faq h3 {
+  font-size: 18px;
+}
+.steps {
+  padding-left: 22px;
+}
+.faq {
+  margin: 0 0 16px;
+}

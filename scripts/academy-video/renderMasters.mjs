@@ -1,0 +1,124 @@
+// Render the complete catalogue or a zero-based slice. All I/O stays in
+// the supplied external work directory. No credentials or publishing.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { chromium } from 'playwright';
+import { ALL_LESSON_CONTENT } from '../../src/content/academy/lessonsIndex.js';
+import { COURSE2_LESSON_CONTENT } from '../../src/content/academy/course2/course2Lessons.mjs';
+import { createSpanishLoader, lessonForCourseLang } from '../../src/content/academy/es/loadSpanish.mjs';
+import { authoredKeyFor } from '../../src/content/academy/activities/authoredKey.mjs';
+import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
+import { filmPlan, usesMatrix } from '../../src/components/training/academy/filmPlan.mjs';
+import { voiceManifestUrl, pageVoiceUrl, pageVoiceTimings } from '../../src/lib/academy/lessonVoice.mjs';
+import scenes from '../../src/content/academy/openerScenes.json' with {type:'json'};
+
+const command=promisify(execFile);
+const [output,first='0',limit='2497',step='1']=process.argv.slice(2);
+if(!output || !path.isAbsolute(output) || ![first,limit,step].every(x=>/^\d+$/.test(x)) || +step<1) throw Error('Expected absolute output directory, start, end, stride');
+const loader=createSpanishLoader();
+const topics={};
+for(let n=1;n<=5;n++)Object.assign(topics,await loader.lessonsForPhase('phase-'+n));
+const c1=Object.values(ALL_LESSON_CONTENT);
+const catalogue=[];
+const manifests=new Map();
+for(const lesson of [...c1,...c1.map(l=>lessonForCourseLang(l,'es',topics)),...Object.values(COURSE2_LESSON_CONTENT)]){
+  const id=lesson.id, lang=lesson.lang==='es'?'es':'en', topic=authoredKeyFor(id);
+  const key=voiceManifestUrl(id);
+  if(!manifests.has(key))manifests.set(key,JSON.parse(await fs.readFile('public'+key,'utf8')));
+  const manifest=manifests.get(key);
+  buildLessonReaderPages(lesson).forEach((page,index)=>{
+    const url=pageVoiceUrl(manifest,id,index,lang);
+    const timings=pageVoiceTimings(manifest,id,index,lang);
+    if(!url||!scenes[topic])throw Error('No soundtrack or artwork '+topic);
+    catalogue.push({topic,index,lang,page,url,timings});
+  });
+}
+if(catalogue.length!==2497)throw Error('Review the new catalogue before rendering');
+await fs.mkdir(output,{recursive:true});
+const source=path.join(output,'audio');
+await fs.mkdir(source,{recursive:true});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']});
+const tab=await browser.newPage();
+tab.on('pageerror',e=>console.error(e.message));
+await tab.route('**/*',async route=>{
+  const { pathname:p,origin } = new URL(route.request().url());
+  if (origin !== 'https://studio.invalid') return route.abort();
+  if (p==='/') return route.fulfill({contentType:'text/html',body:'<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/":"/node_modules/three/"}}</script>'});
+  if (/^\/hub\/club-arena\/cards\/4color\/[a-z]+_[a-z0-9]+\.webp$/.test(p)) return route.fulfill({path:'public/cards/'+p.split('/').pop().replace('.webp','.png')});
+  if (/^\/images\/smarterdesign\/headers\/[a-z0-9_-]+-scene\.webp$/i.test(p)) return route.fulfill({path:'public'+p});
+  if (/^\/(src|node_modules\/three|scripts\/academy-video)\/.+\.m?js$/.test(p)) return route.fulfill({path:'.'+p,contentType:'text/javascript'});
+  return route.abort();
+});
+await tab.goto('https://studio.invalid/');
+const probe=async file=>JSON.parse((await command('ffprobe',['-v','error','-show_entries','stream=duration,codec_name,width,height,nb_frames','-of','json',file])).stdout).streams;
+const exists=file=>fs.stat(file).then(stat=>stat.size>0,()=>false);
+async function prepare(n){
+  const item=catalogue[n];
+  const hash=path.basename(item.url,'.m4a');
+  const audio=path.join(source,hash+'.m4a');
+  if(!await exists(audio)){
+    const res=await fetch(item.url,{signal:AbortSignal.timeout(60000)});
+    if(!res.ok)throw Error('Audio '+res.status+' '+hash);
+    const bytes=Buffer.from(await res.arrayBuffer());
+    if(bytes.toString('ascii',4,8)!=='ftyp')throw Error('Bad audio '+hash);
+    await fs.writeFile(audio,bytes);
+  }
+  const [voice]=await probe(audio);
+  const duration=Number(voice.duration);
+  const plan=filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
+  const backdrop='/images/smarterdesign/headers/'+scenes[item.topic]+'-scene.webp';
+  return {n,item,audio,hash,duration,plan,backdrop};
+}
+async function render({n,item,audio,hash,duration,plan,backdrop}){
+  const start=Date.now();
+  const base=path.join(output,String(n).padStart(4,'0'));
+  const result=base+'.json';
+  if(await exists(result)){
+    const prior=JSON.parse(await fs.readFile(result,'utf8'));
+    if((prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
+  }
+  const {topic,index,lang,page}=item;
+  const frames=Math.ceil(duration*30);
+  const video=base+'.h264';
+  const mp4=base+'.tmp.mp4';
+  const chunks=await tab.evaluate(async data=>{
+    const { encode }=await import('/scripts/academy-video/encodeMaster.mjs');
+    return encode(data);
+  },{plan,frames,backdrop,title:page.topicHeading||page.title,topic,index,lang,kind:page.kind});
+  const file=await fs.open(video,'w');
+  try{
+    for(let i=0;i<chunks;i++){
+      const encoded=await tab.evaluate(i=>window.readChunk(i),i);
+      await file.writeFile(Buffer.from(encoded,'base64'));
+    }
+  }finally{await file.close()}
+  await command('ffmpeg',['-v','error','-nostdin','-y','-fflags','+genpts','-r','30','-f','h264','-i',video,'-i',audio,
+    '-map','0:v','-map','1:a','-c','copy','-movflags','+faststart','-metadata','title='+(page.topicHeading||page.title),mp4]);
+  const [v,a]=await probe(mp4);
+  if(v?.width!==1920||v.height!==1080||v.codec_name!=='h264'||a?.codec_name!=='aac'||+v.nb_frames!==frames||Math.abs(+v.duration-duration)>.08)throw Error('Invalid export '+n+' '+JSON.stringify([v,a]));
+  const bytes=await fs.readFile(mp4);
+  const name=createHash('sha256').update(bytes).digest('hex')+'.mp4';
+  await fs.rename(mp4,path.join(output,name));
+  await fs.unlink(video);
+  await fs.writeFile(result,JSON.stringify({n,topic,index,lang,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
+  console.log(n,topic,index,lang,frames,bytes.length,Math.round(frames*1000/(Date.now()-start))+'fps');
+}
+try{
+  for(let n=+first;n<Math.min(+limit,catalogue.length);n+=+step){
+    const receipt=path.join(output,String(n).padStart(4,'0')+'.json');
+    if(await exists(receipt)){
+      const prior=JSON.parse(await fs.readFile(receipt,'utf8'));
+      if((prior.matrix||false)===usesMatrix(catalogue[n].topic) && prior.voice===path.basename(catalogue[n].url,'.m4a') && await exists(path.join(output,prior.file)))continue;
+    }
+    try {
+      await render(await prepare(n));
+    } catch(error) {
+      console.error('Render failed',n,error.message);
+      process.exitCode=1;
+      if(tab.isClosed() || !browser.isConnected())break;
+    }
+  }
+} finally {await browser.close()}

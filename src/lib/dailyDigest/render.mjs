@@ -453,7 +453,10 @@ export function alertFixLines(it) {
             lines.push(`${fmtInt(f.reviewed_synthetic)} of ${fmtInt(synthetic)} synthetic drills reviewed${
                 reviews ? ` (Review: ${reviews})` : ' (review pending)'}`);
         }
-        return `${f.alertname}: ${lines.join('; ')}`;
+        const recurrenceNote = Number.isFinite(f.recurrence_count_7d) && f.recurrence_count_7d >= 3
+            ? ` [Escalated: ${fmtInt(f.recurrence_count_7d)} unverified self-recoveries in 7d]`
+            : '';
+        return `${f.alertname}: ${lines.join('; ')}${recurrenceNote}`;
     });
 }
 
@@ -1366,6 +1369,38 @@ function tourSourceCard(digest) {
     return cardOpen('Tour Schedule Sources') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
+/**
+ * Quiet informational review queue for Meta ad mappings auto-inferred in the
+ * last 7 days (`club_invite_ad_offer_map.source = 'auto_inferred'`).
+ * Never rendered as a critical alert.
+ */
+export function autoInferredMappingsRows(digest) {
+    const items = Array.isArray(digest?.meta_auto_inferred_mappings?.items)
+        ? digest.meta_auto_inferred_mappings.items
+        : [];
+    if (!items.length) return [];
+    const rows = items.slice(0, 15).map((item) => {
+        const label = item.label ? `${item.label} (${item.adId})` : item.adId;
+        const created = item.createdAt ? String(item.createdAt).slice(0, 10) : 'recent';
+        return [
+            label,
+            item.offerType || 'chips25',
+            `Auto-inferred on ${created}. Confirm or override to source='operator' in club_invite_ad_offer_map.`,
+        ];
+    });
+    if (items.length > 15) {
+        rows.push(['Additional Auto-Inferred Mappings', `+${fmtInt(items.length - 15)} more`, 'Review remaining rows in club_invite_ad_offer_map.']);
+    }
+    return rows;
+}
+
+function autoInferredMappingsCard(digest) {
+    const rows = autoInferredMappingsRows(digest);
+    if (!rows.length) return '';
+    const days = Number(digest?.meta_auto_inferred_mappings?.window_days) || 7;
+    return listCard(`Meta Ad Mappings Awaiting Review (${fmtInt(days)}d)`, rows);
+}
+
 export function buildSubject(digest) {
     const m = digest.metrics || {};
     const n = (digest.attention || []).length;
@@ -1430,6 +1465,7 @@ export function buildHtml(digest, opts = {}) {
         if (def.title === 'Cost And Capacity' && opts.costs) body += costsCard(opts.costs);
     }
 
+    body += autoInferredMappingsCard(digest);
     body += freshnessCard(digest);
     body += academyReminderCard(digest);
     if (opts.email && opts.viewUrl) body += listCard('Full Player And Horse Details', [['View This Digest Online', 'Complete Report', 'The signed link above contains every player, game and horse roster entry.']]);
@@ -1931,6 +1967,12 @@ export function buildText(digest, opts = {}) {
     if (growthRows.length) {
         lines.push('', 'SEARCH GROWTH, LAST 30 DAYS');
         for (const [label, value, sub] of growthRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const autoInferredRows = autoInferredMappingsRows(digest);
+    if (autoInferredRows.length) {
+        const days = Number(digest?.meta_auto_inferred_mappings?.window_days) || 7;
+        lines.push('', `META AD MAPPINGS AWAITING REVIEW (${fmtInt(days)}D)`);
+        for (const [label, value, sub] of autoInferredRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const roster = horseRosterRows(digest);
     if (roster.length) {

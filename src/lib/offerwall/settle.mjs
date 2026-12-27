@@ -300,9 +300,54 @@ async function alreadyDecided(supabase, event) {
   return '';
 }
 
+/**
+ * Torox sends a reversal as a new postback with a different `id` from the
+ * credit it takes back (Torox publisher guide, "Reversal Postbacks"). The
+ * ledger finds the credit by transaction id, so the reversal is pointed at the
+ * credit for the same player and offer (`oid`) that is still credited or held.
+ * When the reversed amount matches one of them, that one is chosen; otherwise
+ * the newest. A reversal whose own id is a credit is left alone.
+ */
+export async function resolveToroxReversalReference(supabase, event) {
+  if (event?.provider !== 'torox' || event?.kind !== 'reversal') return event;
+  const userId = stableOfferwallUserId(event.userId);
+  const reversalId = String(event.transactionId || '');
+  const oid = String(event.raw?.query?.oid ?? event.raw?.body?.oid ?? event.offerId ?? '').trim();
+  if (!userId || !reversalId || !oid) return event;
+
+  const { data, error } = await supabase
+    .from('offerwall_ledger')
+    .select('transaction_id, status, diamonds, raw_payload, created_at')
+    .eq('provider', 'torox')
+    .eq('user_id', userId)
+    .eq('kind', 'credit')
+    .limit(500);
+  if (error) throw new Error(`torox credits unread: ${error.message}`);
+  const credits = data || [];
+  if (credits.some((row) => String(row.transaction_id) === reversalId)) return event;
+
+  const oidOf = (row) => String(
+    row?.raw_payload?.query?.oid ?? row?.raw_payload?.body?.oid ?? row?.raw_payload?.offerId ?? '',
+  ).trim();
+  const open = credits
+    .filter((row) => ['credited', 'held'].includes(row.status) && oidOf(row) === oid)
+    .sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0));
+  if (!open.length) return event;
+  const want = Math.abs(Math.trunc(Number(event.diamonds) || 0));
+  const match = (want > 0 && open.find((row) => Math.abs(Math.trunc(Number(row.diamonds) || 0)) === want)) || open[0];
+  return { ...event, referenceId: String(match.transaction_id) };
+}
+
 export async function settleWithDatabase(supabase, event, env = process.env) {
   const userId = stableOfferwallUserId(event.userId);
   if (!userId) return { ok: false, status: 'unknown_user', diamonds: 0 };
+
+  try {
+    event = await resolveToroxReversalReference(supabase, event);
+  } catch (error) {
+    // The partner is asked to send it again, and the stored message waits.
+    return { ok: false, status: 'db_error', error: error.message, diamonds: 0 };
+  }
 
   let decided;
   try {

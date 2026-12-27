@@ -142,3 +142,29 @@ test('an interrupted completion recovers its pending receipt and only celebrates
   assert.equal(app.root.findByType('output').props.result.diamondsAwarded, 1000);
   assert.deepEqual(collects, 2);
 });
+
+test('an unverified player is offered verification before answering, with a safe path back', async (t) => {
+  const { click, text, app } = await mount(t, (name, body) => {
+    if (name === 'status') return { canStart: true, phoneVerified: false };
+    assert.equal(name, 'session');
+    return body ? { reason: 'verify_phone', error: 'Verify Your Phone' } : { started: false };
+  });
+  assert.match(text(), /A Verified Phone Is Required/);
+  await click('Agree And Start');
+  assert.equal(app.root.findByType('a').props.href, '/hub/verify-phone?choice=phone&from=survey-check&next=%2Fhub%2Fplayer-survey');
+  assert.equal(app.root.findAllByType('button').some(button => button.children.includes('Save And Continue')), false);
+});
+
+test('a saved draft must pass the server identity gate again before resume', async (t) => {
+  let resumed = false;
+  const { click, app } = await mount(t, (name, body) => {
+    if (name === 'status') return { canStart: true };
+    assert.equal(name, 'session');
+    if (!body) return { started: true, questions: [question('employment')], answers: {} };
+    resumed = true;
+    return { reason: 'phone_changed', error: 'Contact Support' };
+  });
+  await click('Resume Survey');
+  assert.equal(resumed, true);
+  assert.equal(app.root.findByType('a').props.href, '/hub/help');
+});

@@ -50,7 +50,7 @@ const BANKROLL_SCHEMA = hubProductSchema({
   path: '/hub/bankroll-manager',
   name: 'Smarter.Poker Bankroll Manager',
   description:
-    'Bankroll Tracking For Poker Players: Log Sessions, Analyse Leaks, Track ROI And See Variance Over Time. Free To Use, No Real-Money Gambling.',
+    'Bankroll Tracking For Poker Players: Log Sessions, Analyse Leaks, Track ROI And See Variance Over Time. Free To Use, No Buy-In Necessary.',
   applicationCategory: 'FinanceApplication',
   trail: [['Hub', '/hub'], ['Bankroll Manager', '/hub/bankroll-manager']],
   faqs: BANKROLL_MANAGER_FAQS,

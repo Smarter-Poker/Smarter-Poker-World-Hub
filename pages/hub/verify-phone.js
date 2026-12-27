@@ -275,7 +275,12 @@ export default function VerifyPhonePage() {
     );
     const queryChoice = readWelcomeChoice(router.query.choice ?? initialQuery?.get('choice'));
     const fromRewards = (router.query.from ?? initialQuery?.get('from')) === 'rewards';
+    // An older profile may show a verified flag without the service-recorded
+    // proof required for the survey. Let that player complete the normal OTP.
+    const surveyCheck = (router.query.from ?? initialQuery?.get('from')) === 'survey-check'
+        && queryNext === '/hub/player-survey';
     const selfParts = [];
+    if (surveyCheck) selfParts.push('from=survey-check');
     if (queryChoice) selfParts.push(`choice=${queryChoice}`);
     if (fromRewards) selfParts.push('from=rewards');
     if (isWelcome) selfParts.push('welcome=1');
@@ -514,7 +519,7 @@ export default function VerifyPhonePage() {
                     .maybeSingle();
                 if (cancelled) return;
                 if (readErr) console.warn('[verify-phone] profile read failed:', readErr.message);
-                if (profile?.phone_verified === true) setAlreadyVerified(true);
+                if (profile?.phone_verified === true && !surveyCheck) setAlreadyVerified(true);
                 if (!readErr && profile && isWelcome && !shouldOfferPhoneWelcome(profile)) {
                     window.location.replace(queryNext || '/hub');
                     return;
@@ -523,7 +528,7 @@ export default function VerifyPhonePage() {
             if (!cancelled) setProfileChecked(true);
         })();
         return () => { cancelled = true; };
-    }, [user?.id, isWelcome, queryNext]);
+    }, [user?.id, isWelcome, queryNext, surveyCheck]);
 
     // No ?next=: ask the database whether this account still owes a visit to
     // an invited club's join page.

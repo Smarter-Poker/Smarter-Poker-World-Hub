@@ -44,7 +44,11 @@ export function shots(page, lang) {
   return rows;
 }
 
-export function filmPlan(page, lang, url, duration, timing) {
+export function usesMatrix(topic) {
+  return topic === 'read-a-starting-hand-chart' || topic === 'compare-starting-hands';
+}
+
+export function filmPlan(page, lang, url, duration, timing, topic) {
   const hash = voiceHashFromUrl(url);
   const plan = readAlongPlan(page, lang, hash);
   if (!plan || !Number.isFinite(duration) || duration <= 0) throw Error('Recording mismatch');
@@ -97,5 +101,10 @@ export function filmPlan(page, lang, url, duration, timing) {
     const label = page.topicHeading || (page.question ? (lang === 'es' ? 'Tu decisión' : 'Your decision') : page.title);
     return { start, text:caption, label, cards:[], detail:caption, ...figure };
   });
-  return { beats, seed: parseInt(hash.slice(0,8),16) };
+  const table = page.tableHighlight;
+  const active = table?.active || table?.seats || [];
+  const seats = table?.seats?.length >= 6 ? table.seats :
+    table && active.every(seat=>['UTG','HJ','CO','BTN','SB','BB'].includes(seat)) ?
+      ['UTG','HJ','CO','BTN','SB','BB'] : null;
+  return { matrix:usesMatrix(topic), corner: !!page.examples?.[0]?.annotations, seats, active, beats, seed: parseInt(hash.slice(0,8),16) };
 }

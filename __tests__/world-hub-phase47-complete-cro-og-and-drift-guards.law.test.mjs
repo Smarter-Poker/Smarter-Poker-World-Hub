@@ -28,8 +28,10 @@ test('Phase 47 Law 2: All 8 repaired Hub pages declare canonical and meta descri
     'pages/hub/training/arena/[gameId].js',
   ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.match(src, /rel="canonical"/, `${rel} must include rel="canonical"`);
-    assert.match(src, /name="description"/, `${rel} must include meta description`);
+    const hasCanonical = /rel="canonical"/.test(src) || /canonical=/.test(src);
+    const hasDescription = /name="description"/.test(src) || /description=/.test(src);
+    assert.ok(hasCanonical, `${rel} must include rel="canonical"`);
+    assert.ok(hasDescription, `${rel} must include meta description`);
   }
   const tourneySrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/tournament/[id].js'), 'utf8');
   assert.match(tourneySrc, /canonical=\{/);

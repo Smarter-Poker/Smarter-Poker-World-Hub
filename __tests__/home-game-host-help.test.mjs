@@ -42,10 +42,11 @@ test('listing: co-host cannot read it, private, paused, inactive, listed', () =>
 test('seats, address, streaming and hand-off', () => {
   assert.equal(diagnose('seats', { groupId: g, game, openTables: 0 }).status, 'action');
   assert.equal(diagnose('seats', { groupId: g, game, openTables: 1 }).status, 'ok');
-  assert.equal(diagnose('address', { groupId: g, game: { ...game, address_visible_to: 'all' } }).status, 'action');
-  assert.equal(diagnose('address', { groupId: g, game: { ...game, address_visible_to: 'approved' } }).status, 'ok');
-  assert.equal(diagnose('address', { groupId: g, game }).status, 'ok');
-  assert.equal(diagnose('address', { groupId: g, game: { ...game, address_visible_to: null } }).status, 'unknown');
+  for (const rule of ['all','approved','rsvp',null]) {
+    const result = diagnose('address', { groupId:g, game:{...game,address_visible_to:rule} });
+    assert.equal(result.status,'ok');
+    assert.match(result.finding,/Contact You Directly/);
+  }
   assert.equal(diagnose('stream', { groupId: g, staff: false }).status, 'action');
   assert.equal(diagnose('stream', { groupId: g, staff: true }).fix.href, '/room-live?group=group-1');
   assert.equal(diagnose('handoff', { groupId: g, owner: false }).status, 'action');

@@ -346,7 +346,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Set or Trips: Two Names for Three of a Kind',
         paragraphs: [
           'With a pocket pair (two private cards of the same rank) such as 8♠ 8♦, a third eight on the board gives you a set. The board shows only one eight, so other players have a hard time seeing your hand.',
-          'When the board already shows a pair, such as 8♥ 8♣, and you hold one eight, such as A♠ 8♦, you have trips. It is the same hand category, but everyone can see the pair on the board. Another player holding the last eight would have trips too. Then the kickers decide.',
+          'You hold A♠ 8♦ on an 8♥ 8♣ 5♠ flop. Your opponent has K♣ 8♠. You both have trips. Your ace kicker beats the king for now. The turn and river could still change the result.',
         ],
         bullets: [
           'Set: a pair in your hand plus one matching card on the board.',
@@ -389,13 +389,13 @@ export const PHASE_1_LESSONS = withTransferExamples({
     summary:
       'A straight uses five ranks in a row. A flush uses five cards of one suit. A full house combines three of one rank with two of another.',
     workedExample:
-      'One player has five hearts. Another has five ranks in a row in different suits. The flush beats the straight.',
+      'One player has five hearts. Another has five consecutive ranks in a mix of suits. The flush beats the straight.',
     durationMin: 7,
     sections: [
       {
         heading: 'The Six Stronger Hands',
         paragraphs: [
-          'Above three of a kind come six stronger hands. Each one is harder to make than the one below it, which is why it ranks higher.',
+          'Above three of a kind come six stronger hands. The last is a special case. A royal flush is the highest possible straight flush.',
         ],
         bullets: [
           'Straight: five ranks in a row in mixed suits. 9♠ 8♦ 7♣ 6♥ 5♠ is a nine-high straight. The higher top card wins.',
@@ -552,8 +552,8 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'When Both Hands Are the Same',
         paragraphs: [
-          'Compare all five ranks. If they match exactly, the players split the pot. Suits never break a tie.',
-          'If a split pot cannot be divided evenly, the leftover chip goes to the first tied player clockwise from the button.',
+          'Compare the hand categories first. If the categories and all five ranks match, the players split the pot. Suits never break a tie.',
+          'In tournaments, a leftover chip usually goes to the first tied player clockwise from the button.',
         ],
         cards: {
           hero: ['As', 'Kd'],
@@ -599,7 +599,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'The Highest and Lowest Straights',
         paragraphs: [
-          'The ace is the only card that can sit at either end of a straight, but never in the middle.',
+          'An ace can play above a king or below a two in a straight. It can never connect the king to the two.',
           'At the top is A-K-Q-J-T, the highest straight, often called Broadway. At the bottom is 5-4-3-2-A, called the wheel, where the ace counts as one. The wheel is a five-high straight, not an ace-high straight, so 6-5-4-3-2 (six-high) beats it.',
         ],
         bullets: [
@@ -617,7 +617,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Two More Straight Questions',
         paragraphs: [
-          'Does a wheel in spades beat a wheel in hearts? No. Suits never break ties, so two identical straights split the pot. The only exception is when one player’s five cards are all one suit, because that hand is a straight flush.',
+          'Compare a wheel in spades with a wheel in hearts from a different deal. Both are five-high straight flushes. They rank equally because suits never break ties. Each beats a mixed-suit wheel, which is a straight.',
           'Can six cards in a row beat a five-card straight? A hand is only ever five cards, so use the highest five in the run. On 8-7-6-5-2 with 9-4 in your hand, your hand is a nine-high straight, 9-8-7-6-5.',
           'One more wheel to know. When all five cards of a wheel share one suit, the hand is no longer just a straight. It is a straight flush, which beats four of a kind and every hand below it.',
         ],
@@ -716,7 +716,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     summary:
       'Count one column of chips, multiply by the number of matching columns and add any loose chips. Check each chip’s printed value first.',
     workedExample:
-      'One stack holds twenty chips worth 5 each. A matching stack and two loose chips worth 5 each bring the total to 210 chips.',
+      'One stack holds twenty chips worth 5 each. A matching stack and two loose chips worth 5 each make 42 chips worth 210 in total.',
     durationMin: 4,
     sections: [
       {
@@ -744,7 +744,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Keep your higher-value chips visible at the front of your stack when you play live.',
-          'If you cannot see another player’s stack clearly, you may ask for a count.',
+          'Ask for a clear view of any stack. Under tournament rules, you can request an exact count when it is your turn and you face an all-in.',
         ],
       },
     ],
@@ -787,11 +787,11 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'The Smallest Legal Raise',
         paragraphs: [
-          'In no-limit Hold’em you can raise as much as every chip you have, but there is a floor on the smallest raise. The rule: a raise must add at least as much as the last bet or raise added.',
-          'So find the last increase, then add it to the current price. Smallest raise total = current bet + size of the last increase. It is not simply double the current bet.',
+          'In no-limit Hold’em you can raise as much as every chip you have, but there is a floor on the smallest raise. A full raise must add at least the size of the last full bet or raise on this street.',
+          'Add the last full increase to the current price to find the minimum full raise. Doubling the current price can give the wrong answer.',
         ],
         bullets: [
-          'The smallest bet after the flop is one big blind: 2 chips in a 1/2 game.',
+          'The minimum opening bet after the flop is one big blind, or 2 in a 1/2 game. A player with less can go all-in.',
           'Before the flop with blinds of 1/2, the first raiser makes it 10. That raise added 8 to the big blind of 2.',
           'So the smallest re-raise is to 10 + 8 = 18 chips, not 20.',
           'After the flop, player A bets 10 and player B raises to 35, an increase of 25. Player C’s smallest re-raise is to 35 + 25 = 60, not 70.',
@@ -805,20 +805,20 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'When a Player Goes All-In for Less',
         paragraphs: [
-          'Going all-in means putting in every chip you have left, and the next lesson covers it fully. You may always go all-in, even when it is less than a full raise. Suppose a player has only 13 chips and goes all-in over the 10-chip raise. That adds just 3, not a full 8.',
+          'Going all-in means putting in every chip you have left, and the next lesson covers it fully. If you can raise but lack chips for a full raise, you can go all-in. Suppose a player has only 13 chips and goes all-in over the 10-chip raise. That adds just 3, not a full 8.',
           'In most cardrooms, a short all-in like this does not give players who already acted a new chance to raise. If everyone else just calls the 13, the player who raised to 10 may call the extra 3 or fold. That player may not raise again.',
         ],
         bullets: [
-          'Going all-in is always allowed, for any number of chips.',
-          'An all-in smaller than a full raise does not let players who already acted raise again.',
-          'At Smarter.Poker tables the minimum-raise button works out the legal amount for you, so you can watch the rule in action.',
+          'You need the right to raise to go all-in for more than a call.',
+          'Several short all-ins can reopen betting if together they make you face at least a full raise since your last action.',
+          'The minimum-raise button shows the legal total.',
         ],
       },
     ],
     keyTakeaways: [
-      'After the flop, the smallest bet is one big blind.',
+      'After the flop, the smallest full bet is one big blind.',
       'Smallest raise total = current bet + the last increase. With a big blind of 2 and a raise to 10, the smallest re-raise is to 18, not 20.',
-      'An all-in for less than a full raise is always allowed, but it does not reopen raising for players who already acted.',
+      'If you have the right to raise, you may go all-in for less than a full raise. Check the total increase each player faces before reopening action.',
     ],
     mythBuster: {
       myth: 'A minimum raise always means doubling the previous bet.',
@@ -1049,7 +1049,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     phaseNumber: 1,
     headline: 'Whose Turn Is It?',
     summary:
-      'Before the flop, action starts to the left of the big blind. After the flop, the first remaining player clockwise from the button acts first.',
+      'Before the flop, start to the left of the big blind. On later streets, start clockwise from the button. Skip anyone who folded or is all-in.',
     workedExample:
       'At a six-player table, the player after the big blind acts first before the flop. If everyone stays in, the small blind acts first on the flop.',
     durationMin: 4,
@@ -1064,7 +1064,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         bullets: [
           'Before the flop: UTG, HJ, CO, BTN, SB, BB.',
           'Flop, turn and river: SB, BB, UTG, HJ, CO, BTN.',
-          'Skip anyone who folded. If the small blind folded, the big blind acts first after the flop.',
+          'Skip folded and all-in players. If the small blind folds, the big blind goes first if able to act.',
           'With only two players, the button posts the small blind, acts first before the flop and acts last after it.',
         ],
         tableHighlight: {
@@ -1076,12 +1076,12 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'How to Avoid Acting Out of Turn',
         paragraphs: [
-          'When the flop comes, find the button and trace clockwise to the first player who still has cards. That player acts first. Wait for your turn before you check, bet or even reach for your chips.',
+          'On the flop, start clockwise from the button. Find the first player who has cards and chips left to bet. Wait for your turn before you check, bet or even reach for your chips.',
         ],
         bullets: [
           'Before the flop, start counting from the big blind.',
           'After the flop, start counting from the button.',
-          'If the button is still in the hand, it always acts last after the flop.',
+          'If the button can act, it goes last on the first pass. A raise can send the action around again.',
         ],
       },
     ],
@@ -1142,7 +1142,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Same Cards, Different Seat',
         paragraphs: [
-          'Q♠ J♠ are the same two cards in every seat. They are easier to play on the button, where you act last after the flop. They are harder to play in the small blind, where you act first on every street.',
+          'Q♠ J♠ are the same two cards in every seat. They are easier to play on the button, where you act last after the flop. They are harder to play in the small blind, where you act first on the flop, turn and river at a six-player table.',
           'So do not only ask "what are my cards?" Also ask "will I act before or after the other players?"',
         ],
         bullets: [
@@ -1191,25 +1191,25 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Which Seats Win the Most',
         paragraphs: [
-          'Look at winning players over many thousands of hands and you see the same pattern. The button wins the most. The cutoff comes next. Both blinds lose chips.',
-          'How can good players lose in the blinds? Every big blind hand starts with 1 big blind already paid. A player who folded every big blind would lose 100 big blinds for every 100 hands in that seat. Good players still lose in the blinds, but far less than that, and they win more than it back from the button and cutoff.',
+          'At a six-player table, the button has the best position after the flop. The cutoff is next. Even winning players often lose chips overall in the blinds.',
+          'How can good players lose in the blinds? Every big blind hand starts with 1 big blind already paid. A player who folded every big blind would lose 100 big blinds for every 100 hands in that seat. Choosing when to defend can reduce that loss.',
         ],
         bullets: [
           'Button: pays no blind and acts last on every street after the flop. The best seat.',
           'Cutoff: after the flop, only the button can act after it. The second-best seat.',
-          'Small blind: pays half a big blind and acts first on every street after the flop. The hardest seat.',
+          'Small blind: pays 1 in a 1/2 game and acts first on the flop, turn and river.',
           'Big blind: pays a full big blind and acts before everyone except the small blind after the flop, but it acts last before the flop.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
           active: ['BTN', 'SB', 'BB'],
-          note: 'The button wins the most. The blinds lose chips because they pay forced bets and act early after the flop.',
+          note: 'The button acts last after the flop. The blinds pay forced bets and act early.',
         },
       },
       {
         heading: 'Why This Takes the Pressure Off',
         paragraphs: [
-          'Folding your big blind several times in a row can feel like losing. It is not a mistake: everyone pays the same blinds as the button goes around the table.',
+          'Folding your big blind several times in a row can feel like losing. The streak alone tells you little. Judge each fold by your cards, the price and the players still in the hand.',
           'Your edge comes from three habits. Play more hands from the cutoff and button. Be careful in the early seats. Do not add chips from the blinds just because you already paid.',
         ],
         bullets: [
@@ -1259,7 +1259,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         paragraphs: [
           'Before the flop, the players who act after you can still call or raise. Two things improve as your seat gets closer to the button.',
           'First, fewer players are left behind you. From the first seat at a six-player table, five players still have cards to look at, and any of them may hold a strong hand. On the button, only the two blinds remain.',
-          'Second, if a player calls your raise from the button, you will act last after the flop. From an early seat, most callers will act after you.',
+          'Second, suppose you raise on the button and the big blind calls. You act last on the flop. If you raise from an early seat and the button calls, the button acts after you.',
         ],
         bullets: [
           'Early seats: play fewer hands, and only stronger ones.',

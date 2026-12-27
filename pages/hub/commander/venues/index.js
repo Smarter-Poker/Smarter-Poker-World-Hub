@@ -13,6 +13,7 @@ import Link from 'next/link';
 import LocationEnableModal from '../../../../src/components/ui/LocationEnableModal';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import {
   MapPin,
   Search,
@@ -260,6 +261,10 @@ export default function VenueDiscoveryPage({ initialVenues = [] }) {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Filters */}
           <div className="flex gap-2 overflow-x-auto pb-2">
             {[

@@ -223,3 +223,30 @@ test('the next game is chosen in one place', () => {
 
 import * as directory from '../src/lib/home-games/geoDirectoryServer.mjs';
 import * as locations from '../src/lib/home-games/locationUtils.js';
+
+import { tournamentCard, offeredGames, gameMatches } from '../src/lib/home-games/venueSchedule.mjs';
+import { discoverPages, directoryFilter } from '../src/lib/home-games/savedSearchMatch.mjs';
+
+test('venue cards use dated local occurrences only, never the regular Saturday template', () => {
+  const now = Date.parse('2026-12-27T03:00Z');
+  const group = { id:'g', timezone:'America/Chicago', settings:{ tournaments:[{ name:'Bounty' }] } };
+  const event = { id:'a', group_id:'g', scheduled_date:'2026-12-26', start_time:'22:00', format:'tournament',status:'confirmed' };
+  assert.deepEqual(tournamentCard(group, null, now), []);
+  assert.equal(tournamentCard(group, event, now)[0]._is_today, true);
+  assert.equal(tournamentCard(group, {...event,scheduled_date:'2026-12-28'}, now)[0]._days_away, 2);
+  for (const change of [{start_time:'19:00'}, {format:'cash'}, {status:'cancelled'}, {group_id:'other'}, {status:'playing'}]) {
+    assert.deepEqual(tournamentCard(group, {...event,...change}, now), []);
+  }
+});
+
+test('directory and saved filters retain secondary tables and normalize Holdem', async () => {
+  const group = { id:'g', default_game_type:'nlhe', settings:{tables:[{game_type:'plo'}, {game_type:'nlh'}]} };
+  const games = offeredGames(group);
+  assert.deepEqual(games, ['NLH','PLO']);
+  for (const key of ['nlh','nlhe','plo']) assert.equal(gameMatches(games,key), true);
+  const row = directoryRow({...group, games_offered:games});
+  assert.equal(directoryFilter([row], {filters:{gameType:'plo'}}, null).length, 1);
+  const pages = await discoverPages(async offset => ({success:true, groups:offset ? [group] : [], pagination:{has_more:!offset,next_offset:50}}));
+  assert.deepEqual(pages,[group]);
+  await assert.rejects(discoverPages(async () => ({success:true,groups:[],pagination:{has_more:true,next_offset:0}})),/Invalid Discovery/);
+});

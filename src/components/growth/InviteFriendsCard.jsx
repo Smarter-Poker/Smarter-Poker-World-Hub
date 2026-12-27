@@ -89,7 +89,7 @@ export default function InviteFriendsCard() {
             <div className={styles.content}>
                 <h2 id="invite-friends-title" className="bridge-metal">Invite Friends</h2>
                 <p className={styles.description}>
-                    Invite As Many Friends As You Like. When A Friend Joins And Plays Their First Hand, You Each Receive {REFERRAL_BONUS_CHIPS.toLocaleString('en-US')} Play Chips.
+                    Invite As Many Friends As You Like. When A Friend Joins And Plays Their First Hand, You Each Receive {REFERRAL_BONUS_CHIPS.toLocaleString('en-US')} Chips. No Buy-In Necessary.
                 </p>
                 {loading ? (
                     <p role="status">Loading Your Invite Link</p>

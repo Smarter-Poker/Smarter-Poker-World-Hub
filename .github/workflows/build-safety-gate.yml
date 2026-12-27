@@ -170,6 +170,10 @@ jobs:
           # rather than skipping - a gate that reports success for a check it
           # never ran is the thing this whole file exists to prevent.
           fetch-depth: 0
+          # Every commit, but only this revision's files (2026-12-26). The old
+          # contents of every file on all 541 branches were 3.6 GB and 72 to 155
+          # seconds; git asks for an old file only when a check reads it.
+          filter: blob:none
       # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
       - name: Check out once more when the first try did not finish
         if: steps.source.outcome != 'success'
@@ -177,6 +181,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Record Start Time
         id: timer
@@ -190,6 +195,7 @@ jobs:
       # exact dependency tree before this check runs.
       - &setup-node
         name: Setup Node.js For Training Authority
+        timeout-minutes: 3
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
@@ -279,6 +285,7 @@ jobs:
 
       - &restore-node-modules
         name: Restore node_modules For Training Authority
+        timeout-minutes: 3
         id: training-authority-nm-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -287,6 +294,7 @@ jobs:
 
       - &install-node-modules
         name: Install Dependencies For Training Authority
+        timeout-minutes: 10
         if: steps.training-authority-nm-cache.outputs.cache-hit != 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
@@ -431,6 +439,9 @@ jobs:
           __tests__/home-game-setup-wizard.test.mjs
           __tests__/home-game-timezone-fallback.law.test.mjs
           __tests__/world-hub-phase80-home-games-seo-aeo-geo.law.test.mjs
+          __tests__/world-hub-phase81-home-games-templates-and-tools.law.test.mjs
+          __tests__/world-hub-phase82-bar-league-and-ai-home-games.law.test.mjs
+          __tests__/world-hub-phase83-charity-qr-intl-home-games.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -784,10 +795,11 @@ jobs:
       # it refuses a freshly generated key. 31b refuses a migration that adds
       # a SECURITY DEFINER routine without SET search_path, a table grant to
       # anon/PUBLIC, or a public table without RLS, and also runs the
-      # explicit-table-access audit here, inside this required context (its
-      # own job, U4.4, is not required). Both scripts are byte-identical in
+      # explicit-table-access audit here (U4.4 runs it too, beside the
+      # PostgreSQL proofs). Both scripts are byte-identical in
       # Club Arena; the secret gate also runs in Club Commander's `build`.
       - name: "CHECK 31a: No secret in the commits this pull request adds"
+        timeout-minutes: 5
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
@@ -1293,12 +1305,14 @@ jobs:
       # The ad hoc parser install took 55s a run when first measured on
       # 2026-09-04, which is why the focused TypeScript cache remains.
       - name: Restore the TypeScript parser CHECK 20 needs
+        timeout-minutes: 3
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/typescript
           key: ts5-parser-${{ runner.os }}-v1
 
       - name: "CHECK 20: Title Case on every player-facing page"
+        timeout-minutes: 4
         run: |
           if ! node -e "require.resolve('typescript')" 2>/dev/null; then
             npm install --no-save --no-audit --no-fund --ignore-scripts typescript@5 \
@@ -1588,6 +1602,7 @@ jobs:
       # a missing/wrong major or production-incompatible locale.
       - &install-postgres-17
         name: Install PostgreSQL 17 For Training Authority On Linux Runners
+        timeout-minutes: 4
         if: runner.os == 'Linux'
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
@@ -1661,12 +1676,14 @@ jobs:
       # before the check, and the check itself fails loudly in CI if it is still
       # missing rather than reporting a skip as a pass.
       - name: Restore the image codec CHECK 8 needs
+        timeout-minutes: 3
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/sharp
           key: sharp-avatar-guard-${{ runner.os }}-v1
 
       - name: Setup pinned Python for V31 scalar export contracts
+        timeout-minutes: 3
         id: v31-numeric-python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -1674,6 +1691,7 @@ jobs:
           update-environment: false
 
       - name: Install locked V31 test numerical dependencies
+        timeout-minutes: 4
         run: |
           '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
           "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
@@ -1692,6 +1710,7 @@ jobs:
         if: matrix.shard == 1
 
       - name: "CHECK 8: Auth-critical files exist"
+        timeout-minutes: 17
         env:
           # _test-guards-exist imports over 1,000 files. Split across the parts
           # listed below it, or one core runs them all (675 s on 2026-12-24).
@@ -1879,6 +1898,8 @@ jobs:
             __tests__/third-party-scripts-are-inventoried.test.mjs \
             __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
+            __tests__/home-games-commander-pnm-seo-cannot-regress.law.test.mjs \
+            __tests__/public-hub-seo-cannot-regress.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
             __tests__/a-video-link-reaches-a-live-video.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
@@ -1952,6 +1973,10 @@ jobs:
             __tests__/a-partner-payout-is-never-lost.law.test.mjs \
             __tests__/earn-diamonds-no-regression.law.test.mjs \
             __tests__/micro-tasks-tell-the-truth.law.test.mjs \
+            __tests__/rejected-campaign-cannot-return.law.test.mjs \
+            __tests__/priority-games-hide-unreachable-milestones.law.test.mjs \
+            __tests__/cross-account-title-collision.law.test.mjs \
+            __tests__/promotions-tasks-stay-honest.law.test.mjs \
             __tests__/player-survey-quality.test.mjs \
             __tests__/player-survey-celebration.test.mjs \
             __tests__/player-survey-experience.test.mjs \
@@ -2024,11 +2049,13 @@ jobs:
       # Enforce React Rules of Hooks with zero allowlist across pages/ and src/,
       # and verify Messenger DOM reconciliation safety invariants.
       - name: "CHECK 28B: React Rules of Hooks & Messenger DOM Reconciliation Safety"
+        timeout-minutes: 6
         run: |
           node scripts/ci/check-react-hooks-rules.mjs
           node --test __tests__/react-hooks-rules-gate.test.mjs __tests__/messenger-dom-reconcile-safety.law.test.mjs
 
       - name: "CHECK 24: Training server-authority contracts"
+        timeout-minutes: 6
         run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
 
       - name: Training Featured Lobby Interactions And Catalog
@@ -2089,6 +2116,7 @@ jobs:
       # scratch dir, full stdout/stderr capture, and non-zero failure propagation.
       # Heaviest suites are listed first to minimize parallel tail latency.
       - name: Run PostgreSQL 17 Qualification Suites In Parallel
+        timeout-minutes: 10
         id: owner_notification_postgres
         run: |
           node scripts/ci/run-pg17-suites-parallel.mjs --concurrency 4 <<'PG17_SUITES'
@@ -2353,6 +2381,7 @@ jobs:
           PG17_SUITES
 
       - name: Retain Owner Notification PostgreSQL Evidence
+        timeout-minutes: 3
         if: always() && steps.owner_notification_postgres.outcome != 'skipped'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -2383,11 +2412,13 @@ jobs:
         run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
 
       - name: Setup Python For PokerAtlas Session Contracts
+        timeout-minutes: 3
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
 
       - name: PokerAtlas Persistence And Real Session Teardown Contracts
+        timeout-minutes: 10
         run: |
           python -m venv "$RUNNER_TEMP/pnm-session-contracts"
           "$RUNNER_TEMP/pnm-session-contracts/bin/python" -m pip install python-dotenv==1.2.2 patchright==1.58.2
@@ -2464,6 +2495,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       
       - name: Setup Node.js
+        timeout-minutes: 3
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         env:
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -2519,6 +2551,7 @@ jobs:
           key: nm-wh-typecheck-${{ runner.os }}-node20-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
+        timeout-minutes: 10
         if: steps.nm-cache.outputs.cache-hit != 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
@@ -2538,6 +2571,7 @@ jobs:
           }
 
       - name: "CHECK: TypeScript compilation (advisory)"
+        timeout-minutes: 4
         continue-on-error: true
         run: |
           echo "Running TypeScript check (advisory — does not block deploy)..."
@@ -2555,11 +2589,13 @@ jobs:
       # required job because Pre-Deploy Safety Checks already runs 22 of its 30
       # minutes, and a new job would not be a required one.
       - name: Setup Node.js 22 for the leftover tests
+        timeout-minutes: 3
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.x'
 
       - name: Every Test No Workflow Lists
+        timeout-minutes: 17
         run: node scripts/ci/run-unlisted-tests.mjs
 
   # ═══════════════════════════════════════════════════════════════════

@@ -11,10 +11,114 @@ export function termsDigest(row) {
 }
 
 export function reviewedTask(row) {
-  if (!row || !REVIEWED.has(row.id) || row.hidden_reason ||
+  if (!row || WITHHELD.has(row.id) || !REVIEWED.has(row.id) || row.hidden_reason ||
       !['live', 'featured', 'probation'].includes(row.status)) return false;
   if (row.milestones != null && (!Array.isArray(row.milestones) || row.milestones.some(m => !m?.title || !(m.payoutDiamonds > 0)))) return false;
   return REVIEWED.get(row.id) === termsDigest(row);
+}
+
+export const HIDDEN_MILESTONE_REASON =
+  'top milestone not realistically reachable without spending, per public no-spend review Dec 26 2026; needs real-device verification before republishing';
+
+export const UNCERTAIN_IDENTITY_REASON =
+  'uncertain identity: Offerwall.GG 296429 has no store link in the repo or evidence and may duplicate OneShot Pool Elite (offerwallgg:1431)';
+
+export const WOODOKU_WITHHELD_REASON =
+  'same campaign as withheld ogads:79609: identical description and icon, both iOS';
+export const GOODS_PUZZLE_WITHHELD_REASON =
+  'same campaign as withheld ogads:77461: identical description and near-identical icon, both iOS';
+export const FUSION_BLOCKS_WITHHELD_REASON =
+  'uncertain identity vs withheld admantum:97265: same Android icon, same Complete Level 10 goal, same AdMantum placement app=53700';
+export const SKINCARE_WITHHELD_REASON =
+  'uncertain identity vs withheld ogads:78380: identical description and icon, both Android; stay unpublished if renewed';
+
+// Publication only. Stored partner terms, settlement, holds and claims stay on
+// the reviewed digest above. A hidden milestone is withheld, not deleted.
+const WITHHELD = new Map([
+  ['offerwallgg:296429', UNCERTAIN_IDENTITY_REASON], // OneShot Pool iOS
+  ['admantum:101483', WOODOKU_WITHHELD_REASON], // Woodoku Blast
+  ['admantum:99940', GOODS_PUZZLE_WITHHELD_REASON], // Goods Puzzle: Sort Challenge
+  ['admantum:100129', FUSION_BLOCKS_WITHHELD_REASON], // Fusion Blocks
+  ['admantum:100615', SKINCARE_WITHHELD_REASON], // Skincare Time
+]);
+
+// Approvals whose normalized title collides with a rejected or withheld
+// registry entry, kept because the December 26 title-collision review proved
+// they are different campaigns. Evidence is recorded per listing.
+export const PROVEN_DIFFERENT_CAMPAIGNS = new Map([
+  ['admantum:19670967', {
+    against: ['admantum:100661', 'admantum:100662', 'admantum:98958', 'ogads:76284'],
+    evidence: 'Ipsos iSay iOS pays for registration plus 2 completed surveys (90). The withheld copies pay for profile registration and mobile verification, are categorized as signups, and use the Ipsos iSay wordmark rather than the approved blue-star icon.',
+  }],
+  ['admantum:19670968', {
+    against: ['admantum:100661', 'admantum:100662', 'admantum:98958', 'ogads:76284'],
+    evidence: 'Ipsos iSay Android pays for registration plus 2 completed surveys (90). The withheld copies pay for profile registration and mobile verification, are categorized as signups, and use the Ipsos iSay wordmark rather than the approved blue-star icon.',
+  }],
+  ['offerwallgg:1706', {
+    against: ['offerwallgg:1705'],
+    evidence: 'Unscrew Frenzy 3D iOS 1706 is the platform sibling of rejected Android 1705. Same 14 level steps, consecutive upstream IDs 32-21164 vs 32-21163, different amounts on every step. 1706 milestones sum to 3,751 = payout 3,751; 1705 is off by 1.',
+  }],
+  ['offerwallgg:471386', {
+    against: ['offerwallgg:452251'],
+    evidence: 'Solitaire Deluxe 2 Android 471386 is the platform sibling of withheld iOS 452251. Consecutive upstream IDs 96-1946 vs 96-1947, different amounts from Level 10 on. 471386 milestones sum to 9,288 = payout 9,288.',
+  }],
+]);
+
+export function provenDifferentCampaign(listingId) {
+  return PROVEN_DIFFERENT_CAMPAIGNS.get(String(listingId || '').trim()) || null;
+}
+
+export function provenDifferentFrom(listingId, matchId) {
+  const proven = provenDifferentCampaign(listingId);
+  return Boolean(proven && Array.isArray(proven.against) && proven.against.includes(String(matchId || '').trim()) && proven.evidence);
+}
+
+const KEEP_MILESTONES = new Map([
+  ['offerwallgg:122', ['Collect 50 Coins.', 'Collect 500 Coins.', 'Collect 2,500 Coins.']],
+  ['offerwallgg:206', ['Collect 55 Coins.', 'Collect 250 Coins.', 'Collect 2,500 Coins.']],
+  ['offerwallgg:1431', ['Collect 55 Coins.', 'Collect 250 Coins.', 'Collect 2,500 Coins.']],
+  ['offerwallgg:513', ['Collect 150 Stars.']],
+  ['offerwallgg:195', ['Collect 40 Gems.', 'Collect 550 Gems.']],
+  ['offerwallgg:349', ['Collect 150 Gems.']],
+  ['offerwallgg:66', ['Collect 150 Gems.']],
+  ['offerwallgg:318', ['Install and open.', 'Complete Level 14.', 'Complete Level 20.', 'Complete Level 39.', 'Complete Level 80.', 'Complete Level 300.', 'Complete Level 500.', 'Complete Level 1,000.', 'Complete Level 1,600.', 'Complete Level 3,389.']],
+  ['offerwallgg:740', ['Install and open.', 'Complete Level 14.', 'Complete Level 20.', 'Complete Level 39.', 'Complete Level 80.', 'Complete Level 300.', 'Complete Level 500.', 'Complete Level 1,000.', 'Complete Level 1,600.', 'Complete Level 3,389.']],
+  ['offerwallgg:11165', ['Install and open.', 'Complete Level 3.', 'Complete Level 5.', 'Complete Level 11.', 'Complete Level 27.', 'Complete Level 50.', 'Complete Level 70.', 'Complete Level 180.', 'Complete Level 240.', 'Complete Level 400.', 'Complete Level 540.']],
+  ['offerwallgg:579', ['Collect 150 Gems.', 'Collect 450 Gems.', 'Collect 1,650 Gems.']],
+  ['offerwallgg:658', ['Complete Journey Level 5.', 'Complete Journey Level 10.', 'Complete Journey Level 40.']],
+  ['offerwallgg:336', ['Collect 225 Coins.', 'Collect 3,750 Coins.']],
+  ['offerwallgg:471386', ['Complete Level 2.', 'Complete Level 3.', 'Complete Level 5.', 'Complete Level 10.', 'Complete Level 15.', 'Complete Level 25.', 'Complete Level 50.']],
+]);
+
+export function withheldListingReason(id) {
+  return WITHHELD.get(id) || '';
+}
+
+export function hiddenMilestonesOf(row) {
+  const keep = KEEP_MILESTONES.get(row?.id);
+  if (!keep || !Array.isArray(row?.milestones)) return [];
+  const kept = new Set(keep);
+  return row.milestones
+    .filter((milestone) => milestone?.title && !kept.has(milestone.title))
+    .map((milestone) => ({ id: milestone.id, title: milestone.title, payoutDiamonds: milestone.payoutDiamonds, reason: HIDDEN_MILESTONE_REASON }));
+}
+
+/** Player-facing copy of a reviewed row. Original catalog terms are not rewritten. */
+export function publishedReviewedOffer(row) {
+  if (!row || typeof row !== 'object') return row;
+  if (WITHHELD.has(row.id)) return row;
+  const keep = KEEP_MILESTONES.get(row.id);
+  if (!keep || !Array.isArray(row.milestones)) return row;
+  const kept = new Set(keep);
+  const milestones = row.milestones.filter((milestone) => kept.has(milestone?.title));
+  const payout = milestones.reduce((sum, milestone) => sum + (Number(milestone.payoutDiamonds) || 0), 0);
+  return {
+    ...row,
+    milestones,
+    storedMilestones: row.milestones,
+    payout_diamonds: payout,
+    payoutDiamonds: payout,
+  };
 }
 
 // 2026-12-26. Explicit gameplay or survey goals only. No purchase, prize,

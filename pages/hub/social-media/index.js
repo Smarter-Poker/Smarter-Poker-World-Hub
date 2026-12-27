@@ -6894,7 +6894,7 @@ function SocialMediaPage() {
   const head = (
     <SEOHead
       title="Poker Social Hub: Feed And Discussion"
-      description="The Smarter.Poker Social Hub: Share Hands And Results, Follow Players You Play With, Join Discussions And Build A Poker Network. Free To Read And Free To Post. No Real-Money Gambling."
+      description="The Smarter.Poker Social Hub: Share Hands And Results, Follow Players You Play With, Join Discussions And Build A Poker Network. Free To Read And Free To Post. No Buy-In Necessary."
       canonical="/hub/social-media"
       jsonLd={SOCIAL_SCHEMA}
     />

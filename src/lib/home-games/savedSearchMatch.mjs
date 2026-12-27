@@ -161,7 +161,7 @@ export function directoryRow(g) {
     ...listingFields(g),
     cover_url: g.cover_url,
     avatar_url: g.avatar_url,
-    games_offered: game ? [`${(game || '').toUpperCase()}${stakes ? ' ' + stakes : ''}`.trim()] : [],
+    games_offered: g.games_offered?.length ? g.games_offered : game ? [`${(game || '').toUpperCase()}${stakes ? ' ' + stakes : ''}`.trim()] : [],
     schedule: [g.frequency, g.typical_day].filter(Boolean).join(' · ') || null,
     trust_score: null,
     distance_mi: g.distance_miles ?? null,
@@ -186,7 +186,8 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
     const soon = row.start != null && row.start >= now && row.start <= now + 3 * 3600000;
     const recurring = ['daily', 'weekly', 'biweekly', 'monthly'].includes(row.frequency);
     const day = row.next_game_date ? new Date(row.next_game_date + 'T12:00Z').getUTCDay() : -1;
-    if ((prefs.day && Number(prefs.day) !== day)
+    if ((prefs.date && prefs.date !== row.next_game_date)
+      || (prefs.day && Number(prefs.day) !== day)
       || (prefs.start && (!row.next_game_time || row.next_game_time.slice(0, 5) < prefs.start))
       || (prefs.format && prefs.format !== row.format)
       || (prefs.variant && row.variant !== prefs.variant)
@@ -305,4 +306,23 @@ export function freshOpenMatches(rows, seen) {
   return rows.filter(row => row.next_game_date && row.next_game_seats_left > 0
     && typeof row.slug === 'string' && /^[a-z0-9_-]+$/i.test(row.slug)
     && !known.has(matchFingerprint(row)));
+}
+
+
+// Continue even across an empty page. Publication and listing filters may
+// remove every group on a page without exhausting the underlying cursor.
+export async function discoverPages(readPage, enough = () => false) {
+  const rows = new Map();
+  let offset = 0;
+  for (let page = 0; page < DISCOVERY_MAX_PAGES; page++) {
+    const result = await readPage(offset);
+    if (!result?.success || !Array.isArray(result.groups)) throw new Error('Discovery Unavailable');
+    for (const group of result.groups) if (group?.id) rows.set(String(group.id), group);
+    const current = [...rows.values()];
+    if (!result.pagination?.has_more || enough(current)) return current;
+    const next = result.pagination.next_offset;
+    if (!Number.isSafeInteger(next) || next <= offset) throw new Error('Invalid Discovery Page');
+    offset = next;
+  }
+  throw new Error('Narrow The Search Area And Try Again');
 }

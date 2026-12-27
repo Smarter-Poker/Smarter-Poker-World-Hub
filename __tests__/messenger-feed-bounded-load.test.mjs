@@ -303,5 +303,5 @@ test('the Messenger page asks for a window, sends its pins and offers the older 
     assert.match(page, /pinnedIds: pinnedConvoIdsRef\.current/);
     assert.match(page, /window: feedWindowRef\.current/);
     assert.match(page, />Load Older Conversations</);
-    assert.match(page, /resolveConversationRef\.current\(hit\.conversation_id\)/);
+    assert.match(page, /resolveConversationRef\.current\(hit\.conversation_id(?:,\s*'',\s*\{\s*messageId:\s*hit\.id\s*\})?\)/);
 });

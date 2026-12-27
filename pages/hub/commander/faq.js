@@ -197,12 +197,7 @@ Once approved, you can RSVP to upcoming games and view private arrival instructi
       },
       {
         question: 'Is my address visible to everyone?',
-        answer: `No! Your privacy is protected:
-- **Before approval**: Players only see city and general area
-- **After approval**: Approved players see the full address
-- **Declined players**: Never see your address
-
-You control who attends your games through the approval process.`,
+        answer: `Only the general area appears on the map. Players must contact you directly for the address. Seat approval never sends it. You control who attends through the approval process.`,
       },
       {
         question: 'What if a player no-shows at my game?',

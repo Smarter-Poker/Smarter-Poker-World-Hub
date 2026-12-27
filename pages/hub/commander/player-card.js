@@ -31,6 +31,7 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../sr
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import { isSignedPlayerCardQr } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
 
 const QR_REFRESH_MS = 4 * 60 * 1000; // Refresh signed QR every 4 minutes while open
 
@@ -47,12 +48,13 @@ const TIER_COLORS = {
 export default function PlayerCard() {
   const router = useRouter();
   const [selectedVenueId, setSelectedVenueId] = useState('');
-  const [qrToken, setQrToken] = useState(null);
+  const qrTimerRef = useRef(null);
   const [qrImageUrl, setQrImageUrl] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState(null);
   const [walletBusy, setWalletBusy] = useState(null);
   const [walletBanner, setWalletBanner] = useState(null);
+  const [walletProbe, setWalletProbe] = useState(null);
   const qrSeqRef = useRef(0);
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/player-card');
@@ -149,12 +151,12 @@ export default function PlayerCard() {
     || null;
 
   const fetchSignedQr = useCallback(async () => {
+    clearTimeout(qrTimerRef.current);
     const seq = ++qrSeqRef.current;
     setQrLoading(true);
     setQrError(null);
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setQrToken(null);
       setQrImageUrl(null);
       setQrLoading(false);
       setQrError('Offline - Reconnect To Load Your Signed Check-In Code');
@@ -165,7 +167,6 @@ export default function PlayerCard() {
       const token = await resolveBearerToken();
       if (!token) {
         if (seq !== qrSeqRef.current) return;
-        setQrToken(null);
         setQrImageUrl(null);
         setQrError('Sign In Required To Load Check-In Code');
         return;
@@ -188,16 +189,24 @@ export default function PlayerCard() {
       }
 
       const QRCode = await import('qrcode');
-      const dataUrl = await (QRCode.default || QRCode).toDataURL(candidate, { width: 180, margin: 1 });
+      const dataUrl = await (QRCode.default || QRCode).toDataURL(candidate, { width: 360, margin: 4 });
       if (seq !== qrSeqRef.current) return;
 
-      setQrToken(candidate);
+      // A code minted near the edge of a five-minute window can expire
+      // before the usual refresh. Measure against the server clock.
+      const serverNow = Date.parse(res.headers.get('date'));
+      const remaining = Date.parse(json.data?.expires_at) - serverNow;
+      const delay = remaining > 0 ? Math.min(remaining, QR_REFRESH_MS) : QR_REFRESH_MS;
+      qrTimerRef.current = setTimeout(() => {
+        if (seq !== qrSeqRef.current) return;
+        setQrImageUrl(null);
+        if (!document.hidden) fetchSignedQr();
+      }, delay);
       setQrImageUrl(dataUrl);
       setQrError(null);
     } catch (err) {
       if (seq !== qrSeqRef.current) return;
       console.warn('[player-card] Signed QR fetch failed:', err?.message || err);
-      setQrToken(null);
       setQrImageUrl(null);
       setQrError('Could Not Load Check-In Code. Check Connection And Retry.');
     } finally {
@@ -209,25 +218,16 @@ export default function PlayerCard() {
   useEffect(() => {
     if (authChecking) return undefined;
     fetchSignedQr();
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      fetchSignedQr();
-    }, QR_REFRESH_MS);
     const onVisible = () => {
-      if (typeof document !== 'undefined' && !document.hidden && !qrToken) {
-        fetchSignedQr();
-      }
+      if (!document.hidden) fetchSignedQr();
     };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onVisible);
-    }
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      clearInterval(interval);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onVisible);
-      }
+      ++qrSeqRef.current;
+      clearTimeout(qrTimerRef.current);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authChecking, fetchSignedQr, qrToken]);
+  }, [authChecking, fetchSignedQr]);
 
   // Derive most recent venue/table context for Rate Table so players never hit a queryless dead-end
   const recentSessionWithVenue = sessions.find((s) => s?.venue_id);
@@ -239,6 +239,56 @@ export default function PlayerCard() {
     : null;
   const recentVenueId = activeMembership?.venue_id || recentSessionWithVenue?.venue_id || balanceVenueId || favoriteVenueId || null;
   const recentTableNumber = recentSessionWithVenue?.table_number || null;
+
+  useEffect(() => {
+    if (authChecking) return undefined;
+    let active = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    (async () => {
+      try {
+        const token = await resolveBearerToken();
+        const params = new URLSearchParams({ probe: '1' });
+        if (recentVenueId) params.set('venue_id', String(recentVenueId));
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(`/api/commander/public/member-pass-wallet?${params.toString()}`, {
+          headers,
+          cache: 'no-store',
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (!active) return;
+        if (!res.ok) {
+          setWalletProbe({ liveUpdatesSupported: false, geofenceEnabled: false, radiusMeters: null });
+          return;
+        }
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        const probe = json?.data?.probe || json?.probe || json?.data || json || {};
+        const liveUpdatesSupported = Boolean(
+          probe.live_updates_supported
+          || probe.apns_auto_update
+          || probe.passkit_push_enabled
+          || probe.apple?.live_updates_supported
+          || probe.google?.live_updates_supported
+        );
+        const geofenceEnabled = Boolean(
+          probe.geofence_enabled
+          || probe.lock_screen_geofence
+          || probe.relevant_locations_configured
+          || Number(probe.geofence_radius_meters) > 0
+        );
+        const radiusMeters = Number(probe.geofence_radius_meters ?? probe.radius_meters ?? 0) || null;
+        setWalletProbe({ liveUpdatesSupported, geofenceEnabled, radiusMeters });
+      } catch (err) {
+        if (active && err?.name !== 'AbortError') {
+          setWalletProbe({ liveUpdatesSupported: false, geofenceEnabled: false, radiusMeters: null });
+        }
+      }
+    })();
+    return () => {
+      active = false;
+      if (controller) controller.abort();
+    };
+  }, [authChecking, recentVenueId, resolveBearerToken]);
 
   const handleWalletPass = useCallback(async (provider) => {
     setWalletBusy(provider);
@@ -441,6 +491,10 @@ export default function PlayerCard() {
         </header>
 
         <div style={{ padding: '0 16px 24px', maxWidth: 420, margin: '0 auto' }}>
+          <div className="flex justify-end pt-3 mb-3">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Club Switcher when linked to multiple poker rooms */}
           {memberships.length > 1 && (
             <div className="cmd-panel p-3 mb-4">
@@ -528,7 +582,7 @@ export default function PlayerCard() {
               ) : (
                 <>
                   <div style={{ display: 'inline-block', padding: 8, background: 'white', borderRadius: 8 }}>
-                    {qrToken && qrImageUrl ? (
+                    {qrImageUrl ? (
                       <div style={{ position: 'relative' }}>
                         <img
                           src={qrImageUrl}
@@ -537,7 +591,7 @@ export default function PlayerCard() {
                           height={180}
                           style={{ display: 'block' }}
                         />
-                        <div style={{ position: 'absolute', bottom: -4, right: -4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
                           <button
                             type="button"
                             onClick={() => fetchSignedQr()}
@@ -571,7 +625,7 @@ export default function PlayerCard() {
                     )}
                   </div>
                   <div style={{ marginTop: 8, fontSize: 12, color: '#2A4560' }}>
-                    Scan At Kiosk Or Show To Staff • Signed Token Auto-Refreshes Every 4m
+                    Scan At Kiosk Or Show To Staff • Code Refreshes Automatically
                   </div>
                 </>
               )}
@@ -580,7 +634,48 @@ export default function PlayerCard() {
 
           {/* Native Apple Wallet & Google Wallet Pass Actions */}
           <section className="mb-4" aria-labelledby="player-card-wallet-passes">
-            <h2 id="player-card-wallet-passes" className="text-[13px] font-bold text-[#BDD0E2] mb-2">Mobile Wallet Passes</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+              <h2 id="player-card-wallet-passes" className="text-[13px] font-bold text-[#BDD0E2]">Mobile Wallet Passes</h2>
+              {walletProbe && !walletProbe.liveUpdatesSupported && !walletProbe.geofenceEnabled && (
+                <span
+                  data-testid="wallet-readiness-fallback-pill"
+                  className="text-[11px] font-semibold text-[#9FB3C8]"
+                >
+                  Standard Signed QR Ready
+                </span>
+              )}
+            </div>
+
+            {walletProbe && (walletProbe.liveUpdatesSupported || walletProbe.geofenceEnabled) && (
+              <div
+                data-testid="wallet-live-readiness-bar"
+                className="mb-2.5 flex flex-wrap gap-1.5"
+              >
+                {walletProbe.liveUpdatesSupported && (
+                  <span
+                    data-testid="wallet-live-updates-pill"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-[11px] font-bold"
+                  >
+                    <CheckCircle size={12} aria-hidden="true" />
+                    <span>PassKit APNs Auto-Update Active</span>
+                  </span>
+                )}
+                {walletProbe.geofenceEnabled && (
+                  <span
+                    data-testid="wallet-geofence-readiness-pill"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#22D3EE]/15 border border-[#86DAFF]/60 text-[#86DAFF] text-[11px] font-bold"
+                  >
+                    <MapPin size={12} aria-hidden="true" />
+                    <span>
+                      {walletProbe.radiusMeters
+                        ? `Parking-Lot Lock-Screen Geofence (${walletProbe.radiusMeters}m)`
+                        : 'Parking-Lot Lock-Screen Geofence Ready'}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"

@@ -351,9 +351,26 @@ export default function ProfilePage() {
 
     
 
-    if (loading) return <ProfileSkeleton />;
+    const profileEditHead = (
+            <SEOHead
+                title="Edit Profile"
+                description="Update Your Smarter.Poker Profile Information, Avatar, And Display Settings."
+                canonical="/hub/profile-edit"
+                noindex={true}
+            />
+    );
+
+    if (loading) return (
+        <>
+            {profileEditHead}
+            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Edit Profile</h1>
+            <ProfileSkeleton />
+        </>
+    );
     if (!user) return <div style={{ minHeight: '100vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {profileEditHead}
         <div style={{ textAlign: 'center' }}>
+            <h1>Edit Profile</h1>
             <h2>Please Log In To View Your Profile</h2>
             <Link href={loginRedirectHref} style={{ color: C.blue }}>Log In</Link>
         </div>
@@ -361,12 +378,8 @@ export default function ProfilePage() {
 
     return (
         <>
-            <SEOHead
-                title="Edit Profile"
-                description="Update Your Smarter.Poker Profile Information, Avatar, And Display Settings."
-                canonical="/hub/profile-edit"
-                noindex={true}
-            />
+            {profileEditHead}
+            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Edit Profile</h1>
             <div className="profile-page" style={{ minHeight: '100vh', background: '#F0F2F5', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' }}>
                 {/* Header - Universal Header with Back navigation (nested page) */}
                 <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} />

@@ -232,7 +232,7 @@ function waitForActiveWorker(reg, ms) {
     });
 }
 
-async function getRegistration() {
+export async function getRegistration() {
     // Dan, 2026-08-25: "Working..." for 10-15s, then "Service worker startup
     // timed out after 30s".
     //
@@ -643,6 +643,17 @@ export async function getLocalSubscriptionEndpoint() {
     } catch {
         return null;
     }
+}
+
+export async function requestLockScreenTest() {
+    if (isOptedOut() || notificationPermission() !== 'granted') return null;
+    const endpoint = await getLocalSubscriptionEndpoint();
+    if (!endpoint) return null;
+    const response = await withTimeout(fetch('/api/push/test', {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ endpoint, lockScreen: true }),
+    }), 15000, 'Lock screen test');
+    return response.status === 202 ? response.json() : null;
 }
 
 /** Is this specific device currently subscribed? */

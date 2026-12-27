@@ -458,6 +458,10 @@
     "pages/api/club-arena/update-table-settings.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/commander-brag-card.js": {
+      "LIMITS.read": "Sized for one person or social link preview verifying a signed brag card token by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
+      "LIMITS.write": "Sized for one signed-in player (counted by account) minting a verified brag card when tapping Share Brag Card by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/commander-invite/claim.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

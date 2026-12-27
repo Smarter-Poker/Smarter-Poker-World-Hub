@@ -130,6 +130,16 @@ export default async function handler(req, res) {
               if (!homeContext.homeGame && (!ownerCheck || ownerCheck.owner_id !== user_id)) {
                   return res.status(403).json({ success: false, error: 'Only page owner can approve/reject followers' });
               }
+              if (homeContext.homeGame) {
+                  const followers = getSupabase().from('social_page_followers');
+                  let decision = action === 'approve' ? followers.update({ status: 'approved' }) : followers.delete();
+                  decision = decision.eq('page_id', page_id).eq('user_id', follower_id).eq('status', 'pending');
+                  if (req.body.request_id) decision = decision.eq('id', req.body.request_id);
+                  const result = await decision.select('id, status').maybeSingle();
+                  if (result.error) throw result.error;
+                  if (!result.data) return res.status(409).json({ success: false, error: 'Request No Longer Pending' });
+                  return res.status(200).json({ success: true, data: result.data });
+              }
               if (action === 'approve') {
                   const { data, error } = await getSupabase()
                       .from('social_page_followers')
@@ -243,6 +253,8 @@ export default async function handler(req, res) {
           }
 
           if (page_id) {
+              const pendingOnly = req.query.queue === 'pending';
+              if (pendingOnly) res.setHeader('Cache-Control', 'private, no-store');
               // Get followers for a page
               let query = getSupabase()
                   .from('social_page_followers')
@@ -250,6 +262,7 @@ export default async function handler(req, res) {
                   .eq('page_id', page_id)
                       .limit(100);
 
+              if (pendingOnly) query = query.eq('status', 'pending');
               if (role) query = query.eq('role', role);
 
               const { data, error } = await query.order('created_at', { ascending: false })
@@ -265,9 +278,10 @@ export default async function handler(req, res) {
               const isPublicPage = homeContext.homeGame ? homeContext.public : pageInfo?.is_public !== false;
               if (homeContext.homeGame) res.setHeader('Cache-Control', 'private, no-store');
 
+              if (pendingOnly && !isOwner) return res.status(403).json({ success: false, error: 'Staff Access Required' });
               // For public pages OR owner: return enriched member profiles
               if (isOwner || isPublicPage) {
-                  const approvedFollowers = (data || []).filter(f => f.status === 'approved');
+                  const approvedFollowers = (data || []).filter(f => f.status === (pendingOnly ? 'pending' : 'approved'));
                   const userIds = approvedFollowers.map(f => f.user_id);
                   let profiles = {};
                   if (userIds.length > 0) {

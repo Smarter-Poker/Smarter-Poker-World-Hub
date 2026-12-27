@@ -471,3 +471,119 @@ dock:
   - `tests/unit/supportTrustWorkspace.test.tsx` (`FeedbackForm.tsx` diagnostic
     `Route` / `Build` / `Viewport` trailer verified on `user_feedback` insert).
 
+
+## 2026-12-27: Phase 3 Smarter.Poker Official one-tap incident triage, full dock/drawer parity, loop-closure notifications, sanitized breadcrumbs, N->1 hydration, exact push deep-linking, offline queues, and swarm handoffs
+
+**What people saw.** Following Phase 2, 19 remaining end-to-end operational,
+cross-surface, diagnostic, and mobile edge-case gaps still caused unnecessary
+context switches or degraded resilience across World Hub and Club Arena:
+
+1. Reliability Incident cards showed live `Open` / `Claimed` / `Resolved` pills,
+   but claiming or resolving an incident still required navigating out of
+   `/hub/messenger` (or had no controls at all inside floating Messenger docks).
+2. Floating Messenger docks (`MessengerChat.jsx` in both World Hub and Club Arena)
+   still lacked the in-thread triage filter strip (`All | Open | Incidents | Bugs`),
+   `Resolve Ticket`, `Resolve & Notify`, `Message Reporter`, inline screenshot
+   previews, `Copy Open`, and `Clear` bulk cleanup, and `BugReportInboxWidget`'s
+   slide-over drawer lacked `Copy AI Handoff`, `Share`, `Resolve Ticket`,
+   `Resolve & Notify`, `Message Reporter`, inline screenshots, and `Open | Resolved`
+   filters.
+3. Closing a player's bug report silently updated `live_help_tickets` /
+   `user_feedback` without an optional `"Resolve & Notify"` confirmation notice
+   to the player, and tickets closed externally in `/admin` did not automatically
+   flip their corresponding Messenger cards to `Resolved`.
+4. Resolving a ticket or triaging an incident updated `social_messages.media_metadata`
+   in PostgreSQL, but live tabs only listened carefully to `INSERT` or dropped
+   updated `media_metadata` on `UPDATE`, leaving a second open device (e.g., Mac
+   desktop while triaging on iPhone) stale until reload.
+5. Club Arena `FeedbackForm.tsx` lacked optional screenshot attachment, sanitized
+   recent socket/error breadcrumbs, and offline connection-drop queueing, while
+   World Hub `ReportBugWidget.jsx` also failed immediately if submitted during a
+   brief Wi-Fi/LTE drop.
+6. Opening a thread with `N` reliability incident cards issued `N` separate
+   `fn_reliability_incident_for_owner` RPC probes (including `N` `not_authorized`
+   calls for non-owners), consecutive bug reports on the same broken page did not
+   fold like incident storms, and `formatBugReportHandoff` did not map routes to
+   their owning source files and test suites or offer a multi-issue `Copy All Open`
+   swarm brief.
+7. Web Push service workers (`worker/index.js`, `public/push/sw.js`,
+   `push-enqueue.js`), `resolveNotificationRoute`, and Global Sidebar Search
+   (`global-search`) dropped `message_id` (`&message=<uuid>`), landing at the
+   thread bottom instead of the exact message; unread `CRITICAL` alerts could sit
+   buried below regular DMs; `/hub/messenger` eagerly bundled secondary modal
+   folders; iOS virtual keyboards could cover in-thread search dropdowns and jump
+   pills; and `/hub/reliability/incidents/[id]` lacked a `Back To Alert` link,
+   native `Share`, and owner `Claim` / `Resolve` buttons.
+
+**Causes and how each got in.**
+
+| # | Cause | How it got in |
+|---|---|---|
+| 1 | `ReliabilityIncidentControls.jsx` and `ReliabilityIncidentView.jsx` were built as read-only handoff surfaces (`Copy Agent Handoff` + `Open Incident`) while `fn_reliability_incident_for_owner` had no companion client mutation route. | Phase 2 added status reading without an owner-verified `action: 'triage_incident'` endpoint stamping `owner_triage_status` on `social_messages.media_metadata` and `social_message_reads`. |
+| 2 | `getBugReportInbox()` read `social_messages.media_metadata.resolved` without batch-reading `live_help_tickets.status` and `user_feedback.status`, and `MessengerChat.jsx` / `pages/hub/messenger.js` did not reconcile `media_metadata` on Supabase Realtime `UPDATE` or hydrate `action: 'ticket_statuses'`. | Messenger messages and `/admin` source tables were treated as one-way write targets from Messenger -> DB rather than bidirectional state. |
+| 3 | `readReliabilityIncidentOnce` called `client.rpc('fn_reliability_incident_for_owner', ...)` immediately per mounted bubble without microtask batching, shared TTL caching, or a session-level `not_authorized` circuit breaker. | Each `MessageBubble` hydrated independently on mount. |
+| 4 | `notificationRoute.js`, `push-enqueue.js`, `worker/index.js`, `public/push/sw.js`, and `pages/hub/messenger.js` global search hits built `/hub/messenger?conversation=<id>` before `?message=<uuid>` deep-linking existed in `useMessengerConversationLink.js`. | Phase 2 added `&message=<uuid>` to `BugReportInboxWidget` only, leaving push workers, notification feeds, and global sidebar search on the older conversation-only URL format. |
+| 5 | `ReportBugWidget.jsx` and Club Arena `FeedbackForm.tsx` posted directly on submit with no `localStorage` retry queue or `client_request_id` / primary-key idempotency, and `FeedbackForm.tsx` had no screenshot picker or breadcrumb collector. | Both forms assumed stable connectivity at the moment a player reports a disconnect or freeze. |
+| 6 | `pages/hub/messenger.js` statically imported `NoticeBoard`, `InvoicesFolder`, `StatementsPanel`, and `AccountingConversationIntroduction`, and positioned floating search/jump overlays with fixed `bottom` offsets unaware of `window.visualViewport`. | Secondary club/accounting panels were added incrementally to the top of `messenger.js`, and fixed bottom offsets predated iOS PWA virtual keyboard testing. |
+
+**Hard-coded source fixes (World Hub & Club Arena).**
+
+- **One-tap Incident `Claim` & `Resolve` + Batched `N -> 1` Hydration + `/hub/reliability/incidents/[id]` Mobile Upgrade (Items 1, 6, 18)**:
+  Added session-verified owner-only `action: 'triage_incident'` (`triageReliabilityIncident`
+  in `src/lib/bugReportInbox.mjs`), `src/lib/messenger/incidentTriageClient.js`
+  (`rememberIncidentOrigin`, `readStoredIncidentOrigin`, `submitOwnerIncidentTriage`
+  keeping `/api/` and `fetch(` out of `reliabilityIncident.mjs`), microtask-coalesced
+  `readReliabilityIncidentOnce` + non-owner refusal short-circuiting (`N -> 1` probe) +
+  shared cache + `publishReliabilityIncidentTriage` / `subscribeReliabilityIncidentUpdates`
+  in World Hub `reliabilityIncident.mjs` and Club Arena `messengerDock.mjs`, plus
+  `Claim` / `Resolve` controls on Messenger cards, floating docks, and
+  `ReliabilityIncidentView.jsx` (alongside `Back To Alert` and `ShareHandoffButton`).
+- **Full Floating Dock & `BugReportInboxWidget` Triage Parity + Loop-Closure Notifications + Two-Way `/admin` & Realtime `UPDATE` Sync (Items 2, 3, 9, 10, 11)**:
+  Added `notifyReporter: true` on `action: 'resolve'` (inserting `'Your Bug Report Was Resolved'`
+  into `public.notifications`), live `readSourceRowMap` hydration in `getBugReportInbox()` +
+  batch `action: 'ticket_statuses'`, Supabase Realtime `UPDATE` `media_metadata`
+  reconciliation across `pages/hub/messenger.js`, `BugReportInboxWidget.jsx` (`event: '*'`),
+  and both repos' `MessengerChat.jsx` (`reconcileMessengerMessage`), and full triage
+  controls (`Copy AI Handoff`, `Share`, `Resolve Ticket`, `Resolve & Notify`,
+  `Message Reporter`, inline screenshots, filter chips, `Copy Open`, and `Clear`)
+  across `BugReportInboxWidget.jsx` and both World Hub and Club Arena floating docks.
+- **Club Arena `FeedbackForm.tsx` Screenshots + Sanitized Breadcrumbs + Offline Queues (Items 4, 13)**:
+  Added sanitized ring-buffer breadcrumbs in Club Arena `src/utils/errorReporter.ts`
+  (`sanitizeDiagnosticBreadcrumbText` scrubbing poker hole cards, suit symbols,
+  `hole_cards=[...]`, emails, JWTs, Bearer tokens, and query secrets) combined with
+  safe `MasterBus` socket/table lifecycle events, optional downscaled JPEG screenshot
+  picker uploading to `uploads` (`feedback/<uid>/<id>.jpg`), and account-scoped
+  offline `localStorage` retry queues with reconnect auto-flush and idempotent replay
+  in both Club Arena `FeedbackForm.tsx` (UUID primary key `23505` dedupe, zero
+  `Math.random()`) and World Hub `ReportBugWidget.jsx` + `pages/api/live-help/report-bug.js`
+  (`client_request_id` dedupe).
+- **Bug-Burst Grouping, Route-to-Code Mapping, Multi-Issue Swarm Brief, Auto-Elevation, Push/Search Exact Anchoring, Code-Splitting, & `visualViewport` Clearance (Items 5, 7, 8, 12, 14, 15, 16, 17)**:
+  Added `normalizeOfficialBugBurstPage` + same-page bug-burst folding in
+  `groupOfficialAlertStorms` (`Earlier Reports On This Page`), `resolveBugReportCodeTargets`
+  inside `formatBugReportHandoff`, `formatBatchOfficialHandoff` (`Copy All Open` /
+  `Share All Open`), `shouldElevateOfficialConversation` in `dockState.mjs`,
+  `messengerOrganization.mjs`, and `messengerDock.mjs`, `&message=<uuid>` deep-linking
+  across `notificationRoute.js`, `push-enqueue.js`, `worker/index.js`, `public/push/sw.js`,
+  and Global Sidebar Search (`explicitAnchorRef`), `Scan Older History` when triage
+  filters are active, `next/dynamic` on secondary `messenger.js` modals, and
+  `visualViewport` `keyboardOffsetPx` clearance.
+
+**Guards.**
+
+- World Hub:
+  - `__tests__/messenger-mobile-official-readability.law.test.mjs` (Phase 3 unit,
+    wiring, `N -> 1` RPC refusal short-circuiting, bug-burst grouping, code-target
+    mapping, swarm batch handoff, auto-elevation sorting, and headless mobile
+    Chromium pixel-budget verification) in required `Build Safety Gate` and `prebuild`.
+  - `__tests__/messenger-bug-report-owner-inbox.test.mjs` (two-way `/admin` status
+    sync, `action: 'ticket_statuses'`, `notifyReporter: true` notification loop
+    closure, and `action: 'triage_incident'` authorization & metadata stamping).
+  - `__tests__/notification-route.test.mjs` (`?conversation=<id>&message=<uuid>`
+    resolver + service-worker & push-enqueue parity checks).
+- Club Arena:
+  - `tests/unit/messengerDock.test.ts` (Phase 3 dock triage parity, `N -> 1`
+    incident batching, bug-burst grouping, auto-elevation, route-to-code handoff,
+    and Realtime `UPDATE` reconciliation).
+  - `tests/unit/supportTrustWorkspace.test.tsx` (`sanitizeDiagnosticBreadcrumbText`
+    hole-card/token scrubbing, `Breadcrumbs:` trailer, optional screenshot upload,
+    and offline `localStorage` queue + reconnect idempotent flush).

@@ -6,6 +6,14 @@
  * of files on the list below answers false. Anything else, an empty list, or a
  * diff that cannot be read answers true: "could not tell" runs every browser
  * gate. The list names what a page cannot read, never what it can.
+ *
+ * WHY IT DOES NOT CHOOSE BETWEEN THE PARTS (measured 2026-12-26). Following
+ * every import from each part's pages, the API routes those pages can call
+ * and _app, a choice would have skipped 34 of the 900 parts of the last 60
+ * merges, 0.6 machines for each pull request: nearly every change touches
+ * something _app loads, artwork, or an API more than one page calls. It could
+ * not be proved safe either: Tailwind builds one stylesheet for every page from
+ * every file under src and pages. Record: docs/ops/delivery-speed.md.
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -16,7 +24,9 @@ const CANNOT_REACH_A_PAGE = [
     /^\.agent\//,
     /^[^/]+\.md$/,
     /^supabase\/migrations\//,
-    /^__tests__\//,
+    /^supabase\/history\//,
+    /^(?:__tests__|tests)\//,
+    /^\.husky\//,
     /^\.github\/ISSUE_TEMPLATE\//,
     /^\.github\/scripts\//,
     // This workflow is excepted: a change to the browser gates runs them.

@@ -22,6 +22,7 @@ import {
   findLiveCashGameEntry,
   isModeledCashGameData,
 } from '../../lib/poker-near-me/liveCashGameData';
+import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 /**
  * How many rooms get a full card before the rest become an index.
@@ -294,6 +295,9 @@ export default function PokerNearMeLocationPage({
   const currentPath = canonical.replace('https://smarter.poker', '');
   const placeLabel = city ? `${city}, ${stateName || stateCode}` : stateName || stateCode || 'United States';
   const directoryCount = Number.isFinite(Number(resultCount)) ? Number(resultCount) : venues.length;
+  const roomLabel = useRoomLabel();
+  const isNationalTotal = !stateCode && !city;
+  const venueTotalDisplay = isNationalTotal ? roomLabel : directoryCount;
   const stateCanonical = city ? canonical.slice(0, canonical.lastIndexOf('/')) : canonical;
   const hero = pokerLocationVisual(stateCode);
   const sourceTimestamp = degraded ? snapshot?.generated_at : fetchedAt;
@@ -340,7 +344,7 @@ export default function PokerNearMeLocationPage({
   useEffect(() => {
     if (trackedRef.current) return;
     trackedRef.current = true;
-    rememberPokerPlace({ href: currentPath, title, subtitle: `${directoryCount} poker ${directoryCount === 1 ? 'venue' : 'venues'}`, kind: 'location' });
+    rememberPokerPlace({ href: currentPath, title, subtitle: `${venueTotalDisplay} poker ${directoryCount === 1 ? 'venue' : 'venues'}`, kind: 'location' });
     capturePokerNearMeEvent('location_page_viewed', {
       route_family: city ? 'city' : stateCode ? 'state' : 'country',
       route: currentPath,
@@ -372,9 +376,9 @@ export default function PokerNearMeLocationPage({
     venues,
     states,
     cities,
-    resultCount: directoryCount,
+    resultCount: isNationalTotal ? roomLabel : directoryCount,
     fetchedAt: sourceTimestamp,
-  }), [canonical, cities, city, description, directoryCount, sourceTimestamp, stateCode, stateName, states, title, venues]);
+  }), [canonical, cities, city, description, directoryCount, isNationalTotal, roomLabel, sourceTimestamp, stateCode, stateName, states, title, venues]);
 
   const locationFaqJsonLd = useMemo(() => buildLocationFaqJsonLd({
     stateName,
@@ -446,7 +450,7 @@ export default function PokerNearMeLocationPage({
           statusTone={degraded ? 'modeled' : 'live'}
           freshness={{ label: sourceLabel, dateTime: sourceTimestamp || undefined }}
           metrics={[
-            { label: 'Poker Venues', value: directoryCount },
+            { label: 'Poker Venues', value: venueTotalDisplay },
             ...(commanderLiveCount > 0 ? [{ label: 'Club Commander Live', value: commanderLiveCount }] : []),
             { label: stateCode ? 'Cities Represented' : 'States Represented', value: stateCode ? new Set(venues.map((venue) => venue.city).filter(Boolean)).size : states.length },
             { label: degraded ? 'Snapshot Date' : 'Directory Check', value: sourceDateLabel || 'Current Request' },
@@ -483,7 +487,7 @@ export default function PokerNearMeLocationPage({
       <main id="main-content" className="pnm-location-listing__main">
         <p className="pnm-location-listing__summary" role="status">
           {degraded ? `Showing the published directory snapshot${sourceDateLabel ? ` from ${sourceDateLabel}` : ''}. ` : ''}
-          {directoryCount} {directoryCount === 1 ? 'venue' : 'venues'} Found For {placeLabel}.
+          {venueTotalDisplay} {directoryCount === 1 ? 'venue' : 'venues'} Found For {placeLabel}.
         </p>
 
         {states.length > 0 && (

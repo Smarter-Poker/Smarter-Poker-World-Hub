@@ -3,8 +3,9 @@
  * Custom notification preferences for tournament matching.
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getRegistration } from '../../lib/push-client';
+import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
 import { normalizeGameName } from './normalize-game';
-import { haversineMiles } from './pnm-utils';
 import { getAccessToken } from '../../lib/authUtils';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
@@ -97,32 +98,19 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
         if (!matchesType) return false;
     }
     // Buy-in range
-    const buyIn = tournament.buy_in || tournament.buyin || 0;
-    if (prefs.minBuyin && buyIn < prefs.minBuyin) return false;
-    if (prefs.maxBuyin && buyIn > prefs.maxBuyin) return false;
+    const buyIn = tournament.buy_in ?? tournament.buyin;
+    if ((prefs.minBuyin || prefs.maxBuyin) && (buyIn == null || !String(buyIn).trim() || !Number.isFinite(Number(buyIn)))) return false;
+    if (prefs.minBuyin && Number(buyIn) < Number(prefs.minBuyin)) return false;
+    if (prefs.maxBuyin && Number(buyIn) > Number(prefs.maxBuyin)) return false;
     // Day filter — normalize both sides ('saturday'/'MONDAY'/'Daily'/date strings
-    // vs the 'Sun'..'Sat' chips). 'Daily' events always match; a value we cannot
-    // resolve is left in rather than silently hidden.
+    // vs the 'Sun'..'Sat' chips). 'Daily' events always match.
     if ((prefs.days || []).length > 0 && prefs.days.length < 7) {
         const tDay = tournament.day_of_week != null && String(tournament.day_of_week).trim()
             ? normalizeDayToken(tournament.day_of_week)
             : DAYS[new Date().getDay()];
-        if (tDay && tDay !== 'DAILY' && !prefs.days.includes(tDay)) return false;
+        if (!tDay || (tDay !== 'DAILY' && !prefs.days.includes(tDay))) return false;
     }
-    // Distance filter — only enforceable when we know both the user's location
-    // and the tournament venue's coordinates. The daily-tournaments payload
-    // carries no lat/lng, so fall back to resolving them from the loaded venue
-    // list by venue_id (supplied via the `venues` prop).
-    if (prefs.distanceMi && userLocation?.lat != null && userLocation?.lng != null) {
-        const fromVenue = venueCoords?.get?.(String(tournament.venue_id ?? ''));
-        const tLat = tournament.latitude ?? tournament.venue_lat ?? tournament.lat ?? fromVenue?.lat;
-        const tLng = tournament.longitude ?? tournament.venue_lng ?? tournament.lng ?? fromVenue?.lng;
-        if (tLat != null && tLng != null) {
-            const dist = haversineMiles(userLocation.lat, userLocation.lng, tLat, tLng);
-            if (dist > prefs.distanceMi) return false;
-        }
-    }
-    return true;
+    return withinAlertRadius(userLocation, tournament, venueCoords, prefs.distanceMi);
 }
 
 const DEFAULT_ALERT_PREFS = {
@@ -174,7 +162,9 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
 
     const [matches, setMatches] = useState([]);
     const [showSetup, setShowSetup] = useState(false);
-    const [notificationSent, setNotificationSent] = useState(false);
+    const displayClaimed = useRef(false);
+    const [notificationError, setNotificationError] = useState('');
+    const [requesting, setRequesting] = useState(false);
 
     // Tracks the last payload we pushed to the server so an unchanged prefs
     // object (mount, echo from another tab) never costs a write.
@@ -188,7 +178,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
             const lat = v?.latitude ?? v?.lat;
             const lng = v?.longitude ?? v?.lng;
             if (v?.id != null && lat != null && lng != null) {
-                map.set(String(v.id), { lat: Number(lat), lng: Number(lng) });
+                map.set(String(v.id), { lat, lng });
             }
         });
         return map;
@@ -262,20 +252,24 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
             && previous.every((item, index) => item === matched[index])
         ) ? previous : matched);
 
-        // Send browser notification for first match
-        if (matched.length > 0 && prefs.pushEnabled && !notificationSent) {
-            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-                try {
-                    new Notification('Tournament Alert', {
-                        body: `${matched.length} tournament${matched.length > 1 ? 's' : ''} match your preferences! ${matched[0].name || matched[0].venue_name || ''}`,
-                        icon: '/favicon.ico',
-                        tag: 'tournament-alert',
-                    });
-                    setNotificationSent(true);
-                } catch { /* ignore */ }
-            }
+        if (!matched.length || !prefs.pushEnabled || displayClaimed.current) return;
+        if (window.Notification?.permission !== 'granted') {
+            setNotificationError('Allow Notifications On This Device To Receive Tournament Alerts.');
+            return;
         }
-    }, [prefs, dailyTournaments, notificationSent, userLocation, venueCoords]);
+
+        let cancelled = false;
+        const claimDisplay = () => {
+            if (cancelled || displayClaimed.current || window.Notification?.permission !== 'granted') return false;
+            displayClaimed.current = true;
+            return true;
+        };
+        showTournamentMatch(matched, getRegistration, claimDisplay).catch(() => {
+            displayClaimed.current = false;
+            if (!cancelled) setNotificationError('Could Not Show This Alert. Check Device Notifications And Try Again.');
+        });
+        return () => { cancelled = true; };
+    }, [prefs, dailyTournaments, userLocation, venueCoords]);
 
     const toggleGameType = (type) => {
         setPrefs(p => ({
@@ -296,22 +290,30 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
     };
 
     const enablePush = async () => {
-        if (!('Notification' in window)) return;
-
+        if (requesting) return;
+        if (!window.Notification?.requestPermission || !navigator.serviceWorker) {
+            setNotificationError('Device Notifications Are Unavailable In This Browser.');
+            return;
+        }
+        setRequesting(true);
+        let timer;
+        setNotificationError('');
         try {
-            const permissionPromise = new Promise((resolve) => {
-                const req = Notification.requestPermission(resolve);
-                if (req && typeof req.then === 'function') {
-                    req.then(resolve).catch(() => resolve('default'));
-                }
-            });
-
-            const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve('default'), 2000));
-            const result = await Promise.race([permissionPromise, timeoutPromise]);
-
-            setPrefs(p => ({ ...p, pushEnabled: result === 'granted' }));
+            // Ask in the tap handler. Let the user finish the native prompt.
+            const permission = await Promise.race([
+                Notification.requestPermission(),
+                new Promise(resolve => { timer = setTimeout(() => resolve('default'), 90_000); }),
+            ]);
+            if (permission !== 'granted') {
+                setNotificationError('Allow Notifications On This Device To Receive Tournament Alerts.');
+                return;
+            }
+            setPrefs(p => ({ ...p, pushEnabled: true }));
         } catch {
-            setPrefs(p => ({ ...p, pushEnabled: false }));
+            setNotificationError('Could Not Request Notification Permission On This Device.');
+        } finally {
+            clearTimeout(timer);
+            setRequesting(false);
         }
     };
 
@@ -337,6 +339,8 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
             </div>
 
             <p className="ta-empty" role="status">Tournament Match Notifications Run While This Page Is Open And Browser Permission Is Granted. Saved Preferences Do Not Guarantee Background Tournament Delivery.</p>
+
+            {prefs.enabled && notificationError && <p className="ta-empty" role="alert">{notificationError}</p>}
 
             {/* Alert matches banner */}
             {prefs.enabled && matches.length > 0 && (
@@ -402,8 +406,8 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
 
                     <div className="ta-pref-group push-row">
                         <label>Push Notifications</label>
-                        <button type="button" className="ta-push-btn" onClick={enablePush}>
-                            {prefs.pushEnabled ? '✓ Enabled' : 'Enable Push'}
+                        <button type="button" className="ta-push-btn" onClick={enablePush} disabled={requesting}>
+                            {requesting ? 'Waiting' : notificationError ? 'Try Again' : prefs.pushEnabled ? '✓ Enabled' : 'Enable Push'}
                         </button>
                     </div>
                 </div>

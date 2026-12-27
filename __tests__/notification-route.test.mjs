@@ -113,6 +113,38 @@ test('realtime Messenger alert aliases retain their conversation destination', (
     );
 });
 
+test('Messenger notifications carrying a valid message UUID deep-link directly to ?conversation=...&message=...', () => {
+    const msgUuid = 'a656c500-b763-49d4-bcca-55638b339bf8';
+    assert.equal(
+        route({
+            type: 'messenger_message',
+            data: { conversation_id: 'thread-1', message_id: msgUuid },
+        }),
+        `/hub/messenger?conversation=thread-1&message=${msgUuid}`
+    );
+    assert.equal(
+        route({
+            type: 'new_message',
+            metadata: { conversationId: 'thread-2', messageId: msgUuid },
+        }),
+        `/hub/messenger?conversation=thread-2&message=${msgUuid}`
+    );
+    // Non-UUID message_id is ignored rather than appended unvalidated.
+    assert.equal(
+        route({
+            type: 'message',
+            data: { conversation_id: 'thread-1', message_id: 'not-a-uuid' },
+        }),
+        '/hub/messenger?conversation=thread-1'
+    );
+
+    // Both Web Push service workers and server push enqueue preserve &message=<uuid>.
+    for (const rel of ['src/lib/push/push-enqueue.js', 'worker/index.js', 'public/push/sw.js']) {
+        const src = readFileSync(join(ROOT, rel), 'utf8');
+        assert.match(src, /&message=\$\{encodeURIComponent\(/, `${rel} must append &message=<uuid> when message_id is present`);
+    }
+});
+
 // ── Social people ────────────────────────────────────────────────────────
 test('friend_request opens the requester profile once enrichment ran', () => {
     assert.equal(

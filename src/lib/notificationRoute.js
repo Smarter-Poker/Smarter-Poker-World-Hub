@@ -36,6 +36,7 @@ import { liveInviteHref } from './messenger/liveInvite.mjs';
 
 /** Club Arena is a Vite SPA mounted under this prefix inside the Next app. */
 const CA = '/hub/club-arena';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Producers disagree about casing and about which JSON column they use.
@@ -120,6 +121,12 @@ export function resolveNotificationRoute(n) {
             if (handId) return `${CA}/hand-history?hand=${seg(handId)}`;
             const clubId = pick(d, 'club_id', 'clubId');
             if (clubId) return `${CA}/clubs/${seg(clubId)}`;
+        }
+        if (/^\/hub\/messenger\?conversation=[0-9a-f-]{36}$/i.test(normalizedExplicit)) {
+            const msgId = pick(d, 'message_id', 'messageId');
+            if (msgId && UUID_RE.test(msgId)) {
+                return `${normalizedExplicit}&message=${seg(msgId)}`;
+            }
         }
         return explicit;
     }
@@ -373,7 +380,11 @@ export function resolveNotificationRoute(n) {
     if (t === 'message' || t === 'messenger_message' || t === 'direct_message'
         || t === 'new_message' || t === 'missed_call' || t === 'accounting_invoice' || t === 'agent_weekly_statement') {
         const convo = pick(d, 'conversation_id', 'conversationId', 'thread_id');
-        if (convo) return `/hub/messenger?conversation=${seg(convo)}`;
+        if (convo) {
+            const msgId = pick(d, 'message_id', 'messageId');
+            const msgSuffix = msgId && UUID_RE.test(msgId) ? `&message=${seg(msgId)}` : '';
+            return `/hub/messenger?conversation=${seg(convo)}${msgSuffix}`;
+        }
         if (t === 'accounting_invoice') {
             const clubId = pick(d, 'club_id', 'clubId');
             if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;

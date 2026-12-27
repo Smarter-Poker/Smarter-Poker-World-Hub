@@ -271,3 +271,35 @@ export async function detectUnmappedMetaAdIds(supabase, { windowDays = 14, nowMs
     return [];
   }
 }
+
+/**
+ * Load `club_invite_ad_offer_map` rows created with `source = 'auto_inferred'`
+ * in the last `windowDays` (default 7) so operators can quietly confirm or
+ * override them to `source = 'operator'` in the Daily Digest review queue.
+ * Read-only, never throws.
+ */
+export async function loadAutoInferredMetaAdMappings(supabase, { windowDays = 7, nowMs = Date.now() } = {}) {
+  if (!supabase || typeof supabase.from !== 'function') return [];
+  const cutoffIso = new Date(nowMs - Math.max(1, windowDays) * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    const { data, error } = await supabase
+      .from('club_invite_ad_offer_map')
+      .select('ad_or_campaign_id, offer_type, label, source, created_at')
+      .eq('source', 'auto_inferred')
+      .gte('created_at', cutoffIso)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error || !Array.isArray(data)) return [];
+    return data
+      .map((row) => ({
+        adId: String(row?.ad_or_campaign_id || '').trim(),
+        offerType: String(row?.offer_type || 'chips25').trim(),
+        label: String(row?.label || '').trim() || null,
+        source: String(row?.source || 'auto_inferred').trim(),
+        createdAt: row?.created_at || null,
+      }))
+      .filter((item) => item.adId.length > 0);
+  } catch {
+    return [];
+  }
+}

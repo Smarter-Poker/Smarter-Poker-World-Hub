@@ -15,7 +15,7 @@
  * upcoming game, or a cancelled or draft one, is a 404.
  *
  * PRIVACY: Never leaks private/unapproved home-game street addresses or gate codes!
- * Home games ALWAYS emit "City, State (Exact Address Revealed After Host Approval)"
+ * Home games ALWAYS emit "City, State (Contact The Host Directly For The Address)"
  * in the ICS LOCATION field.
  */
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -160,8 +160,8 @@ export default async function handler(req, res) {
       const cityState = [grp.city, grp.state].filter(Boolean).join(', ');
       // Privacy shield: NEVER emit street address or gate code in a public .ics export
       eventLocation = cityState
-        ? `${cityState} (Exact Address Revealed After Host Approval)`
-        : 'Exact Address Revealed After Host Approval';
+        ? `${cityState} (Contact The Host Directly For The Address)`
+        : 'Contact The Host Directly For The Address';
       eventDesc = `Commander Home Game hosted by ${grp.name}. Stakes: ${stakes || 'TBD'} (${gameType}). Exact address is revealed after host RSVP approval on Smarter.Poker.`;
       startDate = new Date(startsAt);
       eventUrl = `https://smarter.poker/hub/commander/home-games/${encodeURIComponent(grp.id)}`;
@@ -190,7 +190,7 @@ export default async function handler(req, res) {
       const place = [venue?.name, venue?.city, venue?.state].filter(Boolean).join(', ');
       eventTitle = tourney.name || 'Poker Tournament';
       eventLocation = venue?.venue_type === 'home_game'
-        ? `${[venue.city, venue.state].filter(Boolean).join(', ')} (Exact Address Revealed After Host Approval)`
+        ? `${[venue.city, venue.state].filter(Boolean).join(', ')} (Contact The Host Directly For The Address)`
         : (place || 'Poker Room');
       const buyinTxt = tourney.buyin_amount ? `Buy-In: $${tourney.buyin_amount}. ` : '';
       const gtdTxt = tourney.guaranteed_pool ? `Guaranteed: $${Number(tourney.guaranteed_pool).toLocaleString()}. ` : '';
@@ -210,7 +210,7 @@ export default async function handler(req, res) {
       const isHomeGame = type === 'home_game' || safeQ(req.query.home_game) === 'true';
       const cityState = [city, state].filter(Boolean).join(', ');
       eventLocation = isHomeGame
-        ? (cityState ? `${cityState} (Exact Address Revealed After Host Approval)` : 'Exact Address Revealed After Host Approval')
+        ? (cityState ? `${cityState} (Contact The Host Directly For The Address)` : 'Contact The Host Directly For The Address')
         : (cityState || safeQ(req.query.venue).trim().slice(0, 120) || 'Smarter.Poker');
       if (!eventTitle) eventTitle = 'Smarter.Poker Live Poker Event';
       if (!eventDesc) eventDesc = 'Scheduled poker event via Smarter.Poker.';

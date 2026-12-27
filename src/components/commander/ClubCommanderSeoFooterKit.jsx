@@ -23,6 +23,10 @@ const COMMANDER_MESH_LINKS = [
   { href: '/club-commander/badges', label: 'Room Trust Badges' },
   { href: '/club-commander/home-game-and-league-software', label: 'Home Game & League Software' },
   { href: '/club-commander/home-game-partners', label: 'Home Game Partner Badges' },
+  { href: '/club-commander/home-game-templates', label: 'Home Game Host Templates' },
+  { href: '/club-commander/bar-poker-league-software', label: 'Bar Poker League Software' },
+  { href: '/club-commander/charity-poker-tournament-software', label: 'Charity Tournament Software' },
+  { href: '/club-commander/home-game-qr-poster', label: 'Home Game QR Poster' },
   { href: '/club-commander/api-docs', label: 'API & Embed Docs' },
   { href: '/club-commander/international', label: 'International Markets' },
 ];

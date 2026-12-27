@@ -88,3 +88,22 @@ export function matchesBlinds(value, requested) {
   }
   return false;
 }
+
+export function cashRoomSearch(rooms, query, selected, decode = String) {
+  const text = query.trim().toLowerCase();
+  if (!text && !selected) return rooms;
+  return rooms.filter(room => {
+    if (selected) {
+      const sameRoom = (selected.id != null && room.id === selected.id)
+        || (selected.bravo_slug && room.bravo_slug === selected.bravo_slug);
+      if (!sameRoom) return false;
+    }
+    return decode(room.name || '').toLowerCase().includes(text);
+  });
+}
+
+export function comparisonRooms(rooms, center) {
+  if (!center) return [];
+  return localRows(rooms, center, center.radius)
+    .slice().sort((a, b) => milesFrom(center, a) - milesFrom(center, b));
+}

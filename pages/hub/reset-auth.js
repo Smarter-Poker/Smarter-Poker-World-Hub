@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
+import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
 
 export default function ResetAuthPage() {
@@ -98,6 +99,12 @@ export default function ResetAuthPage() {
             padding: 20,
             textAlign: 'center'
         }}>
+            <SEOHead
+                title="Auth Reset"
+                description="Clear A Stuck Smarter.Poker Session And Sign In Again."
+                canonical="/hub/reset-auth"
+                noindex={true}
+            />
             <h1 style={{
                 fontSize: 32,
                 marginBottom: 20,
@@ -105,7 +112,7 @@ export default function ResetAuthPage() {
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent'
             }}>
-                🔄 Auth Reset
+                Auth Reset
             </h1>
 
             <div style={{
