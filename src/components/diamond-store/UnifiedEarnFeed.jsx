@@ -117,6 +117,14 @@ export default function UnifiedEarnFeed() {
           const next = readFeedPayload(payload);
           writeFeedCache(window.sessionStorage, next.userId, payload);
           setState((current) => ({ status: 'ready', error: '', feed: newerFeed(current.feed, next) }));
+          fetch('/api/offerwall/leaderboard', {
+            headers: nativeAppRequestHeaders({ Authorization: `Bearer ${token}` }),
+          }).then((boardRes) => boardRes.json()).then((board) => {
+            if (cancelled || !Array.isArray(board?.entries)) return;
+            setState((current) => (current.feed
+              ? { ...current, feed: { ...current.feed, leaderboard: board.entries, leaderboardOptOut: board.optedOut === true } }
+              : current));
+          }).catch(() => {});
         }
       } catch (error) {
         if (!cancelled) {

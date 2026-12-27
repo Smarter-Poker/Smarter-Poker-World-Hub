@@ -112,5 +112,6 @@ test('the feed route publishes the new player fields and the page reads a warm c
     assert.match(feed, new RegExp(field));
   }
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /readFeedCache/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /\/api\/offerwall\/leaderboard/);
   assert.match(read('src/lib/offerwall/postbackInbox.mjs'), /payFeaturedDayBonus/);
 });

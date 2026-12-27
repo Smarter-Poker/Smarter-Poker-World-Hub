@@ -44,7 +44,6 @@ import { loadEarnConsent } from '../../../src/lib/offerwall/earnConsent.mjs';
 import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs';
 import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
 import { ensureFeaturedOfferOfTheDay } from '../../../src/lib/offerwall/featuredOfferOfTheDay.mjs';
-import { loadWeeklyEarnLeaderboard } from '../../../src/lib/offerwall/weeklyEarnLeaderboard.mjs';
 import { loadSpendOptions } from '../../../src/lib/offerwall/diamondSpendOptions.mjs';
 import { lifetimeTaskDiamonds, milestoneState, DOCUMENTED_BRIDGE_RATE } from '../../../src/lib/offerwall/chipMilestones.mjs';
 import { inAppNudgeFromHistory } from '../../../src/lib/offerwall/comebackNudges.mjs';
@@ -229,7 +228,7 @@ export default async function handler(req, res) {
   const [
     session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
     referralProgress, prices, recentPayouts, saved, earnConsent, ticketRows,
-    leaderboard, spendOptions,
+    spendOptions,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -243,7 +242,6 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => readSavedTasks(supabase, stableId)),
     loadEarnConsent(supabase, stableId),
     within(GUIDANCE_BUDGET_MS, () => readMissingCreditTickets(supabase, stableId), []),
-    within(GUIDANCE_BUDGET_MS, () => loadWeeklyEarnLeaderboard(supabase), { entries: [], known: false }),
     within(GUIDANCE_BUDGET_MS, () => loadSpendOptions(supabase), []),
   ]);
   const featuredDay = await within(
@@ -327,8 +325,8 @@ export default async function handler(req, res) {
         day: featuredDay.day,
       }
       : null,
-    leaderboard: leaderboard?.entries || [],
-    leaderboardWeekStart: leaderboard?.weekStart || '',
+    leaderboard: [],
+    leaderboardWeekStart: '',
     spendOptions: spendOptions || [],
     chipMilestones: milestoneState({
       earned: lifetimeTaskDiamonds(ledgerRows || []),
