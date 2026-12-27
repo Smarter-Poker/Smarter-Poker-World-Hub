@@ -10,7 +10,7 @@ import { handleCommanderLinkClick } from '../../src/lib/commander/openClubComman
 const PAGE_URL = 'https://smarter.poker/club-commander/vs-pokernow';
 const PAGE_TITLE = 'Club Commander Vs. PokerNow (Live Home Games Vs. Browser Tables)';
 const PAGE_DESC =
-  'Compare Club Commander & Smarter.Poker Home Games Vs. PokerNow: Purpose-Built Live In-Person Home Game Rosters, Smart TV Blind Clocks, Waitlists, And Local Discovery Starting At $49/Mo After A $1 First Month (Plus Free Online Private Clubs In Poker Arena).';
+  'Compare Club Commander & Smarter.Poker Home Games Vs. PokerNow: Purpose-Built Live In-Person Home Game Rosters, Smart TV Blind Clocks, Waitlists, And Local Discovery (Plus Free Online Private Clubs In Poker Arena).';
 
 const COMPARE_ROWS = [
   { capability: 'Live In-Person Home Game Waitlists & RSVPs', commander: 'Built-In (With Host Address Privacy)', competitor: 'Online Browser Tables Only' },
