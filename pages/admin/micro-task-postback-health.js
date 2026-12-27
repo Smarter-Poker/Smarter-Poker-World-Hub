@@ -64,21 +64,28 @@ export default function MicroTaskPostbackHealthPage() {
                     <th>Overdue Starts</th>
                     <th>Overdue Claims</th>
                     <th>Unsettled</th>
+                    <th>Credit Latency</th>
+                    <th>Latency Baseline</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(data.byProvider || []).map((row) => (
+                  {(data.byProvider || []).map((row) => {
+                    const latency = (data.latency?.byProvider || []).find((item) => item.provider === row.provider) || {};
+                    return (
                     <tr key={row.provider}>
                       <td>{row.name}</td>
-                      <td>{row.status === 'no_baseline' ? 'No Baseline Yet' : row.status}</td>
+                      <td>{row.status === 'no_baseline' ? 'No Baseline Yet' : row.status}{latency.status && latency.status !== 'ok' && latency.status !== 'no_baseline' ? ` / ${latency.status}` : ''}</td>
                       <td>{row.last24hCount}</td>
                       <td>{row.baselineMedianDaily}</td>
                       <td>{row.lastPostbackAt || 'Never'}</td>
                       <td>{row.overdueStarts}</td>
                       <td>{row.overdueClaims}</td>
                       <td>{row.unsettledInbox}</td>
+                      <td>{latency.recentMedianMinutes == null ? 'Not Enough Credits' : `${latency.recentMedianMinutes} Min`}</td>
+                      <td>{latency.baselineMedianMinutes == null ? 'No Baseline Yet' : `${latency.baselineMedianMinutes} Min`}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

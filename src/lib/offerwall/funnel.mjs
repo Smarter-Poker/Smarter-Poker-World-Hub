@@ -70,6 +70,38 @@ export async function readFunnel(supabase) {
   return answers.every(Boolean) ? answers : null;
 }
 
+export function shapeOfferFunnel(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const offers = (Array.isArray(raw.offers) ? raw.offers : []).map((row) => ({
+    provider: String(row?.provider || ''),
+    offerId: String(row?.offer_id || ''),
+    title: String(row?.title || row?.offer_id || ''),
+    viewed: count(row?.viewed) ?? 0,
+    clicked: count(row?.clicked) ?? 0,
+    started: count(row?.started) ?? 0,
+    credited: count(row?.credited) ?? 0,
+  }));
+  return {
+    days: count(raw.days),
+    since: String(raw.since || ''),
+    offers,
+  };
+}
+
+export async function readOfferFunnel(supabase) {
+  const answers = await Promise.all(FUNNEL_DAYS.map(async (days) => {
+    try {
+      const { data, error } = await supabase.rpc('fn_micro_task_offer_funnel', { p_days: days });
+      if (error) throw new Error(error.message);
+      return shapeOfferFunnel(data);
+    } catch (error) {
+      console.error('[admin/micro-task-funnel] offer funnel not read', days, error?.message || error);
+      return null;
+    }
+  }));
+  return answers.every(Boolean) ? answers : null;
+}
+
 // ---------------------------------------------------------------------------
 // The old Micro Tasks page against the new one
 // ---------------------------------------------------------------------------

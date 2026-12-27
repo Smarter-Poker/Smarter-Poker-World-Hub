@@ -27,6 +27,14 @@ import {
 import { SURVEY_FEATURED_ID, SURVEY_PROVIDER } from '../../playerSurvey/constants.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { displayStats } from '../offerQuality.mjs';
+import {
+  funnelForOffer,
+  funnelsByOfferKey,
+  intelligenceHideDecision,
+  shouldAutoHideDislikedOffer,
+  summarizeOfferFunnels,
+  thumbsFromRatings,
+} from '../offerIntelligence.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
 import { evaluateCatalogQuality } from './quality.mjs';
 import { CATALOG_COUNTRY, getMicroTaskProvider, providerEnabled } from './registry.mjs';
@@ -405,9 +413,11 @@ export async function runMicroTaskSync({
   const activityRows = await readAll(supabase, 'offerwall_user_activity', 'id,user_id,provider,offer_id,event,diamonds,duration_seconds,claimed_minutes,created_at');
   const summaries = summarizeOfferActivity(activityRows);
   const summariesByKey = new Map(summaries.map((item) => [item.key, item]));
+  const funnelsByKey = funnelsByOfferKey(summarizeOfferFunnels(activityRows));
 
   const playerRatingRows = await readAll(supabase, 'micro_task_player_ratings', 'id,offer_key,user_id,rating,source');
   const playerRatings = buildPlayerRatings(playerRatingRows);
+  const thumbsByKey = thumbsFromRatings(playerRatingRows);
 
   const { data: surveyRows } = await supabase
     .from('player_profile_survey')
@@ -446,10 +456,19 @@ export async function runMicroTaskSync({
     const shown = displayStats({ ...offer, claimedMinutes: offer.estimatedMinutes }, summary);
     const lowPlayerRating = !isSurvey
       && shouldAutoHidePoorPlayerRating(playerRatingOf(playerRatings.get(key.id.toLowerCase())));
+    const disliked = !isSurvey && shouldAutoHideDislikedOffer(thumbsByKey.get(key.id.toLowerCase()));
+    const funnel = funnelForOffer(funnelsByKey, { provider: key.provider, offerId: key.offerId, id: key.id });
+    const intelligence = isSurvey ? { hide: false, reasons: [] } : intelligenceHideDecision(offer, funnel);
     if (learned.demote && !isSurvey) demotedIds.add(key.id);
     const hiddenReasons = [...(learned.reasons || [])];
     if (lowPlayerRating && !hiddenReasons.includes('low_player_rating')) {
       hiddenReasons.push('low_player_rating');
+    }
+    if (disliked && !hiddenReasons.includes('disliked_by_players')) {
+      hiddenReasons.push('disliked_by_players');
+    }
+    for (const reason of intelligence.reasons) {
+      if (!hiddenReasons.includes(reason)) hiddenReasons.push(reason);
     }
     const existing = existingById.get(key.id) || (isSurvey ? existingById.get(LEGACY_FEATURED_SURVEY_ID) : undefined);
     const existingReasons = String(existing?.hidden_reason || '')
@@ -473,7 +492,7 @@ export async function runMicroTaskSync({
       tracking_url: offer.trackingUrl || offer.clickUrl,
     });
     if (screened && !hiddenReasons.includes(screened)) hiddenReasons.push(screened);
-    const shouldHide = (learned.hide || lowPlayerRating || unpaidClaims || launchFailed || Boolean(screened)) && !isSurvey;
+    const shouldHide = (learned.hide || lowPlayerRating || disliked || intelligence.hide || unpaidClaims || launchFailed || Boolean(screened)) && !isSurvey;
     let status = existing?.status === 'featured' ? 'live' : (existing?.status || 'probation');
     if (!existing) status = 'probation';
     if (shouldHide) status = 'hidden';

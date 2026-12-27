@@ -5,7 +5,7 @@ import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
-import TaskSheet, { StarKeys } from './TaskSheet';
+import TaskSheet, { ThumbKeys } from './TaskSheet';
 import TaskFrame from './TaskFrame';
 import useTaskLaunch, { readToken } from './useTaskLaunch';
 import { CompletedTasks, HoldScreen, InProgressTasks } from './TaskProgress';
@@ -14,8 +14,10 @@ import { TASK_ENDED, rawOfferIdOf } from '../../lib/offerwall/openTask.mjs';
 import {
   becausePicks,
   FEED_FAVORITES_KEY,
+  ACTIVITY_PATH,
   FEED_PATH,
   FEED_STARTED_KEY,
+  VIEW_EVENT,
   MISSING_CLAIM_PATH,
   PAGE_SIZE,
   RATE_PATH,
@@ -66,6 +68,7 @@ export default function UnifiedEarnFeed() {
   const endedNoticeRef = useRef(null);
   const deepLinkHandledRef = useRef(false);
   const surveysReadAgainRef = useRef(false);
+  const viewedIdsRef = useRef(new Set());
 
   const favoriteIds = Array.isArray(favorites) ? favorites : [];
   const started = Array.isArray(startedIds) ? startedIds : [];
@@ -123,6 +126,40 @@ export default function UnifiedEarnFeed() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function' || !creditUserId) return undefined;
+    const cards = Array.from(document.querySelectorAll('[data-offer-id]'));
+    if (!cards.length) return undefined;
+    const seen = viewedIdsRef.current;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const id = entry.target.getAttribute('data-offer-id');
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const offer = (state.feed?.offers || []).find((row) => row.id === id);
+        if (!offer || isFeaturedPlayerSurvey(offer)) continue;
+        readToken().then((token) => {
+          if (!token) return;
+          fetch(ACTIVITY_PATH, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              provider: offer.provider,
+              offerId: rawOfferIdOf(offer),
+              event: VIEW_EVENT,
+              title: offer.title,
+              category: offer.category,
+              listingProof: offer.listingProof || undefined,
+            }),
+          }).catch(() => {});
+        });
+      }
+    }, { threshold: 0.5 });
+    for (const card of cards) observer.observe(card);
+    return () => observer.disconnect();
+  }, [creditUserId, state.feed, visibleCount, pressedKey, query]);
 
   // Surveys come from slow partners. The list did not wait for them, so it is read once more.
   const surveysPending = state.feed?.surveysPending === true;
@@ -393,7 +430,7 @@ export default function UnifiedEarnFeed() {
     }
   }
 
-  async function handleRateOffer(offer, stars) {
+  async function handleRateOffer(offer, stars, thumb) {
     if (!offer || ratingBusy) return false;
     setRatingBusy(true);
     setRatingNotice('');
@@ -410,6 +447,7 @@ export default function UnifiedEarnFeed() {
           provider: offer.provider,
           offerId: rawOfferIdOf(offer),
           rating: stars,
+          ...(thumb ? { thumb } : {}),
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -443,7 +481,7 @@ export default function UnifiedEarnFeed() {
           },
         };
       });
-      setRatingNotice(`Saved Your ${stars}-Star Rating!`);
+      setRatingNotice(thumb ? (thumb === 'up' ? 'Saved Your Thumbs Up.' : 'Saved Your Thumbs Down.') : `Saved Your ${stars}-Star Rating!`);
       return true;
     } catch (err) {
       setRatingNotice(err?.message || 'Could Not Save Rating.');
@@ -535,12 +573,14 @@ export default function UnifiedEarnFeed() {
             {finishedTask ? (
               <div className={styles.toastRow}>
                 <span>How Was {finishedTask.title}?</span>
-                <StarKeys
+                <ThumbKeys
                   label="Rate Your Finished Task"
-                  value={creditToast.stars}
+                  value={creditToast.thumb || ''}
                   busy={ratingBusy}
-                  onRate={async (stars) => {
-                    if (await handleRateOffer(finishedTask, stars)) setCreditToast((toast) => toast && { ...toast, stars });
+                  onThumb={async (thumb) => {
+                    if (await handleRateOffer(finishedTask, thumb === 'up' ? 5 : 1, thumb)) {
+                      setCreditToast((toast) => toast && { ...toast, thumb, stars: thumb === 'up' ? 5 : 1 });
+                    }
                   }}
                 />
                 {ratingNotice && !selected ? <span>{ratingNotice}</span> : null}

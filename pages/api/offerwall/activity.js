@@ -43,22 +43,25 @@ export default async function handler(req, res) {
     proof: body.listingProof,
   });
 
-  const blocked = await refuseOfferLaunch(supabase, req, {
-    userId: stableId,
-    provider: terms.provider,
-    offerId: terms.offerId,
-  });
-  if (blocked) return res.status(blocked.status).json(blocked.body);
+  const viewing = body.event === 'view';
+  if (!viewing) {
+    const blocked = await refuseOfferLaunch(supabase, req, {
+      userId: stableId,
+      provider: terms.provider,
+      offerId: terms.offerId,
+    });
+    if (blocked) return res.status(blocked.status).json(blocked.body);
 
-  const fraud = await evaluateMicroTaskFraud(supabase, {
-    userId: stableId,
-    req,
-    stage: 'start',
-    provider: terms.provider,
-    offerId: terms.offerId,
-  });
-  if (fraud.action === 'block_start') {
-    return res.status(403).json(startBlockedResponse(fraud));
+    const fraud = await evaluateMicroTaskFraud(supabase, {
+      userId: stableId,
+      req,
+      stage: 'start',
+      provider: terms.provider,
+      offerId: terms.offerId,
+    });
+    if (fraud.action === 'block_start') {
+      return res.status(403).json(startBlockedResponse(fraud));
+    }
   }
 
   const recorded = await recordOfferwallClickOrStart(supabase, {
