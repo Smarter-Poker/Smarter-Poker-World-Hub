@@ -194,11 +194,11 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Charts and lists use range shorthand. A dash covers every hand between its two ends. With pairs, TT-88 means TT, 99 and 88. When the first card stays the same, the second card walks down: AQs-ATs means AQs, AJs and ATs. When both cards drop together, the dash walks down a run of connected cards: JTs-76s means JTs, T9s, 98s, 87s and 76s. A plus sign means that hand and every better one in the same line: 66+ means 66 through AA, A7s+ means A7s, A8s, A9s, ATs, AJs, AQs and AKs, and AQ+ with no letter means AQ and AK, suited and offsuit.',
         ],
         bullets: [
-          'Tier 1 - Premium Hands (about 3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat; these hands are usually glad to play big pots.',
-          'Tier 2 - Strong Broadways & High Pairs (about 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Opens from every seat at a six-player table; strong enough to call or 3-bet (re-raise a raise, from Lesson 2.1.2) depending on seat.',
-          'Tier 3 - Solid Playables (about 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. The pairs, the suited hands, ATo, KJo and QJo open from middle position; almost all of Tier 3 opens from the cutoff, and all of it on the button.',
-          'Tier 4 - Speculative & Late-Position Hands (about 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Best in the cutoff and on the button, or when stacks are deep enough that hitting a straight, flush or set can win a big pot.',
-          'Tier 5 - Weak Hands & Usual Folds (about 64%): Everything else. Examples: offsuit weak aces (A6o-A2o), disconnected hands (K5o, Q4o, J3o, 94o, 72o). Fold these in almost every spot. The exceptions come later in this phase: a free check in the big blind, a few of the best Tier 5 hands (such as A6o-A2o and suited one-gappers like 64s) that become raises on the button when everyone folds to you (Lesson 3.2.4), and some wider play from the blinds (Lessons 3.2.5 and 3.3.3).',
+          'Tier 1, Premium Hands (about 3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat; these hands are usually glad to play big pots.',
+          'Tier 2, Strong Broadways & High Pairs (about 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Opens from every seat at a six-player table; strong enough to call or 3-bet (re-raise a raise, from Lesson 2.1.2) depending on seat.',
+          'Tier 3, Solid Playables (about 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. The pairs, the suited hands, ATo, KJo and QJo open from middle position; almost all of Tier 3 opens from the cutoff, and all of it on the button.',
+          'Tier 4, Speculative & Late-Position Hands (about 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Best in the cutoff and on the button, or when stacks are deep enough that hitting a straight, flush or set can win a big pot.',
+          'Tier 5, Weak Hands & Usual Folds (about 64%): Everything else. Examples: offsuit weak aces (A6o-A2o), disconnected hands (K5o, Q4o, J3o, 94o, 72o). Fold these in almost every spot. The exceptions come later in this phase: a free check in the big blind, a few of the best Tier 5 hands (such as A6o-A2o and suited one-gappers like 64s) that become raises on the button when everyone folds to you (Lesson 3.2.4), and some wider play from the blinds (Lessons 3.2.5 and 3.3.3).',
         ],
         cards: ['Ah', 'Ad', 'Ks', 'Qs'],
       },
@@ -278,7 +278,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         bullets: [
           'Zero-gap connectors (JTs, T9s, 98s, 87s) flop the most open-ended straight draws, where either of two ranks (8 cards) completes the straight.',
           'High cards still outrank connectivity: KQo has clearly more raw equity than 76s.',
-          'Weak suited hands like 93s or J3s rarely make a straight, and their flushes and pairs are often second best. Keep folding them.',
+          'With 93s or J3s, no straight can use both hole cards. A higher flush can beat you, and a pair can have a weak kicker. Fold these hands from the cutoff.',
         ],
       },
     ],
@@ -324,7 +324,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Before the flop, A5o wins only about 28% of the time against AQ (counting split pots as half), roughly 5 to 2 against. Worse, the flop disguises your danger: when the flop comes A♣ 9♦ 3♠, you are pleased to see top pair, while your opponent holds the same pair with a better kicker.',
         ],
         bullets: [
-          'When you are dominated and miss the flop, you fold and lose a small pot.',
+          'When you are dominated and miss the flop, you can often fold and lose only a small pot.',
           'When you are dominated and hit your ace or king, you often lose a big pot because you cannot easily fold top pair.',
           'If a five comes on the turn, your aces and fives take the lead. A queen on the river can put the other player back ahead.',
         ],
@@ -339,10 +339,10 @@ export const PHASE_3_LESSONS = withTransferExamples({
         heading: 'Reverse Implied Odds: Winning Small Pots, Losing Giant Ones',
         paragraphs: [
           'Implied odds measure the extra chips you expect to win on later betting rounds when you hit your hand (Lesson 3.4.4 puts numbers on this). Reverse implied odds are the mirror image: the extra chips you expect to lose when you make a good-looking second-best hand.',
-          'Offsuit broadway hands (KTo, QTo, JTo against early raises) and weak offsuit aces (A8o-A2o) carry heavy reverse implied odds. By contrast, a small pocket pair like 55 has clean implied odds: either you flop a set (three of a kind using your pair) and can win a big pot, or you miss and fold cheaply.',
+          'Offsuit broadway hands (KTo, QTo, JTo against early raises) and weak offsuit aces (A8o-A2o) carry heavy reverse implied odds. With a small pair like 55, consider the price and the stacks behind. You can win a big pot if you flop a set, but a higher set can still beat you.',
         ],
         bullets: [
-          'Ask before calling a raise: "If I hit top pair, will I be happy playing a big pot?" If the answer is no, fold preflop.',
+          'Ask before calling a raise: "If I hit top pair, will I be happy playing a big pot?" If top pair is your main hope and the price is high, consider folding preflop.',
           'Against an under-the-gun raise, hands like A9o, KJo, and QJo are classic domination traps.',
           'Both suited and offsuit A-5 make a wheel on a 2-3-4 flop. With A♠ 5♠, three shared spades can also give you an ace-high flush. With A♠ 5♦, you need four shared spades for that flush.',
         ],
@@ -384,15 +384,15 @@ export const PHASE_3_LESSONS = withTransferExamples({
     durationMin: 5,
     sections: [
       {
-        heading: 'The VPIP Range Most Winning Players Keep',
+        heading: 'Sample VPIP Ranges By Table Size',
         paragraphs: [
           'VPIP (from Lesson 2.1.5) stands for voluntarily put money in pot (also said as chips in pot): the percentage of hands where you choose to call or raise before the flop (posting a blind or checking for free in the big blind does not count).',
-          'At a standard 6-max table, strong tight-aggressive (TAG) players run a VPIP around 22% to 26%. At a 9-max full-ring table, they sit around 17% to 21%. A 25% VPIP leaves 75% of hands without a voluntary investment. That includes free checks in the big blind.',
+          'For a tight-aggressive (TAG) example, use a VPIP of 22% to 26% at a 6-max table. At a 9-max table, try 17% to 21% as a comparison. A 25% VPIP leaves 75% of hands without a voluntary investment. That includes free checks in the big blind.',
         ],
         bullets: [
           'Playing 50% of hands means many of your hands come from Tier 5 and start behind before the flop.',
           'Every fold of a hand that loses chips on average (like J5o or Q7o) is a good decision: over hundreds of hands, those folds save chips.',
-          'Tight preflop discipline also builds table image: when you finally enter a pot, opponents respect your raises.',
+          'Tight preflop discipline also builds table image: when you finally enter a pot, observant opponents may give your raises more credit.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
@@ -407,20 +407,20 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Watch who open-limps, who calls three streets with middle pair, and who folds every time someone 3-bets. That information pays off the next time you pick up a Tier 1 or Tier 2 hand.',
         ],
         bullets: [
-          'Track who plays too many hands (calling stations) so you value-bet more against them later.',
+          'Bet for value more often against players who call too much (calling stations).',
           'Spot who rarely raises without a strong hand (nits) so you steal their blinds and fold easily when they wake up.',
           'Practice tight preflop discipline risk-free at Smarter.Poker play-credit Club Arena tables before ever playing live.',
         ],
       },
     ],
     keyTakeaways: [
-      'Winning 6-max TAG players voluntarily enter roughly 22%-26% of hands (folding about 75% preflop); 9-max players enter about 17%-21%.',
+      'Our TAG examples use a VPIP of 22% to 26% at six seats and 17% to 21% at nine. A free check in the big blind counts as neither a fold nor a voluntary investment.',
       'Folding a losing starting hand is a profitable, skill-based play, not passive weakness.',
-      'Spend your folded hands profiling opponents so every pot you do enter starts with both card advantage and read advantage.',
+      'After you fold, watch how opponents react to raises. Look for repeated patterns before changing your play.',
     ],
     mythBuster: {
       myth: 'You cannot win at poker if you fold 75% of your hands because the blinds will eat your stack.',
-      truth: 'In cash games, the blinds move slowly enough that one solid value pot pays for dozens of orbits. Losing chips with dominated Tier 5 hands drains a stack much faster than posting blinds.',
+      truth: 'With blinds of 1 and 2 and no antes, one orbit costs 3 chips in blinds. Calling a raise to 9 from the cutoff costs as much as three orbits. Choose hands that justify the price.',
     },
     beginnerTrap:
       'Playing "boredom hands" after being card-dead for 20 minutes. The deck has no memory and does not owe you a lucky flop with Q6o.',
@@ -453,15 +453,15 @@ export const PHASE_3_LESSONS = withTransferExamples({
     durationMin: 5,
     sections: [
       {
-        heading: 'The 3 Mathematical Reasons Open-Limping Loses Chips',
+        heading: 'Three Risks Of Open-Limping',
         paragraphs: [
           'Open-limping means being the first player to voluntarily enter the pot by merely calling 1BB instead of raising. It feels cheap and safe, which is why recreational players like it, and why most coaches tell beginners not to do it.',
-          'Every time you open-limp, you surrender all three core edges of poker before the flop is even dealt:',
+          'Outside the blinds, consider three risks before you open-limp.',
         ],
         bullets: [
-          '1. Zero Fold Equity: Fold equity is the extra chance to win because everyone else folds. Raising first in (RFI) lets you win the blinds right now, usually with no rake taken and no showdown needed. A limp cannot win the pot before the flop, because the big blind can always check.',
+          '1. Zero Fold Equity: Fold equity is the extra chance to win because everyone else folds. Raising first in (RFI) lets you win the blinds right now, usually with no rake taken and no showdown needed. A limp alone puts no pressure on the big blind, who can check for free if nobody raises.',
           '2. Multiway Equity Collapse: Limping invites more players to see a cheap flop. AJo has about 64% equity against one random hand and about 29% against four. These estimates include split pots and assume everyone reaches showdown.',
-          '3. Surrendered Initiative & Capped Range: By limping, you hand the betting lead away and show a capped range, meaning a range that is missing the strongest hands (you would have raised those). Alert players behind you often attack your limp with an isolation raise (a raise over limpers, from Lesson 2.1.2) and play in position against you.',
+          '3. Surrendered Initiative & Capped Range: If you always raise your strongest hands, your limping range is capped, meaning those hands are missing. Alert players behind you often attack your limp with an isolation raise (a raise over limpers, from Lesson 2.1.2) and play in position against you.',
         ],
         cards: ['Ac', 'Jd'],
         mathBox: {
@@ -522,7 +522,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         heading: 'Why Under The Gun Demands Strict Discipline',
         paragraphs: [
           'When you sit under the gun (UTG) at a 6-max table, five players still wait behind you with unseen cards (eight players at a 9-max table). Every extra player behind you raises the chance that someone woke up with QQ+, AK, or another strong hand ready to 3-bet you.',
-          'Even when someone just calls from the cutoff or button, you will play the flop, turn, and river out of position (OOP), acting first with less information on every street.',
+          'If only the cutoff or the button calls, you play out of position (OOP), acting first on each postflop street.',
         ],
         bullets: [
           '6-Max UTG RFI Core (about 15% of hands, full list): Pairs 55+, Suited Broadways (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), Offsuit High Broadways (AKo, AQo, AJo, KQo), Suited Aces (A9s-A2s), other suited hands (K9s, Q9s, J9s), and suited connectors (T9s, 98s).',
@@ -533,14 +533,14 @@ export const PHASE_3_LESSONS = withTransferExamples({
         tableHighlight: {
           seats: ['UTG', 'UTG+1'],
           label: 'Early Position RFI (about 15% at 6-Max, about 12% at 9-Max)',
-          note: 'High cards, strong pairs, and clean suited broadways only. Avoid dominated offsuit traps.',
+          note: 'Start with strong high cards and pairs. The range also includes suited aces and selected suited connectors.',
         },
       },
       {
         heading: 'How A Tight UTG Range Makes Postflop Easy',
         paragraphs: [
           'When you open a tight core of about 15% from UTG, your range does well on high-card flops (A-high, K-high, Q-high). Thoughtful opponents know your range is full of AA, KK, QQ, AK, and AQ, so they respect your continuation bets (c-bets, from Lesson 2.1.3).',
-          'You also avoid many reverse-implied-odds spots because your aces and kings come with big kickers.',
+          'Folding weak offsuit aces and kings reduces the risk of losing a big pot with a worse kicker.',
         ],
         bullets: [
           'At 6-max, opening about 15% means roughly 200 of the 1,326 total starting combinations.',
@@ -721,7 +721,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Standard Open-Raise Sizing: Online vs. Live Rooms',
         paragraphs: [
-          'Beginners often change their raise size based on their cards: raising 2BB with 88 and 6BB with pocket aces. Alert opponents spot that sizing tell quickly: they fold when you go big and attack when you go small.',
+          'Beginners often change their raise size based on their cards: raising to 2BB with pocket eights and to 6BB with pocket aces. Alert opponents spot that sizing tell quickly: they fold when you go big and attack when you go small.',
           'Instead, use one standardized open size for your entire range in each environment, and add 1BB for every limper already in the pot:',
         ],
         bullets: [
@@ -867,26 +867,26 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Standard 3-Bet Sizing In Position (IP): 3x the open size (e.g., facing a 2.5BB open, 3-bet to 7.5BB-8BB).',
-          'Standard 3-Bet Sizing Out Of Position (OOP): 4x the open size (e.g., facing a 2.5BB open from SB or BB, 3-bet to 10BB) to deny cheap positional calls.',
-          'When you 3-bet QQ+, you also make it expensive for players behind you to come along, so you do not take four players to a flop with pocket queens.',
+          'Standard 3-Bet Sizing Out Of Position (OOP): 4x the open size (e.g., facing a 2.5BB button open, 3-bet to 10BB from either blind) to deny cheap positional calls.',
+          'When you 3-bet QQ+, you also make it expensive for players behind you to come along, reducing the chance of seeing a four-way flop with queens.',
         ],
         cards: ['As', '5s', 'Qd', 'Qh'],
         mathBox: {
           formula: 'Card removal: holding the A♠ takes an ace away from the villain’s strongest hands',
-          inputs: `With no ace in your hand: AA = ${PAIR_COMBOS} combos, AK = ${combosWithDead('AK')} combos`,
-          result: `Holding the A♠ cuts the villain’s AA to ${AA_WITH_ACE_BLOCKER} combos (half as many) and AK to ${AK_WITH_ACE_BLOCKER} combos (a quarter fewer).`,
+          inputs: `With no ace or king in your hand: AA = ${PAIR_COMBOS} combos, AK = ${combosWithDead('AK')} combos`,
+          result: `Holding A♠ 5♠ cuts the opponent’s AA to ${AA_WITH_ACE_BLOCKER} combos (half as many) and AK to ${AK_WITH_ACE_BLOCKER} combos (a quarter fewer).`,
         },
       },
       {
         heading: '3-Betting Light With Blockers (A5s, A4s, KTs)',
         paragraphs: [
-          'If you only ever 3-bet AA, KK, QQ, and AK, observant opponents simply fold every medium hand when you 3-bet and never pay you off. Adding a handful of "light" 3-bets balances your range and wins the dead money, meaning the chips already in the pot from the opener and the blinds. A light 3-bet is a semi-bluff: a raise with a hand that is probably behind but can still improve if called.',
-          'A blocker is a card in your hand that makes certain opponent hands less likely, because you hold one of the cards they would need. The single best beginner light 3-bet hands are suited wheel aces like A♠ 5♠ and A♥ 4♥. Their ace is a blocker (it cuts the opponent’s AA combos in half), and they still have good postflop playability (nut flush draws and wheel straights) when called.',
+          'If you only ever 3-bet AA, KK, QQ, and AK, observant opponents can fold more medium hands and pay you off less often. Adding a handful of "light" 3-bets can balance your range and win the dead money, meaning the chips already in the pot from the opener and the blinds. A light 3-bet is a semi-bluff: a raise with a hand that is probably behind but can still improve if called.',
+          'A blocker is a card in your hand that makes certain opponent hands less likely, because you hold one of the cards they would need. Common light 3-bet candidates include suited wheel aces like A♠ 5♠ and A♥ 4♥. Their ace is a blocker (it cuts the opponent’s AA combos in half), and they still have good postflop playability (nut flush draws and wheel straights) when called.',
         ],
         bullets: [
           'Choose light 3-bets just below your calling threshold: hands too weak to call comfortably, yet carrying an ace or king blocker and suitedness.',
-          'Target wide late-position openers (cutoff and button) who must fold a large chunk of their 28%-44% opening range to a 3-bet.',
-          'Avoid light 3-betting against very tight UTG nits or loose calling stations who never fold preflop.',
+          'Target wide late-position openers (cutoff and button) who often fold to a 3-bet.',
+          'Avoid light 3-betting against very tight UTG nits or players who rarely fold preflop.',
         ],
       },
     ],
@@ -929,7 +929,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         heading: 'The Two Mathematical Perks Of The Big Blind',
         paragraphs: [
           'In Lesson 3.3.1 you learned why cold-calling raises outside the blinds is dangerous. The big blind (BB) breaks that pattern for two mathematical reasons:',
-          'First, you already paid 1BB into the pot, so facing a 2.5BB open costs you only 1.5BB more to contest a 4BB pot. Second, you close the action preflop: once you call, you see the flop with no risk of a squeeze from someone behind you.',
+          'The button opens to 2.5BB and the small blind folds. With no antes, the pot is 4BB. Your posted blind leaves 1.5BB to call. Calling closes the action, so nobody can squeeze behind you.',
         ],
         bullets: [
           `Facing a 2.5BB open in the BB, you call 1.5BB to win the 4BB already in the pot. Using the pot-odds method from Lesson 3.3.1: 1.5 / (4 + 1.5) = 1.5 / 5.5 = ${BB_DEFENSE_VS_25} equity needed.`,
@@ -946,13 +946,13 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Defending With The Right Hands',
         paragraphs: [
-          'Getting a discount does not mean calling with every two cards. Remember you will play the entire postflop hand out of position, so you will win less often than your raw equity suggests: acting first makes it harder to see cheap cards, and you will fold some hands that would have won.',
+          'A discount alone cannot justify every call. Against the button, you act first after the flop. You may have to fold hands that would have won at showdown. Against the small blind alone, you act last.',
           'Defend hands that flop clean pairs, straights, and flushes: suited connectors (87s, 76s, 65s), suited gappers (97s, 86s), suited kings and queens (K7s, Q8s), and pocket pairs. Keep folding disconnected offsuit hands like J4o, T3o, and 83o.',
         ],
         bullets: [
           'Against a wide button 2.5BB open: defend broadly (about 45%-55% total via calls + 3-bets), including most suited cards and connected offsuit hands (T9o, 98o).',
-          'Against a tight UTG 3BB open: tighten a lot. Fold weak offsuit broadways (KTo, QTo, A9o) and defend mostly suited cards, pairs, and strong value 3-bets.',
-          'Do not let "I already put 1BB in" pull you into a sunk-cost call. That 1BB now belongs to the pot; evaluate only the 1.5BB call in front of you.',
+          'Against a tight UTG 3BB open: tighten a lot. Fold weak offsuit broadways like KTo and QTo and weak offsuit aces like A9o and defend mostly suited cards, pairs, and strong value 3-bets.',
+          'Do not let "I already put 1BB in" pull you into a sunk-cost call. That 1BB now belongs to the pot; against a 2.5BB open, decide whether the extra 1.5BB is worth paying.',
         ],
         tableHighlight: {
           seats: ['BB'],
@@ -1003,7 +1003,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'The cutoff’s flat-call is also usually "capped" (Lesson 3.2.1): with AA, KK, QQ, or AK most players would have 3-bet themselves. And the original hijack opener is in a hard spot: if they call your big re-raise, the cutoff behind them might still wake up with a big hand and re-raise.',
         ],
         bullets: [
-          'Because the caller is capped and the opener is squeezed in the middle, a squeeze often gets more folds than an ordinary 3-bet against a single opener.',
+          'The opener has to consider the caller behind. To win immediately, you need every remaining player to fold. A loose caller may still continue even when the opener folds.',
           'Squeeze Sizing Formula: Standard 3-bet size + 2BB to 3BB for each caller in between. Facing a 2.5BB open + 1 caller, squeeze to about 10BB-11BB IP or about 12BB-13BB OOP.',
           'Value Squeeze Core: QQ+, AKs, AKo, JJ, AQs (wider, adding TT, AJs, and KQs, from the button against loose openers and callers).',
           'Bluff/Semi-Bluff Squeeze Candidates: Suited aces (A5s-A2s, AJs, ATs) and suited broadways (KQs, KJs, QJs) that block strong hands and play smoothly if called.',
@@ -1012,18 +1012,18 @@ export const PHASE_3_LESSONS = withTransferExamples({
         mathBox: {
           formula: 'Pure bluff break-even = Chips You Risk / (Chips You Risk + Pot Before Squeeze)',
           inputs: 'Squeeze to 11BB from the Button (no blind posted) into a 6.5BB pot (2.5 open + 2.5 call + 1.5 blinds)',
-          result: `11 / (11 + 6.5) = ${SQUEEZE_BLUFF_BE}: if everyone folds that often, the squeeze profits even if you never won after the flop, and with A5s or KQs you still win some pots when called.`,
+          result: `11 / (11 + 6.5) = ${SQUEEZE_BLUFF_BE}: this is the approximate break-even point if you lose your raise every time anyone continues. Winning some pots when called can lower the fold rate you need.`,
         },
       },
       {
         heading: 'When Not To Squeeze Light',
         paragraphs: [
-          'A squeeze bluff relies on fold equity. If the opener is a tight UTG nit and the caller is a live calling station who never folds any suited card preflop, keep your squeeze range strictly value-heavy (JJ+, AK, AQs).',
+          'A squeeze bluff relies on fold equity. If the opener is a tight UTG nit and the caller is a live calling station who rarely folds suited hands preflop, keep your squeeze range strictly value-heavy (JJ+, AK, AQs).',
           'Do not size your squeeze too small. Squeezing to 7BB over a 2.5BB open and two callers invites a large four-way pot.',
         ],
         bullets: [
           'Plenty of dead money plus a capped flat-caller makes a good squeeze spot.',
-          'Size up cleanly (+2BB to 3BB per caller) so opponents do not get profitable odds to flat-call your squeeze.',
+          'Size up cleanly (+2BB to 3BB per caller) to make a call more expensive. Compare the resulting price with the size of the pot before deciding.',
         ],
       },
     ],
@@ -1071,7 +1071,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         bullets: [
           '1. Small Discount, Open Action: Your posted chips are only 0.5BB (the big blind has 1BB), yet you still do not close the action: the big blind sits directly behind you and can squeeze or call cheaply too.',
           '2. Worst Postflop Position: You act first on the flop, turn, and river against every opponent who stays in the pot.',
-          '3. Rake Drag (In Cash Games): Entering marginal multiway pots out of position pays rake on small edges, turning borderline calls into losing ones.',
+          '3. Rake Drag (In Cash Games): When a room takes a fee from the pot, that fee can turn a marginal call into a losing one.',
         ],
         cards: ['Ah', 'Td', 'Kd', 'Jc'],
         tableHighlight: {
@@ -1135,13 +1135,13 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Five Out Counts To Memorize',
         paragraphs: [
-          'So far this phase has used a few percentages to choose hands before the flop. This course shows where those numbers come from, starting with outs: an out is an unseen card that would improve your hand to one you expect to win.',
+          'Preflop percentages describe how many hands you play. To estimate your chance of improving after the flop, start with outs. Remember, an out is an unseen card that would improve your hand to one you expect to win.',
           `On the flop, you see 5 cards (your 2 hole cards + 3 board cards), leaving ${UNSEEN_ON_FLOP} unseen cards. Opponents’ cards count as unseen too, because you cannot see them. On the turn, ${UNSEEN_ON_TURN} unseen cards remain. Counting how many of those unseen cards are outs is the foundation of poker math.`,
           'Memorize these five everyday counts so you never have to count on your fingers at the table:',
         ],
         bullets: [
           'Flush Draw (4 cards of one suit): 9 outs (13 cards of the suit minus the 4 you see).',
-          'Open-Ended Straight Draw / OESD (e.g., 8-7 on 9-6-2): 8 outs (any of four 5s or four Ts).',
+          'Open-Ended Straight Draw / OESD (e.g., 8-7 on 9-6-2): 8 outs (any of four fives or four tens).',
           'Gutshot (Inside) Straight Draw (e.g., J-T on K-9-4): 4 outs (only the four queens).',
           'Pocket Pair Hunting A Set (e.g., 7-7 on K-J-4): 2 outs (the two remaining sevens).',
           'Combo Draw (Flush Draw + OESD, e.g., 8♠ 7♠ on 9♠ 6♠ 2♦): 15 outs (9 spades + 6 non-spade straight cards; do not count the 5♠ and T♠ twice).',
@@ -1157,12 +1157,12 @@ export const PHASE_3_LESSONS = withTransferExamples({
         heading: 'Spotting Dirty (Tainted) Outs Before They Trap You',
         paragraphs: [
           'Not every card that makes your hand is a clean out. A "dirty out" completes your draw while simultaneously giving your opponent an even stronger hand.',
-          'Suppose you hold J♦ T♦ on a Q♠ 9♠ 3♣ flop for an open-ended straight draw (8 raw outs). If your opponent holds A♠ 5♠ for the nut flush draw, two of your outs (the K♠ and 8♠) give you a straight while giving them a flush. You really have only 6 clean outs, not 8.',
+          'Suppose you hold J♦ T♦ on a Q♠ 9♠ 3♣ flop for an open-ended straight draw (8 raw outs). If your opponent holds A♠ 5♠ for the nut flush draw, two of your outs (the K♠ and 8♠) give you a straight while giving them a flush. Only 6 straight cards put you ahead on the turn, and a river spade could still beat you.',
         ],
         bullets: [
-          'Flush-completing straight outs: discount 2 outs from an OESD when a two-tone board (two cards of one suit) means the opponent (the villain, Lesson 2.1.5) may hold a flush draw.',
+          'Flush-completing straight outs: against that exact flush draw, discount both spades. Against an unknown hand, weigh how often the opponent has a flush draw.',
           'Board-pairing flush outs: if an opponent may already have two pair or a set, cards that pair the board can give them a full house, so those cards can be dirty for your flush draw.',
-          'Overcard outs (e.g., A-K missing a J-9-4 flop): count the 6 raw outs (three aces and three kings) as about 3-4 outs, because an opponent may already have two pair or better, or an ace or king may help them too.',
+          'Overcard outs (e.g., A-K missing a J-9-4 flop): three aces and three kings pair your hand. If only half those cards put you ahead on average, count 3 effective outs. Adjust for the hands your opponent might hold.',
         ],
       },
     ],
@@ -1202,14 +1202,14 @@ export const PHASE_3_LESSONS = withTransferExamples({
     durationMin: 6,
     sections: [
       {
-        heading: 'One-Second Mental Equity At The Felt',
+        heading: 'Estimate Your Chance To Hit',
         paragraphs: [
           'Exact deck math uses 47 unseen cards on the flop and 46 unseen cards on the turn. Dividing by 47 or 46 in your head under a 20-second shot clock is slow, so poker players use the rule of 4 and 2:',
         ],
         bullets: [
           'On The Flop (2 cards to come, such as when facing an all-in): Outs × 4 gives a rough percentage chance to hit by the river.',
           'On The Turn (1 card to come): Outs × 2 gives a rough percentage chance to hit on the river.',
-          `Important: if you face a flop bet and expect another big bet on the turn if you miss, use outs × 2 for just the next card. Use outs × 4 only when you will see both cards (all-in, or when you expect a free turn card).`,
+          `Important: if you face a flop bet and expect another big bet on the turn if you miss, use outs × 2 for just the next card. Use outs × 4 only when you will see both cards (for example, when all-in or when you expect the turn to check through).`,
         ],
         mathBox: {
           formula: 'Exact chance with two cards to come = 1 − ((47 − outs)/47 × (46 − outs)/46)',
@@ -1222,11 +1222,11 @@ export const PHASE_3_LESSONS = withTransferExamples({
         heading: 'Where The Shortcut Bends (Big Draws)',
         paragraphs: [
           `Compare the exact numbers in the box earlier in this lesson: up to 9 outs, the rule of 4 is accurate within about 1 percentage point (9 outs = ${FLUSH_BY_RIVER} exact vs ${FLUSH_R4} rule of 4). That is close enough for mental math.`,
-          `With 10 or more outs, the rule of 4 starts over-estimating, because it counts the runouts where both the turn and the river are outs as two hits when you only need one. With a 15-out combo draw, the rule of 4 says ${COMBO_DRAW_R4}, while the chance of catching at least one of those cards by the river is ${COMBO_DRAW_BY_RIVER}. Optional tweak for 9+ outs on the flop: (Outs × 4) − (Outs − 8). For 15 outs: 60 − 7 = 53%, within about 1 percentage point of ${COMBO_DRAW_BY_RIVER}.`,
+          `With 10 or more outs, the rule of 4 overestimates more noticeably. Hitting on both streets still counts as just one successful runout. With a 15-out combo draw, the rule of 4 says ${COMBO_DRAW_R4}, while the chance of catching at least one of those cards by the river is ${COMBO_DRAW_BY_RIVER}. Optional tweak for 9+ outs on the flop: (Outs × 4) − (Outs − 8). For 15 outs: 60 − 7 = 53%, within about 1 percentage point of ${COMBO_DRAW_BY_RIVER}.`,
         ],
         bullets: [
           `On the turn (1 card left), the rule of 2 slightly underestimates because 1/46 is 2.17%, not 2% (9 outs = ${FLUSH_RIVER} exact versus ${FLUSH_R2} by the rule of 2).`,
-          'Do not use the rule of 4 to call a flop bet if you plan to fold to a turn bet when you miss: you are only buying one card, so compare against outs × 2 plus implied odds.',
+          'Do not use the rule of 4 to call a flop bet if you plan to fold to a turn bet when you miss: estimate your chance to hit the turn with outs × 2. Consider future winnings separately.',
         ],
       },
     ],
@@ -1260,7 +1260,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     phaseNumber: 3,
     headline: 'Work Out the Price of a Call',
     summary:
-      'Divide the chips you must call by the pot after your call. That fraction tells you how often you need to win to break even when there is no further betting.',
+      'Divide the chips you must call by the pot after your call. With no more betting, fees or ties, that fraction is how often you must win to break even.',
     workedExample:
       'The pot already contains 30 chips after your opponent’s bet. Calling costs 10. You would invest 10 of a final 40, so your break-even chance is 25%.',
     durationMin: 6,
@@ -1268,7 +1268,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Four Pot-Odds Numbers To Memorize',
         paragraphs: [
-          'Pot odds answer one simple question: "What percentage of the time must I win to break even on this call?" Divide your call by the pot after your call. The pot after your call is the pot before the bet, plus the bet, plus your call. Because your call matches the bet, the same price can be written as Bet ÷ (Pot Before Bet + 2 × Bet).',
+          'Heads-up with no fees or further betting, pot odds answer one question. What share of the final pot do I need to break even? Divide your call by the pot after your call. The pot after your call is the pot before the bet, plus the bet, plus your call. Because your call matches the bet, the same price can be written as Bet ÷ (Pot Before Bet + 2 × Bet).',
           'Because most bets fall near four standard fractions of the pot, memorizing these four numbers lets you skip most of the division:',
         ],
         bullets: [
@@ -1286,12 +1286,12 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Comparing Your Equity Against The Price In Two Seconds',
         paragraphs: [
-          'Step 1: Estimate your equity (the rule of 4 and 2 for draws, or estimated win-rate against villain’s range on the river). Step 2: Match villain’s bet size to the 4 cheat numbers. If your equity is higher than the required equity, the call makes chips on average when no more betting follows.',
-          `Example: On the turn, the pot is 100 chips and villain bets 33 chips (one third of the pot). You hold a 9-out flush draw (${FLUSH_RIVER} chance to hit on the river). The price is 33 / (100 + 33 + 33) = 33 / 166 = ${pct(priceOfCall(33, 133))}, about the ${POT_ODDS_THIRD} cheat number. You are almost exactly break-even on direct odds alone, so a few extra chips won later when you hit (implied odds, Lesson 3.4.4) make the call profitable.`,
+          'Step 1: Estimate your share of the pot against the opposing range. The chance to hit a draw approximates equity only if hits win and misses lose. Step 2: Match the bet size to the 4 benchmarks. If your equity is higher than the required equity, the call makes chips on average when no more betting follows.',
+          `Example: On the turn, the pot is 100 chips and your opponent bets 33 chips (about one third of the pot). You hold a 9-out flush draw (${FLUSH_RIVER} chance to hit on the river). The price is 33 / (100 + 33 + 33) = 33 / 166 = ${pct(priceOfCall(33, 133))}, about the ${POT_ODDS_THIRD} benchmark. Assume you win only on those nine cards. Calling loses a little unless you win more chips later. An average of three extra chips from your opponent when you hit is enough.`,
           `Now change villain’s turn bet to 100 chips (a full-pot bet). Calling now requires ${POT_ODDS_FULL} equity, while your turn flush draw only hits ${FLUSH_RIVER} of the time: a clear fold unless large implied odds exist.`,
         ],
         bullets: [
-          'Watch for the most common beginner mistake: forgetting to include your own call in the denominator. Calling 50 into 100 (pot) + 50 (bet) is 50 / 200 = 25%, not 50 / 150 = 33.3%.',
+          'Watch for a common mistake: forgetting to include your own call in the denominator. Calling 50 into 100 (pot) + 50 (bet) is 50 / 200 = 25%, not 50 / 150 = 33.3%.',
           'On the river facing a full-pot bet, you only need to catch a bluff more than 1 in 3 times (33.3%) for a bluff-catch to be profitable.',
         ],
       },
@@ -1334,18 +1334,18 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Expected Value (+EV): How Winning Players Keep Score',
         paragraphs: [
-          'Expected value (EV) is the average chip profit or loss a decision generates if you repeated that exact spot thousands of times. A decision with positive EV is called +EV; one with negative EV is -EV. A +EV decision makes money in the long run even when you lose the individual hand today.',
+          'Expected value (EV) is the average chip profit or loss a decision generates if you repeated that exact spot thousands of times. A decision with positive EV is called +EV; one with negative EV is -EV. A positive EV means an expected gain in chips, even if you lose this hand.',
           `Formula: EV(Call) = (% Win × Chips You Win) − (% Lose × Chips You Risk). Suppose you face a 50-chip all-in bet into a 100-chip pot on the flop (150 chips in the middle to win) holding a clean 9-out flush draw (${FLUSH_BY_RIVER} to hit by the river). Assume the flush wins and every miss loses:`,
         ],
         bullets: [
           `Win ${pct(hitByRiver(9), 2)} × 150 = +${num(hitByRiver(9) * 150, 2)} chips; Lose ${pct(1 - hitByRiver(9), 2)} × 50 = −${num((1 - hitByRiver(9)) * 50, 2)} chips.`,
           `Net EV = ${num(hitByRiver(9) * 150, 2)} − ${num((1 - hitByRiver(9)) * 50, 2)}, about +${EV_FLUSH_ALLIN_CALL} chips per call on average. Even though you miss almost two-thirds of the time, the call gains about ${EV_FLUSH_ALLIN_CALL} chips each time you make it, averaged over many repeats.`,
-          'Notice the turn contrast: if that same 50-chip bet into 100 happens on the turn (1 card left, equity = ' + FLUSH_RIVER + '), direct call EV is ' + EV_FLUSH_TURN_CALL_HALF + ' chips: negative unless you win enough extra chips on the river when you hit.',
+          'Notice the turn contrast: if your opponent bets 50 into 100 on the turn with chips left behind (1 card left, equity = ' + FLUSH_RIVER + '), direct call EV is ' + EV_FLUSH_TURN_CALL_HALF + ' chips: negative unless you win enough extra chips on the river when you hit.',
         ],
         mathBox: {
           formula: 'EV = (Equity × Pot To Win) − ((1 − Equity) × Call)',
           inputs: `Flop all-in call of 50 to win 150 with 9-out flush draw (${FLUSH_BY_RIVER})`,
-          result: `About +${EV_FLUSH_ALLIN_CALL} chips per call, so the call is +EV. On the turn (${FLUSH_RIVER}), the same call averages ${EV_FLUSH_TURN_CALL_HALF} chips and needs about ${IMPLIED_FLUSH_TURN_HALF} extra chips won on the river to break even.`,
+          result: `About +${EV_FLUSH_ALLIN_CALL} chips per call, so the call is +EV. On the turn (${FLUSH_RIVER}), the call averages ${EV_FLUSH_TURN_CALL_HALF} chips. If stacks remain, you need about ${IMPLIED_FLUSH_TURN_HALF} extra chips on average each time you hit to break even.`,
         },
       },
       {
@@ -1356,8 +1356,8 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         bullets: [
           'The 15-to-1 Set-Mining Rule: Both you and the raiser should have stacks of at least 15 times the call size (e.g., 45BB+ deep to call a 3BB raise; 150BB+ deep to call a 10BB 3-bet).',
-          'Disguised draws have high implied odds (hidden sets, wheel straights, off-radar backdoors).',
-          'Obvious draws have low implied odds (when the fourth spade hits the board, opponents often stop paying you off).',
+          'Disguised hands, such as sets and five-high straights, can win extra bets from opponents who miss the danger.',
+          'Obvious draws often have lower implied odds. When the fourth spade hits the board, opponents may stop paying you off.',
         ],
         cards: ['5s', '5d'],
       },

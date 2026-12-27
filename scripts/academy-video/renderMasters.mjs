@@ -1,4 +1,4 @@
-import { direction } from './direction.mjs';
+import { direction, readingCards } from './direction.mjs';
 // Render the complete catalogue or a zero-based slice. All I/O stays in
 // the supplied external work directory. No credentials or publishing.
 import fs from 'node:fs/promises';
@@ -70,6 +70,7 @@ async function prepare(n){
   const [voice]=await probe(audio);
   const duration=Number(voice.duration);
   const plan=filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
+  readingCards(plan,item.topic,item.index,item.lang);
   const backdrop='/images/smarterdesign/headers/'+scenes[item.topic]+'-scene.webp';
   return {n,item,audio,hash,duration,plan,backdrop};
 }

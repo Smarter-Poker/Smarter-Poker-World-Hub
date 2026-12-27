@@ -592,6 +592,454 @@ const manners=[
  rack('unmixed-call',[-.24,.1,.69],[0,[3,5],[3,5]]),
 ];
 
+const ruling=[
+ guard('protect-and-pause',[.23,.14,-.77],1.17),
+ seats('gray-areas',[-.24,.17,.82],()=>[5,0]),
+ guard('keep-both',[.27,.14,-.73],.46),
+ {...rack('feigned-push',[-.21,.13,.79],[0,[8,5]]),push:(i,p)=>i===2?.77*Math.sin(Math.PI*p):0},
+ rack('uncover-high-values',[.23,.1,-.84],[0,[17,1],[17,1]],[3,[17,1],[4,100],[17,1]]),
+ send(rack('single-hundred',[-.22,.15,.72],[0,[2,5],[1,100]]),2,1),
+ seats('wrong-turn',[.26,.11,-.72],i=>i===2?[0]:[5]),
+ rack('fee-ceiling',[-.23,.14,.65],[0,[8,25]],[2,[7,25],[4,5],[1,5]],[3,[7,25],[1,5],[4,5]]),
+ guard('summon-floor',[.25,.12,-.68],2.15),
+ rack('compare-caps',[-.28,.14,.7],[0,[1,5]],[3,[4,5]]),
+ {...rack('pause-and-confirm',[.19,.16,-.81],[0,[4,5],[2,5]]),push:(i,p,n)=>i===1&&n===1?.7*Math.sin(Math.PI*p):0},
+ rack('preserve-the-bet',[-.24,.15,.83],[0,[2,25],[3,5]]),
+ rack('disputed-raise',[.29,.16,-.78],[0,[4,5],[9,5]]),
+];
+const pace=[
+ seats('leave-time',[-.22,.13,.72],(i,p)=>i===1?sweep(3,p):[5]),
+ seats('welcome-the-table',[.28,.08,-.63],()=>[0,1,2,3,4,5]),
+ exhibit('lucky-river',[-.26,.11,.74],[0,'Qc7s3d4h/AsAh7d2c'],[2,'Qc7s3d4h7c/AsAh7d2c','7s7c7d']),
+ seats('courtesy',[.24,.14,-.71],i=>i<2?[0,5]:[0,1,2,3,4,5]),
+ seats('three-places-away',[-.23,.17,.72],(i,p)=>i===3?sweep(3,p*.64):[0]),
+ guard('phone-away',[.25,.14,-.79],1.53),
+ send(rack('optional-tip',[-.27,.18,.73],[0,[15,5],[1,1]]),2.46,1),
+ rack('price-question',[.26,.16,-.73],[0,[6,5]]),
+ rack('confirm-twelve',[-.21,.12,.73],[0,[12,1]]),
+ rack('dealer-confirms',[.23,.11,-.77],[0,[2,5],[3,1]]),
+];
+// Omaha has a single hand of four, unlike two Hold'em opponents.
+function omaha(name,lens,start){
+  const hand=['As','Kc','Qd','Jd'],community=['9s','7s','5s','2s','4c'];
+  return {name,lens,extra:[...hand,...community],place:(c,i,p)=>{
+    const h=hand.includes(c);
+    if(start&&i===3)return h?row(hand.slice(0,2),c,1.03,-.53):row(community,c,1.04,1.14);
+    if(!start&&i<5)return row(hand,c,1.4);
+    const at=h?row(hand,c,1.04,-.53):row(community,c,1.04,1.14);
+    if(start&&i>=5&&(h?hand.slice(0,2):community.slice(0,3)).includes(c)){at[1]+=.1;at[3]+=.22}
+    return at;
+  }};
+}
+const online=[
+ seats('turn-indicator',[.14,.16,-.73],i=>i<1?[]:[5]),
+ rack('read-the-button',[-.27,.15,.76],[0,[4,1]],[2,[4,1],[12,1]]),
+ seats('auto-post',[.22,.14,-.76],()=>[1,2],(i,p)=>i===2?ease(p):0),
+ exhibit('save-your-clock',[-.24,.17,.81],[0,'7c2d']),
+ discard('private-chat',[.22,.14,-.74],2,-1.36,.11),
+ rack('call-any-thirty',[-.24,.13,.69],[0,[6,5]],[3,[10,5],[6,5]]),
+ exhibit('advance-action',[.21,.17,-.78],[0,'8c3h']),
+ exhibit('suit-palette',[-.24,.17,.73],[0,'AsAhAdAc']),
+ send(rack('read-call-four',[.22,.13,-.76],[0,[4,1]],[2,[4,1],[4,1]]),2.48,1),
+ rack('raise-to-eighteen',[-.23,.11,.68],[0,[18,1]]),
+ rack('match-four',[.25,.16,-.8],[0,[4,1]]),
+];
+const visit=[
+ rack('check-stakes',[.25,.12,-.73],[0,[1,1],[2,1]],[2,[4,25],[12,25]]),
+ seats('vacancy',[-.23,.16,.64],i=>i===3?[4]:[]),
+ rack('limits-on-the-door',[.23,.13,-.76],[0,[1,1],[2,1]],[2,[1,1],[3,1]],[3,[4,25],[12,25]]),
+ seats('waiting-list',[-.24,.19,.71],()=>[0,1,2,3,4,5]),
+ seats('check-in',[.24,.15,-.67],i=>i<2?[]:[3]),
+ seats('must-move',[-.26,.12,.78],(i,p)=>i<2||p<.56?[5]:[2]),
+ omaha('read-the-game',[.23,.16,-.64],false),
+ exhibit('four-or-two',[-.26,.12,.81],[0,'AsKcQdJd'],[2,'AsKc']),
+ omaha('one-spade-short',[.24,.16,-.74],true),
+ exhibit('count-private-cards',[-.21,.13,.78],[0,'AsKc'],[3,'AsKcQdJd']),
+ rack('two-expenses',[.22,.15,-.71],[0,[20,5]],[2,[19,5],[1,5]],[5,[18,5],[4,1],[1,1]]),
+ guard('id-at-the-door',[-.21,.09,.67],1.41),
+ rack('session-limit',[.25,.14,-.78],[0,[4,25]]),
+ rack('first-buy-in',[-.28,.13,.82],[0,[1,100]],[3,[20,5]]),
+ seats('game-running',[.23,.12,-.75],()=>[5,0,1,2,3]),
+ rack('compare-minimums',[-.22,.13,.7],[0,[16,5],[20,5]]),
+ seats('room-list',[.19,.17,-.81],()=>[2,3,5]),
+];
+const join=[
+ seats('assigned-place',[.27,.11,-.61],i=>i<5?[5]:[2]),
+ rack('three-buy-in-paths',[-.24,.17,.78],[0,[1,100]],[2,[20,5]]),
+ rack('hundred-at-two',[.21,.12,-.89],[0,[2,1]],[2,[8,25]]),
+ rack('start-of-hand',[-.21,.17,.72],[0,[12,5]],[4,[20,5]]),
+ rack('runner-in-transit',[.25,.11,-.69],[0,[2,100]],[3,[8,25]]),
+ rack('view-the-greens',[-.21,.19,.73],[0,[15,1],[8,5],[4,25]]),
+ seats('post-or-wait',[.25,.17,-.78],i=>i<2?[5]:[2]),
+ seats('watch-three-hands',[-.17,.12,.68],()=>[2],(i,p)=>Math.min(3,Math.max(0,i-2+p))),
+ seats('between-button-small',[.21,.14,-.85],i=>i<4?[0,1]:[2]),
+ seats('watch-the-pass',[-.23,.16,.76],i=>i<2?[5,4]:[0],(i,p)=>i===3?ease(p):0),
+ seats('wait-for-blind',[.24,.12,-.7],i=>i<2?[3]:[2],(i,p)=>i===2?ease(p):0),
+ seats('blind-just-passed',[-.24,.16,.82],()=>[1,2]),
+ seats('empty-chair',[.21,.11,-.76],()=>[4]),
+];
+const stackMath=[
+ rack('first-column',[.26,.15,-.8],[0,[20,5],[20,5]],[3,[20,5]],[5,[20,5],[1,25]]),
+ rack('three-hundreds',[-.24,.17,.68],[0,[20,5]],[2,[20,5],[10,5],[5,5]],[4,[1,100]],[6,[1,100],[4,25]],[8,[1,100],[4,25],[20,5]]),
+ rack('equal-height',[.24,.14,-.81],[0,[20,1],[20,5],[20,25]]),
+ rack('loose-blinds',[-.25,.13,.77],[0,[20,5],[20,5],[3,1]]),
+ rack('street-by-street',[.23,.19,-.82],[0,[6,5]],[3,[6,5],[4,5],[4,5]],[4,[14,5]]),
+ rack('thirty-one-to-sixty-one',[-.25,.17,.72],[0,[1,1],[2,1]],[2,[2,5],[2,5],[1,1],[2,5]],[4,[6,5],[1,1]],[5,[6,5],[1,1],[3,5],[3,5]],[6,[12,5],[1,1]]),
+ rack('three-rounds',[.23,.15,-.7],[0,[3,5]],[1,[3,5],[4,5]],[2,[3,5],[4,5],[6,5]]),
+ rack('pot-limit-count',[-.26,.14,.71],[0,[8,5]],[1,[8,5],[8,5]]),
+ rack('forty-to-eight',[.28,.13,-.81],[0,[20,1],[20,1]],[1,[8,5]]),
+ rack('rack-before-cage',[-.17,.15,.72],[0,[20,5],[20,5],[20,5]],[3,[3,100]],[4,[10,25],[10,100]]),
+ rack('color-up-first',[.28,.14,-.72],[0,[20,5]],[1,[4,25]],[2,[1,100]]),
+ rack('one-twenty-five',[-.26,.11,.83],[0,[20,5]],[1,[20,5],[1,25]]),
+ rack('five-tens',[.25,.17,-.7],[0,[5,10],[3,1]]),
+ rack('twenty-red-one-green',[-.24,.18,.81],[0,[20,5],[1,25]]),
+];
+const optional=[
+ seats('ask-before-deal',[.24,.15,-.77],i=>i===1?[3]:[0,2]),
+ rack('live-four',[-.27,.11,.82],[0,[1,1],[2,1]],[3,[1,1],[2,1],[4,1]],[8,[8,25]]),
+ seats('chop-the-blinds',[.28,.19,-.73],()=>[1,2],(i,p)=>i<3?0:i===3?ease(p):1),
+ rack('extra-or-return',[-.21,.16,.77],[0,[1,1],[2,1],[4,1]],[2,[1,1],[2,1]]),
+ montage('two-distinct-runouts',[.23,.14,-.72],[0,'Qc6h5s'],[2.54,'Qc6h5s/Ks2c'],[3,'Qc6h5s/AsJh'],[4,'Qc6h5s/Ks2cAsJh']),
+ exhibit('double-flop',[-.25,.16,.73],[0,'Ks6h4d'],[3,'Ks6h4d/8d2cTs']),
+ rack('same-pot-halves',[.22,.13,-.79],[0,[12,5]],[2,[6,5],[6,5]]),
+ seats('mutual-consent',[-.16,.13,.8],()=>[2,0]),
+ rack('one-pot-only',[.21,.16,-.83],[0,[18,5]]),
+ exhibit('remaining-cards',[-.23,.09,.71],[0,'JhTc3s']),
+];
+const rehearse=[
+ seats('find-price',[.22,.13,-.78],i=>i<2?[1]:[0,1]),
+ seats('right-of-you',[-.24,.17,.69],i=>i===3?[0,1]:[1]),
+ seats('locate-button',[.21,.11,-.76],i=>i<2?[1]:[0]),
+ rack('one-to-six',[-.22,.17,.81],[0,[1,1]],[2,[1,1],[2,1],[6,1]],[3,[1,1],[5,1],[6,1]],[5,[6,1],[10,1]]),
+ rack('subtract-your-post',[.18,.12,-.78],[0,[2,1],[7,1]],[1,[2,1],[5,1],[7,1]]),
+ seats('practice-round',[-.23,.16,.77],(i,p)=>sweep(3,p)),
+ exhibit('holdem-confirmed',[.22,.15,-.74],[0,'JsTs']),
+ guard('protect-at-arrival',[-.23,.12,.71],5.2),
+ rack('leave-between-hands',[.25,.17,-.83],[0,[10,25],[10,5]],[4,[3,100]]),
+ seats('decision-first',[-.29,.12,.74],i=>i===1?[0]:[2]),
+ rack('read-lit-price',[.22,.13,-.74],[0,[14,1]]),
+ seats('practice-quiz',[-.26,.16,.72],()=>[5]),
+];
+
+function matrix(name,lens,...cues){
+ const takes=cues.map(([at,zone,pair])=>({at,zone,cards:pair.match(/../g)}));
+ function select(i,p){return takes.findLast(t=>t.at<=i+Math.min(.999,p))}
+ return {name:name+'-enamel',lens,extra:takes.flatMap(t=>t.cards),chart:(i,p)=>select(i,p).zone,place:(code,i,p)=>{
+   const cards=select(i,p).cards,index=cards.indexOf(code);
+   if(index===-1)return null;
+   const side=index%2-.5;
+   return pose(1.98+side*1.17,cards.length>2?(index<2?1.21:-.48):.36,1.04,.15,-side*.1);
+ }};
+}
+const charts=[
+ matrix('find-suited',[.17,.11,-.81],[0,['AKs'],'AsKs'],[2,'pairs','AsAd'],[3,['AKs','AKo'],'AsKsAhKd'],[4,['AKs'],'AsKs']),
+ matrix('collapse-to-classes',[-.19,.17,.69],[0,['AKs','AKo'],'AsKsAhKd'],[3,['AA','22'],'AsAh2d2c'],[4,['AKs','AKo'],'AsKsAhKd']),
+ matrix('suit-indifference',[.17,.1,-.74],[0,['AKs'],'AsKsAhKh'],[3,'pairs','AsAd'],[4,'suited','AsKs'],[5,'offsuit','AhKd']),
+ matrix('diagonal-to-suited',[-.16,.13,.8],[0,'pairs','AsAh'],[2.51,'pairs','2d2h'],[4,'suited','AsKs'],[5.44,'suited','QdJd'],[5.75,'suited','7h6h']),
+ matrix('lower-left',[.14,.15,-.73],[0,'offsuit','AsKd'],[2.46,'offsuit','KhQs'],[2.72,'offsuit','7d2s']),
+ matrix('travel-ace-row',[-.17,.09,.76],[0,['AA','KK','QQ','AKs','AKo'],'AsAhKdKh'],[2,'top','AhQh'],[2.63,['A2s'],'Ah2h'],[3,'pairs','AsAh'],[3.66,['22'],'2c2d']),
+ matrix('range-as-set',[.16,.12,-.69],[0,['AA'],'AcAd'],[1,['AA','KK','QQ','AKs','AKo'],'AcAdAsKs']),
+ matrix('weight-per-cell',[-.16,.09,.74],[0,['K9s'],'Kh9h'],[3,['K9o'],'Kh9d']),
+ matrix('mirror-row-column',[.13,.13,-.72],[0,['AKs'],'AsKs'],[3,['AKo'],'AhKc'],[5,['AKs','KQs','QJs'],'AsKsQhJh']),
+ exhibit('two-blocked-aces',[-.23,.16,.81],[0,'AsAcAhAd'],[2,'As/AcAhAd'],[3,'AsAh/AcAd','AcAd']),
+ matrix('zone-rehearsal',[.18,.12,-.77],[0,'pairs','TsTh'],[1.3,'suited','JsTs'],[1.67,'offsuit','QhTd']),
+ matrix('ace-king-neighbors',[-.17,.16,.65],[0,['AA'],'AsAc'],[1.44,['AKs'],'AhKh'],[1.78,['AKo'],'AsKd'],[2,['AKs','AKo'],'AhKhAsKd']),
+ matrix('quiz-aq',[.17,.13,-.78],[0,[],'AhQc']),
+ matrix('quiz-ak-suffix',[-.13,.14,.7],[0,[],'AcKcAdKh']),
+];
+
+const groups=[
+ 'AA KK QQ JJ AKs AKo',
+ 'TT 99 88 AQs AJs ATs KQs KJs KTs QJs QTs JTs AQo AJo KQo',
+ '77 66 A9s A8s A7s A6s K9s K8s Q9s J9s T9s 98s ATo A9o A8o KJo KTo QJo QTo JTo',
+ '55 44 33 22 A5s A4s A3s A2s K7s K6s K5s K4s K3s K2s Q8s Q7s Q6s Q5s Q4s J8s J7s J6s T8s T7s 97s 87s 86s 76s 75s 65s 54s A7o K9o Q9o J9o T9o 98o'
+].map(s=>s.split(' '));
+const ranksForGrid=[...'AKQJT98765432'];
+const weakCells=ranksForGrid.flatMap((a,i)=>ranksForGrid.slice(i+1).flatMap(b=>[a+b+'s',a+b+'o'])).filter(h=>!groups.flat().includes(h));
+const tiersFilm=[
+ exhibit('aces-against-seven',[-.18,.14,.8],[0,'AcAh/7s2h'],[1,'AcAh/7s2h','AcAh'],[3,'AcAh'],[5,'7s2h']),
+ matrix('sort-two-examples',[.19,.13,-.7],[0,[],'AhAdKsQs'],[2,groups[0],'AhAd'],[3,groups[1],'KsQs'],[4,['AA','KQs'],'AhAdKsQs']),
+ matrix('three-duties',[-.15,.12,.76],[0,groups[0],'KsKh'],[2.32,groups[3],'8c7c'],[2.67,weakCells,'7s2d']),
+ matrix('complement-of-four',[.14,.1,-.67],[0,groups.flat(),'AsKs5d4d'],[2,weakCells,'9c4h']),
+ matrix('decoding-intervals',[-.17,.14,.7],[0,['TT','99','88'],'ThTc8d8s'],[4,['AQs','AJs','ATs'],'AhQhAdTd'],[6,['JTs','T9s','98s','87s','76s'],'JsTs7h6h'],[8,'pairs','6c6dAsAd'],[9,['66','77','88','99','TT','JJ','QQ','KK','AA'],'6c6dAsAd'],[9.3,['A7s','A8s','A9s','ATs','AJs','AQs','AKs'],'As7sAcKc'],[9.71,['AQs','AQo','AKs','AKo'],'AsQcAdKd']),
+ matrix('first-six',[.16,.14,-.76],[0,groups[0],'AsAc'],[2,groups[0],'KsKhQhQd'],[2.43,groups[0],'JsJd'],[2.63,groups[0],'AsKsAhKc']),
+ matrix('broadway-band',[-.17,.1,.74],[0,groups[1],'ThTd'],[2.15,groups[1],'AcQcKhTh'],[2.55,groups[1],'QdJdJsTs'],[2.78,groups[1],'AsJdKsQc']),
+ matrix('third-shelf-cues',[.13,.16,-.78],[0,groups[2],'7h7c'],[2.24,groups[2],'Ks8s9c8c'],[2.59,groups[2],'Ac8dJcTh'],[3,groups[2],'AhTdKsJd'],[4,groups[2],'QhJd']),
+ matrix('speculative-fringe-v2',[-.12,.09,.65],[0,groups[3],'5s5d2c2h'],[2.12,groups[3],'Ad5dKh2h'],[2.4,groups[3],'Qd4dJc6c'],[2.59,groups[3],'9h7h5s4s'],[2.81,groups[3],'7s5s5h4h'],[3,groups[3],'Ac7s9s8c'],[4,groups[3],'8s7s']),
+ matrix('weak-and-exceptions',[.12,.11,-.69],[0,weakCells,'7h2d'],[4,weakCells,'As6hAc2d'],[4.6,weakCells,'Kd5h9s4d'],[7,['A6o','A5o','A4o','A3o','A2o','64s'],'Ad2s6c4c']),
+ seats('seat-unlocks',[-.26,.19,.84],i=>i<2?[3,4,5,0]:i===2?[3]:i===3?[0]:i<6?[3,4,5,0]:[[3],[4],[5],[0],[3,4,5,0]][i-6]||[0]),
+ matrix('discard-low-off',[.17,.11,-.68],[0,weakCells,'Qd4sJc3d'],[2,['72o','94o'],'7h2d9c4s']),
+ exhibit('contrast-made-pair',[-.24,.1,.86],[0,'AsAd/7h2c'],[2,'AsAd/7h2c','AsAd'],[3,'AsAd/7h2c','7h2c']),
+ exhibit('quiz-jacks-or-ace',[.18,.14,-.75],[0,'AsKs/JdJc'],[2,'AsKs'],[3,'JdJc']),
+ exhibit('quiz-preflop-pair',[-.22,.12,.86],[0,'AhAc'],[3,'7h2c'],[4,'AhKh'])
+];
+
+const connections=[
+ exhibit('neighboring-hearts',[.15,.13,-.8],[0,'8h7h'],[1,'Kh4h2h/8h7h'],[2,'Tc9d6s/8h7h'],[3,'8h7h']),
+ exhibit('split-credit',[-.21,.15,.87],[0,'As5s/9h8h'],[2,'TcJdQsKhAc/As5s9h8h'],[3,'As5s/9h8h']),
+ exhibit('same-ranks-new-suit',[.23,.12,-.76],[0,'As5s'],[3,'As5d'],[4,'As5d/Ah5h'],[6,'Ks9s2d/As5s']),
+ montage('three-vs-two',[-.24,.11,.7],[0,'8c7c'],[2,'Ac5cQc/8c7c'],[2.33,'Ac5cQd/8c7c'],[2.75,'Ac5cQd3c/8c7c','3c']),
+ montage('two-chances',[.13,.16,-.77],[0,'Kh9h2c/Ah5h'],[1.61,'Kh9h2c8s/Ah5h'],[1.83,'Kh9h2c8sJh/Ah5h','Jh']),
+ montage('running-diamonds',[-.25,.15,.83],[0,'Kd4s2c/8d7d'],[2.41,'Kd4s2c3d/8d7d','3d'],[2.73,'Kd4s2c3dQd/8d7d','3dQd'],[3,'Kd4s2c/8d7d']),
+ montage('overflush',[.22,.12,-.73],[0,'As5s/7s4s'],[2,'Ks9s2s/As5s7s4s'],[2.56,'Ks9s2sQh3d/As5s7s4s','As']),
+ montage('four-ways-two-ways',[-.14,.14,.75],[0,'9s8s'],[1,'QdJcTh/9s8s'],[1.12,'JdTc7c/9s8s'],[1.21,'Td7d6h/9s8s'],[1.29,'7h6c5d/9s8s'],[1.43,'9s6s'],[1.56,'Td8c7h/9s6s'],[1.68,'8c7h5d/9s6s'],[1.84,'8c5dQh/9s6s']),
+ montage('concealed-two-pair',[.21,.12,-.78],[0,'Ts9s'],[1.11,'9h8h'],[1.2,'8c7c'],[1.29,'7d6d'],[1.58,'5s8h9c/7d6d'],[1.81,'Kh7s6c/7d6d']),
+ montage('two-ends',[-.18,.09,.79],[0,'JsTs'],[1.34,'9h8c2h/JsTs'],[1.55,'9h8c2h7s/JsTs','7s'],[1.77,'9h8c2hQd/JsTs','Qd'],[2,'KhQc/7s6s']),
+ montage('too-far-apart',[.15,.15,-.77],[0,'9d3d'],[1.17,'Jh3h'],[1.4,'Kd8d5d/9d3dAd4d'],[1.71,'9h6c2s/9d3d'],[2,'9d3d']),
+ exhibit('two-routes-for-eight',[-.16,.11,.73],[0,'8h7h'],[1,'Kh4h2h/8h7h'],[2,'Tc9d6s/8h7h']),
+ exhibit('quiz-five-six',[.19,.13,-.69],[0,'6s5s'],[3,'4d3c2h/6s5s'],[4,'9h3c2d/6s5s']),
+ exhibit('quiz-eight-seven',[-.2,.09,.71],[0,'8h7h'],[3,'2c3s4d/8h7h'],[4,'6s9dTc/8h7h'],[5,'9hJcKs/8h7h'])
+];
+
+const kickersFilm=[
+ exhibit('compare-nine-to-king',[.13,.13,-.8],[0,'Ad5s/AhKc'],[1,'As9c3d2h8s/Ad5sAhKc'],[2,'As9c3d2h8s/Ad5sAhKc','9cKc'],[3,'Ad5s'],[5,'As9c3d2h8s/Ad5s'],[7,'As9c3d2h8s/Ad5sAhKc','Kc9c']),
+ montage('dominated-high-card',[-.21,.17,.75],[0,'Ad5c/AsQs'],[2.53,'Kh8d/KsJs'],[3,'Ad5c'],[5,'Ac9d3s/Ad5c'],[7,'Ac9d3s/Ad5cAsQs','Qs']),
+ montage('unseen-fives-cues',[.22,.1,-.73],[0,'Ad5c/AsQs'],[3,'Ac9d3s/Ad5cAsQs','AcAdAs'],[5,'Ac9d3s/Ad5cAsQs','5c'],[7,'Ac9d3s5s/Ad5cAsQs','5s'],[8,'Ac9d3s5d/Ad5cAsQs','5d'],[9,'Ac9d3s5h/Ad5cAsQs','5h'],[10,'Ac9d3s5hQh/Ad5cAsQs','QhQs']),
+ exhibit('miss-and-connect',[-.15,.14,.81],[0,'Ad9c/AsKh'],[1,'Qc7c2d/Ad9cAsKh'],[2,'Ah7c2d/Ad9cAsKh','Kh']),
+ exhibit('queen-redraw',[.2,.16,-.78],[0,'Ah9c3d/Ac5cAdQs'],[1,'Ah9c3d5s/Ac5cAdQs','5s5c'],[2,'Ah9c3d5sQh/Ac5cAdQs','QsQh']),
+ rack('future-streets',[-.19,.1,.73],[0,[3,5],[3,5]],[2,[9,5],[9,5]],[3,[15,5],[15,5]],[4,[20,5],[20,5]]),
+ montage('set-over-set',[.18,.15,-.76],[0,'KsTh'],[2,'KhTd'],[2.23,'QsTc'],[2.4,'JdTs'],[2.68,'As8c'],[3,'5c5s'],[4,'Kd5h2c/5c5s'],[4.69,'Kd5h2c/5c5sKcKh','KcKhKd']),
+ montage('test-top-pair',[-.17,.15,.72],[0,'KdJs'],[3,'Kc8d3s/KdJs'],[4,'KdJs'],[5,'As9c'],[5.4,'KdJs'],[5.75,'QcJd']),
+ montage('wheel-versus-flush',[.21,.11,-.83],[0,'As5s'],[2,'2c3s4d/As5s'],[2.5,'2c3s4d/As5d'],[3,'2s7sKs/As5s'],[4,'2s7sKs/As5d'],[4.57,'2s7sKs9s/As5d','9s']),
+ exhibit('best-five-kicker',[-.16,.12,.77],[0,'Ac5d/AsKh'],[2,'Ad9c3h2s8d/Ac5dAsKh'],[3,'Ad9c3h2s8d/Ac5dAsKh','9cKh']),
+ exhibit('quiz-queen-eight',[.16,.14,-.73],[0,'Ac9s6h3c2d/AsQdAh8c']),
+ exhibit('quiz-rank-kickers',[-.19,.09,.76],[0,'Ac5h'],[1,'Ac5h/AsKd'],[2,'Ah9d3s2c8h/Ac5hAsKd'])
+];
+
+const foldingFilm=[
+ exhibit('no-suit-no-run',[.21,.11,-.8],[0,'7c2d']),
+ seats('voluntary-entry',[-.28,.18,.91],i=>i===2?[2]:i===4?clock.map((_,i)=>i):[3,4,5,0],(i,p)=>i===4?.21*p:0),
+ rack('quarter-of-hands',[.18,.12,-.78],[0,[5,1],[15,1]],[2,[4,1],[16,1]],[3,[5,1],[15,1]]),
+ montage('saved-open',[-.21,.1,.69],[0,'Js5d/Qc7h'],[2,'Js5d'],[2.5,'Qc7h'],[3,'Js5d/Qc7h']),
+ seats('credit-for-a-raise',[.26,.16,-.87],i=>i===1?[3]:[4,5,0,1,2],(i,p)=>.22*p),
+ montage('boredom-cycle',[-.23,.11,.82],[0,'7c2h'],[1,'Js5c'],[1.2,'Qd4s'],[1.38,'9s3h'],[1.52,'Kc2h'],[1.68,'Th7c']),
+ montage('middle-pair-call',[.22,.15,-.73],[0,'Kh8d3s/8c9c'],[1.28,'Kh8d3s2h/8c9c'],[1.48,'Kh8d3s2h4d/8c9c'],[2,'AcAh/KsQs'],[3,'Kh8d3s2h4d/8c9c']),
+ seats('watch-tight-blinds',[-.29,.2,.92],(i,p)=>i===1&&p<.6?[1,2]:[0],(i,p)=>.25*(i+p)),
+ exhibit('let-seven-go',[.25,.1,-.82],[0,'7d2c']),
+ rack('posted-two',[-.16,.15,.74],[0,[2,1],[18,1]]),
+ exhibit('quiz-folded-stack',[.19,.13,-.83],[0,'7s2c'])
+];
+
+const firstRaiseFilm=[
+ exhibit('unopened-queens',[.23,.12,-.87],[0,'QdQc']),
+ exhibit('limp-example',[-.18,.14,.71],[0,'AcJd']),
+ rack('risk-five-to-win-three-cues',[.13,.16,-.79],[0,[1,1],[2,1]],[3,[5,1],[1,1],[2,1]]),
+ seats('last-option',[-.21,.14,.81],i=>i===4?[0,1,2]:[2]),
+ seats('field-expansion',[.29,.19,-.87],(i,p)=>i===4&&p<.52?[3,0]:[3,4,5,0,2],(i,p)=>.15*p),
+ seats('isolate-the-limper',[-.27,.14,.85],i=>i<4?[3]:[3,5]),
+ montage('overlimp-threes',[.18,.1,-.69],[0,'3c3s'],[2,'3c3s'],[2.61,'Qd3d7s/3c3s'],[3,'3c3s']),
+ matrix('raise-or-release',[-.16,.12,.76],[0,['KQs'],'KhQh'],[2,['KQs','88','AA'],'KhQh8c8s'],[3,['AA'],'AsAc']),
+ montage('identical-sizing',[.22,.11,-.74],[0,'AhAc'],[2,'AhAc/7s8sTcJd'],[3,'KhQh'],[3.51,'8s8d'],[3.75,'AhAc']),
+ exhibit('first-in-queens',[-.16,.13,.8],[0,'QsQd']),
+ rack('quiz-price-to-see',[.21,.15,-.85],[0,[1,1],[2,1]],[4,[1,1],[2,1],[2,1]],[5,[1,1],[2,1],[6,1]]),
+ exhibit('quiz-preflop-win',[-.25,.14,.87],[0,'QhQs'])
+];
+
+const earlySix=[...groups[0],...groups[1],...groups[2].filter(h=>!h.endsWith('o')&&h!=='K8s'),'55','A5s','A4s','A3s','A2s'];
+const earlyNine=earlySix.filter(h=>!['66','55','AJo','A7s','A6s','Q9s','J9s','T9s','98s'].includes(h));
+const earlyFilm=[
+ exhibit('weak-king-up-front',[.23,.14,-.74],[0,'Kc8d'],[1,'Kc8d/KhQs'],[3,'Kc8d']),
+ {...exhibit('five-or-eight',[-.22,.15,.77],[0,'AhJs/KdQd']),table:(i,p)=>i>=3?null:i===1&&p>.58?{labels:nine,lit:[4,5,6,7,8,0,1,2],turn:0}:{labels:clock,lit:[4,5,0,1,2],turn:0},place:(c,i)=>i<3?null:row(['Ah','Js','Kd','Qd'],c,1.28)},
+ ring('early-and-early-plus',[.26,.16,-.79],(i,p)=>i<2?p<.55?[3,8]:[3,0]:[3,4]),
+ matrix('six-handed-core-cues',[-.15,.14,.74],[0,earlySix,'AsAh'],[2,earlySix,'5c5h'],[2.39,earlySix,'AdKdQhJh'],[2.82,earlySix,'AsQcKdQh'],[3,earlySix,'Ah2h'],[3.68,earlySix,'Ts9s9d8d']),
+ matrix('tighten-to-nine',[.16,.12,-.67],[0,earlySix,'AdJc'],[2,earlyNine,'AcKc'],[3,earlyNine,'6d6hAdJc'],[3.68,earlyNine,'Qd9d9s8s'],[4,earlyNine,'AsThKdJh'],[5.62,earlyNine,'QcJdJsTh']),
+ montage('high-board-contact',[-.15,.14,.77],[0,'Ad8c3h/AsKs'],[1.46,'Kc7s2h/AsKs'],[1.76,'Qc8c4s/QsQh'],[2,'Kc7s2h/KhKd']),
+ matrix('offsuit-filter',[.16,.09,-.72],[0,earlySix,'As8cKh7s'],[2,earlySix,'AhQdAcKc']),
+ montage('defending-the-core',[-.22,.11,.72],[0,'KdKc'],[1.5,'AsAc'],[1.83,'QhQs']),
+ montage('five-behind-king',[.23,.09,-.82],[0,'Kd8s'],[2,'Kd8s/KhJd'],[2.67,'Kd8s/9h9c'],[3,'Kd8s']),
+ ring('quiz-full-ring-count',[-.23,.15,.74],()=>[3]),
+ seats('quiz-first-seat',[.28,.17,-.86],()=>[3])
+];
+
+const suitedExpansion='K8s K7s Q8s J8s T8s 97s 87s 76s 65s 54s'.split(' ');
+const middleCore=[...earlySix,...suitedExpansion,'44','33','ATo','KJo','QJo'];
+const middleFilm=[
+ matrix('pair-of-nines',[.17,.1,-.78],[0,['99'],'9c9d'],[2,middleCore,'9c9d'],[3,['99'],'9c9d']),
+ {...exhibit('find-the-hijack',[-.24,.15,.8],[0,'8s7s/4d4c']),table:i=>i>=3?null:i===2?{labels:nine,lit:[7],turn:0}:{labels:clock,lit:[4],turn:0},place:(c,i)=>i<3?null:row(['8s','7s','4d','4c'],c,1.3)},
+ matrix('walk-down-pairs',[.18,.12,-.79],[0,earlySix,'5c5s'],[1.52,middleCore,'4d4h3c3s'],[2,['44','33'],'4d4h3c3s'],[4,['22'],'2c2d'],[5,middleCore,'4d4h3c3s']),
+ matrix('expand-suited',[-.13,.13,.75],[0,suitedExpansion,'Ks8sKd7d'],[2,suitedExpansion.slice(0,5),'Qd8dJc8c'],[2.65,['T8s'],'Ts8s'],[4,suitedExpansion.slice(5),'9c7c8d7d'],[4.66,suitedExpansion.slice(5),'7h6h5d4d']),
+ matrix('three-off-additions',[.15,.1,-.78],[0,['ATo','KJo','QJo'],'AsTcKsJd'],[2,middleCore,'QcJd'],[2.46,middleCore,'As9cKh9d']),
+ matrix('ten-plus-three-cues',[-.18,.13,.71],[0,earlySix,'AsAh'],[1.62,suitedExpansion,'Kh8h5s4s'],[2.59,['44','33'],'4h4s3c3s'],[2.74,['ATo','KJo','QJo'],'AhTsKcJd']),
+ matrix('four-suits-one-cell',[.16,.14,-.74],[0,['76s'],'7c6c7d6d'],[1.44,['76s'],'7h6h7s6s']),
+ seats('pressure-on-left',[-.27,.16,.87],i=>i===0?[4]:i===3?[4,5,0]:[5,0],(i,p)=>.16*p),
+ ring('nines-two-positions',[.22,.17,-.81],i=>i===2?[4,5,6,7,8,0,1,2]:[8,0,1,2]),
+ exhibit('quiz-seven-six',[-.26,.14,.86],[0,'7h6h']),
+ exhibit('quiz-two-nines',[.19,.13,-.78],[0,'9s9h'])
+];
+
+const cutoffCore=[...middleCore,...'22 K6s K5s Q7s J7s T7s 86s 75s 64s A9o KTo QTo JTo'.split(' ')];
+const buttonCore=[...cutoffCore,...'K4s K3s K2s Q6s Q5s Q4s J6s T6s 96s 85s 53s 43s A8o A7o A6o A5o A4o A3o A2o K9o Q9o J9o T9o T8o 98o 87o'.split(' ')];
+const lateFilm=[
+ exhibit('ace-seven-near-button',[.23,.12,-.78],[0,'Ac7c']),
+ {...exhibit('cutoff-to-button',[-.22,.15,.8],[0,'Kh5h/7d6d']),table:i=>i>=3?null:{labels:clock,lit:i===1?[0,1,2]:[1,2],turn:0},place:(c,i)=>i<3?null:row(['Kh','5h','7d','6d'],c,1.24)},
+ seats('act-after-the-blinds',[.28,.18,-.84],(i,p)=>i===1?p<.5?[1,2]:[0]:[5,0]),
+ matrix('cutoff-blueprint-cues',[-.13,.14,.7],[0,cutoffCore,'Ks5s'],[2,cutoffCore,'2s2hAd2d'],[2.45,cutoffCore,'Ks5sQd7d'],[2.81,cutoffCore,'Jh7h'],[3,cutoffCore,'Th7h9d7d'],[3.43,cutoffCore,'8c6c5s4s'],[3.71,cutoffCore,'Ah9dKcTs'],[4,cutoffCore,'QdThJcTd']),
+ matrix('button-blueprint',[.14,.11,-.74],[0,buttonCore,'Qd4d'],[3,buttonCore,'2d2sAh2h'],[3.44,buttonCore,'Kd2dQs4s'],[3.81,buttonCore,'Jh6hTc6c'],[4,buttonCore,'9c6c8h5h'],[4.37,buttonCore,'6h4h4s3s'],[4.7,buttonCore,'As2dKc9s'],[5,buttonCore,'Qd9cJd9h'],[5.57,buttonCore,'9h8d8s7c']),
+ seats('adjust-to-the-blinds',[-.24,.16,.85],i=>i<2?[0]:[1,2]),
+ matrix('pressure-trims',[.15,.13,-.7],[0,buttonCore,'Qs9h'],[2,buttonCore,'Ac7s'],[3,buttonCore.filter(h=>!['Q9o','A7o'].includes(h)),'Qs9hAc7s']),
+ matrix('three-profitable-candidates',[-.17,.09,.77],[0,buttonCore,'Kh5h'],[3,['K5s'],'Kh5h'],[3.43,['86s'],'8d6d'],[3.7,['A8o'],'Ac8d'],[4,buttonCore,'As8d']),
+ exhibit('ace-seven-plan',[.22,.11,-.83],[0,'Ah7h']),
+ seats('quiz-vacant-button',[-.29,.16,.86],i=>i?[5,2]:[0]),
+ seats('quiz-both-call',[.24,.15,-.84],()=>[1,2,0])
+];
+
+const sizesFilm=[
+ rack('blind-units',[.24,.15,-.85],[0,[1,1],[2,1]],[5,[1,1],[2,1],[6,1]]),
+ montage('sizing-tell-cues',[-.19,.15,.73],[0,'8s8h/AsAh'],[3,'8s8h'],[3.55,'AsAh'],[4,'8s8h/AsAh']),
+ rack('online-open',[.22,.11,-.76],[0,[1,1],[2,1]],[4,[1,1],[2,1],[5,1]],[5,[6,1],[2,1]]),
+ rack('live-one-three',[-.19,.14,.83],[0,[1,1],[3,1]],[3,[1,1],[3,1],[9,1]],[4,[1,1],[3,1],[12,1]]),
+ rack('add-two-limpers',[.21,.16,-.8],[0,[2,1],[2,1]],[3,[6,1],[2,1],[2,1]],[5,[10,1],[12,1]]),
+ seats('blind-battle',[-.25,.19,.86],(i,p)=>i<2?[1,2]:i===2?[2]:i===3?[1]:[1,2]),
+ rack('three-blind-option',[.17,.16,-.81],[0,[1,1],[2,1]],[2,[6,1],[2,1]]),
+ rack('charge-for-position',[-.19,.14,.79],[0,[5,1],[2,1]],[2,[6,1],[2,1]]),
+ montage('avoid-cheap-completes',[.19,.11,-.79],[0,'9d3c'],[2.36,'Jh4d'],[2.56,'Ks2d'],[4,'AcAd'],[5,'7h6h'],[6,'AcAd/7h6h']),
+ rack('declare-six',[-.2,.12,.83],[0,[1,1],[2,1]],[1,[1,1],[2,1],[6,1]],[2,[6,1]]),
+ rack('quiz-twelve',[.18,.14,-.76],[0,[2,1],[4,1]],[1,[2,1],[4,1],[12,1]]),
+ rack('quiz-open-six',[-.18,.13,.71],[0,[1,1],[2,1]],[1,[1,1],[2,1],[6,1]])
+];
+
+const gapFilm=[
+ exhibit('king-jack-v-opener',[.22,.12,-.83],[0,'KcJd'],[2,'KcJd/KhQs'],[3,'KcJd']),
+ matrix('same-ten-different-price',[-.15,.12,.73],[0,cutoffCore,'AdTc'],[3,earlySix,'AdTc'],[5,['AKo','AQo','AJo'],'AdTcAhKc'],[7,[],'AdTc']),
+ rack('cold-call-cost-cues',[.16,.15,-.71],[0,[1,1],[2,1],[5,1]],[6,[8,1],[5,1]],[8,[13,1]]),
+ seats('caller-cannot-win-yet',[-.27,.18,.79],i=>i<4?[3]:[3,5]),
+ matrix('early-versus-random',[.16,.13,-.76],[0,earlySix,'AdTc'],[3,[],'7s3c'],[4,earlySix,'AsKsQhQd'],[5,earlySix,'AdTcAhKs']),
+ rack('include-your-call',[-.2,.13,.81],[0,[8,5],[2,5]],[3,[10,5]],[5,[5,5],[5,5]]),
+ montage('suited-ace-jack',[.25,.13,-.79],[0,'AhJh/AdJc'],[2,'AhJh'],[2.51,'Kh8h3s/AhJh'],[2.72,'Kh8h3s4h/AhJh']),
+ matrix('tight-opener-gap',[-.14,.11,.72],[0,earlySix,'KsJd'],[2,earlySix,'KcJdQsJh'],[2.55,earlySix,'AcTdAh9s']),
+ matrix('who-raised',[.18,.12,-.69],[0,buttonCore,'Qd9s'],[4,earlySix,'AsQc'],[5,buttonCore,'Kh5h']),
+ exhibit('domination-cost',[-.19,.16,.81],[0,'AcTd/KhJs'],[2,'6h6s/8d7d']),
+ montage('two-better-kings',[.22,.11,-.75],[0,'KhJc'],[2,'KhJc/AsKd'],[2.53,'KhJc/KcQd']),
+ exhibit('quiz-reassess-kj',[-.19,.12,.77],[0,'KdJc']),
+ exhibit('quiz-king-high-flop',[.24,.14,-.85],[0,'KhJs'],[1,'Ks7c2d/KhJs'],[3,'Ks7c2d/KhJsQcJd'],[4,'Ks7c2d/KhJsAc9d'],[5,'Ks7c2d/KhJsAcKd'])
+];
+
+const reraisedFilm=[
+ rack('six-to-eighteen',[.22,.15,-.84],[0,[2,1]],[1,[2,1],[6,1],[18,1]],[4,[2,1],[6,1]],[6,[2,1],[6,1],[18,1]]),
+ exhibit('value-queens',[-.23,.13,.8],[0,'QdQh'],[5,'As5s/QdQh']),
+ montage('count-without-an-ace',[.19,.16,-.78],[0,'AsKs/AdKc'],[2,'QsQd/AsKs'],[2.69,'JsJd/AhQh'],[5,'As5s'],[6,'AcAdAhAs/KcKdKhKs'],[7,'AcAdAh/KcKdKhKs'],[8,'As5s/AcAdAh','As']),
+ rack('four-times-open',[-.2,.14,.73],[0,[5,1]],[3,[5,1],[20,1]]),
+ exhibit('charge-with-queens',[.18,.13,-.73],[0,'QsQc']),
+ matrix('add-light-hands',[-.13,.12,.7],[0,['AA','KK','QQ','AKs','AKo'],'AsAhQsQh'],[2,['A5s','A4s','KTs'],'Ah5hKdTd'],[3,['A4s'],'As4s']),
+ montage('ace-removal',[.21,.14,-.78],[0,'AcAdAhAs'],[1,'As/AcAdAh','As'],[2,'As5s/Ah4h'],[3,'As5s/AcAdAh'],[3.53,'Ks8s3d/As5s'],[3.77,'2d3s4c/As5s']),
+ exhibit('below-call-threshold',[-.2,.16,.75],[0,'Ah4h'],[2,'Ah4h/KsTs'],[3,'Ah4h']),
+ seats('avoid-tight-raises',[.23,.16,-.82],i=>i?[3]:[5,0]),
+ rack('rebuild-the-sequence',[-.17,.13,.74],[0,[2,1]],[2,[2,1],[6,1]],[3,[2,1],[6,1],[18,1]]),
+ rack('quiz-raise-to-fifteen',[.23,.15,-.8],[0,[1,1],[2,1]],[1,[2,1],[5,1],[15,1]]),
+ rack('quiz-count-the-bets',[-.21,.17,.79],[0,[2,1]],[1,[2,1],[6,1],[18,1]])
+];
+
+const blindFilm=[
+ rack('already-posted',[.21,.15,-.8],[0,[2,1]],[3,[2,1],[5,1]],[5,[2,1],[3,1]]),
+ exhibit('defend-suited',[-.25,.12,.82],[0,'Kd7d/9c7c'],[3,'Kd7d'],[4,'9c7c']),
+ rack('one-and-a-half-more',[.21,.13,-.78],[0,[5,1],[1,1],[2,1]],[3,[8,1],[3,1]],[6,[11,1]]),
+ rack('discount-denominator',[-.21,.11,.8],[0,[8,1],[3,1]],[3,[11,1]]),
+ rack('no-blind-posted',[.19,.12,-.76],[0,[8,1],[5,1]],[2,[13,1]]),
+ rack('larger-open-price',[-.15,.15,.81],[0,[6,1],[1,1],[2,1]],[1,[9,1],[4,1]],[2,[13,1]]),
+ seats('which-blind-has-position',[.24,.18,-.82],i=>i<3?[2,0]:i===4?[1,2]:[2]),
+ montage('clean-draw-defence',[-.21,.14,.76],[0,'8d7d'],[2,'7s6s/6h5h'],[2.29,'9c7c/8d6d'],[2.52,'Kh7h/Qd8d'],[2.84,'4c4s'],[3,'Js4d/Td3s'],[3.62,'8h3c']),
+ exhibit('connected-off-defence',[.19,.12,-.76],[0,'Ts9h'],[2,'Ts9h/9c8d']),
+ montage('tighten-facing-utg',[-.23,.15,.82],[0,'KcTd'],[2,'KcTd/QhTs'],[2.48,'As9c'],[2.71,'QsQd/AhKh']),
+ rack('sunk-blind',[.2,.14,-.82],[0,[2,1]],[2,[2,1],[3,1]]),
+ rack('three-more-or-five',[-.16,.12,.74],[0,[2,1],[5,1]],[2,[2,1],[3,1]],[3,[5,1]]),
+ rack('quiz-four-to-fourteen',[.17,.13,-.79],[0,[4,1]],[1,[4,1],[14,1]]),
+ rack('quiz-two-to-five',[-.17,.14,.76],[0,[2,1],[5,1]])
+];
+
+const squeezeFilm=[
+ rack('reprice-two-players',[.18,.15,-.81],[0,[6,1],[6,1]],[5,[6,1],[6,1],[12,2]]),
+ {...exhibit('two-flat-examples',[-.22,.15,.76],[0,'AcJc/KsQs']),table:i=>i<4?{labels:clock,lit:i===2?[4,5]:[1,2,4,5],turn:0}:null,place:(c,i)=>i<4?null:row(['Ac','Jc','Ks','Qs'],c,1.25)},
+ seats('opener-in-the-middle',[.24,.17,-.84],i=>i<3?[5]:i<5?[4,5]:[0,1,2,4,5]),
+ seats('squeeze-needs-every-fold',[-.24,.17,.8],i=>i===1?[4,5]:[0,4,5]),
+ rack('add-per-caller',[.19,.14,-.82],[0,[5,1],[5,1]],[2,[10,2],[2,2]],[3,[11,2],[13,2]]),
+ matrix('widen-for-value',[-.16,.11,.76],[0,['AA','KK','QQ','JJ','AKs','AKo','AQs'],'JhJsAhQh'],[2.49,['AA','KK','QQ','JJ','AKs','AKo','AQs','TT','AJs','KQs'],'ThTsKsQs']),
+ matrix('block-and-play',[.14,.14,-.76],[0,['A5s','A4s','A3s','A2s','AJs','ATs'],'Ad4dAcTc'],[2.5,['KQs','KJs','QJs'],'KhJhQsJs']),
+ seats('tight-open-sticky-call',[-.25,.17,.79],i=>i===2?[3,5]:[3,5,0]),
+ seats('four-way-risk',[.25,.17,-.82],i=>i===2?[4,5,0,2]:[4,5,0]),
+ rack('two-flat-sizing',[-.16,.13,.73],[0,[10,2]],[1,[10,2],[2,2],[2,2]],[2,[14,2],[16,2]]),
+ rack('two-decisions',[.18,.14,-.8],[0,[6,1],[6,1]],[2,[6,1],[6,1],[12,2]]),
+ rack('quiz-squeeze-twenty',[-.17,.15,.81],[0,[20,1]]),
+ rack('quiz-new-price',[.21,.14,-.83],[0,[6,1],[6,1],[12,2]])
+];
+
+const smallFilm=[
+ seats('small-blind-still-open',[.27,.16,-.83],i=>i<2?[1]:[2]),
+ exhibit('tempting-cold-call',[-.23,.13,.78],[0,'AhTd/KdJc'],[1,'AhTd'],[2,'KdJc'],[3,'AhTd/KdJc']),
+ seats('squeeze-from-big-blind',[.25,.18,-.82],(i,p)=>i===0?[5]:i<3?[1]:[2]),
+ seats('first-on-every-street',[-.24,.15,.78],i=>i<3?[1]:[1,2,5]),
+ seats('three-bet-seats',[.23,.16,-.79],i=>i<2?[1]:[4,5]),
+ matrix('king-queen-defence',[-.16,.13,.73],[0,['AA','KK','QQ','JJ','TT','AQs','AKs','AKo','KQs'],'KdQd'],[2,['A5s','A4s'],'Ad5dAs4s']),
+ matrix('deep-pair-exception',[.15,.1,-.72],[0,['77','66','55','44','33','22'],'4s4c']),
+ seats('primary-calling-seats',[-.24,.14,.8],i=>i===1?[4]:i===2?[0,2]:[1]),
+ seats('call-then-squeeze',[.27,.17,-.84],i=>i===0?[0]:i===1?[1]:[2]),
+ seats('quiz-blind-action',[-.21,.15,.77],()=>[1,2]),
+ seats('quiz-unacted-blind',[.22,.16,-.83],()=>[0,1,2])
+];
+
+const outsFilm=[
+ exhibit('four-hearts-visible',[.24,.15,-.79],[0,'Kh8h2s/Ah4h'],[1,'Kh8h2s/Ah4h','Kh8hAh4h'],[3,'Ah4h'],[5,'Kh8h2s/Ah4h','Kh8h']),
+ exhibit('from-ranges-to-outs',[-.23,.16,.83],[0,'8s7s'],[2,'9s6s2d/8s7s'],[3,'9s6s2dTs/8s7s','Ts'],[4,'9s6s2d/8s7s']),
+ exhibit('five-known-then-six',[.26,.12,-.77],[0,'9s6s2d/8s7s'],[3,'9s6s2d5h/8s7s','5h'],[5,'9s6s2d/8s7s'],[7,'9s6s2d5h/8s7s']),
+ exhibit('two-ends-eight-cards',[-.21,.19,.81],[0,'8c7d'],[2,'Kh8h2s/Ah4h','Kh8hAh4h'],[4,'9h6s2c/8c7d'],[5,'5c5d5h5s/TcTdThTs']),
+ exhibit('missing-queen-pair-sevens',[.23,.17,-.8],[0,'JdTc'],[1,'Ks9c4h/JdTc'],[2,'QcQdQhQs'],[3,'KsJc4h/7d7s'],[4,'7h7c']),
+ montage('overlap-at-the-ends',[-.22,.15,.82],[0,'9s6s2d/8s7s'],[2,'AsKsQsJsTs/5s4s3s2s'],[2.49,'5c5d5h/TcTdTh'],[3,'5sTs']),
+ exhibit('straight-loses-to-flush',[.25,.14,-.83],[0,'Qs9s3c/JdTd'],[1,'Qs9s3c8s/JdTd','8s'],[2,'Qs9s3c8s/As5s','Qs9s8sAs5s']),
+ montage('six-safe-straight-turns',[-.22,.16,.79],[0,'Qs9s3c/JdTd'],[2,'Qs9s3c/As5s'],[2.5,'Ks8s'],[3,'KcKdKh/8c8d8h']),
+ exhibit('price-the-spade-risk',[.27,.13,-.81],[0,'Qs9s3c/JdTd'],[1,'Ks8s/As5s'],[2,'KcKdKh/8c8d8h']),
+ montage('set-to-boat',[-.26,.16,.78],[0,'Js8c5c/AcKc'],[1,'Js8c5c/8d8h'],[2,'Js8c5cJc/AcKc','Jc'],[2.5,'Js8c5cJc/8d8h','Js8cJc8d8h']),
+ montage('top-pair-or-second-best',[.24,.15,-.84],[0,'Jc9h4d/AsKd'],[1,'AcAdAh/KcKhKs'],[2,'Jc9h4dAc/AsKd','AsAc'],[2.46,'Jc9h4dAc/AhJs','JcAcAhJs']),
+ exhibit('thirteen-minus-four',[-.24,.17,.82],[0,'Kh6h'],[1,'Qh8h3s/Kh6h','Qh8hKh6h'],[2,'AhJhTh9h7h/5h4h3h2h']),
+ exhibit('quiz-count-clubs',[.21,.15,-.78],[0,'Qc7c'],[1,'Kc9c3h/Qc7c']),
+ exhibit('quiz-remaining-hearts',[-.23,.16,.83],[0,'Jh9h'],[1,'Ah7h4c/Jh9h'])
+];
+
+const estimateFilm=[
+ exhibit('one-card-or-two',[-.24,.17,.8],[0,'Ts6s4h/AsJs'],[1,'Ts6s4h3c/AsJs'],[2,'Ts6s4h/AsJs'],[3,'Ts6s4h3c/AsJs','Ts6sAsJs']),
+ exhibit('draw-comparison-by-street',[.22,.14,-.81],[0,'9h6h2s/AhKh'],[2,'9h6h2sKd/AhKh'],[3,'9h6h2s/AhKh'],[7,'9h6h2s/8c7d'],[8,'9h6h2s/8c5d'],[9,'9h6h2s/7c7d'],[10,'9h6h2sKd/AhKh'],[12,'9h6h2sKd/8c7d'],[13,'9h6h2sKd/8c5d'],[14,'9h6h2sKd/7c7d']),
+ exhibit('gutshot-two-chances',[-.26,.16,.79],[0,'Kh9s4d/JcTd'],[2,'QcQdQhQs'],[3,'Kh9s4d2c/JcTd'],[4,'QcQdQhQs']),
+ montage('river-access',[.25,.17,-.82],[0,'9s5s2c/KsQs'],[2,'9s5s2c7d/KsQs','7d'],[3,'9s5s2c/KsQs'],[3.5,'9s5s2c7d4s/KsQs','7d4s']),
+ exhibit('nine-spade-comparison',[-.21,.14,.78],[0,'Js7s2h/AsTs'],[2,'KsQs9s8s6s/5s4s3s2s'],[3,'Js7s2hQs8d/AsTs','Qs']),
+ montage('one-success-two-hits',[.24,.17,-.84],[0,'9s6s2d/8s7s'],[1,'9s6s2d5c/8s7s','5c'],[2,'9s6s2d5cQs/8s7s','5cQs'],[3,'9s6s2d/8s7s'],[4,'AsKsQsJsTs/5s4s3s2s'],[5,'5c5d5h/TcTdTh'],[6,'9s6s2d/8s7s']),
+ montage('turn-diamonds',[-.25,.14,.82],[0,'Kd7d2h9s/AdTd'],[1,'Kd7d2h9s/AdTd','Kd7dAdTd'],[1.54,'QdJd9d8d6d/5d4d3d2d']),
+ exhibit('turn-stops-the-draw',[.23,.16,-.8],[0,'Qc8c3h/AcKc'],[1,'Qc8c3h5d/AcKc','5d'],[2,'Qc8c3h/AcKc']),
+ exhibit('rule-two-hearts',[-.25,.13,.84],[0,'Kh8h2c5s/Ah7h'],[1,'QhJhTh9h6h/5h4h3h2h'],[2,'Kh8h2c5s/Ah7h','Kh8hAh7h']),
+ exhibit('quiz-six-candidates',[.24,.16,-.81],[0,'AsAhAd/KcKhKd']),
+ exhibit('quiz-nine-diamonds',[-.22,.15,.77],[0,'Jd5d3h2c/KdQd'],[1,'Jd5d3h2c/KdQd','Jd5dKdQd'])
+];
+
+// Left to right, the pot, the bet and then the matching call.
+const slideIn=(film,at,first)=>({...film,push:(i,p,n)=>n>=first?ease((i+p-at)*2.4):0});
+const priceFilm=[
+ slideIn(rack('ten-of-forty',[.2,.12,-.75],[0,[3,10]],[1,[3,10],[1,10]],[3,[3,10]],[4,[3,10],[1,10]]),5,1),
+ slideIn(rack('price-after-matching',[-.24,.15,.78],[0,[8,10]],[2,[8,10],[4,10]],[3,[8,10],[4,10],[4,10]]),4,2),
+ slideIn(rack('one-in-five',[.25,.14,-.79],[0,[3,1]],[2,[3,1],[1,1]],[3,[3,1],[1,1],[1,1]]),3,2),
+ rack('four-then-seven',[-.23,.17,.81],[0,[2,1],[1,1]],[2,[2,1],[1,1],[1,1]],[3,[3,1],[2,1]],[4,[3,1],[2,1],[2,1]]),
+ slideIn(rack('one-in-three',[.21,.14,-.8],[0,[1,1]],[1,[1,1],[1,1]],[2,[1,1],[1,1],[1,1]]),2,2),
+ exhibit('winning-diamond-rivers',[-.25,.17,.82],[0,'Ad7d3c2s/QdJd'],[2,'Ad7d3c2s6d/QdJd','6d'],[3,'Ad7d3c2s6s/QdJd','6s'],[4,'Ad7d3c2s/QdJd']),
+ slideIn(rack('thirty-three-into-one-hundred',[.18,.11,-.7],[0,[4,25]],[2,[4,25],[3,10],[3,1]],[4,[4,25],[3,10],[3,1],[3,10],[3,1]]),4,3),
+ rack('pot-sized-turn-pressure',[-.23,.14,.77],[0,[4,25]],[1,[4,25],[4,25]],[2,[4,25],[4,25],[4,25]],[3,[4,25],[4,25]]),
+ slideIn(rack('include-the-fifty',[.22,.13,-.79],[0,[4,25],[2,25]],[2,[4,25],[2,25],[2,25]]),3,2),
+ montage('river-bluff-catcher',[-.26,.14,.76],[0,'Kh9h5c3d2s/KdTc'],[1,'Kh9h5c3d2s/AhQh'],[1.53,'Kh9h5c3d2s/KdTc','KhKd']),
+ slideIn(rack('three-red-pairs',[.23,.16,-.82],[0,[6,5]],[2,[6,5],[2,5]]),3,1),
+ rack('quiz-eight-into-twenty-four',[-.25,.12,.78],[0,[12,2],[4,2]]),
+ rack('quiz-thirty-plus-ten',[.25,.15,-.77],[0,[3,10]],[1,[3,10],[1,10]])
+];
+
+const evFilm=[
+ montage('same-call-different-rivers',[.23,.15,-.77],[0,'Kh4h2c/Qh7h'],[1,'Kh4h2c9s3h/Qh7h','3h'],[2,'Kh4h2c9s/Qh7h'],[5,'Kh4h2c9s3d/Qh7h','3d']),
+ rack('ev-fifty-to-win-one-fifty',[-.23,.16,.82],[0,[6,25],[2,25]],[3,[6,25]],[4,[2,25]],[5,[6,25],[2,25]]),
+ slideIn(rack('bet-into-a-hundred',[.24,.15,-.78],[0,[4,25]],[3,[4,25],[2,25],[2,25]],[4,[4,25],[2,25]],[5,[4,25],[2,25],[2,25]]),5,2),
+ exhibit('weighted-flush-outcomes',[-.25,.14,.81],[0,'Kh4h2c/Qh7h'],[2,'Kh4h2c9s3h/Qh7h','Kh4h3hQh7h'],[3,'Kh4h2c9s3d/Qh7h','3d'],[4,'Kh4h2c/Qh7h']),
+ exhibit('one-card-left-to-hit',[.22,.17,-.82],[0,'Kh4h2c/Qh7h'],[2,'Kh4h2c9s/Qh7h','9s'],[3,'AhJhTh9h8h/6h5h3h2h'],[4,'Kh4h2c9s/Qh7h']),
+ exhibit('pocket-fives-payoff',[-.26,.15,.79],[0,'5s5d'],[2,'Kc5h2d/5s5d','5h5s5d'],[3,'5s5d']),
+ exhibit('two-fives-in-fifty',[.21,.13,-.83],[0,'5s5d'],[2,'5h5c'],[3,'Kc5h2d/5s5d','5h'],[4,'KcJh2d/5s5d']),
+ rack('set-mining-stack-test',[-.24,.17,.79],[0,[3,1]],[2,[9,5],[3,1],[9,5]],[3,[15,10],[1,10],[15,10]]),
+ montage('four-spades-on-board',[.24,.14,-.83],[0,'Ks9s5c3s/AsQh'],[1.45,'Ks9s5c3s2s/AsQh','2s']),
+ exhibit('profitable-call-losing-river',[-.26,.16,.77],[0,'Kh4h2c/Qh7h'],[1,'Kh4h2c9sJc/Qh7h','Jc'],[2,'Kh4h2c9sJh/Qh7h','Jh']),
+ exhibit('quiz-river-reversal',[.23,.15,-.82],[0,'Ad8s5c2d/AsKs'],[1,'Ad8s5c2d8d/AsKs','8d']),
+ rack('quiz-risk-and-reward',[-.22,.17,.78],[0,[4,5],[1,5]])
+];
+
 export function direction(topic,index){
   if(topic==='meet-the-cards')return opening[index];
   if(topic==='choose-a-game-format')return format[index];
@@ -612,6 +1060,33 @@ export function direction(topic,index){
   if(topic==='show-for-the-pot')return showOrder[index];
   if(topic==='let-each-player-decide')return privacy[index];
   if(topic==='move-chips-clearly')return manners[index];
+  if(topic==='ask-for-a-ruling')return ruling[index];
+  if(topic==='keep-the-game-moving')return pace[index];
+  if(topic==='take-your-seat-online')return online[index];
+  if(topic==='before-your-first-visit')return visit[index];
+  if(topic==='join-a-live-table')return join[index];
+  if(topic==='stack-and-count-chips')return stackMath[index];
+  if(topic==='optional-rules')return optional[index];
+  if(topic==='rehearse-first-session')return rehearse[index];
+  if(topic==='read-a-starting-hand-chart')return charts[index];
+  if(topic==='compare-starting-hands')return tiersFilm[index];
+  if(topic==='connected-cards')return connections[index];
+  if(topic==='second-best-pair')return kickersFilm[index];
+  if(topic==='fold-and-wait')return foldingFilm[index];
+  if(topic==='be-first-to-raise')return firstRaiseFilm[index];
+  if(topic==='open-early-position')return earlyFilm[index];
+  if(topic==='open-middle-position')return middleFilm[index];
+  if(topic==='open-late-position')return lateFilm[index];
+  if(topic==='opening-size')return sizesFilm[index];
+  if(topic==='face-an-opening-raise')return gapFilm[index];
+  if(topic==='understand-a-re-raise')return reraisedFilm[index];
+  if(topic==='defend-the-big-blind')return blindFilm[index];
+  if(topic==='raise-after-raise-and-call')return squeezeFilm[index];
+  if(topic==='think-before-calling')return smallFilm[index];
+  if(topic==='count-helpful-cards')return outsFilm[index];
+  if(topic==='estimate-a-draw')return estimateFilm[index];
+  if(topic==='price-of-a-call')return priceFilm[index];
+  if(topic==='beyond-one-result')return {...evFilm[index],optics:true};
   if(topic==='count-your-chips')return counts[index];
   if(topic==='read-a-stack')return stacks[index];
   if(topic==='size-a-legal-raise')return raises[index];
@@ -646,4 +1121,87 @@ export function blocking(shot,beats,duration){
     return {cards,beat,p,i};
   }
   return {codes,frame};
+}
+// Long spoken lists can span several breaths within one source sentence.
+// Use the notation in the written lesson for each corresponding breath.
+export function readingCards(plan,topic,index,lang){
+  const key=topic+'/'+index;
+  const es=lang==='es';
+  const cards={
+    'compare-starting-hands/7':es?['Nivel 3, manos jugables (11%)','77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo','QJo, QTo, JTo','Posición media · Pares, manos suited, ATo, KJo y QJo','Cutoff · Casi todo el nivel. Botón · Todo el nivel.']:null,
+    'open-middle-position/5':es?['De UTG al hijack','K8s, K7s, Q8s, J8s, T8s, 97s, 87s, 76s, 65s, 54s y los pares 44 y 33','Tres broadways offsuit · ATo, KJo y QJo']:null,
+    'compare-starting-hands/8':es?[
+      'Nivel 4, manos especulativas y de posición tardía (15%)',
+      '55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s',
+      '86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o',
+      'Busca posición y stacks profundos para aprovechar una escalera, un color o un trío.'
+    ]:[
+      'Tier 4, speculative and late-position hands (15%)',
+      '55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s',
+      'A7o, K9o, Q9o, J9o, T9o, 98o',
+      'Look for position and deep stacks to get paid when you make a straight, flush or set.'
+    ],
+    'compare-starting-hands/9':es?[
+      'Nivel 5, manos débiles (64%)','Todas las demás manos.','Ejemplos',
+      'A6o-A2o, K5o, Q4o, J3o, 94o, 72o','Casi siempre conviene retirarse.',
+      'Excepciones','Puedes pasar gratis en la ciega grande o abrir algunas manos como 64s desde el botón.',
+      'Juego desde las ciegas · Lecciones 3.2.5 y 3.3.3'
+    ]:[
+      'Tier 5, weak hands (64%)','All remaining hands.','Examples',
+      'A6o-A2o, K5o, Q4o, J3o, 94o, 72o','Usually fold these hands.',
+      'Exceptions','Check for free in the big blind. Some hands like 64s can open on the button. Study blind play in Lessons 3.2.5 and 3.3.3.'
+    ],
+    'connected-cards/7':es?[
+      '9♠ 8♠ puede formar escalera en cuatro tipos de flop. Con 9♠ 6♠ solo sirven T-8-7 y 8-7-5.',
+      'En una escalera interna falta un valor intermedio.'
+    ]:[
+      '9♠ 8♠ can flop four different straights. With 9♠ 6♠, only T-8-7 and 8-7-5 work.',
+      'A gutshot needs one inside rank.'
+    ],
+    'open-early-position/3':es?['UTG · 6 jugadores · 15%','55+, AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs, AKo','AQo, AJo, KQo, A9s-A2s, K9s, Q9s, J9s, T9s, 98s']:['UTG · 6 players · 15%','55+, AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs, AKo, AQo, AJo, KQo, A9s-A2s','K9s, Q9s, J9s, T9s, 98s'],
+    'open-late-position/3':es?['Cutoff · 27% a 30%','22+, A2s+, KQs-K5s, QJs-Q7s','JTs-J7s, T9s-T7s, 98s, 97s, 87s, 86s','76s, 75s, 65s, 64s, 54s, AKo-A9o, KQo-KTo, QJo, QTo','JTo']:['Cutoff · 27% to 30%','22+, A2s+, KQs-K5s, QJs-Q7s, JTs-J7s','T9s-T7s, 98s, 97s, 87s, 86s, 76s, 75s, 65s, 64s, 54s, AKo-A9o, KQo-KTo','QJo, QTo, JTo'],
+    'open-late-position/4':es?['Botón · 43% a 45%','Casi la mitad de las combinaciones.','22+, A2s+, K2s+, QJs-Q4s','JTs-J6s, T9s-T6s, 98s-96s, 87s-85s, 76s','75s, 65s, 64s, 54s, 53s, 43s, A2o+, KQo-K9o','QJo-Q9o, JTo, J9o, T9o, T8o, 98o, 87o']:['Button · 43% to 45%','Nearly half of all starting combinations.','22+, A2s+, K2s+, QJs-Q4s, JTs-J6s, T9s-T6s','98s-96s, 87s-85s, 76s, 75s, 65s, 64s, 54s, 53s, 43s, A2o+, KQo-K9o','QJo-Q9o, JTo, J9o, T9o, T8o, 98o, 87o'],
+    'estimate-a-draw/1':es?[
+      '47 cartas sin ver en el flop, 46 en el turn.',
+      'Cálculo mental · La regla del 4 y del 2',
+      'Dos cartas · 1 − (47 − outs) / 47 × (46 − outs) / 46',
+      'Probabilidad calculada y estimación',
+      'Dos cartas por salir · Multiplica los outs por cuatro',
+      'Color · 9 outs · 35% frente a 36%',
+      'Escalera abierta · 8 outs · 31.5% frente a 32%',
+      'Escalera interna · 4 outs · 16.5% frente a 16%',
+      'Set · 2 outs · 8.4% frente a 8%',
+      'Una carta por salir · Multiplica los outs por dos',
+      'Color · 19.6% frente a 18%',
+      'Escalera abierta · 17.4% frente a 16%',
+      'Escalera interna · 8.7% frente a 8%',
+      'Set · 4.3% frente a 4%'
+    ]:['47 unseen cards after the flop, 46 after the turn.','Estimate at the table.','Two cards · 1 − (47 − outs) / 47 × (46 − outs) / 46','Exact odds compared with the rule of four and two','Two cards to come · Multiply outs by four','Flush draw · 9 outs · 35% vs 36%','Open-ended straight draw · 8 outs · 31.5% vs 32%','Gutshot · 4 outs · 16.5% vs 16%','Set · 2 outs · 8.4% vs 8%','One card to come · Multiply outs by two','Flush draw · 19.6% vs 18%','Open-ended straight draw · 17.4% vs 16%','Gutshot · 8.7% vs 8%','Set · 4.3% vs 4%']
+  }[key];
+  const maths={
+    'beyond-one-result/1':es?[6,
+      'EV = Equity × Bote por ganar − (1 − Equity) × Call',
+      'Flop · Arriesgas 50 para ganar 150 · 9 outs · 35%',
+      'Flop · EV de igualar ≈ +19.9 fichas',
+      'Turn · 19.6% · EV de igualar ≈ −10.9 fichas',
+      'Para quedar en equilibrio, gana 55.6 fichas extra de media cada vez que ligas.'
+    ]:[6,
+      'EV = Equity × Pot to win − (1 − Equity) × Call',
+      'Flop · Risk 50 to win 150 · 9 outs · 35%',
+      'Flop · Average gain ≈ 19.9 chips',
+      'Turn · 19.6% · Average loss ≈ 10.9 chips',
+      'To break even, win an extra 55.6 chips on average each time you hit.'
+    ],
+    'second-best-pair/2':es?[4,'Probabilidad de un cinco en el turn','Siete cartas conocidas','Cuatro cartas privadas y tres cartas del flop','Quedan tres cincos entre 45 cartas no vistas.','3 ÷ 45 ≈ 6.7%','Probabilidad de un cinco en el turn · 6.7%','El river aún puede cambiar el resultado.']:null,
+    'be-first-to-raise/2':es?[2,'Frecuencia de equilibrio = Riesgo / (Riesgo + Ciegas)','Arriesgas 2.5BB para ganar 1.5BB.','2.5 / (2.5 + 1.5) = 62.5%','Supón que pierdes la subida cada vez que una ciega sigue en la mano.','Por encima del 62.5% de retiradas, el robo da beneficios.']:[2,'Break-even fold rate = Risk / (Risk + Blinds)','Risk 2.5BB to win 1.5BB.','2.5 / (2.5 + 1.5) = 62.5%','Assume you lose the raise each time either blind continues.'],
+    'open-late-position/3':es?[6,'Riesgo / (Riesgo + Ciegas)','Arriesgas 2.5BB desde el botón para ganar 1.5BB.','Equilibrio inmediato si ambas ciegas se retiran el 62.5% de las veces.']:null,
+    'opening-size/1':es?[6,'Aislamiento = Base + 1BB por limper','En vivo · 3BB de base, dos limpers, en posición','3BB + 2BB = 5BB · 15 fichas con ciegas de 1 y 3','Online · 2.5BB + 2BB = 4.5BB']:null,
+    'face-an-opening-raise/2':es?[5,'Igualar en frío una apertura de 2.5BB','Bote de 4BB + 2.5BB = 6.5BB','2.5 / 6.5 ≈ 38.5%','Equilibrio sin más apuestas ni comisión','Un jugador detrás todavía puede subir.']:null
+  }[key];
+  if(maths)maths.slice(1).forEach((text,i)=>{plan.beats[maths[0]+i].text=text;});
+  if(cards)cards.forEach((text,i)=>{
+    if(!plan.beats[i+1])throw Error('Check narration timing for '+key);
+    plan.beats[i+1].text=text;
+  });
+  return plan;
 }

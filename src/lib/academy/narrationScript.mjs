@@ -535,7 +535,7 @@ export function speakable(raw, lang = 'en', { loanwords = true } = {}) {
     .replace(/\s*÷\s*/g, ' ' + p.dividedBy + ' ').replace(/\s*±\s*/g, ' ' + p.plusMinus + ' ')
     .replace(/√\s*/g, p.sqrt + ' ').replace(/²/g, ' ' + p.squared).replace(/\bln\(/g, p.ln + ' (')
     .replace(/\s+=\s+|\s*=\s*/g, ' ' + p.equals + ' ')
-    .replace(/\s+\/\s+(?=[\d(])|(?<=[\d)])\s+\/\s+/g, ' ' + p.dividedBy + ' ')
+    .replace(/(?<=\))\s*\/\s*(?=[\d(])|\s+\/\s+(?=[\d(])|(?<=[\d)])\s+\/\s+/g, ' ' + p.dividedBy + ' ')
     .replace(/\s+\/\s+/g, ' ' + p.over + ' ')
     .replace(/\s+→\s+/g, ', ' + p.so + ' ').replace(/→/g, ' ' + p.to + ' ')
     .replace(/\s+&\s+|&/g, ' ' + p.and + ' ').replace(/\s*\|\s*/g, '. ');

@@ -806,7 +806,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'House fees in private games, and calling the floor',
         paragraphs: [
-          'Before you sit in any private game, ask how the house fee works. Licensed cardrooms post their rake and cap it, for example 10% of each pot up to a maximum of 5 or 6 in a 1/2 game, or they post a fixed charge per half hour. Some private games take a percentage with no cap. Taking 10% of every big pot removes so many chips that even a skilled player can end up losing over time.',
+          'Before you sit in any private game, ask how the house fee works. Many cardrooms post a capped rake, for example 10% of each pot up to a maximum of 5 or 6 in a 1/2 game, or they post a fixed charge per half hour. Some private games take a percentage with no cap. Taking 10% of every big pot removes so many chips that even a skilled player can end up losing over time.',
           'If a dispute or a possible angle shoot happens at a cardroom table, do not argue with the other player or the dealer. Protect your cards, stay calm and ask: “Could we call the floor, please?” The floor supervisor is there to give a neutral ruling.',
         ],
         bullets: [
@@ -930,7 +930,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Many online tables let you choose an action before your turn, such as “Check/Fold.” Using it on a hand you would fold anyway keeps the game moving. Avoid “Call Any,” though: it can commit your entire stack if the amount to call equals or exceeds what you have left.',
         ],
         bullets: [
-          'Safe shortcut: choose “Fold” or “Check/Fold” in advance with hands you will not play.',
+          'If you plan to fold to any bet, “Check/Fold” keeps a free check available. Choose “Fold” only if you already face a bet and want to fold.',
           'Risky shortcut: avoid “Call Any” and “Raise Any.” Read the actual bet when your turn comes.',
           'Look for display settings that help, such as a deck with a different color for each suit, if the site offers one.',
         ],
@@ -1149,7 +1149,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         heading: 'Keep track of the pot',
         paragraphs: [
           'Online, the screen shows the pot. At a live table you keep track yourself. Do not try to count the pile in the middle. Add up each betting round as it closes.',
-          'Example at 1/2: the cutoff raises to 10, the button and the big blind call, and the small blind folds. The pot is 10 from each of those three players plus the small blind’s 1 chip: 31. On the flop the big blind checks, the cutoff bets 15, the button calls and the big blind folds, adding 30. That makes 61 going to the turn. At the table, being close is enough.',
+          'Example at 1/2: the cutoff raises to 10, the button calls, the small blind folds and the big blind calls. The pot is 10 from each of those three players plus the small blind’s 1 chip: 31. On the flop the big blind checks, the cutoff bets 15, the button calls and the big blind folds, adding 30. That makes 61 going to the turn. At the table, being close is enough.',
         ],
         bullets: [
           'Track the pot by adding each round: before the flop, then flop bets, then turn bets.',

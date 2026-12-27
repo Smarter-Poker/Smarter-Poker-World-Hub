@@ -1265,9 +1265,9 @@ const SPECS = {
         ['c', 'Rushing new players', 'Apurar a los jugadores nuevos'],
       ],
       answer: ['a', 'b'],
-      explain: ['Follow the action while others decide, keep your phone away during a hand and give everyone time to learn.', 'Sigue la acción mientras otros deciden, guarda tu teléfono durante una mano y dale a todos tiempo para aprender.'],
+      explain: ['Follow the action while others decide, keep your phone away during a hand and give everyone time to learn.', 'Sigue la acción mientras otros deciden, guarda tu teléfono durante una mano y dales a todos tiempo para aprender.'],
       wrong: {
-        c: ['Give everyone time to learn. Rushing new players makes the game less welcoming.', 'Dale a todos tiempo para aprender. Apurar a los nuevos hace el juego menos acogedor.'],
+        c: ['Give everyone time to learn. Rushing new players makes the game less welcoming.', 'Dales a todos tiempo para aprender. Apurar a los nuevos hace el juego menos acogedor.'],
       },
     },
     1: {
@@ -1400,10 +1400,10 @@ const SPECS = {
     },
     6: {
       type: 'multi',
-      prompt: ['Tap every safe advance-action shortcut for a hand you will not play.', 'Toca cada atajo de acción anticipada seguro para una mano que no vas a jugar.'],
+      prompt: ['You already face a bet and intend to fold. Which shortcuts avoid committing more chips?', 'Ya hay una apuesta y vas a retirarte. ¿Qué atajos evitan que pongas más fichas?'],
       options: [['a', 'Fold', 'Retirarse'], ['b', 'Check/Fold', 'Pasar/Retirarse'], ['c', 'Call Any', 'Igualar cualquier apuesta'], ['d', 'Raise Any', 'Subir cualquier apuesta']],
       answer: ['a', 'b'],
-      explain: ['“Fold” and “Check/Fold” keep the game moving safely. Avoid “Call Any” and “Raise Any” and read the actual bet on your turn.', '“Retirarse” y “Pasar/Retirarse” mantienen el juego en marcha sin riesgo. Evita “Igualar cualquier apuesta” y “Subir cualquier apuesta” y lee la apuesta real en tu turno.'],
+      explain: ['Both fold when facing a bet. If checking is free, “Check/Fold” preserves the check. Avoid “Call Any” and “Raise Any” and read the actual bet on your turn.', 'Con una apuesta pendiente, ambas opciones te retiran. Si puedes pasar gratis, “Pasar/Retirarse” conserva esa opción. Evita “Igualar cualquier apuesta” y “Subir cualquier apuesta” y lee la apuesta real en tu turno.'],
       wrong: {
         c: ['“Call Any” can call an all-in with your whole stack.', '“Igualar cualquier apuesta” puede igualar un all-in con todo tu stack.'],
         d: ['“Raise Any” commits chips before you see the real bet.', '“Subir cualquier apuesta” compromete fichas antes de ver la apuesta real.'],
@@ -1573,7 +1573,7 @@ const SPECS = {
       type: 'scenario',
       scenario: { note: ['It is your first time in this room and you do not know where to get chips.', 'Es tu primera vez en esta sala y no sabes dónde conseguir fichas.'] },
       prompt: ['What is your play?', '¿Cuál es tu jugada?'],
-      options: [['a', 'Ask the desk', 'Preguntar en el mostrador'], ['b', 'Sit and hope someone notices', 'Sentarte y esperar que alguien note'], ['c', 'Leave and come back later', 'Irte y volver después']],
+      options: [['a', 'Ask the desk', 'Preguntar en el mostrador'], ['b', 'Sit and hope someone notices', 'Sentarte y esperar a que alguien se dé cuenta'], ['c', 'Leave and come back later', 'Irte y volver después']],
       answer: 'a',
       explain: ['It is fine to tell the desk, “This is my first time here. Where do I get chips?” Staff are used to helping newcomers.', 'Está bien decir en el mostrador: “Es mi primera vez aquí. ¿Dónde consigo fichas?”. El personal está acostumbrado a ayudar a los recién llegados.'],
     },
@@ -1669,7 +1669,7 @@ const SPECS = {
       prompt: ['In most rooms, when do you get your first hand?', 'En la mayoría de las salas, ¿cuándo recibes tu primera mano?'],
       options: [['a', 'After the button passes you', 'Cuando el botón te haya pasado'], ['b', 'Right away, on the next deal', 'De inmediato, en el siguiente reparto']],
       answer: 'a',
-      explain: ['Most rooms make a player seated between the button and the small blind wait until the button has passed. Rooms differ, so ask the dealer.', 'La mayoría de las salas hacen esperar a quien se sienta entre el botón y la ciega pequeña hasta que el botón haya pasado. Las salas cambian, así que pregúntale al crupier.'],
+      explain: ['Most rooms make a player seated between the button and the small blind wait until the button has passed. Rooms differ, so ask the dealer.', 'La mayoría de las salas hacen esperar a quien se sienta entre el botón y la ciega pequeña hasta que el botón haya pasado. Las reglas varían según la sala, así que pregúntale al crupier.'],
     },
     9: {
       type: 'choice',

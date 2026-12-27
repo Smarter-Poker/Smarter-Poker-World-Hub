@@ -96,11 +96,11 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Las tablas y las listas usan una notación abreviada de rangos. Un guion cubre todas las manos entre sus dos extremos. Con pares, TT-88 significa TT, 99 y 88. Cuando la primera carta se mantiene, la segunda va bajando: AQs-ATs significa AQs, AJs y ATs. Cuando ambas cartas bajan juntas, el guion recorre una serie de cartas conectadas: JTs-76s significa JTs, T9s, 98s, 87s y 76s. Un signo más significa esa mano y todas las mejores de la misma línea: 66+ significa de 66 a AA, A7s+ significa A7s, A8s, A9s, ATs, AJs, AQs y AKs, y AQ+ sin letra significa AQ y AK, suited y offsuit.',
         ],
         bullets: [
-          'Nivel 1 - Manos Premium (cerca del 3% de las manos): AA, KK, QQ, JJ, AKs, AKo. Sube desde cualquier asiento; estas manos normalmente están contentas de jugar botes grandes.',
-          'Nivel 2 - Broadways Fuertes Y Pares Altos (cerca del 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Se abren desde cualquier asiento en una mesa de seis jugadores; son lo bastante fuertes para igualar o hacer 3-bet (resubir una subida, de la Lección 2.1.2) según el asiento.',
-          'Nivel 3 - Manos Jugables Sólidas (cerca del 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. Los pares, las manos suited, ATo, KJo y QJo abren desde posición media; casi todo el Nivel 3 abre desde el cutoff, y todo en el botón.',
-          'Nivel 4 - Manos Especulativas Y De Posición Tardía (cerca del 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Rinden mejor en el cutoff y en el botón, o cuando los stacks son lo bastante profundos para que ligar una escalera, un color o un set pueda ganar un bote grande.',
-          'Nivel 5 - Manos Débiles Y Retiradas Habituales (cerca del 64%): todo lo demás. Ejemplos: ases débiles offsuit (A6o-A2o), manos desconectadas (K5o, Q4o, J3o, 94o, 72o). Tíralas casi en cualquier situación. Las excepciones llegan más adelante en esta fase: pasar gratis en la ciega grande, unas pocas de las mejores manos de Nivel 5 (como A6o-A2o y manos del mismo palo con un valor intermedio como 64s) que se convierten en subidas en el botón cuando todos se retiran hasta ti (Lección 3.2.4), y un juego algo más amplio desde las ciegas (Lecciones 3.2.5 y 3.3.3).',
+          'Nivel 1, Manos Premium (cerca del 3% de las manos): AA, KK, QQ, JJ, AKs, AKo. Sube desde cualquier asiento; estas manos normalmente están contentas de jugar botes grandes.',
+          'Nivel 2, Broadways Fuertes Y Pares Altos (cerca del 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Se abren desde cualquier asiento en una mesa de seis jugadores; son lo bastante fuertes para igualar o hacer 3-bet (resubir una subida, de la Lección 2.1.2) según el asiento.',
+          'Nivel 3, Manos Jugables Sólidas (cerca del 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. Los pares, las manos suited, ATo, KJo y QJo abren desde posición media; casi todo el Nivel 3 abre desde el cutoff, y todo en el botón.',
+          'Nivel 4, Manos Especulativas Y De Posición Tardía (cerca del 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Rinden mejor en el cutoff y en el botón, o cuando los stacks son lo bastante profundos para que ligar una escalera, un color o un set pueda ganar un bote grande.',
+          'Nivel 5, Manos Débiles Y Retiradas Habituales (cerca del 64%): todo lo demás. Ejemplos: ases débiles offsuit (A6o-A2o), manos desconectadas (K5o, Q4o, J3o, 94o, 72o). Tíralas casi en cualquier situación. Las excepciones llegan más adelante en esta fase: pasar gratis en la ciega grande, unas pocas de las mejores manos de Nivel 5 (como A6o-A2o y manos del mismo palo con un valor intermedio como 64s) que se convierten en subidas en el botón cuando todos se retiran hasta ti (Lección 3.2.4), y un juego algo más amplio desde las ciegas (Lecciones 3.2.5 y 3.3.3).',
         ],
       },
       {
@@ -164,7 +164,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'El potencial de color máximo importa mucho: A5s puede ganar un bote grande con el color al as, mientras que 74s se arriesga a perder un stack contra un color más alto.',
         ],
         mathBox: {
-          formula: 'Probabilidad de completar en el river un proyecto de color ligado en el flop = 1 − (38/47 × 37/46)',
+          formula: 'Probabilidad de completar en el turn o el river un proyecto de color ligado en el flop = 1 − (38/47 × 37/46)',
           inputs: '9 cartas no vistas de tu palo, con 47 cartas no vistas en el flop y 46 en el turn',
           result: '35% hasta el river (19.1% solo en el turn)',
         },
@@ -178,7 +178,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         bullets: [
           'Los conectores sin hueco (JTs, T9s, 98s, 87s) son los que más proyectos de escalera abierta ligan en el flop, donde cualquiera de dos valores (8 cartas) completa la escalera.',
           'Las cartas altas siguen pesando más que la conexión: KQo tiene claramente más equity bruta que 76s.',
-          'Las manos suited débiles como 93s o J3s rara vez forman escalera, y sus colores y pares suelen ser la segunda mejor mano. Sigue tirándolas.',
+          'Con 93s o J3s es imposible formar una escalera usando ambas cartas propias. Puedes perder contra un color mayor o ligar un par con un kicker débil. Retírate con estas manos desde el cutoff.',
         ],
       },
     ],
@@ -225,7 +225,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Antes del flop, A5o gana solo cerca del 28% de las veces contra AQ (contando los botes divididos como medio), aproximadamente 5 a 2 en contra. Peor aún, el flop disfraza el peligro: cuando sale A♣ 9♦ 3♠, te alegra ver el par más alto, mientras tu rival tiene el mismo par con mejor kicker.',
         ],
         bullets: [
-          'Cuando estás dominado y no ligas el flop, te retiras y pierdes un bote pequeño.',
+          'Cuando estás dominado y no ligas nada en el flop, a menudo puedes retirarte perdiendo poco.',
           'Cuando estás dominado y ligas tu as o tu rey, a menudo pierdes un bote grande porque no es fácil tirar el par más alto.',
           'Si sale un cinco en el turn, tus ases y cincos toman la delantera. Una dama en el river puede volver a poner al otro jugador por delante.',
         ],
@@ -239,10 +239,10 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Probabilidades Implícitas Inversas: Ganas Botes Pequeños Y Pierdes Botes Gigantes',
         paragraphs: [
           'Las probabilidades implícitas miden las fichas extra que esperas ganar en rondas de apuestas posteriores cuando ligas tu mano (la Lección 3.4.4 les pone números). Las probabilidades implícitas inversas son su reflejo: las fichas extra que esperas perder cuando formas una mano que parece buena pero es la segunda mejor.',
-          'Las manos broadway offsuit (KTo, QTo, JTo contra subidas tempranas) y los ases débiles offsuit (A8o-A2o) cargan con fuertes probabilidades implícitas inversas. En cambio, un par de mano pequeño como 55 tiene probabilidades implícitas limpias: o ligas un set en el flop (un trío usando tu par) y puedes ganar un bote grande, o no ligas y te retiras barato.',
+          'Las manos broadway offsuit (KTo, QTo, JTo contra subidas tempranas) y los ases débiles offsuit (A8o-A2o) cargan con fuertes probabilidades implícitas inversas. Con un par pequeño como 55, considera el precio y las fichas que quedan por apostar. Si ligas un trío en el flop puedes ganar un bote grande, pero un trío mayor puede ganarte.',
         ],
         bullets: [
-          'Pregúntate antes de igualar una subida: «Si ligo el par más alto, ¿estaré contento jugando un bote grande?». Si la respuesta es no, retírate preflop.',
+          'Pregúntate antes de igualar una subida: «Si ligo el par más alto, ¿estaré contento jugando un bote grande?». Si tu mejor esperanza es ligar el par más alto y el precio es alto, considera retirarte antes del flop.',
           'Contra una subida desde under the gun, manos como A9o, KJo y QJo son trampas de dominación clásicas.',
           'Tanto A-5 suited como offsuit forman una escalera al cinco en un flop 2-3-4. Con A♠ 5♠, tres picas compartidas también pueden darte un color al as. Con A♠ 5♦, necesitas cuatro picas compartidas para ese color.',
         ],
@@ -285,15 +285,15 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     workedExample: 'Un jugador sube antes de tu turno y tienes siete-dos de palos distintos. Retirarte guarda tus fichas restantes para otro reparto.',
     sections: [
       {
-        heading: 'El Rango De VPIP Que Mantienen La Mayoría De Los Jugadores Ganadores',
+        heading: 'Ejemplos De VPIP Según El Tamaño De La Mesa',
         paragraphs: [
           'VPIP (de la Lección 2.1.5) significa dinero puesto voluntariamente en el bote (también se dice fichas en el bote): el porcentaje de manos en las que eliges igualar o subir antes del flop (poner una ciega o pasar gratis en la ciega grande no cuenta).',
-          'En una mesa estándar 6-max, los jugadores sólidos tight-aggressive (TAG, ajustados y agresivos) tienen un VPIP de entre 22% y 26%. En una mesa completa 9-max, rondan entre 17% y 21%. Con un VPIP del 25%, en el 75% restante no inviertes fichas voluntariamente. Eso incluye pasar gratis en la ciega grande.',
+          'Como ejemplo de un jugador selectivo y agresivo (TAG), usa un VPIP del 22% al 26% en una mesa de seis. En una mesa de nueve, usa del 17% al 21% para comparar. Con un VPIP del 25%, en el 75% restante no inviertes fichas voluntariamente. Eso incluye pasar gratis en la ciega grande.',
         ],
         bullets: [
           'Jugar el 50% de las manos significa que muchas de tus manos vienen del Nivel 5 y empiezan por detrás antes del flop.',
           'Cada vez que tiras una mano que pierde fichas en promedio (como J5o o Q7o) tomas una buena decisión: a lo largo de cientos de manos, esas retiradas ahorran fichas.',
-          'La disciplina preflop ajustada también construye tu imagen en la mesa: cuando por fin entras en un bote, los rivales respetan tus subidas.',
+          'La disciplina preflop ajustada también construye tu imagen en la mesa: cuando por fin entras en un bote, los rivales atentos pueden dar más crédito a tus subidas.',
         ],
         tableHighlight: {
           label: 'Base Sana De Un TAG En 6-Max',
@@ -307,20 +307,20 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Observa quién entra de limp, quién iguala tres calles con un par medio y quién se retira cada vez que alguien hace 3-bet. Esa información rinde frutos la próxima vez que recibas una mano de Nivel 1 o Nivel 2.',
         ],
         bullets: [
-          'Anota quién juega demasiadas manos (calling stations, jugadores que igualan casi todo) para apostar más por valor contra ellos después.',
+          'Anota quién iguala con demasiada frecuencia (calling station) para apostar por valor más a menudo contra ese jugador.',
           'Detecta quién casi nunca sube sin una mano fuerte (nits) para robarle las ciegas y retirarte con facilidad cuando por fin despierta.',
           'Practica una disciplina preflop ajustada sin riesgo en las mesas de Club Arena con créditos de juego de Smarter.Poker antes de jugar en vivo.',
         ],
       },
     ],
     keyTakeaways: [
-      'Los jugadores TAG ganadores en 6-max entran voluntariamente en aproximadamente el 22%-26% de las manos (se retiran en cerca del 75% preflop); en 9-max entran en cerca del 17%-21%.',
+      'Nuestros ejemplos TAG usan un VPIP del 22% al 26% en mesas de seis y del 17% al 21% en mesas de nueve. Pasar gratis en la ciega grande no cuenta como retirada ni como inversión voluntaria.',
       'Tirar una mano inicial perdedora es una jugada rentable y basada en habilidad, no una debilidad pasiva.',
-      'Usa las manos que tiras para estudiar a los rivales, de modo que cada bote en el que entres empiece con ventaja de cartas y de lectura.',
+      'Cuando te retires, observa cómo responden los rivales a las subidas. Busca patrones que se repitan antes de ajustar tu juego.',
     ],
     mythBuster: {
       myth: 'No puedes ganar al póker si tiras el 75% de tus manos porque las ciegas se comerán tu stack.',
-      truth: 'En las partidas de cash, las ciegas avanzan tan despacio que un solo bote de valor sólido paga docenas de vueltas. Perder fichas con manos dominadas de Nivel 5 vacía un stack mucho más rápido que poner ciegas.',
+      truth: 'Con ciegas de 1 y 2 sin antes, cada vuelta cuesta 3 fichas en ciegas. Igualar una subida a 9 desde el cutoff cuesta tanto como tres vueltas. Elige manos que justifiquen ese precio.',
     },
     beginnerTrap: 'Jugar «manos por aburrimiento» después de 20 minutos sin cartas. La baraja no tiene memoria y no te debe un flop afortunado con Q6o.',
     proTip: 'Mide tu sesión por la calidad de tus decisiones, no por las manos jugadas. Tirar 12 manos débiles seguidas son 12 buenas decisiones seguidas.',
@@ -350,15 +350,15 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     workedExample: 'Todos se retiran hasta ti y tienes dos damas. Una subida obliga a cualquiera que quiera seguir a poner más fichas en un bote en el que a menudo vas por delante.',
     sections: [
       {
-        heading: 'Las 3 Razones Matemáticas Por Las Que Entrar De Limp Pierde Fichas',
+        heading: 'Tres Riesgos De Abrir Con Limp',
         paragraphs: [
           'Entrar de limp (open-limp) significa ser el primer jugador en entrar voluntariamente en el bote igualando solo 1BB en lugar de subir. Parece barato y seguro, por eso les gusta a los jugadores recreativos, y por eso la mayoría de los entrenadores les dicen a los principiantes que no lo hagan.',
-          'Cada vez que entras de limp, renuncias a las tres ventajas centrales del póker antes de que siquiera se reparta el flop:',
+          'Fuera de las ciegas, considera tres riesgos antes de abrir con limp.',
         ],
         bullets: [
-          '1. Cero Fold Equity: la fold equity es la probabilidad extra de ganar porque todos los demás se retiran. Subir primero (RFI, raise first in) te permite ganar las ciegas en ese momento, normalmente sin rake y sin necesidad de llegar al enfrentamiento. Un limp no puede ganar el bote antes del flop, porque la ciega grande siempre puede pasar.',
+          '1. Cero Fold Equity: la fold equity es la probabilidad extra de ganar porque todos los demás se retiran. Subir primero (RFI, raise first in) te permite ganar las ciegas en ese momento, normalmente sin rake y sin necesidad de llegar al enfrentamiento. Un limp por sí solo no presiona a la ciega grande, que puede pasar gratis si nadie sube.',
           '2. Se Desploma Tu Equity En Botes Multijugador: entrar de limp invita a más jugadores a ver un flop barato. AJo tiene cerca del 64% de equity contra una mano al azar y del 29% contra cuatro. Estas estimaciones incluyen los empates y suponen que todos llegan al showdown.',
-          '3. Cedes La Iniciativa Y Muestras Un Rango Limitado: al entrar de limp, entregas el liderazgo de las apuestas y muestras un rango limitado (capped), es decir, un rango al que le faltan las manos más fuertes (con esas habrías subido). Los jugadores atentos detrás de ti suelen atacar tu limp con una subida de aislamiento (una subida sobre los limpers, de la Lección 2.1.2) y jugar en posición contra ti.',
+          '3. Cedes La Iniciativa Y Muestras Un Rango Limitado: si siempre subes con tus mejores manos, tu rango de limp queda limitado (capped) porque no incluye esas manos. Los jugadores atentos detrás de ti suelen atacar tu limp con una subida de aislamiento (una subida sobre los limpers, de la Lección 2.1.2) y jugar en posición contra ti.',
         ],
         mathBox: {
           formula: 'Frecuencia de retirada para no perder = Riesgo / (Riesgo + Ciegas que ganas)',
@@ -419,7 +419,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Por Qué Under The Gun Exige Disciplina Estricta',
         paragraphs: [
           'Cuando te sientas under the gun (UTG) en una mesa 6-max, cinco jugadores esperan detrás de ti con cartas que no has visto (ocho jugadores en una mesa 9-max). Cada jugador extra detrás de ti aumenta la probabilidad de que alguien haya despertado con QQ+, AK u otra mano fuerte lista para hacerte 3-bet.',
-          'Incluso cuando alguien solo iguala desde el cutoff o el botón, jugarás el flop, el turn y el river fuera de posición (OOP), hablando primero y con menos información en cada calle.',
+          'Si solo te iguala el cutoff o el botón, juegas fuera de posición (OOP) y actúas primero en cada calle después del flop.',
         ],
         bullets: [
           'Núcleo De RFI Desde UTG En 6-Max (cerca del 15% de las manos, lista completa): pares 55+, broadways suited (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), broadways altas offsuit (AKo, AQo, AJo, KQo), ases suited (A9s-A2s), otras manos del mismo palo (K9s, Q9s, J9s) y conectores del mismo palo (T9s, 98s).',
@@ -428,14 +428,14 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         tableHighlight: {
           label: 'RFI Desde Posición Temprana (cerca del 15% En 6-Max, cerca del 12% En 9-Max)',
-          note: 'Solo cartas altas, pares fuertes y broadways suited limpias. Evita las trampas offsuit dominadas.',
+          note: 'Empieza con cartas altas fuertes y pares. El rango también incluye ases suited y algunos conectores del mismo palo.',
         },
       },
       {
         heading: 'Cómo Un Rango UTG Ajustado Facilita El Juego Postflop',
         paragraphs: [
           'Cuando abres un núcleo ajustado de cerca del 15% desde UTG, a tu rango le va bien en flops de cartas altas (con as, con rey o con dama como carta más alta). Los rivales atentos saben que tu rango está lleno de AA, KK, QQ, AK y AQ, así que respetan tus apuestas de continuación (c-bets, de la Lección 2.1.3).',
-          'También evitas muchas situaciones de probabilidades implícitas inversas, porque tus ases y reyes vienen con kickers grandes.',
+          'Descartar ases y reyes débiles de distinto palo reduce el riesgo de perder un bote grande con un kicker peor.',
         ],
         bullets: [
           'En 6-max, abrir cerca del 15% significa aproximadamente 200 de las 1,326 combinaciones iniciales totales.',
@@ -615,7 +615,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Tamaño Estándar De La Subida De Apertura: Online Frente A Salas En Vivo',
         paragraphs: [
-          'Los principiantes a menudo cambian el tamaño de su subida según sus cartas: suben 2BB con 88 y 6BB con un par de ases. Los rivales atentos detectan rápido ese indicio por tamaño: se retiran cuando subes mucho y atacan cuando subes poco.',
+          'Los principiantes a menudo cambian el tamaño de su subida según sus cartas: suben a 2BB con un par de ochos y a 6BB con un par de ases. Los rivales atentos detectan rápido ese indicio por tamaño: se retiran cuando subes mucho y atacan cuando subes poco.',
           'En cambio, usa un solo tamaño de apertura estándar para todo tu rango en cada entorno, y añade 1BB por cada limper que ya esté en el bote:',
         ],
         bullets: [
@@ -757,25 +757,25 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         bullets: [
           'Tamaño Estándar Del 3-Bet En Posición (IP): 3x el tamaño de la apertura (por ejemplo, frente a una apertura de 2.5BB, 3-bet a 7.5BB-8BB).',
-          'Tamaño Estándar Del 3-Bet Fuera De Posición (OOP): 4x el tamaño de la apertura (por ejemplo, frente a una apertura de 2.5BB desde SB o BB, 3-bet a 10BB) para negar calls baratos con posición.',
-          'Cuando haces 3-bet con QQ+, también encareces la entrada a los jugadores detrás de ti, así no llevas a cuatro jugadores a un flop con un par de damas.',
+          'Tamaño Estándar Del 3-Bet Fuera De Posición (OOP): 4x el tamaño de la apertura (por ejemplo, ante una apertura del botón a 2.5BB, resube a 10BB desde cualquiera de las ciegas) para negar calls baratos con posición.',
+          'Cuando haces 3-bet con QQ+, también encareces la entrada a los jugadores detrás de ti, lo que reduce la probabilidad de ver el flop entre cuatro con un par de damas.',
         ],
         mathBox: {
           formula: 'Eliminación de cartas: tener el A♠ le quita un as a las manos más fuertes del villano',
-          inputs: 'Sin ningún as en tu mano: AA = 6 combinaciones, AK = 16 combinaciones',
-          result: 'Tener el A♠ reduce las AA del villano a 3 combinaciones (la mitad) y las AK a 12 combinaciones (una cuarta parte menos).',
+          inputs: 'Sin ases ni reyes en tu mano: AA = 6 combinaciones, AK = 16 combinaciones',
+          result: 'Tener A♠ 5♠ reduce las AA del rival a 3 combinaciones (la mitad) y las AK a 12 combinaciones (una cuarta parte menos).',
         },
       },
       {
         heading: '3-Bet Ligero Con Bloqueadores (A5s, A4s, KTs)',
         paragraphs: [
-          'Si solo haces 3-bet con AA, KK, QQ y AK, los rivales atentos simplemente tiran todas sus manos medias cuando haces 3-bet y nunca te pagan. Añadir un puñado de 3-bets «ligeros» equilibra tu rango y gana el dinero muerto, es decir, las fichas que ya están en el bote de quien abrió y de las ciegas. Un 3-bet ligero es un semifarol: una subida con una mano que probablemente va por detrás pero que todavía puede mejorar si te igualan.',
-          'Un bloqueador es una carta de tu mano que hace menos probables ciertas manos del rival, porque tienes una de las cartas que él necesitaría. Las mejores manos de 3-bet ligero para principiantes son los ases suited de rueda como A♠ 5♠ y A♥ 4♥. Su as es un bloqueador (reduce a la mitad las combinaciones de AA del rival), y siguen teniendo buena jugabilidad postflop (proyectos de color máximo y escaleras al cinco) cuando te igualan.',
+          'Si solo haces 3-bet con AA, KK, QQ y AK, los rivales atentos pueden retirarse con más manos medias y pagarte menos. Añadir un puñado de 3-bets «ligeros» puede equilibrar tu rango y ganar el dinero muerto, es decir, las fichas que ya están en el bote de quien abrió y de las ciegas. Un 3-bet ligero es un semifarol: una subida con una mano que probablemente va por detrás pero que todavía puede mejorar si te igualan.',
+          'Un bloqueador es una carta de tu mano que hace menos probables ciertas manos del rival, porque tienes una de las cartas que él necesitaría. Algunas candidatas para un 3-bet ligero son las manos con un as y una carta baja del mismo palo como A♠ 5♠ y A♥ 4♥. Su as es un bloqueador (reduce a la mitad las combinaciones de AA del rival), y siguen teniendo buena jugabilidad postflop (proyectos de color máximo y escaleras al cinco) cuando te igualan.',
         ],
         bullets: [
           'Elige 3-bets ligeros justo por debajo de tu umbral para igualar: manos demasiado débiles para igualar con comodidad, pero que llevan un as o un rey como bloqueador y son suited.',
-          'Apunta a quienes abren amplio desde posición tardía (cutoff y botón), que deben tirar una buena parte de su rango de apertura del 28%-44% ante un 3-bet.',
-          'Evita el 3-bet ligero contra nits muy ajustados que abren desde UTG o contra calling stations sueltas que nunca se retiran preflop.',
+          'Apunta a quienes abren amplio desde posición tardía (cutoff y botón), y se retiran a menudo ante un 3-bet.',
+          'Evita el 3-bet ligero contra nits muy ajustados que abren desde UTG o contra jugadores que rara vez se retiran antes del flop.',
         ],
       },
     ],
@@ -819,7 +819,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Las Dos Ventajas Matemáticas De La Ciega Grande',
         paragraphs: [
           'En la Lección 3.3.1 aprendiste por qué igualar subidas en frío fuera de las ciegas es peligroso. La ciega grande (BB) rompe ese patrón por dos razones matemáticas:',
-          'Primero, ya pagaste 1BB al bote, así que enfrentar una apertura de 2.5BB te cuesta solo 1.5BB más para disputar un bote de 4BB. Segundo, cierras la acción preflop: una vez que igualas, ves el flop sin riesgo de que alguien detrás de ti haga un squeeze.',
+          'El botón abre a 2.5BB y la ciega pequeña se retira. Sin antes, el bote es de 4BB. Como ya pusiste la ciega, solo faltan 1.5BB. Al igualar cierras la acción y nadie puede hacer un squeeze detrás de ti.',
         ],
         bullets: [
           'Frente a una apertura de 2.5BB en la BB, igualas 1.5BB para ganar las 4BB que ya están en el bote. Con el método de las probabilidades del bote de la Lección 3.3.1: 1.5 / (4 + 1.5) = 1.5 / 5.5 = 27.3% de equity necesaria.',
@@ -835,16 +835,16 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Defiende Con Las Manos Correctas',
         paragraphs: [
-          'Recibir un descuento no significa igualar con cualquier par de cartas. Recuerda que jugarás toda la mano postflop fuera de posición, así que ganarás menos de lo que sugiere tu equity bruta: hablar primero hace más difícil ver cartas baratas, y tirarás algunas manos que habrían ganado.',
+          'El descuento por sí solo no justifica cualquier call. Contra el botón actúas primero después del flop. Quizá tengas que tirar manos que habrían ganado en el showdown. Si solo te enfrentas a la ciega pequeña, actúas último.',
           'Defiende con manos que ligan pares, escaleras y colores limpios: conectores suited (87s, 76s, 65s), manos suited con hueco (97s, 86s), reyes y damas suited (K7s, Q8s) y pares de mano. Sigue tirando manos offsuit desconectadas como J4o, T3o y 83o.',
         ],
         bullets: [
           'Contra una apertura amplia de 2.5BB desde el botón: defiende con amplitud (cerca del 45%-55% en total entre calls y 3-bets), incluida la mayoría de las cartas suited y las manos offsuit conectadas (T9o, 98o).',
-          'Contra una apertura ajustada de 3BB desde UTG: ajusta mucho. Tira las broadways offsuit débiles (KTo, QTo, A9o) y defiende sobre todo con cartas suited, pares y 3-bets de valor fuertes.',
-          'No dejes que «ya puse 1BB» te arrastre a un call por costo hundido. Esa 1BB ahora pertenece al bote; evalúa solo el call de 1.5BB que tienes delante.',
+          'Contra una apertura ajustada de 3BB desde UTG: ajusta mucho. Tira broadways offsuit débiles como KTo y QTo y ases offsuit débiles como A9o y defiende sobre todo con cartas suited, pares y 3-bets de valor fuertes.',
+          'No dejes que «ya puse 1BB» te arrastre a un call por costo hundido. Esa 1BB ahora pertenece al bote; ante una apertura a 2.5BB, decide si vale la pena pagar las 1.5BB que faltan.',
         ],
         tableHighlight: {
-          label: 'Descuento De La Ciega Grande Y Cierras La Acción',
+          label: 'Descuento Y Cierre De La Acción En La Ciega Grande',
           note: 'Solo 27.3% de precio según las probabilidades del bote frente a una apertura de 2.5BB: defiende amplio con manos suited y conectadas contra BTN, y ajustado contra UTG.',
         },
       },
@@ -889,10 +889,10 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Por Qué Una Situación De Squeeze Es Valiosa',
         paragraphs: [
           'Imagina esta situación común: el hijack abre a 2.5BB, el cutoff hace flat-call de 2.5BB (solo iguala en lugar de resubir) y la acción te llega en el botón o en las ciegas. Ahora hay 6.5BB de dinero muerto (2.5 + 2.5 + las 1.5BB de las ciegas) en el centro.',
-          'El flat-call del cutoff además suele estar «limitado» (capped, Lección 3.2.1): con AA, KK, QQ o AK la mayoría de los jugadores habría hecho 3-bet ellos mismos. Y quien abrió desde el hijack queda en una situación difícil: si iguala tu gran resubida, el cutoff detrás de él todavía podría despertar con una mano grande y resubir.',
+          'El flat-call del cutoff además suele estar «limitado» (capped, Lección 3.2.1): con AA, KK, QQ o AK muchos jugadores habrían hecho 3-bet. Y quien abrió desde el hijack queda en una situación difícil: si iguala tu gran resubida, el cutoff detrás de él todavía podría despertar con una mano grande y resubir.',
         ],
         bullets: [
-          'Como quien igualó está limitado y quien abrió queda atrapado en medio, un squeeze suele conseguir más retiradas que un 3-bet normal contra un solo jugador que abre.',
+          'Quien abrió debe tener en cuenta al jugador que igualó detrás. Para ganar de inmediato, necesitas que se retiren todos los demás.',
           'Fórmula Del Tamaño Del Squeeze: tamaño estándar del 3-bet + 2BB a 3BB por cada jugador que igualó en medio. Frente a una apertura de 2.5BB + 1 call, haz squeeze a cerca de 10BB-11BB IP o a cerca de 12BB-13BB OOP.',
           'Núcleo De Squeeze Por Valor: QQ+, AKs, AKo, JJ, AQs (más amplio, añadiendo TT, AJs y KQs, desde el botón contra jugadores sueltos que abren e igualan).',
           'Candidatas Para Squeeze De Farol O Semifarol: ases suited (A5s-A2s, AJs, ATs) y broadways suited (KQs, KJs, QJs), que bloquean manos fuertes y se juegan con soltura si te igualan.',
@@ -900,18 +900,18 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         mathBox: {
           formula: 'Punto de equilibrio de un farol puro = Fichas que arriesgas / (Fichas que arriesgas + Bote antes del squeeze)',
           inputs: 'Squeeze a 11BB desde el botón (sin ciega puesta) en un bote de 6.5BB (2.5 de apertura + 2.5 de call + 1.5 de ciegas)',
-          result: '11 / (11 + 6.5) = 62.9%: si todos se retiran con esa frecuencia, el squeeze gana aunque nunca ganaras después del flop, y con A5s o KQs todavía ganas algunos botes cuando te igualan.',
+          result: '11 / (11 + 6.5) = 62.9%: es el punto de equilibrio aproximado si pierdes la subida siempre que alguien continúa. Si ganas algunos botes cuando te igualan, puedes necesitar menos retiradas.',
         },
       },
       {
         heading: 'Cuándo No Hacer Squeeze Ligero',
         paragraphs: [
-          'Un squeeze de farol depende de la fold equity. Si quien abrió es un nit ajustado desde UTG y quien igualó es una calling station en vivo que nunca tira ninguna carta suited preflop, mantén tu rango de squeeze estrictamente cargado de valor (JJ+, AK, AQs).',
+          'Un squeeze de farol depende de la fold equity. Si quien abrió es un nit ajustado desde UTG y quien igualó es una calling station en vivo que rara vez tira manos del mismo palo antes del flop, mantén tu rango de squeeze estrictamente cargado de valor (JJ+, AK, AQs).',
           'No hagas tu squeeze demasiado pequeño. Hacer squeeze a 7BB sobre una apertura de 2.5BB y dos calls invita a un bote grande de cuatro jugadores.',
         ],
         bullets: [
           'Mucho dinero muerto más un flat-call limitado forman una buena situación de squeeze.',
-          'Sube el tamaño de forma clara (+2BB a 3BB por cada jugador que igualó) para que los rivales no reciban probabilidades rentables para hacer flat-call a tu squeeze.',
+          'Sube el tamaño de forma clara (+2BB a 3BB por cada jugador que igualó) para que a los rivales les cueste más igualar.',
         ],
       },
     ],
@@ -960,7 +960,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         bullets: [
           '1. Descuento Pequeño Y Acción Abierta: las fichas que pusiste son solo 0.5BB (la ciega grande tiene 1BB), y aun así no cierras la acción: la ciega grande está justo detrás de ti y puede hacer squeeze o también igualar barato.',
           '2. La Peor Posición Postflop: hablas primero en el flop, el turn y el river contra cada rival que siga en el bote.',
-          '3. El Lastre Del Rake (En Partidas De Cash): entrar en botes multijugador dudosos fuera de posición paga rake sobre ventajas pequeñas y convierte calls en el límite en calls perdedores.',
+          '3. El Lastre Del Rake (En Partidas De Cash): si la sala cobra una comisión del bote, esa comisión puede convertir una igualada marginal en una jugada perdedora.',
         ],
         tableHighlight: {
           label: 'Ciega Pequeña Frente A Una Subida: 3-Bet O Retírate',
@@ -1019,13 +1019,13 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Cinco Cuentas De Outs Para Memorizar',
         paragraphs: [
-          'Hasta ahora esta fase ha usado algunos porcentajes para elegir manos antes del flop. Este curso muestra de dónde salen esos números, empezando por los outs: un out es una carta no vista que mejoraría tu mano hasta una con la que esperas ganar.',
+          'Los porcentajes preflop indican cuántas manos juegas. Para estimar tu probabilidad de mejorar después del flop, empieza por los outs. Recuerda que un out es una carta no vista que mejoraría tu mano hasta una con la que esperas ganar.',
           'En el flop ves 5 cartas (tus 2 cartas privadas + 3 cartas del tablero), así que quedan 47 cartas no vistas. Las cartas de los rivales también cuentan como no vistas, porque no puedes verlas. En el turn quedan 46 cartas no vistas. Contar cuántas de esas cartas no vistas son outs es la base de las matemáticas del póker.',
           'Memoriza estas cinco cuentas de todos los días para no tener que contar con los dedos en la mesa:',
         ],
         bullets: [
           'Proyecto De Color (4 cartas de un mismo palo): 9 outs (13 cartas del palo menos las 4 que ves).',
-          'Proyecto De Escalera Abierta / OESD (por ejemplo, 8-7 en 9-6-2): 8 outs (cualquiera de los cuatro 5s o de los cuatro Ts).',
+          'Proyecto De Escalera Abierta / OESD (por ejemplo, 8-7 en 9-6-2): 8 outs (cualquiera de los cuatro cincos o de los cuatro dieces).',
           'Proyecto De Escalera Interna O Gutshot (por ejemplo, J-T en K-9-4): 4 outs (solo las cuatro damas).',
           'Par De Mano Que Busca Un Set (por ejemplo, 7-7 en K-J-4): 2 outs (los dos sietes que quedan).',
           'Proyecto Combinado (Proyecto De Color + OESD, por ejemplo, 8♠ 7♠ en 9♠ 6♠ 2♦): 15 outs (9 picas + 6 cartas de escalera que no son picas; no cuentes dos veces el 5♠ y el T♠).',
@@ -1040,12 +1040,12 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Detecta Los Outs Sucios (Contaminados) Antes De Que Te Atrapen',
         paragraphs: [
           'No todas las cartas que forman tu mano son outs limpios. Un «out sucio» completa tu proyecto y al mismo tiempo le da a tu rival una mano todavía más fuerte.',
-          'Supón que tienes J♦ T♦ en un flop Q♠ 9♠ 3♣ con un proyecto de escalera abierta (8 outs en bruto). Si tu rival tiene A♠ 5♠ con el proyecto de color máximo, dos de tus outs (el K♠ y el 8♠) te dan escalera pero a él le dan color. En realidad tienes solo 6 outs limpios, no 8.',
+          'Supón que tienes J♦ T♦ en un flop Q♠ 9♠ 3♣ con un proyecto de escalera abierta (8 outs en bruto). Si tu rival tiene A♠ 5♠ con el proyecto de color máximo, dos de tus outs (el K♠ y el 8♠) te dan escalera pero a él le dan color. Solo 6 cartas de escalera te ponen por delante en el turn, y una pica en el river aún podría ganarte.',
         ],
         bullets: [
-          'Outs de escalera que completan un color: descuenta 2 outs de un OESD cuando un tablero de dos palos (dos cartas de un mismo palo) significa que el rival (el villano, Lección 2.1.5) puede tener un proyecto de color.',
+          'Outs de escalera que completan un color: contra ese proyecto concreto, descuenta ambas picas. Si desconoces la mano rival, estima con qué frecuencia tiene proyecto de color.',
           'Outs de color que emparejan el tablero: si un rival puede tener ya doble par o un set, las cartas que emparejan el tablero pueden darle un full house, así que esas cartas pueden ser sucias para tu proyecto de color.',
-          'Outs de sobrecartas (por ejemplo, A-K sin ligar un flop J-9-4): cuenta los 6 outs en bruto (tres ases y tres reyes) como unos 3-4 outs, porque un rival puede tener ya doble par o algo mejor, o un as o un rey también puede ayudarle a él.',
+          'Outs de sobrecartas (por ejemplo, A-K sin ligar un flop J-9-4): tres ases y tres reyes te dan pareja. Si de media solo la mitad te pone por delante, cuenta 3 outs efectivos. Ajusta la estimación según las posibles manos del rival.',
         ],
       },
     ],
@@ -1086,14 +1086,14 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
     workedExample: 'Con nueve outs y una carta por salir, estima cerca del 18% con la regla del dos. Es una aproximación rápida para tomar una decisión.',
     sections: [
       {
-        heading: 'Equity Mental En Un Segundo En La Mesa',
+        heading: 'Estima Tu Probabilidad De Ligar',
         paragraphs: [
           'Las matemáticas exactas de la baraja usan 47 cartas no vistas en el flop y 46 cartas no vistas en el turn. Dividir entre 47 o 46 de cabeza con un reloj de 20 segundos es lento, así que los jugadores de póker usan la regla del 4 y del 2:',
         ],
         bullets: [
           'En El Flop (2 cartas por salir, como cuando enfrentas un all-in): Outs × 4 da un porcentaje aproximado de probabilidad de ligar en el turn o el river.',
           'En El Turn (1 carta por salir): Outs × 2 da un porcentaje aproximado de probabilidad de ligar en el river.',
-          'Importante: si enfrentas una apuesta en el flop y esperas otra apuesta grande en el turn si no ligas, usa outs × 2 solo para la siguiente carta. Usa outs × 4 solo cuando vayas a ver las dos cartas (all-in, o cuando esperas una carta de turn gratis).',
+          'Importante: si enfrentas una apuesta en el flop y esperas otra apuesta grande en el turn si no ligas, usa outs × 2 solo para la siguiente carta. Usa outs × 4 solo cuando vayas a ver las dos cartas (por ejemplo, si estás all-in o esperas que todos pasen en el turn).',
         ],
         mathBox: {
           formula: 'Probabilidad exacta con dos cartas por salir = 1 − ((47 − outs)/47 × (46 − outs)/46)',
@@ -1106,11 +1106,11 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Dónde Se Desvía El Atajo (Proyectos Grandes)',
         paragraphs: [
           'Compara los números exactos del recuadro de antes en esta lección: hasta 9 outs, la regla del 4 acierta con un margen de cerca de 1 punto porcentual (9 outs = 35% exacto frente a 36% con la regla del 4). Eso basta para el cálculo mental.',
-          'Con 10 o más outs, la regla del 4 empieza a sobreestimar, porque cuenta como dos aciertos los desarrollos en los que tanto el turn como el river son outs, cuando solo necesitas uno. Con un proyecto combinado de 15 outs, la regla del 4 dice 60%, mientras que la probabilidad de ligar al menos una de esas cartas en el turn o el river es del 54.1%. Ajuste opcional para 9+ outs en el flop: (Outs × 4) − (Outs − 8). Para 15 outs: 60 − 7 = 53%, a cerca de 1 punto porcentual de 54.1%.',
+          'Con 10 o más outs, la regla del 4 sobreestima de forma más marcada. Si aciertas tanto en el turn como en el river, eso cuenta como un solo resultado favorable. Con un proyecto combinado de 15 outs, la regla del 4 dice 60%, mientras que la probabilidad de ligar al menos una de esas cartas en el turn o el river es del 54.1%. Ajuste opcional para 9+ outs en el flop: (Outs × 4) − (Outs − 8). Para 15 outs: 60 − 7 = 53%, a cerca de 1 punto porcentual de 54.1%.',
         ],
         bullets: [
           'En el turn (queda 1 carta), la regla del 2 subestima un poco, porque 1/46 es 2.17%, no 2% (9 outs = 19.6% exacto frente a 18% con la regla del 2).',
-          'No uses la regla del 4 para igualar una apuesta en el flop si piensas retirarte ante una apuesta en el turn cuando no ligues: solo estás comprando una carta, así que compara con outs × 2 más las probabilidades implícitas.',
+          'No uses la regla del 4 para igualar una apuesta en el flop si piensas retirarte ante una apuesta en el turn cuando no ligues: estima la probabilidad de ligar en el turn con outs × 2. Considera por separado las posibles ganancias futuras.',
         ],
       },
     ],
@@ -1147,13 +1147,13 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
 
   'price-of-a-call': {
     headline: 'Calcula El Precio De Un Call',
-    summary: 'Divide las fichas que debes igualar entre el bote después de tu call. Esa fracción te dice con qué frecuencia necesitas ganar para no perder cuando ya no hay más apuestas.',
+    summary: 'Divide las fichas que debes igualar entre el bote después de tu call. Sin más apuestas, comisiones ni empates, esa fracción indica con qué frecuencia debes ganar para quedar en equilibrio.',
     workedExample: 'El bote ya contiene 30 fichas después de la apuesta de tu rival. Igualar cuesta 10. Invertirías 10 de un bote final de 40, así que tu probabilidad de equilibrio es del 25%.',
     sections: [
       {
         heading: 'Cuatro Números De Probabilidades Del Bote Para Memorizar',
         paragraphs: [
-          'Las probabilidades del bote responden una sola pregunta simple: «¿Qué porcentaje de las veces debo ganar para no perder con este call?». Divide tu call entre el bote después de tu call. El bote después de tu call es el bote antes de la apuesta, más la apuesta, más tu call. Como tu call iguala la apuesta, el mismo precio puede escribirse como Apuesta ÷ (Bote antes de la apuesta + 2 × Apuesta).',
+          'Contra un solo rival, sin comisiones ni más apuestas, las pot odds responden una pregunta. ¿Qué parte del bote final necesito para quedar en equilibrio? Divide tu call entre el bote después de tu call. El bote después de tu call es el bote antes de la apuesta, más la apuesta, más tu call. Como tu call iguala la apuesta, el mismo precio puede escribirse como Apuesta ÷ (Bote antes de la apuesta + 2 × Apuesta).',
           'Como la mayoría de las apuestas quedan cerca de cuatro fracciones estándar del bote, memorizar estos cuatro números te ahorra casi todas las divisiones:',
         ],
         bullets: [
@@ -1171,12 +1171,12 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Compara Tu Equity Con El Precio En Dos Segundos',
         paragraphs: [
-          'Paso 1: estima tu equity (la regla del 4 y del 2 para los proyectos, o tu tasa de victorias estimada contra el rango del villano en el river). Paso 2: relaciona el tamaño de la apuesta del villano con los 4 números clave. Si tu equity es mayor que la equity necesaria, el call gana fichas en promedio cuando no siguen más apuestas.',
-          'Ejemplo: en el turn el bote es de 100 fichas y el villano apuesta 33 fichas (un tercio del bote). Tienes un proyecto de color de 9 outs (19.6% de probabilidad de ligar en el river). El precio es 33 / (100 + 33 + 33) = 33 / 166 = 19.9%, cerca del número clave del 20%. Estás casi exactamente en equilibrio solo con las probabilidades directas, así que unas pocas fichas extra ganadas después cuando ligas (probabilidades implícitas, Lección 3.4.4) hacen rentable el call.',
+          'Paso 1: estima tu parte del bote contra el rango rival. La probabilidad de ligar aproxima tu equity solo si ganas al ligar y pierdes al fallar. Paso 2: relaciona el tamaño de la apuesta del villano con los 4 números clave. Si tu equity es mayor que la equity necesaria, el call gana fichas en promedio cuando no siguen más apuestas.',
+          'Ejemplo: en el turn el bote es de 100 fichas y el villano apuesta 33 fichas (cerca de un tercio del bote). Tienes un proyecto de color de 9 outs (19.6% de probabilidad de ligar en el river). El precio es 33 / (100 + 33 + 33) = 33 / 166 = 19.9%, cerca del número clave del 20%. Supón que solo ganas con esas nueve cartas. Igualar pierde un poco si no ganas fichas adicionales. Basta con ganar del rival una media de tres fichas más cuando ligas.',
           'Ahora cambia la apuesta del villano en el turn a 100 fichas (una apuesta del tamaño del bote). Igualar ahora requiere 33.3% de equity, mientras que tu proyecto de color en el turn solo liga el 19.6% de las veces: una retirada clara salvo que haya grandes probabilidades implícitas.',
         ],
         bullets: [
-          'Cuidado con el error de principiante más común: olvidar incluir tu propio call en el denominador. Igualar 50 en un bote de 100 + 50 (apuesta) es 50 / 200 = 25%, no 50 / 150 = 33.3%.',
+          'Cuidado con un error común: olvidar incluir tu propio call en el denominador. Igualar 50 en un bote de 100 + 50 (apuesta) es 50 / 200 = 25%, no 50 / 150 = 33.3%.',
           'En el river frente a una apuesta del tamaño del bote, solo necesitas atrapar un farol más de 1 de cada 3 veces (33.3%) para que pagar a un posible farol sea rentable.',
         ],
       },
@@ -1220,18 +1220,18 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Valor Esperado (+EV): Cómo Llevan La Cuenta Los Jugadores Ganadores',
         paragraphs: [
-          'El valor esperado (EV) es la ganancia o pérdida promedio de fichas que genera una decisión si repitieras exactamente esa situación miles de veces. Una decisión con EV positivo se llama +EV; una con EV negativo es -EV. Una decisión +EV gana dinero a largo plazo aunque hoy pierdas esa mano concreta.',
+          'El valor esperado (EV) es la ganancia o pérdida promedio de fichas que genera una decisión si repitieras exactamente esa situación miles de veces. Una decisión con EV positivo se llama +EV; una con EV negativo es -EV. Un EV positivo significa una ganancia esperada en fichas, aunque pierdas esta mano.',
           'Fórmula: EV(Call) = (% de victoria × Fichas que ganas) − (% de derrota × Fichas que arriesgas). Supón que enfrentas una apuesta all-in de 50 fichas en un bote de 100 fichas en el flop (150 fichas en el centro por ganar) con un proyecto de color limpio de 9 outs (35% de ligar en el turn o el river). Supón que el color gana y que cada vez que no ligas pierdes:',
         ],
         bullets: [
           'Ganas 34.97% × 150 = +52.45 fichas; pierdes 65.03% × 50 = −32.52 fichas.',
           'EV neto = 52.45 − 32.52, cerca de +19.9 fichas por call en promedio. Aunque no ligas casi dos tercios de las veces, el call gana cerca de 19.9 fichas cada vez que lo haces, en promedio sobre muchas repeticiones.',
-          'Fíjate en el contraste con el turn: si esa misma apuesta de 50 fichas en un bote de 100 ocurre en el turn (queda 1 carta, equity = 19.6%), el EV directo del call es de -10.9 fichas: negativo salvo que ganes suficientes fichas extra en el river cuando ligas.',
+          'Fíjate en el contraste con el turn: si el rival apuesta 50 en un bote de 100 en el turn y aún le quedan fichas (queda 1 carta, equity = 19.6%), el EV directo del call es de -10.9 fichas: negativo salvo que ganes suficientes fichas extra en el river cuando ligas.',
         ],
         mathBox: {
           formula: 'EV = (Equity × Bote por ganar) − ((1 − Equity) × Call)',
           inputs: 'Call de 50 all-in en el flop para ganar 150 con un proyecto de color de 9 outs (35%)',
-          result: 'Cerca de +19.9 fichas por call, así que el call es +EV. En el turn (19.6%), el mismo call promedia -10.9 fichas y necesita cerca de 55.6 fichas extra ganadas en el river para no perder.',
+          result: 'Cerca de +19.9 fichas por call, así que el call es +EV. En el turn (19.6%), el call promedia -10.9 fichas. Si quedan fichas detrás, necesitas ganar unas 55.6 fichas extra de media cada vez que ligas para quedar en equilibrio.',
         },
       },
       {
@@ -1242,8 +1242,8 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         bullets: [
           'La Regla De 15 A 1 Para Buscar Sets: tanto tú como quien subió deberían tener stacks de al menos 15 veces el tamaño del call (por ejemplo, 45BB+ de profundidad para igualar una subida de 3BB; 150BB+ de profundidad para igualar un 3-bet de 10BB).',
-          'Los proyectos disimulados tienen probabilidades implícitas altas (sets ocultos, escaleras al cinco, backdoors que nadie ve venir).',
-          'Los proyectos evidentes tienen probabilidades implícitas bajas (cuando la cuarta pica llega al tablero, los rivales a menudo dejan de pagarte).',
+          'Las manos disimuladas, como los sets y las escaleras al cinco, pueden ganar apuestas extra si el rival no detecta el peligro.',
+          'Los proyectos evidentes suelen tener peores probabilidades implícitas. Cuando cae la cuarta pica en el tablero, el rival puede dejar de pagar.',
         ],
       },
     ],

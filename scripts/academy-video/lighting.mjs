@@ -47,6 +47,23 @@ export function lightStage(shot,beats,duration){
     edge.color.setHex(0xffb05d);
     const sweep=new T.PointLight(0xffdb94,110);
     world.add(sweep);
+    // Product photography setup for the expected-value sequence. Each card
+    // is mounted on a recessed enamel back with a milled steel perimeter.
+    const macro=shot.optics;
+    if(macro){
+      background.material.color.setHex(0x102447);
+      edge.color.setHex(0x6ebfff);
+      sweep.color.setHex(0x99ccff);
+      const billet=own(new RoundedBoxGeometry(1.054,1.481,.102,5,.046));
+      const inset=own(new RoundedBoxGeometry(1.026,1.446,.075,4,.028));
+      for(const card of cards){
+        const lip=new T.Mesh(billet,silver);
+        lip.position.z=-.084;
+        const recess=new T.Mesh(inset,dark);
+        recess.position.z=-.031;
+        card.add(lip,recess);
+      }
+    }
     const muck=[];
     if(shot.hands||shot.burn||shot.discard||shot.guard){
       const box=own(new RoundedBoxGeometry(.78,1.11,.043,3,.035));
@@ -191,11 +208,13 @@ export function lightStage(shot,beats,duration){
       const body=own(new T.CylinderGeometry(.52,.52,.099,64));
       const ring=own(new T.TorusGeometry(.478,.012,6,48));
       const line=own(new T.MeshStandardMaterial({color:0xe4f1ff,metalness:.54,roughness:.23}));
-      const colors={1:0xe1e5eb,2:0x154cab,5:0xbe1029,25:0x007a50,100:0x10151e};
+      const colors={1:0xe1e5eb,2:0x154cab,5:0xbe1029,10:0x168884,25:0x007a50,100:0x10151e};
       const finishes=new Map();
       for(const [value,color] of Object.entries(colors)){
         finishes.set(+value,own(new T.MeshPhysicalMaterial({color,clearcoat:.5,roughness:.44})));
       }
+      const markerBlock=macro&&own(new T.BoxGeometry(.093,.103,.078));
+      const medallion=macro&&own(new T.CylinderGeometry(.34,.34,.01,48));
       const layouts=beats.map((_,i)=>shot.rack(i));
       for(let n=0;n<Math.max(...layouts.map(r=>r.length));n++){
         const group=new T.Group();
@@ -207,6 +226,22 @@ export function lightStage(shot,beats,duration){
           rim.rotation.x=Math.PI/2;
           rim.position.y=.052;
           cylinder.add(rim);
+          if(macro){
+            const centre=new T.Mesh(medallion,dark);
+            centre.position.y=.05;
+            const mark=new T.Mesh(symbol,silver);
+            mark.scale.set(.199,.199,.052);
+            mark.rotation.x=-Math.PI/2;
+            mark.position.y=.06;
+            cylinder.add(centre,mark);
+            for(let slot=0;slot<12;slot++){
+              const theta=slot*Math.PI/6;
+              const insert=new T.Mesh(markerBlock,slot%3?dark:silver);
+              insert.position.set(.485*Math.sin(theta),0,.485*Math.cos(theta));
+              insert.rotation.y=theta;
+              cylinder.add(insert);
+            }
+          }
           group.add(cylinder);
           pieces.push(cylinder);
         }
@@ -222,7 +257,7 @@ export function lightStage(shot,beats,duration){
           group.visible=count>0;
           const travel=shot.push?.(i,p,n)??0;
           group.position.set(x,-.47+travel*.74,-.36*travel);
-          group.rotation.set(.29+.06*Math.sin(t),.19*Math.sin(t*.6),0);
+          group.rotation.set((macro?.48:.29)+.06*Math.sin(t),.19*Math.sin(t*.6),0);
           for(const [value,node] of labels){
             node.visible=denom===value;
             node.position.set(x,-1.01+.74*travel,.43-.36*travel);
@@ -241,6 +276,51 @@ export function lightStage(shot,beats,duration){
       }
     }
     const opening=Math.min(1.34,(beats[1]?.start||duration)*.88);
+    // Raise individual enamel tiles over their backing, keeping the selected
+    // combination legible in the larger, adjacent inset at phone size.
+    let playChart;
+    if(shot.chart){
+      const chart=new T.Group();
+      world.add(chart);
+      const ranks='AKQJT98765432';
+      const plate=new T.Mesh(own(new RoundedBoxGeometry(3.39,3.39,.14,3,.07)),silver);
+      plate.position.z=-.14;
+      chart.add(plate);
+      const tile=own(new RoundedBoxGeometry(.238,.238,.082,2,.013));
+      const selected=own(new T.MeshBasicMaterial({color:0x1761bd,toneMapped:false}));
+      const idle=own(new T.MeshBasicMaterial({color:0x081830,toneMapped:false}));
+      const keys=[];
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=1664;
+      const c=canvas.getContext('2d');
+      c.fillStyle='#f4faff';c.font='bold 52px Arial';c.textAlign='center';c.textBaseline='middle';
+      const map=own(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;
+      const ink=own(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
+      for(let r=0;r<13;r++)for(let col=0;col<13;col++){
+        const label=ranks[Math.min(r,col)]+ranks[Math.max(r,col)]+(r===col?'':r<col?'s':'o');
+        const cap=new T.Mesh(tile,dark);
+        cap.position.set((col-6)*.25,(6-r)*.25,0);
+        c.fillText(label,128*col+64,128*r+68,120);
+        const decal=own(new T.PlaneGeometry(.225,.225));
+        const uv=decal.getAttribute('uv');
+        for(let n=0;n<uv.count;n++)uv.setXY(n,(uv.getX(n)+col)/13,(uv.getY(n)+12-r)/13);
+        const tag=new T.Mesh(decal,ink);tag.position.z=.043;
+        cap.add(tag);chart.add(cap);keys.push({cap,r,col,label});
+      }
+      map.needsUpdate=true;
+      playChart=(i,p,burst,t)=>{
+        const code=shot.chart(i,p);
+        chart.scale.setScalar(burst);
+        chart.position.set(-1.27,.35,-.1);
+        chart.rotation.set(-.09,.12+.075*Math.sin(t*.51),.024*Math.cos(t*.66));
+        for(const {cap,label,r,col} of keys){
+          const hit=code==='pairs'?r===col:code==='suited'?r<col:code==='offsuit'?r>col:
+            code==='top'?r===0:code.includes(label);
+          cap.position.z=hit?.095+.021*Math.cos(4*t-.32*r-.16*col):0;
+          cap.material=hit?selected:idle;
+        }
+      };
+    }
     return time=>{
       const {cards:layout,beat,i,p}=frame(time);
       const t=time/opening;
@@ -251,6 +331,11 @@ export function lightStage(shot,beats,duration){
       const slide=Math.sin(time*.57)*.32;
       const depth=Math.exp(-time*4);
       camera.position.set(truck*(1+slide)+.82*depth,tilt+.09*Math.sin(time*.47),8.65-2.1*depth+.13*Math.cos(time));
+      if(macro){
+        camera.position.x+=.72*Math.sin(orbit*1.6);
+        camera.position.y+=.4*Math.cos(.76*time);
+        camera.position.z+=.17*Math.cos(orbit*3);
+      }
       camera.lookAt(0,0,0);
       key.position.set(3.5*Math.cos(orbit),2.4,3.8);
       sweep.position.set(3.2*Math.sin(orbit),1.8*Math.cos(orbit),1.35);
@@ -291,6 +376,7 @@ export function lightStage(shot,beats,duration){
       shards.position.z=-3.7;
       for(const g of [bodies,inserts,rims])g.visible=false;
       playTable(i,p,burst);
+      playChart?.(i,p,burst,time);
       for(const column of columns)column(shot.rack(i),i,p,time);
       if(shot.burn){
         const count=shot.burn(i,p);
@@ -354,6 +440,11 @@ export function lightStage(shot,beats,duration){
         const [x,y,s,z,roll,yaw,pitch]=tr;
         card.position.set(x,y,z);
         card.rotation.set(pitch,yaw,roll);
+        if(macro){
+          card.rotation.y+=-.089*x+.075*Math.sin(orbit);
+          card.rotation.x-=.09+.04*Math.cos(orbit);
+          card.position.z+=.09*Math.cos(.85*time+x*.6)-.036*x*x;
+        }
         card.scale.setScalar(s);
         shade.position.set(x+.06,y-.1,z-.24);
         shade.scale.set(3*s,4*s,1);

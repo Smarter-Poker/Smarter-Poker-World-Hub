@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { direction, blocking } from '../scripts/academy-video/direction.mjs';
+import { direction, readingCards, blocking } from '../scripts/academy-video/direction.mjs';
 
 const beats=Array.from({length:20},(_,start)=>({start,cards:[]}));
 const testFrame=(page,t)=>blocking(direction('meet-the-cards',page),beats,20).frame(t).cards;
@@ -46,7 +46,7 @@ test('one seat map at a time, including nine-handed and heads-up switches',()=>{
   }
 });
 
-test('every page through chip handling has distinct direction and valid stage geometry',async()=>{
+test('every page through small blind calls has distinct direction and valid stage geometry',async()=>{
   const {ALL_LESSON_CONTENT}=await import('../src/content/academy/lessonsIndex.js');
   const {buildLessonReaderPages}=await import('../src/components/training/academy/lessonReaderPages.mjs');
   const {authoredKeyFor}=await import('../src/content/academy/activities/authoredKey.mjs');
@@ -66,9 +66,9 @@ test('every page through chip handling has distinct direction and valid stage ge
         if(table)assert.ok(table.lit.every(i=>table.labels[i]),shot.name);
       }
     }
-    if(topic==='move-chips-clearly')break;
+    if(topic==='beyond-one-result')break;
   }
-  assert.equal(names.size,330);
+  assert.equal(names.size,666);
 });
 
 test('calling 10 matches two 5 chips, raising to 20 requires four',()=>{
@@ -93,5 +93,82 @@ test('two opponents show separated hands beneath one common board',()=>{
     const xs=[...view.cards.values()].filter(p=>p[1]<0).map(p=>p[0]).sort((a,b)=>a-b);
     assert.equal(xs.length,4,topic);
     assert.ok(xs[2]-xs[1]>xs[1]-xs[0]+.8,topic);
+  }
+});
+
+test('hand charts have disjoint tiers and the stated opening combinations',()=>{
+  const combinations=cells=>cells.reduce((sum,key)=>sum+(key.endsWith('s')?4:key.endsWith('o')?12:6),0);
+  const tiers=[5,6,7,8,9].map(i=>direction('compare-starting-hands',i).chart(0,0));
+  assert.equal(new Set(tiers.flat()).size,169);
+  assert.equal(tiers.flat().length,169);
+  assert.deepEqual(tiers.map(combinations),[40,90,148,204,844]);
+  for(const [topic,i,beat,total] of [
+    ['open-early-position',3,0,200],['open-early-position',4,2,152],
+    ['open-middle-position',2,5,288],['open-late-position',3,0,374],
+    ['open-late-position',4,0,590]
+  ]){
+    const range=direction(topic,i).chart(beat,0);
+    assert.equal(new Set(range).size,range.length);
+    assert.equal(combinations(range),total);
+    for(const key of range)assert.ok(tiers.flat().includes(key));
+  }
+});
+test('the nine on the board is the highest kicker for ace-five',()=>{
+  const duel=blocking(direction('second-best-pair',9),beats,20);
+  const cards=duel.frame(3.9).cards;
+  assert.equal(cards.size,9);
+  assert.ok(cards.get('9c')[3]>cards.get('8d')[3]);
+  assert.ok(cards.get('Kh')[3]>cards.get('5d')[3]);
+});
+test('the four straights with nine-eight become only two with nine-six',()=>{
+  const cut=blocking(direction('connected-cards',7),beats,20);
+  for(const [p,required] of [[.1,'QJT98'],[.15,'JT798'],[.24,'T7698'],[.32,'76598'],[.6,'T8796'],[.71,'87596']]){
+    assert.equal([...cut.frame(1+p).cards.keys()].map(c=>c[0]).sort().join(''),required.split('').sort().join(''));
+  }
+});
+test('the chart tracks different Spanish and English narration lengths',()=>{
+  const english=readingCards({beats:Array.from({length:6},()=>({}))},'open-late-position',4,'en');
+  const spanish=readingCards({beats:Array.from({length:7},()=>({}))},'open-late-position',4,'es');
+  assert.match(english.beats[5].text,/87o$/);
+  assert.match(spanish.beats[6].text,/87o$/);
+});
+
+test('flush and straight overlap counts exactly once in the combo draw',()=>{
+  const shot=blocking(direction('count-helpful-cards',5),beats,20);
+  const cards=t=>[...shot.frame(t).cards.keys()];
+  const flush=cards(2.28),straight=cards(2.85);
+  assert.equal(flush.length,9);
+  assert.ok(flush.every(c=>c[1]==='s'));
+  assert.equal(straight.length,6);
+  assert.ok(straight.every(c=>/^[5T][hdc]$/.test(c)));
+  assert.equal(new Set([...flush,...straight]).size,15);
+  assert.deepEqual(cards(3.85).sort(),['5s','Ts']);
+});
+test('the dirty straight outs against ace-five of spades are excluded',()=>{
+  const shot=blocking(direction('count-helpful-cards',7),beats,20);
+  assert.deepEqual([...shot.frame(3.85).cards.keys()].sort(),['8c','8d','8h','Kc','Kd','Kh']);
+});
+test('pot odds examples include the matching call and distinguish future chips',()=>{
+  for(const [page,beat,total,call] of [[2,3,5,1],[3,2,4,1],[3,4,7,2],[4,2,3,1],[6,4,166,33],[8,3,200,50]]){
+    const values=direction('price-of-a-call',page).rack(beat).map(([n,v])=>n*v);
+    assert.equal(values.reduce((a,b)=>a+b),total);
+    assert.equal(values.slice(page===6?-2:-1).reduce((a,b)=>a+b),call);
+  }
+  assert.ok(9/46*166<33);
+  assert.ok(9/46*169>33);
+});
+
+test('each draw comparison shows the correct hand in both languages on both streets',()=>{
+  const shot=direction('estimate-a-draw',1);
+  for(const lang of ['en','es']){
+    const plan=readingCards({beats:beats.map(b=>({...b}))},'estimate-a-draw',1,lang);
+    const frame=blocking(shot,plan.beats,20).frame;
+    for(const start of [6,11]){
+      for(const [offset,pair] of ['AhKh','8c7d','8c5d','7c7d'].entries()){
+        const view=frame(start+offset+.8);
+        assert.deepEqual([...view.cards.keys()].sort(),((start===6?'9h6h2s':'9h6h2sKd')+pair).match(/../g).sort());
+        assert.match(view.beat.text,[/Color|Flush/,/abierta|Open-ended/,/interna|Gutshot/,/Set/][offset]);
+      }
+    }
   }
 });
