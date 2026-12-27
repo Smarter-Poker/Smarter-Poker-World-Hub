@@ -96,7 +96,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
   'name-the-first-bets': {
     headline: 'Nombra las primeras apuestas',
     summary:
-      'Un jugador que iguala la ciega grande antes de que nadie suba está haciendo limp (limpeando). El primer jugador que sube abre la apuesta a un precio más alto.',
+      'Un jugador que iguala la ciega grande antes de que nadie suba está haciendo limp (limpeando). Si todos se retiran hasta ti y subes, haces una subida de apertura.',
     workedExample:
       'La ciega grande es de 2 fichas. Un jugador pone 2 y luego otro sube a 8. El primer jugador hizo limp y el segundo subió.',
     sections: [
@@ -108,7 +108,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         bullets: [
           'Apuesta 1, la ciega grande: la apuesta obligatoria que se pone antes de repartir las cartas.',
           'Limp: igualar solo la ciega grande cuando nadie ha subido. La Fase 3 explica por qué los jugadores fuertes suelen subir en su lugar.',
-          'Open (abrir), también llamado raise first in (RFI), apuesta 2: la primera subida antes del flop.',
+          'Subida de apertura o raise first in (RFI): subes sin que nadie haya igualado ni subido. La ciega grande cuenta como apuesta 1 y tu subida es la apuesta 2.',
           'Subida de aislamiento (isolation raise): subir después de que uno o más jugadores hicieron limp, para jugar contra menos rivales.',
           '3-bet, apuesta 3: una resubida sobre el open. Por ejemplo, el cutoff abre a 3 ciegas grandes y el botón resube a 9.',
           '4-bet, apuesta 4: una resubida sobre un 3-bet. Suele mostrar una mano muy fuerte.',
@@ -125,7 +125,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         bullets: [
           'Cold call (igualar en frío): igualar una subida cuando todavía no has puesto fichas por decisión propia en esta ronda de apuestas.',
           'Squeeze: un 3-bet que se hace después de que un jugador abrió y al menos otro igualó. Por ejemplo, el hijack abre, el cutoff iguala y el botón resube.',
-          'Straddle: una ciega extra voluntaria, normalmente del doble de la ciega grande, que se pone antes de repartir las cartas, casi siempre el jugador under the gun (UTG). Duplica lo que está en juego en esa mano, y quien hace el straddle actúa último antes del flop.',
+          'Si la sala permite el straddle en vivo, el jugador under the gun puede poner una ciega extra antes del reparto, a menudo el doble de la ciega grande. Actúa al final de la primera vuelta antes del flop. Consulta las reglas de la sala.',
         ],
       },
     ],
@@ -166,7 +166,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
   'name-bets-after-the-flop': {
     headline: 'Nombra las apuestas después del flop',
     summary:
-      'Un jugador que subió antes del flop puede volver a apostar en el flop. Esa segunda apuesta se llama apuesta de continuación, que suele abreviarse c-bet.',
+      'Si quien hizo la última subida antes del flop hace la primera apuesta del flop, esa apuesta se llama apuesta de continuación o c-bet.',
     workedExample:
       'Subiste antes del flop. La ciega grande igualó y ahora pasa. Si apuestas en este flop, esa apuesta es una apuesta de continuación.',
     sections: [
@@ -237,10 +237,10 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Describe el flop en dos palabras',
         paragraphs: [
-          'Los jugadores describen las cartas comunitarias por sus palos y por lo cerca que están sus valores. Un proyecto (draw) es una mano que necesita una carta más para convertirse en escalera o color.',
+          'Los jugadores describen las cartas comunitarias por sus palos y por lo cerca que están sus valores. Un proyecto necesita ayuda de las cartas que faltan para completar una mano.',
         ],
         bullets: [
-          'Rainbow (arcoíris): tres palos distintos en el flop, como K♠ 7♦ 2♣. Nadie puede tener todavía un proyecto de color.',
+          'Rainbow (arcoíris): tres palos distintos en el flop, como K♠ 7♦ 2♣. Para formar color hacen falta tanto el turn como el river.',
           'Two-tone (de dos palos): dos cartas de un mismo palo, como J♥ T♥ 8♣. Un jugador con dos corazones tiene cuatro corazones y necesita uno más para el color.',
           'Monotone (de un solo palo): las tres cartas del mismo palo, como Q♠ 8♠ 3♠. Un jugador con dos picas ya tiene color.',
           'Seco (dry): valores muy separados y pocos proyectos, como K♠ 7♦ 2♣. La mano que va ganando ahora suele seguir delante.',
@@ -248,7 +248,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Brick, o blank (carta en blanco): una carta posterior que cambia poco. Carta amenazante (scare card): una carta que completa una posible escalera o color, o que empareja el board.',
         ],
         cards: {
-          caption: 'Un flop rainbow: una pica, un diamante y un trébol. No hay dos cartas del mismo palo, así que nadie puede tener todavía un proyecto de color.',
+          caption: 'Un flop rainbow: una pica, un diamante y un trébol. Con dos picas en mano, necesitarías picas en el turn y el river. Es un proyecto de color backdoor.',
         },
       },
       {
@@ -257,7 +257,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Dos palabras para las derrotas dolorosas se confunden todo el tiempo. Distinguirlas te ayuda a juzgar tu propio juego con justicia.',
         ],
         bullets: [
-          'Cooler: dos manos muy fuertes se encuentran y la más débil no podía retirarse razonablemente, como reyes en mano contra ases en mano antes del flop, o un set de jotas contra un set de reyes. Nadie cometió un error.',
+          'En un cooler se enfrentan dos manos fuertes y es difícil retirarse con la más débil. Imagina reyes contra ases en una partida de cash con stacks cortos. Perder esa mano dice poco sobre la calidad de tu decisión.',
           'Bad beat: metiste tus fichas siendo gran favorito, por ejemplo con 80% o más de probabilidad de ganar, y perdiste porque las últimas cartas ayudaron a tu rival. Ganar así desde atrás se llama suckout.',
         ],
       },
@@ -322,7 +322,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Cuatro palabras más completan el Curso 2.1. La Fase 5 muestra cómo adaptarte a cada tipo de jugador; por ahora, aprende los nombres.',
         ],
         bullets: [
-          'Hero y villano (villain): en el repaso de manos, “hero” siempre eres tú y “villano” es tu rival. Ninguna de las dos palabras es un insulto.',
+          'Hero y villano (villain): en el repaso de manos, “hero” es el jugador cuyas decisiones analizamos y “villano” es un rival. Ninguna de las dos palabras es un insulto.',
           'Muck: el montón de cartas retiradas junto al crupier. “Muckear” también significa retirarse, o tirar tus cartas sin mostrarlas en el showdown.',
           'Rake (comisión de la casa): la tarifa que cobra la sala de póker por organizar la partida. En la mayoría de las partidas de cash en vivo, el crupier toma un pequeño porcentaje de cada bote, hasta un máximo anunciado. Algunas salas cobran en cambio una cantidad fija por cada media hora en tu asiento, lo que se llama time. En un torneo, la tarifa forma parte del precio de entrada.',
           'VPIP (voluntarily put money in pot, dinero puesto voluntariamente en el bote): el porcentaje de manos en que un jugador decide igualar o subir antes del flop. Poner una ciega no cuenta. Un jugador cerrado puede rondar el 20%, mientras que una calling station suele estar mucho más arriba.',
@@ -390,7 +390,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: '¿Y si son varias fichas?',
         paragraphs: [
-          'Varias fichas puestas en silencio se juzgan de otra manera. Si al quitar una de tus fichas más pequeñas todavía alcanzarías a cubrir el call, la mayoría de las salas cuentan las fichas como una subida. Ante una apuesta de 10, dos fichas de 5 más una de 25 (35 en total) es una subida a 35: aun sin una ficha de 5 quedarían 30, más de los 10 necesarios para igualar. Los detalles pueden variar según la casa.',
+          'En un torneo, si pones varias fichas en silencio, imagina quitar una de menor valor. Si falta dinero para igualar, es un call. Si aún alcanza y te quedan fichas detrás, un aumento inferior a la mitad de la subida mínima es un call. Desde la mitad debes completar al menos la subida mínima. Si pusiste todo y sobraba una ficha, es all-in.',
           'La solución sencilla es no hacer adivinar nunca al crupier. Di tu acción primero, siempre.',
         ],
         bullets: [
@@ -529,7 +529,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         bullets: [
           'Si no estás seguro de qué regla usa la sala, pregúntale al crupier.',
           'Nunca finjas empujar fichas hacia el bote para ver cómo reacciona un rival. No es ético y puede comprometer tus fichas.',
-          'Si tu acción hablada y el movimiento de tus fichas no coinciden, normalmente cuenta la acción hablada clara en tu turno.',
+          'En tu turno suele contar tu primera acción. Si hablas y mueves fichas a la vez y hay contradicción, una declaración clara suele tener prioridad.',
         ],
       },
     ],
@@ -589,7 +589,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Cómo proteger tu mano',
         paragraphs: [
-          'En una mesa en vivo, proteger tus cartas es solo tu responsabilidad. Los crupieres se mueven rápido, sobre todo cerca de los asientos que tienen justo al lado. Si tus cartas quedan sueltas cerca del centro y el crupier las barre al muck, o las cartas retiradas de otro jugador caen encima de ellas, tu mano normalmente se declara muerta, y las fichas que ya apostaste se quedan en el bote.',
+          'Protege tus cartas. Si caen otras encima, pide ayuda al supervisor. Si se identifican con certeza, tu mano puede seguir en juego. Si se pierde en el muck y ya no se puede identificar, las apuestas igualadas quedan en el bote. Recuperas la parte de tu apuesta que nadie igualó.',
           'La solución toma un segundo: cuando sigues en una mano, pon una ficha o un pequeño protector de cartas encima de tus cartas.',
         ],
         bullets: [
@@ -644,7 +644,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         heading: 'Quién muestra primero, y “las cartas hablan”',
         paragraphs: [
           'Cuando termina la ronda de apuestas del river y quedan dos o más jugadores, ¿quién voltea primero sus cartas? Dos reglas lo resuelven:',
-          'Si hubo una apuesta o una subida en el river, el último jugador que apostó o subió muestra primero. El otro jugador puede entonces mostrar una mano mejor, o retirar sus cartas sin mostrarlas.',
+          'Si nadie está all-in, muestra primero quien hizo la última apuesta o subida del river. Quien igualó puede mostrar ambas cartas para reclamar la victoria o un empate, o conceder sin mostrarlas. Si dudas de quién ganó, muestra las dos cartas para que el crupier lea tu mano.',
           'Si todos pasaron en el river, muestra primero el primer jugador que sigue en la mano en el sentido de las agujas del reloj desde el botón, el mismo orden que las apuestas después del flop.',
           'Una vez que tus dos cartas están boca arriba sobre la mesa (“en la mesa”), se aplica la regla llamada las cartas hablan: el crupier lee la verdadera mejor mano de cinco cartas, aunque tú la hayas nombrado mal. Muestra las dos cartas. Mostrar solo una no puede ganar un bote.',
         ],
@@ -792,7 +792,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'El slowroll se considera una de las cosas más groseras que puedes hacer en una mesa de póker. Tomarte unos segundos para comprobar si tu color de verdad supera al board está bien. Fingir que podrías perder cuando sabes que ganaste no lo está.',
         ],
         bullets: [
-          '¿Tienes las nuts frente a un all-in? Iguala sin demora y voltea las dos cartas.',
+          '¿Estás mano a mano en el river con las nuts frente a un all-in? Iguala sin demora y muestra ambas cartas.',
           '¿Tu rival muestra doble par y tú tienes escalera? Voltea tu escalera de inmediato.',
         ],
       },
@@ -858,7 +858,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         bullets: [
           'La falsa rendición: un rival dice “ganas tú” o “tengo color” sin mostrar, con la esperanza de que tires tus cartas. Defensa: nunca sueltes tus cartas hasta que el rival muestre de verdad una mano mejor o el crupier te entregue el bote.',
           'El falso empujón: un rival mueve fichas a medio camino para ver tu reacción y luego las retira. Defensa: quédate quieto y deja que el crupier decida si fue una apuesta.',
-          'Fichas grandes escondidas: un rival mantiene las fichas grandes fuera de la vista para que calcules mal su stack. Defensa: antes de comprometerte con un call grande, pídele al crupier que cuente su stack.',
+          'Fichas grandes escondidas: un rival mantiene las fichas grandes fuera de la vista para que calcules mal su stack. Pide ver las fichas. Si te enfrentas a un all-in y es tu turno, pide al crupier que lo cuente antes de igualar.',
           'El truco de la ficha única en silencio: un rival pone en silencio una sola ficha grande, esperando que creas que es una subida. Defensa: espera a que el crupier anuncie “call” o “raise” antes de actuar.',
           'Apurarte: un rival actúa antes de tiempo para presionarte. Defensa: tómate tu tiempo, mira al crupier y juega tu turno.',
         ],
@@ -997,7 +997,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Usa con cuidado los botones de acción anticipada',
         paragraphs: [
-          'Muchas mesas en línea te dejan elegir una acción antes de tu turno, como “Pasar/Retirarse”. Usarla con una mano que de todos modos tirarías mantiene el juego en marcha. Eso sí, evita “Igualar cualquier apuesta” (Call Any): si alguien antes que tú va all-in, iguala automáticamente con todo tu stack.',
+          'Muchas mesas en línea te dejan elegir una acción antes de tu turno, como “Pasar/Retirarse”. Usarla con una mano que de todos modos tirarías mantiene el juego en marcha. Eso sí, evita “Igualar cualquier apuesta” (Call Any): puede comprometer todo tu stack si igualar cuesta tanto como te queda o más.',
         ],
         bullets: [
           'Atajo seguro: elige “Retirarse” o “Pasar/Retirarse” por adelantado con manos que no vas a jugar.',
@@ -1055,7 +1055,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         ],
         bullets: [
           'Juegos y límites: busca la partida de No-Limit Hold’em más baja, a menudo 1/2 o 1/3, y comprueba que de verdad esté activa.',
-          'Buy-in (entrada): toda partida de cash anuncia un buy-in mínimo y uno máximo, como de 100 a 300 en 1/2. Decide de antemano cuánto vas a llevar.',
+          'Buy-in (entrada): consulta el mínimo y si hay un máximo. Una mesa de 1/2 podría admitir de 100 a 300. Decide de antemano cuánto vas a llevar.',
           'Lista de espera: cuando una partida está llena, la sala lleva una lista de nombres, que a menudo se muestra en una pantalla. Al empleado que la maneja muchas veces se le llama el brush, y al mostrador, el brush desk. Muchas salas te dejan anotarte por teléfono o por app antes de llegar.',
           'Regístrate al llegar: aunque te hayas anotado a distancia, ve al mostrador en cuanto llegues para que sepan que estás ahí. Los nombres de los jugadores que no se han registrado se pueden saltar.',
           'Mesas de traslado obligatorio (must-move): algunas salas con mucho movimiento empiezan a los jugadores nuevos en una segunda mesa del mismo juego y los pasan a la mesa principal cuando se liberan asientos.',
@@ -1065,7 +1065,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         heading: 'Asegúrate de que la mesa esté jugando Hold’em',
         paragraphs: [
           'Muchas salas de póker tienen Pot-Limit Omaha junto al No-Limit Hold’em, a menudo con límites parecidos, así que un letrero que dice “1/2” no te dice el juego. Lee el letrero del juego en la mesa, o pregunta en el mostrador, antes de sentarte.',
-          'En Omaha recibes cuatro cartas propias en lugar de dos, y tu mano de cinco cartas tiene que usar exactamente dos de tus cartas propias y exactamente tres cartas comunitarias. En Hold’em puedes usar cualesquiera cinco de tus siete cartas. “Pot-limit” (límite de bote) también significa que ninguna apuesta ni subida puede ser mayor que el bote, mientras que en no-limit (sin límite) puedes apostar todas tus fichas.',
+          'En Omaha recibes cuatro cartas propias en lugar de dos, y tu mano de cinco cartas tiene que usar exactamente dos de tus cartas propias y exactamente tres cartas comunitarias. En Hold’em puedes usar cualesquiera cinco de tus siete cartas. En pot-limit puedes apostar hasta el tamaño del bote. Si alguien ya apostó, suma primero al bote lo que te cuesta igualar. El nuevo total es lo máximo que puedes añadir por encima del call si tienes fichas suficientes.',
           'La regla de las dos cartas toma por sorpresa a los jugadores de Hold’em. Supón que tienes A♠ K♣ Q♦ J♦ y el board es 9♠ 7♠ 5♠ 2♠ 4♣. En Hold’em, tu A♠ con cuatro picas del board sería un color al as. En Omaha no es color en absoluto: solo puedes usar tres cartas del board, así que necesitarías dos picas propias. Tu mejor mano es carta alta as-rey.',
         ],
         bullets: [
@@ -1083,7 +1083,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Además de tu buy-in, cuenta con dos gastos. La sala cobra rake (la comisión de la casa), que conociste en el Curso 2.1. En muchas salas no se cobra nada cuando una mano termina antes del flop, y la comisión sale de los botes más grandes, hasta el tope anunciado. Algunas salas cobran por tiempo en su lugar. En muchas salas de Estados Unidos, los ganadores también le dan propina al crupier, como se explica en “Mantén el juego en marcha”. Las dos cosas salen de tus fichas, así que inclúyelas en tu presupuesto.',
         ],
         bullets: [
-          'Edad e identificación con foto: el póker con dinero real es solo para adultos. La mayoría de las salas de póker y casinos de Estados Unidos exigen que los jugadores tengan 21 años, y algunos permiten 18, así que revisa la ley local y la regla de la propia sala antes de ir. Las salas suelen pedir identificación con foto en la entrada y cuando compras o cambias fichas.',
+          'Edad e identificación con foto: el póker con dinero real es solo para adultos. Tener 18 años no basta si la sala exige 21. Revisa la ley local y los requisitos de la sala antes de ir. Las salas suelen pedir identificación con foto en la entrada y cuando compras o cambias fichas.',
           'Una chaqueta ligera: las salas de póker suelen estar frescas.',
           'Una cantidad fija que puedas permitirte cómodamente y tratar como entretenimiento. Nunca lleves dinero que necesitas para la renta o las cuentas.',
           'Preguntas: está bien decir en el mostrador “Es mi primera vez aquí. ¿Dónde consigo fichas?”. El personal está acostumbrado a ayudar a los recién llegados.',
@@ -1291,11 +1291,11 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Straddles y repartir las ciegas',
         paragraphs: [
-          'Straddle: como aprendiste en el Curso 2.1, un jugador (normalmente el que está under the gun, o el botón en algunas salas) puede poner una ciega extra, normalmente del doble de la ciega grande, antes de repartir las cartas. Una partida de 1/2 tiene entonces ciegas de 1, 2 y 4 en esa mano, y quien hizo el straddle actúa último antes del flop. Nunca estás obligado a hacer straddle. Como principiante, está bien no hacerlo: pone fichas antes de ver tus cartas y hace más grande la mano en relación con tu stack: 200 fichas son 100 ciegas grandes de 2, pero solo 50 straddles de 4.',
+          'Straddle: como aprendiste en el Curso 2.1, un jugador (normalmente el que está under the gun, o el botón en algunas salas) puede poner una ciega extra, normalmente del doble de la ciega grande, antes de repartir las cartas. Una partida de 1/2 tiene entonces ciegas de 1, 2 y 4 en esa mano, y quien hizo el straddle actúa último antes del flop. Consulta las reglas. En algunas partidas es obligatorio, pero en esta mesa es opcional. Como principiante, está bien no hacerlo: pone fichas antes de ver tus cartas y hace más grande la mano en relación con tu stack: 200 fichas son 100 ciegas grandes de 2, pero solo 50 straddles de 4.',
           'Repartir las ciegas (chop): cuando todos se retiran hasta la ciega pequeña, la ciega pequeña y la ciega grande pueden acordar hacer “chop”, es decir, que las dos recuperen sus ciegas y empiece la siguiente mano, para que ninguna pague rake en un bote diminuto. Sé coherente: o siempre haces chop o nunca. Aceptar con una mano débil y negarte cuando ves que tienes ases en mano es mala etiqueta.',
         ],
         bullets: [
-          'Straddle: una ciega extra opcional, normalmente del doble de la ciega grande. Siempre puedes no hacerlo.',
+          'El straddle es una ciega extra. En esta mesa puedes rechazarlo.',
           'Chop: las dos ciegas recuperan sus fichas cuando todos los demás se retiran. Elige una política y mantenla.',
         ],
       },
@@ -1350,7 +1350,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
     summary:
       'Practica encontrar tu asiento, poner una ciega y jugar un turno con créditos de juego. Concéntrate en una acción a la vez.',
     workedExample:
-      'En una mano de práctica, encuentra tus cartas propias, el botón y la cantidad para igualar antes de mirar cualquier consejo de estrategia.',
+      'En una mano de práctica, encuentra tus cartas propias, el botón y la cantidad para igualar antes de decidir. Repasa la estrategia al terminar la mano.',
     sections: [
       {
         heading: 'Encuentra tu asiento y el botón',
@@ -1380,7 +1380,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Repasa la Fase 2 en el orden en que la vas a encontrar en una sala de póker real. Ensaya cada paso primero en una mesa con créditos de juego, para que el día de la visita te resulte familiar.',
         ],
         bullets: [
-          'Antes de ir: asegúrate de cumplir la edad mínima de la sala (21 en la mayoría de las salas de póker y casinos de Estados Unidos, 18 en algunos; revisa la ley local) y lleva identificación con foto; luego comprueba que el juego sea No-Limit Hold’em, las ciegas, el buy-in mínimo y máximo y la lista de espera.',
+          'Antes de ir, consulta la ley local y la edad mínima de la sala. Si alguna exige 21 años, tener 18 no basta. Lleva identificación con foto. Confirma que sea No-Limit Hold’em y revisa las ciegas, los límites de entrada y la lista de espera.',
           'Al llegar: regístrate en el mostrador, compra fichas y espera a la ciega grande.',
           'En cada turno: espera tu turno, di tu acción y la cantidad, y luego mueve tus fichas en un solo movimiento.',
           'En cada mano: mantén una ficha sobre tus cartas y, en el showdown, pon las dos cartas en la mesa y deja que hablen.',

@@ -22,7 +22,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Cómo Convertir 1,326 Combinaciones De Cartas En Un Solo Mapa Visual',
         paragraphs: [
-          'Una baraja estándar de 52 cartas reparte 1,326 combinaciones iniciales distintas de dos cartas. Memorizar 1,326 manos por separado sería imposible, así que los jugadores de póker las agrupan en 169 clases de manos estratégicamente distintas, ordenadas en una cuadrícula de 13x13 que va de los ases (arriba a la izquierda) a los doses (abajo a la derecha).',
+          'Una baraja estándar de 52 cartas reparte 1,326 combinaciones iniciales distintas de dos cartas. Agrupa las manos por sus valores y según compartan palo o no. Quedan 169 clases en una cuadrícula de 13 por 13, desde el par de ases arriba a la izquierda hasta el par de doses abajo a la derecha.',
           'Como los cuatro palos valen lo mismo en Texas Hold’em, A♠ K♠ se juega exactamente igual que A♥ K♥ antes del flop. Agrupar las combinaciones de palos equivalentes convierte el caos en un mapa limpio y codificado por colores.',
         ],
         bullets: [
@@ -39,9 +39,9 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Cómo Ver Las Zonas Fuertes De Un Vistazo',
         paragraphs: [
-          'La esquina superior izquierda reúne las manos de cartas altas más fuertes (AA, KK, QQ, AKs, AKo). Si avanzas a la derecha por la fila superior, conservas un as mientras baja el kicker (de AQs a A2s). Si bajas por la diagonal, recorres los pares de mano desde los ases hasta los doses.',
+          'La esquina superior izquierda reúne manos iniciales fuertes, como parejas altas y as-rey (AA, KK, QQ, AKs, AKo). Si avanzas a la derecha por la fila superior, conservas un as mientras baja el kicker (de AQs a A2s). Si bajas por la diagonal, recorres los pares de mano desde los ases hasta los doses.',
           'Un rango es el conjunto completo de manos que un jugador jugaría de cierta manera en cierta situación, por ejemplo todas las manos con las que subirías desde el botón. En una tabla, un rango es simplemente el grupo de casillas sombreadas.',
-          'Fíjate por qué en las tablas ganadoras el triángulo superior derecho se sombrea mucho más lejos que el inferior izquierdo: las manos suited siguen siendo jugables mucho más tiempo que las offsuit, y como cada casilla offsuit contiene 12 combinaciones, añadir manos offsuit débiles amplía tu rango muy rápido.',
+          'Muchas tablas de apertura incluyen manos del mismo palo que excluyen cuando los palos son distintos. Compartir palo facilita formar color. Además, cada casilla offsuit añade 12 combinaciones y amplía el rango con rapidez.',
         ],
         bullets: [
           'Lee primero la fila y luego la columna: fila A, columna K encima de la diagonal es AKs; fila K, columna A debajo de la diagonal es AKo.',
@@ -90,7 +90,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Cómo Agrupar La Matriz De 169 En 5 Niveles Jugables',
         paragraphs: [
-          'Los principiantes que ganan no adivinan la fuerza de su mano desde cero en cada reparto. Clasifican sus dos cartas privadas en uno de cinco niveles antes de fijarse en su asiento en la mesa.',
+          'Empieza por tu posición, como en la Fase 1. Mira tus dos cartas y clasifica tu mano en uno de cinco niveles. Después consulta la tabla de tu asiento.',
           'Cada nivel tiene una función distinta: algunas manos pueden construir botes grandes de inmediato, otras se juegan bien en posición contra varios rivales, y el nivel más bajo normalmente se tira.',
           'Las listas de los Niveles 1 a 4 de abajo están completas, así que puedes contarlas: toda mano inicial que no aparezca ahí es Nivel 5.',
           'Las tablas y las listas usan una notación abreviada de rangos. Un guion cubre todas las manos entre sus dos extremos. Con pares, TT-88 significa TT, 99 y 88. Cuando la primera carta se mantiene, la segunda va bajando: AQs-ATs significa AQs, AJs y ATs. Cuando ambas cartas bajan juntas, el guion recorre una serie de cartas conectadas: JTs-76s significa JTs, T9s, 98s, 87s y 76s. Un signo más significa esa mano y todas las mejores de la misma línea: 66+ significa de 66 a AA, A7s+ significa A7s, A8s, A9s, ATs, AJs, AQs y AKs, y AQ+ sin letra significa AQ y AK, suited y offsuit.',
@@ -100,7 +100,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Nivel 2 - Broadways Fuertes Y Pares Altos (cerca del 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Se abren desde cualquier asiento en una mesa de seis jugadores; son lo bastante fuertes para igualar o hacer 3-bet (resubir una subida, de la Lección 2.1.2) según el asiento.',
           'Nivel 3 - Manos Jugables Sólidas (cerca del 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. Los pares, las manos suited, ATo, KJo y QJo abren desde posición media; casi todo el Nivel 3 abre desde el cutoff, y todo en el botón.',
           'Nivel 4 - Manos Especulativas Y De Posición Tardía (cerca del 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Rinden mejor en el cutoff y en el botón, o cuando los stacks son lo bastante profundos para que ligar una escalera, un color o un set pueda ganar un bote grande.',
-          'Nivel 5 - Manos Débiles Y Retiradas Habituales (cerca del 64%): todo lo demás. Ejemplos: ases débiles offsuit (A6o-A2o), manos desconectadas (K5o, Q4o, J3o, 94o, 72o). Tíralas casi en cualquier situación. Las excepciones llegan más adelante en esta fase: pasar gratis en la ciega grande, unas pocas de las mejores manos de Nivel 5 (como A6o-A2o y conectores suited pequeños como 64s) que se convierten en subidas en el botón cuando todos se retiran hasta ti (Lección 3.2.4), y un juego algo más amplio desde las ciegas (Lecciones 3.2.5 y 3.3.3).',
+          'Nivel 5 - Manos Débiles Y Retiradas Habituales (cerca del 64%): todo lo demás. Ejemplos: ases débiles offsuit (A6o-A2o), manos desconectadas (K5o, Q4o, J3o, 94o, 72o). Tíralas casi en cualquier situación. Las excepciones llegan más adelante en esta fase: pasar gratis en la ciega grande, unas pocas de las mejores manos de Nivel 5 (como A6o-A2o y manos del mismo palo con un valor intermedio como 64s) que se convierten en subidas en el botón cuando todos se retiran hasta ti (Lección 3.2.4), y un juego algo más amplio desde las ciegas (Lecciones 3.2.5 y 3.3.3).',
         ],
       },
       {
@@ -154,13 +154,13 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Las Matemáticas Reales Detrás De «¡Eran Del Mismo Palo!»',
         paragraphs: [
-          'Primero, una palabra nueva. La equity es tu parte del bote según la frecuencia con la que tu mano ganaría si se repartieran las cinco cartas compartidas y nadie se retirara. Una mano con 48% de equity contra otra ganaría unas 48 veces de cada 100 repartos así.',
-          'En todas las salas de póker se oye la misma excusa después de un mal call: «¡Tenía que igualar, eran del mismo palo!». En realidad, convertir una mano offsuit en suited añade solo unos 2 a 3 puntos porcentuales de equity preflop contra una mano al azar (un poco más en manos débiles). Para ocho-siete, es más o menos la diferencia entre ganar el 45% y el 48% de las veces.',
+          'La equity es la parte esperada del bote si nadie se retira y se completa la mesa. Contra un rival, cada empate cuenta como media victoria. Si ganas el 46% y empatas el 4%, tienes un 48% de equity.',
+          'En todas las salas de póker se oye la misma excusa después de un mal call: «¡Tenía que igualar, eran del mismo palo!». En realidad, convertir una mano offsuit en suited añade solo unos 2 a 3 puntos porcentuales de equity preflop contra una mano al azar (un poco más en manos débiles). Compara ambas versiones contra el mismo rango aleatorio. La diferencia se mide en puntos porcentuales de equity.',
           '¿Por qué la mejora es tan modesta? Porque ligas un color completo en el flop menos del 1% de las veces (cerca del 0.84%), e incluso cuando ligas un proyecto de color de cuatro cartas (cerca del 10.9% de los flops), todavía necesitas que llegue una de las 9 cartas no vistas de tu palo. Las cartas que completan tu mano así se llaman outs; el Curso 3.4 enseña a contarlas.',
         ],
         bullets: [
-          'Una vez que ligas un proyecto de color en el flop (9 outs), tu probabilidad de completarlo antes del river es del 35% (19.1% solo en el turn).',
-          'El verdadero regalo de ser suited es la jugabilidad: incluso un proyecto de color backdoor (tres cartas de tu palo después del flop, que necesita tanto el turn como el river) te da un motivo para seguir en flops donde una mano offsuit tendría que retirarse.',
+          'Una vez que ligas un proyecto de color en el flop (9 outs), tu probabilidad de completarlo en el turn o el river es del 35% (19.1% solo en el turn).',
+          'El verdadero regalo de ser suited es la jugabilidad: incluso un proyecto de color backdoor (tres cartas de tu palo después del flop, que necesita tanto el turn como el river) puede ayudarte en una decisión ajustada. Considera el precio y las demás formas de mejorar antes de igualar.',
           'El potencial de color máximo importa mucho: A5s puede ganar un bote grande con el color al as, mientras que 74s se arriesga a perder un stack contra un color más alto.',
         ],
         mathBox: {
@@ -269,7 +269,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       feedback: 'Ambos jugadores emparejan el as. El rey es la carta distinta más alta en sus mejores manos de cinco cartas.',
     },
     transferExample: {
-      prompt: 'A-Q se enfrenta a A-8 en A-9-6-3-2, sin color posible. ¿Qué kicker cuenta?',
+      prompt: 'A-Q se enfrenta a A-8 en A-9-6-3-2, sin color posible. ¿Qué kicker decide quién gana?',
       options: [
         'El ocho',
         'La dama',
@@ -288,7 +288,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'El Rango De VPIP Que Mantienen La Mayoría De Los Jugadores Ganadores',
         paragraphs: [
           'VPIP (de la Lección 2.1.5) significa dinero puesto voluntariamente en el bote (también se dice fichas en el bote): el porcentaje de manos en las que eliges igualar o subir antes del flop (poner una ciega o pasar gratis en la ciega grande no cuenta).',
-          'En una mesa estándar 6-max, los jugadores sólidos tight-aggressive (TAG, ajustados y agresivos) tienen un VPIP de entre 22% y 26%. En una mesa completa 9-max, rondan entre 17% y 21%. Eso significa que aproximadamente tres de cada cuatro manos van directo a los descartes antes de que gastes una sola ficha voluntaria.',
+          'En una mesa estándar 6-max, los jugadores sólidos tight-aggressive (TAG, ajustados y agresivos) tienen un VPIP de entre 22% y 26%. En una mesa completa 9-max, rondan entre 17% y 21%. Con un VPIP del 25%, en el 75% restante no inviertes fichas voluntariamente. Eso incluye pasar gratis en la ciega grande.',
         ],
         bullets: [
           'Jugar el 50% de las manos significa que muchas de tus manos vienen del Nivel 5 y empiezan por detrás antes del flop.',
@@ -297,7 +297,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         tableHighlight: {
           label: 'Base Sana De Un TAG En 6-Max',
-          note: 'Retírate preflop en cerca del 74%-78% de las manos en total; entra de forma agresiva en cerca del 22%-26% con una disciplina clara según el asiento.',
+          note: 'Un VPIP del 22% al 26% deja entre un 74% y un 78% de manos sin igualar ni subir voluntariamente.',
         },
       },
       {
@@ -357,20 +357,20 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         bullets: [
           '1. Cero Fold Equity: la fold equity es la probabilidad extra de ganar porque todos los demás se retiran. Subir primero (RFI, raise first in) te permite ganar las ciegas en ese momento, normalmente sin rake y sin necesidad de llegar al enfrentamiento. Un limp no puede ganar el bote antes del flop, porque la ciega grande siempre puede pasar.',
-          '2. Se Desploma Tu Equity En Botes Multijugador: entrar de limp invita a más jugadores a ver un flop barato. AJo gana cerca del 64% de las veces contra una mano al azar, pero solo cerca del 29% cuando cuatro manos al azar ven el flop con ella, y la ciega grande ve un flop gratis con cualquier par de cartas.',
+          '2. Se Desploma Tu Equity En Botes Multijugador: entrar de limp invita a más jugadores a ver un flop barato. AJo tiene cerca del 64% de equity contra una mano al azar y del 29% contra cuatro. Estas estimaciones incluyen los empates y suponen que todos llegan al showdown.',
           '3. Cedes La Iniciativa Y Muestras Un Rango Limitado: al entrar de limp, entregas el liderazgo de las apuestas y muestras un rango limitado (capped), es decir, un rango al que le faltan las manos más fuertes (con esas habrías subido). Los jugadores atentos detrás de ti suelen atacar tu limp con una subida de aislamiento (una subida sobre los limpers, de la Lección 2.1.2) y jugar en posición contra ti.',
         ],
         mathBox: {
           formula: 'Frecuencia de retirada para no perder = Riesgo / (Riesgo + Ciegas que ganas)',
           inputs: 'Abre a 2.5BB para ganar las 1.5BB que ya están en las ciegas',
-          result: '2.5 / (2.5 + 1.5) = 62.5%. Si ambas ciegas se retiran con esa frecuencia, la subida gana solo con las retiradas, y además tienes cartas reales con equity cuando alguien iguala.',
+          result: '2.5 / (2.5 + 1.5) = 62.5%. Si pierdes tu subida siempre que alguna ciega continúa, con esa frecuencia quedas en equilibrio. Ganas por encima de ella.',
         },
       },
       {
         heading: '¿Y Entrar De Limp Detrás O Completar La Ciega Pequeña?',
         paragraphs: [
-          'Hay una pequeña excepción para el juego avanzado: el «over-limp» (igualar detrás de 2+ limpers que ya entraron con un par de mano muy pequeño como 33 cuando es poco probable una subida detrás de ti) o, a veces, completar desde la ciega pequeña en ciertos formatos.',
-          'Incluso en esas situaciones, los principiantes ganan más si siguen una regla simple de subir o retirarse cada vez que la acción les llega sin nadie dentro. Si tu mano es lo bastante buena para jugarla, es lo bastante buena para subir.',
+          'Igualar tras uno o más limpers se llama «over-limp». Con stacks profundos y poco riesgo de subida, podrías hacerlo con 33 tras dos limpers. En la ciega pequeña, igualar lo que falta para llegar a la ciega grande se llama completar.',
+          'Para este ejercicio, si todos se retiran antes de tu turno y estás fuera de las ciegas, sube con las manos de tu rango de apertura y retírate con las demás.',
         ],
         bullets: [
           '¿Eres el primero en entrar en el bote? Sube primero (RFI) o retírate; no entres de limp.',
@@ -422,7 +422,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Incluso cuando alguien solo iguala desde el cutoff o el botón, jugarás el flop, el turn y el river fuera de posición (OOP), hablando primero y con menos información en cada calle.',
         ],
         bullets: [
-          'Núcleo De RFI Desde UTG En 6-Max (cerca del 15% de las manos, lista completa): pares 55+, broadways suited (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), broadways altas offsuit (AKo, AQo, AJo, KQo), ases suited (A9s-A2s) y los mejores conectores suited (K9s, Q9s, J9s, T9s, 98s).',
+          'Núcleo De RFI Desde UTG En 6-Max (cerca del 15% de las manos, lista completa): pares 55+, broadways suited (AKs, AQs, AJs, ATs, KQs, KJs, KTs, QJs, QTs, JTs), broadways altas offsuit (AKo, AQo, AJo, KQo), ases suited (A9s-A2s), otras manos del mismo palo (K9s, Q9s, J9s) y conectores del mismo palo (T9s, 98s).',
           'Núcleo De RFI Desde UTG En 9-Max (cerca del 11%-13%): ajusta todavía más: quita 66, 55, AJo, A7s, A6s, Q9s, J9s, T9s y 98s para que tus aperturas tempranas aguanten contra ocho jugadores.',
           'Fíjate en lo que falta desde UTG: ATo-A2o, KJo, KTo, QJo, JTo y las manos bajas offsuit. Cada una de ellas se tira desde UTG.',
         ],
@@ -552,7 +552,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         ],
         bullets: [
           'RFI Desde El Cutoff (CO) (cerca del 27%-30%, lista completa): todos los pares de mano (22+), todos los ases suited (A2s+), reyes suited hasta K5s (KQs-K5s), damas suited hasta Q7s (QJs-Q7s), jotas suited hasta J7s (JTs-J7s), dieces suited hasta T7s (T9s-T7s), conectores suited y manos con hueco (98s, 97s, 87s, 86s, 76s, 75s, 65s, 64s, 54s), y broadways offsuit más A9o (AKo-A9o, KQo-KTo, QJo, QTo, JTo).',
-          'RFI Desde El Botón (BTN) (cerca del 43%-45%, lista completa): casi la mitad de la baraja. Todos los pares (22+), todos los ases suited (A2s+), todos los reyes suited (K2s+), damas suited hasta Q4s (QJs-Q4s), jotas suited hasta J6s (JTs-J6s), dieces suited hasta T6s (T9s-T6s), conectores suited y manos con hueco (98s-96s, 87s-85s, 76s, 75s, 65s, 64s, 54s, 53s, 43s), todos los ases offsuit (A2o+) y manos offsuit altas o conectadas (KQo-K9o, QJo-Q9o, JTo, J9o, T9o, T8o, 98o, 87o).',
+          'RFI Desde El Botón (BTN) (cerca del 43%-45%, lista completa): casi la mitad de las combinaciones iniciales. Todos los pares (22+), todos los ases suited (A2s+), todos los reyes suited (K2s+), damas suited hasta Q4s (QJs-Q4s), jotas suited hasta J6s (JTs-J6s), dieces suited hasta T6s (T9s-T6s), conectores suited y manos con hueco (98s-96s, 87s-85s, 76s, 75s, 65s, 64s, 54s, 53s, 43s), todos los ases offsuit (A2o+) y manos offsuit altas o conectadas (KQo-K9o, QJo-Q9o, JTo, J9o, T9o, T8o, 98o, 87o).',
         ],
         tableHighlight: {
           label: 'Aperturas Desde Posición Tardía (CO cerca del 28%, BTN cerca del 44.5%)',
@@ -568,7 +568,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Cómo Ajustar La Amplitud Del Botón A Las Ciegas',
         paragraphs: [
           'Tu rango en el botón no es fijo: cambia según los dos jugadores de la ciega pequeña y la ciega grande.',
-          'Si ambas ciegas son nits ajustados (Lección 2.1.5) que se retiran ante los robos el 70%+ de las veces, puedes abrir de forma rentable el 50% o más desde el botón y ganar las ciegas a menudo. Si ambas ciegas hacen mucho 3-bet, recorta las manos offsuit más débiles (como Q9o o A7o) y conserva tus manos suited jugables fuertes.',
+          'Si consigues robar las dos ciegas desde el botón al menos el 70% de las veces, considera ampliar tu rango hasta el 50%. Cuenta las veces que ambas se retiran en la misma mano. Si ambas ciegas hacen mucho 3-bet, recorta las manos offsuit más débiles (como Q9o o A7o) y conserva tus manos suited jugables fuertes.',
         ],
         bullets: [
           'Revisa tus propias estadísticas después de cada sesión: para la mayoría de los jugadores ganadores, el botón es por mucho el asiento más rentable.',
@@ -619,7 +619,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'En cambio, usa un solo tamaño de apertura estándar para todo tu rango en cada entorno, y añade 1BB por cada limper que ya esté en el bote:',
         ],
         bullets: [
-          'Estándar Online / Club Arena En 6-Max: 2.5BB desde cualquier asiento (2.2BB-2.5BB funciona bien; 3BB desde la ciega pequeña para que la ciega grande no pueda igualar barato).',
+          'Estándar Online / Club Arena En 6-Max: Abre a 2.5BB fuera de las ciegas. Desde la ciega pequeña, abre a 3BB para que a la ciega grande le cueste más igualar.',
           'Estándar En Cash En Vivo (ciegas de 1 y 2 o de 1 y 3): 3BB a 4BB (por ejemplo, de 9 a 12 fichas con ciegas de 1 y 3) cuando todos se retiran hasta ti, porque los jugadores en vivo suelen igualar con rangos mucho más amplios que los jugadores online. Algunas partidas en vivo abren todavía más grande; observa qué iguala la mesa antes de subir el tamaño.',
           'Contra Limpers (Tamaño De Aislamiento): apertura estándar + 1BB por limper (más 1BB extra si estás fuera de posición). Ejemplo: con ciegas de 1 y 2 y dos limpers (2 fichas cada uno), sube a 10 a 12 fichas (base de 6 a 8 más 4 por los dos limpers), o a 12 a 14 fichas con las 2 fichas extra cuando estás fuera de posición.',
         ],
@@ -632,8 +632,8 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Estrategia En La Ciega Pequeña: Disciplina De Subir O Retirarte',
         paragraphs: [
-          'Cuando todos se retiran hasta ti en la ciega pequeña (SB), solo queda la ciega grande. Ya pusiste 0.5BB, así que igualar otra 0.5BB («completar») parece tentador, pero jugarás el resto de la mano fuera de posición.',
-          'Para los principiantes, una estrategia simple de subir o retirarse desde la ciega pequeña (cerca del 35%-40% de RFI con un tamaño de apertura de 3BB) rinde más que entrar de limp, porque a menudo gana las ciegas de inmediato, construye botes con manos fuertes y simplifica tu árbol de decisiones postflop.',
+          'Cuando todos se retiran hasta ti en la ciega pequeña (SB), solo queda la ciega grande. Con ciegas de 1 y 2 ya pusiste 0.5BB, así que igualar otra 0.5BB («completar») parece tentador, pero jugarás el resto de la mano fuera de posición.',
+          'Para los principiantes, una estrategia simple de subir o retirarse desde la ciega pequeña (cerca del 35%-40% de RFI con un tamaño de apertura de 3BB) puede ganar las ciegas de inmediato, crear botes con manos fuertes y simplificar las decisiones después del flop.',
         ],
         bullets: [
           'Abre a 3BB desde SB (un poco más que 2.5BB) para que a la ciega grande le cueste más igualar, ya que tendrá posición sobre ti después del flop.',
@@ -685,19 +685,19 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
       {
         heading: 'Las Dos Ventajas Ocultas Que Pierdes Al Enfrentar Una Subida',
         paragraphs: [
-          'Supón que abres con gusto A♦ T♣ desde el cutoff cuando todos se retiran hasta ti. En la mano siguiente, el jugador under the gun abre a 2.5BB y la acción te llega en el cutoff con exactamente el mismo A♦ T♣. ¿Deberías igualar? Normalmente no: es una retirada.',
+          'Supón que abres con gusto A♦ T♣ desde el cutoff cuando todos se retiran hasta ti. Imagina otro reparto. El jugador under the gun abre a 2.5BB y la acción te llega en el cutoff con exactamente el mismo A♦ T♣. ¿Deberías igualar? Normalmente no: es una retirada.',
           'Esa diferencia es el concepto de la brecha (gap concept): necesitas una mano más fuerte para igualar una subida que para subir primero. ¿Por qué? Porque dos ventajas acaban de ponerse en tu contra:',
         ],
         bullets: [
-          '1. Cero Fold Equity Preflop: cuando abres subiendo, todos pueden retirarse y entregarte las ciegas en ese momento. Cuando igualas una subida, no puedes ganar el bote preflop; tienes que superar sus cartas después del flop.',
+          '1. Cero Fold Equity Preflop: cuando abres subiendo, todos pueden retirarse y entregarte las ciegas en ese momento. Igualar por sí solo no obliga a quien subió a decidir de nuevo. Aún puedes ganar después si apuestas y se retira.',
           '2. Un Rango Rival Más Fuerte: cuando abres, las ciegas tienen cartas al azar, que normalmente son débiles. Quien sube desde UTG ya te dijo que tiene una mano dentro del 15% superior más o menos de la Lección 3.2.2 (pares de 55 en adelante, AK, AQ, AJ, KQ y manos suited fuertes). Tu ATo suele ir muy por detrás de AK, AQ, AJ y los pares grandes.',
-          'Las probabilidades del bote (pot odds) son el precio de igualar comparado con el bote que podrías ganar. En una línea: divide las fichas que debes igualar entre el bote total después de tu call. Esa fracción indica con qué frecuencia debes ganar solo para no perder. La Lección 3.4.3 lo enseña completo; el recuadro de precio de antes en esta lección ya lo usó una vez.',
+          'Las probabilidades del bote (pot odds) son el precio de igualar comparado con el bote que podrías ganar. En una línea: divide las fichas que debes igualar entre el bote total después de tu call. Esa es la parte del bote que necesitas para quedar en tablas si no hay más apuestas ni comisión. Cuenta tu parte de los empates.',
           'Las versiones suited aguantan mejor: AJs a veces puede seguir en posición contra una subida temprana cuando AJo debería retirarse, porque la posibilidad de color añade equity cuando el as o la jota no emparejan.',
         ],
         mathBox: {
           formula: 'Precio de igualar en frío una apertura de 2.5BB fuera de las ciegas',
           inputs: 'Igualas 2.5BB en un bote de 4BB (0.5 SB + 1 BB + 2.5 de quien abre), así que el bote después de tu call es de 6.5BB',
-          result: '2.5 / 6.5 = 38.5%: debes ganar al menos esa proporción de veces solo para no perder, y quien abre tiene un rango ajustado del 15% superior.',
+          result: '2.5 / 6.5 = 38.5%: la parte del bote necesaria para quedar en tablas sin más apuestas ni comisión. Alguien detrás aún podría subir.',
         },
       },
       {
@@ -1091,7 +1091,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Las matemáticas exactas de la baraja usan 47 cartas no vistas en el flop y 46 cartas no vistas en el turn. Dividir entre 47 o 46 de cabeza con un reloj de 20 segundos es lento, así que los jugadores de póker usan la regla del 4 y del 2:',
         ],
         bullets: [
-          'En El Flop (2 cartas por salir, como cuando enfrentas un all-in): Outs × 4 da un porcentaje aproximado de probabilidad de ligar antes del river.',
+          'En El Flop (2 cartas por salir, como cuando enfrentas un all-in): Outs × 4 da un porcentaje aproximado de probabilidad de ligar en el turn o el river.',
           'En El Turn (1 carta por salir): Outs × 2 da un porcentaje aproximado de probabilidad de ligar en el river.',
           'Importante: si enfrentas una apuesta en el flop y esperas otra apuesta grande en el turn si no ligas, usa outs × 2 solo para la siguiente carta. Usa outs × 4 solo cuando vayas a ver las dos cartas (all-in, o cuando esperas una carta de turn gratis).',
         ],
@@ -1106,7 +1106,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Dónde Se Desvía El Atajo (Proyectos Grandes)',
         paragraphs: [
           'Compara los números exactos del recuadro de antes en esta lección: hasta 9 outs, la regla del 4 acierta con un margen de cerca de 1 punto porcentual (9 outs = 35% exacto frente a 36% con la regla del 4). Eso basta para el cálculo mental.',
-          'Con 10 o más outs, la regla del 4 empieza a sobreestimar, porque cuenta como dos aciertos los desarrollos en los que tanto el turn como el river son outs, cuando solo necesitas uno. Con un proyecto combinado de 15 outs, la regla del 4 dice 60%, mientras que la probabilidad de ligar al menos una de esas cartas antes del river es del 54.1%. Ajuste opcional para 9+ outs en el flop: (Outs × 4) − (Outs − 8). Para 15 outs: 60 − 7 = 53%, a cerca de 1 punto porcentual de 54.1%.',
+          'Con 10 o más outs, la regla del 4 empieza a sobreestimar, porque cuenta como dos aciertos los desarrollos en los que tanto el turn como el river son outs, cuando solo necesitas uno. Con un proyecto combinado de 15 outs, la regla del 4 dice 60%, mientras que la probabilidad de ligar al menos una de esas cartas en el turn o el river es del 54.1%. Ajuste opcional para 9+ outs en el flop: (Outs × 4) − (Outs − 8). Para 15 outs: 60 − 7 = 53%, a cerca de 1 punto porcentual de 54.1%.',
         ],
         bullets: [
           'En el turn (queda 1 carta), la regla del 2 subestima un poco, porque 1/46 es 2.17%, no 2% (9 outs = 19.6% exacto frente a 18% con la regla del 2).',
@@ -1221,7 +1221,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         heading: 'Valor Esperado (+EV): Cómo Llevan La Cuenta Los Jugadores Ganadores',
         paragraphs: [
           'El valor esperado (EV) es la ganancia o pérdida promedio de fichas que genera una decisión si repitieras exactamente esa situación miles de veces. Una decisión con EV positivo se llama +EV; una con EV negativo es -EV. Una decisión +EV gana dinero a largo plazo aunque hoy pierdas esa mano concreta.',
-          'Fórmula: EV(Call) = (% de victoria × Fichas que ganas) − (% de derrota × Fichas que arriesgas). Supón que enfrentas una apuesta all-in de 50 fichas en un bote de 100 fichas en el flop (150 fichas en el centro por ganar) con un proyecto de color limpio de 9 outs (35% de ligar antes del river). Supón que el color gana y que cada vez que no ligas pierdes:',
+          'Fórmula: EV(Call) = (% de victoria × Fichas que ganas) − (% de derrota × Fichas que arriesgas). Supón que enfrentas una apuesta all-in de 50 fichas en un bote de 100 fichas en el flop (150 fichas en el centro por ganar) con un proyecto de color limpio de 9 outs (35% de ligar en el turn o el river). Supón que el color gana y que cada vez que no ligas pierdes:',
         ],
         bullets: [
           'Ganas 34.97% × 150 = +52.45 fichas; pierdes 65.03% × 50 = −32.52 fichas.',

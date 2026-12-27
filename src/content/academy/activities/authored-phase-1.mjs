@@ -484,7 +484,7 @@ add('spot-a-pair', 5, {
 
 add('spot-a-pair', 6, {
   type: 'truefalse',
-  prompt: ['You hold A♠ 8♦ and the board shows 8♥ 8♣. Another player holding the last eight would also have trips, and the kickers would decide.', 'Tienes A♠ 8♦ y la mesa muestra 8♥ 8♣. Otro jugador con el último ocho también tendría trips, y decidirían los kickers.'],
+  prompt: ['On the 8♥ 8♣ 5♠ flop, A♠ 8♦ is ahead of K♣ 8♠ because of the ace kicker.', 'En el flop 8♥ 8♣ 5♠, A♠ 8♦ va por delante de K♣ 8♠ gracias al as como kicker.'],
   options: TF,
   answer: 't',
   explain: ['With trips everyone can see the pair on the board. A player with the last eight has the same three of a kind, so the kickers decide.', 'Con trips todos ven el par de la mesa. Un jugador con el último ocho tiene el mismo trío, así que deciden los kickers.'],
@@ -564,13 +564,13 @@ add('stronger-hands', 5, {
 
 add('stronger-hands', 6, {
   type: 'choice',
-  prompt: ['Showdown: 9-9-9-2-2 against 8-8-8-A-A. Who wins?', 'Showdown: 9-9-9-2-2 contra 8-8-8-A-A. ¿Quién gana?'],
+  prompt: ['Compare two separate deals. Which ranks higher, 9-9-9-2-2 or 8-8-8-A-A?', 'Compara dos repartos distintos. ¿Qué mano vale más, 9-9-9-2-2 u 8-8-8-A-A?'],
   options: [['a', 'Nines full of twos', 'Full de nueves con doses'], ['b', 'Eights full of aces', 'Full de ochos con ases'], ['c', 'Split pot', 'Bote repartido']],
   answer: 'a',
   explain: ['For two full houses, compare the three-of-a-kind part first. Three nines beat three eights, so the pair never comes into it.', 'Con dos full house, compara primero la parte del trío. Tres nueves le ganan a tres ochos, así que el par no cuenta.'],
   wrong: {
     b: ['Aces are higher than twos, but the pair only matters when both players share the same three of a kind.', 'Los ases son más altos que los doses, pero el par solo importa cuando los dos tienen el mismo trío.'],
-    c: ['The threes differ, nines against eights, so one hand wins.', 'Los tríos son distintos, nueves contra ochos, así que una mano gana.'],
+    c: ['Three nines outrank three eights.', 'Los tríos son distintos, nueves contra ochos, así que una mano gana.'],
   },
 });
 
@@ -753,8 +753,8 @@ add('where-an-ace-fits', 4, {
   prompt: ['A wheel in spades beats a wheel in hearts.', 'Una wheel de picas le gana a una wheel de corazones.'],
   options: TF,
   answer: 'f',
-  explain: ['Suits never break ties, so two identical straights split the pot. Only a hand of five cards of one suit, a straight flush, would be higher.', 'Los palos nunca rompen empates, así que dos escaleras idénticas se reparten el bote. Solo cinco cartas del mismo palo, una escalera de color, serían más altas.'],
-  wrong: { t: ['No suit ranks above another in Hold’em. Same five ranks means a split.', 'En Hold’em ningún palo vale más que otro. Los mismos cinco valores significan reparto.'] },
+  explain: ['Both hands are five-high straight flushes. Spades and hearts have equal rank.', 'Las dos manos son escaleras de color al cinco. Las picas y los corazones valen lo mismo.'],
+  wrong: { t: ['No suit ranks above another in Hold’em. Both straight flushes top out at five.', 'En Hold’em ningún palo vale más que otro. Las dos escaleras de color terminan en el cinco.'] },
 });
 
 add('where-an-ace-fits', 5, {
@@ -865,7 +865,7 @@ add('read-a-stack', 0, {
   wrong: {
     b: ['Each loose chip is worth 25, not 1. Four of them add 100.', 'Cada ficha suelta vale 25, no 1. Las cuatro suman 100.'],
     c: ['That is only the column. Add the 4 loose chips too.', 'Eso es solo la columna. Suma también las 4 fichas sueltas.'],
-    d: ['120 counts chips, not value. Multiply by 25 first.', '120 cuenta fichas, no valor. Primero multiplica por 25.'],
+    d: ['There are 24 chips. A total of 120 would mean 5 per chip. Each chip here is worth 25.', 'Hay 24 fichas. Para sumar 120, cada ficha tendría que valer 5. Aquí cada una vale 25.'],
   },
 });
 
@@ -912,11 +912,11 @@ add('read-a-stack', 5, {
 
 add('read-a-stack', 6, {
   type: 'truefalse',
-  prompt: ['If you cannot see another player’s stack clearly, you may ask for a count.', 'Si no puedes ver con claridad el stack de otro jugador, puedes pedir que lo cuenten.'],
+  prompt: ['In a tournament, you may ask for an exact count when it is your turn and you face an all-in.', 'En un torneo puedes pedir un recuento exacto cuando te toca actuar y te enfrentas a un all-in.'],
   options: TF,
   answer: 't',
-  explain: ['You may ask for a count whenever you cannot see a stack clearly. Knowing the stacks tells you what is really at stake.', 'Puedes pedir que lo cuenten siempre que no veas bien un stack. Conocer los stacks te dice qué está realmente en juego.'],
-  wrong: { f: ['Asking for a count is allowed. It helps you know how much is really at stake.', 'Pedir que lo cuenten está permitido. Te ayuda a saber cuánto está realmente en juego.'] },
+  explain: ['You may ask the dealer to count the all-in when action reaches you. Otherwise, expect a clear view for an estimate.', 'Cuando te toca actuar puedes pedir al crupier que cuente el all-in. En otros casos puedes pedir ver las fichas para estimar su valor.'],
+  wrong: { f: ['You are facing an all-in and it is your turn. Both conditions are met.', 'Te enfrentas a un all-in y es tu turno. Se cumplen ambas condiciones.'] },
 });
 
 add('read-a-stack', 7, {
@@ -987,7 +987,7 @@ add('size-a-legal-raise', 5, {
   prompt: ['A player raises to 10. The next player has only 13 chips and goes all-in. How much did the all-in add?', 'Un jugador sube a 10. El siguiente tiene solo 13 fichas y va all-in. ¿Cuánto agregó el all-in?'],
   options: [['a', '3', '3'], ['b', '13', '13'], ['c', '8', '8']],
   answer: 'a',
-  explain: ['The price went from 10 to 13, so the all-in added just 3, less than a full raise. Going all-in is always allowed.', 'El precio pasó de 10 a 13, así que el all-in agregó solo 3, menos que una subida completa. Ir all-in siempre está permitido.'],
+  explain: ['The price went from 10 to 13, so the all-in added just 3, less than a full raise. This player still had the right to raise.', 'El precio pasó de 10 a 13, así que el all-in agregó solo 3, menos que una subida completa. Este jugador aún podía subir.'],
   wrong: {
     b: ['13 is the total, not the increase. Subtract the 10 already bet.', '13 es el total, no el aumento. Resta los 10 ya apostados.'],
     c: ['A full raise would have added 8. With 13 chips, this all-in adds only 3.', 'Una subida completa habría agregado 8. Con 13 fichas, este all-in agrega solo 3.'],
@@ -1006,11 +1006,11 @@ add('size-a-legal-raise', 6, {
 
 add('size-a-legal-raise', 7, {
   type: 'truefalse',
-  prompt: ['You may go all-in even when your chips are less than a full raise.', 'Puedes ir all-in aunque tus fichas sean menos que una subida completa.'],
+  prompt: ['If you have the right to raise, you may go all-in for less than a full raise.', 'Si tienes derecho a subir, puedes ir all-in por menos de una subida completa.'],
   options: TF,
   answer: 't',
-  explain: ['Going all-in is always allowed, for any number of chips. It just may not reopen the betting.', 'Ir all-in siempre está permitido, por cualquier cantidad de fichas. Solo que puede no reabrir las apuestas.'],
-  wrong: { f: ['A short stack can always put in every chip it has. The minimum raise rule never stops an all-in.', 'Un stack corto siempre puede poner todas sus fichas. La regla de subida mínima nunca impide un all-in.'] },
+  explain: ['A short all-in is legal here. By itself it falls short of reopening action for the last raiser.', 'Este all-in corto es válido. Por sí solo no reabre la acción para quien hizo la última subida.'],
+  wrong: { f: ['Here you can raise. You may put in your remaining chips even if the increase falls short.', 'Aquí puedes subir. Puedes poner todas tus fichas aunque el aumento sea menor que una subida completa.'] },
 });
 
 add('size-a-legal-raise', 8, {
@@ -1312,12 +1312,12 @@ add('whose-turn-is-it', 4, {
   type: 'choice',
   prompt: ['The flop comes. How do you find who acts first?', 'Sale el flop. ¿Cómo encuentras quién actúa primero?'],
   options: [
-    ['a', 'Button, then clockwise to first live player', 'Botón, luego horario al primero con cartas'],
+    ['a', 'Clockwise from the button to the first player able to act', 'Desde el botón, en sentido horario, hasta quien pueda actuar'],
     ['b', 'Start with UTG every time', 'Empieza siempre por UTG'],
     ['c', 'Start with whoever raised', 'Empieza por quien subió'],
   ],
   answer: 'a',
-  explain: ['After the flop, find the button and trace clockwise to the first player who still has cards. Wait for your turn before you act.', 'Después del flop, encuentra el botón y avanza en sentido horario hasta el primer jugador que todavía tiene cartas. Espera tu turno antes de actuar.'],
+  explain: ['On the flop, go clockwise from the button. Skip anyone who folded or is all-in. Wait for your turn before you act.', 'En el flop, avanza en sentido horario desde el botón. Salta a quienes se retiraron o están all-in. Espera tu turno antes de actuar.'],
   wrong: {
     b: ['UTG starts only before the flop, when you count from the big blind.', 'UTG empieza solo antes del flop, cuando cuentas desde la ciega grande.'],
     c: ['The order of action depends on seats, not on who raised.', 'El orden de acción depende de los asientos, no de quién subió.'],
@@ -1326,10 +1326,10 @@ add('whose-turn-is-it', 4, {
 
 add('whose-turn-is-it', 5, {
   type: 'truefalse',
-  prompt: ['If the button is still in the hand, it always acts last after the flop.', 'Si el botón sigue en la mano, siempre actúa al final después del flop.'],
+  prompt: ['If the button can act on the flop, it goes last on the first pass.', 'Si el botón puede actuar en el flop, juega al final de la primera vuelta.'],
   options: TF,
   answer: 't',
-  explain: ['After the flop you count from the button, so the button is always the last player to act while it has cards.', 'Después del flop se cuenta desde el botón, así que el botón siempre es el último en actuar mientras tenga cartas.'],
+  explain: ['The first pass starts to the left of the button and ends at the button. A raise can bring the action back around.', 'La primera vuelta empieza a la izquierda del botón y termina en el botón. Una subida puede dar lugar a otra vuelta.'],
   wrong: { f: ['Counting starts just after the button, so it always comes around to the button last.', 'La cuenta empieza justo después del botón, así que el botón siempre queda al final.'] },
 });
 
@@ -1394,7 +1394,7 @@ add('why-acting-last-helps', 4, {
   scenario: { heroCards: ['Qs', 'Js'], note: ['Same two cards, different seats.', 'Mismas dos cartas, distintos asientos.'] },
   options: [['a', 'The button', 'El botón'], ['b', 'The small blind', 'La ciega pequeña'], ['c', 'No difference', 'No hay diferencia']],
   answer: 'a',
-  explain: ['On the button you act last after the flop. In the small blind you act first on every street, so the same cards are harder to play.', 'En el botón actúas al final después del flop. En la ciega pequeña actúas primero en cada calle, así que las mismas cartas son más difíciles de jugar.'],
+  explain: ['On the button you act last after the flop. In the small blind at a six-player table you act first on each postflop street, so the same cards are harder to play.', 'En el botón actúas al final después del flop. En la ciega pequeña de una mesa de seis actúas primero en cada calle después del flop, así que las mismas cartas son más difíciles de jugar.'],
   wrong: {
     b: ['The small blind acts first on every street after the flop, which makes any hand harder to play.', 'La ciega pequeña actúa primero en cada calle después del flop, lo que hace más difícil jugar cualquier mano.'],
     c: ['The cards are the same, but your seat decides whether you act before or after the others.', 'Las cartas son las mismas, pero tu asiento decide si actúas antes o después de los demás.'],
@@ -1453,7 +1453,7 @@ add('play-from-the-button', 2, {
   prompt: ['A player folds every big blind for 100 hands in that seat. How many big blinds do they lose there?', 'Un jugador se retira en cada ciega grande durante 100 manos en ese asiento. ¿Cuántas ciegas grandes pierde ahí?'],
   options: [['a', '100', '100'], ['b', '50', '50'], ['c', '0', '0'], ['d', '200', '200']],
   answer: 'a',
-  explain: ['Every big blind hand starts with 1 big blind already paid, so folding all 100 loses 100 big blinds. Good players lose far less there and win it back from the button and cutoff.', 'Cada mano en la ciega grande empieza con 1 ciega grande ya pagada, así que retirarse en las 100 pierde 100 ciegas grandes. Los buenos jugadores pierden mucho menos ahí y lo recuperan en el botón y el cutoff.'],
+  explain: ['Every big blind hand starts with 1 big blind already paid, so folding all 100 loses 100 big blinds. Defending selectively can reduce that loss.', 'Cada mano en la ciega grande empieza con 1 ciega grande ya pagada, así que retirarse en las 100 pierde 100 ciegas grandes. Defender de forma selectiva puede reducir esa pérdida.'],
   wrong: {
     b: ['Half a big blind is the small blind. In the big blind you pay a full one each hand.', 'Media ciega grande es la ciega pequeña. En la ciega grande pagas una completa en cada mano.'],
     c: ['Folding still loses the blind you already posted.', 'Retirarte igual pierde la ciega que ya pusiste.'],
@@ -1462,10 +1462,10 @@ add('play-from-the-button', 2, {
 
 add('play-from-the-button', 3, {
   type: 'order',
-  prompt: ['Order these seats from best to hardest for winning players.', 'Ordena estos asientos del mejor al más difícil para los jugadores ganadores.'],
+  prompt: ['All four seats see the flop. Put them in reverse action order, last to first.', 'Los cuatro asientos ven el flop. Ordénalos del último en actuar al primero.'],
   options: [['a', 'Small blind', 'Ciega pequeña'], ['b', 'Cutoff', 'Cutoff'], ['c', 'Button', 'Botón'], ['d', 'Big blind', 'Ciega grande']],
   answer: ['c', 'b', 'd', 'a'],
-  explain: ['The button is the best seat and the cutoff second. The big blind acts last before the flop, while the small blind acts first on every street after it: the hardest seat.', 'El botón es el mejor asiento y el cutoff el segundo. La ciega grande actúa al final antes del flop, mientras la ciega pequeña actúa primero en cada calle después: el asiento más difícil.'],
+  explain: ['The small blind acts first, followed by the big blind, cutoff and button. Reverse that order to start with the last seat.', 'Actúa primero la ciega pequeña, seguida de la grande, el cutoff y el botón. Invierte ese orden para empezar por el último.'],
 });
 
 add('play-from-the-button', 4, {
@@ -1481,14 +1481,14 @@ add('play-from-the-button', 5, {
   type: 'choice',
   prompt: ['You have folded your big blind four times in a row. What is true?', 'Te has retirado en tu ciega grande cuatro veces seguidas. ¿Qué es verdad?'],
   options: [
-    ['a', 'That is fine; everyone pays the same blinds', 'Está bien; todos pagan las mismas ciegas'],
+    ['a', 'The streak alone tells you little', 'La racha por sí sola dice poco'],
     ['b', 'You are making a mistake', 'Estás cometiendo un error'],
     ['c', 'You must call next time to win it back', 'Debes igualar la próxima vez para recuperarlo'],
   ],
   answer: 'a',
-  explain: ['Folding your big blind several times can feel like losing, but it is not a mistake. Everyone pays the same blinds as the button goes around.', 'Retirarte de tu ciega grande varias veces puede sentirse como perder, pero no es un error. Todos pagan las mismas ciegas a medida que el botón da la vuelta.'],
+  explain: ['Folding your big blind several times can feel like losing, but each fold depends on your hand and the price.', 'Retirarte de tu ciega grande varias veces puede sentirse como perder, pero cada decisión depende de tu mano y del precio.'],
   wrong: {
-    b: ['It is not a mistake. Every player loses some blinds as the button goes around.', 'No es un error. Todos pierden algunas ciegas a medida que el botón da la vuelta.'],
+    b: ['Consecutive folds alone do not establish a mistake.', 'Varias retiradas seguidas no demuestran un error.'],
     c: ['Chasing lost blinds puts more chips in from the blinds just because you already paid.', 'Perseguir ciegas perdidas mete más fichas desde las ciegas solo porque ya pagaste.'],
   },
 });
@@ -1553,10 +1553,10 @@ add('hands-by-position', 2, {
 
 add('hands-by-position', 3, {
   type: 'truefalse',
-  prompt: ['If a player calls your raise from the button, you will act last after the flop.', 'Si un jugador iguala tu subida desde el botón, actuarás al final después del flop.'],
+  prompt: ['You raise on the button and only the big blind calls. You act last on the flop.', 'Subes en el botón y solo iguala la ciega grande. Actúas al final en el flop.'],
   options: TF,
   answer: 't',
-  explain: ['The button acts last after the flop, so anyone who calls your button raise must act before you on every later street.', 'El botón actúa al final después del flop, así que quien iguale tu subida desde el botón debe actuar antes que tú en cada calle siguiente.'],
+  explain: ['The button acts last after the flop, so anyone who calls your button raise must act before you on every later street.', 'Tú tienes el botón. La ciega grande actúa antes que tú en el flop, el turn y el river.'],
   wrong: { f: ['The button is always last after the flop while it is in the hand.', 'El botón siempre actúa al final después del flop mientras siga en la mano.'] },
 });
 
@@ -1847,14 +1847,14 @@ add('why-acting-last-helps', 1, {
 
 add('play-from-the-button', 1, {
   type: 'choice',
-  prompt: ['Over many thousands of hands, which seat wins the most for winning players?', 'A lo largo de muchos miles de manos, ¿qué asiento gana más para los jugadores ganadores?'],
+  prompt: ['Which seat has the best position after the flop at a six-player table?', '¿Qué asiento tiene la mejor posición después del flop en una mesa de seis?'],
   options: [['a', 'Button', 'Botón'], ['b', 'Big blind', 'Ciega grande'], ['c', 'Small blind', 'Ciega pequeña'], ['d', 'Under the gun', 'Under the gun']],
   answer: 'a',
-  explain: ['The button wins the most and the cutoff comes next. Both blinds lose chips because they pay forced bets and act early after the flop.', 'El botón gana más y le sigue el cutoff. Las dos ciegas pierden fichas porque pagan apuestas obligatorias y actúan pronto después del flop.'],
+  explain: ['The button acts after every other seat on the first pass after the flop.', 'El botón actúa después de todos los demás en la primera vuelta después del flop.'],
   wrong: {
-    b: ['The big blind loses chips over time: it pays a forced bet and acts early after the flop.', 'La ciega grande pierde fichas con el tiempo: paga una apuesta obligatoria y actúa pronto después del flop.'],
-    c: ['The small blind pays a forced bet and acts first after the flop, so it loses chips over time.', 'La ciega pequeña paga una apuesta obligatoria y actúa primero después del flop, así que pierde fichas con el tiempo.'],
-    d: ['Under the gun acts first before the flop with the most players still to act. It wins less than the button.', 'Under the gun actúa primero antes del flop con la mayor cantidad de jugadores por actuar. Gana menos que el botón.'],
+    b: ['The big blind acts before the button after the flop.', 'La ciega grande actúa antes que el botón después del flop.'],
+    c: ['The small blind pays a forced bet and acts first after the flop.', 'La ciega pequeña paga una apuesta obligatoria y actúa primero después del flop.'],
+    d: ['Under the gun acts first before the flop with the most players still to act. It also acts before the button on the flop.', 'Under the gun actúa primero antes del flop con la mayor cantidad de jugadores por actuar. También actúa antes que el botón en el flop.'],
   },
 });
 

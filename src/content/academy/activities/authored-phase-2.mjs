@@ -130,7 +130,7 @@ const SPECS = {
       answer: 'a',
       explain: ['Matching the big blind before anyone raises is a limp. The hijack, the first player to raise, is the one who raised the price.', 'Igualar la ciega grande antes de que nadie suba es un limp. El hijack, el primero en subir, es quien subió el precio.'],
       wrong: {
-        b: ['Opening means making the first raise. Putting in exactly 2 only matches the big blind.', 'Abrir significa hacer la primera subida. Poner exactamente 2 solo iguala la ciega grande.'],
+        b: ['An opening raise requires increasing the price. Putting in exactly 2 only matches the big blind.', 'Para abrir con una subida hay que aumentar la apuesta. Poner exactamente 2 solo iguala la ciega grande.'],
         c: ['They put chips in to match the big blind, so they are still in the hand.', 'Puso fichas para igualar la ciega grande, así que sigue en la mano.'],
       },
     },
@@ -150,7 +150,7 @@ const SPECS = {
       prompt: ['Everyone folds to you on the cutoff and you make the first raise. What is that raise called?', 'Todos se retiran hasta ti en el cutoff y haces la primera subida. ¿Cómo se llama esa subida?'],
       options: [['a', 'An open (RFI)', 'Un open (RFI)'], ['b', 'A limp', 'Un limp'], ['c', 'A 3-bet', 'Un 3-bet']],
       answer: 'a',
-      explain: ['The first raise before the flop is the open, also called raise first in (RFI). It counts as bet 2 because the big blind is bet 1.', 'La primera subida antes del flop es el open, también llamado raise first in (RFI). Cuenta como apuesta 2 porque la ciega grande es la apuesta 1.'],
+      explain: ['Everyone folded to you, so your raise is an open raise or raise first in (RFI). It counts as bet 2 because the big blind is bet 1.', 'Todos se retiraron antes de tu subida, así que es una apertura o raise first in (RFI). Cuenta como apuesta 2 porque la ciega grande es la apuesta 1.'],
       wrong: {
         b: ['A limp only calls the big blind. You raised.', 'Un limp solo iguala la ciega grande. Tú subiste.'],
         c: ['A 3-bet re-raises an open. Nobody had raised before you.', 'Un 3-bet resube sobre un open. Nadie había subido antes que tú.'],
@@ -205,10 +205,10 @@ const SPECS = {
     },
     7: {
       type: 'truefalse',
-      prompt: ['At a 1/2 game, a usual straddle is 4, and the straddler acts last before the flop.', 'En una partida de 1/2, un straddle normal es de 4, y quien hace el straddle actúa último antes del flop.'],
+      prompt: ['In a 1/2 cash game with a live under-the-gun straddle of 4, the straddler acts last on the first preflop pass.', 'En una partida de 1/2 con un straddle en vivo de 4 de UTG, UTG actúa al final de la primera vuelta antes del flop.'],
       options: TF,
       answer: 't',
-      explain: ['A straddle is an optional extra blind, usually twice the big blind, and the straddler acts last before the flop.', 'El straddle es una ciega extra voluntaria, normalmente del doble de la ciega grande, y quien lo hace actúa último antes del flop.'],
+      explain: ['In this game the action starts to the left of the live straddle and comes back to the straddler.', 'En esta partida la acción empieza a la izquierda de quien puso el straddle y vuelve a ese jugador.'],
     },
     8: {
       type: 'choice',
@@ -327,7 +327,7 @@ const SPECS = {
       prompt: ['You hold two hearts on this rainbow flop. Do you have a flush draw?', 'Tienes dos corazones en este flop rainbow. ¿Tienes proyecto de color?'],
       options: [['a', 'No: you need three more hearts', 'No: te faltan tres corazones más'], ['b', 'Yes: one more heart makes a flush', 'Sí: un corazón más forma color'], ['c', 'You already have a flush', 'Ya tienes color']],
       answer: 'a',
-      explain: ['A draw needs just one more card. You hold two hearts and the board has none, so even a heart on the turn leaves you two short.', 'Un proyecto necesita solo una carta más. Tienes dos corazones y el board no tiene ninguno, así que incluso con un corazón en el turn te faltarían dos.'],
+      explain: ['You would need three hearts in just two remaining cards. You hold two hearts and the board has none, so even a heart on the turn leaves you two short.', 'Necesitarías tres corazones y solo faltan dos cartas. Tienes dos corazones y el board no tiene ninguno, así que incluso con un corazón en el turn te faltarían dos.'],
       wrong: {
         b: ['A flush needs five hearts. With two in your hand and none on the board, one more heart makes only three.', 'Un color necesita cinco corazones. Con dos en tu mano y ninguno en el board, un corazón más solo suma tres.'],
         c: ['A flush is five cards of one suit. You can see only two hearts.', 'Un color son cinco cartas de un palo. Solo ves dos corazones.'],
@@ -377,13 +377,13 @@ const SPECS = {
     },
     6: {
       type: 'scenario',
-      scenario: { heroCards: ['Kc', 'Kd'], villainCards: ['As', 'Ah'], note: ['All the chips go in before the flop and your kings lose to aces.', 'Todas las fichas entran antes del flop y tus reyes pierden contra ases.'] },
+      scenario: { heroCards: ['Kc', 'Kd'], villainCards: ['As', 'Ah'], note: ['A player shoves 15 big blinds on the button in a cash game. You call with kings in the big blind and lose to aces.', 'En una partida de cash, el botón va all-in por 15 ciegas grandes. Igualas con reyes en la ciega grande y pierdes contra ases.'] },
       prompt: ['How should you judge this loss?', '¿Cómo debes juzgar esta derrota?'],
       options: [['a', 'A cooler: no mistake', 'Un cooler: sin error'], ['b', 'You should have folded KK', 'Debiste retirar KK']],
       answer: 'a',
       explain: ['Two very strong hands met and the weaker one could not reasonably fold. That is a cooler, and nobody made a mistake.', 'Dos manos muy fuertes se encontraron y la más débil no podía retirarse razonablemente. Eso es un cooler, y nadie cometió un error.'],
       wrong: {
-        b: ['Pocket kings before the flop cannot reasonably be folded. Losing to aces is a cooler, not an error.', 'Los reyes en mano antes del flop no se pueden retirar razonablemente. Perder contra ases es un cooler, no un error.'],
+        b: ['Kings are strong enough to call this button shove. Running into aces is a cooler.', 'Los reyes son lo bastante fuertes para igualar este all-in del botón. Encontrarte con ases es un cooler.'],
       },
     },
     7: {
@@ -458,7 +458,7 @@ const SPECS = {
       prompt: ['In a hand review, calling your opponent “villain” is an insult.', 'En un repaso de manos, llamar “villano” a tu rival es un insulto.'],
       options: TF,
       answer: 'f',
-      explain: ['In hand reviews, “hero” is always you and “villain” is your opponent. Neither word is an insult.', 'En el repaso de manos, “hero” siempre eres tú y “villano” es tu rival. Ninguna de las dos palabras es un insulto.'],
+      explain: ['In hand reviews, “hero” is the player whose decisions we study and “villain” is an opponent. Neither word is an insult.', 'En el repaso de manos, “hero” es el jugador cuyas decisiones analizamos y “villano” es un rival. Ninguna de las dos palabras es un insulto.'],
     },
     5: {
       type: 'choice',
@@ -490,7 +490,7 @@ const SPECS = {
       answer: 'a',
       explain: ['VPIP counts only hands where the player chose to call or raise before the flop. Posting a blind does not count, so it is 20 out of 100.', 'El VPIP cuenta solo las manos en que el jugador decidió igualar o subir antes del flop. Poner una ciega no cuenta, así que son 20 de 100.'],
       wrong: {
-        b: ['The 30 blind-only hands do not count, because posting a blind is not voluntary.', 'Las 30 manos de solo ciega no cuentan, porque poner una ciega no es voluntario.'],
+        b: ['Those 30 hands belong in the total of 100. Posting a blind alone adds nothing to the count of voluntary actions.', 'Esas 30 manos forman parte del total de 100. Poner solo la ciega no suma acciones voluntarias.'],
         c: ['The 30 hands were blinds the player was forced to post. Count only the 20 voluntary hands.', 'Las 30 manos fueron ciegas que el jugador tuvo que poner. Cuenta solo las 20 manos voluntarias.'],
       },
     },
@@ -523,7 +523,7 @@ const SPECS = {
       answer: 'a',
       explain: ['That is the one-chip rule: facing a bet, a single chip put out without a word is a call, however large the chip. Saying “raise to 25” first would have made it a raise.', 'Esa es la regla de la ficha única: ante una apuesta, una sola ficha puesta sin decir nada es un call, por grande que sea. Decir primero “subo a 25” la habría convertido en subida.'],
       wrong: {
-        b: ['25 is more than the 10 needed, so a raise to 25 is legal. The problem was saying nothing.', '25 es más que los 10 necesarios, así que subir a 25 es legal. El problema fue no decir nada.'],
+        b: ['The minimum full raise is to 20, so 25 is enough. The problem was saying nothing.', 'La subida mínima es a 20, así que 25 es suficiente. El problema fue no decir nada.'],
         c: ['You can raise on any betting round. The chip was silent, so it only called.', 'Puedes subir en cualquier ronda de apuestas. La ficha fue en silencio, así que solo igualó.'],
       },
     },
@@ -564,7 +564,7 @@ const SPECS = {
       prompt: ['In most rooms, how is this ruled?', 'En la mayoría de las salas, ¿cómo se declara?'],
       options: [['a', 'A raise to 30', 'Una subida a 30'], ['b', 'A call of 10', 'Un call de 10']],
       answer: 'a',
-      explain: ['Remove one of your smallest chips, the 5, and 25 is left, still more than the 10 needed to call, so most rooms rule a raise to 30.', 'Si quitas una de tus fichas más pequeñas, la de 5, quedan 25, todavía más de los 10 necesarios para igualar, así que la mayoría de las salas lo declaran subida a 30.'],
+      explain: ['The 25 alone covers the call. The total of 30 also exceeds the minimum raise to 20, so the wager stands at 30.', 'La ficha de 25 cubre el call. El total de 30 supera la subida mínima a 20, así que la subida a 30 es válida.'],
       wrong: {
         b: ['The one-chip rule covers a single chip. With several chips, check whether the call is still covered after removing a smallest chip.', 'La regla de la ficha única cubre una sola ficha. Con varias fichas, revisa si el call sigue cubierto al quitar una de las más pequeñas.'],
       },
@@ -751,11 +751,11 @@ const SPECS = {
     },
     6: {
       type: 'scenario',
-      scenario: { toCall: 20, note: ['In turn you clearly say “call,” facing a bet of 20, but you push out 50 in chips.', 'En tu turno dices con claridad “igualo” ante una apuesta de 20, pero empujas 50 en fichas.'] },
+      scenario: { toCall: 20, note: ['In turn you clearly say “call,” facing a bet of 20, then push out 50 in chips.', 'En tu turno dices con claridad “igualo” ante una apuesta de 20 y después empujas 50 en fichas.'] },
       prompt: ['Which action normally counts?', '¿Qué acción cuenta normalmente?'],
       options: [['a', 'A call of 20', 'Un call de 20'], ['b', 'A raise to 50', 'Una subida a 50']],
       answer: 'a',
-      explain: ['When your spoken action and your chip movement disagree, the clear spoken action in turn normally counts.', 'Cuando tu acción hablada y el movimiento de tus fichas no coinciden, normalmente cuenta la acción hablada clara en tu turno.'],
+      explain: ['You said “call” in turn before moving chips. That commits you to 20.', 'En tu turno dijiste “igualo” antes de mover las fichas. Eso te compromete a pagar 20.'],
     },
     7: {
       type: 'choice',
@@ -816,10 +816,10 @@ const SPECS = {
     },
     4: {
       type: 'truefalse',
-      prompt: ['If the dealer sweeps your loose cards into the muck, you get back the chips you already bet.', 'Si el crupier barre tus cartas sueltas al muck, recuperas las fichas que ya apostaste.'],
+      prompt: ['Your unprotected hand is lost in the muck. You get back bets that opponents have already called.', 'Tu mano desprotegida se pierde en el muck. Recuperas las apuestas que tus rivales ya igualaron.'],
       options: TF,
       answer: 'f',
-      explain: ['Your hand is usually ruled dead, and the chips you already bet stay in the pot. Protecting your cards is your job alone.', 'Tu mano normalmente se declara muerta, y las fichas que ya apostaste se quedan en el bote. Proteger tus cartas es solo tu responsabilidad.'],
+      explain: ['Called bets stay in the pot. Only the uncalled part comes back.', 'Las apuestas igualadas quedan en el bote. Solo recuperas la parte que nadie igualó.'],
     },
     5: {
       type: 'choice',
@@ -839,7 +839,7 @@ const SPECS = {
       answer: 'a',
       explain: ['Do not let go of your cards until the pot is awarded to a better hand that has actually been shown. Mucked cards that cannot be identified are dead.', 'No sueltes tus cartas hasta que el bote se entregue a una mano mejor que de verdad se haya mostrado. Las cartas en el muck que no se pueden identificar están muertas.'],
       wrong: {
-        b: ['Words do not win pots. If your cards reach the muck, they are dead even if they were best.', 'Las palabras no ganan botes. Si tus cartas llegan al muck, están muertas aunque fueran la mejor.'],
+        b: ['Words do not win pots. If your cards are lost in the muck and cannot be identified, the dealer cannot award you the pot.', 'Las palabras no ganan botes. Si tus cartas se pierden en el muck y no se pueden identificar, no puedes reclamar el bote.'],
       },
     },
     7: {
@@ -1094,10 +1094,10 @@ const SPECS = {
     },
     3: {
       type: 'choice',
-      prompt: ['You hold the nuts and face an all-in. What is the polite play?', 'Tienes las nuts y enfrentas un all-in. ¿Cuál es la jugada educada?'],
+      prompt: ['Heads-up on the river, you hold the nuts and face an all-in. What is the polite play?', 'Mano a mano en el river, tienes las nuts y enfrentas un all-in. ¿Cuál es la jugada educada?'],
       options: [['a', 'Call promptly, show both cards', 'Igualar sin demora y mostrar las dos'], ['b', 'Call slowly, show one card', 'Igualar despacio y mostrar una'], ['c', 'Sigh first, then call', 'Suspirar primero y luego igualar']],
       answer: 'a',
-      explain: ['Holding the nuts facing an all-in, call promptly and turn both cards over.', 'Con las nuts frente a un all-in, iguala sin demora y voltea las dos cartas.'],
+      explain: ['Your call ends the betting. Show both cards promptly.', 'Al igualar se cierran las apuestas. Muestra ambas cartas sin demora.'],
     },
     4: {
       type: 'scenario',
@@ -1192,7 +1192,7 @@ const SPECS = {
       prompt: ['Before you commit to a big call, what do you do?', 'Antes de comprometerte con un call grande, ¿qué haces?'],
       options: [['a', 'Ask the dealer for a count', 'Pedir al crupier que cuente'], ['b', 'Guess and call', 'Adivinar e igualar'], ['c', 'Reach over and count it', 'Estirarte y contarlo tú']],
       answer: 'a',
-      explain: ['Hidden big chips make you misjudge a stack. Ask the dealer to count it before a big call.', 'Las fichas grandes escondidas te hacen calcular mal un stack. Pídele al crupier que lo cuente antes de un call grande.'],
+      explain: ['Hidden big chips make you misjudge a stack. On your turn, ask the dealer to count the all-in before calling.', 'Las fichas grandes escondidas te hacen calcular mal un stack. En tu turno, pide al crupier que cuente el all-in antes de igualar.'],
     },
     5: {
       type: 'scenario',
@@ -1392,11 +1392,11 @@ const SPECS = {
     },
     5: {
       type: 'scenario',
-      scenario: { note: ['With a weak hand you pre-select “Call Any.” A player ahead of you goes all in.', 'Con una mano débil eliges por adelantado “Igualar cualquier apuesta”. Un jugador antes que tú va all-in.'] },
+      scenario: { note: ['You have 30 left and pre-select “Call Any.” An opponent bets 50.', 'Te quedan 30 y eliges “Igualar cualquier apuesta”. Un rival apuesta 50.'] },
       prompt: ['What happens when the action reaches you?', '¿Qué pasa cuando la acción llega a ti?'],
       options: [['a', 'It calls with your whole stack', 'Iguala con todo tu stack'], ['b', 'It folds for you', 'Se retira por ti'], ['c', 'It calls just the big blind', 'Iguala solo la ciega grande']],
       answer: 'a',
-      explain: ['“Call Any” calls whatever bet is in front of you, so an all-in ahead of you takes your whole stack automatically.', '“Igualar cualquier apuesta” iguala cualquier apuesta que tengas delante, así que un all-in antes que tú se lleva automáticamente todo tu stack.'],
+      explain: ['Calling 50 with only 30 left commits all 30. A bet of 10 would cost you only 10.', 'Igualar 50 cuando solo te quedan 30 compromete esas 30. Igualar una apuesta de 10 solo costaría 10.'],
     },
     6: {
       type: 'multi',
@@ -1550,7 +1550,7 @@ const SPECS = {
     },
     11: {
       type: 'truefalse',
-      prompt: ['Most US cardrooms require players to be 21, some allow 18, and rooms usually ask for photo ID.', 'La mayoría de las salas de póker de Estados Unidos exigen 21 años, algunas permiten 18, y las salas suelen pedir identificación con foto.'],
+      prompt: ['Before visiting a cardroom, check the local age requirement and the room’s rules, and bring photo ID.', 'Antes de ir, revisa la edad mínima local y las normas de la sala, y lleva identificación con foto.'],
       options: TF,
       answer: 't',
       explain: ['Real-money poker is for adults only. Check the local law and the room’s rule, and bring photo ID for entry and buying or cashing chips.', 'El póker con dinero real es solo para adultos. Revisa la ley local y la regla de la sala, y lleva identificación con foto para entrar y para comprar o cambiar fichas.'],
@@ -1828,7 +1828,7 @@ const SPECS = {
       prompt: ['What is a usual straddle here, and when do you act before the flop?', '¿Cuál es un straddle normal aquí y cuándo actúas antes del flop?'],
       options: [['a', '6, and you act last', '6, y actúas último'], ['b', '6, and you act first', '6, y actúas primero'], ['c', '3, and you act last', '3, y actúas último']],
       answer: 'a',
-      explain: ['A straddle is usually twice the big blind, so 6 at 1/3, and the straddler acts last before the flop. You never have to straddle.', 'El straddle suele ser el doble de la ciega grande, así que 6 en 1/3, y quien lo hace actúa último antes del flop. Nunca estás obligado a hacerlo.'],
+      explain: ['A straddle is usually twice the big blind, so 6 at 1/3, and the straddler acts last before the flop. This table makes it optional.', 'El straddle suele ser el doble de la ciega grande, así que 6 en 1/3, y quien lo hace actúa último antes del flop. En esta mesa es opcional.'],
       wrong: {
         b: ['The straddler acts last before the flop, not first.', 'Quien hace el straddle actúa último antes del flop, no primero.'],
         c: ['3 is the big blind itself. A straddle is usually twice that.', '3 es la propia ciega grande. El straddle suele ser el doble.'],
@@ -1847,10 +1847,10 @@ const SPECS = {
     },
     3: {
       type: 'truefalse',
-      prompt: ['When the straddle reaches you under the gun, you must post it.', 'Cuando el straddle te toca under the gun, tienes que ponerlo.'],
+      prompt: ['In a game with an optional straddle, the under-the-gun player must post it.', 'Si el straddle es opcional, el jugador under the gun tiene que ponerlo.'],
       options: TF,
       answer: 'f',
-      explain: ['A straddle is an optional extra blind. You can always decline.', 'El straddle es una ciega extra opcional. Siempre puedes no hacerlo.'],
+      explain: ['You can decline an optional straddle. Check before joining because some games require it.', 'Puedes rechazar un straddle opcional. Consulta las reglas porque en algunas partidas es obligatorio.'],
     },
     4: {
       type: 'choice',
@@ -1968,9 +1968,9 @@ const SPECS = {
         ['d', 'Plan to straddle every orbit', 'Planear hacer straddle cada vuelta'],
       ],
       answer: ['a', 'b', 'c'],
-      explain: ['Before you go: meet the minimum age (21 at most US rooms, 18 at some), pack photo ID, and check the game, blinds, buy-in and waiting list.', 'Antes de ir: cumple la edad mínima (21 en la mayoría de las salas de Estados Unidos, 18 en algunas), lleva identificación con foto y revisa el juego, las ciegas, el buy-in y la lista de espera.'],
+      explain: ['Before you go: meet the minimum age for the venue and location, pack photo ID, and check the game, blinds, buy-in and waiting list.', 'Antes de ir: cumple la edad mínima de la sala y la ley local, lleva identificación con foto y revisa el juego, las ciegas, el buy-in y la lista de espera.'],
       wrong: {
-        d: ['Straddling is optional, and as a beginner it is fine to decline.', 'El straddle es opcional, y como principiante está bien no hacerlo.'],
+        d: ['Check the straddle rules before joining. You may decline an optional straddle.', 'Pregunta por las reglas del straddle. Si es opcional, puedes rechazarlo.'],
       },
     },
     7: {
@@ -1990,9 +1990,9 @@ const SPECS = {
     9: {
       type: 'order',
       prompt: ['In a practice hand, put these steps in order.', 'En una mano de práctica, ordena estos pasos.'],
-      options: [['a', 'Read the amount to call', 'Leer la cantidad para igualar'], ['b', 'Find your private cards', 'Encontrar tus cartas propias'], ['c', 'Look at strategy advice', 'Mirar los consejos de estrategia'], ['d', 'Find the button', 'Encontrar el botón']],
+      options: [['a', 'Read the amount to call', 'Leer la cantidad para igualar'], ['b', 'Find your private cards', 'Encontrar tus cartas propias'], ['c', 'Review after the hand', 'Repasar al terminar la mano'], ['d', 'Find the button', 'Encontrar el botón']],
       answer: ['b', 'd', 'a', 'c'],
-      explain: ['Find your private cards, the button and the amount to call before looking at any strategy advice.', 'Encuentra tus cartas propias, el botón y la cantidad para igualar antes de mirar cualquier consejo de estrategia.'],
+      explain: ['Find your private cards, the button and the amount to call before deciding. Review strategy after the hand.', 'Encuentra tus cartas propias, el botón y la cantidad para igualar antes de decidir. Repasa la estrategia al terminar la mano.'],
     },
   },
 };

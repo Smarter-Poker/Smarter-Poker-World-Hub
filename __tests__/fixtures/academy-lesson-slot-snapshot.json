@@ -937,7 +937,7 @@
           "Kh",
           "Qh"
         ],
-        "caption": "KQs Has Two Matching Suits."
+        "caption": "KQs Means King And Queen Of The Same Suit."
       }
     },
     "reviewedQuestionIds": [
@@ -976,7 +976,7 @@
       "situation": [
         [
           "Big Blind Is 2",
-          "First Player Limp-Calls 2"
+          "First Player Limps For 2"
         ],
         [
           "Next Player Raises",
@@ -1892,7 +1892,7 @@
     "searchTerms": "reverse implied odds, implied odds, cold call",
     "headline": "When a Pair Is Second Best",
     "quickCheckPrompt": "You have ace-five. An opponent has ace-king. The board is ace-nine-three-two-eight, with no flush. Who wins?",
-    "practiceExamplePrompt": "A-Q faces A-8 on A-9-6-3-2, with no flush. Whose kicker plays?",
+    "practiceExamplePrompt": "A-Q faces A-8 on A-9-6-3-2, with no flush. Which kicker decides the winner?",
     "practiceSequence": null,
     "lessonPageTools": [
       "Felt Spot Felt Lab Link",
