@@ -155,6 +155,7 @@ test('the live paths are wired: feed rank, sync hide, daily health, thumbs, view
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /intelligenceHideDecision/);
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /shouldAutoHideDislikedOffer/);
   assert.match(read('pages/api/cron/micro-task-sync.js'), /runDailyMicroTaskHealth/);
+  assert.match(read('docs/reliability-controller/worldhub-alert-producers.json'), /worldhub\.offerwall-daily-health/);
   assert.match(read('pages/api/offerwall/rate.js'), /thumb/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /VIEW_EVENT/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /ThumbKeys/);

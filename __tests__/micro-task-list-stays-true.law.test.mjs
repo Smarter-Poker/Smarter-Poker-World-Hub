@@ -228,6 +228,7 @@ test('one schedule entry runs both jobs, away from the engine break', async () =
     '../../../src/lib/offerwall/postbackCanary.mjs': { runLivePostbackCanary: async () => { ran.push('canary'); return { results: [] }; } },
     '../../../src/lib/offerwall/ledgerReadAlert.mjs': { checkLedgerReadable: async () => {} },
     '../../../src/lib/offerwall/runPostbackHealthCheck.mjs': { runPostbackHealthCheck: async () => { ran.push('health'); return { ok: true }; } },
+    '../../../src/lib/offerwall/dailyMicroTaskHealth.mjs': { runDailyMicroTaskHealth: async () => { ran.push('daily-health'); return { ok: true }; } },
   } });
   let clock = 'day';
   let broken = false;
@@ -242,11 +243,11 @@ test('one schedule entry runs both jobs, away from the engine break', async () =
   assert.deepEqual(await fire(), [500, 'light'], 'the light run pages nobody');
   broken = false;
   clock = 'daily';
-  assert.deepEqual(await fire(), [200, 'canary', 'alerts', 'full', 'alerts', 'health']);
+  assert.deepEqual(await fire(), [200, 'canary', 'alerts', 'full', 'alerts', 'health', 'daily-health']);
   assert.deepEqual(await fire({ mode: 'light' }), [200, 'light', 'health']);
   clock = 'the other of the pair';
   assert.deepEqual(await fire(), [200]);
-  assert.deepEqual(await fire({ force: '1' }), [200, 'canary', 'alerts', 'full', 'alerts', 'health']);
+  assert.deepEqual(await fire({ force: '1' }), [200, 'canary', 'alerts', 'full', 'alerts', 'health', 'daily-health']);
 });
 
 test('Start asks the partner, fast, and only a clear No stops a player', async () => {
