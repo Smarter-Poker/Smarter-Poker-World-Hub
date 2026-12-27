@@ -760,3 +760,39 @@ test('Poker Tours result selects have explicit accessible names', () => {
     assert.match(tours, new RegExp(`<select id="${id}" aria-label="${label}"`));
   }
 });
+
+test('tournament matches use the mobile worker and cancel stale alerts before display', async () => {
+  const alerts = read('src/components/poker-near-me/TournamentAlerts.jsx');
+  assert.ok(alerts.includes('showTournamentMatch(matched, getRegistration'), 'wire the filtered list to the dedicated worker');
+  const { showTournamentMatch } = await import('../src/lib/poker-near-me/showTournamentMatch.mjs');
+  const shown = [];
+  const worker = async () => ({ showNotification: (...args) => shown.push(args) });
+  const matches = [{ name: 'Local Open' }];
+  let active = true;
+  const current = () => active;
+  const stale = showTournamentMatch(matches, worker, current);
+  active = false;
+  await stale;
+  assert.equal(shown.length, 0);
+  active = true;
+  await showTournamentMatch(matches, worker, current);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0][0], 'Tournament Alert');
+  assert.match(shown[0][1].body, /Local Open/);
+  assert.equal(shown[0][1].data.url, '/hub/poker-near-me/alerts');
+  await assert.rejects(showTournamentMatch(matches, async () => ({
+    showNotification: async () => { throw new Error('blocked'); },
+  }), current), /blocked/);
+});
+
+test('tournament alert radius requires both points and never rounds a room into range', async () => {
+  const { withinAlertRadius } = await import('../src/lib/poker-near-me/showTournamentMatch.mjs');
+  const gps = {lat: 41.7, lng: -87.7};
+  const rooms = new Map([['1', gps]]);
+  assert.equal(withinAlertRadius(gps, {venue_id:1}, rooms, 25), true);
+  assert.equal(withinAlertRadius(null, {venue_id:1}, rooms, 25), false);
+  assert.equal(withinAlertRadius(gps, {venue_id:2}, rooms, 25), false);
+  assert.equal(withinAlertRadius(gps, {latitude:42.063, longitude:-87.7}, rooms, 25), false);
+  assert.equal(withinAlertRadius(gps, {latitude:42.063, longitude:-87.7}, rooms, 50), true);
+  assert.equal(withinAlertRadius(gps, {latitude:999, longitude:-87.7}, rooms, 50), false);
+});
