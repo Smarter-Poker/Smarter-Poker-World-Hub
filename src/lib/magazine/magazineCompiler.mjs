@@ -487,7 +487,7 @@ export function storyPrizeSize(item) {
  * words (`hasCopy`) and a real photo (`hasPhoto`) come first, biggest money
  * figure first; every other story follows in its given order. Pure.
  */
-export function rankFeatureLeads(items = [], { isPinned = () => false, hasPhoto = () => true, hasCopy = (it) => featureStoryParagraphs(it).join(' ').length >= FEATURE_PAGE_MIN_CHARS } = {}) {
+export function rankFeatureLeads(items = [], { isPinned = () => false, hasPhoto = () => true, hasCopy = (it) => featureBodyParagraphs(it).join(' ').length >= FEATURE_PAGE_MIN_CHARS } = {}) {
     const list = Array.isArray(items) ? items.filter(Boolean) : [];
     const pinned = list.filter((it) => isPinned(it));
     const open = list.filter((it) => !isPinned(it) && !isPersonalDisputeStory(it));
@@ -578,6 +578,20 @@ export function storiesDeck(items = [], max = 3) {
 }
 
 /** A story's printable copy as paragraphs: its body, else its deck. Pure. */
+/**
+ * A story's own body paragraphs, never its deck. A feature lead needs these:
+ * on Dec 26 a news brief with a deck and no body led the cover story; the front
+ * cover printed the same deck, the quality gate removed the repeat, and page 12
+ * printed a headline and a photo with no story. Pure.
+ */
+export function featureBodyParagraphs(item) {
+    const head = stripMagazineDashes(item?.headline || '');
+    return String(item?.body_text || '')
+        .split(/\n{2,}/)
+        .map((p) => stripMagazineDashes(stripScraperBylinePrefix(p)).trim())
+        .filter((p) => p.length >= 25 && !isEchoingOrEmptyBlurb(head, p));
+}
+
 export function featureStoryParagraphs(item) {
     const head = stripMagazineDashes(item?.headline || '');
     const body = String(item?.body_text || '')
