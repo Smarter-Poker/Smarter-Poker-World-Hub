@@ -272,9 +272,15 @@
   outline-offset: -6px !important;
 }
 
-.art[data-group='Passes'] > img,
-.art[data-group='Table Tools'] > img {
+/* The pass seals have a painted square backdrop. Blend just their
+   edges, keeping the transparent tool artwork and lettering intact. */
+.art[data-group='Passes'] > img {
   mix-blend-mode: screen;
+  width: auto;
+  max-width: 94%;
+  mask-image: linear-gradient(90deg, transparent, black 14%, black 86%, transparent),
+    linear-gradient(transparent, black 8%, black 93%, transparent);
+  mask-composite: intersect;
 }
 .art[data-asset='midnight-foil'] {
   --accent: #dfb454;
@@ -456,7 +462,6 @@ input.search[type='search'] {
   outline-offset: 2px !important;
 }
 .art[data-group='Table Tools'] > img {
-  mask-image: radial-gradient(ellipse closest-side, black 72%, transparent 100%);
   width: auto;
   max-width: 94%;
 }

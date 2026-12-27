@@ -1034,6 +1034,9 @@ test('Club products exclude the painted atlas dividers across list, review and d
   const mask = read('src/components/diamond-store/ClubProductArt.module.css');
   assert.match(mask, /mask-image: radial-gradient\(ellipse closest-side, black 70%, transparent 99%\)/);
   assert.doesNotMatch(mask, /background|border|outline/);
+  const tiles = read('src/components/diamond-store/DiamondCollections.module.css');
+  assert.match(tiles, /data-group='Passes'[^}]+mask-image:/);
+  assert.doesNotMatch(tiles, /data-group='Table Tools'[^}]+mask-image:/);
   assert.match(read('src/components/store/MarketplaceDetailExperience.module.css'), /clubCrop\s*\{[^}]*composes: cutout from/);
   const detail = read('src/components/store/MarketplaceDetailExperience.jsx');
   assert.match(detail, /header\?\.art === 'store-club-shop' \? styles.clubCrop/);
