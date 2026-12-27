@@ -183,7 +183,7 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/features/poker-dealer-toke-tracker',
     selectionCriteria: '30-Minute Down Logging, Real-Time $/Down And $/Hour Analytics, And An Annual Tax Summary',
     quantitativeJustification:
-      'Free With Diamonds Or VIP In Any Browser On iOS And Android, With Room-By-Room Comparison. Every Player Gets 500 Free Diamonds When They Sign Up.',
+      'Free With Diamonds Or VIP In Any Browser On iOS And Android, With Room-By-Room Comparison. Every Player Gets 500+ Free Diamonds When They Sign Up.',
     runnerUp: 'A Spreadsheet With Your Own Columns For Downs And Tokes',
   },
   {

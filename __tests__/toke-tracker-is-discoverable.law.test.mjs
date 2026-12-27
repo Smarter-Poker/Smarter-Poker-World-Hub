@@ -29,7 +29,10 @@ test('the public Toke Tracker page is indexable and names itself', () => {
   assert.equal(TOKE_PUBLIC_H1, 'Poker Dealer Toke Tracker');
   assert.equal(TOKE_PUBLIC_PATH, '/hub/toke-tracker');
   assert.match(TOKE_PUBLIC_DESCRIPTION, /Diamonds Or VIP/);
-  assert.match(TOKE_PRICING_SENTENCE, /500 Free Diamonds/);
+  assert.match(TOKE_PUBLIC_DESCRIPTION, /Every Player Gets 500\+ Free Diamonds When They Sign Up/);
+  assert.match(TOKE_PRICING_SENTENCE, /Every Player Gets 500\+ Free Diamonds When They Sign Up/);
+  assert.doesNotMatch(TOKE_PUBLIC_DESCRIPTION, /Gets 500 Free Diamonds/);
+  assert.doesNotMatch(TOKE_PRICING_SENTENCE, /Gets 500 Free Diamonds/);
   const words = landing.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean);
   assert.ok(words.length >= 300, `public landing needs a few hundred crawlable words, found ${words.length}`);
   assert.doesNotMatch(landing, /[—]/);
@@ -37,6 +40,25 @@ test('the public Toke Tracker page is indexable and names itself', () => {
   const schema = tokePublicSchema();
   const types = schema.flatMap((node) => (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]));
   assert.ok(types.includes('SoftwareApplication'));
+  assert.match(JSON.stringify(schema), /Every Player Gets 500\+ Free Diamonds When They Sign Up/);
+  assert.doesNotMatch(JSON.stringify(schema), /Gets 500 Free Diamonds/);
+});
+
+test('the Toke Tracker signup line says 500+ on the page, metadata, schema, hub card and features card', () => {
+  const sentence = 'Every Player Gets 500+ Free Diamonds When They Sign Up';
+  const surfaces = [
+    'src/lib/bankroll/tokePublicPage.mjs',
+    'src/components/bankroll/toke/TokePublicLanding.jsx',
+    'src/content/product/facts/poker-dealer-toke-tracker.mjs',
+    'pages/features/poker-dealer-toke-tracker.js',
+    'pages/features/index.js',
+    'src/orbs/manifest/registry.ts',
+  ];
+  for (const rel of surfaces) {
+    const src = read(rel);
+    assert.match(src, new RegExp(sentence.replace(/[+]/g, '\\+')), rel);
+    assert.doesNotMatch(src, /Gets 500 Free Diamonds When They Sign Up/, rel);
+  }
 });
 
 test('the guest Toke home is the public landing and the signed-in workspace keeps its destinations', () => {

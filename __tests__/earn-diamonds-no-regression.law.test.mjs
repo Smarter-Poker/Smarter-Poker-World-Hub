@@ -533,22 +533,40 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
       created_at: '2026-12-22T00:00:00.000Z',
     },
   ];
+  const ticketStore = [];
   const fakeDb = {
-    from: () => ({
-      select: () => ({
-        eq: () => ({
+    from: (table) => {
+      if (table === 'live_help_tickets') {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          in: () => chain,
+          like: () => chain,
+          order: () => chain,
+          limit: async () => ({ data: [...ticketStore], error: null }),
+          insert: (row) => {
+            ticketStore.push({ ...row, status: row.status || 'open' });
+            return { select: () => ({ maybeSingle: async () => ({ data: { id: row.id, status: 'open' }, error: null }) }) };
+          },
+        };
+        return chain;
+      }
+      return {
+        select: () => ({
           eq: () => ({
-            in: () => ({
-              order: async () => ({ data: [...activityStore], error: null }),
+            eq: () => ({
+              in: () => ({
+                order: async () => ({ data: [...activityStore], error: null }),
+              }),
             }),
           }),
         }),
-      }),
-      insert: async (row) => {
-        activityStore.push({ ...row, created_at: '2026-12-23T02:00:00.000Z' });
-        return { error: null };
-      },
-    }),
+        insert: async (row) => {
+          activityStore.push({ ...row, created_at: '2026-12-23T02:00:00.000Z' });
+          return { error: null };
+        },
+      };
+    },
   };
 
   const tooEarly = await submitMissingDiamondsClaim(fakeDb, {
@@ -568,6 +586,9 @@ test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking host
   });
   assert.equal(submitted.statusCode, 200);
   assert.equal(submitted.body.duplicate, false);
+  assert.ok(submitted.body.ticket);
+  assert.equal(submitted.body.ticketStatus, 'open');
+  assert.equal(ticketStore.length, 1);
 
   const dup = await submitMissingDiamondsClaim(fakeDb, {
     userId: USER,

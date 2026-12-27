@@ -255,6 +255,18 @@ def main():
     report['ceiling_max_pss_mb'] = args.max_pss_mb
     report['ceiling_max_rss_mb'] = args.max_rss_mb
     report['ceiling_violations'] = violations
+    heap_oom = False
+    try:
+        with open(log_path, encoding='utf-8', errors='replace') as fh:
+            build_log = fh.read()
+        heap_oom = (
+            'JavaScript heap out of memory' in build_log
+            or 'Ineffective mark-compacts near heap limit' in build_log
+            or 'webpack worker (server) exited with code: null and signal: SIGABRT' in build_log
+        )
+    except OSError:
+        heap_oom = False
+    report['heap_oom'] = heap_oom
     with open(os.path.join(args.out, f'{args.label}.json'), 'w') as fh:
         json.dump({'report': report, 'samples': samples}, fh)
 
@@ -289,6 +301,20 @@ def main():
     if summary:
         with open(summary, 'a') as fh:
             fh.write(text + '\n')
+    if heap_oom:
+        diagnosis = (
+            'JavaScript heap out of memory in the Next.js webpack server worker. '
+            'The runner has enough RAM; the worker hit the 4,096 MB V8 heap cap '
+            'because the server compilation graph is too large. Do not raise '
+            '--max-old-space-size (Vercel Standard is 8 GB) and do not retry. '
+            'Keep large review ledgers and JSON data out of the webpack server graph.'
+        )
+        sys.stderr.write(f'[build-memory] HEAP OOM: {diagnosis}\n')
+        print(f'\n**REFUSED — {diagnosis}**\n')
+        if summary:
+            with open(summary, 'a') as fh:
+                fh.write(f'\n**REFUSED — {diagnosis}**\n')
+        return 1
     if code == 0 and violations:
         for v in violations:
             sys.stderr.write(f'[build-memory] REFUSED: {v}\n')

@@ -60,6 +60,8 @@ import {
 } from '../guidance.mjs';
 import { clearPlayerSurveys } from '../playerSurveys.mjs';
 import { holdDaysFor } from '../holdPolicy.mjs';
+import { holdRowsFromLedger } from '../holdLedger.mjs';
+import { ticketForOffer, ticketAnswer } from '../missingCreditTicket.mjs';
 import { whatToDo } from '../whatToDo.mjs';
 import { allowedInStoreSafeMode, filterStoreSafeOffers, isNativeAppRequest } from '../nativeAppMode.mjs';
 import { firstPartySurveyHints, matchCacheStamp, partnerMatchProfile } from '../surveyPartnerMatch.mjs';
@@ -961,6 +963,7 @@ export async function buildOfferFeed({
   recentSyncs = [],
   referralProgress = null,
   surveyMatchOptIn = false,
+  ticketRows = [],
 } = {}) {
   await ensureOfferwallAdaptersLoaded();
 
@@ -992,7 +995,8 @@ export async function buildOfferFeed({
 
   // A held payment that is released changes a status, not a count.
   const stages = [...history.inProgress, ...history.completed].map((item) => item.stage).sort().join(',');
-  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:screen1:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
+  const ticketStamp = (Array.isArray(ticketRows) ? ticketRows : []).map((row) => `${row?.id || ''}:${row?.status || ''}`).sort().join(',');
+  const historyStamp = `${approved ? 'reviewed:' + [...approved].sort().join(',') : 'raw'}:screen1:${stages}:${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(ledgerRows) ? ledgerRows.length : 0}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}:${ticketStamp}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -1204,10 +1208,12 @@ export async function buildOfferFeed({
         return { ...m, paid: isPaid };
       });
     }
+    const ticket = ticketAnswer(ticketForOffer(ticketRows, item.provider, item.offerId));
     return {
       ...item,
       category: historyCategory(item),
       typicalCreditMinutes,
+      ...(ticket || {}),
       ...(source?.payoutDiamonds > 0 ? { payoutDiamonds: source.payoutDiamonds, diamonds: source.payoutDiamonds } : {}),
       ...(milestones.length > 0 ? { milestones, paidMilestones, paidMilestonesCount: paidMilestones } : {}),
       ...(source?.image ? { image: source.image } : {}),
@@ -1260,6 +1266,7 @@ export async function buildOfferFeed({
     offers,
     completed: history.completed.map((item) => ({ ...item, category: historyCategory(item) })),
     inProgress,
+    holds: holdRowsFromLedger(ledgerRows, playerCatalogRows),
     failures: effectiveFailures,
     providers,
     anomalies,

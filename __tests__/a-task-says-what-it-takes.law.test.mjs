@@ -283,7 +283,7 @@ async function feedRoute(db, { settle = async () => ({}), release = async () => 
       [`${dir}/postbackInbox.mjs`]: { settleUnfinishedFor: settle },
       [`${dir}/payoutHold.mjs`]: { releaseDueHolds: release },
     },
-    real: [`${dir}/feedIntelligence.mjs`, `${dir}/providers.mjs`, `${dir}/feed/aggregate.mjs`, `${dir}/feed/playerGuidance.mjs`, `${dir}/playerRows.mjs`, `${dir}/savedTasks.mjs`, `${dir}/campaignScreen.mjs`, `${dir}/earnConsent.mjs`, `${dir}/nativeAppMode.mjs`, '../../../src/lib/playerSurvey/constants.mjs'],
+    real: [`${dir}/feedIntelligence.mjs`, `${dir}/providers.mjs`, `${dir}/feed/aggregate.mjs`, `${dir}/feed/playerGuidance.mjs`, `${dir}/playerRows.mjs`, `${dir}/savedTasks.mjs`, `${dir}/campaignScreen.mjs`, `${dir}/earnConsent.mjs`, `${dir}/nativeAppMode.mjs`, `${dir}/missingCreditTicket.mjs`, `${dir}/holdLedger.mjs`, `${dir}/providerSupport.mjs`, `${dir}/listedTerms.mjs`, `${dir}/ratings.mjs`, '../../../src/lib/playerSurvey/constants.mjs'],
   });
   const res = fakeRes();
   await route.default(fakeReq({ headers: { authorization: 'Bearer good-token' }, query: {} }), res);

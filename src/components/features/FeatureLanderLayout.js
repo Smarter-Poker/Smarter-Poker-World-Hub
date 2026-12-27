@@ -315,6 +315,9 @@ export default function FeatureLanderLayout({
   jsonLd = [],
   gaps = null,
   video = null,
+  intro = null,
+  relatedLinks = [],
+  locationCoverage = null,
 }) {
   // This page's room-count read (venueStatsContext), live when its data function passed one.
   const roomLabel = useRoomLabel();
@@ -375,6 +378,21 @@ export default function FeatureLanderLayout({
     },
     ...jsonLd,
   ];
+
+  if (locationCoverage && Array.isArray(locationCoverage.states) && locationCoverage.states.length > 0) {
+    schemaList.push({
+      '@type': 'ItemList',
+      '@id': `https://smarter.poker${canonical}#locations`,
+      name: 'Poker Rooms By State',
+      numberOfItems: locationCoverage.states.length,
+      itemListElement: locationCoverage.states.map((state, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: `${state.name} Poker Rooms`,
+        url: `https://smarter.poker${state.href}`,
+      })),
+    });
+  }
 
   if (Array.isArray(howItWorks) && howItWorks.length > 0) {
     schemaList.push({
@@ -444,6 +462,7 @@ export default function FeatureLanderLayout({
             <div style={styles.badge}>{badgeText}</div>
             <h1 style={styles.h1}>{title}</h1>
             <p style={styles.lead}>{description}</p>
+            {intro ? <p style={styles.lead}>{intro}</p> : null}
             <div style={styles.ctaGroup}>
               {isClubArenaHref(primaryCtaHref) ? (
                 <a href={primaryCtaHref} style={styles.primaryBtn}>
@@ -466,6 +485,38 @@ export default function FeatureLanderLayout({
           </header>
 
           {video}
+
+          {locationCoverage && (locationCoverage.states?.length > 0 || locationCoverage.cities?.length > 0) && (
+            <section style={styles.section}>
+              <h2 style={styles.h2}>Poker Rooms By State And City</h2>
+              <p style={styles.lead}>
+                These Links Come From The Live Smarter.Poker Directory. A State Or City Appears Only When That Directory Holds At Least One Real Venue.
+              </p>
+              {locationCoverage.states?.length > 0 && (
+                <div style={styles.footerLinks}>
+                  {locationCoverage.states.map((state) => (
+                    <Link key={state.href} href={state.href} style={styles.footerLink}>
+                      {state.name}: {state.venueCount} Venues
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {locationCoverage.cities?.length > 0 && (
+                <div style={{ ...styles.footerLinks, marginTop: 16 }}>
+                  {locationCoverage.cities.map((city) => (
+                    <Link key={city.href} href={city.href} style={styles.footerLink}>
+                      {city.name}: {city.venueCount} Venues
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <p style={{ marginTop: 16 }}>
+                <Link href="/hub/poker-near-me/in" style={styles.footerLink}>
+                  Browse Every State And City With A Listed Poker Room
+                </Link>
+              </p>
+            </section>
+          )}
 
           <SmarterScheduleAlertBar
             variant="learn"
@@ -561,6 +612,19 @@ export default function FeatureLanderLayout({
                     <h3 style={styles.faqQuestion}>{faq.question}</h3>
                     <p style={styles.faqAnswer}>{faq.answer}</p>
                   </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {relatedLinks.length > 0 && (
+            <section style={styles.section}>
+              <h2 style={styles.h2}>Guides And Directories</h2>
+              <div style={styles.footerLinks}>
+                {relatedLinks.map((link) => (
+                  <Link key={link.href} href={link.href} style={styles.footerLink}>
+                    {link.label}
+                  </Link>
                 ))}
               </div>
             </section>

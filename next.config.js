@@ -801,6 +801,14 @@ const nextConfig = {
     // include makes sure the folder ships with the route. Pinned by PRINT 4 in
     // __tests__/magazine-print.law.test.mjs.
     'pages/api/news/magazine-pdf': ['fonts/press/**/*'],
+    // Training review ledgers are read at runtime from JSON so webpack does
+    // not parse ~4 MB of object literals into the server graph (2026-12-27
+    // Vercel Build Parity heap OOM). nft cannot see a process.cwd() read, so
+    // every Training API that loads the review gate must carry the files.
+    'pages/api/training/**': [
+      'src/lib/training/approvedQuestionReviews.json',
+      'src/lib/training/catalogExerciseReviews.json',
+    ],
   },
   experimental: {
     // NOTE: cpus is a webpack-specific option; Turbopack ignores it harmlessly.

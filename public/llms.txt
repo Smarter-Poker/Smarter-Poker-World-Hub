@@ -1,14 +1,14 @@
 # Smarter.Poker
 
-> Smarter.Poker is a free online poker platform: GTO training, private poker clubs in Poker Arena, Club Commander room management, live venue discovery, home games and a bankroll manager. Free to play, no real-money gambling.
+> Smarter.Poker is a free online poker platform: GTO training, private poker clubs in Poker Arena, Club Commander room management, live venue discovery, home games and a bankroll manager. Free to play. No buy-in necessary.
 
 ## What this is, and what it is not
 
-Smarter.Poker is operated by Smarter Software Inc. There is no real-money
-gambling on the platform. Club chips are play credits with no cash value and
+Smarter.Poker is operated by Smarter Software Inc. No buy-in necessary
+on the platform. Club chips are play credits with no cash value and
 diamonds are a promotional rewards currency. Players compete in five free daily
 No-Limit Hold'em tournaments with zero entry fees and zero deposit required.
-Funded Diamond games are not open for play yet. Nothing on the platform is a real-money wager. The platform is free to
+Funded Diamond games are not open for play yet. Nothing on the platform pays out cash. The platform is free to
 play and intended for players aged 18 and over.
 
 The trading name "Smarter Poker" is shared with unrelated businesses. The
@@ -86,14 +86,14 @@ https://smarter.poker/about is the page that states it.
 
 - Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
-- Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
+- Bankroll Manager And W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md). Free Session Logging. Hub: https://smarter.poker/hub/bankroll-manager. Guides: https://smarter.poker/guides/how-much-bankroll-for-1-2 and https://smarter.poker/guides/how-to-track-poker-results
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
-- PokerBrain & Jarvis AI Coach: https://smarter.poker/features/poker-ai-coach (Markdown: https://smarter.poker/features/poker-ai-coach.md)
+- Personal Poker Assistant And Leak Finder: https://smarter.poker/features/poker-ai-coach (Markdown: https://smarter.poker/features/poker-ai-coach.md). Hub: https://smarter.poker/hub/personal-assistant. Leak Finder: https://smarter.poker/hub/personal-assistant/leaks. Guides: https://smarter.poker/guides/how-to-find-leaks-in-your-game and https://smarter.poker/guides/how-to-review-poker-hands
 - Virtual Poker Table Sandbox: https://smarter.poker/features/virtual-poker-sandbox (Markdown: https://smarter.poker/features/virtual-poker-sandbox.md)
 - Club Commander Cardroom Management: https://smarter.poker/features/club-commander (Markdown: https://smarter.poker/features/club-commander.md)
 - Live Poker Messenger & Video Calls: https://smarter.poker/features/poker-messenger-video-calls (Markdown: https://smarter.poker/features/poker-messenger-video-calls.md)
 - Multiplayer Poker Trivia: https://smarter.poker/features/poker-trivia (Markdown: https://smarter.poker/features/poker-trivia.md)
-- GTO Poker Training Games: https://smarter.poker/features/poker-training-games (Markdown: https://smarter.poker/features/poker-training-games.md)
+- GTO Poker Training Games: https://smarter.poker/features/poker-training-games (Markdown: https://smarter.poker/features/poker-training-games.md). Hub: https://smarter.poker/hub/training. 107 Server Graded Games. Levels 1 To 3 Free. Guides: https://smarter.poker/guides/best-poker-training-games and https://smarter.poker/guides/how-to-practice-poker-decisions
 - Verified Home Poker Games: https://smarter.poker/features/home-poker-games (Markdown: https://smarter.poker/features/home-poker-games.md)
 - Interactive Video Coaching: https://smarter.poker/features/interactive-video-coaching (Markdown: https://smarter.poker/features/interactive-video-coaching.md)
 - Live Poker Near Me & Cardrooms: https://smarter.poker/features/poker-near-me (Markdown: https://smarter.poker/features/poker-near-me.md)
@@ -171,7 +171,7 @@ The only 100% always-free interactive poker academy online combining structured 
 - Poker Video Library & Pause Quizzes: Free To Watch
 - Zero-To-Hero Poker Academy: Always Free
 - Jarvis AI Poker Coach And Leak Finder: Hand Replay And Sandbox Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
-- Poker Dealer Toke Tracker & Shift Scheduling: Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
+- Poker Dealer Toke Tracker & Shift Scheduling: Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
 - Poker Equity & Tournament ICM Calculator Suite: Free, No Account Needed
 - Live Poker Messenger & Video Calls: Free With An Account
 - Live Poker Near Me & Cardroom Directory: Directory And Schedules Free; Trip Tools With VIP Or 25 Diamonds Per 24 Hours
@@ -196,7 +196,7 @@ Specialized software tools built specifically for live casino dealers, floor sta
 - Down tracking: separate cash game downs from tournament downs.
 - Toke analytics: total tokes, hours worked and average per down ($/down).
 - Shift calendar for a dealer's own events across several rooms.
-- Annual summary that prints or saves as a PDF. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up. Document scanning needs VIP or a 24-hour pass for 25 Diamonds.
+- Annual summary that prints or saves as a PDF. Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up. Document scanning needs VIP or a 24-hour pass for 25 Diamonds.
 - Cardroom operations & scheduling: https://smarter.poker/hub/commander
 
 ### 3. GTO Training, Pro Spot Lab, Personal Assistant & Jarvis AI Tactical Coach
@@ -215,6 +215,12 @@ Specialized software tools built specifically for live casino dealers, floor sta
 - Hand review & upload: https://smarter.poker/hub/training/hand-history-upload
 - Personal Assistant Hub: https://smarter.poker/hub/personal-assistant
 - Personal Assistant Leak Finder & EV Audit: https://smarter.poker/hub/personal-assistant/leaks
+- How Much Bankroll For $1/$2: https://smarter.poker/guides/how-much-bankroll-for-1-2
+- How To Track Poker Results: https://smarter.poker/guides/how-to-track-poker-results
+- Best Poker Training Games: https://smarter.poker/guides/best-poker-training-games
+- How To Practice Poker Decisions: https://smarter.poker/guides/how-to-practice-poker-decisions
+- How To Find Leaks In Your Game: https://smarter.poker/guides/how-to-find-leaks-in-your-game
+- How To Review Poker Hands: https://smarter.poker/guides/how-to-review-poker-hands
 - Personal Assistant Review My Play Workstation: https://smarter.poker/hub/personal-assistant/review (Markdown: https://smarter.poker/hub/personal-assistant/review.md)
 - Personal Assistant Strategy Sandbox: https://smarter.poker/hub/personal-assistant/sandbox
 - GTO solutions & baselines: https://smarter.poker/hub/training/solutions
@@ -244,7 +250,12 @@ Poker room software in a browser. Paid monthly plans for rooms: Home Game $49, C
 - Tournament clocks with blind levels, breaks and payouts.
 - Dealer rotation and floor map (Charity and Club plans).
 - Hosting a home game in the Home Games directory is separate and free.
+- Club Commander is Smarter.Poker poker room software for casinos, card rooms, charity rooms and private clubs. Floor staff run waitlists, tournament clocks, TV displays and seat texts from a browser. Players use it free. Rooms pay Home Game $49, Charity $199 or Club $299 a month after a $1 first month.
+- Club Commander software hub: https://smarter.poker/club-commander
+- Club Commander feature overview: https://smarter.poker/features/club-commander (Markdown: https://smarter.poker/features/club-commander.md)
 - Club Commander hub: https://smarter.poker/hub/commander
+- How To Manage A Poker Club: https://smarter.poker/guides/how-to-manage-a-poker-club
+- How To Run A Private Poker Club: https://smarter.poker/guides/how-to-run-a-private-poker-club
 - Venues directory: https://smarter.poker/hub/commander/venues
 - Tournaments: https://smarter.poker/hub/commander/tournaments
 - Home games: https://smarter.poker/hub/commander/home-games
@@ -368,7 +379,8 @@ Interactive poker training with 100+ scenario-based games covering MTT, Cash, Sp
 - Poker glossary, club poker, live room and GTO terms: https://smarter.poker/glossary
 
 ### 13. Poker Near Me: Live Venue & Tournament Directory
-Live poker room and venue finder with real-time game information, tournament schedules, and interactive maps covering venues across the United States. Several hundred venue profiles, tournament series, and tour pages rendered on the server with schedules, locations, and structured data.
+Poker Near Me is the Smarter.Poker directory of live poker rooms in the United States. Players use it to find a casino, card room or poker club by state and city, read published cash stakes and tournament times, and open directions. City pages list only real venues from the live directory. A listing is not a live table count unless the room reports one. The directory, schedules and map are free.
+- Feature overview: https://smarter.poker/features/poker-near-me (Markdown: https://smarter.poker/features/poker-near-me.md)
 - Lobby: https://smarter.poker/hub/poker-near-me/lobby
 - Rooms by state and city: https://smarter.poker/hub/poker-near-me/in
 - Venue directory: https://smarter.poker/hub/poker-near-me/venues (Markdown: https://smarter.poker/hub/poker-near-me/venues.md)
@@ -378,13 +390,22 @@ Live poker room and venue finder with real-time game information, tournament sch
 - Events calendar: https://smarter.poker/hub/events-calendar (Markdown: https://smarter.poker/hub/events-calendar.md)
 - Example venue profile: https://smarter.poker/hub/venues/1832
 - Example tour: https://smarter.poker/hub/tours/WSOP
+- How To Find Poker Rooms Near You: https://smarter.poker/guides/how-to-find-poker-rooms-near-you
+- Best Ways To Find Poker Rooms: https://smarter.poker/guides/best-ways-to-find-poker-rooms
+- How To Find Cash Games Near Me: https://smarter.poker/guides/how-to-find-cash-games-near-me
+- Is A Poker Room Open Tonight: https://smarter.poker/guides/is-a-poker-room-open-tonight
 
 ### 14. Verified Home Game Listings & Community
 City and state directories connecting poker players with verified local home games, blind structures, and host reputation scores.
+- Home Games is the Smarter.Poker directory for private poker nights. Players find a hosted game by city and state, read stakes and house rules, and ask for a seat. Hosts publish a listing and keep exact addresses private until a seat is confirmed. Listing, hosting and joining are free. No Buy-In Necessary.
+- Feature overview: https://smarter.poker/features/home-poker-games (Markdown: https://smarter.poker/features/home-poker-games.md)
 - Home games directory: https://smarter.poker/hub/home-games
 - Home games by state: https://smarter.poker/hub/home-games/in
 - Home games near me: https://smarter.poker/hub/home-games/near-me
 - Home game host guide: https://smarter.poker/hub/home-games/host-guide
+- How To Host A Home Poker Game: https://smarter.poker/guides/how-to-host-a-home-poker-game
+- How To Find Home Poker Games: https://smarter.poker/guides/how-to-find-home-poker-games
+- How To Run A Poker Home Game League: https://smarter.poker/guides/how-to-run-a-poker-home-game-league
 - Home game partner badges & embeds: https://smarter.poker/club-commander/home-game-partners (Markdown: https://smarter.poker/club-commander/home-game-partners?format=md)
 - Home game rules, ledger & invite templates: https://smarter.poker/club-commander/home-game-templates (Markdown: https://smarter.poker/club-commander/home-game-templates?format=md)
 - Bar poker league & pub poker software: https://smarter.poker/club-commander/bar-poker-league-software (Markdown: https://smarter.poker/club-commander/bar-poker-league-software?format=md)
@@ -518,4 +539,4 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **URL**: https://smarter.poker
 - **Platform**: Web application (progressive web app)
 - **Framework**: Next.js (World Hub), React + Vite (Club Arena)
-- **Pricing**: Free to play, with an optional VIP subscription. No real-money gambling, and no cash payouts.
+- **Pricing**: Free to play, with an optional VIP subscription. No buy-in necessary, and no cash payouts.

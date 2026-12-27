@@ -152,6 +152,17 @@ function renderersOf(mod, label) {
 
 const RENDERERS = [...renderersOf(ingestion, 'markdownIngestion'), ...renderersOf(authors, 'authors')];
 
+function statesPublicRoomTotal(text) {
+  const label = SNAP.label.replace('+', '\\+');
+  const re = new RegExp(label, 'g');
+  let match;
+  while ((match = re.exec(text))) {
+    const window = text.slice(Math.max(0, match.index - 48), match.index + 56);
+    if (/\b(?:rooms?|venues?|cardrooms?|casinos?|card rooms?)\b/i.test(window)) return true;
+  }
+  return false;
+}
+
 function countBearing() {
   const out = [];
   for (const r of RENDERERS) {
@@ -165,8 +176,9 @@ function countBearing() {
     }
     // The public total is now "500+" for both the snapshot and a live read
     // above 500, so a renderer that only states that total no longer changes
-    // text. It still counts as stating the scoped read.
-    if (a !== b || a.includes(SNAP.label)) out.push({ ...r, snapshotText: a, liveText: b });
+    // text. It still counts as stating the scoped read. "500+" also appears in
+    // the Toke Tracker signup line and in quiz counts, which are not room totals.
+    if (a !== b || statesPublicRoomTotal(a)) out.push({ ...r, snapshotText: a, liveText: b });
   }
   return out;
 }
@@ -207,6 +219,8 @@ test('every corpus renderer that states a count states the scoped read, and none
   assert.ok(cash.includes(`${LIVE.gameLabels.plo} US Venues`) && cash.includes(`${LIVE.gameLabels.limitOrMixed} US Venues`));
   // And outside a scope, exactly the snapshot (what a React page renders).
   assert.ok(ingestion.renderPokerNearMeMarkdown().includes(SNAP.label));
+  assert.equal(statesPublicRoomTotal(ingestion.renderTokeTrackerMarkdown()), false);
+  assert.equal(statesPublicRoomTotal(ingestion.renderPokerNearMeMarkdown()), true);
 });
 
 /** A minimal Next.js API response. */

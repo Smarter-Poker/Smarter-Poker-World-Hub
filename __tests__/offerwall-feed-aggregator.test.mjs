@@ -21,6 +21,7 @@ const OTHER = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
 const FEED_PARTS = [
   'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
   'earnConsent', 'nativeAppMode',
+  'missingCreditTicket', 'holdLedger', 'providerSupport', 'listedTerms', 'ratings',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 
 /** The local token check and the live session check, as the route uses them. */

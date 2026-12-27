@@ -63,6 +63,7 @@ const {
   inspectStripeRuntime,
   isProductionRuntime,
 } = require('../../../src/lib/store/stripeRuntimeMode');
+import { shopPackRefusal } from '../../../src/lib/club-arena/shopPackAccess.mjs';
 const { isDeliverableShopItem } = require('../../../src/lib/club-arena/shopItemRules');
 
 const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
@@ -858,7 +859,7 @@ async function preflightClubShopCardRedemption(userId, intent, preparedCheckout,
     );
   }
 
-  const [availabilityResult, itemResult] = await Promise.all([
+  const [availabilityResult, itemResult, refusal] = await Promise.all([
     getSupabase().rpc('fn_shop_item_availability', {
       p_club_id: intent.club_id,
       p_user_id: userId,
@@ -871,9 +872,10 @@ async function preflightClubShopCardRedemption(userId, intent, preparedCheckout,
       .eq('id', intent.item_id)
       .limit(1)
       .maybeSingle(),
+    shopPackRefusal(getSupabase(), userId),
   ]);
   const { data: availabilityRaw, error: availabilityError } = availabilityResult;
-  if (availabilityError) {
+  if (availabilityError || refusal === 'verification_unavailable') {
     throw new CheckoutInputError(
       'CLUB_ITEM_CHECK_UNAVAILABLE',
       'Club Shop Availability Could Not Be Verified. Please Try Again.',
@@ -881,7 +883,7 @@ async function preflightClubShopCardRedemption(userId, intent, preparedCheckout,
     );
   }
 
-  const availability = parseRpcJson(availabilityRaw);
+  const availability = refusal ? { ok: false, reason: refusal } : parseRpcJson(availabilityRaw);
   if (!availability?.ok) {
     const [code, message, status] = CLUB_SHOP_AVAILABILITY_ERRORS[availability?.reason] || [
       'CLUB_ITEM_UNAVAILABLE',

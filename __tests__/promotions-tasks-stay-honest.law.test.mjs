@@ -47,7 +47,16 @@ function db(tables = {}) {
       order: () => chain,
       limit: () => chain,
       maybeSingle: async () => ({ data: rows[0] || null, error: null }),
-      insert: async (row) => { inserts.push({ table, row }); return { error: null }; },
+      insert: (row) => {
+        inserts.push({ table, row });
+        const written = { data: { id: row.id || 'ticket-1', status: row.status || 'open' }, error: null };
+        return {
+          select: () => ({ maybeSingle: async () => written }),
+          then: (done) => done({ error: null }),
+        };
+      },
+      like: () => chain,
+      update: () => chain,
       then: (done) => done({ data: rows, error: null }),
     };
     return chain;
