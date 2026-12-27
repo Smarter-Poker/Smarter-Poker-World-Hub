@@ -78,7 +78,7 @@ test('the home page title names the site once and says what the product is', () 
   const description = src.match(/<SEOHead[\s\S]*?description="([^"]+)"/)?.[1];
   assert.ok(description && description.length >= 120 && description.length <= 320, 'a definition-length description');
   assert.match(description, /Free/, 'says it is free');
-  assert.match(description, /No Real-Money Gambling/, 'says what it is not');
+  assert.match(description, /No Buy-In Necessary/, 'says what it is not');
 });
 
 test('the training page title says what it is instead of "Training - Smarter.Poker"', () => {

@@ -48,7 +48,7 @@ function PokerDealerTokeTrackerPage() {
     <FeatureLanderLayout
       title="Poker Dealer Toke Tracker & Shift Scheduler"
       metaTitle="Poker Dealer Toke Tracker & Shift Scheduler | Smarter.Poker"
-      description="Track Poker Dealer Downs, Shifts And Tip Income. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up."
+      description="Track Poker Dealer Downs, Shifts And Tip Income. Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up."
       canonical="/features/poker-dealer-toke-tracker"
       gaps={gaps}
       badgeText="Free With Diamonds Or VIP"

@@ -666,6 +666,46 @@ export default function StateDailyTournamentsPage({
           subline={`Create Your Free Account To Track ${stateMeta.name} Nightly Buy-Ins, Guarantees & Join KINGS CLUB.`}
         />
 
+        <section
+          aria-label={`Local Poker Home Games In ${stateMeta.name}`}
+          data-testid="state-daily-home-games-crosslink"
+          style={{
+            marginTop: 22,
+            marginBottom: 20,
+            padding: '16px 18px',
+            background: '#0a1628',
+            border: '1px solid rgba(56,189,248,0.28)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Local Home Games &amp; Leagues In {stateMeta.name}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginTop: 2 }}>
+              Looking For A Friendly {stateMeta.name} Home Game Or Hosting A Weekly Poker League?
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Link
+              href={`/hub/home-games/in/${stateMeta.code.toLowerCase()}`}
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 14px', background: '#0284c7', color: '#fff', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}
+            >
+              Browse {stateMeta.name} Home Games →
+            </Link>
+            <Link
+              href="/club-commander/home-game-and-league-software"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 14px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#cbd5e1', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}
+            >
+              Club Commander Home Game Software
+            </Link>
+          </div>
+        </section>
+
         <SmarterAccountUnlockGate
           variant="live-venue-intel"
           context={`daily-tournaments-${stateMeta.slug}`}

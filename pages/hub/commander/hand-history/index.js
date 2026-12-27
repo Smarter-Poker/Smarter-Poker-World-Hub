@@ -19,6 +19,8 @@ import {
 import { getAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 export function formatHandProfitDisplay(profit) {
   if (profit === null || profit === undefined || profit === '') {
@@ -168,6 +170,7 @@ function SessionCard({ session, onSelect }) {
 
 export default function HandHistoryPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState([]);
@@ -269,7 +272,7 @@ export default function HandHistoryPage() {
               <div>
                 <h1 className="text-xl font-bold text-white flex items-center gap-2">
                   <FileText className="w-6 h-6 text-[#22D3EE]" />
-                  {selectedSession ? selectedSession.venue_name : 'Hand History'}
+                  {selectedSession ? selectedSession.venue_name : t('hub_hand_history')}
                 </h1>
                 {selectedSession && (
                   <p className="text-sm text-[#9FB3C8]">
@@ -282,6 +285,10 @@ export default function HandHistoryPage() {
         </header>
 
         <main className="max-w-2xl mx-auto px-4 py-6">
+          <div className="flex justify-end mb-4">
+            <PlayerLocaleSwitcher />
+          </div>
+
           <div className="mb-4">
             <PostSessionGtoFlywheelCard
               session={selectedSession || sessions[0] || null}

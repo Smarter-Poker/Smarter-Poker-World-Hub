@@ -198,3 +198,44 @@ test('every Poker Near Me popup carries a labeled 44px Close control', () => {
   const css = read('src/styles/worlds/poker-near-me-console-dialogs.css');
   assert.match(css, /\.pnm-console-dialog__close \{[^}]*min-height: 44px;/);
 });
+
+test('discovery guides keep full-tile links, illustrated destinations and always visible answers', () => {
+  const css = read(LAYER);
+  const summary = read('src/components/seo/HubPageSummary.js');
+  assert.match(summary, /data-pnm-guide=\{isDiscovery/);
+  assert.match(summary, /<Link href=\{link.href\} className="sd-hub-summary__link"/);
+  assert.match(read('src/styles/worlds/poker-near-me-lobby.css'), /sd-hub-summary__tile::before\s*\{[^}]*controls\.webp/);
+  assert.doesNotMatch(css, /\.sd-conv-cta__marker[^{}]*\{[^}]*font-size:\s*0\b/);
+  assert.match(css, /\.sd-conv-cta__marker\)\[aria-hidden="true"\]\)::before\s*\{[^}]*linear-gradient/);
+  assert.match(css, /\[data-warmup-recommended="true"\]\s*\{[^}]*--pnm-face:linear-gradient\(155deg,#103b69/);
+  assert.match(css, /\[data-warmup-profile\] span\s*\{[^}]*color:#dcecff/);
+  const faq = read('src/components/seo/FaqSection.js');
+  assert.match(faq, /className="faq-answer">\{item.answer\}/);
+  assert.doesNotMatch(faq, /<details/);
+  assert.match(css, /\.faq-section \.faq-item\s*\{[^}]*var\(--pnm-rim\)/);
+  for (const route of ['daily-tournaments','events-calendar','poker-tours','poker-series']) {
+    assert.match(read('pages/hub/' + route + '.js'), /<FaqSection faqs=\{[^}]+\} \/>/);
+  }
+  assert.match(css, /tour-card-premium \.tour-card-actions\s*\{[^}]*repeat\(auto-fit/);
+  assert.match(css, /tour-card-premium \.tour-card-actions \.tour-action-btn\s*\{[^}]*min-width:0/);
+});
+
+test('filtered directories and blank route planners never append unrelated destinations', () => {
+  const tours = read('pages/hub/poker-tours.js');
+  assert.match(tours, /directorySeries = activeFilterCount === 0 \? houseSeries : \[\]/);
+  assert.match(tours, /\.\.\.filteredTours, \.\.\.directorySeries/);
+  assert.match(tours, /directorySeries\.filter\(/);
+  assert.match(read('pages/hub/poker-series.js'), /activeFilterCount === 0 && seriesIndex.length > 0/);
+  const planner = read('src/components/poker-near-me/RoadTripCorridorPlanner.jsx');
+  assert.doesNotMatch(planner, /useState\('(dallas|austin)'\)|\|\| US_HUBS\[/);
+  assert.match(planner, /routeReady \? findRoomsAlongCorridor/);
+  assert.match(planner, /originId === originId && savedRoute\?\.destId === destId &&\s*Number\(savedRoute\?\.maxDetourMi\) === maxDetourMi/);
+  assert.match(read('pages/hub/poker-near-me/compare.js'), /PokerIdentityMark src=\{getVenueLogoUrl\(v\)\}/);
+});
+
+test('comparison retains the verified mark and the expanded tour action has room for its label', () => {
+  const compact = read('pages/hub/poker-near-me/compare.js').split('function pickCompactVenue(v)')[1].split('\n}')[0];
+  assert.match(compact, /logo_url: getVenueLogoUrl\(v\)/);
+  assert.match(read('src/components/poker-near-me/TourCard.js'), /aria-label="Local Tour Stops"[\s\S]*?className="action-btn"[\s\S]*?label="All Locations"/);
+  assert.match(read(LAYER), /\[aria-label="Local Tour Stops"\] > \.action-btn\s*\{[^}]*width: 100%;[^}]*min-height: 44px/);
+});

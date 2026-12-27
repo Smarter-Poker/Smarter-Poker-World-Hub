@@ -81,7 +81,7 @@ authored concepts do not certify tournament or GTO strategy banks.
 
 A record identifies the game and exact question. SHA-256 digests bind the entire canonical payload, the answer/options/explanation/policy, and the source artifact/provenance. Only session transport metadata, displayed level, and the derived question-contract report are excluded from the content digest. A changed hand, board, stack, ante, action, answer, explanation or source needs a new review. Source authority seals remain mandatory.
 
-The runtime imports approvedQuestionReviews.mjs directly. Neither browser metadata, request parameters, database quality_status nor environment flags can approve a question. Both initial receipt issue and receipt verification re-check the current ledger. A revocation overrides all approvals of that exact fingerprint, including old snapshots and saved receipts. Historical scores remain stored; the revoked instruction is no longer displayed.
+The runtime imports approvedQuestionReviews.mjs, which reads approvedQuestionReviews.json. The records stay in JSON so webpack does not parse the ledger into the server compilation graph. Neither browser metadata, request parameters, database quality_status nor environment flags can approve a question. Both initial receipt issue and receipt verification re-check the current ledger. A revocation overrides all approvals of that exact fingerprint, including old snapshots and saved receipts. Historical scores remain stored; the revoked instruction is no longer displayed.
 
 ## Review procedure
 
@@ -191,8 +191,8 @@ and payouts from the stated stacks and prizes. They do not recommend actions.
 AI review covered the templates, game rules and option construction. Each
 record includes the exact presented alternatives and an independent numerical
 check from the displayed inputs. The process includes programmatic checks and
-does not constitute human certification. The trusted server ledger imports
-these individual reviews from catalogExerciseReviews.mjs. Source order and
+does not constitute human certification. The trusted server ledger reads
+these individual reviews from catalogExerciseReviews.json through catalogExerciseReviews.mjs. Source order and
 slots identify fixed questions. Never reshuffle the lesson registry or edit
 an approved example without reviewing its replacement.
 

@@ -20,7 +20,8 @@ import {
   gradeTournamentStructure,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { comparisonRooms, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
-import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
+import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
+import { getVenueLogoUrl, haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
 import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
@@ -67,6 +68,7 @@ function pickCompactVenue(v) {
   return {
     id: v.id,
     slug: v.slug || null,
+    logo_url: getVenueLogoUrl(v),
     name: v.name || '',
     city: v.city || null,
     state: v.state || null,
@@ -718,13 +720,14 @@ export default function PokerRoomComparePage({
                   <article key={v.id} id={`compare-room-${v.id}`} className="pnm-cmp-card">
                     <div>
                       <div className="pnm-cmp-card-head">
+                        <PokerIdentityMark src={getVenueLogoUrl(v)} name={v.name} size={56} />
                         <div>
                           <h2 className="pnm-cmp-room-name">
                             <Link href={`/hub/venues/${encodeURIComponent(v.slug || v.id)}`}>{v.name}</Link>
                           </h2>
                           <p className="pnm-cmp-room-loc">
                             {[v.city, v.state].filter(Boolean).join(', ')}
-                            {distMi !== null ? ` · ${formatDistance(distMi, distanceUnit) || `${distMi} mi`} (~${driveMin} Min)` : ''}
+                            {distMi !== null ? ` · ${formatDistance(distMi, distanceUnit) || `${distMi} mi`} (${driveMin} Min)` : ''}
                           </p>
                         </div>
                         <button

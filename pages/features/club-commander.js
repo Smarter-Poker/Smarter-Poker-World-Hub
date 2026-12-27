@@ -3,12 +3,16 @@ import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayo
 import gaps from '../../src/content/seo/pageOneGaps/club-commander.mjs';
 import comparison from '../../src/content/compare/tables/club-commander.mjs';
 import facts from '../../src/content/product/facts/club-commander.mjs';
+import {
+  CLUB_COMMANDER_FAQS,
+  CLUB_COMMANDER_INTRO,
+  CLUB_COMMANDER_RELATED,
+} from '../../src/content/seo/discoveryFeatureCopy.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function ClubCommanderFeaturePage() {
-  // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
   const howItWorks = [
@@ -29,42 +33,25 @@ function ClubCommanderFeaturePage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: 'What Is Club Commander?',
-      answer: 'Club Commander Is Smarter.Poker\'s Poker Room Software. It Runs Waitlists, Tournament Clocks, Text Alerts And TV Displays In A Browser.',
-    },
-    {
-      question: 'How Much Does Club Commander Cost?',
-      answer: facts.answer,
-    },
-    {
-      question: 'Can I Use Club Commander For A Home Game Or Private Club?',
-      answer: facts.homeGameAnswer,
-    },
-    {
-      question: 'Do I Need Special Hardware To Display Waitlists On A TV?',
-      answer: 'No. Any Smart TV Or Streaming Device With A Web Browser Can Open A Display. Displays Come With The Charity And Club Plans.',
-    },
-  ];
-
   return (
     <FeatureLanderLayout
-      title="Club Commander Live Poker Room Management System"
-      metaTitle="Club Commander Live Poker Room Management System | Smarter.Poker"
+      title="Club Commander Waitlists And Clocks"
+      metaTitle="Club Commander Waitlists And Clocks | Smarter.Poker"
       description="Poker Room Software With Live Waitlists, Tournament Clocks, TV Displays And Player Text Alerts. Free For Players; Rooms Pay A Monthly Plan After A $1 First Month."
+      intro={CLUB_COMMANDER_INTRO}
       canonical="/features/club-commander"
       gaps={gaps}
       badgeText="First Month $1"
-      primaryCtaText="Launch Club Commander"
+      primaryCtaText="Add Your Club"
       primaryCtaHref="/hub/commander"
-      secondaryCtaText="View Plain-Text Spec"
+      secondaryCtaText="View Plain Text Spec"
       secondaryCtaHref="/features/club-commander.md"
       markdownUrl="https://smarter.poker/features/club-commander.md"
       features={features}
       comparison={comparison}
       howItWorks={howItWorks}
-      faqs={faqs}
+      faqs={CLUB_COMMANDER_FAQS}
+      relatedLinks={CLUB_COMMANDER_RELATED}
     />
   );
 }
@@ -86,9 +73,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
   setPublicSeoHtmlCache(res);
-  // FeatureLanderLayout states this read (venueStatsContext).
   return { props: { venueStats: await getVenueStatsProps() } };
 }
 
-// The venueStats prop is the room-count read every component on this page states.
 export default withPageVenueStats(ClubCommanderFeaturePage);

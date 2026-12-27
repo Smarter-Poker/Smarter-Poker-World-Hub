@@ -1,6 +1,12 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/poker-ai-coach.mjs';
+import facts from '../../src/content/product/facts/poker-ai-coach.mjs';
+import {
+  ASSISTANT_FAQS,
+  ASSISTANT_INTRO,
+  ASSISTANT_RELATED_LINKS,
+} from '../../src/content/seo/studyFeatureCopy.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -32,7 +38,7 @@ function PokerAiCoachPage() {
     },
     {
       title: 'For Study After The Session',
-      description: 'Use It To Review Hands You Have Finished. It Is Not Real-Time Help During A Hand.',
+      description: 'Use It To Review Hands You Have Finished. It Is Not Live Help During A Hand.',
     },
   ];
 
@@ -63,38 +69,26 @@ function PokerAiCoachPage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: 'How Does Jarvis Review A Poker Hand?',
-      answer: 'It Compares Each Of Your Decisions With Solved Spots On The Server. When The Hand Matches One, You See A Grade And The Cost In Big Blinds. When It Does Not, The Hand Stays Replay Only, So You Never Study A Made-Up Number.',
-    },
-    {
-      question: 'Can It Find Leaks In My Play?',
-      answer: 'Yes. Leak Finder Groups Repeated Mistakes From Your Recorded Hands And Training. Running An Audit Needs VIP Or A Personal Assistant Day Pass Paid In Diamonds.',
-    },
-    {
-      question: 'Is The AI Poker Coach Free?',
-      answer: 'Opening It, Replaying Hands And Using The Sandbox Are Free. Live Spot Analysis And Leak Audits Need VIP Or A Personal Assistant Day Pass Paid In Diamonds.',
-    },
-  ];
-
   return (
     <FeatureLanderLayout
-      title="Jarvis AI Poker Coach And Leak Finder"
-      metaTitle="Jarvis AI Poker Coach And Leak Finder | Smarter.Poker"
+      title="Personal Poker Assistant And Leak Finder"
+      metaTitle="Personal Poker Assistant Leak Finder"
       description="Review Finished Poker Hands Street By Street, Find The Mistakes That Keep Costing You, And Drill Them. Free To Open; Leak Audits Need VIP Or A Day Pass."
       canonical="/features/poker-ai-coach"
+      intro={ASSISTANT_INTRO}
       gaps={gaps}
       badgeText="Free To Open"
-      primaryCtaText="Open Jarvis AI Coach"
+      primaryCtaText="Open Personal Poker Assistant"
       primaryCtaHref="/hub/personal-assistant"
-      secondaryCtaText="View Plain-Text Spec"
+      secondaryCtaText="View Plain Text Spec"
       secondaryCtaHref="/features/poker-ai-coach.md"
       markdownUrl="https://smarter.poker/features/poker-ai-coach.md"
       features={features}
       comparison={comparison}
       howItWorks={howItWorks}
-      faqs={faqs}
+        faqs={ASSISTANT_FAQS}
+        jsonLd={[{ '@type': 'WebApplication', name: facts.name, description: facts.answer, url: 'https://smarter.poker/features/poker-ai-coach' }]}
+        relatedLinks={ASSISTANT_RELATED_LINKS}
     />
   );
 }

@@ -875,3 +875,8 @@ test('a saved chapter carries the lesson page\'s deferred activity and glossary 
   assert.equal(outside.length, 1);
   assert.equal(listed.assets.includes('/_next/static/chunks/' + outside[0]), false, 'a non-Academy deferred chunk is not listed');
 });
+
+test('around a stack size is a quantity while round and ronda identify labels',()=>{
+  assert.deepEqual(alterableFigures('At around 11 big blinds').map(f=>f.value),[11]);
+  assert.deepEqual(alterableFigures('Round 11 and ronda 11'),[]);
+});

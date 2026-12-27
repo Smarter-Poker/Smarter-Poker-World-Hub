@@ -243,6 +243,14 @@ export const COMMANDER_PAGES = [
         q: 'How Does Club Commander Compare On Cost?',
         a: 'Our Price Is Published, And It Runs On Standard Tablets And Smart TVs. Bravo And PokerAtlas Do Not Publish A Room Price, So Ask Each For A First-Year Quote.',
       },
+      {
+        q: 'Is There A Free Tier?',
+        a: 'Players Join Lists Free. Claiming A Listing, Publishing A Schedule And Website Embeds Are Free Without A Plan. The Floor Software Is A Paid Plan After The $1 First Month.',
+      },
+      {
+        q: 'Can A Home Game Host Stay Free?',
+        a: commander.homeGameAnswer,
+      },
     ],
   },
   {
@@ -398,6 +406,40 @@ export const COMMANDER_PAGES = [
       {
         q: 'Can Players View The Tournament Clock On Their Phones?',
         a: 'Yes. Every Tournament Clock Can Be Broadcast On A Smart TV And Viewed Live From Players Mobile Browsers.',
+      },
+    ],
+  },
+  {
+    slug: 'migrate-home-game-to-club-commander',
+    category: 'Feature',
+    title: 'Migrate A Home Game To Club Commander',
+    heading: 'Migrate Your Home Game Or Poker League To Club Commander',
+    description:
+      'Switch A Weekly Home Game Or Bar League From Spreadsheets And Group Texts To Club Commander In 3 Steps. The Home Game Plan Is $49 A Month After A $1 First Month.',
+    lead:
+      'Move A Live Home Game Off Spreadsheets And Group Texts In 3 Steps. Listing In The Home Games Directory Stays Free. The Home Game Plan Is $49 A Month After A $1 First Month.',
+    bullets: [
+      'Publish A Public Or Private Roster And Keep The Exact Street Address Private.',
+      'Share A Seat Request Link And Print A One Page Table Poster.',
+      'Run A Browser Blind Clock On Any Smart TV And Approve Seat Requests From A Phone.',
+    ],
+    howToSteps: [
+      { name: 'Publish Your Roster And Schedule', text: 'Create A Free Home Game Listing Or Start The Club Commander Home Game Plan. Keep The Exact Street Address Private.' },
+      { name: 'Share The Seat Request Link', text: 'Send The Seat Request Link To Your Existing Group And Print A One Page Table Poster.' },
+      { name: 'Launch The Blind Clock And Waitlist', text: 'Open The Browser Blind Clock On Any Smart TV And Approve Seat Requests With Player Notifications.' },
+    ],
+    faqs: [
+      {
+        q: 'How Long Does It Take To Move A Weekly Home Game To Club Commander?',
+        a: 'Most Hosts Set Up Their Game Profile, Blind Structure And Printable Table Poster In Under 10 Minutes. Players Do Not Need Special Hardware Or Any Fee.',
+      },
+      {
+        q: 'What Does Club Commander Cost For Home Games And Leagues?',
+        a: 'Club Commander Paid Monthly Plans Are Home Game $49, Charity $199 And Club $299 A Month, With A $1 First Month. Listing A Single Home Game In The Directory Is Separate And Free.',
+      },
+      {
+        q: 'Will My Home Address Stay Private When I Migrate?',
+        a: 'Yes. Public Listings Only Show City And State. Exact Residential Addresses Are Revealed Only To Players Whose Seat Request You Approve.',
       },
     ],
   },

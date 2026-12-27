@@ -89,3 +89,59 @@ test('only verified staff see pending requests and public lists still contain ap
     assert.deepEqual(Array.from(res.body.data || [],row=>row.id),ids);
   }
 });
+
+test('Social Home Game retries cannot override approval or send duplicate requests', async () => {
+  const { client } = database();
+  let saved, reads = 0;
+  const pushes = [];
+  const original = client.from;
+  client.from = table => {
+    if (table === 'social_pages') {
+      reads++;
+      const q = original(table);
+      q.maybeSingle = async () => ({ data: { ...pages.friday, page_type: 'club', linked_entity_type: 'home_group', owner_id: 'host' } });
+      return q;
+    }
+    if (table !== 'social_page_followers') return original(table);
+    let inserted;
+    return {
+      upsert(row, options) {
+        assert.equal(options.onConflict, 'page_id,user_id');
+        if (!saved || !options.ignoreDuplicates) inserted = saved = row;
+        return this;
+      },
+      select() { return this; }, eq() { inserted = saved; return this; },
+      maybeSingle: async () => ({ data: inserted || null }),
+    };
+  };
+  const { default: handler } = await loadRoute('pages/api/social/pages/follow.js', {
+    imports: {
+      supabaseServerClient: { createClient: () => client },
+      'auth-middleware': { optionalAuth: async () => null, requireAuth: async () => ({id:'ana'}) },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: {write:1} },
+      apiErrorHandler: { reportApiError: () => {} },
+      socialFollowPrivacy: { homeGameFollowContext: async () => ({homeGame:true,active:true}), publicHomeGameFollowPage:p=>p },
+    },
+    globals: {process:{env:{SUPABASE_SERVICE_ROLE_KEY:'fixture',NEXT_PUBLIC_SUPABASE_URL:'https://fixture.invalid'}},
+      fetch: async (_url, options) => { pushes.push(JSON.parse(options.body)); return {ok:true}; }},
+  });
+  const post = async () => {
+    const res = {status(n){this.code=n;return this;},json(body){this.body=body;}};
+    await handler({method:'POST',headers:{},body:{page_id:'page-1',action:'follow'}},res);
+    return res;
+  };
+  const first = await post();
+  assert.equal(first.code,201);
+  assert.equal(first.body.following,false);
+  assert.equal(saved.status,'pending');
+  assert.equal((await post()).body.pending,true);
+  saved = {...saved,status:'approved',role:'admin',notifications_enabled:false};
+  const retry = await post();
+  assert.equal(retry.code,200);
+  assert.equal(retry.body.following,true);
+  assert.equal(saved.role,'admin');
+  assert.equal(saved.notifications_enabled,false);
+  assert.equal(reads,3);
+  assert.equal(pushes.length,1);
+  assert.equal(pushes[0].url,'https://smarter.poker/hub/commander/home-games/g1/manage?tab=saves');
+});

@@ -99,9 +99,8 @@ test('the fallback listener removes a broken logo once without substituting anot
   const listeners = [];
   globalThis.document = { addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }) };
   const mod = await import('../src/components/poker-near-me/mapPresentation.js');
-  // The shared run imports every file before any test. A sibling that loads
-  // mapPresentation first does so with no document, so the module-level install
-  // is a no-op. Install on this document; a second call is ignored.
+  // Another test in this process may already have imported the module before a
+  // document existed. Install on this stub either way.
   mod.installPokerMapImageFallbacks(globalThis.document);
   delete globalThis.document;
   assert.ok(listeners.some((l) => l.type === 'error' && l.capture === true && l.fn === mod.handlePokerMapImageError));

@@ -43,7 +43,7 @@ test('the required name only adds up its parts, and names every part', () => {
     assert.deepEqual([...required.needs].sort(), [...partKeys].sort(), 'a part missing from `needs` can fail without blocking a merge');
     assert.match(required.if, /always\(\) && /, 'a failed part would otherwise skip this job, and a skipped required check counts as passed');
     assert.match(required.if, /github\.event_name != 'workflow_dispatch'/);
-    assert.match(read('scripts/check-branch-protection.mjs'), /REQUIRED_CHECKS\s*=[\s\S]{0,1200}?'Required browser gates'/);
+    assert.ok(JSON.parse(read('scripts/ci/required-checks.json')).includes('Required browser gates'));
 });
 
 test('it can never be skipped by a paths filter', () => {

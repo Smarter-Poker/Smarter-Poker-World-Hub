@@ -14,6 +14,8 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeServiceRequestRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   formatServiceRequestDetails,
@@ -1190,6 +1192,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
 
 export default function ServicesPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [selectedType, setSelectedType] = useState(null);
   const [selectedPreviewVenueId, setSelectedPreviewVenueId] = useState('');
@@ -1391,10 +1394,13 @@ export default function ServicesPage() {
           <div className="cmd-page">
             <header className="cmd-header-full text-white">
               <div className="max-w-lg mx-auto px-4 py-6">
-                <h1 className="text-xl font-bold">In-Seat Services</h1>
+                <h1 className="text-xl font-bold">{t('services_title')}</h1>
               </div>
             </header>
             <main className="max-w-lg mx-auto px-4 py-8 space-y-6">
+              <div className="flex justify-end">
+                <PlayerLocaleSwitcher />
+              </div>
               <div className="cmd-panel p-6 text-center">
                 <div className="cmd-icon-box mx-auto mb-4">
                   <AlertCircle className="w-7 h-7 text-[#22D3EE]" />
@@ -1483,7 +1489,7 @@ export default function ServicesPage() {
           {/* Header */}
           <header className="cmd-header-full text-white">
             <div className="max-w-lg mx-auto px-4 py-6">
-              <h1 className="text-xl font-bold">In-Seat Services</h1>
+              <h1 className="text-xl font-bold">{t('services_title')}</h1>
               <p className="text-white/80 text-sm flex items-center gap-1 mt-1">
                 <MapPin className="w-4 h-4" />
                 {session.venue_name} - Table {session.table_number}, Seat {session.seat_number}
@@ -1492,6 +1498,9 @@ export default function ServicesPage() {
           </header>
 
           <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+            <div className="flex justify-end">
+              <PlayerLocaleSwitcher />
+            </div>
             {/* Active Requests + Live KDS Pipeline */}
             {activeRequests.length > 0 && (
               <section>

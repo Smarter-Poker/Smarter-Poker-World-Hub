@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { signatureMerch, spadeDecks } from '../src/data/signatureMerch.mjs';
+import { sortMerch } from '../src/lib/store/sortMerch.mjs';
+
+test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
+  assert.equal(signatureMerch.length, 45);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 45);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 45);
+  const art = new Set();
+  assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
+  for (const item of signatureMerch) {
+    assert.equal(item.preview, true);
+    assert.equal(item.priceUsd, undefined);
+    assert.equal(item.catalogId, undefined);
+    if (!spadeDecks.includes(item)) continue;
+    assert.equal(item.category, 'tabletop');
+    assert.equal(item.launchUsd, 25);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    art.add(bytes.toString('base64'));
+  }
+  assert.equal(art.size, 6);
+  assert.equal(spadeDecks.filter(i => i.name.includes('Smarter.Poker') && i.description.includes('directional')).length, 3);
+});
+
+test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
+  const concept = { preview: true, priceUsd: 1 };
+  const rows = [concept, ...signatureMerch, { priceUsd: 60 }, { priceUsd: 30 }];
+  for (const [mode, prices] of [['price-low', [30, 60, 25, 79]], ['price-high', [60, 30, 79, 25]]]) {
+    const sorted = sortMerch(rows, mode);
+    assert.equal(sorted.at(-1), concept);
+    assert.deepEqual([sorted[0].priceUsd, sorted[1].priceUsd, sorted[2].launchUsd, sorted.at(-2).launchUsd], prices);
+    assert.deepEqual(sorted.filter(i => spadeDecks.includes(i)), spadeDecks);
+  }
+  assert.equal(rows[0], concept);
+});

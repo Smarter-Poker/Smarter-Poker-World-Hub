@@ -23,19 +23,35 @@ export const COMMANDER_HUB = {
   faqs: [
     {
       q: 'What Is Club Commander?',
-      a: 'Club Commander Is Smarter.Poker Cloud-Based Poker Room Management Software Built For Casinos, Cardrooms, Charity Rooms, And Social Poker Clubs To Manage Waitlists, Tournaments, Floor Displays, And Player Comps.',
+      a: 'Club Commander Is Smarter.Poker Poker Room Software For Casinos, Card Rooms, Charity Rooms And Social Poker Clubs. It Manages Waitlists, Tournaments, Floor Displays And Player Comps.',
     },
     {
-      q: 'Does Club Commander Require Proprietary On-Premise Servers?',
-      a: 'No. Club Commander Runs In Any Modern Browser, Tablet, Or Floor TV Display With Real-Time Cloud Sync, So There Is No Server To Maintain.',
+      q: 'How Do I Manage A Poker Club?',
+      a: 'Open A Club Commander Room, Add Your Games, Stakes And Tables, Then Let Players Join The Waitlist From Their Phones. Seat Players From A Tablet And Run The Tournament Clock From The Same Floor View.',
+    },
+    {
+      q: 'Does Club Commander Require Proprietary On Premise Servers?',
+      a: 'No. Club Commander Runs In Any Modern Browser, Tablet Or Floor TV Display With Real Time Cloud Sync, So There Is No Server To Maintain.',
     },
     {
       q: 'How Do Players See Live Waitlists And Tournaments?',
-      a: 'Every Active Club Commander Room Automatically Publishes Real-Time Cash Table Counts, Waitlists, High Hands, And Daily Tournament Schedules To Its Smarter.Poker Venue Page And Free Embeddable Website Widgets.',
+      a: 'Every Active Club Commander Room Automatically Publishes Real Time Cash Table Counts, Waitlists, High Hands And Daily Tournament Schedules To Its Smarter.Poker Venue Page And Free Embeddable Website Widgets.',
     },
     {
       q: 'Can Poker Rooms Embed Club Commander On Their Own Website?',
-      a: 'Yes. Every Claimed Venue Receives Free Zero-Cookie Embed Codes For Live Waitlists, Active Tables, And Tournament Clocks That Update Automatically In Real Time.',
+      a: 'Yes. Every Claimed Venue Receives Free Embed Codes For Live Waitlists, Active Tables And Tournament Clocks That Update Automatically In Real Time.',
+    },
+    {
+      q: 'How Much Does Club Commander Cost?',
+      a: 'Home Game $49, Charity $199, Club $299 A Month. The First Month Of Any Plan Is $1. Players Use It Free.',
+    },
+    {
+      q: 'Can I Use Club Commander For A Home Game Or Private Club?',
+      a: 'Yes. The Home Game Plan Covers Up To Five Tables. If You Only Need A Listing, Seat Requests And A Clock, Hosting In The Home Games Directory Is Free.',
+    },
+    {
+      q: 'Do I Need Special Hardware To Display Waitlists On A TV?',
+      a: 'No. Any Smart TV Or Streaming Device With A Web Browser Can Open A Display. Displays Come With The Charity And Club Plans.',
     },
   ],
 };
@@ -131,5 +147,12 @@ export const COMMANDER_HUB_CARDS = [
     cardHeading: 'Poker League & Home Game Waitlist Software',
     summary:
       'Run Private Poker Leagues, Bar Poker Series, And Home Games With Synced Blind Clocks, Seat Reservations, Standings, And Mobile Alerts.',
+  },
+  {
+    slug: 'migrate-home-game-to-club-commander',
+    category: 'Feature',
+    cardHeading: 'Migrate A Home Game To Club Commander',
+    summary:
+      'Move A Weekly Home Game Or Bar League Off Spreadsheets And Group Texts In 3 Steps, With A Free Directory Listing Or The Home Game Plan.',
   },
 ];

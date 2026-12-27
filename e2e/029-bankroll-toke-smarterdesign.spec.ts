@@ -191,10 +191,11 @@ async function answerBankrollTotals(page: Page, ledgerRows: Record<string, unkno
   // Loaded as native ESM, like the other bankroll .mjs this spec imports at
   // runtime: a static import here was transpiled to CommonJS and its cached
   // ledgerMath.mjs then broke sessionInsights.mjs's named imports.
+  // Its rows have no declared type, so tsc read their `= []` defaults as never[].
   const { totalsFromRows } = await import('../src/lib/bankroll/bankrollTotals.mjs');
   await page.route('**/rest/v1/rpc/fn_bankroll_totals*', route => {
     const args = route.request().postDataJSON() || {};
-    return route.fulfill({ json: totalsFromRows({ ledgerRows, segments, from: args.p_from, to: args.p_to, locationId: args.p_location_id }) });
+    return route.fulfill({ json: totalsFromRows({ ledgerRows, segments, from: args.p_from, to: args.p_to, locationId: args.p_location_id } as never) });
   });
 }
 

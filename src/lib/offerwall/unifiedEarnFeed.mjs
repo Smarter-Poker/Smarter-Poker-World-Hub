@@ -61,10 +61,14 @@ export function minutesOf(offer) {
   return statedOfferMinutes(offer);
 }
 
-/** "8 Min", or an empty string when the time is unknown. */
+/** "8 Min", "Partner: 8 Min", or an empty string when the time is unknown. */
 export function minutesLabel(offer) {
+  const labeled = String(offer?.timeLabel || '').trim();
+  if (labeled) return labeled;
   const minutes = minutesOf(offer);
-  return minutes === null ? '' : `${Math.max(1, Math.round(minutes))} Min`;
+  if (minutes === null) return '';
+  const shown = `${Math.max(1, Math.round(minutes))} Min`;
+  return offer?.timeSource === 'partner' ? `Partner: ${shown}` : shown;
 }
 
 /** Average player stars, or null when no player has rated the task. */
@@ -220,6 +224,7 @@ export function newerFeed(held, next) {
       .map((offer) => (started.has(offer.id) ? { ...offer, inProgress: true } : offer)),
     completed: held.completed,
     inProgress: held.inProgress,
+    holds: held.holds,
     streak: held.streak,
     starters: held.starters,
     because: held.because,
@@ -330,6 +335,13 @@ export function normalizeOfferRow(input, providers = []) {
     category,
     payoutDiamonds: diamonds,
     estimatedMinutes,
+    timeSource: String(input.timeSource || (estimatedMinutes === null ? 'unknown' : 'partner')),
+    timeLabel: String(input.timeLabel || '').trim(),
+    successRate: finiteNumber(input.successRate),
+    successSource: String(input.successSource || 'unknown'),
+    successLabel: String(input.successLabel || '').trim(),
+    valueScore: finiteNumber(input.valueScore),
+    serverRank: finiteNumber(input.serverRank),
     devices: Array.isArray(input.devices) ? input.devices.map(String) : [],
     repeatable: Boolean(input.repeatable),
     clickUrl: String(input.clickUrl || '').trim(),
@@ -417,6 +429,9 @@ export function readFeedPayload(payload) {
       typicalCreditMinutes: finiteNumber(row?.typicalCreditMinutes) ?? matchedOffer?.typicalCreditMinutes ?? null,
       canClaimMissing: Boolean(row?.canClaimMissing),
       claimSubmitted: Boolean(row?.claimSubmitted),
+      ticket: String(row?.ticket || ''),
+      ticketStatus: String(row?.ticketStatus || ''),
+      ticketStatusWords: String(row?.ticketStatusWords || ''),
       stage: String(row?.stage || ''),
       stageNote: String(row?.stageNote || ''),
       releaseAt: row?.releaseAt || null,
@@ -478,6 +493,17 @@ export function readFeedPayload(payload) {
     pending,
     inProgress,
     completed,
+    holds: asList(source.holds).map((row, index) => ({
+      id: String(row?.id || `hold-${index}`),
+      provider: String(row?.provider || '').trim(),
+      offerId: String(row?.offerId || row?.offer_id || ''),
+      title: String(row?.title || 'Micro Task'),
+      diamonds: Math.max(0, Math.floor(finiteNumber(row?.diamonds) || 0)),
+      status: String(row?.status || ''),
+      releaseAt: row?.releaseAt || row?.release_at || null,
+      createdAt: row?.createdAt || row?.created_at || '',
+      transactionId: String(row?.transactionId || row?.transaction_id || ''),
+    })),
     streak,
     referralProgress,
     anomalies,

@@ -12,7 +12,9 @@ import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 import { VIP_SIGNUP_PROMO_COPY } from './vipSignupPromo.mjs';
 import { formatStoreUsd } from './wholeDollarPrice.mjs';
 
-export const VIP_WEEK_MOMENTS = Object.freeze(['day_5', 'day_6', 'day_7', 'ended', 'day_14']);
+export const VIP_WEEK_MOMENTS = Object.freeze(['day_5', 'day_6', 'day_7', 'ended', 'day_14', 'month_ended']);
+/** Said when asking. The server keeps a showing this app could not draw: a tab from before it shows nothing. */
+export const VIP_WEEK_OFFER_SHOWS = Object.freeze(['month_ended']);
 export const VIP_WEEK_PRICES = Object.freeze(['intro', 'verify', 'regular']);
 
 /** Pages a member is reading, not playing, paying, talking or watching. Everything else is left alone. */
@@ -66,6 +68,9 @@ export function vipWeekOfferCopy(offer, { now = Date.now(), timeZone } = {}) {
   let line;
   if (offer.moment === 'ended') {
     title = 'Your VIP Week Has Ended';
+    line = `It Ended ${when}. Nothing Was Charged.`;
+  } else if (offer.moment === 'month_ended') {
+    title = 'Your Free VIP Month Has Ended';
     line = `It Ended ${when}. Nothing Was Charged.`;
   } else if (offer.moment === 'day_14') {
     title = 'VIP Is Still Open To You';

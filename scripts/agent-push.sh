@@ -53,6 +53,13 @@ for f in "${FILES[@]}"; do
 done
 
 cd "$REPO_ROOT"
+# git runs no hook at all in a clone made with `npm ci --ignore-scripts`: the
+# "prepare" script that names .husky never ran, and nothing says so.
+# This wires them in; a tree without the hook is refused, never pushed unchecked.
+if [[ "$(git config core.hooksPath || true)" != ".husky" ]]; then
+  git config core.hooksPath .husky
+  echo "[agent-push] git hooks were not wired in this clone; they are now (core.hooksPath .husky)"
+fi
 git fetch origin main --quiet
 ORIGIN_TIP="$(git rev-parse origin/main)"
 echo "[agent-push] origin/main: $ORIGIN_TIP"
@@ -68,6 +75,9 @@ if [[ -d "$REPO_ROOT/node_modules" && ! -e "$WT/node_modules" ]]; then
 fi
 
 cd "$WT"
+if [[ "$(git rev-parse --git-path hooks/pre-push)" != ".husky/pre-push" || ! -x .husky/pre-push ]]; then
+  echo "[agent-push] REFUSED: git would run no pre-push hook here" >&2; exit 2
+fi
 for f in "${FILES[@]}"; do
   mkdir -p "$(dirname "$f")"
   cp -a "$SNAP_DIR/$f" "$f"

@@ -7,6 +7,12 @@
  * each one once whatever they have open. Sends nothing to anybody.
  *
  * A price that could not be read shows nothing and uses nothing up.
+ *
+ * month_ended is the end of a free month from before the free week. It is there to
+ * put the $1 in front of somebody who never took it, so it is recorded only when
+ * checkout would sell them the $1 (now, or once their email is verified), and only
+ * for a page that says it can draw it: a tab opened before it existed would spend
+ * the member's one showing on nothing.
  */
 import { getServiceSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -42,8 +48,13 @@ export default async function handler(req, res) {
     const moment = due.data?.[0]?.moment;
     if (!moment) return res.status(200).json({ success: true, offer: null });
 
+    const forMonth = moment === 'month_ended';
+    if (forMonth && !(Array.isArray(req.body?.shows) && req.body.shows.includes(moment))) {
+      return res.status(200).json({ success: true, offer: null });
+    }
+
     const price = vipWeekOfferPrice(await resolveVipIntroOffer(db, user));
-    if (!price) return res.status(200).json({ success: true, offer: null });
+    if (!price || (forMonth && price === 'regular')) return res.status(200).json({ success: true, offer: null });
 
     const shown = await db.rpc('fn_vip_week_offer_show', { p_user_id: user.id, p_moment: moment, p_price: price });
     if (shown.error) throw shown.error;

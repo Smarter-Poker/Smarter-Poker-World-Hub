@@ -140,6 +140,8 @@ test('the memory measurement exists, never gates, and runs the production comman
   const sampler = read('scripts/ci/measure-build-memory.py');
   assert.match(sampler, /\/usr\/bin\/time/);
   assert.match(sampler, /smaps_rollup/, 'it sums PSS over the whole process tree, as the container counts');
+  assert.match(sampler, /JavaScript heap out of memory/,
+    'a V8 heap abort must be named; PR #4926 died that way while tree PSS stayed under the ceiling');
 });
 
 test('Vercel Build Parity enforces strict process-tree PSS and RSS ceilings below Vercel 8 GB limit (incidents 86bcafc1 & 2026-12-15 3x OOM)', () => {

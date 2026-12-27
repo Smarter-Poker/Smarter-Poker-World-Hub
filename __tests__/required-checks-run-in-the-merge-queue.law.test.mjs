@@ -23,8 +23,8 @@
 //   - `github.event.pull_request.*` with no merge_group fallback -> empty on
 //     the queue event.
 //
-// REQUIRED_CHECKS mirrors the ruleset's required_status_checks. When a check is
-// added to the ruleset, add it here in the same change.
+// scripts/ci/required-checks.json mirrors the ruleset's required_status_checks.
+// When a check is added to the ruleset, add it there in the same change.
 // ----------------------------------------------------------------------------
 
 import { test } from 'node:test';
@@ -38,18 +38,7 @@ const { load } = createRequire(import.meta.url)('js-yaml');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WF_DIR = join(ROOT, '.github', 'workflows');
 
-const REQUIRED_CHECKS = [
-  'No Conflict Markers',
-  'No New Undefined Identifiers',
-  'Audit-marker registry vs. tree',
-  'U4.2: No phantom tables',
-  'U4.3: Scheduled jobs actually succeed',
-  'U4.4: Policy functions are executable',
-  'TypeScript Check',
-  'Pre-Deploy Safety Checks',
-  'Top bars own their safe-area inset',
-  'Required browser gates',
-];
+const REQUIRED_CHECKS = JSON.parse(readFileSync(join(ROOT, 'scripts/ci/required-checks.json'), 'utf8'));
 
 const workflows = readdirSync(WF_DIR)
   .filter((f) => /\.ya?ml$/.test(f))

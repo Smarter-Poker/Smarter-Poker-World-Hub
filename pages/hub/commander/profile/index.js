@@ -69,7 +69,7 @@ function FavoriteVenue({ venue, rank }) {
             only - show location instead of undefined session counts. */}
         <p className="text-sm text-[#9FB3C8]">
           {venue.sessions != null
-            ? `${venue.sessions} sessions`
+            ? `${venue.sessions} Sessions`
             : [venue.city, venue.state].filter(Boolean).join(', ') || 'Recent Venue'}
         </p>
       </div>

@@ -448,7 +448,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'La razón es la justicia. Si pudieras empujar algunas fichas, ver cómo reacciona tu rival y luego volver por más, podrías pescar información. Por eso una subida se tiene que anunciar en voz alta primero, o hacerse en un solo movimiento.',
         ],
         bullets: [
-          'String bet (no permitida): empujar algunas fichas hacia adelante y luego volver a tu stack por más sin haber dicho “subo”.',
+          'String bet (no permitida): empujar algunas fichas hacia adelante y luego volver a tu stack por más sin haber anunciado antes el importe total.',
           'Frase de película, declarada call: “Igualo tus 10 y subo 20”. Una vez que dices “call” (igualo), esa es tu acción.',
           'Método más seguro: di primero “subo a 30”. Después de eso puedes hacer varios viajes para contar las fichas.',
           'Método en silencio: cuenta las 30 fichas detrás de tus cartas primero y luego empújalas todas juntas en un solo movimiento suave.',
@@ -655,7 +655,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'En los torneos, una vez que un jugador está all-in y no puede haber más apuestas, todas las manos que siguen en juego se voltean boca arriba antes de repartir las cartas restantes.',
         ],
         cards: {
-          caption: 'Muestre quien muestre primero, el crupier lee las cartas que están boca arriba. Aunque digas “solo carta alta al rey” al mostrar 7♠ 6♠ con 9-8-5-K-2, la escalera al nueve igual te da el bote.',
+          caption: 'Muestre quien muestre primero, el crupier lee las cartas que están boca arriba. Aunque digas “solo carta alta al rey” al mostrar 7♠ 6♠ con 9-8-5-K-2, el crupier reconoce tu escalera al nueve. Si otro jugador muestra 7-6, empatan.',
         },
       },
       {
@@ -729,7 +729,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Nunca menciones las cartas que retiraste mientras la mano se sigue jugando.',
           'No te quejes, no golpees la mesa ni señales el board cuando habría ayudado a tu mano retirada.',
           'Nunca le des consejos a un amigo durante una mano, y nunca le pidas consejo a nadie.',
-          'Aunque los jugadores estén all-in, no digas nada sobre las manos hasta que se volteen las cartas.',
+          'Aunque los demás estén all-in y sus cartas estén boca arriba, no reveles tus cartas descartadas hasta que termine la mano.',
         ],
       },
       {
@@ -866,7 +866,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Comisiones de la casa en partidas privadas, y cómo llamar al floor',
         paragraphs: [
-          'Antes de sentarte en cualquier partida privada, pregunta cómo funciona la comisión de la casa. Las salas de póker con licencia anuncian su rake y le ponen un tope, por ejemplo 10% de cada bote hasta un máximo de 5 o 6 en una partida de 1/2, o anuncian un cobro fijo por cada media hora. Algunas partidas privadas cobran un porcentaje sin tope. Quitar el 10% de cada bote grande saca tantas fichas que incluso un jugador con habilidad puede terminar perdiendo con el tiempo.',
+          'Antes de sentarte en cualquier partida privada, pregunta cómo funciona la comisión de la casa. Muchas salas anuncian una comisión con tope, por ejemplo 10% de cada bote hasta un máximo de 5 o 6 en una partida de 1/2, o anuncian un cobro fijo por cada media hora. Algunas partidas privadas cobran un porcentaje sin tope. Quitar el 10% de cada bote grande saca tantas fichas que incluso un jugador con habilidad puede terminar perdiendo con el tiempo.',
           'Si en una mesa de una sala de póker surge una disputa o un posible angle shoot, no discutas con el otro jugador ni con el crupier. Protege tus cartas, mantén la calma y pregunta: “¿Podemos llamar al floor, por favor?”. El supervisor de sala está ahí para tomar una decisión neutral.',
         ],
         bullets: [
@@ -913,7 +913,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
   'keep-the-game-moving': {
     headline: 'Mantén el juego en marcha',
     summary:
-      'Sigue la acción mientras otros deciden, guarda tu teléfono durante una mano y dale a todos tiempo para aprender.',
+      'Sigue la acción mientras otros deciden, guarda tu teléfono durante una mano y dales a todos tiempo para aprender.',
     workedExample:
       'Un jugador nuevo pregunta cuánto cuesta igualar. Dale tiempo al crupier para responder y evita dar consejos de estrategia mientras la mano sigue viva.',
     sections: [
@@ -1000,7 +1000,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Muchas mesas en línea te dejan elegir una acción antes de tu turno, como “Pasar/Retirarse”. Usarla con una mano que de todos modos tirarías mantiene el juego en marcha. Eso sí, evita “Igualar cualquier apuesta” (Call Any): puede comprometer todo tu stack si igualar cuesta tanto como te queda o más.',
         ],
         bullets: [
-          'Atajo seguro: elige “Retirarse” o “Pasar/Retirarse” por adelantado con manos que no vas a jugar.',
+          'Si vas a retirarte ante cualquier apuesta, “Pasar/Retirarse” te permite pasar gratis. Usa “Retirarse” solo si ya hay una apuesta y quieres retirarte.',
           'Atajo arriesgado: evita “Igualar cualquier apuesta” y “Subir cualquier apuesta”. Lee la apuesta real cuando llegue tu turno.',
           'Busca ajustes de pantalla que ayuden, como una baraja con un color distinto para cada palo, si el sitio la ofrece.',
         ],
@@ -1153,7 +1153,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         paragraphs: [
           'En la mayoría de las partidas de cash, un jugador nuevo pone una ciega para recibir cartas de inmediato o espera hasta que la ciega grande llegue a su asiento. El crupier te puede preguntar: “¿Quieres poner la ciega o esperar a la ciega grande?”.',
           'Poner ahora cuesta una ciega grande que de otro modo no pagarías, y tus ciegas normales igual llegan después. Esperar no cuesta nada; simplemente te quedas fuera unas cuantas manos. La mayoría de los principiantes deberían esperar: te ahorras la ciega extra y tienes unas cuantas manos para observar la mesa.',
-          'Las salas cambian. Algunas reparten cartas a los jugadores nuevos sin que pongan nada, y si tu asiento está entre el botón y la ciega pequeña, la mayoría de las salas te hacen esperar hasta que el botón te haya pasado. Pregúntale al crupier qué se aplica.',
+          'Las reglas varían según la sala. Algunas reparten cartas a los jugadores nuevos sin que pongan nada, y si tu asiento está entre el botón y la ciega pequeña, la mayoría de las salas te hacen esperar hasta que el botón te haya pasado. Pregúntale al crupier qué se aplica.',
         ],
         bullets: [
           'Esperar a la ciega grande es gratis. Poner ahora cuesta una ciega grande extra.',
@@ -1226,7 +1226,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         heading: 'Lleva la cuenta del bote',
         paragraphs: [
           'En línea, la pantalla muestra el bote. En una mesa en vivo llevas la cuenta tú mismo. No intentes contar el montón del centro. Suma cada ronda de apuestas cuando se cierra.',
-          'Ejemplo en 1/2: el cutoff sube a 10, el botón y la ciega grande igualan, y la ciega pequeña se retira. El bote son 10 de cada uno de esos tres jugadores más la ficha de 1 de la ciega pequeña: 31. En el flop la ciega grande pasa, el cutoff apuesta 15, el botón iguala y la ciega grande se retira, lo que suma 30. Así llegan 61 al turn. En la mesa, con acercarte es suficiente.',
+          'Ejemplo en 1/2: el cutoff sube a 10, el botón iguala, la ciega pequeña se retira y la ciega grande iguala. El bote son 10 de cada uno de esos tres jugadores más la ficha de 1 de la ciega pequeña: 31. En el flop la ciega grande pasa, el cutoff apuesta 15, el botón iguala y la ciega grande se retira, lo que suma 30. Así llegan 61 al turn. En la mesa, con acercarte es suficiente.',
         ],
         bullets: [
           'Lleva la cuenta del bote sumando cada ronda: antes del flop, luego las apuestas del flop, luego las del turn.',

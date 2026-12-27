@@ -55,6 +55,8 @@ export default function handler(req, res) {
     bar_league_software_url: `${SITE_ORIGIN}/club-commander/bar-poker-league-software`,
     charity_software_url: `${SITE_ORIGIN}/club-commander/charity-poker-tournament-software`,
     qr_poster_url: `${SITE_ORIGIN}/club-commander/home-game-qr-poster`,
+    migration_guide_url: `${SITE_ORIGIN}/club-commander/migrate-home-game-to-club-commander`,
+    rss_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.xml`,
     international_urls: {
       es: `${SITE_ORIGIN}/es/juegos-poker-caseros`,
       pt: `${SITE_ORIGIN}/pt/jogos-poker-caseiros`,
