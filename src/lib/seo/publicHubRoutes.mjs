@@ -34,6 +34,7 @@ export const PUBLIC_HUB_STATIC_ROUTES = Object.freeze([
   { path: '/hub/help', priority: '0.5', changefreq: 'monthly' },
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/home-games/host-guide', priority: '0.6', changefreq: 'monthly' },
+  { path: '/hub/home-games/host', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/home-games/in', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/home-games/near-me', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/install', priority: '0.7', changefreq: 'monthly' },
