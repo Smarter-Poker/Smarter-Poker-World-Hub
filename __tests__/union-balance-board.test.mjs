@@ -328,7 +328,7 @@ test('the new invoice surfaces are wired in, have no em dashes or emoji, and the
         assert.doesNotMatch(source, /\p{Extended_Pictographic}/u, `${file} has no emoji`);
     }
     const page = fs.readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
-    assert.match(page, /import InvoicesFolder from '\.\.\/\.\.\/src\/components\/messenger\/InvoicesFolder';/);
+    assert.match(page, /(?:import InvoicesFolder from|const InvoicesFolder = dynamic\(\(\) => import\()\s*'\.\.\/\.\.\/src\/components\/messenger\/InvoicesFolder'/);
     const sql = fs.readFileSync(new URL('../supabase/migrations/20261203005106_union_balance_board_and_paid_history.sql', import.meta.url), 'utf8');
     const body = sql.split('\nCOMMIT;')[0];
     assert.doesNotMatch(body, /\b(INSERT INTO|UPDATE public\.|DELETE FROM|TRUNCATE|CREATE TABLE|ALTER TABLE)\b/i, 'no writes and no table DDL');

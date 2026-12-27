@@ -65,7 +65,8 @@ export async function flushPendingBugReports(fetchImpl = typeof fetch === 'funct
     const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
     let delivered = 0;
     const remaining = [];
-    for (const entry of queue) {
+    for (let idx = 0; idx < queue.length; idx += 1) {
+        const entry = queue[idx];
         if (inFlightBugReplayIds.has(entry.requestId)) {
             remaining.push(entry);
             continue;
@@ -80,7 +81,11 @@ export async function flushPendingBugReports(fetchImpl = typeof fetch === 'funct
                 },
                 body: JSON.stringify(entry.payload),
             });
-            if (resp.ok || resp.status === 400 || resp.status === 429) {
+            if (resp.status === 429) {
+                remaining.push(entry, ...queue.slice(idx + 1));
+                break;
+            }
+            if (resp.ok || resp.status === 400) {
                 if (resp.ok) delivered += 1;
             } else {
                 remaining.push(entry);
