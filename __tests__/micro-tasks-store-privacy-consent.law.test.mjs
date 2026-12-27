@@ -117,7 +117,7 @@ test('feed, launch, start, privacy, export, and deletion stay wired', () => {
   const policy = read('docs/offerwall-in-app-policy.md');
   assert.match(policy, /3\.2\.2\(x\)/);
   assert.match(policy, /9898684/);
-  const migration = read('supabase/migrations/20261227070000_earn_diamonds_consent.sql');
+  const migration = read('supabase/migrations/20261227104606_earn_diamonds_consent.sql');
   assert.match(migration, /REVOKE ALL ON public\.earn_diamonds_consent FROM PUBLIC, anon, authenticated, service_role/);
   assert.match(migration, /GRANT SELECT ON public\.earn_diamonds_consent TO authenticated/);
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE, DELETE ON public\.earn_diamonds_consent TO service_role/);

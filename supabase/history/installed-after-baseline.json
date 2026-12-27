@@ -3277,6 +3277,12 @@
       "sha256": "95cfb82d9f35309194d6f95a425eca6eb4564e60c8743d688305c750ea058544",
       "installedVersion": "20261227014640",
       "installedName": "academy_page_films"
+    },
+    {
+      "path": "supabase/migrations/20261227104606_earn_diamonds_consent.sql",
+      "sha256": "6e9053b6b47ef0fcc807555c376174e01a9869045305e5b3943a14363834c327",
+      "installedVersion": "20261227104606",
+      "installedName": "earn_diamonds_consent"
     }
   ]
 }
