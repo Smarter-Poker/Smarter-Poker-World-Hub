@@ -362,9 +362,10 @@ test('restricted: the public venue listing does not publish home game host accou
             return q;
         },
     };
-    const run = new Function('getSupabase', 'HOME_GROUP_INACTIVITY_DAYS', 'publicHomeGroupsByLinkedPages', 'publicHomeGameSettings', 'publicDistanceToGroup', 'jitterCoord', 'shieldPublicHomeGameAddress', 'homeGameUrl',
+    const { offeredGames, tournamentCard } = await import('../src/lib/home-games/venueSchedule.mjs');
+    const run = new Function('venueTournaments', 'offeredGames', 'tournamentCard', 'getSupabase', 'HOME_GROUP_INACTIVITY_DAYS', 'publicHomeGroupsByLinkedPages', 'publicHomeGameSettings', 'publicDistanceToGroup', 'jitterCoord', 'shieldPublicHomeGameAddress', 'homeGameUrl',
         `${source.slice(start, end)}; return fetchPublicHomeGroups;`);
-    const fetchPublicHomeGroups = run(() => db, 45, projection.publicHomeGroupsByLinkedPages, projection.publicHomeGameSettings, () => ({ miles: null }), () => ({ lat: 41.9, lng: -87.8 }), (v) => v, () => '/hub/home-games/kitchen-table');
+    const fetchPublicHomeGroups = run(async () => new Map(), offeredGames, tournamentCard, () => db, 45, projection.publicHomeGroupsByLinkedPages, projection.publicHomeGameSettings, () => ({ miles: null }), () => ({ lat: 41.9, lng: -87.8 }), (v) => v, () => '/hub/home-games/kitchen-table');
     const rows = await fetchPublicHomeGroups({ state: 'IL' });
     assert.equal(rows.length, 1);
     assert.equal(rows[0].name, 'Kitchen Table');

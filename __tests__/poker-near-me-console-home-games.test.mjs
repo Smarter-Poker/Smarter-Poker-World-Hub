@@ -303,7 +303,8 @@ test('first game writes confirm only durable identifiers and never retry an unkn
     const result = await submitHomeGameOccurrence(async (url, init) => {
       calls.push({ url, init });
       return { ok: status < 300, status, json: async () => body };
-    }, { group_id: 'group-a' }, 'scoped-token', 'same-operation');
+    }, { group_id: 'group-a', address: 'Private Street', location_notes: 'Gate', notes_for_attendees: 'Side Door' }, 'scoped-token', 'same-operation');
+    assert.deepEqual(JSON.parse(calls[0].init.body), { group_id: 'group-a', address: null });
     assert.equal(result.status, expected);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].init.headers['X-Idempotency-Key'], 'same-operation');

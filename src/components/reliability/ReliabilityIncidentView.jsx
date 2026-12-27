@@ -1,12 +1,12 @@
 import React from 'react';
 import Link from 'next/link';
-import CopyAgentHandoffButton from './CopyAgentHandoffButton';
+import CopyAgentHandoffButton, { ShareHandoffButton } from './CopyAgentHandoffButton';
 import { formatChicagoTime, reliabilityScopeEntries } from '../../lib/messenger/reliabilityIncident.mjs';
 
 // Read-only view of one reliability incident. It renders what the authorized
 // read returned and nothing else: every state other than "ready" carries no
 // incident field at all.
-const C = { bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B', border: '#DADDE1', blue: '#0084FF', red: '#B42318' };
+const C = { bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B', border: '#DADDE1', blue: '#0084FF', red: '#B42318', green: '#10B981' };
 
 const STATE_COPY = {
     loading: ['Loading Incident', 'Reading The Incident With Your Account.'],
@@ -35,13 +35,39 @@ function Field({ name, children }) {
     </div>;
 }
 
-export default function ReliabilityIncidentView({ state, incident, onRetry }) {
+export default function ReliabilityIncidentView({
+    state,
+    incident,
+    onRetry,
+    backHref = '/hub/messenger',
+    backLabel = 'Back To Messenger',
+    triageState = null,
+    triageBusy = '',
+    triageError = '',
+    onClaim = null,
+    onResolve = null,
+}) {
     const shell = (children) => <main data-testid="reliability-incident" data-state={state} style={{
         minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box',
         background: C.bg, color: C.text, padding: '16px 12px 88px', fontFamily: "'Segoe UI', system-ui, sans-serif",
     }}>
         <div style={{ maxWidth: 720, margin: '0 auto', minWidth: 0 }}>
-            <Link href="/hub/messenger" style={button}>Back To Messenger</Link>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <Link href={backHref} data-testid="incident-back-link" style={button}>{backLabel}</Link>
+                {state === 'ready' && incident && typeof onClaim === 'function' && triageState !== 'claimed' && triageState !== 'resolved' && (
+                    <button type="button" data-testid="incident-page-claim" disabled={Boolean(triageBusy)} onClick={onClaim}
+                        style={{ ...button, opacity: triageBusy ? 0.65 : 1 }}>
+                        {triageBusy === 'claimed' ? 'Claiming...' : 'Claim Incident'}
+                    </button>
+                )}
+                {state === 'ready' && incident && typeof onResolve === 'function' && triageState !== 'resolved' && (
+                    <button type="button" data-testid="incident-page-resolve" disabled={Boolean(triageBusy)} onClick={onResolve}
+                        style={{ ...button, color: C.green, opacity: triageBusy ? 0.65 : 1 }}>
+                        {triageBusy === 'resolved' ? 'Resolving...' : 'Resolve Incident'}
+                    </button>
+                )}
+            </div>
+            {triageError && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, fontWeight: 600, color: C.red }}>{triageError}</p>}
             {children}
         </div>
     </main>;
@@ -57,6 +83,8 @@ export default function ReliabilityIncidentView({ state, incident, onRetry }) {
 
     const scope = reliabilityScopeEntries(incident.scope);
     const labels = reliabilityScopeEntries(incident.labels);
+    const effectiveStatus = triageState || incident.status;
+    const effectiveResolution = triageState === 'resolved' ? 'resolved' : incident.resolutionState;
     return shell(<>
         <section style={card}>
             <div style={{ fontSize: 12, fontWeight: 700, color: C.textSec, letterSpacing: '0.4px' }}>Reliability Incident · Read Only</div>
@@ -68,8 +96,8 @@ export default function ReliabilityIncidentView({ state, incident, onRetry }) {
                 {incident.source && <Field name="Source">{incident.source}</Field>}
                 {incident.environment && <Field name="Environment">{label(incident.environment)}</Field>}
                 <Field name="Severity">{label(incident.severity)}</Field>
-                <Field name="Status">{label(incident.status)}</Field>
-                <Field name="Resolution State">{label(incident.resolutionState)}</Field>
+                <Field name="Status">{label(effectiveStatus)}</Field>
+                <Field name="Resolution State">{label(effectiveResolution)}</Field>
                 {incident.closureBasis && <Field name="Closure Basis">{label(incident.closureBasis)}</Field>}
                 <Field name="First Observation">{formatChicagoTime(incident.firstObservedAt)}</Field>
                 <Field name="Latest Observation">{formatChicagoTime(incident.latestObservedAt)}</Field>
@@ -129,6 +157,10 @@ export default function ReliabilityIncidentView({ state, incident, onRetry }) {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                         <CopyAgentHandoffButton getText={() => incident.handoff} style={button}
                             statusStyle={{ fontSize: 13, fontWeight: 600, color: C.red }} />
+                        <ShareHandoffButton getText={() => incident.handoff}
+                            title="Smarter.Poker Incident Handoff"
+                            testId="share-incident-page-handoff"
+                            style={button} />
                     </div>
                 </>
                 : <p style={{ margin: 0, fontSize: 14, color: C.textSec }}>No Handoff Text Was Returned For This Incident.</p>}

@@ -2,18 +2,43 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 import CopyAgentHandoffButton, { ShareHandoffButton } from '../reliability/CopyAgentHandoffButton';
-import { readReliabilityIncidentOnce, reliabilityHandoffText, formatChicagoTime } from '../../lib/messenger/reliabilityIncident.mjs';
+import {
+    readReliabilityIncidentOnce,
+    reliabilityHandoffText,
+    formatChicagoTime,
+    subscribeReliabilityIncidentUpdates,
+} from '../../lib/messenger/reliabilityIncident.mjs';
 
-// Open Incident and Copy Agent Handoff above a Reliability Controller body.
-// MessageBubble mounts this only for the platform sender with the
-// reliability_incident kind; see reliabilityIncidentControls.
-export default function ReliabilityIncidentControls({ incidentId, href, content, onIncidentLoaded, theme: C }) {
+const ORIGIN_STORAGE_KEY = 'sp:last-incident-origin';
+
+// Open Incident, Copy Agent Handoff, Share, and optional owner Claim / Resolve
+// controls above a Reliability Controller body. MessageBubble mounts this only
+// for the platform sender with the reliability_incident kind.
+export default function ReliabilityIncidentControls({
+    incidentId,
+    href,
+    content,
+    conversationId = null,
+    messageId = null,
+    triageState = null,
+    onTriageIncident = null,
+    onIncidentLoaded,
+    theme: C,
+}) {
     // The authorized handoff is read ahead of the tap so the copy itself is
     // synchronous. Until it arrives, or if it is refused, the message text is
     // the handoff.
     const read = useRef(null);
     const onLoadedRef = useRef(onIncidentLoaded);
     onLoadedRef.current = onIncidentLoaded;
+    const [triageBusy, setTriageBusy] = useState('');
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
+
     useEffect(() => {
         let current = true;
         read.current = null;
@@ -24,8 +49,46 @@ export default function ReliabilityIncidentControls({ incidentId, href, content,
                 onLoadedRef.current?.(result);
             });
         }
-        return () => { current = false; };
+        const unsubscribe = incidentId
+            ? subscribeReliabilityIncidentUpdates((update) => {
+                if (!current || update.incidentId !== incidentId.toLowerCase()) return;
+                readReliabilityIncidentOnce(supabase, incidentId).then((result) => {
+                    if (!current) return;
+                    read.current = result;
+                    onLoadedRef.current?.(result);
+                });
+            })
+            : () => {};
+        return () => {
+            current = false;
+            unsubscribe();
+        };
     }, [incidentId]);
+
+    const handleOpenClick = (event) => {
+        event.stopPropagation();
+        if (typeof window !== 'undefined' && incidentId && conversationId) {
+            try {
+                window.sessionStorage.setItem(ORIGIN_STORAGE_KEY, JSON.stringify({
+                    incidentId: incidentId.toLowerCase(),
+                    conversationId,
+                    messageId: messageId || null,
+                    at: Date.now(),
+                }));
+            } catch { /* sessionStorage restriction is non-fatal */ }
+        }
+    };
+
+    const runTriage = async (event, nextState) => {
+        event.stopPropagation();
+        if (triageBusy || typeof onTriageIncident !== 'function' || !incidentId) return;
+        setTriageBusy(nextState);
+        try {
+            await onTriageIncident({ incidentId, triageState: nextState, messageId });
+        } finally {
+            if (mountedRef.current) setTriageBusy('');
+        }
+    };
 
     const control = {
         flex: '1 1 140px', minHeight: 44, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center',
@@ -33,8 +96,9 @@ export default function ReliabilityIncidentControls({ incidentId, href, content,
         background: C.card, color: C.blue, fontSize: 14, fontWeight: 700, lineHeight: 1.2, textAlign: 'center',
         textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit',
     };
+    const showOwnerTriage = typeof onTriageIncident === 'function' && Boolean(incidentId);
     return <div data-testid="reliability-incident-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10, maxWidth: '100%' }}>
-        {href && <Link href={href} data-testid="open-incident" onClick={(event) => event.stopPropagation()} style={control}>
+        {href && <Link href={href} data-testid="open-incident" onClick={handleOpenClick} style={control}>
             Open Incident
         </Link>}
         <CopyAgentHandoffButton getText={() => reliabilityHandoffText(read.current, content)} style={control}
@@ -42,6 +106,22 @@ export default function ReliabilityIncidentControls({ incidentId, href, content,
         <ShareHandoffButton getText={() => reliabilityHandoffText(read.current, content)}
             title="Smarter.Poker Incident Handoff" testId="share-incident-handoff"
             style={{ ...control, flex: '0 1 auto', minWidth: 88 }} />
+        {showOwnerTriage && triageState !== 'claimed' && triageState !== 'resolved' && (
+            <button type="button" data-testid="claim-reliability-incident"
+                disabled={Boolean(triageBusy)}
+                onClick={(e) => void runTriage(e, 'claimed')}
+                style={{ ...control, flex: '0 1 auto', minWidth: 96, opacity: triageBusy ? 0.65 : 1 }}>
+                {triageBusy === 'claimed' ? 'Claiming...' : 'Claim'}
+            </button>
+        )}
+        {showOwnerTriage && triageState !== 'resolved' && (
+            <button type="button" data-testid="resolve-reliability-incident"
+                disabled={Boolean(triageBusy)}
+                onClick={(e) => void runTriage(e, 'resolved')}
+                style={{ ...control, flex: '0 1 auto', minWidth: 96, color: C.green || '#10b981', opacity: triageBusy ? 0.65 : 1 }}>
+                {triageBusy === 'resolved' ? 'Resolving...' : 'Resolve'}
+            </button>
+        )}
     </div>;
 }
 

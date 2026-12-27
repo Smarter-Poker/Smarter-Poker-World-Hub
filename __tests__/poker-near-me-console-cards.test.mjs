@@ -88,8 +88,8 @@ test('check-in dialog behaviour survived: history, scrim, Escape, trap, focus, s
 
 test('check-in logic, API calls, auth gating, errors and analytics are unchanged', () => {
   const card = read(`${DIR}/VenueCard.js`);
-  assert.match(card, /const handleCheckinOpen = \(e\) => \{\s*e\.stopPropagation\(\);\s*if \(!requireOnlineNow\(toast\)\) return;\s*triggerHaptic\('light'\);/);
-  assert.match(card, /const handleCheckinSubmit = async \(\) => \{\s*if \(checkinBusy \|\| !checkinMsg\.trim\(\)\) return;\s*if \(!requireOnlineNow\(toast\)\) return;\s*triggerHaptic\('success'\);/);
+  assert.match(card, /const handleCheckinOpen = \(e\) => \{\s*if \(venue\.venue_type === 'home_game'\) return;\s*e\.stopPropagation\(\);\s*if \(!requireOnlineNow\(toast\)\) return;\s*triggerHaptic\('light'\);/);
+  assert.match(card, /const handleCheckinSubmit = async \(\) => \{\s*if \(venue\.venue_type === 'home_game'\) return;\s*if \(checkinBusy \|\| !checkinMsg\.trim\(\)\) return;\s*if \(!requireOnlineNow\(toast\)\) return;\s*triggerHaptic\('success'\);/);
   assert.match(card, /const token = getAccessToken\(\);\s*if \(!token\) \{ if \(onNavigate\) onNavigate\('\/auth\/login'\); return; \}/);
   assert.match(card, /fetch\('\/api\/poker\/checkins', \{\s*method: 'POST',/);
   assert.match(card, /venue_id: venueIdInt,\s*user_name: userDisplayName,\s*message: checkinMsg\.trim\(\),/);
@@ -116,7 +116,7 @@ test('every venue card action stays wired and keyboard operable', () => {
   assert.match(card, /<button type="button" className="pnm-card-plate pnm-card-plate--secondary pnm-console-card__checkin-plate" onClick=\{handleCheckinOpen\}/);
   assert.match(card, /<button type="button" className="pnm-card-plate pnm-card-plate--primary pnm-console-card__details-plate" onClick=\{e => \{ e\.stopPropagation\(\); onNavigate && onNavigate\(detailUrl\); \}\}/);
   assert.match(card, /onNavigate\('\/hub\/messenger\?to=' \+ venue\.host_id/);
-  assert.match(card, /onNavigate\(detailUrl \+ '\?tab=tournaments'\)/);
+  assert.match(card, /onNavigate\(detailUrl \+ \(venue\.venue_type === 'home_game' \? '#upcoming-tournaments' : '\?tab=tournaments'\)\)/);
   assert.match(card, /onNavigate\(detailUrl \+ '#checkins'\)/);
   assert.match(card, /onNavigate\(detailUrl \+ '\?action=review'\)/);
   // The formerly unreachable controls are real buttons now.

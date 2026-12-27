@@ -461,7 +461,7 @@ export default function HomeGamesByState({
     },
     {
       question: `Are Host Residential Addresses In ${stateName} Kept Private?`,
-      answer: `Yes. Smarter.Poker Never Publishes Exact Residential Street Addresses Or Raw Home Coordinates On Public Directory Pages. Exact Locations Are Shared Only After The Host Approves A Player's RSVP Seat Request.`,
+      answer: `Yes. Smarter.Poker Never Publishes Exact Residential Street Addresses Or Raw Home Coordinates On Public Directory Pages. Contact The Host Directly For The Address.`,
     },
     {
       question: `What Free Tools Can Home Game Hosts In ${stateName} Use?`,
@@ -560,7 +560,7 @@ export default function HomeGamesByState({
                   name: `Are Host Residential Addresses In ${stateName} Kept Private?`,
                   acceptedAnswer: {
                     '@type': 'Answer',
-                    text: `Yes. Smarter.Poker Never Publishes Exact Residential Street Addresses Or Raw Home Coordinates On Public Directory Pages. Exact Locations Are Shared Only After The Host Approves A Player's RSVP Seat Request.`,
+                    text: `Yes. Smarter.Poker Never Publishes Exact Residential Street Addresses Or Raw Home Coordinates On Public Directory Pages. Contact The Host Directly For The Address.`,
                   },
                 },
                 {

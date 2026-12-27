@@ -1,3 +1,4 @@
+import { discoverPages } from '../../lib/home-games/savedSearchMatch.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOCATION_KEY, nearbyDiscoverUrl, nearbyOpenSeats, savedLocation } from '../../lib/home-games/openSeatsNearby.mjs';
 import styles from './HomeGameLineup.module.css';
@@ -17,6 +18,8 @@ export default function OpenSeatsNearby(props) {
 function OpenSeatsNearbyList({ exclude = [] }) {
   const [groups, setGroups] = useState(null);
   const [status, setStatus] = useState('idle');
+  const excluded = useRef(exclude);
+  excluded.current = exclude;
   const request = useRef(0);
   const abort = useRef(null);
 
@@ -27,12 +30,15 @@ function OpenSeatsNearbyList({ exclude = [] }) {
     abort.current = control;
     setStatus('loading');
     try {
-      const reply = await fetch(nearbyDiscoverUrl(fix), { signal: control.signal });
+      const found = await discoverPages(async offset => {
+      const reply = await fetch(nearbyDiscoverUrl(fix) + '&offset=' + offset, { signal: control.signal });
       if (!(reply.headers.get('content-type') || '').includes('application/json')) throw new Error('Unavailable');
       const body = await reply.json();
       if (!reply.ok || !body.success || !Array.isArray(body.groups)) throw new Error('Unavailable');
+      return body;
+      }, rows => nearbyOpenSeats(rows, { exclude: excluded.current }).length >= 5);
       if (seq !== request.current) return;
-      setGroups(body.groups);
+      setGroups(found);
       setStatus('ready');
     } catch (e) {
       if (e?.name === 'AbortError' || seq !== request.current) return;

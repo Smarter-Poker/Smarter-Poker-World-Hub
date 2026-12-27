@@ -68,6 +68,19 @@ const PHASE59_PROBES = [
   { path: '/compare/best-ai-poker-coaches-2027.md', type: 'text/markdown' },
   { path: '/guides/how-to-run-a-poker-home-game-league', type: 'text/html' },
   { path: '/guides/how-to-run-a-poker-home-game-league.md', type: 'text/markdown' },
+  { path: '/club-commander/home-game-partners', type: 'text/html' },
+  { path: '/club-commander/home-game-partners?format=md', type: 'text/markdown' },
+  { path: '/club-commander/home-game-templates', type: 'text/html' },
+  { path: '/club-commander/home-game-templates?format=md', type: 'text/markdown' },
+  { path: '/club-commander/bar-poker-league-software', type: 'text/html' },
+  { path: '/club-commander/bar-poker-league-software?format=md', type: 'text/markdown' },
+  { path: '/club-commander/charity-poker-tournament-software', type: 'text/html' },
+  { path: '/club-commander/charity-poker-tournament-software?format=md', type: 'text/markdown' },
+  { path: '/club-commander/home-game-qr-poster', type: 'text/html' },
+  { path: '/club-commander/home-game-qr-poster?format=md', type: 'text/markdown' },
+  { path: '/es/juegos-poker-caseros', type: 'text/html' },
+  { path: '/pt/jogos-poker-caseiros', type: 'text/html' },
+  { path: '/api/ai/home-games', type: 'application/json' },
 ];
 
 async function main() {

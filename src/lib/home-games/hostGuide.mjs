@@ -37,7 +37,7 @@ export const HOST_GUIDE_SECTIONS = Object.freeze([
     'This Guide Is General Information, Not Legal Advice.',
   ] },
   { id: 'safety', heading: 'Game-Night Safety', points: [
-    'The Exact Address Is Shown Only To Players You Approve, And You Can See Who Has Opened It.',
+    'Maps Show Only A General Location. Players Contact You Directly For The Address, Even After Approval.',
     'Players Can Share The Game Time And General Area With Someone They Trust, And Can Report A Problem During The Night Straight To Our Safety Team.',
     'If Someone Looks Underage, Flag Them From Your Member List. They Cannot Join Other Games Until Our Team Reviews It.',
     'In An Emergency, Call 911 First.',
@@ -51,7 +51,7 @@ export const HOST_GUIDE_SECTIONS = Object.freeze([
 
 export const HOST_GUIDE_FAQ = Object.freeze([
   ['Can I Charge Players To Host?', 'No. Hosts May Not Take A Rake, House Cut, Seat Fee Or Any Other Payment For Hosting.'],
-  ['Do Players See My Address?', 'Only Players You Approve See The Exact Address, And You Can See Who Has Opened It.'],
+  ['Do Players See My Address?', 'Maps Show Only A General Location. Players Contact You Directly For The Address, Even After Approval.'],
   ['Why Do I Need To Verify My Phone?', 'A Verified Phone Is Required To List A Game Publicly. Players See A Verified Host Badge; Your Number Is Never Shown.'],
   ['What If I Lose Signal During The Game?', 'The Game Desk Keeps Working From Your Phone And Sends Your Changes When You Reconnect.'],
 ]);

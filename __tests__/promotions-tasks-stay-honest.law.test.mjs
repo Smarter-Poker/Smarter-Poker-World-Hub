@@ -62,10 +62,11 @@ const CATALOG = [{
 for (const file of ['start', 'activity']) {
   test(`/api/offerwall/${file} stores the catalog amount, whatever the browser claims`, async () => {
     const approved = {
-      id: 'admantum:100129', provider: 'admantum', offer_id: '100129', status: 'live',
-      title: 'Fusion Blocks - Android - CPE - US', category: 'games',
-      description: 'Complete Level 10 to unlock this content.', requirements: 'Install & follow instructions',
-      payout_diamonds: 130, milestones: null, claimed_minutes: 9,
+      id: 'admantum:19670967', provider: 'admantum', offer_id: '19670967', status: 'live',
+      title: 'Ipsos iSay', category: 'surveys',
+      description: 'Open the app, complete the registration process and complete 2 surveys successfully.',
+      requirements: 'Open the app, complete the registration process and complete 2 surveys successfully.',
+      payout_diamonds: 90, milestones: null, claimed_minutes: 9,
     };
     const store = db({ micro_task_offers: [...CATALOG, approved] });
     await withEnv(ENV, async () => {
@@ -100,7 +101,7 @@ for (const file of ['start', 'activity']) {
     });
     const rows = store.inserts.map((item) => item.row);
     assert.deepEqual(rows.slice(0, 2).map(row => [row.listed_diamonds, row.diamonds, row.offer_id, row.title, row.claimed_minutes]),
-      Array.from({ length: 2 }, () => [130, 130, '100129', approved.title, 9]));
+      Array.from({ length: 2 }, () => [90, 90, '19670967', approved.title, 9]));
     rows.splice(0, 2);
     if (file === 'start') {
       assert.deepEqual(rows.map(row => [row.listed_diamonds, row.diamonds]), [[1000, 1000]]);

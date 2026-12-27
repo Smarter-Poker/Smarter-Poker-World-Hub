@@ -121,3 +121,49 @@ test('phone venue sheet stays centered within the bottom of the map', () => {
     assert.deepEqual(events,{});
   } finally { if (savedWindow === undefined) delete globalThis.window; else globalThis.window = savedWindow; }
 });
+
+test('tour details are limited to filtered venues and states regardless of headquarters', async () => {
+  const { tourStopsInArea } = await import('../src/lib/poker-near-me/scheduleDiscovery.mjs');
+  const local = { venue: 'Victoria', location: 'Elgin, IL', latitude: 42.03, longitude: -88.28 };
+  const other = { venue: 'Hammond', state: 'IN', latitude: 41.69, longitude: -87.5 };
+  const far = { location: 'Las Vegas, NV', latitude: 36, longitude: -115 };
+  const [tour] = localTours([{ headquarters: far.location, regions:['NV'], stops_2026:[local, far], series_2027:[other], upcoming_series:[local] }], {lat:41.71,lng:-87.75}, 50, []);
+  assert.deepEqual(tourStopsInArea(tour), [local, other]);
+  assert.deepEqual(tourStopsInArea(tour, 'IL'), [local]);
+  assert.deepEqual(tourStopsInArea(tour, 'NV'), []);
+});
+
+test('cash room search filters the local map and list without selecting a suggestion', async () => {
+  const { cashRoomSearch } = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  const rooms = [{id:1,name:'Rivers Casino Des Plaines'}, {id:2,name:'Windy City'}, {id:3,name:'Rivers East'}];
+  assert.deepEqual(cashRoomSearch(rooms,' rivers ',null), [rooms[0],rooms[2]]);
+  assert.deepEqual(cashRoomSearch(rooms,'Rivers',rooms[0]), [rooms[0]]);
+  assert.deepEqual(cashRoomSearch(rooms.slice(1),'Rivers',rooms[0]), []);
+  assert.deepEqual(cashRoomSearch(rooms,'Reno',null), []);
+  assert.deepEqual(cashRoomSearch(rooms,'W',null), [rooms[1]]);
+  assert.equal(cashRoomSearch(rooms,'',null), rooms);
+});
+
+test('default comparisons select nearby rooms in distance order without national filler', async () => {
+  const { comparisonRooms } = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  const center = {lat:41.71,lng:-87.75,radius:50};
+  const close = {latitude:41.72,longitude:-87.75};
+  const next = {latitude:41.99,longitude:-87.75};
+  const rooms = [{latitude:36,longitude:-115},next,{},close];
+  assert.deepEqual(comparisonRooms(rooms, center), [close,next]);
+  assert.deepEqual(comparisonRooms(rooms, {...center,radius:10}), [close]);
+  assert.deepEqual(comparisonRooms(rooms, null), []);
+});
+
+test('Explore Tours intersects location, search and dates on one stop and omits distant headquarters', async () => {
+  const {scopeTourDirectory} = await import('../src/lib/poker-near-me/scheduleDiscovery.mjs');
+  const local = {location:'Elgin, IL',venue:'Grand Victoria',start:'2026-05-01',end:'2026-05-10'};
+  const source = [{headquarters:'Las Vegas',tour_code:'WSOPC',stops_2026:[local,{...local,state:'IN',venue:'Hammond'}]}];
+  const pick = (q,range) => scopeTourDirectory(source,'IL',q,range,row => row);
+  assert.deepEqual(pick('WSOPC')[0].areaStops, [local]);
+  assert.equal(pick('Grand')[0].headquarters, null);
+  assert.deepEqual(pick('Vegas'), []);
+  assert.deepEqual(pick('Hammond'), []);
+  assert.deepEqual(pick('',{start:'2026-06-01',end:'2026-07-01'}), []);
+  assert.equal(source[0].stops_2026.length, 2);
+});

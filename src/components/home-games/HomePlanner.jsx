@@ -12,15 +12,14 @@ export {planner};
 function Arrival({row,save}) {
   const {setup,venues,helpers}=row;
   const [place,update]=useState({name:setup?.location_name||'',address:setup?.address||'',directions:setup?.directions||''});
-  const [audience,choose]=useState(setup?.audience||'confirmed');
   return <details>
     <summary>Location And Backup Host</summary>
     <form onSubmit={e=>{
       e.preventDefault();
       const values=new FormData(e.currentTarget);
-      save('plan',{...place,helper:values.get('helper'),allowed:values.getAll('allowed'),audience,hours:Number(values.get('hours'))});
+      save('plan',{...place,helper:values.get('helper'),allowed:[],audience:'individual',hours:0});
     }}>
-      <p>These Additional Arrival Details Expire When Play Ends. The Event’s Existing Address Rule Still Applies To Its Original Address. Keep Private Details Out Of Public Notes.</p>
+      <p>Only You Can See These Details. Players Must Contact You Directly For The Address. Keep It Out Of Public Notes.</p>
       {venues && !!Object.keys(venues).length && <label>Saved Locations<select value="" onChange={e=>update(venues[e.target.value]||place)}>
         <option value="">Choose Location</option>{Object.keys(venues).map(k=><option key={k}>{k}</option>)}
       </select></label>}
@@ -31,15 +30,10 @@ function Arrival({row,save}) {
         <button type="button" disabled={!place.name.trim()} onClick={()=>save('venue',place)}>Save To Private Library</button>
         {Object.hasOwn(venues,place.name) && <button type="button" onClick={()=>save('forget_venue',{name:place.name})}>Forget Saved Location</button>}
       </nav>}
-      <label>Reveal To<select value={audience} onChange={e=>choose(e.target.value)}>
-        <option value="confirmed">Confirmed Players</option><option value="members">All Approved Members</option><option value="individual">Selected Members Only</option>
-      </select></label>
-      {audience==='individual' && helpers.map(p=><label key={p.id}><input type="checkbox" name="allowed" value={p.id} defaultChecked={setup?.allowed?.includes(p.id)}/>{p.name}</label>)}
-      <label>Reveal Hours Before Start (0 Means Now)<input type="number" name="hours" required min="0" max="168" defaultValue={setup?.hours??2}/></label>
       <label>Event Backup<select name="helper" defaultValue={setup?.helper||''}>
         <option value="">No Backup</option>{helpers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>
-      <p>Hosts And The Event Backup Can See These Details Immediately. The Backup Can Post Event Updates Until Play Ends. Full Admin Permissions Are Separate.</p>
+      <p>The Backup Can Post Event Updates Until Play Ends. Full Admin Permissions Are Separate.</p>
       <button>Save Arrival Plan</button>
     </form>
   </details>;
@@ -205,16 +199,8 @@ export default function HomePlanner({groupId,initialGame}) {
         {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
       </select></label>}
       {row.helper && <p>You Are The Backup For This Game. Use Announcements To Update Players.</p>}
-      {row.arrival && <article>
-        <h3>{row.arrival.name||'Arrival Details'}</h3>
-        <p>{row.arrival.address}</p><p>{row.arrival.directions}</p>
-        {row.arrival.address && <details>
-          <summary>Directions</summary>
-          <p>Opening A Map Shares This Address With The Selected Provider.</p>
-          <nav>{[['Apple Maps','https://maps.apple.com/?daddr='],['Google Maps','https://www.google.com/maps/dir/?api=1&destination='],['Waze','https://www.waze.com/ul?q=']].map(([name,url])=><a key={name} href={url+encodeURIComponent(row.arrival.address)} rel="noreferrer" target="_blank">{name}</a>)}</nav>
-        </details>}
-      </article>}
-      {row.staff && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
+      {!row.owner && row.active && <p>General Location Only. Contact The Host Directly For The Address.</p>}
+      {row.owner && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
       {row.staff && <HostPlanning row={row} save={save} invite={invite} groupId={groupId}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));

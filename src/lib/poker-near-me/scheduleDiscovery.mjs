@@ -26,3 +26,46 @@ export function nextTourSchedule(tour, today = discoveryDate()) {
   const schedules = orderDiscoverySchedules(rows, today);
   return schedules.find(row => scheduleDateBucket(row, today).group === 0) || null;
 }
+
+// Consume only the stops already admitted by localTours. Headquarters and
+// regions describe the operator, not where a player can enter a tournament.
+function stopRegion(row) {
+  return String(row.state || row.location?.split(',').pop() || '').trim().toUpperCase();
+}
+
+export function tourStopsInArea(tour, state = 'all') {
+  const rows = Object.entries(tour).flatMap(([key, value]) =>
+    /^(?:(?:stops|series)(?:_\d{4})?|upcoming_series)$/.test(key) && Array.isArray(value) ? value : []);
+  const seen = new Set();
+  return orderDiscoverySchedules(rows.filter(row => {
+    if (!row) return false;
+    const region = stopRegion(row);
+    if (state !== 'all' && region !== state) return false;
+    const key = JSON.stringify([row.venue_id, row.venue, row.name, row.city, region, row.start_date || row.event_date, row.end_date, row.location]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }));
+}
+
+// Apply the same constraints to the individual stops used by cards, pins and calendar.
+export function scopeTourDirectory(tours, state, query, range, datesFor) {
+  const q = query.trim().toLowerCase();
+  const contains = value => String(value || '').toLowerCase().includes(q);
+  return tours.flatMap(tour => {
+    const wholeTour = !q || contains(tour.tour_name) || contains(tour.tour_code);
+    const scoped = {...tour, headquarters: null};
+    for (const [key, rows] of Object.entries(tour)) {
+      if (!/^(?:(?:stops|series)(?:_\d{4})?|upcoming_series)$/.test(key) || !Array.isArray(rows)) continue;
+      scoped[key] = rows.filter(row => {
+        if (!row || (state !== 'all' && stopRegion(row) !== state)) return false;
+        if (!wholeTour && ![row.name,row.venue,row.location,row.city,row.state,row.short_name,row.dates].some(contains)) return false;
+        if (!range) return true;
+        const dates = datesFor(row);
+        return dates && dates.end >= range.start && dates.start <= range.end;
+      });
+    }
+    scoped.areaStops = tourStopsInArea(scoped);
+    return scoped.areaStops.length ? [scoped] : [];
+  });
+}

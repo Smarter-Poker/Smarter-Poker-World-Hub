@@ -85,7 +85,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     phaseNumber: 2,
     headline: 'Name the First Bets',
     summary:
-      'A player who matches the big blind before anyone raises is limping. The first player to raise opens the betting for a higher price.',
+      'A player who matches the big blind before anyone raises is limping. If everyone folds to you and you raise, you make an opening raise.',
     workedExample:
       'The big blind is 2 chips. One player puts in 2, then another raises to 8. The first player limped, and the second player raised.',
     durationMin: 4,
@@ -98,7 +98,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         bullets: [
           'Bet 1, the big blind: the forced bet posted before the cards are dealt.',
           'Limp: calling just the big blind when nobody has raised. Phase 3 explains why strong players usually raise instead.',
-          'Open, also called raise first in (RFI), bet 2: the first raise before the flop.',
+          'Open raise, or raise first in (RFI): you raise before anyone has limped or raised. The big blind counts as bet 1, so your raise is bet 2.',
           'Isolation raise: raising after one or more players have limped, aiming to play against fewer opponents.',
           '3-bet, bet 3: a re-raise of the open. For example, the cutoff opens to 3 big blinds and the button re-raises to 9.',
           '4-bet, bet 4: a re-raise of a 3-bet. It usually shows a very strong hand.',
@@ -117,7 +117,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         bullets: [
           'Cold call: calling a raise when you have not yet put any chips in by choice on this betting round.',
           'Squeeze: a 3-bet made after one player has opened and at least one other player has called. For example, the hijack opens, the cutoff calls and the button re-raises.',
-          'Straddle: an optional extra blind, usually twice the big blind, posted before the cards are dealt, most often by the player under the gun. It doubles the stakes for that hand, and the straddler acts last before the flop.',
+          'In a cash game that allows a live straddle, the player under the gun can post an extra blind before the deal, often twice the big blind. That player acts last on the first pass before the flop. Check the house rules.',
         ],
       },
     ],
@@ -152,7 +152,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     phaseNumber: 2,
     headline: 'Name the Bets After the Flop',
     summary:
-      'A player who raised before the flop can bet again on the flop. That second bet is called a continuation bet, often shortened to c-bet.',
+      'When the last player to raise before the flop makes the first bet on the flop, that bet is a continuation bet, or c-bet.',
     workedExample:
       'You raised before the flop. The big blind called and now checks. If you bet this flop, that bet is a continuation bet.',
     durationMin: 4,
@@ -219,10 +219,10 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Describing the flop in two words',
         paragraphs: [
-          'Players describe the shared cards by their suits and by how close together the ranks are. A draw means a hand that needs one more card to become a straight or flush.',
+          'Players describe the shared cards by their suits and by how close together the ranks are. A draw needs help from future cards to complete a hand.',
         ],
         bullets: [
-          'Rainbow: three different suits on the flop, such as K♠ 7♦ 2♣. Nobody can have a flush draw yet.',
+          'Rainbow: three different suits on the flop, such as K♠ 7♦ 2♣. A flush would need both the turn and river.',
           'Two-tone: two cards of one suit, such as J♥ T♥ 8♣. A player holding two hearts has four hearts and needs one more for a flush.',
           'Monotone: all three cards of one suit, such as Q♠ 8♠ 3♠. A player holding two spades already has a flush.',
           'Dry: ranks far apart with few draws, such as K♠ 7♦ 2♣. The hand that leads now often stays ahead.',
@@ -231,7 +231,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         ],
         cards: {
           board: ['Ks', '7d', '2c'],
-          caption: 'A rainbow flop: one spade, one diamond and one club. No two cards share a suit, so nobody can have a flush draw yet.',
+          caption: 'A rainbow flop: one spade, one diamond and one club. With two spades in your hand, you would need spades on both remaining streets. That is a backdoor flush draw.',
         },
       },
       {
@@ -240,7 +240,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Two words for painful losses get mixed up all the time. Telling them apart helps you judge your own play fairly.',
         ],
         bullets: [
-          'Cooler: two very strong hands meet and the weaker one could not reasonably fold, such as pocket kings against pocket aces before the flop, or a set of jacks against a set of kings. Nobody made a mistake.',
+          'A cooler happens when two strong hands meet and the weaker one is hard to fold. Think of pocket kings running into aces at a short-stacked cash table. Losing that hand alone tells you little about the quality of your decision.',
           'Bad beat: you got your chips in as a big favorite, for example 80% or more to win, and lost because the last cards helped your opponent. Winning that way from behind is called a suckout.',
         ],
       },
@@ -300,7 +300,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Four more words round out Course 2.1. Phase 5 shows how to adjust to each player type; for now, learn the names.',
         ],
         bullets: [
-          'Hero and villain: in hand reviews, “hero” is always you and “villain” is your opponent. Neither word is an insult.',
+          'Hero and villain: in hand reviews, “hero” is the player whose decisions we study and “villain” is an opponent. Neither word is an insult.',
           'Muck: the pile of folded cards near the dealer. To “muck” also means to fold, or to throw your cards away unshown at showdown.',
           'Rake: the fee a cardroom charges to run the game. In most live cash games the dealer takes a small percentage of each pot, up to a posted maximum. Some rooms instead charge a fixed amount per half hour in your seat, called time. In a tournament, the fee is part of the entry price.',
           'VPIP (voluntarily put money in pot): the percentage of hands in which a player chooses to call or raise before the flop. Posting a blind does not count. A tight player might be near 20%, while a calling station is often far higher.',
@@ -363,7 +363,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'What about several chips?',
         paragraphs: [
-          'Several chips put out silently are judged differently. If you could still cover the call after removing one of your smallest chips, most rooms treat the chips as a raise. Facing a bet of 10, two 5 chips plus one 25 chip (35 in all) is a raise to 35: even without one 5 chip, 30 would remain, more than the 10 needed to call. Details can vary by house.',
+          'In a tournament, imagine removing one smallest chip from a silent multi-chip wager. If the rest falls short of a call, it is a call. Otherwise, with chips behind, an increase below half the minimum raise is a call. At half or more, you must make at least a full raise. If those were your last chips and one was spare, you are all-in.',
           'The simple fix is to never make the dealer guess. Say your action first, every time.',
         ],
         bullets: [
@@ -492,7 +492,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         bullets: [
           'If you are not sure which rule the room uses, ask the dealer.',
           'Never fake a push toward the pot to see how an opponent reacts. It is unethical and can commit your chips.',
-          'If your spoken action and your chip movement disagree, the clear spoken action in turn normally counts.',
+          'Your first action in turn normally counts. If words and chips conflict at the same time, clear words usually take priority.',
         ],
       },
     ],
@@ -547,7 +547,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Protecting your hand',
         paragraphs: [
-          'At a live table, protecting your cards is your job alone. Dealers move quickly, especially near the seats right beside them. If your cards sit loose near the middle and the dealer sweeps them into the muck, or another player’s folded cards land on top of them, your hand is usually ruled dead, and the chips you already bet stay in the pot.',
+          'Protect your cards. If another hand lands on them, stop and call the floor. Cards that can be identified with certainty may still play. If your unprotected hand is lost in the muck and cannot be identified, your called bets stay in the pot. Any uncalled part of your wager comes back.',
           'The fix takes one second: when you stay in a hand, rest a chip or a small card protector on top of your cards.',
         ],
         bullets: [
@@ -597,7 +597,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         heading: 'Who shows first, and “cards speak”',
         paragraphs: [
           'When the river betting ends with two or more players left, who turns their cards over first? Two rules cover it:',
-          'If there was a bet or raise on the river, the last player to bet or raise shows first. The other player can then show a better hand, or fold their cards without showing.',
+          'When nobody is all-in, the last player to bet or raise on the river shows first. The caller can table both cards to claim a win or tie, or concede without showing. If you are unsure who won, show both cards and let the dealer read them.',
           'If everyone checked on the river, the first player still in the hand clockwise from the button shows first, the same order as the betting after the flop.',
           'Once both of your cards are face up on the table (“tabled”), the rule called cards speak applies: the dealer reads the real best five-card hand, even if you named it wrong. Show both cards. Showing only one cannot win a pot.',
         ],
@@ -737,7 +737,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Slowrolling is considered one of the rudest things you can do at a poker table. Taking a few seconds to check whether your flush really beats the board is fine. Pretending you might lose when you know you have won is not.',
         ],
         bullets: [
-          'Holding the nuts facing an all-in? Call promptly and turn both cards over.',
+          'Heads-up on the river with the nuts facing an all-in? Call promptly and show both cards.',
           'Your opponent shows two pair and you have a straight? Turn your straight over right away.',
         ],
       },
@@ -798,7 +798,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         bullets: [
           'The fake concession: an opponent says “you win” or “I have a flush” without showing, hoping you throw your cards away. Defense: never let go of your cards until the opponent actually shows a better hand or the dealer pushes you the pot.',
           'The fake push: an opponent moves chips halfway forward to watch your reaction, then pulls them back. Defense: stay still and let the dealer rule whether it was a bet.',
-          'Hidden big chips: an opponent keeps large chips out of sight so you misjudge their stack. Defense: before committing to a big call, ask the dealer for a count of their stack.',
+          'Hidden big chips: an opponent keeps large chips out of sight so you misjudge their stack. Ask for a clear view. When you face an all-in on your turn, ask the dealer to count it before you call.',
           'The silent one-chip trick: an opponent silently puts out one large chip, hoping you think it is a raise. Defense: wait for the dealer to announce “call” or “raise” before acting.',
           'Rushing you: an opponent acts early to pressure you. Defense: slow down, look at the dealer and take your turn.',
         ],
@@ -927,7 +927,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Use advance-action buttons carefully',
         paragraphs: [
-          'Many online tables let you choose an action before your turn, such as “Check/Fold.” Using it on a hand you would fold anyway keeps the game moving. Avoid “Call Any,” though: if someone ahead of you goes all in, it calls with your whole stack automatically.',
+          'Many online tables let you choose an action before your turn, such as “Check/Fold.” Using it on a hand you would fold anyway keeps the game moving. Avoid “Call Any,” though: it can commit your entire stack if the amount to call equals or exceeds what you have left.',
         ],
         bullets: [
           'Safe shortcut: choose “Fold” or “Check/Fold” in advance with hands you will not play.',
@@ -980,7 +980,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Games and stakes: look for the smallest No-Limit Hold’em game, often 1/2 or 1/3, and check that it is actually running.',
-          'Buy-in: every cash game posts a minimum and a maximum buy-in, such as 100 to 300 at 1/2. Decide in advance how much you will bring.',
+          'Buy-in: check the minimum and whether there is a maximum. A 1/2 table might allow 100 to 300. Decide in advance how much you will bring.',
           'Waiting list: when a game is full, the room keeps a list of names, often shown on a screen. The staff member who runs it is often called the brush, and the desk is the brush desk. Many rooms let you join by phone or app before you arrive.',
           'Check in on arrival: even if you joined the list remotely, go to the desk as soon as you arrive so they know you are there. Names of players who have not checked in can be skipped.',
           'Must-move tables: some busy rooms start new players at a second table of the same game and move them to the main table as seats open.',
@@ -990,7 +990,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         heading: 'Make sure the table is playing Hold’em',
         paragraphs: [
           'Many cardrooms run Pot-Limit Omaha next to No-Limit Hold’em, often at similar stakes, so a sign reading “1/2” does not tell you the game. Read the game sign on the table, or ask the desk, before you sit down.',
-          'In Omaha you get four private cards instead of two, and your five-card hand must use exactly two of your private cards and exactly three shared cards. In Hold’em you can use any five of your seven cards. “Pot-limit” also means no bet or raise can be larger than the pot, while in no-limit you can bet all your chips.',
+          'In Omaha you get four private cards instead of two, and your five-card hand must use exactly two of your private cards and exactly three shared cards. In Hold’em you can use any five of your seven cards. In pot-limit, you may open for up to the pot. Facing a bet, first count your call into the pot. That new pot size is the most you may raise above the call, if you have enough chips.',
           'The two-card rule catches Hold’em players out. Suppose you hold A♠ K♣ Q♦ J♦ and the board is 9♠ 7♠ 5♠ 2♠ 4♣. In Hold’em, your A♠ with four board spades would be an ace-high flush. In Omaha it is not a flush at all: you may use only three board cards, so you would need two spades of your own. Your best hand is ace-king high.',
         ],
         bullets: [
@@ -1010,7 +1010,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Besides your buy-in, expect two costs. The room takes rake, which you met in Course 2.1. In many rooms nothing is taken when a hand ends before the flop, and the fee comes out of larger pots, up to the posted cap. Some rooms charge for time instead. In many US rooms, winners also tip the dealer, as described in “Keep the Game Moving.” Both come out of your chips, so include them in your budget.',
         ],
         bullets: [
-          'Age and photo ID: real-money poker is for adults only. Most US cardrooms and casinos require players to be 21, and some allow 18, so check the local law and the room’s own rule before you go. Rooms usually ask for photo ID at entry and when you buy or cash chips.',
+          'Age and photo ID: real-money poker is for adults only. Being 18 does not qualify you at a room that requires you to be 21. Check the local law and the room’s own age requirement before visiting. Rooms usually ask for photo ID at entry and when you buy or cash chips.',
           'A light jacket: cardrooms are often kept cool.',
           'A set amount you can comfortably afford to treat as entertainment. Never bring money you need for rent or bills.',
           'Questions: it is fine to tell the desk, “This is my first time here. Where do I get chips?” Staff are used to helping newcomers.',
@@ -1209,11 +1209,11 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Straddles and chopping the blinds',
         paragraphs: [
-          'Straddle: as you learned in Course 2.1, a player (usually under the gun, or the button in some rooms) may post an extra blind, usually twice the big blind, before the cards are dealt. A 1/2 game then has blinds of 1, 2 and 4 for that hand, and the straddler acts last before the flop. You never have to straddle. As a beginner, it is fine to decline: it puts chips in before you see your cards, and it makes the hand bigger compared with your stack: 200 chips is 100 big blinds of 2 but only 50 straddles of 4.',
+          'Straddle: as you learned in Course 2.1, a player (usually under the gun, or the button in some rooms) may post an extra blind, usually twice the big blind, before the cards are dealt. A 1/2 game then has blinds of 1, 2 and 4 for that hand, and the straddler acts last before the flop. Check the table rules. Some games require a straddle, but this table makes it optional. As a beginner, it is fine to decline: it puts chips in before you see your cards, and it makes the hand bigger compared with your stack: 200 chips is 100 big blinds of 2 but only 50 straddles of 4.',
           'Chopping the blinds: when everyone folds to the small blind, the small blind and big blind may agree to “chop,” meaning both take their blinds back and the next hand starts, so neither pays rake on a tiny pot. Be consistent: either always chop or never chop. Agreeing with a weak hand and refusing when you look down at pocket aces is poor etiquette.',
         ],
         bullets: [
-          'Straddle: an optional extra blind, usually twice the big blind. You can always decline.',
+          'A straddle is an extra blind. At this table you can decline it.',
           'Chopping: the two blinds take their chips back when everyone else folds. Choose one policy and stick to it.',
         ],
       },
@@ -1262,7 +1262,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     summary:
       'Practice finding your seat, posting a blind and taking a turn with play credits. Concentrate on one action at a time.',
     workedExample:
-      'In a practice hand, find your private cards, the button and the amount to call before looking at any strategy advice.',
+      'In a practice hand, find your private cards, the button and the amount to call before deciding. Review strategy after the hand.',
     durationMin: 5,
     sections: [
       {
@@ -1293,7 +1293,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Run through Phase 2 in the order you will meet it at a real cardroom. Rehearse each step at a play-credit table first, so it feels familiar on the day.',
         ],
         bullets: [
-          'Before you go: make sure you meet the room’s minimum age (21 at most US cardrooms and casinos, 18 at some; check the local law) and pack photo ID, then check the game is No-Limit Hold’em, the blinds, the minimum and maximum buy-in and the waiting list.',
+          'Before you go, check the local law and the room’s minimum age. If either requires 21, being 18 is insufficient. Bring photo ID. Confirm the game is No-Limit Hold’em and check the blinds, buy-in limits and waiting list.',
           'Arrive: check in at the desk, buy chips and wait for the big blind.',
           'Each turn: wait for your turn, say your action and amount, then move your chips in one motion.',
           'Each hand: keep a chip on your cards, and at showdown table both cards and let them speak.',
