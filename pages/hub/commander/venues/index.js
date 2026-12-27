@@ -14,6 +14,7 @@ import LocationEnableModal from '../../../../src/components/ui/LocationEnableMod
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import VenueLiveSnapshotBadges from '../../../../src/components/commander/player/VenueLiveSnapshotBadges';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import {
   MapPin,
@@ -83,6 +84,10 @@ function VenueCard({ venue, onQuickCheckIn }) {
           </div>
         )}
       </Link>
+
+      <div className="mb-3">
+        <VenueLiveSnapshotBadges venueId={venue.id} compact />
+      </div>
 
       <div className="flex items-center justify-between pt-3 border-t border-[#445E77] gap-3">
         <div className="flex items-center gap-2">

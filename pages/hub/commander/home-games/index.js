@@ -12,6 +12,7 @@ import { useRouter } from 'next/router';
 import { Home, Calendar, Globe, UserPlus, Search, Filter, QrCode } from 'lucide-react';
 import GroupCard from '../../../../src/components/commander/home-games/GroupCard';
 import GameCalendar from '../../../../src/components/commander/home-games/GameCalendar';
+import HomeGameMatchmakerCard from '../../../../src/components/commander/home-games/HomeGameMatchmakerCard';
 import { supabase } from '../../../../src/lib/supabase';
 import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
 import PlayerSchedule from '../../../../src/components/home-games/PlayerSchedule';
@@ -471,7 +472,9 @@ export default function PlayerHomeGamesHub() {
               />
             )
           ) : activeTab === 'discover' ? (
-            discoverLoading ? (
+            <div className="space-y-6">
+            <HomeGameMatchmakerCard defaultGameType={filters.gameType} />
+            {discoverLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[1, 2, 3, 4, 5, 6].map(i => (
                   <div key={i} className="h-64 rounded-xl animate-pulse bg-[#132240]" />
@@ -503,7 +506,8 @@ export default function PlayerHomeGamesHub() {
                   />
                 ))}
               </div>
-            )
+            )}
+            </div>
           ) : isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3, 4, 5, 6].map(i => (

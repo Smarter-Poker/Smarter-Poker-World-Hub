@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Calendar, Clock, DollarSign, Trash2, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { getAccessToken } from '../../../lib/authUtils';
+import { usePlayerLocale } from '../../../lib/commander/usePlayerLocale';
 import { gameClock, getLocalDateKey } from '../../../lib/home-games/playerSchedule.mjs';
 import { startDirectMessage } from './requests';
 import { tabChunk } from './tabChunk';
@@ -19,6 +20,8 @@ export default function EventsTab({
   expandedEventId, setExpandedEventId, eventRsvps, setEventRsvps, rsvpLoading, setRsvpLoading,
   seatRefreshKey, setRosterPickerState, setCreateTableState, setShowScheduleModal,
 }) {
+  const localeState = usePlayerLocale();
+  const locale = localeState?.locale || 'en';
   const [readFailed, setReadFailed] = useState(false);
   const [revision, refresh] = useState(0);
   const [updating, setUpdating] = useState(false);
@@ -242,7 +245,10 @@ export default function EventsTab({
               rsvps={eventRsvps}
               event={event}
               isHost={isGroupStaff}
+              authToken={getAccessToken() || ''}
+              locale={locale}
               isLoading={rsvpLoading || updating}
+              onRsvpUpdated={() => { refresh(value => value + 1); fetchData?.(); }}
               onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
               onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}
               onWaitlist={(rsvpId) => handleRsvpAction(rsvpId, 'waitlist')}

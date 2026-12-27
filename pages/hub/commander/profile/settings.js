@@ -12,6 +12,9 @@ import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import PlayerSeatPreferencesCard from '../../../../src/components/commander/player/PlayerSeatPreferencesCard';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 function ToggleSetting({ label, description, value, onChange }) {
   return (
@@ -43,6 +46,7 @@ export default function ProfileSettingsPage() {
 
 function Settings({ playerId }) {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const [failure, setFailure] = useState(false);
   const busy = useRef(false);
   const [changes, setChanges] = useState({});
@@ -130,11 +134,17 @@ function Settings({ playerId }) {
         </div>
         <header className="cmd-header-bar">
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-4">
-            <h1 className="text-lg font-bold text-white">Settings</h1>
+            <h1 className="text-lg font-bold text-white">{t('profile_settings_title')}</h1>
           </div>
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
+          <PlayerSeatPreferencesCard />
+
           {error || !data ? (
             <section className="cmd-panel p-4">
               <p role="alert">Settings Unavailable</p>

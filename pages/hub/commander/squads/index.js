@@ -14,6 +14,8 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { extractMySquadsPayload } from '../../../../src/lib/commander/squadHelpers.mjs';
 import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 
@@ -126,6 +128,7 @@ function EmptyState({ onCreateSquad }) {
 
 export default function SquadsPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const [actionError, setActionError] = useState(null);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/squads');
@@ -240,7 +243,7 @@ export default function SquadsPage() {
           <div className="max-w-lg mx-auto px-4 py-6">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">Squads</h1>
+                <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">{t('squads_title')}</h1>
               </div>
               <button
                 type="button"
@@ -255,6 +258,10 @@ export default function SquadsPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {loading ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={3} /></div>) : (
             <>
               {/* Invitations */}
