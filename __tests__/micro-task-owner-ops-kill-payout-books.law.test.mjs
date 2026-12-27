@@ -216,6 +216,7 @@ test('owner surfaces stay behind admin auth and never rewrite the ledger', () =>
   }
   assert.match(read('pages/admin/micro-task-owner-ops.js'), /\/api\/admin\/micro-task-kill-switch/);
   assert.match(read('pages/api/offerwall/feed.js'), /loadPartnerKillState/);
+  assert.match(read('pages/api/offerwall/feed.js'), /ensureFeaturedOfferOfTheDay\(supabase, \{ catalogRows: visibleCatalogRows/);
   assert.match(read('src/lib/offerwall/offerLaunchGate.mjs'), /partnerIsKilled/);
   assert.match(read('src/lib/offerwall/engine/sync.mjs'), /killedProviders/);
   assert.match(read('pages/api/cron/micro-task-weekly-payout-match.js'), /runWeeklyPayoutMatch/);
