@@ -23,7 +23,7 @@
  *    Club pages follow in one step as before.
  *
  *  Privacy / safety:
- *    Unlisted pages (`social_pages.is_public === false`) cannot be followed:
+ *    Unlisted or paused pages cannot be followed:
  *    POST returns 404 so a stale slug can no longer add followers to a page
  *    the host has taken down, inflate its follower_count, or push a
  *    notification to the host. GET and DELETE stay open on purpose — an
@@ -62,7 +62,7 @@ async function resolveUser(req) {
 async function resolvePage(slug) {
     const { data, error } = await getSupabase()
         .from('social_pages')
-        .select('id, page_type, is_public, follower_count, slug, name, linked_entity_id, linked_entity_type')
+        .select('id, page_type, is_public, follower_count, slug, name, linked_entity_id, linked_entity_type, home_listing:metadata->home_listing')
         .eq('slug', slug)
         // audit F-10: this filtered page_type='home_game' only, while
         // [slug].js and vouch.js both accept 'club'. A home group promoted to
@@ -142,12 +142,9 @@ export default async function handler(req, res) {
 
         // ── POST: follow (idempotent) ─────────────────────────────────────
         if (method === 'POST') {
-            // Unlisted pages accept no new followers. `is_public === false`
-            // (not `!is_public`) on purpose: the column defaults to true and is
-            // set explicitly to false when a host unlists their page, so this
-            // catches the real unlisted case without blocking rows where the
-            // column happens to be NULL. Same 404 the page itself would give.
-            if (page.is_public === false) {
+            // A stale page flag cannot reopen a paused listing. Existing
+            // followers can still unsubscribe while it is unpublished.
+            if (page.is_public !== true || page.home_listing?.paused === true) {
                 return res.status(404).json({ success: false, error: 'Home Game Not Found' });
             }
 

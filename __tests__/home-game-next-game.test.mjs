@@ -120,6 +120,7 @@ function calendar(tables) {
     'src/lib/server/serviceRoleKey.js': { requireServiceRoleKey: () => 'fixture', sendServiceKeyMissing: () => false },
     'src/lib/apiRateLimit.js': { applyRateLimit: () => true, LIMITS: { read: {} } },
     'src/lib/apiErrorHandler.js': { reportApiError: () => {} },
+    'src/lib/home-games/locationUtils.js': locations,
     'src/lib/home-games/playerSchedule.mjs': schedule,
     'src/lib/home-games/publicScheduleServer.mjs': publicSchedule,
   } });
@@ -154,7 +155,30 @@ test('a group exports its own next game, and nothing is invented when there is n
   assert.equal((await ask([])).code, 404);
   assert.equal((await ask([game('over', null, room(-3)), game('off', null, { ...next, status: 'cancelled' })])).code, 404);
   assert.equal((await ask([game('next', null, next)], { is_private: true })).code, 404);
+  const inactive = { created_at: '2000-01-01', last_activity_at: '2001-01-01' };
+  assert.equal((await ask([game('next', null, next)], inactive)).code, 404);
+  assert.equal((await ask([game('next', null, next)], { ...inactive, visibility_override_until: '2099-01-01' })).code, 200);
   assert.equal((await ask({ error: new Error('down') })).code, 500, 'a failed read is not "no game"');
+});
+
+test('saved calendar links check the current Commander listing and never promise automatic disclosure', async () => {
+  const run = (social_pages) => calendar({ commander_home_groups: [group()], social_pages,
+    commander_home_games: [game('evt', null, room(48))] });
+  for (const id of ['g1', 'evt']) {
+    const ask = (links) => run(links)({ type: 'home_game', id });
+    for (const blocked of [{ is_public: false }, { is_public: null }, { home_listing: { paused: true } }]) {
+      const result = await ask([{ ...pages[0], ...blocked }]);
+      assert.equal(result.code, 404);
+      assert.equal(result.text, undefined);
+    }
+    assert.equal((await ask({ error: new Error('unavailable') })).code, 500);
+    const event = await ask(pages);
+    assert.equal(event.code, 200);
+    const unfolded = event.text.replace(/\r\n /g, '');
+    assert.match(unfolded, /Contact the host directly for the address/i);
+    assert.doesNotMatch(unfolded, /revealed after|RSVP approval/i);
+    assert.ok(unfolded.includes('/hub/home-games/friday-game'));
+  }
 });
 
 test('a listing sent by title keeps its printed time, and needs a date', async () => {

@@ -73,3 +73,13 @@ test('GameDesk shows Help And Troubleshooting to staff with the manage page data
   assert.match(help, /<summary>Help And Troubleshooting<\/summary>/);
   assert.match(help, /diagnose\(t\.id,facts\)/);
 });
+
+import { hostTopics } from '../src/lib/home-games/hostHelp.mjs';
+test('host help uses current controls and distinguishes a closed event from a full table',()=>{
+  assert.deepEqual(hostTopics('Why is my listing not visible?').map(t=>t.id),['listing']);
+  assert.ok(hostTopics('How do I transfer ownership?').some(t=>t.id==='handoff'));
+  assert.equal(hostTopics('unrecognized question').length,0);
+  assert.equal(diagnose('handoff',{groupId:g, owner:true, coHosts:2}).fix.href,'/hub/commander/home-games/group-1/manage?tab=settings#transfer-group');
+  assert.equal(diagnose('reserve',{groupId:g,game:{...game,rsvp_closed:true},openTables:1}).status,'action');
+  assert.match(diagnose('listing',{groupId:g,listing:{listed:true,fresh:false}}).fix.href,/tab=settings&action=announce/);
+});

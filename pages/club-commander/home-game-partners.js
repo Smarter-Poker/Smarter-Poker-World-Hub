@@ -81,7 +81,7 @@ const PARTNER_FAQS = [
   },
   {
     q: 'Do Hosts Reveal Their Street Address When Partnering Or Listing A Game?',
-    a: 'Never. Public Directory Pages Only Display City And State. Exact Residential Addresses Remain Private And Are Shared Only With Players Whose Seat Request Is Explicitly Approved By The Host.',
+    a: 'Never. Public Directory Pages Only Display City And State. Players Must Contact The Host Directly For The Address.',
   },
 ];
 

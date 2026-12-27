@@ -156,7 +156,7 @@ export default async function handler(req, res) {
           if (pageIds.length > 0) {
               const { data: pageData, error: pageError } = await getSupabase()
                   .from('social_pages')
-                  .select('id, name, slug, avatar_url, page_type, is_public, linked_entity_type, linked_entity_id')
+                  .select('id, name, slug, avatar_url, page_type, is_public, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing')
                   .in('id', pageIds)
                   .limit(100);
               if (pageError) throw pageError;
@@ -230,7 +230,7 @@ export default async function handler(req, res) {
           // Check if page requires approval
           const { data: page, error: pageError } = await getSupabase()
               .from('social_pages')
-              .select('require_post_approval, owner_id, allow_member_posts, name, avatar_url, page_type, is_public, linked_entity_type, linked_entity_id')
+              .select('require_post_approval, owner_id, allow_member_posts, name, avatar_url, page_type, is_public, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing')
               .eq('id', page_id)
               .maybeSingle();
 
@@ -353,7 +353,7 @@ export default async function handler(req, res) {
           // Always check page admin status (needed for pin permission)
           const { data: page, error: pageError } = await getSupabase()
               .from('social_pages')
-              .select('owner_id, page_type, is_public, linked_entity_type, linked_entity_id')
+              .select('owner_id, page_type, is_public, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing')
               .eq('id', post.page_id)
               .maybeSingle();
           if (pageError) throw pageError;

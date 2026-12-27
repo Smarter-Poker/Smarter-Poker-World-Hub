@@ -22,8 +22,9 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { isGroupPubliclyVisible } from '../../../src/lib/home-games/locationUtils.js';
 import { gameStart } from '../../../src/lib/home-games/playerSchedule.mjs';
-import { readNextHomeGames } from '../../../src/lib/home-games/publicScheduleServer.mjs';
+import { readNextHomeGames, publicCalendarPage } from '../../../src/lib/home-games/publicScheduleServer.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -139,16 +140,21 @@ export default async function handler(req, res) {
       // A home-group card links with the group's own id.
       const { data: grp, error: groupError } = await sb
         .from('commander_home_groups')
-        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes')
+        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes, created_at, last_activity_at, visibility_override_until')
         .eq('id', event ? event.group_id : id)
         .maybeSingle();
       if (groupError && groupError.code !== '22P02') throw groupError;
 
-      if (!grp || grp.is_active === false || grp.is_private === true) {
+      if (!grp || grp.is_active !== true || grp.is_private !== false || !isGroupPubliclyVisible(grp)) {
+        return res.status(404).json({ success: false, error: 'Public home game not found' });
+      }
+      // A saved calendar URL cannot outlive the host's publication decision.
+      const publication = await publicCalendarPage(sb, grp.id);
+      if (!publication.listed) {
         return res.status(404).json({ success: false, error: 'Public home game not found' });
       }
       const hg = event || (await readNextHomeGames(sb, [grp], { select: 'title, game_type, stakes' })).get(String(grp.id));
-      const startsAt = hg && ['scheduled', 'confirmed', 'in_progress', 'completed'].includes(hg.status)
+      const startsAt = hg && ['scheduled', 'confirmed'].includes(hg.status)
         ? gameStart(hg, grp.timezone) : null;
       if (startsAt == null) {
         return res.status(404).json({ success: false, error: 'No Scheduled Game To Add To A Calendar' });
@@ -162,9 +168,11 @@ export default async function handler(req, res) {
       eventLocation = cityState
         ? `${cityState} (Contact The Host Directly For The Address)`
         : 'Contact The Host Directly For The Address';
-      eventDesc = `Commander Home Game hosted by ${grp.name}. Stakes: ${stakes || 'TBD'} (${gameType}). Exact address is revealed after host RSVP approval on Smarter.Poker.`;
+      eventDesc = `Commander Home Game hosted by ${grp.name}. Stakes: ${stakes || 'TBD'} (${gameType}). Contact the host directly for the address.`;
       startDate = new Date(startsAt);
-      eventUrl = `https://smarter.poker/hub/commander/home-games/${encodeURIComponent(grp.id)}`;
+      eventUrl = publication.slug
+        ? `https://smarter.poker/hub/home-games/${encodeURIComponent(publication.slug)}`
+        : `https://smarter.poker/hub/commander/home-games/${encodeURIComponent(grp.id)}`;
       uid = `sp-homegame-${hg.id}@smarter.poker`;
       filename = `home-game-${String(grp.id).slice(0, 8)}.ics`;
     } else if (type === 'tournament' && id) {

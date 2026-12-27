@@ -1,3 +1,5 @@
+import { homeListingHidden } from './publicVenueProjection.mjs';
+
 export function isHomeGameSocialPage(page) {
   return page?.page_type === 'home_game' || page?.linked_entity_type === 'home_group';
 }
@@ -13,7 +15,7 @@ export async function homeGamePagePublicFlags(pages, readGroups) {
   return new Map((pages || []).map((page) => {
     if (!isHomeGameSocialPage(page)) return [page.id, true];
     const group = byId.get(String(page.linked_entity_id));
-    return [page.id, page.is_public !== false && group?.is_active === true && group?.is_private === false];
+    return [page.id, !homeListingHidden(page) && group?.is_active === true && group?.is_private === false];
   }));
 }
 
@@ -23,7 +25,7 @@ export async function homeGameSocialWriteAccess(supabase, page, userId) {
     .select('id, owner_id, is_active, is_private').eq('id', page.linked_entity_id).maybeSingle();
   if (error) throw error;
   if (!group || group.is_active !== true) return { homeGame: true, allowed: false, public: false };
-  const isPublic = page.is_public !== false && group.is_private === false;
+  const isPublic = !homeListingHidden(page) && group.is_private === false;
   if (!userId) return { homeGame: true, allowed: false, staff: false, public: isPublic };
   if (group.owner_id === userId) return { homeGame: true, allowed: true, staff: true, public: isPublic };
   const { data: member, error: memberError } = await supabase.from('commander_home_members')

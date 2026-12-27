@@ -91,7 +91,8 @@ test('discovery is decided in one place, and the server never calls its own endp
   const core = read(CORE);
   for (const rule of [/\.eq\('is_active', true\)/, /\.eq\('is_private', false\)/, /HOME_GROUP_INACTIVITY_DAYS = 45/, /function jitterCoord\(/,
     /readVerifiedHosts\(supabase, groupIds\)/, /addPublicHomeGameSeatCounts\(supabase, /, /matchesListingFilters\(g\.amenities, listingFilter\)/,
-    /p\.is_public !== true \|\| p\.home_listing\?\.paused === true/]) assert.match(core, rule);
+    /if \(homeListingHidden\(p\)\) unlistedGroups\.add/]) assert.match(core, rule);
+  assert.match(read('src/lib/home-games/publicVenueProjection.mjs'), /page\?\.is_public !== true \|\| page\.home_listing\?\.paused === true/);
   const sweep = read(SWEEP);
   assert.doesNotMatch(sweep, /\bfetch\s*\(|https?:\/\/|\/api\/public\/home-games/, 'in-process only');
   assert.doesNotMatch(sweep, /\.from\('commander_home|\.from\('social_pages/, 'the sweep reads listings only through discovery');

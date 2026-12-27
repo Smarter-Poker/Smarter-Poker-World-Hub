@@ -13,7 +13,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { homeGameFollowContext, publicHomeGameFollowPage } from '../../../../src/lib/home-games/socialFollowPrivacy.mjs';
 
-const SOCIAL_FOLLOWED_PAGE_SELECT = 'id, slug, name, page_type, category, description, avatar_url, cover_url, is_public, is_verified, owner_id, follower_count, member_count, post_count, location_city, location_state, location_country, website, linked_venue_id, linked_entity_type, linked_entity_id, created_at';
+const SOCIAL_FOLLOWED_PAGE_SELECT = 'id, slug, name, page_type, category, description, avatar_url, cover_url, is_public, is_verified, owner_id, follower_count, member_count, post_count, location_city, location_state, location_country, website, linked_venue_id, linked_entity_type, linked_entity_id, created_at, home_listing:metadata->home_listing';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -172,6 +172,9 @@ export default async function handler(req, res) {
               syncToVenueFollowers(user_id, page_id, 'unfollow');
               return res.status(200).json({ success: true, following: false });
           }
+          if (homeContext.homeGame && (pageResult.data.is_public !== true || pageResult.data.metadata?.home_listing?.paused === true)) {
+              return res.status(404).json({ success: false, error: 'Home Game Not Found' });
+          }
           if (homeContext.homeGame && (!homeContext.active || homeContext.denied)) {
               return res.status(403).json({ success: false, error: 'This Home Game is not accepting your follow request' });
           }
@@ -276,7 +279,7 @@ export default async function handler(req, res) {
 
               // Determine if requester is page owner
               const { data: pageInfo, error: pageInfoError } = await getSupabase()
-                  .from('social_pages').select('id, owner_id, is_public, page_type, linked_entity_type, linked_entity_id').eq('id', page_id).maybeSingle();
+                  .from('social_pages').select('id, owner_id, is_public, page_type, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing').eq('id', page_id).maybeSingle();
               if (pageInfoError) throw pageInfoError;
               const homeContext = await homeGameFollowContext(getSupabase(), pageInfo, requester_id);
               const isOwner = homeContext.homeGame ? homeContext.staff : requester_id && pageInfo && pageInfo.owner_id === requester_id;

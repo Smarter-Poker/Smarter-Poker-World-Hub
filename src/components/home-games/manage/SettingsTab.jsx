@@ -1,27 +1,27 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertCircle, Megaphone, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import { safeCopyToClipboard } from '../../../lib/clipboard';
+import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
 
-// The text fields write to the page's group state as the host types, so what
-// they typed is still there after a switch to another tab and back.
+import { changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
+import SettingsOverview from './SettingsOverview';
+import styles from './SettingsOverview.module.css';
+
 export default function SettingsTab({
-  id, group, setGroup, savedGroup, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
+  id, group: current, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
+  currentUserId, onGroupSaved, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
   deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen,
 }) {
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
 
   async function handleDeleteGroup() {
-    // bug-hunt-zero/B-MGR-7: in-flight guard. The confirm dialog → fetch
-    // window is long enough that a frustrated user might double-tap OK.
-    // Without this, two parallel DELETE requests fire - the second 404s
-    // and the user sees an "already deleted" error that came from their
-    // own first request.
     if (deletingGroupRef.current) return;
     deletingGroupRef.current = true;
 
@@ -33,7 +33,6 @@ export default function SettingsTab({
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      // Parse the response body once and check both error paths
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Group (${res.status})`;
@@ -53,48 +52,74 @@ export default function SettingsTab({
     }
   }
 
-  async function handleUpdateSettings(newSettings) {
+  const [notice, setNotice] = useState('');
+  const [listing, setListing] = useState(null);
+  const [listingBusy, setListingBusy] = useState(!!listingDraft);
+  const [saving, setSaving] = useState(false);
+  const lock = useRef(false);
+  const base = draft?.base || current;
+  const group = { ...current, ...draft?.values };
+  const changes = changesFor(base, draft?.values || {});
+  const changed = Object.keys(changes);
+  const conflict = current.updated_at !== base.updated_at;
+  const status = discoveryState(current, listingBusy ? null : listing, pageSlug);
+  const editable = canEdit && !stale && !saving && !listingBusy;
+  function edit(key, value) {
+    if (lock.current) return;
+    setNotice('');
+    const values = { ...draft?.values, [key]: value };
+    setDraft(Object.keys(values).some(k => String(values[k] ?? '') !== String(base[k] ?? ''))
+      ? {id, user:currentUserId, base, values} : null);
+  }
+  function review() {
+    const next = rebaseDraft(base, draft.values, current);
+    setDraft(Object.keys(next.draft).length ? {id, user:currentUserId, base:current, values:next.draft} : null);
+    setNotice(next.conflicts.length ? 'Check Overlapping Changes Before Saving. ' + next.conflicts.map(k=>fields[k]).join(', ') : 'Current Settings Loaded. Review Remaining Edits.');
+  }
+  async function handleUpdateSettings() {
+    if (!editable || lock.current || conflict || !changed.length) return;
+    const problem = settingsError(base, changes);
+    if (problem) { setNotice(problem); return; }
+    lock.current = true;
+    setSaving(true);
+    setNotice('');
     try {
-        const token = getAccessToken();
+      const token = getAccessToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(newSettings)
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...changes, expected_updated_at: base.updated_at })
       });
-
       const data = await res.json();
-      if (!res.ok || data.error || !data.success || data.group?.id !== id) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update Settings (${res.status})`;
-        throw new Error(msg);
+      if (!res.ok || !confirmedGroup(data, id, changes)) {
+        if (res.status === 409 || res.status === 401 || res.status === 403 || res.ok) void fetchData();
+        setNotice(res.status === 409 ? 'Settings Changed Elsewhere. Review The Latest Version.' :
+          data?.error?.message || (typeof data?.error === 'string' ? data.error : 'Save Unconfirmed. Refresh And Review Your Edits.'));
+        return;
       }
-      const stored = Object.fromEntries(Object.keys(newSettings).filter(key => Object.hasOwn(data.group, key)).map(key => [key, data.group[key]]));
-      if (savedGroup.current?.id === id) savedGroup.current = { ...savedGroup.current, ...stored };
-      // Blur saves one field. A delayed response must not overwrite a draft
-      // in a different input, or newer typing in the same one.
-      setGroup(prev => {
-        if (prev?.id !== id) return prev;
-        const next = { ...prev };
-        for (const key of Object.keys(stored)) {
-          if (prev[key] === group[key]) next[key] = stored[key];
-        }
-        return next;
-      });
+      setDraft(prev => prev === draft ? null : prev);
+      if (changes.visibility) setListing(null);
+      onGroupSaved(data.group);
+      setNotice('Settings Saved.');
       toast.success('Settings Updated');
-    } catch (error) {
-      console.warn('Update settings failed:', error);
-      toast.error(error && error.message ? error.message : 'Failed To Update Settings');
+    } catch {
+      setNotice('Save Unconfirmed. Check The Latest Version Before Trying Again.');
+      void fetchData();
+    } finally {
+      lock.current = false;
+      setSaving(false);
     }
   }
 
   return (
-    <div className="space-y-4">
-
-      {isGroupOwner && <HomeListing groupId={id} key={id}/>}
+    <div className={styles.editor + ' space-y-4'}>
+      <SettingsOverview {...{group, events, members, setActiveTab, status, socialPageId, draft, history, isGroupOwner}} />
+      {!canEdit && <p>Only Owners And Administrators Can Edit Group Details.</p>}
+      {isGroupOwner && <HomeListing groupId={id} key={id+current.visibility} onState={setListing} onDirty={setListingBusy}
+        recovered={listingDraft?.values} remember={values=>setListingDraft(values ? {id, user:currentUserId, values} : null)}
+        onSaved={() => { void fetchData(); }} locked={!!draft || stale || saving}/>}
       <ExportRoster groupId={id} groupName={group?.name} />
-      {isGroupOwner && <TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} />}
+      {isGroupOwner && <div id="transfer-group"><TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} /></div>}
       <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>Private Invitations, Arrival And House Rules</button>
       {/* Roster + Announce Quick Actions */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -116,7 +141,9 @@ export default function SettingsTab({
         </button>
       </div>
 
-      {/* Basic Settings */}
+      {listingBusy && <p role="status">Finish Listing Changes Before Editing Group Details.</p>}
+      <form onSubmit={event => { event.preventDefault(); void handleUpdateSettings(); }}>
+      <fieldset disabled={!editable} className="space-y-4">
       <div className="cmd-panel p-6">
         <h3 className="font-semibold text-white mb-4">Group Settings</h3>
 
@@ -126,8 +153,8 @@ export default function SettingsTab({
             <input id="hg-setting-name"
               type="text"
               value={group?.name || ''}
-              onChange={(e) => setGroup(prev => ({ ...prev, name: e.target.value }))}
-              onBlur={(e) => handleUpdateSettings({ name: e.target.value })}
+              required maxLength={100} onChange={(e) => edit('name',e.target.value)}
+
               className="w-full h-10 px-3 cmd-input"
             />
           </div>
@@ -136,8 +163,8 @@ export default function SettingsTab({
             <label htmlFor="hg-setting-description" className="block text-sm font-medium text-white mb-2">Description</label>
             <textarea id="hg-setting-description"
               value={group?.description || ''}
-              onChange={(e) => setGroup(prev => ({ ...prev, description: e.target.value }))}
-              onBlur={(e) => handleUpdateSettings({ description: e.target.value })}
+              maxLength={2000} onChange={(e) => edit('description',e.target.value)}
+
               rows={3}
               className="w-full px-3 py-2 cmd-input resize-none"
             />
@@ -149,8 +176,8 @@ export default function SettingsTab({
               <input id="hg-setting-stakes"
                 type="text"
                 value={group?.stakes || ''}
-                onChange={(e) => setGroup(prev => ({ ...prev, stakes: e.target.value }))}
-                onBlur={(e) => handleUpdateSettings({ stakes: e.target.value })}
+                maxLength={40} onChange={(e) => edit('stakes',e.target.value)}
+
                 placeholder="$1/$2"
                 className="w-full h-10 px-3 cmd-input"
               />
@@ -159,10 +186,10 @@ export default function SettingsTab({
               <label htmlFor="hg-setting-capacity" className="block text-sm font-medium text-white mb-2">Max Players</label>
               <select id="hg-setting-capacity"
                 value={group?.max_players || 9}
-                onChange={(e) => handleUpdateSettings({ max_players: parseInt(e.target.value) })}
+                onChange={(e) => edit('max_players',parseInt(e.target.value))}
                 className="w-full h-10 px-3 cmd-input"
               >
-                {[6, 7, 8, 9, 10].map(n => (
+                {Array.from({length:99},(_,i)=>i+2).map(n => (
                   <option key={n} value={n}>{n}</option>
                 ))}
               </select>
@@ -171,11 +198,26 @@ export default function SettingsTab({
         </div>
       </div>
 
+      <div className="cmd-panel space-y-3">
+        <h3 className="font-semibold">Game Defaults</h3>
+        <label className="block">Game Format
+          <input className="cmd-input w-full" list="hg-formats" maxLength={40} value={group.default_game_type ?? ''} onChange={e=>edit('default_game_type',e.target.value)}/>
+          <datalist id="hg-formats">{['NLH','PLO','PLO5','PLO6','Mixed'].map(x=><option key={x} value={x}/>)}</datalist>
+        </label>
+        <label className="block">Home Game Time Zone
+          <input className="cmd-input w-full" list="hg-timezones" value={group.timezone ?? scheduleTimeZoneForVenue(group)} required onChange={e=>edit('timezone',e.target.value)}/>
+          <datalist id="hg-timezones">{(Intl.supportedValuesOf?.('timeZone') || []).map(x=><option key={x} value={x}/>)}</datalist>
+        </label>
+        {['typical_buyin_min','typical_buyin_max'].map(k=><label key={k} className="block">{fields[k]}
+          <input className="cmd-input w-full" type="number" min="0" max="1000000" value={group[k] ?? ''} onChange={e=>edit(k,e.target.value)}/>
+        </label>)}
+        <p>Use The Game’s Local Time Zone. Check Existing Game Times After Changing This Setting.</p>
+      </div>
       {/* Contact Info - optional public contact details */}
       <div className="cmd-panel p-6">
         <h3 className="font-semibold text-white mb-1">Contact Info</h3>
         <p className="text-sm text-[#9FB3C8] mb-4">
-          These Are Shown Publicly On Your Home Game Card And Details Page So Players Can Reach You Directly.
+          Optional Public Contact Details. Keep Your Home Address And Entry Instructions Out Of These Fields And The Description.
         </p>
 
         <div className="space-y-4">
@@ -184,8 +226,8 @@ export default function SettingsTab({
             <input id="hg-setting-phone"
               type="tel"
               value={group?.contact_phone || ''}
-              onChange={(e) => setGroup(prev => ({ ...prev, contact_phone: e.target.value }))}
-              onBlur={(e) => handleUpdateSettings({ contact_phone: e.target.value.trim() || null })}
+              onChange={(e) => edit('contact_phone',e.target.value)}
+
               placeholder="(555) 000-0000"
               maxLength={30}
               className="w-full h-10 px-3 cmd-input"
@@ -198,8 +240,8 @@ export default function SettingsTab({
             <input id="hg-setting-website"
               type="url"
               value={group?.website_url || ''}
-              onChange={(e) => setGroup(prev => ({ ...prev, website_url: e.target.value }))}
-              onBlur={(e) => handleUpdateSettings({ website_url: e.target.value.trim() || null })}
+              onChange={(e) => edit('website_url',e.target.value)}
+
               placeholder="https://yoursite.com"
               maxLength={255}
               className="w-full h-10 px-3 cmd-input"
@@ -223,7 +265,7 @@ export default function SettingsTab({
             <input
               type="checkbox"
               checked={group?.requires_approval ?? true}
-              onChange={(e) => handleUpdateSettings({ requires_approval: e.target.checked })}
+              onChange={(e) => edit('requires_approval',e.target.checked)}
               className="w-5 h-5 text-[#22D3EE] border-[#445E77] rounded focus:ring-[#22D3EE]"
             />
           </label>
@@ -232,7 +274,7 @@ export default function SettingsTab({
             <label htmlFor="hg-setting-visibility" className="block text-sm font-medium text-white mb-2">Visibility</label>
             <select id="hg-setting-visibility"
               value={group?.visibility || 'private'}
-              onChange={(e) => handleUpdateSettings({ visibility: e.target.value })}
+              onChange={(e) => edit('visibility',e.target.value)}
               className="w-full h-10 px-3 cmd-input"
             >
               <option value="private">Private - Invite Only</option>
@@ -245,19 +287,29 @@ export default function SettingsTab({
         </div>
       </div>
 
+      </fieldset>
+      <div className={styles.save}>
+        <p role="status">{saving ? 'Saving…' : conflict ? 'Another Update Arrived. Review Your Edits.' : notice || (draft ? 'Unsaved Changes' : 'No Pending Edits')}</p>
+        {draft && <button type="button" disabled={saving} onClick={()=>{setDraft(null);setNotice('');}}>Discard Edits</button>}
+        {conflict && <button type="button" disabled={saving} onClick={review}>Review Latest</button>}
+        <button type="button" disabled={saving} onClick={()=>void fetchData()}>Refresh</button>
+        <button type="submit" disabled={!editable || conflict || !changed.length}>Save Settings</button>
+        {draft && <div className="w-full">
+          {changed.map(k=><p key={k}>{fields[k]} · {String(current[k] ?? 'unset')} → {String(changes[k] ?? 'clear')}</p>)}
+          {changes.visibility && <p>Changing Visibility Affects The Public Social Page And Poker Near Me. Existing Memberships Stay In Place.</p>}
+        </div>}
+      </div>
+      </form>
       {/* Invite Code */}
       <div id="invite-players" className="cmd-panel p-6">
-        <a className="cmd-btn cmd-btn-primary" href="?tab=planner">Invite A Friend With A One-Time Link</a>
+        <a className="cmd-btn cmd-btn-primary" href="?tab=planner" onClick={e=>{e.preventDefault();setActiveTab('planner');}}>Invite A Friend With A One-Time Link</a>
         <h3 className="font-semibold text-white mb-4">Invite Code</h3>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <code className="flex-1 px-4 py-3 bg-[#0D192E] rounded-lg font-mono text-lg tracking-wider text-center">
             {group?.invite_code || 'N/A'}
           </code>
           <button
             onClick={async () => {
-              // bug-hunt-zero/B-MGR-9: was lying to the user on copy
-              // failure. Uses safeCopyToClipboard so the "Copied!"
-              // state only fires after we know the write succeeded.
               const code = group?.invite_code;
               if (!code) return;
               const ok = await safeCopyToClipboard(code);
@@ -280,13 +332,13 @@ export default function SettingsTab({
       </div>
 
       {/* Public Page - shown only for public groups that have a social page */}
-      {pageSlug && (
+      {status === 'Listed' && pageSlug && !draft && !stale && (
         <div className="cmd-panel p-6">
           <div className="flex items-start justify-between mb-4 gap-3 flex-wrap">
             <div>
               <h3 className="font-semibold text-white mb-1">Your Public Page</h3>
               <p className="text-sm text-[#9FB3C8]">
-                Share This URL Anywhere - Players Can View Your Game, RSVP, And Follow For Updates Without An Account.
+                Players Can View Your Public Listing. Sign-In And Group Rules Apply To Requests And Follows.
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-[#86DAFF]/15 text-[#86DAFF] border border-[#86DAFF]/30 whitespace-nowrap">
@@ -302,7 +354,6 @@ export default function SettingsTab({
                 </code>
                 <button
                   onClick={async () => {
-                    // bug-hunt-zero/B-MGR-10: same fix for the public page URL.
                     const url = `https://smarter.poker/hub/home-games/${pageSlug}`;
                     const ok = await safeCopyToClipboard(url);
                     if (ok) {
@@ -331,9 +382,11 @@ export default function SettingsTab({
                   </svg>
                   Open Live
                 </a>
+                <a className="cmd-btn cmd-btn-secondary px-4 py-2" target="_blank" rel="noopener noreferrer"
+                  href={`/club-commander/home-game-qr-poster?group=${encodeURIComponent(pageSlug)}`}>Create QR Poster</a>
                 <button
                   onClick={() => {
-                    const txt = encodeURIComponent(`Join Us At ${group?.name || 'Our Poker Home Game'}: https://smarter.poker/hub/home-games/${pageSlug}`);
+                    const txt = encodeURIComponent(`View Our Home Game: https://smarter.poker/hub/home-games/${pageSlug}`);
                     window.open(`https://twitter.com/intent/tweet?text=${txt}`, '_blank', 'noopener');
                   }}
                   className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2"
@@ -342,7 +395,7 @@ export default function SettingsTab({
                 </button>
                 <button
                   onClick={() => {
-                    const txt = encodeURIComponent(`Join Us At ${group?.name || 'Our Poker Home Game'}: https://smarter.poker/hub/home-games/${pageSlug}`);
+                    const txt = encodeURIComponent(`View Our Home Game: https://smarter.poker/hub/home-games/${pageSlug}`);
                     window.open(`https://wa.me/?text=${txt}`, '_blank', 'noopener');
                   }}
                   className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2"
@@ -351,24 +404,18 @@ export default function SettingsTab({
                 </button>
               </div>
               <p className="text-xs text-[#9FB3C8] leading-relaxed">
-                This Page Is Indexed By Search Engines And Carries Open Graph Metadata - It'll Render A Rich Preview Card When Shared On Social Media, IMessage, WhatsApp, And Slack.
+                Share Only The Public Listing. Send Arrival Details Privately.
               </p>
             </div>
             <div className="flex flex-col items-center gap-2 bg-white p-3 rounded-lg self-start">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&format=png&data=${encodeURIComponent(`https://smarter.poker/hub/home-games/${pageSlug}`)}`}
-                alt="QR Code To Public Page"
-                width={140}
-                height={140}
-                style={{ display: 'block' }}
-              />
-              <span className="text-[10px] font-bold text-[#0D192E] tracking-wide">SCAN TO JOIN</span>
+              <PublicCode url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
+              <span className="text-[10px] font-bold text-[#0D192E] tracking-wide">SCAN TO VIEW</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Danger Zone */}
+      {isGroupOwner && (
       <div className="cmd-panel border border-[#EF4444]/30 p-6">
         <h3 className="font-semibold text-[#EF4444] mb-4">Danger Zone</h3>
         <p className="text-sm text-[#9FB3C8] mb-4">
@@ -393,7 +440,7 @@ export default function SettingsTab({
             <span>{deleteError}</span>
           </div>
         )}
-      </div>
+      </div>)}
     </div>
   );
 }

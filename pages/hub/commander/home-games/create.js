@@ -3,6 +3,9 @@
  * Allows players to create and host their own poker home games
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
+import { setupScheduleProblem, startProblem, locationProblem } from '../../../../src/lib/home-games/hostSchedule.mjs';
+import { scheduleTimeZoneForVenue, US_SCHEDULE_TIME_ZONES, US_STATE_TIME_ZONES, venueTodayIso } from '../../../../src/lib/poker-near-me/pnmToday.mjs';
+import { toast } from '../../../../src/stores/toastStore';
 import { verifyPhoneHref } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/router';
@@ -64,6 +67,8 @@ import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../
 const GAME_TYPES = [
   { value: 'nlhe', label: "No Limit Hold'em" },
   { value: 'plo', label: 'Pot Limit Omaha' },
+  { value: 'plo5', label: 'Five Card Omaha' },
+  { value: 'plo6', label: 'Six Card Omaha' },
   { value: 'mixed', label: 'Mixed Games' },
   { value: 'tournament', label: 'Tournament' },
 ];
@@ -240,6 +245,7 @@ function SetupWizard({owner}) {
     approximate_lng: null,
     recurring: false,
     first_date: '',
+    timezone: '',
     schedule_days: [],
     start_time: '19:00',
     end_time: '',
@@ -366,7 +372,16 @@ function SetupWizard({owner}) {
   }
   const previewTable=formData.tables_count>1?formData.tables[0]:formData;
   // Same rule the database applies (LISTING_TEXT_NOT_ALLOWED), warned before saving.
-  const listingProblem=listingFieldsProblem({name:formData.name,description:formData.description});
+  const stakesFields = formData.tables_count > 1 && Array.isArray(formData.tables) ? formData.tables : [formData];
+  const privateName = locationProblem(formData.name);
+  const privateDetails = locationProblem(formData.description,
+    ...stakesFields.map(table => table?.stakes === 'Custom' ? table.custom_stakes : table?.stakes));
+  const listingProblem = listingFieldsProblem({ name: formData.name, description: formData.description })
+    || (privateName && { field: 'name', problem: privateName })
+    || (privateDetails && { field: 'description', problem: privateDetails });
+  const roomZone = scheduleTimeZoneForVenue(formData);
+  const today = step === 3 ? venueTodayIso(formData) : undefined;
+  const scheduleProblem = step === 3 ? setupScheduleProblem(formData) : null;
   const playerPreview=(
     <section id="player-preview" className="cmd-panel p-4 space-y-2 break-words" aria-label="Review Your Listing">
       <h3 className="text-lg font-semibold text-white">Player Preview</h3>
@@ -379,7 +394,7 @@ function SetupWizard({owner}) {
         {formData.recurring && <p>{getScheduleSummary()}</p>}
         {formData.description && <p>{formData.description}</p>}
       </> : <p>Players See Limited Details Until They Join.</p>}
-      <p>Keep Addresses And Entry Codes Out Of Your Profile. Add Arrival Instructions In Game Planner After Scheduling.</p>
+      <p>Players Contact You Directly For The Address. Keep Addresses And Entry Codes Out Of Your Listing.</p>
     </section>
   );
 
@@ -422,6 +437,11 @@ function SetupWizard({owner}) {
     return `Every ${daysStr}${startStr ? `, ${startStr}` : ''}${endStr ? ` - ${endStr}` : ''}`;
   }
 
+  function updateArea(field, value) {
+    // A manual city correction must never keep a pin in another city.
+    setFormData(prev => ({ ...prev, [field]: value, approximate_lat: null,
+      approximate_lng: null, neighborhood: '', zip_code: '' }));
+  }
   function updateField(field, value) {
     setFormData((prev) => ({ ...prev, [field]: value }));
   }
@@ -432,9 +452,9 @@ function SetupWizard({owner}) {
   function isStep2Valid() {
     const min = Number(formData.min_buyin);
     const max = Number(formData.max_buyin);
-    if (!Number.isFinite(min) || min < 0) return false;
-    if (!Number.isFinite(max) || max <= 0) return false;
-    if (max <= min) return false;
+    if (formData.min_buyin === '' || !Number.isInteger(min) || min < 0) return false;
+    if (!Number.isInteger(Number(formData.max_players)) || formData.max_players < 2 || formData.max_players > 100) return false;
+    if (formData.max_buyin === '' || !Number.isInteger(max) || max < min || max > 1000000) return false;
     if (formData.tables_count === 1) {
       if (formData.stakes === 'Custom' && !(formData.custom_stakes || '').trim()) return false;
       return true;
@@ -527,6 +547,18 @@ function SetupWizard({owner}) {
       return;
     }
 
+    const scheduleIssue = setupScheduleProblem(formData);
+    if (scheduleIssue) {
+      setError(scheduleIssue);
+      setStep(3);
+      return;
+    }
+    if (listingProblem) {
+      setError(listingProblem.problem);
+      setStep(listingProblem.field === 'name' ? 1 : 2);
+      return;
+    }
+
     // Phase 17: hard gate - logo upload required before we even call the API.
     // Server will reject anyway, but failing fast here gives a clearer UX.
     if (!formData.profile_photo_url) {
@@ -598,11 +630,12 @@ function SetupWizard({owner}) {
         description: formData.description,
         is_private: formData.visibility !== 'public',
         requires_approval: formData.requires_approval,
-        city: formData.city,
-        state: formData.state,
+        city: formData.city.trim(),
+        state: formData.state.trim().toUpperCase(),
+        timezone: roomZone,
         zip_code: formData.zip_code || undefined,
-        latitude: formData.approximate_lat || undefined,
-        longitude: formData.approximate_lng || undefined,
+        latitude: formData.approximate_lng == null ? undefined : formData.approximate_lat ?? undefined,
+        longitude: formData.approximate_lat == null ? undefined : formData.approximate_lng ?? undefined,
         default_game_type: primaryGameType,
         default_stakes: resolvedStakes,
         typical_buyin_min: formData.min_buyin,
@@ -631,8 +664,8 @@ function SetupWizard({owner}) {
                 }))
               : undefined,
           // Dan-fix/tournaments: persist host's tournament schedule into
-          // commander_home_groups.settings.tournaments. Only ship rows with
-          // a non-empty name (silently drop empty draft rows). Coerce numeric
+          // commander_home_groups.settings.tournaments. Validate every row
+          // before launching to avoid losing draft rows. Coerce numeric
           // inputs to numbers; leave entries_cap null when blank = unlimited.
           schedules_tournaments: !!formData.schedules_tournaments,
           tournaments:
@@ -643,7 +676,7 @@ function SetupWizard({owner}) {
                   .filter((t) => t && typeof t.name === 'string' && t.name.trim().length > 0)
                   .map((t) => ({
                     name: t.name.trim().slice(0, 120),
-                    buy_in: Number(t.buy_in) || 0,
+                    buy_in: Number(t.buy_in),
                     starting_stack: Number(t.starting_stack) || 0,
                     structure: t.structure || 'standard',
                     scheduled_date: t.scheduled_date || null,
@@ -1000,13 +1033,17 @@ function SetupWizard({owner}) {
                   <Home className="w-5 h-5 text-[#22D3EE]" />
                   Name Your Game
                 </h2>
+                <div className="flex flex-wrap gap-2">
+                  <a href="/hub/home-games/host-guide" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">Host Guide</a>
+                  <a href="/club-commander/home-game-templates" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">Rules And Invite Templates</a>
+                </div>
 
                 <div>
                   <label className="block text-sm font-medium text-white mb-2">Group Name *</label>
                   <input
                     type="text"
                     ref={nameRef}
-                    value={formData.name}
+                    maxLength={100} value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
                     placeholder="Friday Night Poker Club"
                     className="cmd-input w-full h-12 px-4"
@@ -1033,7 +1070,7 @@ function SetupWizard({owner}) {
                 <div>
                   <label className="block text-sm font-medium text-white mb-2">Description</label>
                   <textarea
-                    value={formData.description}
+                    maxLength={2000} value={formData.description}
                     onChange={(e) => updateField('description', e.target.value)}
                     placeholder="Tell Players About Your Game..."
                     rows={3}
@@ -1152,7 +1189,7 @@ function SetupWizard({owner}) {
                       {formData.stakes === 'Custom' && (
                         <input
                           type="text"
-                          value={formData.custom_stakes}
+                          maxLength={40} value={formData.custom_stakes}
                           onChange={(e) => updateField('custom_stakes', e.target.value)}
                           placeholder="$2/$5/$10"
                           className="cmd-input mt-2 w-full h-10 px-4"
@@ -1230,7 +1267,7 @@ function SetupWizard({owner}) {
                           {tbl.stakes === 'Custom' && (
                             <input
                               type="text"
-                              value={tbl.custom_stakes || ''}
+                              maxLength={40} value={tbl.custom_stakes || ''}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setFormData((prev) => {
@@ -1255,8 +1292,8 @@ function SetupWizard({owner}) {
                     <label className="block text-sm font-medium text-white mb-2">Min Buy-In</label>
                     <input
                       type="number"
-                      value={formData.min_buyin}
-                      onChange={(e) => updateField('min_buyin', parseInt(e.target.value) || 0)}
+                      min="0" max="1000000" step="1" value={formData.min_buyin}
+                      onChange={(e) => updateField('min_buyin', e.target.value === '' ? '' : Number(e.target.value))}
                       className="cmd-input w-full h-10 px-4"
                     />
                   </div>
@@ -1264,21 +1301,24 @@ function SetupWizard({owner}) {
                     <label className="block text-sm font-medium text-white mb-2">Max Buy-In</label>
                     <input
                       type="number"
-                      value={formData.max_buyin}
-                      onChange={(e) => updateField('max_buyin', parseInt(e.target.value) || 0)}
+                      min="0" max="1000000" step="1" value={formData.max_buyin}
+                      onChange={(e) => updateField('max_buyin', e.target.value === '' ? '' : Number(e.target.value))}
                       className="cmd-input w-full h-10 px-4"
                     />
                   </div>
                 </div>
 
+                {!isStep2Valid() && <p role="status" className="text-sm text-[#BDD0E2]">Check Table Stakes And Seats. Use Whole Buy-Ins From 0 To 1,000,000 With A Maximum At Least As High As The Minimum.</p>}
                 <div>
-                  <label className="block text-sm font-medium text-white mb-2">Max Players</label>
+                  <label htmlFor="home-setup-capacity" className="block text-sm font-medium text-white mb-2">Max Players</label>
+                  <input id="home-setup-capacity" className="cmd-input mb-2 w-full" type="number" min="2" max="100" step="1"
+                    value={formData.max_players} onChange={e => updateField('max_players', e.target.value === '' ? '' : Number(e.target.value))}/>
                   <div className="flex gap-2">
                     {[6, 8, 9, 10].map((num) => (
                       <button
                         key={num}
                         type="button"
-                        onClick={() => updateField('max_players', num)}
+                        aria-pressed={formData.max_players === num} onClick={() => updateField('max_players', num)}
                         className={`flex-1 h-10 rounded-lg border font-medium transition-colors ${
                           formData.max_players === num
                             ? 'border-[#22D3EE] bg-[#22D3EE]/10 text-[#22D3EE]'
@@ -1381,7 +1421,7 @@ function SetupWizard({owner}) {
                 </div>
                 {logoError && (
                   <div className="p-3 bg-[#EF4444]/10 rounded-lg border border-[#EF4444]/40 flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-[#9ACCFF] mt-0.5 flex-shrink-0" />
                     <p className="text-sm text-[#FECACA]">{logoError}</p>
                   </div>
                 )}
@@ -1410,14 +1450,14 @@ function SetupWizard({owner}) {
             <div className="space-y-6">
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-[#EF4444]" />
+                  <MapPin className="w-5 h-5 text-[#9ACCFF]" />
                   Approximate Location
                 </h2>
                 <div className="p-3 bg-[#0D192E] rounded-lg border border-[#445E77]/40 flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-sm text-[#A9BDD1]">
-                      Drag The Pin To Set Your Approximate Area. Your Exact Address Is Never Shared.
+                      Set A General Area Only. Players Contact You Directly For The Address.
                     </p>
                     {formData.neighborhood && (
                       <p className="text-sm text-[#22D3EE] mt-1 font-medium">
@@ -1429,43 +1469,39 @@ function SetupWizard({owner}) {
                 </div>
 
                 <LeafletLocationPicker
-                  value={{ city: formData.city, state: formData.state }}
+                  value={{ city: formData.city, state: formData.state, lat: formData.approximate_lat, lng: formData.approximate_lng, zipCode: formData.zip_code, neighborhood: formData.neighborhood }}
                   onChange={(loc) => {
-                    if (loc.city) updateField('city', loc.city);
-                    if (loc.state) updateField('state', loc.state);
-                    if (loc.lat) updateField('approximate_lat', loc.lat);
-                    if (loc.lng) updateField('approximate_lng', loc.lng);
-                    if (loc.neighborhood) updateField('neighborhood', loc.neighborhood);
-                    if (loc.zipCode) updateField('zip_code', loc.zipCode);
+                    setFormData(prev => ({
+                      ...prev, city: loc.city ?? prev.city, state: loc.state ?? prev.state,
+                      approximate_lat: loc.lat ?? null, approximate_lng: loc.lng ?? null,
+                      neighborhood: loc.neighborhood || '', zip_code: loc.zipCode || '',
+                    }));
                   }}
                   approximateOnly={true}
                   height={350}
                 />
 
-                {/* Fallback manual inputs always visible below map */}
-                <div className="grid grid-cols-2 gap-4 mt-2">
-                  <div>
-                    <label className="block text-sm font-medium text-white mb-2">City</label>
-                    <input
-                      type="text"
-                      value={formData.city}
-                      onChange={(e) => updateField('city', e.target.value)}
-                      placeholder="Las Vegas"
-                      className="cmd-input w-full h-10 px-4"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-white mb-2">State</label>
-                    <input
-                      type="text"
-                      value={formData.state}
-                      onChange={(e) => updateField('state', e.target.value)}
-                      placeholder="NV"
-                      maxLength={2}
-                      className="cmd-input w-full h-10 px-4 uppercase"
-                    />
-                  </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm text-white">City
+                    <input type="text" maxLength={80} value={formData.city} autoComplete="address-level2"
+                      onChange={e => updateArea('city', e.target.value)}
+                      placeholder="Las Vegas" className="cmd-input mt-1 min-h-11 w-full"/>
+                  </label>
+                  <label className="block text-sm text-white">State
+                    <input type="text" value={formData.state} maxLength={2} autoComplete="address-level1"
+                      onChange={e => updateArea('state', e.target.value.toUpperCase())}
+                      placeholder="NV" className="cmd-input mt-1 min-h-11 w-full uppercase"/>
+                  </label>
                 </div>
+                <label className="block text-sm text-white">Room Time Zone
+                  <select className="cmd-input mt-1 min-h-11 w-full" value={formData.timezone}
+                    onChange={e => updateField('timezone', e.target.value)}>
+                    <option value="">Automatic · {scheduleTimeZoneForVenue({ state: formData.state })}</option>
+                    {[...new Set([...US_SCHEDULE_TIME_ZONES, ...Object.values(US_STATE_TIME_ZONES), roomZone])].map(zone =>
+                      <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}
+                  </select>
+                </label>
+                <p className="text-sm text-[#BDD0E2]">All Game And Tournament Times Use {roomZone}. Confirm The Zone If Your State Has More Than One.</p>
               </div>
 
               <div className="cmd-panel p-6 space-y-4">
@@ -1481,6 +1517,7 @@ function SetupWizard({owner}) {
                   </div>
                   <button
                     type="button"
+                    aria-label="Recurring Game" aria-pressed={formData.recurring}
                     onClick={() => updateField('recurring', !formData.recurring)}
                     className={`w-12 h-6 rounded-full transition-colors ${
                       formData.recurring ? 'bg-[#22D3EE]' : 'bg-[#445E77]'
@@ -1495,10 +1532,14 @@ function SetupWizard({owner}) {
                 </div>
 
                 <label className="block text-sm">First Game Date (Optional)
-                  <input type="date" value={formData.first_date} onChange={e=>updateField('first_date',e.target.value)}
+                  <input type="date" min={today} value={formData.first_date} onChange={e=>updateField('first_date',e.target.value)}
                     className="cmd-input w-full h-12 mt-1 px-4"/>
                 </label>
                 <p className="text-sm text-[#BDD0E2]">For Occasional Games, Leave Recurring Off. Review And Publish Your First Date After Creating The Group.</p>
+                {!formData.recurring && formData.first_date && <label className="block text-sm">First Game Start Time
+                  <input type="time" className="cmd-input mt-1 min-h-11 w-full" value={formData.start_time}
+                    onChange={e => updateField('start_time', e.target.value)}/>
+                </label>}
                 {formData.recurring && (
                   <div className="space-y-4">
                     <div>
@@ -1510,7 +1551,7 @@ function SetupWizard({owner}) {
                           <button
                             key={value}
                             type="button"
-                            onClick={() => toggleDay(value)}
+                            aria-pressed={formData.schedule_days.includes(value)} onClick={() => toggleDay(value)}
                             className={`px-4 py-2 rounded-lg border text-sm font-semibold transition-all ${
                               formData.schedule_days.includes(value)
                                 ? 'border-[#5AA9FF] bg-[#5AA9FF]/15 text-[#AADBFF] shadow-[0_0_8px_rgba(90, 169, 255,0.2)]'
@@ -1569,6 +1610,7 @@ function SetupWizard({owner}) {
                   <span className="text-xs font-normal text-[#9FB3C8]">· Optional</span>
                 </h2>
 
+                <p className="text-sm text-[#BDD0E2]">Schedule One Game Per Date. Leave A Tournament Date Blank To Save It As A Plan. Recurring Days Are Preferences Only.</p>
                 <div className="flex items-center justify-between p-4 bg-[#0D192E] rounded-lg">
                   <div>
                     <p className="font-medium text-white">Tournaments?</p>
@@ -1578,6 +1620,7 @@ function SetupWizard({owner}) {
                   </div>
                   <button
                     type="button"
+                    aria-label="Schedule Tournaments" aria-pressed={formData.schedules_tournaments}
                     onClick={() => {
                       const next = !formData.schedules_tournaments;
                       updateField('schedules_tournaments', next);
@@ -1654,7 +1697,7 @@ function SetupWizard({owner}) {
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <label className="block text-sm font-medium text-white mb-1">
-                              Buy-In ($)
+                              Buy-In ($) · Enter 0 For Free
                             </label>
                             <input
                               type="number"
@@ -1716,7 +1759,7 @@ function SetupWizard({owner}) {
                             </label>
                             <input
                               type="date"
-                              value={t.scheduled_date}
+                              min={today} value={t.scheduled_date}
                               onChange={(e) => {
                                 const arr = [...formData.tournaments];
                                 arr[idx] = { ...arr[idx], scheduled_date: e.target.value };
@@ -1861,9 +1904,11 @@ function SetupWizard({owner}) {
               </div>
 
 
+              {scheduleProblem && <p id="schedule-warning" role="status" className="cmd-panel p-3 text-sm text-[#D9EEFF]">{scheduleProblem}</p>}
               <div className="flex gap-3">
                 <button type="button" onClick={() => setStep(2)} className="cmd-btn cmd-btn-secondary flex-1 h-12 transition-colors">Back</button>
-                <button type="button" onClick={() => setStep(4)} className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors">Continue</button>
+                <button type="button" disabled={!!scheduleProblem} aria-describedby={scheduleProblem ? 'schedule-warning' : undefined}
+                  onClick={() => { setError(null); setStep(4); }} className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors disabled:opacity-50">Continue</button>
               </div>
             </div>
           )}
@@ -1932,6 +1977,15 @@ function SetupWizard({owner}) {
           {step === 6 && (
             <div className="space-y-6">
               {playerPreview}
+              <section className="cmd-panel p-4 text-sm space-y-2 text-[#BDD0E2]" aria-label="Schedule Summary">
+                <h3 className="font-semibold text-white">What Launch Publishes</h3>
+                <p>{formData.visibility === 'public' ? 'Your Group Can Appear In Poker Near Me.' : 'Your Group Stays Off Public Maps.'}</p>
+                <p>Room Time Zone · {roomZone}</p>
+                {formData.first_date && <p>Review Your First Game After Launch · {formData.first_date} · {formData.start_time}</p>}
+                {formData.schedules_tournaments && formData.tournaments.map((t,i) =>
+                  <p className="break-words" key={i}>{t.name} · {t.scheduled_date ? 'Schedules At Launch · ' + t.scheduled_date + ' · ' + t.scheduled_time : 'Saved As A Plan'}</p>)}
+                <button type="button" className="cmd-btn cmd-btn-secondary" disabled={submitting} onClick={() => setStep(3)}>Review Schedule</button>
+              </section>
               <section className="cmd-panel p-6 space-y-3" aria-labelledby="host-terms-title">
                 <h2 id="host-terms-title" className="font-semibold text-white">{HOST_TERMS_TITLE}</h2>
                 {HOST_TERMS.map(term => <div key={term.heading}>
@@ -2178,6 +2232,7 @@ function SetupWizard({owner}) {
               {showFirstGameForm && !firstGameNeedsReview && (
                 <CreateGameForm
                   groupId={createdGroup.id}
+                  timezone={createdGroup.timezone || roomZone}
                   isLoading={eventSubmitting}
                   initialData={{
                     event_date:formData.first_date || '',
@@ -2186,12 +2241,12 @@ function SetupWizard({owner}) {
                     // Game type: pass-through. 'tournament' isn't in CreateGameForm's
                     // GAME_TYPES list, so map it to empty so the user picks a valid one.
                     game_type:
-                      formData.game_type === 'tournament' ? '' : formData.game_type || 'nlhe',
+                      previewTable?.game_type === 'tournament' ? '' : previewTable?.game_type || 'nlhe',
                     // Stakes: resolve Custom to the typed-in value
                     stakes:
-                      formData.stakes === 'Custom'
-                        ? formData.custom_stakes || ''
-                        : formData.stakes || '',
+                      previewTable?.stakes === 'Custom'
+                        ? previewTable.custom_stakes || ''
+                        : previewTable?.stakes || '',
                     // Buy-ins: pass numbers as strings (text input expects strings)
                     buy_in_min:
                       formData.min_buyin !== '' && formData.min_buyin != null
@@ -2208,6 +2263,12 @@ function SetupWizard({owner}) {
                   }}
                   onSubmit={async (eventData) => {
                     if (eventSubmissionLockRef.current || firstGameNeedsReview) return;
+                    const issue = locationProblem(eventData.title, eventData.description, eventData.stakes, eventData.notes)
+                      || startProblem(eventData.event_date, eventData.start_time, createdGroup.timezone || roomZone);
+                    if (issue) return setFirstGameError(issue);
+                    if (tournamentPublication?.confirmed?.some(plan => plan.date === eventData.event_date)) {
+                      return setFirstGameError('That Date Already Has A Tournament. Choose Another Date.');
+                    }
                     eventSubmissionLockRef.current = true;
                     // Audit-fix/event-field-mapping (2026-05-12): the shared
                     // CreateGameForm component uses field names that DO NOT match
@@ -2235,7 +2296,7 @@ function SetupWizard({owner}) {
                         // API expects scheduled_date, NOT event_date.
                         scheduled_date: eventData.event_date,
                         start_time: eventData.start_time,
-                        end_time: eventData.end_time,
+                        end_time: eventData.end_time || undefined,
                         max_players: eventData.max_players,
                         allow_guests: !!eventData.allow_guests,
                         // API expects special_rules, NOT notes.
@@ -2246,6 +2307,7 @@ function SetupWizard({owner}) {
                         eventSubmissionTokenRef.current = makeToken();
                       }
                       if (result.status === 'confirmed') {
+                        if (result.host_seat_confirmed === false) toast.warning('Game Saved. Check Your Host Seat On The Roster.', 8000);
                         router.push(`/hub/commander/home-games/${createdGroup.id}`);
                       } else {
                         setFirstGameError(result.message);

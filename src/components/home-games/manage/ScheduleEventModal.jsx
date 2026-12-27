@@ -6,11 +6,16 @@ import { getAccessToken } from '../../../lib/authUtils';
 import { planner } from '../../../lib/home-games/plannerRpc';
 import { getLocalDateKey, nextGameDate } from '../../../lib/home-games/playerSchedule.mjs';
 import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
+import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
+import { eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
 import { makeIdemKey } from './requests';
 
 // The manage page keeps this mounted after it is first opened, so a game the
 // host started typing is still here when they close the dialog and come back.
-export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
+export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview, group, events }) {
+  const zone = scheduleTimeZoneForVenue(group);
+  const busy = useRef(false);
+  const [review, setReview] = useState('');
   const [eventData, setEventData] = useState({
     scheduled_date: '',
     scheduled_time: '19:00',
@@ -30,11 +35,18 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
     return ()=>{active=false;};
   },[isOpen,group?.id]);
   async function saveTemplate(remove=false){
-    if (!remove && (!eventData.scheduled_time || !Number.isInteger(eventData.min_players) || eventData.min_players<2 || eventData.min_players>eventData.max_players)) return toast.error('Check Start Time And Minimum Players');
+    const issue = locationProblem(templateName) || templateProblem(eventData);
+    if (!remove && issue) return toast.error(issue);
     if(saving||!templateName.trim())return;
     saveLock(true);
     try {
-      await planner(group.id,null,remove?'forget_template':'template',{...eventData,name:templateName.trim()});
+      await planner(group.id,null,remove?'forget_template':'template',{
+        name:templateName.trim(), scheduled_time:eventData.scheduled_time, title:eventData.title,
+        min_players:eventData.min_players, max_players:eventData.max_players,
+        game_type:eventData.game_type, stakes:eventData.stakes, allow_guests:eventData.allow_guests,
+        guest_limit:eventData.allow_guests ? eventData.guest_limit : 1,
+        food_drinks:eventData.food_drinks, notes:eventData.notes,
+      });
       library((await planner(group.id)).templates||{});
       toast.success(remove?'Template Removed':'Template Saved');
     } catch {toast.error('Could Not Verify Template Change');}
@@ -45,12 +57,11 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
 
   useEffect(() => {
     if (isOpen) {
-      setMinDate(getLocalDateKey(group?.timezone));
+      setMinDate(getLocalDateKey(zone));
     }
-  }, [isOpen, group?.timezone]);
-  // Phase 41/audit-sweep-B-mgmt: idempotency token kept stable across
-  // retries until a 2xx or 4xx settles (then rotate). Network/5xx errors
-  // keep the token so a safe retry doesn't double-create the event.
+  }, [isOpen, zone]);
+  // Transport failures and throttling can follow a committed write. Keep the
+  // operation key, and require schedule review before risking another write.
   const idemKeyRef = useRef(makeIdemKey());
   const scheduleDialog = useAccessibleDialog({
     open: isOpen,
@@ -59,15 +70,14 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
   });
 
   async function handleSubmit() {
-    if (!eventData.scheduled_date) return;
-    if (eventData.scheduled_date<minDate) return toast.error('Choose A Current Or Future Game Date');
-
-    if (submitting) return;
-    if (!eventData.scheduled_time || !Number.isInteger(eventData.min_players) || eventData.min_players<2 || eventData.min_players>eventData.max_players) return toast.error('Check Start Time And Minimum Players');
+    if (busy.current || submitting || review) return;
+    const problem = eventProblem(eventData, zone);
+    if (problem) return toast.error(problem);
+    const token = getAccessToken();
+    if (!token) return toast.error('Sign In Again Before Scheduling A Game.');
+    busy.current = true;
     setSubmitting(true);
-
     try {
-        const token = getAccessToken();
       const res = await fetch('/api/commander/home-games/events', {
         method: 'POST',
         headers: {
@@ -86,7 +96,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
           title: eventData.title.trim() || undefined,
           min_players: eventData.min_players,
           allow_guests: eventData.allow_guests,
-          guest_limit: eventData.guest_limit,
+          guest_limit: eventData.allow_guests ? eventData.guest_limit : 1,
           food_drinks: eventData.food_drinks.trim() || undefined,
           stakes: eventData.stakes,
           game_type: eventData.game_type,
@@ -96,24 +106,24 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
       });
 
       const data = await res.json();
-      const created = res.ok && !data.error && data.success !== false && data.event?.id;
-      // A confirmed create or refusal rotates the token so the next
-      // attempt is a fresh logical operation. Keep it on 5xx/network so
-      // the retry stays deduplicated.
-      if (created || (res.status >= 400 && res.status < 500)) {
-        idemKeyRef.current = makeIdemKey();
-      }
-
+      const created = res.ok && !data?.error && data?.success !== false
+        && typeof data?.event?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.event.id);
       if (created) {
-        onSubmit?.(data.event);
+        idemKeyRef.current = makeIdemKey();
+        setEventData(previous => ({ ...previous, scheduled_date: '' }));
+        if (data.host_seat_confirmed === false) toast.warning('Game Saved. Check Your Host Seat On The Roster.', 8000);
         onClose();
-      } else {
+        onSubmit?.(data.event);
+      } else if ([400,401,403,404,422].includes(res.status)) {
+        idemKeyRef.current = makeIdemKey();
         toast.error(hostErrorMessage(data, 'Failed To Schedule Game'));
+      } else {
+        setReview(eventData.scheduled_date);
       }
-    } catch (error) {
-      console.warn('Failed to schedule event:', error);
-      toast.error('Could Not Confirm The Game Was Scheduled. Check Your Connection And Try Again.');
+    } catch {
+      setReview(eventData.scheduled_date);
     } finally {
+      busy.current = false;
       setSubmitting(false);
     }
   }
@@ -147,13 +157,30 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
           </button>
         </div>
 
-        <div className="p-4 space-y-4">
+        {review && <div role="alert" className="m-4 rounded-xl border border-[#6694BF] bg-[#0B1C34] p-4 text-white">
+          <p>Saving Is Unconfirmed For {review}. Review Your Group Schedule Before Trying Again.</p>
+          <button type="button" className="cmd-btn cmd-btn-secondary mt-3" onClick={() => {
+            setReview('');
+            onClose();
+            onReview?.();
+          }}>Review Group Schedule</button>
+        </div>}
+        <fieldset className="min-w-0 p-4 space-y-4" disabled={submitting || !!review}>
+          <p className="text-sm text-[#C9E4FF]">Room Time Zone · {zone}. Players Contact You Directly For The Address. Keep It Out Of Game Notes And Templates.</p>
           <details className="space-y-3">
             <summary className="cursor-pointer py-2">Saved Templates And Quick Dates</summary>
             <label className="block">Templates<select className="w-full cmd-input" value="" onChange={e=>{
               const name=e.target.value;
               if(!Object.hasOwn(templates,name))return;
-              nameTemplate(name);setEventData(old=>({...old,...templates[name]}));
+              nameTemplate(name);
+              const template=templates[name];
+              // Old templates can have null optional fields. Reset those
+              // instead of reusing notes from the previous game.
+              setEventData(old => ({ ...old, title:template.title ?? '', notes:template.notes ?? '',
+                stakes:template.stakes ?? '', food_drinks:template.food_drinks ?? '',
+                game_type:template.game_type ?? '', scheduled_time:template.scheduled_time ?? '',
+                min_players:template.min_players ?? 2, max_players:template.max_players ?? old.max_players,
+                allow_guests:!!template.allow_guests, guest_limit:template.guest_limit ?? 1 }));
             }}><option value="">Choose Template</option>{Object.keys(templates).map(k=><option key={k}>{k}</option>)}</select></label>
             <label className="block">Template Name<input className="w-full cmd-input" maxLength={60} value={templateName} onChange={e=>nameTemplate(e.target.value)}/></label>
             <p>Templates Save Settings For Hosts, Excluding The Date And Private Directions.</p>
@@ -161,7 +188,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
             {Object.hasOwn(templates,templateName.trim())&&<button type="button" className="cmd-btn" disabled={saving} onClick={()=>saveTemplate(true)}>Remove Template</button>}
             <div className="flex flex-wrap gap-2">{['Friday','Saturday','Sunday'].map((day,i)=><button key={day} type="button" disabled={!minDate} className="cmd-btn" onClick={()=>{
               // Compute from today's venue date at click time, including after an overnight pause.
-              const today=getLocalDateKey(group?.timezone);
+              const today=getLocalDateKey(zone);
               setMinDate(today);
               setEventData(prev=>({...prev,scheduled_date:nextGameDate(today,(5+i)%7)}));
             }}>Next {day}</button>)}</div>
@@ -194,7 +221,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
               />
             </div>
             <div>
-              <label htmlFor="schedule-home-game-time" className="block text-sm font-medium text-white mb-2">Time {group?.timezone || '(Room Time)'}</label>
+              <label htmlFor="schedule-home-game-time" className="block text-sm font-medium text-white mb-2">Time</label>
               <input
                 id="schedule-home-game-time"
                 type="time"
@@ -217,7 +244,10 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white mb-2">Max Players</label>
+            <label className="block text-sm font-medium text-white mb-2" htmlFor="schedule-seat-limit">Max Players</label>
+            <input id="schedule-seat-limit" className="cmd-input w-full mb-2" type="number" min="2" max="100"
+              value={eventData.max_players}
+              onChange={e => setEventData(old => ({ ...old, max_players: e.target.value === '' ? '' : Number(e.target.value) }))}/>
             <div className="flex gap-2">
               {[6, 8, 9, 10].map((num) => (
                 <button
@@ -240,7 +270,8 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
           <label className="block">Minimum Players<input className="w-full cmd-input" type="number" min="2" max={eventData.max_players} value={eventData.min_players} onChange={e=>setEventData(old => ({...old,min_players:e.target.value ? Number(e.target.value):''}))}/></label>
           <label className="block"><input type="checkbox" checked={eventData.allow_guests} onChange={e=>setEventData(old => ({...old,allow_guests:e.target.checked}))}/> Allow Guest Requests</label>
           {eventData.allow_guests && <label className="block">Guest Limit<select className="w-full cmd-input" value={eventData.guest_limit} onChange={e=>setEventData(old => ({...old,guest_limit:Number(e.target.value)}))}>
-            {Array.from({length:20},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
+            {eventData.guest_limit > guestCapacity(eventData.max_players) && <option disabled value={eventData.guest_limit}>Choose A Lower Limit</option>}
+            {Array.from({length:guestCapacity(eventData.max_players)},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
           <label className="block">Food And Drinks<textarea className="w-full cmd-input" maxLength={500} value={eventData.food_drinks} onChange={e=>setEventData(old => ({...old,food_drinks:e.target.value}))}/></label>
           <div>
             <label htmlFor="schedule-home-game-notes" className="block text-sm font-medium text-white mb-2">House Rules And Notes (Visible To Members)</label>
@@ -253,13 +284,14 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
               className="w-full px-3 py-2 cmd-input resize-none"
             />
           </div>
-        </div>
+          {templateProblem(eventData) && <p role="status" className="text-sm text-[#BDD0E2]">{templateProblem(eventData)}</p>}
+        </fieldset>
 
         <div className="p-4 border-t border-[#445E77]">
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!eventData.scheduled_date || submitting}
+            disabled={!eventData.scheduled_date || submitting || !!review}
             className="cmd-btn cmd-btn-primary w-full h-12 flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {submitting ? (

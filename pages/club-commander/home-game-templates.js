@@ -88,16 +88,16 @@ Calculate Exact Chip Counts For Your Player Count: https://smarter.poker/tools/h
     id: 'community-invite',
     category: 'Player Recruiting',
     title: 'Meetup, Facebook Group, Discord & SMS Home Game Invite Script',
-    summary: 'Fill Empty Seats Faster While Keeping Your Exact Street Address Private Until Approval.',
+    summary: 'Fill Empty Seats Faster While Keeping Your Exact Street Address Private.',
     body: `WEEKLY POKER HOME GAME - OPEN SEATS THIS [DAY] AT [TIME]
-Location: [City, State] (Exact Address Shared Only After Seat Approval)
+Location: [City, State] (Contact The Host Directly For The Address)
 Game: [No-Limit Hold'em / PLO] | Stakes / Buy-In: [$___] | Zero Rake Friendly Game
 Amenities: [Dedicated Poker Table, Custom Chips, Food & Drinks, Smart TV Blind Clock]
 
 How To Request A Seat:
 1. View Our Live Schedule, Stakes & House Rules On Smarter.Poker: https://smarter.poker/hub/home-games
 2. Tap "Request A Seat" To Join The Roster Or Waitlist.
-3. Once Approved By The Host, You Receive Automatic Reminders And The Game Address.
+3. Contact The Host Directly For The Address, Even After Approval.
 
 Running Your Own Weekly Game? List It Free Or Upgrade To Club Commander Home Games: https://smarter.poker/club-commander/home-game-and-league-software`,
   },
@@ -110,7 +110,7 @@ const TEMPLATE_FAQS = [
   },
   {
     q: 'How Do I Recruit Reliable Players For My Local Poker Home Game Safely?',
-    a: 'List Your Game Free In The Smarter.Poker Home Games Directory Using The Community Invite Script Above. Public Listings Only Show Your City And State, And Your Exact Street Address Is Shared Only With Players Whose Seat Request You Approve.',
+    a: 'List Your Game Free In The Smarter.Poker Home Games Directory Using The Community Invite Script Above. Public Listings Only Show Your City And State, And Players Must Contact The Host Directly For The Address.',
   },
   {
     q: 'When Should A Home Game Upgrade To Club Commander Home Game Software?',

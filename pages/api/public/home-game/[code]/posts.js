@@ -12,6 +12,8 @@
  *   • limit/offset clamped to sane bounds (max 50 per page).
  */
 
+import { isGroupPubliclyVisible } from '../../../../../src/lib/home-games/locationUtils.js';
+import { homeListingHidden } from '../../../../../src/lib/home-games/publicVenueProjection.mjs';
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
@@ -65,14 +67,14 @@ export default async function handler(req, res) {
         //    per-post visibility flags. ──
         const { data: group, error: groupError } = await getSupabase()
             .from('commander_home_groups')
-            .select('id, is_private, is_active')
+            .select('id, is_private, is_active, created_at, last_activity_at, visibility_override_until')
             .eq('club_code', code)
             .eq('is_active', true)
             .eq('is_private', false)
             .maybeSingle();
 
         if (groupError) throw groupError;
-        if (!group) {
+        if (!group || !isGroupPubliclyVisible(group)) {
             return res.status(404).json({
                 success: false,
                 error: { code: 'NOT_FOUND', message: 'Group not found' }
@@ -84,11 +86,11 @@ export default async function handler(req, res) {
         // permission to expose posts from an unlisted Home Game.
         const { data: linkedPages, error: pageError } = await getSupabase()
             .from('social_pages')
-            .select('id, is_public')
+            .select('id, is_public, home_listing:metadata->home_listing')
             .eq('linked_entity_type', 'home_group')
             .eq('linked_entity_id', group.id);
         if (pageError) throw pageError;
-        if ((linkedPages || []).some(page => page.is_public === false)) {
+        if (!Array.isArray(linkedPages) || linkedPages.some(homeListingHidden)) {
             return res.status(404).json({
                 success: false,
                 error: { code: 'NOT_FOUND', message: 'Group not found' }
