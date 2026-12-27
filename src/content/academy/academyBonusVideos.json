@@ -57,7 +57,7 @@
     "transcript": [
       "Welcome To Phase Three! Stop Guessing Which Hands To Play.",
       "Watch Your Starting Range Grow From Tight Under The Gun To Wide On The Button.",
-      "Then Count Your Clean Outs And Multiply By Four On The Flop, Or By Two On The Turn.",
+      "For A Rough Percentage, Multiply Clean Outs By Four For Both Cards Or By Two For One.",
       "Compare That Chance With The Price The Pot Is Offering You."
     ]
   },
@@ -143,11 +143,11 @@
     "category": "Live Cardroom & Dealer Guides",
     "title": "Live Table Rule: One Forward Motion Vs String Bet",
     "subtitle": "Live Cardroom Guide \u00b7 Clean Betting",
-    "seconds": 16,
+    "seconds": 15,
     "transcript": [
       "You Drop Five Chips To Call, Then Reach Back To Your Stack For Ten More.",
-      "Without Saying Raise First, That Is A String Bet, And It Is Ruled A Call Only.",
-      "Instead, Say Raise, Or Stack All Fifteen Chips And Push Them Forward In One Motion."
+      "Without A Prior Declaration, That Is A String Bet. Only The Call Stands.",
+      "Announce A Raise To Fifteen First, Or Put All Fifteen Chips In Together."
     ]
   },
   {
@@ -294,10 +294,10 @@
     "category": "Interactive Mini-Lab Quick-Starts",
     "title": "Six-Max Orbit Simulator: Play All Six Seats",
     "subtitle": "Interactive Mini-Lab \u00b7 Full Orbit Practice",
-    "seconds": 16,
+    "seconds": 17,
     "transcript": [
-      "Play A Full Six-Hand Orbit, From Under The Gun To The Button.",
-      "Watch How Your Opening Range Widens With Every Seat You Move Clockwise.",
+      "Play All Six Positions As The Button Moves One Seat Each Hand.",
+      "Compare Opening Under The Gun With Opening On The Button After Everyone Folds.",
       "Review Your Decision Score Across All Six Seats.",
       "Then Turn Late Position Into Your Biggest Edge."
     ]
@@ -309,11 +309,11 @@
     "category": "Interactive Mini-Lab Quick-Starts",
     "title": "Position Radar Drill: Who Acts First Preflop Vs Postflop?",
     "subtitle": "Interactive Mini-Lab \u00b7 Turn Order Speed Quiz",
-    "seconds": 17,
+    "seconds": 19,
     "transcript": [
       "Quick Quiz! At A Six-Player Table, Who Acts First Before The Flop?",
-      "And Who Acts First After The Flop?",
-      "Under The Gun Acts First Before The Flop. The Small Blind Acts First After The Flop.",
+      "If All Six Can Still Act, Who Goes First On The Flop?",
+      "Under The Gun Acts First Before The Flop. Here The Small Blind Acts First On The Flop.",
       "Learn Every Seat's Turn In Seconds With Position Radar!"
     ]
   },
@@ -337,14 +337,14 @@
     "code": "V49",
     "lane": 5,
     "category": "Interactive Mini-Lab Quick-Starts",
-    "title": "Floor Director Quiz: Silent 100 Chip Facing A 10 Bet!",
+    "title": "Floor Director Quiz: One Oversized Chip Facing A Bet",
     "subtitle": "Interactive Mini-Lab \u00b7 Live Casino Rulings",
     "seconds": 27,
     "transcript": [
-      "Facing A Ten-Chip Bet, A Player Silently Puts A Single One-Hundred Chip Across The Line.",
+      "Facing A Bet Of Ten, A Player Silently Puts In One Chip Worth A Hundred.",
       "Is That A Call Or A Raise?",
       "In Most Rooms, One Silent Oversized Chip Is A Call, And The Dealer Returns Ninety.",
-      "When Nobody Has Bet Yet, One Silent Chip Is A Bet Of Its Full Value.",
+      "After The Flop, A Single Oversized Chip Opens The Betting For Its Full Value.",
       "To Raise, Say Raise To And The Total Before The Chip Leaves Your Hand.",
       "Test Ten Real Floor Rulings Free In The Academy Lab."
     ]

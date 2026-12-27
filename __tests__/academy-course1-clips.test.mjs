@@ -313,3 +313,21 @@ test('every published Course 1 clip was rendered from its whole current script, 
   changed.title = script.title + ' ';
   assert.notEqual(pictureHash(changed), pictureHash(script), slug);
 });
+
+test('checking the big blind after two limps preserves the option to raise', () => {
+  const script = COURSE1_CLIP_SCRIPTS['your-turn'];
+  const buttons = script.frames[0].visuals.find(v => v.type === 'buttons').items;
+  assert.deepEqual(buttons.map(v => v.label), ['Fold', 'Check', 'Raise']);
+  assert.match(buttons[2].sub, /4 Total/);
+  assert.match(clipCues(script).join(' '), /Check For Free Or Raise To At Least Four/);
+});
+
+test('the turn example separates the shortcut from twelve outs among 46 unseen cards', () => {
+  const script = COURSE1_CLIP_SCRIPTS['price-a-draw'];
+  const total = (100 * 12 / 46).toFixed(1) + '%';
+  const visuals = JSON.stringify(script.frames.map(f => f.visuals));
+  assert.ok(visuals.includes('12 / 46 ≈ ' + total));
+  assert.ok(visuals.includes(total + ' Is Below 33.3%'));
+  assert.match(clipCues(script).join(' '), /Rough Estimate Of Twenty-Four Percent/);
+  assert.match(clipCues(script).join(' '), /No Further Betting/);
+});

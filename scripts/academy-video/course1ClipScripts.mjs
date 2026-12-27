@@ -58,7 +58,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
     title: 'Your Turn And Your Price',
     topics: ['the-five-actions', 'size-a-legal-raise', 'defend-the-big-blind'],
     frames: [
-      frame('When Nobody Has Bet', [
+      frame('When Nobody Has Raised', [
         { type: 'table', pot: 'Pot: 6 Chips', note: 'No Raise Yet', dealer: 'BTN', seats: [
           seat('BB', 'You', { hero: true, avatar: 'shark', chips: 198, bet: 2, heroCards: ['Ad', '9d'] }),
           seat('BTN', 'Button', { avatar: 'cowboy', action: 'Call 2', tone: 'blue', chips: 198, bet: 2 }),
@@ -67,15 +67,15 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         { type: 'buttons', items: [
           { label: 'Fold', sub: 'Never When Checking Is Free', tone: 'red' },
           { label: 'Check', sub: 'Costs Nothing', tone: 'blue', on: true },
-          { label: 'Bet', sub: 'At Least 1 Big Blind', tone: 'ice' },
+          { label: 'Raise', sub: 'At Least 4 Total', tone: 'ice' },
         ] },
       ], [
         'When It Is Your Turn, Ask: Has Anyone Bet This Round That I Have Not Matched?',
         'In The Big Blind With Two Chips Posted, Both Opponents Call Two. Nobody Has Raised.',
-        'So You Can Check For Free Or Bet. Never Fold When Checking Is Free.',
+        'Check For Free Or Raise To At Least Four Chips In Total.',
       ]),
       frame('Facing A Raise', [
-        { type: 'table', pot: 'Pot: 9 Chips', note: 'Facing A Bet Of 6', dealer: 'BTN', seats: [
+        { type: 'table', pot: 'Pot: 9 Chips', note: 'Facing A Raise To 6', dealer: 'BTN', seats: [
           seat('BB', 'You', { hero: true, avatar: 'shark', chips: 198, bet: 2, heroCards: ['Ad', '9d'] }),
           seat('BTN', 'Button', { avatar: 'cowboy', action: 'Raise To 6', tone: 'blue', bet: 6, chips: 194 }),
           seat('SB', 'Small Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true, chips: 199, inPot: 1 }),
@@ -87,8 +87,8 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         ] },
       ], [
         'Replay It: The Button Raises To Six And The Small Blind Folds.',
-        'Facing A Bet, You Can No Longer Check. You Fold, Call Or Raise.',
-        'Your Posted Two Counts Toward The Call, So Calling Six Costs Just Four More.',
+        'Facing This Raise, You Can No Longer Check. You Fold, Call Or Raise.',
+        'Your Two Chips Count Toward The Call, So You Owe Four More.',
       ]),
       frame('Lesson 1.3.3 · The Smallest Re-Raise', [
         { type: 'formula', lines: ['Last Raise: 2 To 6', 'The Jump Was 4', 'Smallest Re-Raise: 6 + 4 = 10'] },
@@ -171,7 +171,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           seat('CO', 'Cutoff', { avatar: 'viking' }),
         ] },
       ], [
-        'Before The Flop, Under The Gun Acts First And The Big Blind Acts Last.',
+        'Under The Gun Acts First. A Raise Can Bring The Action Back Around.',
       ]),
       frame('After The Flop', [
         { type: 'table', pot: 'Pot: 14 Chips', board: ['Qs', '8d', '3c'], dealer: 'BTN', seats: [
@@ -183,7 +183,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           seat('CO', 'Cutoff', { avatar: 'viking', folded: true }),
         ] },
       ], [
-        'After The Flop, The Small Blind Acts First And The Button Acts Last On Every Street.',
+        'Here The Small Blind And Button Both Saw The Flop. The Small Blind Acts First.',
         'Acting Last Lets You See Whether The Others Check Or Bet Before You Decide.',
       ]),
       frame('Choose Hands By Seat', [
@@ -225,8 +225,8 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           { label: 'With A Straddle', value: '1 · 2 · 4', tone: 'cyan' },
         ] },
       ], [
-        'A Straddle Is An Optional Extra Blind, Usually Two Big Blinds, Posted Before The Deal.',
-        'You Never Have To Straddle. Ask The Dealer How It Works First.',
+        'A Straddle Is An Extra Blind, Usually Two Big Blinds, Posted Before The Deal.',
+        'Here It Is Optional. Ask The Dealer Whether The Game Requires It.',
       ]),
       frame('Floor, Please', [
         { type: 'list', done: 3, items: ['Hands Off Your Cards', 'Stay Calm', 'Say: Floor, Please'] },
@@ -409,16 +409,16 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           { label: 'You Hold The Ace Of Spades', cards: ['As', '7h'], hi: [0] },
         ] },
       ], [
-        'On A River With Three Spades, Holding The Ace Of Spades Means Nobody Has The Best Flush.',
-        'That Makes It Your Best Bluff Candidate.',
+        'With Exactly Three Spades On This Board, Your Ace Blocks The Nut Flush.',
+        'That Makes This A Bluff Candidate If Your Opponent Can Fold A Better Hand.',
       ]),
       frame('Choose Who To Bluff', [
         { type: 'tiles', items: [
-          { label: 'Calling Station', value: 'Never Bluff', tone: 'red' },
+          { label: 'Calling Station', value: 'Bluff Less', tone: 'red' },
           { label: 'Tight Player', value: 'Bluff More', tone: 'ice' },
         ] },
       ], [
-        'Never Bluff A Calling Station, A Player Who Will Not Fold.',
+        'Bluff Less Against A Calling Station, A Player Who Rarely Folds.',
       ]),
       frame('Decide On The River', [
         { type: 'list', done: 3, items: ['Flop', 'Turn', 'River: Does The Story Make Sense?'] },
@@ -475,16 +475,16 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
   'lab-demo-floor-director-ruling-quiz': {
     kind: 'bonus',
     audit: 'R12',
-    title: 'Floor Director Quiz: Silent 100 Chip Facing A 10 Bet!',
+    title: 'Floor Director Quiz: One Oversized Chip Facing A Bet',
     header: 'Interactive Mini-Lab · Live Casino Rulings',
     frames: [
       frame('The Spot', [
         { type: 'table', pot: 'Facing A Bet Of 10', note: 'Live Cash Game', seats: [
-          seat('', 'Player', { hero: true, avatar: 'shark', action: 'One Silent 100 Chip', tone: 'blue', chips: 100, bet: 100 }),
+          seat('', 'Player', { hero: true, avatar: 'shark', action: 'One Chip Worth 100', tone: 'blue', chips: 100, bet: 100 }),
           seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 10', tone: 'ice', chips: 190, bet: 10 }),
         ] },
       ], [
-        'Facing A Ten-Chip Bet, A Player Silently Puts A Single One-Hundred Chip Across The Line.',
+        'Facing A Bet Of Ten, A Player Silently Puts In One Chip Worth A Hundred.',
         'Is That A Call Or A Raise?',
       ]),
       frame('The Ruling', [
@@ -495,7 +495,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         { type: 'list', done: 2, items: ['Facing A Bet: One Silent Chip Is A Call', 'Nobody Has Bet: It Is A Bet Of Its Value'] },
       ], [
         'In Most Rooms, One Silent Oversized Chip Is A Call, And The Dealer Returns Ninety.',
-        'When Nobody Has Bet Yet, One Silent Chip Is A Bet Of Its Full Value.',
+        'After The Flop, A Single Oversized Chip Opens The Betting For Its Full Value.',
       ]),
       frame('Say It First', [
         { type: 'list', done: 2, items: ['Say: Raise To 100', 'Then Move The Chip'] },

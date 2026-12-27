@@ -30,7 +30,7 @@ export const BILINGUAL_CHEAT_SHEET_HEADERS = Object.freeze({
   }),
   es: Object.freeze({
     title: 'Referencia Rápida De Póker',
-    handRankings: 'Escalera De Manos',
+    handRankings: 'Clasificación De Manos',
     potOdds: 'Probabilidades Del Bote Y Outs',
     positions: 'Posiciones En La Mesa',
     liveRules: 'Reglas Y Etiqueta En Vivo',
@@ -78,9 +78,9 @@ export const BILINGUAL_HAND_RANKINGS = Object.freeze([
   {
     rank: 5,
     id: 'flush',
-    en: { name: 'Flush', summary: 'Any Five Cards Of The Same Suit In Any Rank Order.' },
+    en: { name: 'Flush', summary: 'Five Cards Of The Same Suit That Are Not Consecutive.' },
     es: { name: 'Color', summary: 'Cinco Cartas Cualesquiera Del Mismo Palo Sin Orden Consecutivo.' },
-    pt: { name: 'Flush (Cor)', summary: 'Cinco Cartas Quaisquer Do Mesmo Naipe Em Qualquer Ordem.' },
+    pt: { name: 'Flush (Cor)', summary: 'Cinco Cartas Do Mesmo Naipe Que Não Formam Uma Sequência.' },
   },
   {
     rank: 6,
@@ -113,9 +113,9 @@ export const BILINGUAL_HAND_RANKINGS = Object.freeze([
   {
     rank: 10,
     id: 'high-card',
-    en: { name: 'High Card', summary: 'No Pair Or Made Hand - Highest Unpaired Card Plays.' },
-    es: { name: 'Carta Alta', summary: 'Sin Par Ni Jugada Hecha - Gana La Carta Más Alta.' },
-    pt: { name: 'Carta Alta', summary: 'Sem Par Ou Combinação - Vale A Carta Mais Alta.' },
+    en: { name: 'High Card', summary: 'No Pair, Straight Or Flush. Compare All Five Cards From Highest To Lowest.' },
+    es: { name: 'Carta Alta', summary: 'Sin Par, Escalera Ni Color. Compara Las Cinco Cartas De Mayor A Menor.' },
+    pt: { name: 'Carta Alta', summary: 'Sem Par, Sequência Ou Flush. Compare As Cinco Cartas Da Maior Para A Menor.' },
   },
 ]);
 
@@ -128,11 +128,11 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
   "combo": { es: { label: "Combinación", shortDef: "Una forma concreta de recibir una mano, con los palos especificados." } },
   "monster-hand": { es: { label: "Mano muy fuerte", shortDef: "Una mano especialmente fuerte para la situación, como dos ases antes del flop." } },
   "rag": { es: { label: "Carta de poco valor", shortDef: "Nombre informal para una carta débil o una mano inicial de poco potencial." } },
-  "straddle": { es: { label: "Apuesta ciega voluntaria", shortDef: "Apuesta adicional hecha antes de ver las cartas. La sala determina su tamaño y el orden de actuación." } },
+  "straddle": { es: { label: "Ciega adicional", shortDef: "Ciega adicional que se coloca antes del reparto. Las reglas de la partida determinan si es opcional y quién actúa primero." } },
   "float": { es: { label: "Pagar para apostar después", shortDef: "Pagar una apuesta con la intención de ganar el bote en una calle posterior si el rival muestra debilidad." } },
   "probe-bet": { es: { label: "Apuesta de sondeo", shortDef: "Apuesta en el turn o el river, fuera de posición, después de que el rival con la iniciativa pasara detrás en la calle anterior." } },
   "barrel": { es: { label: "Apuesta en calles sucesivas", shortDef: "Seguir apostando en la siguiente calle tras haber apostado en la anterior." } },
-  "thin-value-bet": { es: { label: "Apuesta de valor ajustado", shortDef: "Apuesta por valor cuando esperas ganar por poco más de la mitad de las veces que te paguen." } },
+  "thin-value-bet": { es: { label: "Apuesta de valor ajustado", shortDef: "Apuesta por valor con un margen pequeño frente a las manos que pagan." } },
   "slow-play": { es: { label: "Jugar despacio una mano fuerte", shortDef: "Pasar o pagar con una mano fuerte para inducir apuestas o dejar que el rival mejore." } },
   "overbet": { es: { label: "Apuesta superior al bote", shortDef: "Apuesta que supera el tamaño del bote existente." } },
   "block-bet": { es: { label: "Apuesta de bloqueo", shortDef: "Apuesta pequeña, normalmente fuera de posición, para fijar un precio bajo. El rival aún puede subir." } },
@@ -148,7 +148,7 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
   "backdoor-draw": { es: { label: "Proyecto de dos cartas consecutivas", shortDef: "Proyecto que necesita ayuda tanto en el turn como en el river para completarse." } },
   "maniac": { es: { label: "Jugador extremadamente agresivo", shortDef: "Jugador que entra en muchas manos y apuesta o sube con mucha frecuencia." } },
   "rock": { es: { label: "Jugador muy conservador", shortDef: "Jugador que participa en pocas manos y suele mostrar fuerza cuando apuesta." } },
-  "fish": { es: { label: "Jugador recreativo", shortDef: "Expresión informal para un rival poco experimentado. Describe conductas concretas al analizar una mano." } },
+  "fish": { es: { label: "Jugador recreativo", shortDef: "Jugar por diversión no indica falta de habilidad. «Fish» es un término despectivo para un jugador débil." } },
   "shark": { es: { label: "Jugador experimentado", shortDef: "Nombre informal para un jugador hábil que identifica y aprovecha errores habituales." } },
   "hero": { es: { label: "Protagonista de la mano", shortDef: "Jugador cuya decisión se analiza en el ejemplo." } },
   "villain": { es: { label: "Rival en la mano", shortDef: "Oponente del jugador cuya decisión se analiza." } },
@@ -236,34 +236,34 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Top Pair Top Kicker (TPTK)', shortDef: 'Acertar o maior par do bordo segurando o maior kicker disponível.' },
   },
   blocker: {
-    es: { label: 'Bloqueador (Blocker)', shortDef: 'Carta en tu mano que reduce las combinaciones fuertes que puede tener tu rival.' },
-    pt: { label: 'Bloqueador (Blocker)', shortDef: 'Carta na sua mão que diminui as combinações fortes que o oponente pode ter.' },
+    es: { label: 'Bloqueador (Blocker)', shortDef: 'Carta conocida que descarta ciertas combinaciones del rival, tanto de valor como de farol.' },
+    pt: { label: 'Bloqueador (Blocker)', shortDef: 'Carta conhecida que elimina certas combinações do adversário, tanto de valor quanto de blefe.' },
   },
 
   // ─── Positions & Preflop Actions ─────────────────────────────────────────
   'small-blind': {
-    es: { label: 'Ciega Pequeña (SB)', shortDef: 'Apuesta obligatoria de medio tamaño puesta a la izquierda inmediata del Botón.' },
-    pt: { label: 'Small Blind (SB)', shortDef: 'Aposta obrigatória menor colocada imediatamente à esquerda do Botão.' },
+    es: { label: 'Ciega Pequeña (SB)', shortDef: 'La menor de las dos ciegas. Se coloca a la izquierda del botón, salvo en el mano a mano, donde la pone el botón.' },
+    pt: { label: 'Small Blind (SB)', shortDef: 'O menor dos dois blinds. Fica à esquerda do botão. No heads-up, o botão paga o small blind.' },
   },
   'big-blind': {
-    es: { label: 'Ciega Grande (BB)', shortDef: 'Apuesta obligatoria completa dos asientos a la izquierda del Botón; unidad base del stack.' },
-    pt: { label: 'Big Blind (BB)', shortDef: 'Aposta obrigatória cheia dois assentos à esquerda do Botão; unidade padrão de fichas.' },
+    es: { label: 'Ciega Grande (BB)', shortDef: 'La mayor de las dos ciegas. Se coloca a la izquierda de la ciega pequeña y sirve para medir los stacks.' },
+    pt: { label: 'Big Blind (BB)', shortDef: 'O maior dos dois blinds, à esquerda do small blind. Serve para medir os stacks.' },
   },
   blinds: {
     es: { label: 'Ciegas (Blinds)', shortDef: 'Apuestas forzadas previas al reparto que garantizan fichas en disputa en cada mano.' },
     pt: { label: 'Blinds', shortDef: 'Apostas forçadas antes das cartas serem distribuídas para criar ação em toda mão.' },
   },
   ante: {
-    es: { label: 'Ante (Big Blind Ante)', shortDef: 'Aporte obligatorio adicional en torneos; hoy suele pagarlo la Ciega Grande por toda la mesa.' },
-    pt: { label: 'Ante (Big Blind Ante)', shortDef: 'Contribuição forçada extra em torneios; hoje paga pelo Big Blind em nome da mesa.' },
+    es: { label: 'Ante (Big Blind Ante)', shortDef: 'Aportación obligatoria que no cuenta para igualar la apuesta. En el formato de ante de ciega grande, un jugador lo aporta por todos.' },
+    pt: { label: 'Ante (Big Blind Ante)', shortDef: 'Contribuição obrigatória que não conta para pagar a aposta. No big blind ante, um jogador paga pela mesa toda.' },
   },
   'dealer-button': {
-    es: { label: 'Botón Del Repartidor (BTN)', shortDef: 'La mejor posición de la mesa: actúa al final en flop, turn y river con información completa.' },
-    pt: { label: 'Botão Do Dealer (BTN)', shortDef: 'A posição mais lucrativa da mesa: age por último em todas as ruas pós-flop.' },
+    es: { label: 'Botón Del Repartidor (BTN)', shortDef: 'Marca la posición del repartidor. Si puede actuar después del flop, lo hace en último lugar.' },
+    pt: { label: 'Botão Do Dealer (BTN)', shortDef: 'Marca a posição do dealer. Se puder agir após o flop, será o último a falar.' },
   },
   'under-the-gun': {
-    es: { label: 'Under The Gun (UTG)', shortDef: 'Primer asiento en hablar preflop, a la izquierda de la Ciega Grande; exige rango cerrado.' },
-    pt: { label: 'Under The Gun (UTG)', shortDef: 'Primeiro jogador a agir pré-flop, à esquerda do Big Blind; exige seleção rígida de mãos.' },
+    es: { label: 'Under The Gun (UTG)', shortDef: 'En una mesa de seis con dos ciegas, es el asiento a la izquierda de la ciega grande. Actúa primero antes del flop.' },
+    pt: { label: 'Under The Gun (UTG)', shortDef: 'Em uma mesa de seis com dois blinds, é o assento à esquerda do big blind. Age primeiro antes do flop.' },
   },
   hijack: {
     es: { label: 'Hijack (HJ)', shortDef: 'Asiento situado dos puestos a la derecha del Botón, entrada a las posiciones tardías.' },
@@ -282,8 +282,8 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Raise First In (RFI)', shortDef: 'Ser o primeiro jogador a entrar voluntariamente no pote pré-flop com um aumento.' },
   },
   '3-bet': {
-    es: { label: '3-Bet (Resubida)', shortDef: 'Primera resubida preflop sobre una apertura inicial, o cualquier resubida postflop.' },
-    pt: { label: '3-Bet (Reaumento)', shortDef: 'Primeiro reaumento pré-flop sobre um raise inicial, ou reaumento pós-flop.' },
+    es: { label: '3-Bet (Resubida)', shortDef: 'Primera resubida de una ronda. Antes del flop, la ciega grande cuenta como la primera apuesta.' },
+    pt: { label: '3-Bet (Reaumento)', shortDef: 'Primeiro reaumento da rodada. Antes do flop, o big blind conta como a primeira aposta.' },
   },
   '4-bet': {
     es: { label: '4-Bet', shortDef: 'Resubida frente a un 3-bet; representa manos muy fuertes o faroles con bloqueadores.' },
@@ -306,8 +306,8 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'All-In', shortDef: 'Colocar todas as suas fichas restantes em jogo na mão.' },
   },
   'min-raise': {
-    es: { label: 'Subida Mínima (Min-Raise)', shortDef: 'La subida legal más pequeña: debe sumar al menos el incremento exacto de la apuesta anterior.' },
-    pt: { label: 'Aumento Mínimo (Min-Raise)', shortDef: 'O menor aumento legal: deve somar pelo menos o incremento exato da aposta anterior.' },
+    es: { label: 'Subida Mínima (Min-Raise)', shortDef: 'En no-limit, la subida completa mínima añade el mayor incremento completo de la ronda. Un all-in puede ser menor.' },
+    pt: { label: 'Aumento Mínimo (Min-Raise)', shortDef: 'No no-limit, o aumento completo mínimo acrescenta o maior incremento completo da rodada. Um all-in pode ser menor.' },
   },
   range: {
     es: { label: 'Rango (Range)', shortDef: 'Conjunto completo de manos posibles que un jugador puede tener en una situación concreta.' },
@@ -336,24 +336,24 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Blefe Puro (Bluff)', shortDef: 'Apostar ou aumentar com mão fraca para fazer o adversário largar mãos melhores.' },
   },
   'semi-bluff': {
-    es: { label: 'Semi-Farol (Semi-Bluff)', shortDef: 'Apostar con un proyecto de color o escalera: ganas si el rival tira o si completas tu jugada.' },
-    pt: { label: 'Semi-Blefe (Semi-Bluff)', shortDef: 'Apostar com um draw forte: você ganha se o oponente desistir ou se acertar o bordo.' },
+    es: { label: 'Semi-Farol (Semi-Bluff)', shortDef: 'Apostar o subir con un proyecto. Puedes ganar si el rival se retira o si mejoras y acabas con la mejor mano.' },
+    pt: { label: 'Semi-Blefe (Semi-Bluff)', shortDef: 'Apostar ou aumentar com um draw. Você pode ganhar se o rival desistir ou se a sua mão melhorar e vencer.' },
   },
   'pot-control': {
     es: { label: 'Control Del Bote (Pot Control)', shortDef: 'Mantener el bote pequeño con manos medias pasando o apostando moderado hasta el showdown.' },
     pt: { label: 'Controle De Pote (Pot Control)', shortDef: 'Manter o pote sob controle com mãos médias dando check ou apostando menor.' },
   },
   'in-position': {
-    es: { label: 'En Posición (IP)', shortDef: 'Actuar después de tu rival postflop, viendo su acción antes de decidir.' },
-    pt: { label: 'Em Posição (IP)', shortDef: 'Agir depois do adversário pós-flop, tendo informação completa antes de decidir.' },
+    es: { label: 'En Posición (IP)', shortDef: 'Actuar después del rival en una ronda posterior al flop.' },
+    pt: { label: 'Em Posição (IP)', shortDef: 'Agir depois do adversário nas rodadas a partir do flop, já conhecendo a ação dele.' },
   },
   'out-of-position': {
     es: { label: 'Fuera De Posición (OOP)', shortDef: 'Actuar antes que tu rival postflop, tomando decisiones con menos información.' },
     pt: { label: 'Fora De Posição (OOP)', shortDef: 'Agir antes do adversário pós-flop, decidindo sem ver a ação dele.' },
   },
   'pot-odds': {
-    es: { label: 'Probabilidades Del Bote (Pot Odds)', shortDef: 'Relación entre lo que cuesta pagar y el bote total final: indica la equidad mínima necesaria.' },
-    pt: { label: 'Pot Odds', shortDef: 'Proporção entre o valor do call e o pote final: mostra a equidade mínima para pagar.' },
+    es: { label: 'Probabilidades Del Bote (Pot Odds)', shortDef: 'Relación entre el bote disponible antes de pagar y el coste de igualar. Si hay 90 y cuesta 30, recibes 3 a 1.' },
+    pt: { label: 'Pot Odds', shortDef: 'Relação entre o pote disponível antes do call e o custo de pagar. Com 90 no pote e 30 para pagar, as odds são de 3 para 1.' },
   },
   'implied-odds': {
     es: { label: 'Probabilidades Implícitas', shortDef: 'Fichas extra que esperas ganar en calles futuras después de completar un proyecto oculto.' },
@@ -368,12 +368,12 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Equidade (Equity)', shortDef: 'Sua porcentagem esperada do pote caso a mão vá até o showdown.' },
   },
   spr: {
-    es: { label: 'SPR (Relación Stack-Bote)', shortDef: 'Stack efectivo dividido por el bote del flop; SPR bajo compromete pares altos con facilidad.' },
-    pt: { label: 'SPR (Stack-To-Pot Ratio)', shortDef: 'Stack efetivo dividido pelo pote no flop; SPR baixo facilita ir all-in com top pair.' },
+    es: { label: 'SPR (Relación Stack-Bote)', shortDef: 'Stack efectivo restante dividido por el bote al inicio de la calle. Un valor bajo deja menos margen para apuestas futuras.' },
+    pt: { label: 'SPR (Stack-To-Pot Ratio)', shortDef: 'Stack efetivo restante dividido pelo pote no início da rodada. Um valor baixo deixa menos espaço para apostas futuras.' },
   },
   mdf: {
-    es: { label: 'MDF (Frecuencia Mínima De Defensa)', shortDef: 'Porcentaje base de tu rango que debes defender frente a una apuesta para evitar faroles automáticos.' },
-    pt: { label: 'MDF (Frequência Mínima De Defesa)', shortDef: 'Porcentagem mínima do seu range que deve continuar contra uma aposta para barrar blefes.' },
+    es: { label: 'MDF (Frecuencia Mínima De Defensa)', shortDef: 'Referencia para el juego mano a mano. Indica cuánto defender para que un farol sin equidad no gane solo con tus abandonos.' },
+    pt: { label: 'MDF (Frequência Mínima De Defesa)', shortDef: 'Referência no heads-up para a frequência de defesa que impede um blefe sem equidade de lucrar só com as suas desistências.' },
   },
 
   // ─── Board Textures & Outcomes ───────────────────────────────────────────
@@ -398,12 +398,12 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Bordo Molhado (Wet Board)', shortDef: 'Bordo bem conectado com vários draws de sequência e flush que exigem proteção.' },
   },
   'dry-board': {
-    es: { label: 'Mesa Seca (Dry Board)', shortDef: 'Mesa desconectada sin proyectos evidentes donde las manos hechas mantienen ventaja.' },
-    pt: { label: 'Bordo Seco (Dry Board)', shortDef: 'Bordo desconectado e sem draws fortes, ideal para c-bets pequenas e frequentes.' },
+    es: { label: 'Mesa Seca (Dry Board)', shortDef: 'Mesa poco conectada que ofrece pocos proyectos directos.' },
+    pt: { label: 'Bordo Seco (Dry Board)', shortDef: 'Bordo pouco conectado que oferece poucos draws diretos.' },
   },
   'monotone-board': {
-    es: { label: 'Mesa Monotono', shortDef: 'Flop en el que las tres cartas comparten el mismo palo y ya existe color hecho posible.' },
-    pt: { label: 'Bordo Monotone', shortDef: 'Flop em que todas as três cartas têm o mesmo naipe, tornando o flush já possível.' },
+    es: { label: 'Flop monocolor', shortDef: 'Flop con tres cartas del mismo palo. Un jugador con dos cartas de ese palo ya tiene color.' },
+    pt: { label: 'Bordo Monotone', shortDef: 'Flop com três cartas do mesmo naipe. Quem tem duas cartas desse naipe já tem um flush.' },
   },
   'paired-board': {
     es: { label: 'Mesa Emparejada', shortDef: 'Mesa con dos cartas del mismo valor donde entran en juego tríos, full houses y póker.' },
@@ -420,16 +420,16 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
 
   // ─── Player Types & Mindset ──────────────────────────────────────────────
   tag: {
-    es: { label: 'TAG (Cerrado-Agresivo)', shortDef: 'Estilo ganador clásico: selecciona pocas manos fuertes y las juega con agresividad controlada.' },
-    pt: { label: 'TAG (Tight-Aggressive)', shortDef: 'Estilo vencedor clássico: entra com mãos selecionadas e joga de forma agressiva.' },
+    es: { label: 'TAG (Cerrado-Agresivo)', shortDef: 'Jugador que elige pocas manos iniciales y suele apostar o subir cuando participa.' },
+    pt: { label: 'TAG (Tight-Aggressive)', shortDef: 'Jogador que seleciona poucas mãos iniciais e costuma apostar ou aumentar quando participa.' },
   },
   lag: {
     es: { label: 'LAG (Suelto-Agresivo)', shortDef: 'Jugador que entra con un rango amplio y ejerce presión constante mediante subidas.' },
     pt: { label: 'LAG (Loose-Aggressive)', shortDef: 'Jogador que joga muitas mãos com alta agressividade e pressão pós-flop.' },
   },
   'calling-station': {
-    es: { label: 'Calling Station (Pagador)', shortDef: 'Rival pasivo que paga demasiado con pares débiles: nunca le farolees, apuéstale por valor.' },
-    pt: { label: 'Calling Station', shortDef: 'Oponente passivo que paga demais com mãos fracas: evite blefar e aposte muito por valor.' },
+    es: { label: 'Calling Station (Pagador)', shortDef: 'Rival pasivo que paga a menudo con manos débiles. Considera hacer menos faroles.' },
+    pt: { label: 'Calling Station', shortDef: 'Jogador passivo que paga muito com mãos fracas. Considere blefar menos.' },
   },
   nit: {
     es: { label: 'Nit (Ultra Cerrado)', shortDef: 'Jugador extremadamente conservador que solo apuesta fuerte con manos monstruosas.' },
@@ -442,8 +442,8 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
 
   // ─── Live Casino Rules & Etiquette ───────────────────────────────────────
   'one-chip-rule': {
-    es: { label: 'Regla De Una Sola Ficha', shortDef: 'Lanzar una ficha grande sin anunciar "Raise" antes siempre cuenta oficialmente como PAGO (Call).' },
-    pt: { label: 'Regra Da Ficha Única', shortDef: 'Colocar uma ficha de valor maior sem falar "Raise" antes é sempre julgado como CALL.' },
+    es: { label: 'Regla De Una Sola Ficha', shortDef: 'Según la TDA, ante una apuesta o ciega, poner en silencio una sola ficha de valor superior equivale a pagar.' },
+    pt: { label: 'Regra Da Ficha Única', shortDef: 'Pelas regras da TDA, diante de uma aposta ou blind, colocar uma única ficha de valor maior em silêncio significa pagar.' },
   },
   'string-bet': {
     es: { label: 'Apuesta En Cadena (String Bet)', shortDef: 'Movimiento ilegal de llevar fichas en varios viajes sin declarar antes el monto verbalmente.' },
@@ -458,7 +458,7 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Agir Fora De Vez', shortDef: 'Agir antes dos jogadores à sua direita concluírem; quebra de etiqueta que vaza informação.' },
   },
   'protecting-your-hand': {
-    es: { label: 'Proteger Tu Mano', shortDef: 'Colocar una ficha sobre tus cartas boca abajo para que el repartidor nunca las retire por error.' },
+    es: { label: 'Proteger Tu Mano', shortDef: 'Mantén tus cartas visibles e identificables. Una ficha encima puede evitar que el crupier las retire por error.' },
     pt: { label: 'Proteger Suas Cartas', shortDef: 'Manter uma ficha sobre suas cartas fechadas para evitar que o dealer as recolha ao muck.' },
   },
   muck: {
@@ -466,8 +466,8 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
     pt: { label: 'Muck (Descarte)', shortDef: 'Pilha de cartas descartadas; uma vez no muck de forma irreconhecível, sua mão está morta.' },
   },
   showdown: {
-    es: { label: 'Showdown (Mostrar Cartas)', shortDef: 'Revelar las cartas al final del river: muestra primero el último agresor de esa calle.' },
-    pt: { label: 'Showdown', shortDef: 'Abertura das cartas após o river: o último agressor do river mostra a mão primeiro.' },
+    es: { label: 'Showdown (Mostrar Cartas)', shortDef: 'Los jugadores que siguen en la mano comparan sus mejores jugadas de cinco cartas para decidir quién gana.' },
+    pt: { label: 'Showdown', shortDef: 'Os jogadores que continuam na mão comparam suas melhores combinações de cinco cartas para decidir quem vence.' },
   },
   'cards-speak': {
     es: { label: 'Las Cartas Hablan (Cards Speak)', shortDef: 'Al mostrar boca arriba, gana el valor real de la mano aunque el jugador se equivoque al leerla.' },
@@ -488,16 +488,16 @@ export const BILINGUAL_LINGO_MAP = Object.freeze({
 
   // ─── Formats, Tournaments & ICM ──────────────────────────────────────────
   'cash-game': {
-    es: { label: 'Mesa De Cash (Ring Game)', shortDef: 'Formato con ciegas fijas donde puedes sentarte, recargar fichas o retirarte en cualquier momento.' },
-    pt: { label: 'Cash Game', shortDef: 'Formato com blinds fixos onde cada ficha vale valor direto e você pode entrar ou sair quando quiser.' },
+    es: { label: 'Mesa De Cash (Ring Game)', shortDef: 'Partida con fichas de valor fijo. La sala establece los límites de entrada y recarga entre manos.' },
+    pt: { label: 'Cash Game', shortDef: 'Partida com fichas de valor fixo. A sala define os limites de entrada e de recarga entre mãos.' },
   },
   mtt: {
-    es: { label: 'Torneo Multimesa (MTT)', shortDef: 'Competencia con ciegas crecientes donde todos inician con fichas iguales hasta quedar un campeón.' },
-    pt: { label: 'Torneio Multimesas (MTT)', shortDef: 'Competição com blinds crescentes onde todos começam iguais até restar um único vencedor.' },
+    es: { label: 'Torneo Multimesa (MTT)', shortDef: 'Torneo que empieza en varias mesas. Las mesas se van agrupando a medida que se eliminan jugadores.' },
+    pt: { label: 'Torneio Multimesas (MTT)', shortDef: 'Torneio que começa em várias mesas. As mesas são reunidas conforme os jogadores são eliminados.' },
   },
   icm: {
-    es: { label: 'ICM (Modelo Independiente De Fichas)', shortDef: 'Modelo matemático de torneos: cerca de premios, las fichas que pierdes valen más que las que ganas.' },
-    pt: { label: 'ICM (Modelo Independente De Fichas)', shortDef: 'Modelo de torneios mostrando que na bolha e mesa final sobreviver vale mais do que fichas extras.' },
+    es: { label: 'ICM (Modelo Independiente De Fichas)', shortDef: 'Modelo que estima el valor de cada stack en función de las fichas en juego y la estructura de premios.' },
+    pt: { label: 'ICM (Modelo Independente De Fichas)', shortDef: 'Modelo que estima o valor de cada stack com base na distribuição de fichas e na estrutura de prêmios.' },
   },
   'effective-stack': {
     es: { label: 'Stack Efectivo', shortDef: 'El stack más pequeño entre dos jugadores involucrados: lo máximo que puede ganarse o perderse.' },
