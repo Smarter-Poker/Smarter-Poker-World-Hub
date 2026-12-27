@@ -4918,8 +4918,8 @@ const nextConfig = {
           destination: '/club-commander/:slug?format=md',
         },
         {
-          source: '/:lang(es|pt)/club-commander.md',
-          destination: '/:lang/club-commander?format=md',
+          source: '/:lang(es|pt)/:slug(club-commander|juegos-poker-caseros|jogos-poker-caseiros).md',
+          destination: '/:lang/:slug?format=md',
         },
         {
           source: '/daily-tournaments/:state.md',
