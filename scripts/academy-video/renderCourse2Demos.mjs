@@ -299,12 +299,19 @@ function narrationTrack(entry, script, work) {
   const mix = `${chains.join(';')};${script.map((_, i) => `[a${i}]`).join('')}amix=inputs=${script.length}:normalize=0:duration=longest,apad=whole_dur=${entry.seconds},atrim=0:${entry.seconds}[out]`;
   const raw = join(work, 'narration.wav');
   run(FFMPEG, ['-y', '-v', 'error', ...inputs, '-filter_complex', mix, '-map', '[out]', '-ac', '1', '-ar', '48000', raw]);
-  const probe = spawnSync(FFMPEG, ['-hide_banner', '-i', raw, '-af', `loudnorm=${LOUDNESS}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8' });
-  const measured = JSON.parse(probe.stderr.slice(probe.stderr.lastIndexOf('{')));
+  const probe = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', raw, '-af', `loudnorm=${LOUDNESS}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8' });
+  if (probe.status !== 0) throw probe.error || new Error(probe.stderr);
+  const measured = readDemoLoudness(probe.stderr);
   return {
     path: raw,
     filter: `loudnorm=${LOUDNESS}:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}:offset=${measured.target_offset}:linear=true,aresample=48000`,
   };
+}
+
+// FFmpeg may append stream statistics after the loudnorm report.
+export function readDemoLoudness(log) {
+  const start = log.lastIndexOf('{');
+  return JSON.parse(log.slice(start, log.indexOf('}', start) + 1));
 }
 
 // ------------------------------------------------- renders and revisions ---

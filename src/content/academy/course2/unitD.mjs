@@ -27,7 +27,7 @@ export const UNIT_D_LESSONS = {
   'c2-tilt-and-reset': {
     headline: 'Spot Your Tilt and Reset',
     summary:
-      'Tilt is any emotion that makes you play worse than you know how. Learn which kinds you get, the early signs, and a short reset you use every time.',
+      'Tilt means losing control of your decisions. Anger, excitement or fatigue can all play a part. Learn your warning signs and decide in advance when to stop.',
     workedExample:
       'You lose a big pot to a lucky river. Your jaw is tight and you want to win it back right away. Your reset plan says: stand up, walk for five minutes, breathe slowly, and only return if you can name your next decision calmly.',
     durationMin: 8,
@@ -60,7 +60,7 @@ export const UNIT_D_LESSONS = {
       {
         heading: 'A Reset Plan You Decide in Advance',
         bullets: [
-          'Stop: sit out the next hand or fold your next decisions until you are calm.',
+          'Stop after this hand. Sit out before the next deal or end the session.',
           'Move: stand up and walk away from the table for a few minutes.',
           'Breathe: slow breaths, longer out than in, for a minute.',
           'Check: can you describe your next decision in plain words? If not, end the session.',
@@ -72,7 +72,7 @@ export const UNIT_D_LESSONS = {
       },
     ],
     keyTakeaways: [
-      'Tilt is any emotion that makes you play worse: losing, bad-beat, entitlement, revenge, winning and tired tilt.',
+      'Tilt can follow a loss, a winning streak or a long session without a break.',
       'Learn your early signs in your body, thoughts and actions.',
       'Use one written reset plan, and end the session when the reset does not work.',
     ],
@@ -93,7 +93,7 @@ export const UNIT_D_LESSONS = {
       prompt: 'After a great winning week you want to play twice your usual stakes tonight. Which kind of tilt could this be?',
       options: ['Bad-beat tilt', 'Winning tilt', 'Revenge tilt'],
       answerIndex: 1,
-      feedback: 'Feeling unbeatable after a good run is winning tilt. A planned shot follows your bankroll rules, not your mood.',
+      feedback: 'Feeling unbeatable after a good run can lead to winning tilt. Stick to your limits.',
     },
     transferExample: {
       prompt: 'You notice you are calling faster and thinking “I have to get it back.” What does your reset plan say first?',
@@ -115,8 +115,8 @@ export const UNIT_D_LESSONS = {
       {
         heading: 'Fatigue Costs More Than You Notice',
         paragraphs: [
-          'Late in a long session, players miss bet sizes, forget who raised and call out of habit. The hard part is that tired players also feel more sure of themselves.',
-          'Your results log from Unit A can show it. Compare your results in the first hours of a session with the last hours. Many players find their worst decisions late at night.',
+          'Fatigue can make it harder to track bet sizes or remember who raised. You may still feel confident while you call out of habit.',
+          'Compare decisions from the first and last hours of several sessions. Record your energy level and any missed details. A losing session alone cannot tell you whether fatigue played a part.',
         ],
       },
       {
@@ -124,7 +124,7 @@ export const UNIT_D_LESSONS = {
         bullets: [
           'Pick a stop time before you sit down, and keep it even when you are winning.',
           'Take a short break about once an hour: stand, drink water, look away from the table or screen.',
-          'End early if two breaks in a row you notice mistakes or tiredness.',
+          'If your concentration slips or you feel tired, end early. You can stop before a scheduled break.',
           'Avoid starting a session when you are already tired, hungry or have been drinking.',
         ],
         paragraphs: ['The plan is made before the cards are dealt, so tiredness cannot rewrite it.'],
@@ -134,14 +134,14 @@ export const UNIT_D_LESSONS = {
         bullets: [
           'Sleep comes first. Play on nights when you have had enough sleep and can sleep after.',
           'Eat before a long session and keep water at the table.',
-          'Alcohol makes decisions looser. If you drink, it is a reason to play less, not more.',
-          'Move between sessions. A short walk helps focus more than another hour of play.',
+          'If you have been drinking, skip the session. Alcohol can impair judgment.',
+          'Between sessions, take a break away from the table. Try a short walk.',
         ],
         paragraphs: ['Your body is part of your preparation, the same as your bankroll and your plan.'],
       },
     ],
     keyTakeaways: [
-      'Fatigue makes you play worse while feeling more confident.',
+      'You may overlook mistakes when tired, even if you feel confident.',
       'Choose a stop time and break schedule before you start, and keep them.',
       'Sleep, food, water and no alcohol are part of your preparation.',
     ],
@@ -166,10 +166,10 @@ export const UNIT_D_LESSONS = {
     },
     transferExample: {
       prompt: 'You have slept badly and feel foggy. A good game is running. What is the better choice?',
-      options: ['Skip it or play a short session', 'Play your usual long session'],
+      options: ['Skip the session and rest', 'Play your usual long session'],
       answerIndex: 0,
-      explanation: 'Tired decisions cost money. A good game will run again on a better night.',
-      retryExample: 'After a long work day you feel slow. Plan a short session with an early stop time, or rest and play tomorrow.',
+      explanation: 'Feeling foggy is a reason to stop before you start.',
+      retryExample: 'After a long workday you feel slow. Skip the game and rest.',
     },
   },
 
@@ -194,7 +194,7 @@ export const UNIT_D_LESSONS = {
           'Choose topics from your own hands and notes, not from whatever is newest. If your log shows you lose most when facing river bets, study river decisions this week.',
         ],
         bullets: [
-          'One focus per week. Many topics at once means none sticks.',
+          'Choose one focus this week so you can practise it repeatedly.',
           'Practise, do not only read: drills and quizzes make you recall the idea.',
           'Come back to old topics. Re-reading a lesson a week later helps it last.',
         ],
@@ -202,7 +202,7 @@ export const UNIT_D_LESSONS = {
       {
         heading: 'Keep a Study Log',
         paragraphs: [
-          'Write the date, the topic and one sentence you learned. At the end of each month, read the log and choose next month’s focus.',
+          'Record the date and topic. Sum up what you learned in one sentence. At the end of the month, read the log and choose your next focus.',
           'If you miss a week, restart with the smallest block. The routine matters more than any single session.',
         ],
       },
@@ -228,7 +228,7 @@ export const UNIT_D_LESSONS = {
       prompt: 'Your log shows most of your losses come from calling river bets. What should this week’s study focus be?',
       options: ['A new preflop chart', 'River calling decisions', 'Tournament final tables'],
       answerIndex: 1,
-      feedback: 'Study what your own results point to. River calls are where your log shows the leak.',
+      feedback: 'Review your river calls. Check the pot odds and likely hands before deciding whether a losing call was a mistake.',
     },
     transferExample: {
       prompt: 'You missed your study blocks for two weeks. What is the best way back?',
@@ -244,7 +244,7 @@ export const UNIT_D_LESSONS = {
     summary:
       'A hand review checks each decision, not the result. Use Session Notes to save hands, calculators to check the math, and practice tools to drill what you find.',
     workedExample:
-      'You saved a hand where you called a river bet and lost. In review you write the price of the call, the hands your opponent could hold and how often you needed to win. The equity calculator shows your call was fine, so you note the decision as correct.',
+      'You lost a river call. The price required 25% equity. Against your estimated range you had 35%, so the call was profitable under those assumptions. Check how often the opponent would bluff before trusting that range.',
     durationMin: 8,
     sections: [
       {
@@ -274,7 +274,7 @@ export const UNIT_D_LESSONS = {
         bullets: [
           'Session Notes: save hands and thoughts right after a session.',
           'Hand History Upload: bring in hands from your sessions to replay and review.',
-          'Equity Calculator: check how often your hand wins against a range.',
+          'Equity Calculator: compare your hand against specific hands on a chosen board.',
           'The Felt Lab: replay decisions at a practice table with guidance.',
           'The Course 1 Mistake Vault warm-up: keep the basics fresh by retrying questions you missed.',
         ],
@@ -310,10 +310,10 @@ export const UNIT_D_LESSONS = {
       feedback: 'A decision can only use what you knew then. The result and the cards shown later include luck.',
     },
     transferExample: {
-      prompt: 'You lost a big pot with a call that needed 25% and your hand had about 35% against their range. How should you mark the call?',
+      prompt: 'In a cash game, a river call needed 25% equity. You estimated 35% against the betting range and lost. How should you rate the call under those assumptions?',
       options: ['A good decision', 'A mistake, because it lost'],
       answerIndex: 0,
-      explanation: 'Your hand won more often than the price required, so the call was right even though it lost this time.',
+      explanation: 'Your estimated equity exceeded the break-even point. The outcome of one hand cannot tell you whether the estimate was accurate.',
       retryExample: 'A call that needs 30% with 20% equity is a mistake even on the nights it wins.',
     },
   },
@@ -323,7 +323,7 @@ export const UNIT_D_LESSONS = {
     summary:
       'Results swing too much to be your goal. Set goals about what you do, keep poker money and time within limits you choose, and know where to get help.',
     workedExample:
-      `A result goal such as “win this week” depends on luck: over 1,500 hands, even a real 5 big blind per 100 winner could finish anywhere from about ${WEEK_LOW} to ${WEEK_HIGH} big blinds per 100. A process goal such as “review three hands after every session” is fully in your control.`,
+      `Assume a win rate of 5 big blinds per 100 hands and a standard deviation of 80 per 100. Over 1,500 independent hands, the approximate 95% range is ${WEEK_LOW} to ${WEEK_HIGH} big blinds per 100. You can control whether you review three hands each week.`,
     durationMin: 8,
     sections: [
       {
@@ -348,14 +348,14 @@ export const UNIT_D_LESSONS = {
           'Play only with money set aside for poker that you can afford to lose.',
           'Set time limits as well as money limits, and keep time for work, sleep, family and friends.',
           'Never borrow to play or use money meant for bills.',
-          'If you play in real cardrooms or online sites, follow the legal age and rules where you live.',
+          'Follow the age requirements and rules that apply where you are playing, including online.',
         ],
       },
       {
         heading: 'Know the Warning Signs',
         paragraphs: [
           'Some signs that play has become a problem: chasing losses, hiding how much you play or spend, borrowing to play, or feeling unable to stop. If any of these sound familiar, or you are worried about someone close to you, talk to someone.',
-          'In the United States, the National Problem Gambling Helpline is free and open 24 hours a day: call 1-800-GAMBLER. Outside the United States, search for the problem gambling helpline in your country. Many cardrooms and sites also let you set limits or exclude yourself.',
+          'In the United States, call or text 1-800-MY-RESET for the free, 24-hour National Problem Gambling Helpline. Elsewhere, look for local gambling support. Many sites and cardrooms offer limits or self-exclusion.',
         ],
       },
       {
@@ -368,7 +368,7 @@ export const UNIT_D_LESSONS = {
     keyTakeaways: [
       'Set goals about actions you control, because results swing too much week to week.',
       'Keep poker money and time within limits you set, and never play with money you need.',
-      'No strategy guarantees profit. If play stops being fun or feels hard to control, free help is available at 1-800-GAMBLER.',
+      'No strategy guarantees profit. If play feels hard to control, call or text 1-800-MY-RESET in the United States.',
     ],
     mythBuster: {
       myth: 'Finishing a poker course means you will win.',
@@ -390,7 +390,7 @@ export const UNIT_D_LESSONS = {
       options: ['Keep your normal limits and review your decisions', 'Add extra sessions to win it back'],
       answerIndex: 0,
       explanation: 'Chasing losses is a warning sign. Your limits and process goals stay the same in losing months.',
-      retryExample: 'If you notice you are borrowing or hiding how much you play, stop and talk to someone, such as the 1-800-GAMBLER helpline.',
+      retryExample: 'If you borrow to play or hide how much you play, stop and seek support. In the United States, call or text 1-800-MY-RESET.',
     },
   },
 };

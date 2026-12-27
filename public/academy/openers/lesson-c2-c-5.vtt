@@ -1,10 +1,10 @@
 WEBVTT
 
-00:00:00.258 --> 00:00:02.041
+00:00:00.250 --> 00:00:02.054
 Pot-Limit Betting and Nut Draws.
 
-00:00:02.540 --> 00:00:07.023
-In pot-limit games the largest raise is the size of the pot after you call.
+00:00:02.534 --> 00:00:07.244
+In pot-limit games, count your call in the pot to find the largest raise increment.
 
-00:00:07.519 --> 00:00:13.441
-Learn to count it, and use the big draws Omaha gives you, with the right number of unseen cards.
+00:00:07.724 --> 00:00:12.850
+In Omaha, count all four of your hole cards when working out the number of unseen cards.
