@@ -17,7 +17,10 @@ import { REWARDS } from '../src/config/diamondRewards.js';
 import { compareDeclaredCatalog, declaredCatalogFromMigrations } from '../scripts/ci/lib/reward-catalog-sql.mjs';
 
 test('a new catalog migration must match diamondRewards.js in the same tree', () => {
-    const ran = spawnSync(process.execPath, ['scripts/ci/check-reward-catalog-source.mjs', 'origin/main'], { encoding: 'utf8' });
+    // This law runs on Safety: source and live contracts, which checks out
+    // full history. The tests shards are shallow, so origin/main is absent
+    // there and a hardcoded origin/main diff fails with "bad revision".
+    const ran = spawnSync(process.execPath, ['scripts/ci/check-reward-catalog-source.mjs'], { encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stdout + ran.stderr);
     assert.match(ran.stdout, /CHECK_FINDINGS_JSON:/);
     const streak = readFileSync('supabase/migrations/20261227120000_micro_task_progress_alerts_and_daily_streak.sql', 'utf8');

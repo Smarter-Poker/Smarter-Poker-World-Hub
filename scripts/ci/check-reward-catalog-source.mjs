@@ -26,7 +26,14 @@ const ROOT = process.cwd();
 const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 function baseRef() {
-    if (process.argv[2] && !process.argv[2].startsWith('-')) return process.argv[2];
+    if (process.argv[2] && !process.argv[2].startsWith('-')) {
+        try {
+            git(['rev-parse', '--verify', process.argv[2]]);
+            return process.argv[2];
+        } catch {
+            /* fall through to the same refs a pull request uses */
+        }
+    }
     const named = process.env.GITHUB_BASE_REF;
     if (named) {
         for (const ref of [`origin/${named}`, named]) {

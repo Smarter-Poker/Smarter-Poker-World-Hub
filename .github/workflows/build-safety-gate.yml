@@ -1989,7 +1989,6 @@ jobs:
             __tests__/priority-games-hide-unreachable-milestones.law.test.mjs \
             __tests__/micro-task-progress-alerts-streak.law.test.mjs \
             __tests__/a-change-is-judged-on-what-it-adds.law.test.mjs \
-            __tests__/reward-catalog-source-matches-config.law.test.mjs \
             __tests__/the-training-review-ledger-is-not-parsed-by-webpack.law.test.mjs \
             __tests__/cross-account-title-collision.law.test.mjs \
             __tests__/promotions-tasks-stay-honest.law.test.mjs \

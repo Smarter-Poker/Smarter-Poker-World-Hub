@@ -212,7 +212,7 @@ test('each of these runs in one required place only', () => {
     assert.match(gate, /node scripts\/ci\/check-reward-catalog-source\.mjs/);
     assert.match(gate, /node scripts\/ci\/only-new-problems\.mjs scripts\/check-reward-catalog-drift\.mjs/);
     assert.match(gate, /__tests__\/a-change-is-judged-on-what-it-adds\.law\.test\.mjs/);
-    assert.match(gate, /__tests__\/reward-catalog-source-matches-config\.law\.test\.mjs/);
+    assert.match(gate, /node --test __tests__\/reward-catalog-source-matches-config\.law\.test\.mjs/);
     assert.match(gate, /__tests__\/the-training-review-ledger-is-not-parsed-by-webpack\.law\.test\.mjs/);
 });
 
