@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import adminStyles from '../../src/components/admin/MicroTaskAdmin.module.css';
 import MicroTaskFunnel from '../../src/components/admin/MicroTaskFunnel';
+import MicroTaskFraudQueue from '../../src/components/admin/MicroTaskFraudQueue';
 import MicroTaskPartnerProfit from '../../src/components/admin/MicroTaskPartnerProfit';
 import { adminFetch } from '../../src/lib/admin/adminClientFetch';
 
@@ -163,6 +164,7 @@ export default function MicroTaskHealthPage() {
           {actionMessage ? <span>{actionMessage}</span> : null}
         </div>
         <MicroTaskFunnel />
+        <MicroTaskFraudQueue />
         {canaryShown ? (
           <section>
             <h2>Postback Canary ({canaryShown.ok ? 'All Partners Pass' : `Failing: ${(canaryShown.failed || []).join(', ')}`})</h2>

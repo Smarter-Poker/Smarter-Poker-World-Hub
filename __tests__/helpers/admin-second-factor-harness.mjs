@@ -188,6 +188,20 @@ export async function loadRoute(relativePath, { doubles = {}, real = [] } = {}) 
       // Always the wrapper from THIS checkout: it is what is under test.
       return synthetic(await nativeNamespace(pathToFileURL(join(ROOT, 'src/lib/adminSecondFactor.js')).href));
     }
+    if (specifier.endsWith('/src/lib/offerwall/fraudGate.mjs') && !real.includes(specifier) && !Object.hasOwn(doubles, specifier)) {
+      // Existing launch/start fixtures do not stub fraud tables. The gate
+      // fail-opens in production when a check cannot be read; tests that are
+      // not about fraud keep that same allow unless they pass a double.
+      return synthetic({
+        evaluateMicroTaskFraud: async () => ({ action: 'allow', reasons: [], holdCredit: false }),
+        startBlockedResponse: (decision) => ({
+          ok: false,
+          code: 'micro_task_fraud_blocked',
+          error: 'This Task Cannot Be Started From This Device Or Network. If You Think This Is A Mistake, Contact Support.',
+          reasons: decision?.reasons || [],
+        }),
+      });
+    }
     if (real.includes(specifier)) {
       const target = specifier.startsWith('.')
         ? pathToFileURL(resolve(dirname(absolute), specifier)).href

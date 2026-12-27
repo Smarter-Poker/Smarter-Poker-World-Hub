@@ -324,11 +324,14 @@ function diamondWords(amount) {
  * `status` is the ledger status, or '' when the partner has reported nothing.
  */
 export function stageOf({
-  status = '', diamonds = 0, ageHours = 0, at = '', releaseAt = null, claimSubmitted = false, ownSurvey = false, surveyFailed = false,
+  status = '', diamonds = 0, ageHours = 0, at = '', releaseAt = null, claimSubmitted = false, ownSurvey = false, surveyFailed = false, fraudHold = false,
 } = {}) {
   const amount = Math.max(0, Math.floor(Number(diamonds) || 0));
   const say = (stage, stageNote, release = null) => ({ stage, stageNote, releaseAt: release });
   if (status === 'held') {
+    if (fraudHold) {
+      return say('held', `Your ${diamondWords(amount)} ${amount === 1 ? 'Is' : 'Are'} Held For Review`, null);
+    }
     const day = dateWords(releaseAt);
     return say('held', day
       ? `Your ${diamondWords(amount)} Arrive${amount === 1 ? 's' : ''} ${day}`

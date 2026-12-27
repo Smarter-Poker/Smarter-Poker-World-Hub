@@ -13,6 +13,7 @@ import { recordOfferwallActivity } from '../../../src/lib/offerwall/qualityActiv
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { CLOSED_HERE, TASK_ENDED, taskStanding } from '../../../src/lib/offerwall/taskStanding.mjs';
 import { listedTermsFor } from '../../../src/lib/offerwall/listedTerms.mjs';
+import { evaluateMicroTaskFraud, startBlockedResponse } from '../../../src/lib/offerwall/fraudGate.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -42,6 +43,17 @@ export default async function handler(req, res) {
   ]);
   if (standing === 'ended') return res.status(410).json(TASK_ENDED);
   if (standing === 'closed_here') return res.status(403).json(CLOSED_HERE);
+
+  const fraud = await evaluateMicroTaskFraud(supabase, {
+    userId: stableId,
+    req,
+    stage: 'start',
+    provider: terms.provider,
+    offerId: terms.offerId,
+  });
+  if (fraud.action === 'block_start') {
+    return res.status(403).json(startBlockedResponse(fraud));
+  }
 
   const recorded = await recordOfferwallActivity(supabase, {
     userId: stableId,

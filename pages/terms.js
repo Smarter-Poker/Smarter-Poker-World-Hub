@@ -77,7 +77,7 @@ export default function TermsOfService() {
 
                         {/* Footer */}
                         <div style={styles.footer}>
-                            <p style={styles.lastUpdated}>Last Updated: December 23, 2026</p>
+                            <p style={styles.lastUpdated}>Last Updated: December 27, 2026</p>
                             <p style={styles.contact}>
                                 Questions? Contact Us at{' '}
                                 <a href="mailto:support@smarter.poker" style={styles.link}>
@@ -146,6 +146,8 @@ function TermsSection() {
                 <li>Your Poker Alias Must Be Appropriate And Not Impersonate Others</li>
                 <li>One Account Per Person Is Permitted</li>
                 <li>Account Sharing Is Prohibited</li>
+                <li>Micro Tasks May Not Be Started Through A VPN, Proxy, Datacenter, Emulator, Or Automated Client</li>
+                <li>A Reward That Looks Farmed Or Shared Across Accounts May Be Held For Review Before Diamonds Are Paid</li>
             </ul>
 
             <h2 style={styles.heading}>4. Platform Services</h2>
@@ -246,6 +248,7 @@ export function PrivacySection() {
             <ul style={styles.list}>
                 <li>Device Information And Browser Type</li>
                 <li>IP Address And Location Data</li>
+                <li>A First-Party Micro Tasks Device Identifier, Browser Type, And Network Class Used Only To Prevent Offer Fraud. Raw Addresses And Device Identifiers Are Hashed Before They Are Stored For Review.</li>
                 <li>Session Duration And Interaction Patterns</li>
                 <li>Cookies And Similar Tracking Technologies</li>
             </ul>
@@ -258,7 +261,7 @@ export function PrivacySection() {
                 <li>Send Account-Related Communications</li>
                 <li>Process Transactions And Maintain Records</li>
                 <li>Analyze Usage Patterns To Enhance The Platform</li>
-                <li>Prevent Fraud And Enforce Our Terms</li>
+                <li>Prevent Fraud And Enforce Our Terms, Including Micro Tasks Checks For VPN, Proxy, Datacenter, Emulator, Automation, Shared Devices, And Unusual Start Or Credit Speed</li>
                 <li>Send Promotional Content (With Your Consent)</li>
             </ul>
 
