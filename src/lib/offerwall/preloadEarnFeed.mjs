@@ -4,7 +4,7 @@
  * once. A signed-out or failed read writes nothing.
  */
 import { getFreshAccessToken } from '../authUtils';
-import { FEED_PATH } from './unifiedEarnFeed.mjs';
+import { FEED_PATH } from './feedPath.mjs';
 import { writeFeedCache } from './feedClientCache.mjs';
 import { nativeAppRequestHeaders } from './nativeAppClient.mjs';
 

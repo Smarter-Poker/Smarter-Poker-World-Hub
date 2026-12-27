@@ -211,6 +211,9 @@ const staticPages = [
   // app stores read, and it was the one legal document the sitemap did not
   // offer.
   { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
+  { path: '/diamonds', priority: '0.3', changefreq: 'yearly' },
+  { path: '/diamonds-terms', priority: '0.3', changefreq: 'yearly' },
+  { path: '/offerwall-disclosure', priority: '0.3', changefreq: 'yearly' },
   { path: '/legal/official-rules', priority: '0.3', changefreq: 'yearly' },
 
   // Hub — Core

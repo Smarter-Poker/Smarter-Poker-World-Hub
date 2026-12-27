@@ -869,7 +869,7 @@ test('LAW 11: v4 catalog-first fast path, effective-yield dedupe, Fast Credit la
       userId: USER,
       env: { STOCKED_KEY: '1', LIVE_KEY: '1' },
       now: nowMs,
-      req: { headers: {}, query: { live: '1' } },
+      req: { headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'x-vercel-ip-country': 'US' }, query: { live: '1' } },
       catalogRows: [
         {
           id: 'stocked-partner:good-1',

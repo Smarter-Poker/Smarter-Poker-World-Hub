@@ -3315,6 +3315,12 @@
       "installedName": "earn_diamonds_player_experience"
     },
     {
+      "path": "supabase/migrations/20261227173917_micro_task_device_test_evidence.sql",
+      "sha256": "579686f005dbe754b44aab288a0763b22485a3428f3eec0bc5d2e7084bae5953",
+      "installedVersion": "20261227173917",
+      "installedName": "micro_task_device_test_evidence"
+    },
+    {
       "path": "supabase/migrations/20261227184500_micro_task_owner_ops_kill_weekly_books.sql",
       "sha256": "7b54278c017a33baed5f2be46910581542832927c1a01c7477305fad95bd02c7",
       "installedVersion": "20261227180350",

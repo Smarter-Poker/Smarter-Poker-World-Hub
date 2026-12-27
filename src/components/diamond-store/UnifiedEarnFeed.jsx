@@ -34,6 +34,7 @@ import {
   taskKeyFromLink,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
 import { nativeAppRequestHeaders } from '../../lib/offerwall/nativeAppClient.mjs';
+import DeviceTestKit from './DeviceTestKit';
 import { readFeedCache, writeFeedCache } from '../../lib/offerwall/feedClientCache.mjs';
 import styles from './UnifiedEarnFeed.module.css';
 
@@ -704,6 +705,7 @@ export default function UnifiedEarnFeed() {
           In The App, Earn Diamonds Shows Surveys And Smarter.Poker Tasks. Game Install Offers Stay On The Website.
         </p>
       ) : null}
+      <DeviceTestKit />
       {!feed.diamondsTermsAccepted ? (
         <div className={styles.notice} role="region" aria-label="Diamonds Terms">
           <p>Accept The Diamonds Terms Before Opening A Partner Offer. Holds, Reversals, No Cash Value, And Fraud Rules Are On The Terms Page.</p>

@@ -117,6 +117,7 @@ test('feed, launch, start, privacy, export, and deletion stay wired', () => {
     'player_profile_survey',
     'offerwall_player_profile',
     'earn_diamonds_consent',
+    'micro_task_device_test_evidence',
     'micro_task_comeback_nudges',
     'micro_task_chip_conversions',
   ]);

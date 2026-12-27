@@ -119,17 +119,22 @@ test('each restricted game publishes only the reachable milestones and records w
 });
 
 test('hidden milestones stay off the full feed, and Find Hidden Objects is unchanged', async () => {
-  const feed = await playerFeed(CATALOG);
-  const listed = new Map(feed.offers.map((offer) => [offer.id, offer]));
+  const android = await playerFeed(CATALOG);
+  const iphone = await playerFeed(CATALOG, {
+    req: { headers: { 'x-vercel-ip-country': 'US', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' } },
+  });
+  const listed = new Map([...android.offers, ...iphone.offers].map((offer) => [offer.id, offer]));
   assert.equal(listed.has('offerwallgg:296429'), false);
   for (const [id, keep] of Object.entries(KEEP)) {
-    const offer = listed.get(id);
+    const devices = (byId.get(id)?.devices || []).map((device) => String(device).toLowerCase());
+    const offer = (devices.includes('ios') && !devices.includes('android') ? iphone : android).offers.find((row) => row.id === id);
     assert.ok(offer, id);
     const titles = titlesOf(offer);
     for (const title of keep) assert.ok(titles.includes(title), `${id} keeps ${title}`);
     for (const title of HIDE[id]) assert.equal(titles.includes(title), false, `${id} hides ${title}`);
   }
-  const spot = listed.get('offerwallgg:97');
+  const spot = iphone.offers.find((offer) => offer.id === 'offerwallgg:97')
+    || android.offers.find((offer) => offer.id === 'offerwallgg:97');
   assert.ok(spot);
   assert.deepEqual(titlesOf(spot), titlesOf(byId.get('offerwallgg:97')));
   assert.equal(spot.payoutDiamonds, byId.get('offerwallgg:97').payout_diamonds);
@@ -178,7 +183,7 @@ test('launch and start refuse the uncertain OneShot Pool iOS listing and still o
     provider: 'offerwallgg', offerId: '296429', review: () => true,
   }, { env: {}, fetchImpl: async () => ({ ok: false }) }), 'ended');
   assert.equal(await taskStanding(memoryStandingDb(roller), {
-    provider: 'offerwallgg', offerId: '122', review: 'start',
+    provider: 'offerwallgg', offerId: '122', country: 'US', review: 'start',
   }, { env: {}, fetchImpl: async () => ({ ok: false }) }), 'open');
 });
 
