@@ -29,7 +29,7 @@ const TEMPLATES = [
   {
     id: 'cash-ledger',
     category: 'Host Bank',
-    title: 'Cash Game Buy-In, Rebuy & Settlement Ledger Template',
+    title: 'Cash Game Buy-In, Rebuy & Bank Sheet Template',
     summary: 'Keep Your Home Cash Game Bank Balanced To The Penny Every Night.',
     body: `HOME CASH GAME BANK LEDGER
 Date: ____________   Stakes: $___ / $___   Host: __________________
