@@ -1,0 +1,247 @@
+import * as T from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { face } from './filmPlan.mjs';
+
+const tau = Math.PI * 2;
+function crest() {
+  const path = new T.Shape();
+  path.moveTo(0, 1);
+  path.bezierCurveTo(-.24,.61,-.91,.23,-.91,-.21);
+  path.bezierCurveTo(-.91,-.74,-.29,-.84,-.09,-.39);
+  path.quadraticCurveTo(-.1,-.72,-.41,-.91);
+  path.lineTo(.41,-.91);
+  path.quadraticCurveTo(.1,-.72,.09,-.39);
+  path.bezierCurveTo(.29,-.84,.91,-.74,.91,-.21);
+  path.bezierCurveTo(.91,.23,.24,.61,0,1);
+  return new T.ExtrudeGeometry(path,{ depth:.13, bevelSegments:5, bevelThickness:.055, bevelSize:.035, curveSegments:28 });
+}
+
+function studioTexture(draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  draw(canvas.getContext('2d'));
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
+
+// The audio clock drives every transform, including the particles. Scrubbing
+// backwards reconstructs the same frame without integrating a physics loop.
+export async function studio(canvas, plan, backdrop, signal) {
+  const loader = new T.TextureLoader();
+  const codes = [...new Set(plan.beats.flatMap(beat => beat.cards))];
+  const images = await Promise.allSettled([backdrop, ...codes.map(face)].map(path => loader.loadAsync(path)));
+  const textures = images.map(item => item.value);
+  const resources = new Set(textures.filter(Boolean));
+  const own = resource => { resources.add(resource); return resource; };
+  const dispose = () => { for (const item of resources) item.dispose(); resources.clear(); };
+  if (signal.aborted || textures.some(t => !t)) {
+    dispose();
+    throw Error('Scene unavailable');
+  }
+  signal.addEventListener('abort', dispose, { once:true });
+  for (const t of textures) { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; }
+  const renderer = own(new T.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' }));
+  renderer.setSize(1920,1080,false);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  const world = new T.Scene();
+  const camera = new T.PerspectiveCamera(34,16/9,.1,55);
+  const room = new RoomEnvironment();
+  const pmrem = new T.PMREMGenerator(renderer);
+  world.environment = own(pmrem.fromScene(room,.025)).texture;
+  room.dispose();
+  pmrem.dispose();
+  const mesh = (parent, geometry, material, z=0) => {
+    const object = new T.Mesh(own(geometry),own(material));
+    object.position.z = z;
+    parent.add(object);
+    return object;
+  };
+  const metal = (color, roughness=.19) => own(new T.MeshStandardMaterial({ color, metalness:.96, roughness }));
+  const silver = metal(0xe4f4ff);
+  const gold = metal(0xffb65a,.23);
+  const enamel = own(new T.MeshPhysicalMaterial({ color:0x06235e, metalness:.56, roughness:.3, clearcoat:1 }));
+  const background = mesh(world,new T.PlaneGeometry(32,18),
+    new T.MeshBasicMaterial({ map:textures[0], color:0x455675 }),-16);
+  const key = new T.PointLight(0xffdfae,110);
+  const edge = new T.PointLight(0x308aff,175);
+  edge.position.set(-4,1,2);
+  world.add(key,edge);
+  const hero = new T.Group();
+  world.add(hero);
+  const disc = mesh(hero,new T.CylinderGeometry(1.4,1.4,.29,128),enamel);
+  disc.rotation.x = Math.PI/2;
+  for (const [radius, width, z, material] of [[1.38,.041,.13,silver],[1.38,.041,-.13,silver],
+    [1.11,.022,.15,gold],[1.04,.008,.15,silver],[1.32,.009,.15,silver]]) {
+    mesh(hero,new T.TorusGeometry(radius,width,12,144), material,z);
+  }
+  const inset = new T.InstancedMesh(own(new T.BoxGeometry(.105,.13,.32)),silver,48);
+  const stamp = new T.Object3D();
+  for (let i=0;i<48;i++) {
+    const a = i*tau/48;
+    stamp.position.set(1.244*Math.cos(a),1.244*Math.sin(a),0);
+    stamp.rotation.z = a;
+    stamp.scale.y = i%4===0 ? 2.15 : .24;
+    stamp.updateMatrix();
+    inset.setMatrixAt(i,stamp.matrix);
+  }
+  hero.add(own(inset));
+  const symbol = own(crest());
+  const spade = new T.Mesh(symbol,[gold,silver]);
+  spade.position.z = .175;
+  hero.add(spade);
+  const reverse = spade.clone();
+  reverse.position.z = -.175;
+  reverse.rotation.y = Math.PI;
+  reverse.scale.setScalar(.9);
+  hero.add(reverse);
+  spade.scale.setScalar(.87);
+  const glass = own(new T.MeshPhysicalMaterial({ color:0x183874,metalness:.83,roughness:.09,flatShading:true,clearcoat:1 }));
+  const gem = mesh(hero,new T.OctahedronGeometry(.47,0),glass,.34);
+  gem.scale.set(.96,1.16,.43);
+  const lights = own(studioTexture(ctx => {
+    const g = ctx.createRadialGradient(256,256,0,256,256,256);
+    for (const [p,c] of [[0,'#fff'],[.04,'#ffefcf'],[.2,'#ffae5566'],[1,'#f8941100']]) g.addColorStop(p,c);
+    ctx.fillStyle=g; ctx.fillRect(0,0,512,512);
+  }));
+  const glint = new T.Sprite(own(new T.SpriteMaterial({map:lights,blending:T.AdditiveBlending,depthWrite:false})));
+  hero.add(glint);
+  const arcs = new T.Group();
+  world.add(arcs);
+  for (let k=0;k<5;k++) {
+    const points = [];
+    for(let j=0;j<=96;j++) {
+      const a = j*.048;
+      const r = 1.9 + .19*a + k*.039;
+      points.push(new T.Vector3(r*Math.cos(a), r*Math.sin(a), -.5-a*.32));
+    }
+    mesh(arcs,new T.TubeGeometry(new T.CatmullRomCurve3(points),96,k===2?.014:.005,6,false),k===2?silver:gold);
+  }
+  const sparks = new T.BufferGeometry();
+  const dust = [];
+  for(let i=1;i<=380;i++){
+    const angle = i*2.39996;
+    const r = 2.1+(i*1.317%5);
+    dust.push(Math.cos(angle)*r,Math.sin(angle)*r,(i*.317%7)-5);
+  }
+  sparks.setAttribute('position',new T.Float32BufferAttribute(dust,3));
+  const bokeh = new T.Points(own(sparks),own(new T.PointsMaterial({
+    size:.19, map:lights, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+  })));
+  world.add(bokeh);
+  const shards = new T.InstancedMesh(own(new T.OctahedronGeometry(1)),gold,168);
+  world.add(own(shards));
+  // A second depth layer of tumbling, milled ceramic chips. One draw call
+  // for all bodies and one for their segmented rims.
+  const stackLimit = Math.max(0,...plan.beats.map(beat => beat.count || 0));
+  const countChips = Math.max(18,stackLimit);
+  const stackColours = {1:0xf4f6ff,5:0xaf1625,25:0x047755,100:0x0c0c14};
+  const bodies = new T.InstancedMesh(own(new T.CylinderGeometry(.47,.47,.106,64)),own(new T.MeshPhysicalMaterial({roughness:.34,clearcoat:.55})),countChips);
+  const inserts = new T.InstancedMesh(own(new T.BoxGeometry(.084,.111,.13)),silver,countChips*12);
+  const rims = new T.InstancedMesh(own(new T.TorusGeometry(.335,.012,6,64)),gold,countChips*2);
+  world.add(own(bodies),own(inserts),own(rims));
+  const chip = new T.Object3D();
+  const local = new T.Matrix4();
+  const combined = new T.Matrix4();
+  const cards = codes.map((code,i) => {
+    const model = new T.Group();
+    world.add(model);
+    mesh(model,new RoundedBoxGeometry(1,1.42,.043,3,.035),silver);
+    mesh(model,new T.PlaneGeometry(.98,1.4),new T.MeshBasicMaterial({map:textures[i+1],alphaTest:.5,toneMapped:false}),.023);
+    return model;
+  });
+  const seed = plan.seed % 997 / 997;
+  return (time, reduced) => {
+    const t = reduced || time === 0 ? 3 : time;
+    const index = Math.max(0,plan.beats.findLastIndex(b => b.start <= time));
+    const beat = plan.beats[index];
+    const enter = Math.exp(-t*3.2);
+    const focus = beat.cards.length > 0;
+    const phase = seed*tau + t*.44;
+    camera.position.set(.34*Math.sin(phase),.23*Math.cos(phase),8.3+.32*Math.cos(phase)-2*enter);
+    camera.lookAt(0,0,0);
+    background.position.x = .6*Math.sin(phase);
+    key.position.set(3*Math.cos(phase*2),3,3.4);
+    hero.position.set((focus ? 0 : -2.22)*(1-enter),.18,focus ? -4+enter*6 : 0);
+    hero.rotation.set(.18*Math.sin(phase),.42*Math.cos(phase)+enter*5,.13*Math.sin(phase*.65));
+    hero.scale.setScalar(focus ? 1.65 : 1.05);
+    arcs.position.copy(hero.position);
+    arcs.rotation.set(.4+.18*Math.sin(phase),.6,phase+enter*4);
+    bokeh.rotation.z = phase*.23+enter;
+    gem.rotation.z = phase;
+    glint.position.set(1.37*Math.cos(phase),1.37*Math.sin(phase),.32);
+    glint.scale.setScalar(.67+.45*Math.cos(phase*3));
+    for (let i=0;i<shards.count;i++) {
+      const u = (i*.618034+seed)%1;
+      const speed = (i*.75487766+seed)%1;
+      const a = tau*u + .14*t*(speed+.4) + enter*2;
+      const radius = (3.4+speed*4)*(1-enter);
+      const z = (i%13)*.78-6+enter*2;
+      stamp.position.set(radius*Math.cos(a),radius*.76*Math.sin(a),z);
+      stamp.rotation.set(i+t,i*.67+t*speed,i+a);
+      const size = (.018+.067*speed)*(.65+enter*3);
+      stamp.scale.set(size,size*2.5,size*.55);
+      stamp.updateMatrix();
+      shards.setMatrixAt(i,stamp.matrix);
+    }
+    shards.instanceMatrix.needsUpdate=true;
+    const stack = beat.count || 0;
+    bodies.count = stack || 18;
+    inserts.count = bodies.count*12;
+    rims.count = bodies.count*2;
+    hero.visible = !stack;
+    const clay = new T.Color(stack ? stackColours[beat.denomination] : 0x06235e);
+    for (let j=0;j<bodies.count;j++) {
+      bodies.setColorAt(j,clay);
+      const u = (j*.618+seed)%1;
+      const a = tau*j/countChips + phase*.31 + enter*2;
+      const z = -4.5 + u*7;
+      const r = (1-enter)*(.44+.12*u)*(8.3-z);
+      chip.position.set(r*Math.cos(a)*1.16,r*Math.sin(a)*.79,z);
+      chip.rotation.set(t*.69+5*j,phase+j*2,.53*t+j);
+      chip.scale.setScalar(.51+.85*u);
+      if (stack) {
+        const drop = reduced ? 0 : Math.exp(-9*Math.max(0,time-beat.start-j*.045));
+        const scale = Math.min(2.35, 3.3/(.11*stack+.68));
+        const y = (j-(stack-1)*.5)*.112*scale;
+        chip.scale.setScalar(scale);
+        chip.rotation.set(.39,phase+j*.11,drop*.36);
+        chip.position.set(-2.13,y*.925+drop*4.5,y*.38);
+      }
+      chip.updateMatrix();
+      bodies.setMatrixAt(j,chip.matrix);
+      for(let k=0;k<12;k++) {
+        const angle=k*tau/12;
+        local.makeRotationY(-angle).setPosition(.43*Math.cos(angle),0,.43*Math.sin(angle));
+        inserts.setMatrixAt(j*12+k,combined.multiplyMatrices(chip.matrix,local));
+      }
+      for(let k=0;k<2;k++) {
+        local.makeRotationX(Math.PI/2).setPosition(0,k ? .052 : -.052,0);
+        rims.setMatrixAt(2*j+k,combined.multiplyMatrices(chip.matrix,local));
+      }
+    }
+    bodies.instanceColor.needsUpdate=true;
+    for(const group of [bodies,inserts,rims]) {
+      group.frustumCulled=false;
+      group.instanceMatrix.needsUpdate=true;
+    }
+    const count = beat.cards.length;
+    const scale = Math.min(1.78,7.1/count);
+    cards.forEach((card,i) => {
+      const slot = beat.cards.indexOf(codes[i]);
+      card.visible = slot>=0;
+      if (!card.visible) return;
+      const centered = slot-(count-1)/2;
+      let first = index;
+      while (first > 0 && plan.beats[first-1].cards[slot] === codes[i]) first--;
+      const arrival = plan.beats[first].start;
+      const flip = reduced || time === 0 ? 0 : Math.exp(-5*Math.max(0,time-Math.max(.44,arrival)-slot*.055));
+      card.scale.setScalar(scale);
+      card.position.set(1.055*scale*centered,.12+flip*3.8,.22-Math.abs(centered)*.06);
+      card.rotation.set(-.06,flip*1.5-centered*.044,-centered*.02+flip*.3);
+    });
+    renderer.render(world,camera);
+    return beat;
+  };
+}

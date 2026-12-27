@@ -186,3 +186,8 @@ test('Vercel Build Parity enforces strict process-tree PSS and RSS ceilings belo
   assert.match(parsed.bad[0], /6300 MB.*exceeds ceiling 6000 MB/);
   assert.match(parsed.bad[1], /6500 MB.*exceeds ceiling 6200 MB/);
 });
+
+test('production server compilation caps concurrent module work and preserves lower limits', () => {
+  const source = read('next.config.js');
+  assert.match(source, /if \(!dev && isServer\) \{\s*config\.parallelism = Math\.min\(config\.parallelism \?\? 100, 16\);\s*\}/);
+});

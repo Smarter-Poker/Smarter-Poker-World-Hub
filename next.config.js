@@ -878,6 +878,13 @@ const nextConfig = {
   // It sets HMR watchOptions and resolve aliases needed for local development.
   turbopack: {},
   webpack: (config, { dev, isServer, buildId, config: nextConfig }) => {
+    // Server compilation peaked above 6 GB before client compilation on
+    // Academy build 52031352755. Bound concurrent module work (webpack
+    // defaults to 100) without overriding a smaller upstream limit.
+    if (!dev && isServer) {
+      config.parallelism = Math.min(config.parallelism ?? 100, 16);
+    }
+
     if (!dev && !isServer) {
       const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
       config.plugins.push(new AcademyReaderManifest(buildId));
