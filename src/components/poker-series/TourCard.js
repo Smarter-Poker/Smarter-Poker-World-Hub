@@ -1,3 +1,4 @@
+import { tourStopRange, tourCalendarToday } from '../../lib/poker-near-me/tourStopCalendar.mjs';
 import React from 'react';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../poker-near-me/PokerNearMeConsole';
 import Link from 'next/link';
@@ -96,7 +97,9 @@ function TourCard({
             };
         }).filter(Boolean).sort((a, b) => a.start_date.localeCompare(b.start_date));
     }
-    const regions = tour.regions || [];
+    const [expanded, setExpanded] = React.useState(false);
+    const area = tour.areaStops;
+    const regions = area ? [] : tour.regions || [];
 
     const isHoverable = true; // Kept for extension
     // DOM Virtualization Style (Phase 2 constraint natively achieved via CSS)
@@ -130,7 +133,7 @@ function TourCard({
         <PokerNearMePanelShell
             className="tour-card-premium"
             bodyClassName="tour-card-premium__body"
-            onClick={() => handleTourClick(tour)}
+            onClick={() => area ? setExpanded(open => !open) : handleTourClick(tour)}
             style={virtualStyle}
         >
             <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: '8px' }}>
@@ -246,7 +249,7 @@ function TourCard({
             {/* Upcoming Series — with search-highlighted stops */}
             {(() => {
                 const matchedStops = getMatchingStops(tour);
-                const displayStops = matchedStops || (series.length > 0 ? series : null);
+                const displayStops = area || matchedStops || (series.length > 0 ? series : null);
                 if (!displayStops || displayStops.length === 0) {
                     if (searchQuery || dateRangeCutoff != null) return null;
                     const cadenceNote = typeof tour.typical_schedule === 'string'
@@ -269,7 +272,7 @@ function TourCard({
 
                 const isDateSet = dateRangeCutoff != null;
                 const isHighlighted = !!matchedStops && (!!searchQuery || isDateSet);
-                const headerLabel = isHighlighted
+                const headerLabel = area ? `Local Stops (${area.length})` : isHighlighted
                     ? `Matching Stops (${displayStops.length})`
                     : `Upcoming Stops (${displayStops.length})`;
 
@@ -279,17 +282,18 @@ function TourCard({
                             <PokerNearMeConsoleIcon name="calendar" className="tour-card-glyph" />
                             {headerLabel}
                         </div>
-                        {displayStops.slice(0, 5).map((s, i) => (
+                        {displayStops.slice(0, area ? (expanded ? area.length : 1) : 5).map((s, i) => (
                             <div key={i} className={`tour-series-item${s.isSearchMatch ? ' search-match' : ''}`}>
-                                <span className="tour-series-name">{s.short_name || s.name || s.venue || 'TBD'}</span>
+                                <span className="tour-series-name">{area ? [s.venue || s.short_name || s.name, s.location || s.city].filter(Boolean).join(' · ') : s.short_name || s.name || s.venue || 'TBD'}</span>
                                 <span className="tour-series-dates">
+                                    {area && tourStopRange(s)?.end < tourCalendarToday() && 'Past · '}
                                     {s.dates ? s.dates : (
                                         formatDate(s.start_date) + (s.end_date ? ' - ' + formatDate(s.end_date) : '')
                                     )}
                                 </span>
                             </div>
                         ))}
-                        {displayStops.length > 5 && (
+                        {!area && displayStops.length > 5 && (
                             <div className="tour-series-more">
                                 +{displayStops.length - 5} More stop{displayStops.length - 5 > 1 ? 's' : ''}
                             </div>
@@ -311,13 +315,17 @@ function TourCard({
                         links. tour.detail_path is resolved in
                         pages/api/poker/tours.js, the same place the sitemap
                         agrees with. */}
-                    {detailHref ? (
+                    {area && <button type="button" className="tour-action-btn primary" aria-expanded={expanded}
+                        onClick={e => { e.stopPropagation(); setExpanded(open => !open); }}>
+                        {expanded ? 'Collapse' : 'Details'}
+                    </button>}
+                    {area && !expanded ? null : detailHref ? (
                         <Link
                             href={detailHref}
                             className="tour-action-btn primary"
                             onClick={e => e.stopPropagation()}
                         >
-                            Details
+                            {area ? 'All Locations' : 'Details'}
                         </Link>
                     ) : (
                         <span className="tour-action-btn primary">Details</span>

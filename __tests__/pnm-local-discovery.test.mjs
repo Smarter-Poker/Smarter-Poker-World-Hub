@@ -154,3 +154,16 @@ test('default comparisons select nearby rooms in distance order without national
   assert.deepEqual(comparisonRooms(rooms, {...center,radius:10}), [close]);
   assert.deepEqual(comparisonRooms(rooms, null), []);
 });
+
+test('Explore Tours intersects location, search and dates on one stop and omits distant headquarters', async () => {
+  const {scopeTourDirectory} = await import('../src/lib/poker-near-me/scheduleDiscovery.mjs');
+  const local = {location:'Elgin, IL',venue:'Grand Victoria',start:'2026-05-01',end:'2026-05-10'};
+  const source = [{headquarters:'Las Vegas',tour_code:'WSOPC',stops_2026:[local,{...local,state:'IN',venue:'Hammond'}]}];
+  const pick = (q,range) => scopeTourDirectory(source,'IL',q,range,row => row);
+  assert.deepEqual(pick('WSOPC')[0].areaStops, [local]);
+  assert.equal(pick('Grand')[0].headquarters, null);
+  assert.deepEqual(pick('Vegas'), []);
+  assert.deepEqual(pick('Hammond'), []);
+  assert.deepEqual(pick('',{start:'2026-06-01',end:'2026-07-01'}), []);
+  assert.equal(source[0].stops_2026.length, 2);
+});
