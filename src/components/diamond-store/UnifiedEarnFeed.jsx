@@ -34,6 +34,7 @@ import {
   taskKeyFromLink,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
 import { nativeAppRequestHeaders } from '../../lib/offerwall/nativeAppClient.mjs';
+import { readFeedCache, writeFeedCache } from '../../lib/offerwall/feedClientCache.mjs';
 import styles from './UnifiedEarnFeed.module.css';
 
 const SURVEYS_AGAIN_MS = 4000;
@@ -61,6 +62,8 @@ export default function UnifiedEarnFeed() {
   const [claimingId, setClaimingId] = useState('');
   const [claimedIds, setClaimedIds] = useState([]);
   const [claimMessage, setClaimMessage] = useState('');
+  const [problemNotice, setProblemNotice] = useState('');
+  const [spendNotice, setSpendNotice] = useState('');
   const [ratingBusy, setRatingBusy] = useState(false);
   const [ratingNotice, setRatingNotice] = useState('');
   const [creditToast, setCreditToast] = useState(null);
@@ -92,6 +95,12 @@ export default function UnifiedEarnFeed() {
         if (!cancelled) setState({ status: 'signed_out', error: '', feed: null });
         return;
       }
+      const cachedUser = getAuthUser()?.id || '';
+      const cached = typeof window !== 'undefined' ? readFeedCache(window.sessionStorage, cachedUser) : null;
+      if (cached?.payload && !cancelled) {
+        const warm = readFeedPayload(cached.payload);
+        setState((current) => (current.feed ? current : { status: 'ready', error: '', feed: warm }));
+      }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
@@ -109,7 +118,16 @@ export default function UnifiedEarnFeed() {
         }
         if (!cancelled) {
           const next = readFeedPayload(payload);
+          writeFeedCache(window.sessionStorage, next.userId, payload);
           setState((current) => ({ status: 'ready', error: '', feed: newerFeed(current.feed, next) }));
+          fetch('/api/offerwall/leaderboard', {
+            headers: nativeAppRequestHeaders({ Authorization: `Bearer ${token}` }),
+          }).then((boardRes) => boardRes.json()).then((board) => {
+            if (cancelled || !Array.isArray(board?.entries)) return;
+            setState((current) => (current.feed
+              ? { ...current, feed: { ...current.feed, leaderboard: board.entries, leaderboardOptOut: board.optedOut === true } }
+              : current));
+          }).catch(() => {});
         }
       } catch (error) {
         if (!cancelled) {
@@ -430,6 +448,72 @@ export default function UnifiedEarnFeed() {
     }
   }
 
+  async function handleOfferProblem(offer) {
+    if (!offer) return;
+    setProblemNotice('');
+    try {
+      const token = await readToken();
+      if (!token) throw new Error('Sign In Required To Report A Problem.');
+      const response = await fetch('/api/offerwall/offer-problem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          provider: offer.provider,
+          offerId: rawOfferIdOf(offer),
+          clickTime: new Date().toISOString(),
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || 'Could Not Open A Support Ticket.');
+      const ticket = body?.ticket ? ` Ticket ${body.ticket}.` : '';
+      setProblemNotice(`Your Report For ${offer.title} Is Open.${ticket}`);
+    } catch (err) {
+      setProblemNotice(err?.message || 'Could Not Open A Support Ticket.');
+    }
+  }
+
+  async function handleSpend(optionId) {
+    setSpendNotice('');
+    try {
+      const token = await readToken();
+      if (!token) throw new Error('Sign In Required To Spend Diamonds.');
+      const response = await fetch('/api/offerwall/spend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ optionId, requestId: crypto.randomUUID() }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || 'That Spend Did Not Go Through.');
+      if (body.href) {
+        window.location.assign(body.href);
+        return;
+      }
+      setSpendNotice(`Converted ${Number(body.diamonds || 0).toLocaleString()} Diamonds Into ${Number(body.chips || 0).toLocaleString()} Promo Chips.`);
+      setReloadKey((value) => value + 1);
+    } catch (err) {
+      setSpendNotice(err?.message || 'That Spend Did Not Go Through.');
+    }
+  }
+
+  async function handleMilestone(milestoneId) {
+    setSpendNotice('');
+    try {
+      const token = await readToken();
+      if (!token) throw new Error('Sign In Required To Convert Diamonds.');
+      const response = await fetch('/api/offerwall/chip-milestones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ milestoneId, requestId: crypto.randomUUID() }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || 'That Conversion Did Not Go Through.');
+      setSpendNotice(`Converted ${Number(body.diamonds || 0).toLocaleString()} Diamonds Into ${Number(body.chips || 0).toLocaleString()} Promo Chips.`);
+      setReloadKey((value) => value + 1);
+    } catch (err) {
+      setSpendNotice(err?.message || 'That Conversion Did Not Go Through.');
+    }
+  }
+
   async function handleRateOffer(offer, stars, thumb) {
     if (!offer || ratingBusy) return false;
     setRatingBusy(true);
@@ -558,6 +642,7 @@ export default function UnifiedEarnFeed() {
       started={combinedStartedIds.includes(offer.id)}
       onOpen={openSheet}
       onToggleFavorite={toggleFavorite}
+      onProblem={handleOfferProblem}
     />
   );
 
@@ -658,6 +743,31 @@ export default function UnifiedEarnFeed() {
         />
         {' '}Share Survey Matching Details With Survey Partners. Off Unless You Turn It On.
       </label>
+      {feed.comebackNudge ? (
+        <div className={styles.notice} role="status">
+          <p>{feed.comebackNudge.title}</p>
+          <p>{feed.comebackNudge.body}</p>
+        </div>
+      ) : null}
+      <p className={styles.muted}>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={async () => {
+            const token = await readToken();
+            if (!token) return;
+            await fetch('/api/offerwall/comeback', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ optOut: feed.comebackOptOut !== true }),
+            });
+            setReloadKey((value) => value + 1);
+          }}
+        >
+          {feed.comebackOptOut ? 'Turn Comeback Reminders Back On' : 'Turn Off Comeback Reminders'}
+        </button>
+      </p>
+
       {streak.currentDays > 0 ? (
         <p className={styles.streak}>
           {streak.currentDays} Day Streak
@@ -744,6 +854,69 @@ export default function UnifiedEarnFeed() {
 
           {!hasFeedSurvey && !searching && lit.id !== 'games' && lit.id !== 'saved' ? <FeaturedSurveyCard /> : null}
 
+          {feed.featuredDaily?.offer && !searching ? (
+            <section className={styles.list} aria-label="Featured Offer Of The Day">
+              <h3 className={styles.subhead}>Featured Offer Of The Day</h3>
+              <p className={styles.muted}>Finish This Task Today For {Number(feed.featuredDaily.bonusDiamonds || 25).toLocaleString()} Extra Diamonds After The Partner Confirms.</p>
+              {card(feed.featuredDaily.offer)}
+            </section>
+          ) : null}
+
+          <section className={styles.list} aria-label="This Week Top Earners">
+            <h3 className={styles.subhead}>This Week Top Earners</h3>
+            {(feed.leaderboard || []).length > 0 ? (
+              <ol className={styles.leaderboard} role="list">
+                {feed.leaderboard.map((row) => (
+                  <li key={`${row.rank}-${row.username}`}>{row.rank}. {row.username} · {Number(row.diamonds).toLocaleString()} Diamonds</li>
+                ))}
+              </ol>
+            ) : (
+              <p className={styles.muted}>No Credited Task Diamonds This Week Yet. Usernames Only.</p>
+            )}
+            <button
+              type="button"
+              className={styles.button}
+              onClick={async () => {
+                const token = await readToken();
+                if (!token) return;
+                await fetch('/api/offerwall/leaderboard-privacy', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ optOut: feed.leaderboardOptOut !== true }),
+                });
+                setReloadKey((value) => value + 1);
+              }}
+            >
+              {feed.leaderboardOptOut ? 'Show Me On The Leaderboard' : 'Hide Me From The Leaderboard'}
+            </button>
+          </section>
+
+          {(feed.spendOptions || []).length > 0 ? (
+            <section className={styles.list} aria-label="Spend Diamonds">
+              <h3 className={styles.subhead}>Spend Diamonds</h3>
+              <p className={styles.muted}>{Number(feed.chipRate || 100).toLocaleString()} Diamonds Convert To 1 Kings Club Promo Chip At The Live Rate. Diamonds Never Buy VIP.</p>
+              {feed.spendOptions.map((option) => (
+                <button key={option.id} type="button" className={styles.button} onClick={() => handleSpend(option.id)}>
+                  {option.label} · {Number(option.diamonds || 0).toLocaleString()} Diamonds
+                </button>
+              ))}
+              {(feed.chipMilestones || []).map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  className={styles.button}
+                  disabled={!row.unlocked || row.claimed}
+                  onClick={() => handleMilestone(row.id)}
+                >
+                  {row.claimed ? 'Claimed' : row.unlocked ? 'Convert' : 'Earn'} {Number(row.diamonds).toLocaleString()} Diamonds Milestone
+                </button>
+              ))}
+              {spendNotice ? <p className={styles.notice} role="status">{spendNotice}</p> : null}
+            </section>
+          ) : null}
+
+          {problemNotice ? <p className={styles.notice} role="status">{problemNotice}</p> : null}
+
           {picks.length > 0 ? (
             <section className={styles.list} aria-label={feed.because.title}>
               <h3 className={styles.subhead}>{feed.because.title}</h3>
@@ -818,6 +991,7 @@ export default function UnifiedEarnFeed() {
           ratingNotice={ratingNotice}
           onClaim={handleMissingClaim}
           onRate={(star) => handleRateOffer(selected, star)}
+          onProblem={handleOfferProblem}
           onClose={() => {
             launch.reset();
             setSelected(null);

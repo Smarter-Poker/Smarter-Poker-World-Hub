@@ -5,6 +5,8 @@
  * Partner copies route only on strict identity, never to a rejected listing.
  * Postback latency is judged against each partner's own baseline.
  * The morning check alerts only on problems.
+ * A later Earn Diamonds merge must keep thumbs, views, and the player
+ * experience controls on the same feed page.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -159,6 +161,9 @@ test('the live paths are wired: feed rank, sync hide, daily health, thumbs, view
   assert.match(read('pages/api/offerwall/rate.js'), /thumb/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /VIEW_EVENT/);
   assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /ThumbKeys/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /handleRateOffer\(offer, stars, thumb\)/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /handleOfferProblem/);
+  assert.match(read('src/components/diamond-store/UnifiedEarnFeed.jsx'), /Featured Offer Of The Day/);
   assert.match(read('pages/api/admin/micro-task-funnel.js'), /readOfferFunnel/);
   assert.match(read('src/lib/offerwall/postbackHealthAlerts.mjs'), /OfferwallCreditLatencySlow/);
   assert.match(read('supabase/migrations/20261227174000_micro_task_offer_intelligence.sql'), /fn_micro_task_offer_funnel/);

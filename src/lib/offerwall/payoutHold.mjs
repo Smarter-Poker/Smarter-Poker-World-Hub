@@ -9,6 +9,7 @@
 import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS, holdDaysFor } from './holdPolicy.mjs';
 import { taskTitle, tellPlayerPaid } from './postbackInbox.mjs';
 import { reportSettlement } from './settlementAlert.mjs';
+import { payFeaturedDayBonus } from './featuredOfferOfTheDay.mjs';
 
 export { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS, holdDaysFor };
 
@@ -55,6 +56,14 @@ export async function releaseDueHolds(supabase, { userId = null } = {}, { report
       await tellPlayerPaid(supabase, {
         userId: player, title, diamonds: row.diamonds, provider: row.provider, transactionId: row.transaction_id,
       }, notify);
+      try {
+        await payFeaturedDayBonus(supabase, {
+          userId: player,
+          offerKey: `${String(row.provider || '').toLowerCase()}:${row.offer_id || ''}`,
+        });
+      } catch (error) {
+        console.error('[offerwall] featured day bonus not paid after hold release', error?.message || error);
+      }
     }
   }
   return { ...answer, ok: answer.failed === 0 };

@@ -246,6 +246,7 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
       '../../../src/lib/cronHealth': { withCronHealth: (name, handler) => (req, res) => { runs.push(name); return handler(req, res); } },
       '../../../src/lib/notify': { notify: async () => ({}) },
       '../../../src/lib/offerwall/taskReminders.mjs': { runTaskReminders: async (_db, options) => { runs.push(options.dryRun); return { ok: true, sent: 0 }; } },
+      '../../../src/lib/offerwall/comebackNudges.mjs': { runComebackNudges: async () => ({ ok: true, sentInApp: 0, sentSms: 0 }) },
     }, real: ['../../../src/lib/operationalAlerts.mjs'] });
     const ask = async (query, authorization) => { const res = fakeRes(); await route.default(fakeReq({ query, headers: authorization ? { authorization } : {} }), res); return res.statusCode; };
     assert.equal(await ask({ mode: 'micro-tasks' }), 401);

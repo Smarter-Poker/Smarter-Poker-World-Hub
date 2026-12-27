@@ -946,6 +946,27 @@
     "pages/api/offerwall/feed.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/chip-milestones.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or claiming a Diamonds-to-chips milestone by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/comeback.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving the Comeback reminder opt-out by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/leaderboard-privacy.js": {
+      "LIMITS.write": "Sized for one signed-in player saving the weekly leaderboard opt-out by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/leaderboard.js": {
+      "LIMITS.read": "Sized for one signed-in player reading the weekly Micro Task leaderboard; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/offer-problem.js": {
+      "LIMITS.write": "Sized for one signed-in player reporting a problem with one offer by hand; generic LIMITS.write 30 a minute; tickets are also held to the bug-report cap"
+    },
+    "pages/api/offerwall/spend-options.js": {
+      "LIMITS.read": "Sized for one signed-in player reading Earn Diamonds spend options; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/spend.js": {
+      "LIMITS.write": "Sized for one signed-in player spending Diamonds on a listed chip pack, perk or tournament door by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/offerwall/help.js": {
       "LIMITS.write": "Sized for one signed-in player asking for help with a Micro Task by hand; generic LIMITS.write 30 a minute; tickets are also held to 10 an hour and one open ticket a task"
     },

@@ -22,6 +22,7 @@ const FEED_PARTS = [
   'engine/missingSteps', 'feed/playerGuidance', 'payoutHold', 'playerRows', 'postbackInbox', 'savedTasks',
   'earnConsent', 'nativeAppMode', 'bigOfferAlerts',
   'missingCreditTicket', 'holdLedger', 'providerSupport', 'listedTerms', 'ratings',
+  'featuredOfferOfTheDay', 'diamondSpendOptions', 'chipMilestones', 'comebackNudges',
 ].map((name) => `../../../src/lib/offerwall/${name}.mjs`);
 
 /** The local token check and the live session check, as the route uses them. */
