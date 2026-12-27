@@ -265,10 +265,10 @@ const SPECS = {
     4: {
       type: 'scenario',
       scenario: { position: ['Button', 'Botón'], note: ['You open on the button and only the big blind calls. The flop comes.', 'Abres en el botón y solo la ciega grande iguala. Sale el flop.'] },
-      prompt: ['On each betting round after the flop, who acts first, and who has the betting lead?', 'En cada ronda de apuestas después del flop, ¿quién actúa primero y quién tiene la iniciativa de apuesta?'],
+      prompt: ['As the flop comes down, who acts first and who has the betting lead?', 'Al salir el flop, ¿quién actúa primero y quién tiene la iniciativa de apuesta?'],
       options: [['a', 'Big blind acts first; you have the lead', 'La ciega grande actúa primero; tú tienes la iniciativa'], ['b', 'You act first; the big blind has the lead', 'Tú actúas primero; la ciega grande tiene la iniciativa'], ['c', 'Big blind acts first and has the lead', 'La ciega grande actúa primero y tiene la iniciativa']],
       answer: 'a',
-      explain: ['After the flop the big blind acts before the button on every round, and you made the last raise before the flop, so you have the betting lead. Float, probe bet and barrel all start from these two facts.', 'Después del flop la ciega grande actúa antes que el botón en cada ronda, y tú hiciste la última subida antes del flop, así que tienes la iniciativa. Float, probe bet y barrel parten de estos dos datos.'],
+      explain: ['The big blind acts before the button. Your preflop raise gives you the lead going into the flop. If the big blind check-raises and you call, the big blind takes the lead into the turn.', 'La ciega grande actúa antes que el botón. Tu subida antes del flop te da la iniciativa al llegar al flop. Si la ciega grande hace check-raise y tú igualas, la ciega grande toma la iniciativa para el turn.'],
       wrong: {
         b: ['The button acts last after the flop, not first.', 'El botón actúa último después del flop, no primero.'],
         c: ['The big blind only called. The lead belongs to the last raiser before the flop: you.', 'La ciega grande solo igualó. La iniciativa es del último que subió antes del flop: tú.'],
@@ -350,7 +350,7 @@ const SPECS = {
       prompt: ['Tap every wet flop.', 'Toca cada flop mojado.'],
       options: [['a', 'J♥ T♥ 8♣', 'J♥ T♥ 8♣', ['Jh', 'Th', '8c']], ['b', 'K♠ 7♦ 2♣', 'K♠ 7♦ 2♣', ['Ks', '7d', '2c']], ['c', '9♦ 8♦ 7♠', '9♦ 8♦ 7♠', ['9d', '8d', '7s']], ['d', 'A♣ 6♥ 2♦', 'A♣ 6♥ 2♦', ['Ac', '6h', '2d']]],
       answer: ['a', 'c'],
-      explain: ['Wet flops have connected ranks and matching suits, so many turn and river cards can change who is ahead.', 'Los flops mojados tienen valores seguidos y palos repetidos, así que muchas cartas del turn y del river pueden cambiar quién va ganando.'],
+      explain: ['A wet flop offers many draws. Both examples have close ranks and two cards of one suit. Even a rainbow flop like 9♣ 8♦ 7♠ can be wet because so many straights are possible.', 'Un flop mojado ofrece muchos proyectos. En ambos ejemplos hay valores cercanos y dos cartas del mismo palo. Incluso un flop rainbow como 9♣ 8♦ 7♠ puede ser mojado por las posibles escaleras.'],
       wrong: {
         b: ['K-7-2 in three suits has ranks far apart and few draws: a dry flop.', 'K-7-2 de tres palos tiene valores muy separados y pocos proyectos: un flop seco.'],
         d: ['A-6-2 in three suits is spread out with few draws, so it is dry.', 'A-6-2 de tres palos está separado y con pocos proyectos, así que es seco.'],
@@ -574,7 +574,7 @@ const SPECS = {
       prompt: ['Tap every silent single-chip action that counts as a call.', 'Toca cada acción en silencio con una sola ficha que cuenta como call.'],
       options: [
         ['a', 'One 25 facing a bet of 10', 'Una de 25 ante una apuesta de 10'],
-        ['b', 'One 5 before the flop, no raise yet', 'Una de 5 antes del flop, sin subidas'],
+        ['b', 'One 5 facing only the big blind of 2', 'Una de 5 ante la ciega grande de 2, sin subidas'],
         ['c', 'One 25 when nobody has bet', 'Una de 25 cuando nadie ha apostado'],
       ],
       answer: ['a', 'b'],
@@ -707,10 +707,10 @@ const SPECS = {
     },
     2: {
       type: 'truefalse',
-      prompt: ['Saying “all in” as a joke while the action is on you is harmless, because the dealer knows you were kidding.', 'Decir “all-in” en broma mientras la acción está en ti no pasa nada, porque el crupier sabe que bromeabas.'],
+      prompt: ['Saying “all in” as a joke while the action is on you is harmless, because the dealer knows you were kidding.', 'No pasa nada si dices “all-in” en broma durante tu turno porque el crupier sabe que no hablas en serio.'],
       options: TF,
       answer: 'f',
-      explain: ['Dealers and floor staff take what you say in turn literally. Never joke with action words while the action is on you.', 'Los crupieres y el floor toman al pie de la letra lo que dices en tu turno. Nunca bromees con palabras de acción mientras la acción está en ti.'],
+      explain: ['Dealers and floor staff take what you say in turn literally. Never joke with action words while the action is on you.', 'Los crupieres y el floor toman al pie de la letra lo que dices en tu turno. Cuando sea tu turno, evita las bromas que puedan interpretarse como una jugada.'],
     },
     3: {
       type: 'scenario',
@@ -918,7 +918,7 @@ const SPECS = {
     },
     7: {
       type: 'scenario',
-      scenario: { note: ['You win a pot without a showdown. You quietly show your cards to the friend beside you. Another player asks to see them too.', 'Ganas un bote sin showdown. Le muestras en voz baja tus cartas al amigo que está a tu lado. Otro jugador pide verlas también.'] },
+      scenario: { note: ['You win a pot without a showdown. You quietly show your cards to the friend beside you. Another player asks to see them too.', 'Ganas un bote sin showdown. Le muestras discretamente tus cartas al amigo que está a tu lado. Otro jugador pide verlas también.'] },
       prompt: ['What does “show one, show all” mean here?', '¿Qué significa aquí “show one, show all”?'],
       options: [['a', 'Any player may now see them', 'Cualquier jugador puede verlas ahora'], ['b', 'Only your friend may see them', 'Solo tu amigo puede verlas'], ['c', 'Only players still in the hand', 'Solo los jugadores que siguen en la mano']],
       answer: 'a',
@@ -939,7 +939,7 @@ const SPECS = {
       answer: ['a', 'b'],
       explain: ['Keep your highest-value chips clearly visible, and keep your cards private or show the whole table.', 'Mantén bien visibles tus fichas de mayor valor, y guarda tus cartas en privado o muéstralas a toda la mesa.'],
       wrong: {
-        c: ['Big chips on top of or in front of your stack is exactly what the rule asks for.', 'Las fichas grandes encima o delante de tu stack es justo lo que pide la regla.'],
+        c: ['Keep your highest-value chips on top of or in front of your stack so everyone can see them.', 'La regla pide que las fichas de mayor valor estén encima o delante de tu stack.'],
       },
     },
     9: {
@@ -1019,7 +1019,7 @@ const SPECS = {
       prompt: ['Once the players are all in, it is fine to tell the table what you folded.', 'Una vez que los jugadores están all-in, está bien contarle a la mesa con qué te retiraste.'],
       options: TF,
       answer: 'f',
-      explain: ['Even when players are all in, say nothing about the hands until the cards are turned over.', 'Aunque los jugadores estén all-in, no digas nada sobre las manos hasta que se volteen las cartas.'],
+      explain: ['Even if the remaining players are all in and their cards are face up, keep your folded cards private until the hand ends.', 'Aunque los demás estén all-in y sus cartas estén boca arriba, no reveles tus cartas descartadas hasta que termine la mano.'],
     },
     5: {
       type: 'choice',
@@ -1243,7 +1243,7 @@ const SPECS = {
       answer: ['a', 'b', 'c'],
       explain: ['A fair rake is posted clearly and capped. No cap, surprise charges or a secret fee are reasons to politely decline.', 'Un rake justo está anunciado con claridad y tiene tope. Sin tope, cobros sorpresa o una comisión secreta son motivos para declinar con amabilidad.'],
       wrong: {
-        d: ['A clearly posted, capped rake is the sign of a fair game.', 'Un rake anunciado con claridad y con tope es la señal de una partida justa.'],
+        d: ['A posted cap tells you the maximum rake. Check for other fees before you sit down.', 'El tope anunciado indica la comisión máxima por bote. Pregunta si hay otros cargos antes de sentarte.'],
       },
     },
     10: {
@@ -1281,12 +1281,12 @@ const SPECS = {
       type: 'scenario',
       scenario: { note: ['A casual player makes a loose call and hits a lucky river card to beat you.', 'Un jugador recreativo hace un call flojo y le llega una carta afortunada en el river para ganarte.'] },
       prompt: ['What is your play?', '¿Cuál es tu jugada?'],
-      options: [['a', 'Smile and say “nice hand”', 'Sonreír y decir “buena mano”'], ['b', 'Explain why their call was bad', 'Explicarle por qué su call fue malo'], ['c', 'Ask the dealer to rabbit hunt', 'Pedir al crupier ver las cartas']],
+      options: [['a', 'Smile and say “nice hand”', 'Sonreír y decir “buena mano”'], ['b', 'Explain why their call was bad', 'Explicarle por qué su call fue malo'], ['c', 'Complain about the river card', 'Quejarte de la carta del river']],
       answer: 'a',
       explain: ['Say “nice hand” and move on. Scolding makes the table unpleasant and may drive the player out of the game.', 'Di “buena mano” y sigue adelante. Regañar vuelve desagradable la mesa y puede sacar al jugador del juego.'],
       wrong: {
         b: ['Unrequested lessons, especially right after they beat you, are exactly what to avoid.', 'Las lecciones no pedidas, sobre todo justo después de que te ganen, son justo lo que hay que evitar.'],
-        c: ['Rabbit hunting slows the game and only adds frustration.', 'Pedir ver las cartas que faltaban hace más lento el juego y solo suma frustración.'],
+        c: ['Complaining can spoil the other player’s win. Acknowledge the hand and move on.', 'Quejarte puede arruinarle la alegría al ganador. Reconoce su mano y sigue jugando.'],
       },
     },
     3: {
@@ -1299,7 +1299,7 @@ const SPECS = {
     4: {
       type: 'choice',
       prompt: ['The action is three seats away and you hold a hand you will fold. What is the best habit?', 'La acción está a tres asientos y tienes una mano que vas a retirar. ¿Cuál es el mejor hábito?'],
-      options: [['a', 'Follow the action, fold in a second', 'Seguir la acción y retirarte en un segundo'], ['b', 'Wait to be told it is your turn', 'Esperar a que te avisen tu turno'], ['c', 'Fold now, before your turn', 'Retirarte ya, antes de tu turno']],
+      options: [['a', 'Follow the action and fold promptly in turn', 'Seguir la acción y retirarte en tu turno'], ['b', 'Wait to be told it is your turn', 'Esperar a que te avisen tu turno'], ['c', 'Fold now, before your turn', 'Retirarte ya, antes de tu turno']],
       answer: 'a',
       explain: ['Watch the action before it reaches you so an easy fold takes a second rather than fifteen. Save long thinking for hard decisions.', 'Sigue la acción antes de que llegue a ti para que un fold fácil tome un segundo y no quince. Guarda las reflexiones largas para las decisiones difíciles.'],
       wrong: {

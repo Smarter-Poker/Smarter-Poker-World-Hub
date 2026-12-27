@@ -278,7 +278,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Checking first and then raising after someone bets is called a check-raise. It is allowed in cardrooms, tournaments and online games.',
-          'Say your whole action at once: "raise to 20". Do not say "I call your 10 and raise 10", and do not add chips in two separate motions. Either one is a string bet, and the dealer may hold you to just the call.',
+          'Say “raise to 20” before moving chips. If you say “call” first, you commit to calling. If you raise silently, move the full amount forward at once. Putting out a call and then reaching back for more chips is a string bet.',
         ],
       },
     ],
@@ -1258,7 +1258,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'More Players Behind You Means You Need a Stronger Hand',
         paragraphs: [
           'Before the flop, the players who act after you can still call or raise. Two things improve as your seat gets closer to the button.',
-          'First, fewer players are left behind you. From the first seat at a six-player table, five players still have cards to look at, and any of them may hold a strong hand. On the button, only the two blinds remain.',
+          'First, fewer players are left behind you. From the first seat at a six-player table, five players are still to act, and any of them may hold a strong hand. On the button, only the two blinds remain.',
           'Second, suppose you raise on the button and the big blind calls. You act last on the flop. If you raise from an early seat and the button calls, the button acts after you.',
         ],
         bullets: [

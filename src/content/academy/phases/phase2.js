@@ -416,7 +416,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'The reason is fairness. If you could push some chips forward, watch your opponent react and then reach back for more, you could fish for information. So a raise must be announced out loud first, or made in one motion.',
         ],
         bullets: [
-          'String bet (not allowed): pushing some chips forward, then going back to your stack for more without having said “raise.”',
+          'String bet (not allowed): pushing some chips forward, then going back to your stack for more without first declaring the full amount.',
           'Movie line, ruled a call: “I call your 10 and raise 20.” Once you say “call,” that is your action.',
           'Safest method: say “raise to 30” first. After that you may take a few trips to count out the chips.',
           'Silent method: count all 30 chips behind your cards first, then push them forward together in one smooth motion.',
@@ -610,7 +610,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         cards: {
           hero: ['7s', '6s'],
           board: ['9d', '8c', '5h', 'Kd', '2s'],
-          caption: 'Whoever shows first, the dealer reads the tabled cards. Say “just king high” while tabling 7♠ 6♠ on 9-8-5-K-2, and the nine-high straight still wins you the pot.',
+          caption: 'Whoever shows first, the dealer reads the tabled cards. Say “just king high” while tabling 7♠ 6♠ on 9-8-5-K-2, and the dealer still reads a nine-high straight. Another player with 7-6 would tie you.',
         },
       },
       {
@@ -679,7 +679,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Never mention cards you folded while the hand is still being played.',
           'Do not groan, slap the table or point at the board when it would have helped your folded hand.',
           'Never give advice to a friend during a hand, and never ask anyone for advice.',
-          'Even when players are all in, say nothing about the hands until the cards are turned over.',
+          'Even if the remaining players are all in and their cards are face up, keep your folded cards private until the hand ends.',
         ],
       },
       {

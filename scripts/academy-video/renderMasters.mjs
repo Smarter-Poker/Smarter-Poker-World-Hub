@@ -1,3 +1,4 @@
+import { direction } from './direction.mjs';
 // Render the complete catalogue or a zero-based slice. All I/O stays in
 // the supplied external work directory. No credentials or publishing.
 import fs from 'node:fs/promises';
@@ -78,7 +79,7 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   const result=base+'.json';
   if(await exists(result)){
     const prior=JSON.parse(await fs.readFile(result,'utf8'));
-    if((prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
+    if(prior.direction===direction(item.topic,item.index)?.name && (prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
   }
   const {topic,index,lang,page}=item;
   const frames=Math.ceil(duration*30);
@@ -103,7 +104,7 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   const name=createHash('sha256').update(bytes).digest('hex')+'.mp4';
   await fs.rename(mp4,path.join(output,name));
   await fs.unlink(video);
-  await fs.writeFile(result,JSON.stringify({n,topic,index,lang,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
+  await fs.writeFile(result,JSON.stringify({n,topic,index,lang,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
   console.log(n,topic,index,lang,frames,bytes.length,Math.round(frames*1000/(Date.now()-start))+'fps');
 }
 try{
@@ -111,7 +112,7 @@ try{
     const receipt=path.join(output,String(n).padStart(4,'0')+'.json');
     if(await exists(receipt)){
       const prior=JSON.parse(await fs.readFile(receipt,'utf8'));
-      if((prior.matrix||false)===usesMatrix(catalogue[n].topic) && prior.voice===path.basename(catalogue[n].url,'.m4a') && await exists(path.join(output,prior.file)))continue;
+      if(prior.direction===direction(catalogue[n].topic,catalogue[n].index)?.name && (prior.matrix||false)===usesMatrix(catalogue[n].topic) && prior.voice===path.basename(catalogue[n].url,'.m4a') && await exists(path.join(output,prior.file)))continue;
     }
     try {
       await render(await prepare(n));

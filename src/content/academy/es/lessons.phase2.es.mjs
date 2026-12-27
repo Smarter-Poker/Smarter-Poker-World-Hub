@@ -448,7 +448,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'La razón es la justicia. Si pudieras empujar algunas fichas, ver cómo reacciona tu rival y luego volver por más, podrías pescar información. Por eso una subida se tiene que anunciar en voz alta primero, o hacerse en un solo movimiento.',
         ],
         bullets: [
-          'String bet (no permitida): empujar algunas fichas hacia adelante y luego volver a tu stack por más sin haber dicho “subo”.',
+          'String bet (no permitida): empujar algunas fichas hacia adelante y luego volver a tu stack por más sin haber anunciado antes el importe total.',
           'Frase de película, declarada call: “Igualo tus 10 y subo 20”. Una vez que dices “call” (igualo), esa es tu acción.',
           'Método más seguro: di primero “subo a 30”. Después de eso puedes hacer varios viajes para contar las fichas.',
           'Método en silencio: cuenta las 30 fichas detrás de tus cartas primero y luego empújalas todas juntas en un solo movimiento suave.',
@@ -655,7 +655,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'En los torneos, una vez que un jugador está all-in y no puede haber más apuestas, todas las manos que siguen en juego se voltean boca arriba antes de repartir las cartas restantes.',
         ],
         cards: {
-          caption: 'Muestre quien muestre primero, el crupier lee las cartas que están boca arriba. Aunque digas “solo carta alta al rey” al mostrar 7♠ 6♠ con 9-8-5-K-2, la escalera al nueve igual te da el bote.',
+          caption: 'Muestre quien muestre primero, el crupier lee las cartas que están boca arriba. Aunque digas “solo carta alta al rey” al mostrar 7♠ 6♠ con 9-8-5-K-2, el crupier reconoce tu escalera al nueve. Si otro jugador muestra 7-6, empatan.',
         },
       },
       {
@@ -729,7 +729,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Nunca menciones las cartas que retiraste mientras la mano se sigue jugando.',
           'No te quejes, no golpees la mesa ni señales el board cuando habría ayudado a tu mano retirada.',
           'Nunca le des consejos a un amigo durante una mano, y nunca le pidas consejo a nadie.',
-          'Aunque los jugadores estén all-in, no digas nada sobre las manos hasta que se volteen las cartas.',
+          'Aunque los demás estén all-in y sus cartas estén boca arriba, no reveles tus cartas descartadas hasta que termine la mano.',
         ],
       },
       {
