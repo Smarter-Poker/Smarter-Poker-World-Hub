@@ -13,6 +13,7 @@ export const HOME_GAME_MESH_LINKS = [
   { href: '/hub/home-games/in', label: 'Home Games By State' },
   { href: '/hub/home-games/host-guide', label: 'Home Game Host Guide' },
   { href: '/club-commander/home-game-partners', label: 'Partner Badges & Embeds' },
+  { href: '/club-commander/home-game-templates', label: 'Free Rules & Invite Templates' },
   { href: '/features/home-poker-games', label: 'Home Poker Games Features' },
   { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Game Software' },
   { href: '/club-commander/demo', label: 'Club Commander Live Demo' },
