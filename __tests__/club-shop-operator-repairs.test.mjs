@@ -337,7 +337,7 @@ function allThrowablesItem(overrides = {}) {
     id: ITEM_ID,
     club_id: CLUB_ID,
     name: ALL_THROWABLES_NAME,
-    description: 'Ten Uses Across All 49 Table Throwables.',
+    description: 'Ten Uses Across All 79 Table Throwables.',
     price: 900,
     category: 'Throwables',
     item_type: 'throwable',
@@ -975,4 +975,21 @@ test('Passes must have a reviewed consumer and cannot promise funded PvP entry',
   const offers = diamondOffers({account:'a',balance:25,features:[],passes},'a');
   assert.deepEqual(offers.map(o=>o.key), ['lives']);
   assert.match(read('pages/api/store/diamond-shop.js'), /row.feature_key !== 'trivia_pvp'/);
+});
+
+test('Lifetime pack refusal refreshes offers and keeps receipt recovery bound', async () => {
+  const { clubPurchaseRefusalNotice } = await import('../src/lib/store/clubCardCheckout.mjs');
+  const binding = { accountId: CLUB_ID, requestId: 'pack-test-lifetime-01' };
+  const error = 'Lifetime VIP Already Includes Unlimited Use Of This Item.';
+  const response = { ...binding, success: false, reason: 'lifetime_included', error };
+  const notice = clubPurchaseRefusalNotice(409, response, binding);
+  assert.equal(notice.refreshInventory, true);
+  assert.equal(notice.message, error);
+  assert.equal(notice.definitive, false);
+  assert.notEqual(clubPurchaseRefusalNotice(409, response, { ...binding, accountId: ITEM_ID }).message, error);
+  assert.match(read('pages/api/club-arena/marketplace-purchase.js'), /lifetime_included: \[.*409\]/);
+  assert.match(read('pages/api/store/create-checkout-session.js'), /lifetime_included: \['CLUB_ITEM_INCLUDED'/);
+  assert.match(page, /availability_reason === 'lifetime_included'/);
+  assert.match(read('pages/hub/club-shop/[itemId].js'), /availability_reason === 'lifetime_included'/);
+  assert.match(require('../src/lib/club-arena/shopItemRules.js').ALL_THROWABLES_DESCRIPTION, /All 79 Table Throwables/);
 });

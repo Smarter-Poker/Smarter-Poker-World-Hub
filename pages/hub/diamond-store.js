@@ -5299,7 +5299,8 @@ export default function DiamondStorePage({
                                 {filtered.map((item) => {
                                   const productArt = resolveClubShopProductArt(item);
                                   const blocked = item.available !== true;
-                                  const blockedLabel = blocked
+                                  const included = item.availability_reason === 'lifetime_included';
+                                  const blockedLabel = included ? 'Lifetime VIP' : blocked
                                     ? item.availability_reason === 'sold_out'
                                       ? 'Sold Out'
                                       : item.availability_reason === 'not_yet_available'
@@ -5432,7 +5433,7 @@ export default function DiamondStorePage({
                                                 gap: 4,
                                               }}
                                             >
-                                              {item.price.toLocaleString()} Diamonds
+                                              {included ? 'Unlimited' : item.price.toLocaleString() + ' Diamonds'}
                                             </span>
                                             {item.on_sale && (
                                               <span
@@ -5448,7 +5449,7 @@ export default function DiamondStorePage({
                                                 Diamonds
                                               </span>
                                             )}
-                                            <details className={shellStyles.cardEquivalent}>
+                                            {!included && <details className={shellStyles.cardEquivalent}>
                                               <summary>Compare Payment Methods</summary>
                                               {hasDiamondDebt
                                                 ? 'Resolve Diamond Balance Before Card Checkout'
@@ -5457,7 +5458,7 @@ export default function DiamondStorePage({
                                                   : diamondShortfall > 0
                                                     ? `Need ${diamondShortfall.toLocaleString()} More Diamonds · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`
                                                     : `Diamonds Leave ${diamondPurchaseBalance.toLocaleString()} · Card $${formatStoreUsd(cardCharge)} Leaves ${cardPurchaseBalance.toLocaleString()}`}
-                                            </details>
+                                            </details>}
                                             {/* marketplace-items already
                                                 returns my_purchase_count and
                                                 clubCardCheckout already
