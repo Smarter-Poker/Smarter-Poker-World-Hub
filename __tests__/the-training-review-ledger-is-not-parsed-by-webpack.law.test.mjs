@@ -55,8 +55,12 @@ test('the review ledger loaders stay tiny and read JSON at runtime', () => {
   assert.match(reader, /catalogExerciseReviews\.json/);
   assert.match(reader, /process\.cwd\(\)/, 'bundled import.meta.url would miss the JSON next to the source');
   assert.match(reader, /readFileSync/);
-  assert.doesNotMatch(reader, /readTrainingReviewLedger\(fileName\)/,
+  assert.doesNotMatch(reader, /readLedgerJson\(/,
+    'a helper that takes a file name is a dynamic path');
+  assert.doesNotMatch(reader, /join\(process\.cwd\(\),\s*'src',\s*'lib',\s*'training',\s*fileName\)/,
     'a dynamic file name plus process.cwd() made nft glob the repo and OOM the static-page trace law');
+  assert.match(reader, /join\(process\.cwd\(\), 'src', 'lib', 'training', 'approvedQuestionReviews\.json'\)/);
+  assert.match(reader, /join\(process\.cwd\(\), 'src', 'lib', 'training', 'catalogExerciseReviews\.json'\)/);
   assert.doesNotMatch(reader, /from ['"]\.\/.*\.json['"]/);
 });
 

@@ -24,6 +24,16 @@ or triggers:
 3. **Apply** — via `mcp_apply_migration` or
    `scripts/antigravity_sql_push.js`. Save the file under
    `supabase/migrations/`.
+   A migration that writes `diamond_reward_catalog` is installed only after
+   `src/config/diamondRewards.js` on main already matches that row. CHECK 9
+   compares the live table with main's config. Installing the row first made
+   main disagree with production on 2026-12-27 (`micro_task_streak_day`).
+   CHECK 17 required `micro_task_offer_alerts` before merge, and the same
+   file inserted the catalog row, so the install published the row while
+   main still lacked the key. A catalog write therefore ships in its own
+   migration, separate from any table, column or function CHECK 17 requires
+   before merge. `scripts/ci/check-reward-catalog-source.mjs` refuses both
+   splits in source. CHECK 9 itself is unchanged.
 4. **Post-apply verify** — every migration ends with an assertion
    block; run it and confirm 0 surprises before declaring done.
 

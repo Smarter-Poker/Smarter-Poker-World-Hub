@@ -54,12 +54,14 @@
  */
 
 import { resilientFetch } from './lib/resilient-fetch.mjs';
+import { emitCheckFindings } from './lib/check-findings.mjs';
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!URL_ || !KEY) {
   console.log('check-policy-function-grants: Supabase credentials absent, skipping.');
+  emitCheckFindings('policy-function-grants', []);
   process.exit(0);
 }
 
@@ -99,6 +101,7 @@ async function main() {
 
   if (rows.length === 0) {
     console.log('check-policy-function-grants: every policy function is executable by the roles its policy targets.');
+    emitCheckFindings('policy-function-grants', []);
     process.exit(0);
   }
 
@@ -144,6 +147,7 @@ async function main() {
   console.error('SECURITY DEFINER with its own internal guard, and should not return data');
   console.error('the role could not otherwise reach.');
   console.error('');
+  emitCheckFindings('policy-function-grants', rows.map((r) => `${r.table_name}.${r.policy_name} [${r.role_name}] ${r.fn_name}`));
   process.exit(1);
 }
 

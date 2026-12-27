@@ -11,10 +11,14 @@
  * they stopped.
  *
  * So: the check runs on this change. If it passes, done. If it fails, the same
- * check runs on main as it was before this change. Every line this change
- * prints that main does not is a problem it adds, and fails it. When main says
- * exactly the same, the problem is production's: it is printed, the pull
- * request passes, and live-drift.yml raises it where its owner looks.
+ * check runs on main as it was before this change. Every structured finding
+ * this change emits that main does not is a problem it adds, and fails it.
+ * When main says exactly the same, the problem is production's: it is printed,
+ * the pull request passes, and live-drift.yml raises it where its owner looks.
+ *
+ * Findings are the CHECK_FINDINGS_JSON line on stdout. stderr is never
+ * compared: on 2026-12-27 a Node module warning on stderr, with a process id
+ * and a worktree path, made an inherited catalog drift look new.
  *
  * It only ever excuses an identical finding. If main cannot be checked, if main
  * passes, or if the check died without naming a problem, the failure stands.
@@ -23,6 +27,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { readCheckFindings } from './lib/check-findings.mjs';
 
 const args = process.argv.slice(2);
 if (!args.length) {
@@ -30,18 +35,17 @@ if (!args.length) {
     process.exit(2);
 }
 const run = (cwd) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: process.env });
-// Node prints these on stderr with a process id and an absolute path. The
-// comparison copy of main lives in another directory, so the same warning is
-// never the same line. On 2026-12-27 that made an inherited catalog drift look
-// like a problem the pull request added.
-const nodeNoise = (line) => /^\(node:\d+\)/.test(line)
-    || line.startsWith('Reparsing as ES module')
-    || line.startsWith('To eliminate this warning')
-    || line.startsWith('(Use `node --trace-warnings');
-// The catalog check appends how long ago a row changed. Two runs a minute apart
-// can print "less than an hour ago" and "1 hour ago" for the same row.
-const stableFinding = (line) => line.replace(/ \((?:less than an hour ago|\d+ hours? ago|\d+ days? ago)\)$/, '');
-const lines = ({ stdout, stderr }) => `${stdout}\n${stderr}`.split('\n').map((line) => line.trim()).filter(Boolean).filter((line) => !nodeNoise(line)).map(stableFinding);
+
+function findingsOf(result, label) {
+    try {
+        const findings = readCheckFindings(result.stdout);
+        if (findings) return findings;
+    } catch (error) {
+        console.error(`::error::${label} wrote CHECK_FINDINGS_JSON that could not be read (${error.message}).`);
+        process.exit(2);
+    }
+    return null;
+}
 
 const change = run(process.cwd());
 process.stdout.write(change.stdout ?? '');
@@ -54,6 +58,9 @@ const stand = (why) => {
 };
 // 1 is "I found problems". Anything else is a crash, a timeout or "could not tell".
 if (change.status !== 1) stand(`exit ${change.signal ?? change.status}, which names no problem`);
+
+const changeFindings = findingsOf(change, args[0]);
+if (!changeFindings) stand('the check named no structured findings');
 
 const root = mkdtempSync(join(tmpdir(), 'before-this-change-'));
 const main = join(root, 'main');
@@ -76,8 +83,11 @@ if (!before) stand('main could not be checked for comparison');
 if (before.status === 0) stand('main passes, so this change adds it');
 if (before.status !== 1) stand('main could not be checked for comparison');
 
-const known = new Set(lines(before));
-const added = lines(change).filter((line) => !known.has(line));
+const beforeFindings = findingsOf(before, `${args[0]} on main`);
+if (!beforeFindings) stand('main named no structured findings');
+
+const known = new Set(beforeFindings);
+const added = changeFindings.filter((finding) => !known.has(finding));
 if (added.length) {
     console.error('\nMain already fails this check, and this change adds:');
     for (const line of added) console.error(`  ${line}`);

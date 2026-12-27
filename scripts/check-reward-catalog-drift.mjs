@@ -42,6 +42,7 @@ import { REWARDS } from '../src/config/diamondRewards.js';
 import { PRINTED_PASSES } from '../src/content/product/passes.mjs';
 import { VIP_WALL_PRICES } from '../src/data/vipWall.js';
 import { resilientFetch } from './ci/lib/resilient-fetch.mjs';
+import { emitCheckFindings } from './ci/lib/check-findings.mjs';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -49,6 +50,7 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) {
     console.log('[catalog-drift] SKIPPED — NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set.');
     console.log('[catalog-drift] This is a SKIP, not a PASS. The catalog was not checked.');
+    emitCheckFindings('reward-catalog-drift', []);
     process.exit(0);
 }
 
@@ -68,6 +70,7 @@ if (!Array.isArray(data) || data.length === 0) {
     // An empty catalog is not "no drift" — it means every reward is
     // unknown_action and the economy is dead. Fail loudly.
     console.error('[catalog-drift] diamond_reward_catalog returned no rows.');
+    emitCheckFindings('reward-catalog-drift', ['diamond_reward_catalog returned no rows']);
     process.exit(1);
 }
 
@@ -126,8 +129,9 @@ for (const action of Object.keys(rows)) {
         const when = rows[action]?.updated_at;
         const age = when ? ` — the row changed ${when} (${hoursAgo(when)})` : '';
         problems.push(
-            `${action}: in diamond_reward_catalog, MISSING from the config (payable but undocumented)${age}`,
+            `${action}: in diamond_reward_catalog, MISSING from the config (payable but undocumented)`,
         );
+        if (age) console.error(`  ${action} row changed${age}`);
     }
 }
 
@@ -171,8 +175,10 @@ if (problems.length) {
     console.error('Fix with a migration that updates diamond_reward_catalog, or correct the config');
     console.error('if the database is right. Do not leave them disagreeing.');
     console.error('');
+    emitCheckFindings('reward-catalog-drift', problems);
     process.exit(1);
 }
 
 console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions and ${Object.keys(PRINTED_PASSES).length} passes match the database.`);
+emitCheckFindings('reward-catalog-drift', []);
 process.exit(0);
