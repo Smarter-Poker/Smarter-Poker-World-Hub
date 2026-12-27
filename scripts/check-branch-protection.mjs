@@ -15,11 +15,7 @@
  * ruleset, and a new required check has to be added there too.
  *
  * Canonical state for this repo:
- *   - required_status_checks.contexts: ["Audit-marker registry vs. tree",
- *                                        "Top bars own their safe-area inset",
- *                                        "Required browser gates"]
- *   (since 2026-12-24 that name also carries the full Chromium and WebKit
- *   footer suite, which the owner made required on 2026-12-22)
+ *   - required_status_checks.contexts: scripts/ci/required-checks.json
  *   - required_pull_request_reviews: null  (no review requirement)
  *   - enforce_admins: false  (admins can push directly when checks pass)
  *   - allow_force_pushes: false
@@ -35,33 +31,17 @@
  *   1 — protection is wrong AND --fix was not passed (or --fix failed)
  *   2 — environment misconfigured (missing GITHUB_TOKEN, API errored, etc.)
  */
+import { readFileSync } from 'node:fs';
 
 const REPO_OWNER = 'Smarter-Poker';
 const REPO_NAME = 'Smarter-Poker-World-Hub';
 const BRANCH = 'main';
-// Checks that MUST gate main. Both are pure static scans with no network and
-// no install, so neither can flake main shut.
-//   Audit-marker ........ a registered token vanished from the source tree
-//   Safe-area top ....... a top bar lost (or never got) its status-bar inset,
-//                         or <body> grew one back. Added 2026-11-09, after the
-//                         landing page shipped untappable Sign Up / Sign In
-//                         buttons under the iPhone status bar.
-//   Required browser gates  the footer position contract (Chromium and
-//                         WebKit), the Bankroll and Toke #SmarterDesign
-//                         headers, the Video Library one-frame rule and the
-//                         mobile performance budget, on a production build.
-//                         Added 2026-11-28 after it passed 3 of 3 runs on
-//                         main, because the 34-minute job it came out of was
-//                         not required and broke three times in one day
-//                         unnoticed. It is a browser gate, not a static scan;
-//                         its specs keep their own retry policy.
-// A required check that never reports blocks every PR, so no workflow here may
-// ever carry a paths filter on `pull_request`.
-const REQUIRED_CHECKS = [
-  'Audit-marker registry vs. tree',
-  'Top bars own their safe-area inset',
-  'Required browser gates',
-];
+// Checks that MUST gate main: the one list in this repository, which mirrors
+// ruleset 21184888. Until 2026-12-27 this file kept its own copy of three of the
+// ten, so its --fix would have written protection that let seven go.
+// A required check that never reports blocks every PR, so no workflow behind one
+// may ever carry a paths filter on `pull_request`.
+const REQUIRED_CHECKS = JSON.parse(readFileSync(new URL('./ci/required-checks.json', import.meta.url), 'utf8'));
 
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 const FIX_MODE = process.argv.includes('--fix');
@@ -123,11 +103,33 @@ function findRegressions(actual) {
   return issues;
 }
 
+/** The live gate, read only: a name on one side alone is said, and only a person with a reason changes the ruleset. */
+async function compareRuleset() {
+  const res = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/rules/branches/${BRANCH}`, { headers: ghHeaders });
+  if (!res.ok) {
+    console.error(`[check-branch-protection] could not read the ruleset: ${res.status}`);
+    return 2;
+  }
+  const live = (await res.json())
+    .filter((rule) => rule.type === 'required_status_checks')
+    .flatMap((rule) => rule.parameters.required_status_checks.map((check) => check.context));
+  const missing = REQUIRED_CHECKS.filter((name) => !live.includes(name));
+  const unlisted = live.filter((name) => !REQUIRED_CHECKS.includes(name));
+  if (!missing.length && !unlisted.length) {
+    console.log(`[check-branch-protection] OK: the ruleset requires the ${live.length} checks of scripts/ci/required-checks.json.`);
+    return 0;
+  }
+  for (const name of missing) console.error(`::error::the ruleset no longer requires "${name}"`);
+  for (const name of unlisted) console.error(`::error::the ruleset requires "${name}", which scripts/ci/required-checks.json does not name`);
+  return 1;
+}
+
 (async () => {
   let actual;
   try {
     actual = await getProtection();
   } catch (err) {
+    if (/^GET protection: 404 /.test(err.message)) process.exit(await compareRuleset());
     console.error('[check-branch-protection] API error reading protection:', err.message);
     process.exit(2);
   }
