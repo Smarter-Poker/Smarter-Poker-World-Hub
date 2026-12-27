@@ -1,3 +1,4 @@
+import { facetedSnapbacks } from '../../data/facetedSnapbacks.mjs';
 import { MERCHANDISE } from '../../data/diamondStoreData';
 
 const UNSHIPPED_MERCH_IMAGES = new Set([
@@ -26,6 +27,8 @@ const REVIEWED_MERCH_IMAGES = new Map(
     (item) => item?.id && item?.image && !UNSHIPPED_MERCH_IMAGES.has(item.image)
   ).map((item) => [String(item.id), String(item.image)])
 );
+
+for (const { key, image } of facetedSnapbacks) REVIEWED_MERCH_IMAGES.set(key, image);
 
 /**
  * Resolve only art reviewed for this exact catalog id. Catalog-supplied URLs
