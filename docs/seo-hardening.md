@@ -372,6 +372,24 @@ the city itself.
 snapshot, including Rivers, Horseshoe Hammond and Hard Rock, and requires
 the city page to call the metro helper.
 
+## 16. Chicago Metro Page Contradicted Its Own Room List
+
+**Why it broke.** After the metro page shipped, `/hub/poker-near-me/in/il/chicago`
+listed 13 rooms within 90 miles and then said no other listed room was
+within 90 miles of Chicago. The overflow row also called a Milwaukee room
+a Chicago venue.
+
+**How it broke.** The metro route put nearby rooms into `venues` and left
+`nearbyVenues` empty. The location page treats an empty nearby list as
+"no other rooms", and it labels every city page as rooms in that city.
+
+**Repair.** A metro page titles the room list Near Chicago, titles the
+overflow More Poker Rooms Near Chicago, and does not render the empty
+nearby section. Nearby city and state indexes keep one heading.
+
+**CI guard.** The round 2 law requires the metro headings and the
+`!metroPage` guard on the empty nearby section.
+
 ## 15. Private Club FAQ Used Banned Real Money Wording
 
 **Why it broke.** `/features/private-poker-clubs` asked "Are Club Chips
