@@ -170,10 +170,35 @@ export default function ActivePokerSeatLink() {
     };
   }, []);
   if (!state.actor || (!state.failed && !state.notice && !state.seats.length)) return null;
-  return <aside className={styles.dock} aria-label="Return To Your Poker Seat">
-    <span aria-live="polite">{state.failed ? 'Could Not Check Your Active Seats' : state.notice || 'Your Game Is Still Open'}</span>
-    {state.failed
-      ? <button type="button" onClick={() => refreshRef.current()}>Retry</button>
-      : <>{state.seats.map(seat => <button type="button" key={seat.id} disabled={Boolean(state.following)} aria-busy={state.following === seat.id} onClick={() => followRef.current(seat)}>{state.following === seat.id ? 'Checking Seat...' : `Sit Down: ${seat.name}`}</button>)}{state.notice && <button type="button" onClick={() => refreshRef.current()}>Retry</button>}</>}
-  </aside>;
+  const message = state.failed ? 'Could Not Check Your Active Seats' : state.notice;
+  return (
+    <aside className={styles.dock} aria-label="Return To Your Poker Seat" aria-live="polite">
+      {message && (
+        <div className={styles.notice}>
+          {message}
+          <button type="button" onClick={() => refreshRef.current()}>Retry</button>
+        </div>
+      )}
+      {!state.failed && state.seats.map(seat => {
+        const [game, table] = seat.name.split(/\s+-\s+(Table \d+)$/i);
+        return (
+          <button
+            className={styles.seat}
+            type="button"
+            key={seat.id}
+            disabled={Boolean(state.following)}
+            aria-busy={state.following === seat.id}
+            onClick={() => followRef.current(seat)}
+          >
+            <span>Your Game Is Still Open</span>
+            <strong>{game}</strong>
+            {table && <span>{table}</span>}
+            <span className={styles.action}>
+              {state.following === seat.id ? 'Checking Seat...' : 'Return to Table'}
+            </span>
+          </button>
+        );
+      })}
+    </aside>
+  );
 }

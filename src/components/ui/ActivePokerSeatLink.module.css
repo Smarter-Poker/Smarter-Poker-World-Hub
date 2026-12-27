@@ -4,26 +4,96 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 1050;
+  display: grid;
+  gap: 8px;
+  width: min(520px, calc(100% - 24px));
+  max-height: min(45dvh, calc(100dvh - var(--sp-footer-height, 72px) - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  filter: drop-shadow(0 5px 7px #0006);
+  font: 700 clamp(13px, 3.65vw, 17px)/1.2 Inter, sans-serif;
+  color: white;
+}
+
+.seat, .notice {
+  box-sizing: border-box;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 3px solid transparent;
+  background: linear-gradient(120deg, #092348, #020d21) padding-box,
+    linear-gradient(125deg, #46576c, white 14%, #8193aa 27%, white 42%, #435876 67%, white 88%, #536072) border-box;
+  box-shadow: inset 0 0 0 1px #81b4e2, inset 0 2px 10px #0009;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.seat {
+  position: relative;
+  isolation: isolate;
+  padding-left: 39%;
+  cursor: pointer;
+}
+
+.seat::before {
+  content: '';
+  position: absolute;
+  inset: 1px 58% 1px 1px;
+  z-index: -1;
+  border-radius: 12px 0 0 12px;
+  background: url('/images/return-seat-v1.webp') left center / cover no-repeat;
+  mask-image: linear-gradient(to right, black 72%, transparent);
+}
+
+.seat strong {
+  color: #91dfff;
+  font-size: 1.14em;
+  text-shadow: 0 2px 2px #000;
+}
+
+.action, .notice button {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: min(520px, calc(100% - 24px));
-  max-height: 24dvh;
-  overflow-y: auto;
-  padding: 8px 12px;
-  background: #050607;
-  color: #e4e7ec;
-  font: 600 13px/1.4 Inter, sans-serif;
-}
-.dock a, .dock button {
-  color: #45adff;
-  background: transparent;
-  border: 0;
-  padding: 6px;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 2px solid #ccd9e9;
+  background: linear-gradient(#5bcbff, #0058e4 16%, #002072 54%, #001343 78%, #1473ef);
+  box-shadow: inset 0 1px 2px white, 0 3px 5px #0009;
+  text-shadow: 0 2px 2px #00112b;
   font: inherit;
-  text-decoration: underline;
+  color: white;
+  cursor: pointer;
+}
+
+.action::after {
+  content: '';
+  width: 0.48em;
+  height: 0.48em;
+  border: solid white;
+  border-width: 3px 3px 0 0;
+  transform: rotate(45deg);
+}
+
+.dock button:focus-visible {
+  outline: 3px solid #69ddff;
+  outline-offset: -5px;
+}
+
+.seat:active .action, .notice button:active {
+  transform: translateY(1px);
+}
+
+.seat:disabled {
+  cursor: wait;
 }
 
 /* Reserve the dock's actual height after the assessment so its final action
