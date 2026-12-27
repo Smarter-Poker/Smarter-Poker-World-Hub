@@ -19,7 +19,24 @@ export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [
   };
 }));
 
+export const cuffedBeanies = [
+  ['Sapphire Black', 'Black knit with a blue faceted spade and white and blue lettering.'],
+  ['Platinum Navy', 'Navy knit with a faceted spade in white, grey and black and a white and grey wordmark.'],
+  ['Signature Charcoal', 'Dark grey knit with the white and blue wordmark low on the cuff.'],
+].map(([finish, detail]) => {
+  const key = 'beanie-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Cuffed Beanie · ' + finish,
+    category: 'headwear',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: detail + ' Smarter.Poker embroidered on one line across the front cuff. Yupoong 1501KC, one size. Illustrated preview. Thread colors and placement may vary.',
+    preview: true,
+    launchUsd: 35,
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
