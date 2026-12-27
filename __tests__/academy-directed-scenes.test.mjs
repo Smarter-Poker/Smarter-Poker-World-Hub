@@ -46,7 +46,7 @@ test('one seat map at a time, including nine-handed and heads-up switches',()=>{
   }
 });
 
-test('every page through small blind calls has distinct direction and valid stage geometry',async()=>{
+test('every page through Phase 4 has distinct direction and valid stage geometry',async()=>{
   const {ALL_LESSON_CONTENT}=await import('../src/content/academy/lessonsIndex.js');
   const {buildLessonReaderPages}=await import('../src/components/training/academy/lessonReaderPages.mjs');
   const {authoredKeyFor}=await import('../src/content/academy/activities/authoredKey.mjs');
@@ -66,9 +66,9 @@ test('every page through small blind calls has distinct direction and valid stag
         if(table)assert.ok(table.lit.every(i=>table.labels[i]),shot.name);
       }
     }
-    if(topic==='strongest-possible-hand')break;
+    if(topic==='decide-on-the-river')break;
   }
-  assert.equal(names.size,729);
+  assert.equal(names.size,900);
 });
 
 test('calling 10 matches two 5 chips, raising to 20 requires four',()=>{
@@ -171,4 +171,47 @@ test('each draw comparison shows the correct hand in both languages on both stre
       }
     }
   }
+});
+
+test('value callers trail ace king and the pure bluff question asks about breaking even',async()=>{
+  const {AUTHORED_ACTIVITIES:a}=await import('../src/content/academy/activities/authored-phase-4.mjs');
+  for(const lang of ['en','es']){
+    const value=a['bet-with-a-purpose'][2][lang];
+    assert.deepEqual(value.scenario.board,['Kd','8s','3c']);
+    assert.deepEqual(value.scenario.heroCards,['Ah','Kc']);
+    assert.match(value.prompt,/K-J .*K-10/);
+    assert.doesNotMatch(value.prompt,/8-8/);
+    const bluff=a['small-flop-bet'][3][lang];
+    assert.match(bluff.prompt,/breaks even|ni ganas ni pierdes/);
+    assert.equal(bluff.options.find(o=>o.id===bluff.answer).label,'25%');
+  }
+  const film=direction('small-flop-bet',1);
+  assert.deepEqual([.1,.6,.9].map(p=>film.rack(2,p)[1].reduce((a,b)=>a*b)),[10,15,30]);
+});
+
+test('pot growth includes a matching call on every bet and compares the checked flop',()=>{
+  const shot=direction('build-a-pot',2);
+  const pot=(i,p)=>shot.rack(i,p).reduce((sum,[count,value])=>sum+count*value,0);
+  assert.deepEqual([pot(1,0),pot(2,0),pot(2,.4),pot(2,.8),pot(3,.9),pot(4,0),pot(5,.95)],[6,14,34,84,84,6,34]);
+});
+
+test('the missed eight-seven draw plays king high in both languages',async()=>{
+  const {AUTHORED_ACTIVITIES:a}=await import('../src/content/academy/activities/authored-phase-4.mjs');
+  for(const lang of ['en','es']){
+    const hand=a['bluff-candidate'][0][lang];
+    assert.deepEqual(hand.scenario.heroCards,['8c','7d']);
+    assert.deepEqual(hand.scenario.board,['Ks','6c','5h','2d','Qh']);
+    assert.match(hand.options.find(o=>o.id===hand.answer).label,/King-high|Rey alto/);
+  }
+});
+test('a blank for most hands gives pocket deuces a set',()=>{
+  const shot=blocking(direction('read-the-turn-card',2),beats,20);
+  assert.deepEqual([...shot.frame(2.92).cards.keys()],['Ks','9d','5h','2c','2d','2s']);
+});
+test('the royal flush plays for both hands and the river price includes the call once',()=>{
+  const shot=blocking(direction('decide-on-the-river',1),beats,20);
+  assert.deepEqual(new Set(shot.frame(3.96).cards.keys()),new Set(['Ac','Kc','Qc','Jc','Tc','As','Ah','9c','8c']));
+  const price=direction('decide-on-the-river',0);
+  const total=i=>price.rack(i,0).reduce((s,[n,v])=>s+n*v,0);
+  assert.deepEqual([total(3),total(5)],[60,80]);
 });

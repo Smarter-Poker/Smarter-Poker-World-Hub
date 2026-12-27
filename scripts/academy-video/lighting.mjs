@@ -215,7 +215,11 @@ export function lightStage(shot,beats,duration){
       }
       const markerBlock=macro&&own(new T.BoxGeometry(.093,.103,.078));
       const medallion=macro&&own(new T.CylinderGeometry(.34,.34,.01,48));
-      const layouts=beats.map((_,i)=>shot.rack(i));
+      const regular=beats.map((_,i)=>shot.rack(i));
+      const layouts=shot.layouts??regular;
+      const detailed=shot.stackTotals;
+      const inlay= detailed&&own(new T.TorusGeometry(.349,.009,8,72));
+      const bevel= detailed&&own(new T.TorusGeometry(.506,.015,8,72));
       for(let n=0;n<Math.max(...layouts.map(r=>r.length));n++){
         const group=new T.Group();
         const pieces=[];
@@ -234,6 +238,14 @@ export function lightStage(shot,beats,duration){
             mark.rotation.x=-Math.PI/2;
             mark.position.y=.06;
             cylinder.add(centre,mark);
+            if(detailed){
+              for(const [mesh,finish,h] of [[inlay,gold,.055],[bevel,line,.036],[bevel,dark,-.036]]){
+                const rim=new T.Mesh(mesh,finish);
+                rim.rotation.x=Math.PI/2;
+                rim.position.y=h;
+                cylinder.add(rim);
+              }
+            }
             for(let slot=0;slot<12;slot++){
               const theta=slot*Math.PI/6;
               const insert=new T.Mesh(markerBlock,slot%3?dark:silver);
@@ -246,8 +258,20 @@ export function lightStage(shot,beats,duration){
           pieces.push(cylinder);
         }
         const labels=new Map();
-        for(const value of new Set(layouts.map(r=>r[n]?.[1]).filter(Boolean))){
-          const {node}=medal(String(value),.29);
+        for(const value of new Set(layouts.map(r=>detailed&&r[n]?r[n][0]+'×'+r[n][1]:r[n]?.[1]).filter(Boolean))){
+          const {node}=medal(detailed?String(value.split('×').reduce((a,b)=>a*b)):String(value),detailed?.34:.29);
+          if(detailed){
+            const canvas=document.createElement('canvas');
+            canvas.width=512;canvas.height=128;
+            const c=canvas.getContext('2d');
+            c.font='bold 90px Arial';c.textAlign='center';c.textBaseline='middle';
+            c.fillStyle='#dbf4ff';c.fillText(value,256,64);
+            const map=own(new T.CanvasTexture(canvas));
+            map.colorSpace=T.SRGBColorSpace;
+            const legend=new T.Mesh(own(new T.PlaneGeometry(1.3,.325)),own(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false})));
+            legend.position.set(0,.57,.08);
+            node.add(legend);
+          }
           world.add(node);
           labels.set(value,node);
         }
@@ -256,18 +280,19 @@ export function lightStage(shot,beats,duration){
           const x=(n-(layout.length-1)/2)*(layout.length>3?1.36:1.72);
           group.visible=count>0;
           const travel=shot.push?.(i,p,n)??0;
-          group.position.set(x,-.47+travel*.74,-.36*travel);
+          if(detailed)group.scale.setScalar(Math.min(layout.length>2?1.17:1.36,12/Math.max(1,count)));
+          group.position.set(x,(detailed?.58:-.47)+travel*.74,-.36*travel);
           group.rotation.set((macro?.48:.29)+.06*Math.sin(t),.19*Math.sin(t*.6),0);
           for(const [value,node] of labels){
-            node.visible=denom===value;
-            node.position.set(x,-1.01+.74*travel,.43-.36*travel);
+            node.visible=detailed?value===count+'×'+denom:denom===value;
+            node.position.set(x,(detailed?-.62:-1.01)+.74*travel,.43-.36*travel);
           }
           for(const [j,chip] of pieces.entries()){
             chip.visible=j<count;
             if(!chip.visible)continue;
             chip.material=finishes.get(denom);
             const age=t-beats[i].start;
-            const changed=!i||layouts[i-1][n]?.[1]!==denom||j>=(layouts[i-1][n]?.[0]||0);
+            const changed=!i||regular[i-1][n]?.[1]!==denom||j>=(regular[i-1][n]?.[0]||0);
             const lift=changed?Math.exp(-10*Math.max(0,age-j*.02)):0;
             chip.position.set(.012*Math.cos(23*j),j*.108+lift*3.42,.012*Math.sin(13*j));
             chip.rotation.set(.08*lift,j*.21,.26*lift);
@@ -377,7 +402,7 @@ export function lightStage(shot,beats,duration){
       for(const g of [bodies,inserts,rims])g.visible=false;
       playTable(i,p,burst);
       playChart?.(i,p,burst,time);
-      for(const column of columns)column(shot.rack(i),i,p,time);
+      for(const column of columns)column(shot.rack(i,p),i,p,time);
       if(shot.burn){
         const count=shot.burn(i,p);
         muck.forEach((back,j)=>{

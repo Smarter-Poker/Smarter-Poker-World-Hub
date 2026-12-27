@@ -641,13 +641,13 @@ put('bet-with-a-purpose', 1, {
   en: {
     p: 'You are about to put chips in. What must you know before any bet?',
     o: ['Which card comes next', 'Your total chips won today', 'Why you are making it'],
-    x: 'Before any bet, know why you are making it. There are only two main reasons.',
+    x: 'Before any bet, know why you are making it. Consider value, bluffing and, before the river, protection.',
     w: { a: 'Nobody knows the next card. Your reason for betting is what you control.', b: 'Past results do not change this decision.' },
   },
   es: {
     p: 'Vas a meter fichas. ¿Qué debes tener claro antes de cualquier apuesta?',
     o: ['Qué carta saldrá', 'Las fichas que ganaste hoy', 'Por qué la haces'],
-    x: 'Antes de cualquier apuesta, ten claro por qué la haces. Solo hay dos motivos principales.',
+    x: 'Antes de cualquier apuesta, ten claro por qué la haces. Considera el valor, el farol y, antes del river, la protección.',
     w: { a: 'Nadie sabe la próxima carta. Lo que controlas es el motivo de tu apuesta.', b: 'Los resultados anteriores no cambian esta decisión.' },
   },
 });
@@ -656,15 +656,15 @@ put('bet-with-a-purpose', 2, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Ah', 'Kc'], board: ['Kd', '8s', '3c'] },
   en: {
-    p: 'Your opponent checks. You bet expecting hands like K-J and 8-8 to call. What kind of bet is this?',
+    p: 'Your opponent checks. You bet expecting hands like K-J and K-10 to call. What kind of bet is this?',
     o: ['A value bet', 'A bluff', 'A bet with no reason'],
-    x: 'You expect worse hands to call, so it is a value bet. It earns chips when you win more than half the time when called.',
+    x: 'You expect worse hands to call, so it is a value bet. Both weaker kings trail your ace kicker. Pocket eights would already have a set.',
     w: { b: 'A bluff wants a better hand to fold. Here you want worse hands to call.', c: 'Worse hands calling is the clearest reason to bet.' },
   },
   es: {
-    p: 'Tu rival pasa. Apuestas esperando que manos como K-J y 8-8 igualen. ¿Qué tipo de apuesta es?',
+    p: 'Tu rival pasa. Apuestas esperando que manos como K-J y K-10 igualen. ¿Qué tipo de apuesta es?',
     o: ['Una apuesta por valor', 'Un farol', 'Una apuesta sin motivo'],
-    x: 'Esperas que igualen manos peores, así que es una apuesta por valor. Gana fichas cuando ganas más de la mitad de las veces que te igualan.',
+    x: 'Esperas que igualen manos peores, así que es una apuesta por valor. A ambos reyes les ganas con tu as de desempate. Un par de ochos en mano ya tendría un set.',
     w: { b: 'Un farol busca que una mano mejor se retire. Aquí quieres que igualen manos peores.', c: 'Que igualen manos peores es el motivo más claro para apostar.' },
   },
 });
@@ -673,15 +673,15 @@ put('bet-with-a-purpose', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['8h', '8d'], board: ['7c', '5s', '2h'] },
   en: {
-    p: 'Your bet might make Q-J fold. How many outs does Q-J have against your eights?',
+    p: 'Your bet might make Q-J fold. How many turn cards put Q-J ahead of your eights?',
     o: ['4', '6', '8', '9'],
-    x: 'Three queens and three jacks give Q-J 6 outs, about one chance in four by the river, so a fold helps you. Protection is only a bonus reason.',
+    x: 'Three queens and three jacks give Q-J 6 outs on the turn. Even if one hits, your eights could still improve on the river.',
     w: { a: 'Count both ranks: three queens and three jacks.', c: 'Q-J has no straight draw on 7-5-2. Only queens and jacks help.', d: 'Nine outs is a flush draw. Q-J has none here.' },
   },
   es: {
-    p: 'Tu apuesta podría hacer que Q-J se retire. ¿Cuántos outs tiene Q-J contra tus ochos?',
+    p: 'Tu apuesta podría hacer que Q-J se retire. ¿Cuántas cartas del turn ponen a Q-J por delante de tus ochos?',
     o: ['4', '6', '8', '9'],
-    x: 'Tres damas y tres jotas dan a Q-J 6 outs, más o menos una probabilidad entre cuatro antes del river, así que su retirada te ayuda. La protección es solo un motivo extra.',
+    x: 'Tres damas y tres jotas dan a Q-J 6 outs en el turn. Aunque salga una de esas cartas, tus ochos aún pueden mejorar en el river.',
     w: { a: 'Cuenta los dos valores: tres damas y tres jotas.', c: 'Q-J no tiene proyecto de escalera en 7-5-2. Solo le ayudan damas y jotas.', d: 'Nueve outs es un proyecto de color. Q-J no tiene ninguno aquí.' },
   },
 });
@@ -690,13 +690,13 @@ put('bet-with-a-purpose', 5, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Js', '9s'], board: ['Kd', '9c', '4h', '2d', 'Ac'] },
   en: {
-    p: 'Your opponent checks the river. You have a pair of nines. What is your play?',
+    p: 'Your opponent checks the river. Only better hands call and none of them fold. What do you do with your nines?',
     o: ['Bet for value', 'Bet to see where you stand', 'Check'],
     x: 'If you bet, worse hands fold and kings and aces call. Nothing worse calls and nothing better folds, so check: your nines can still win at showdown.',
     w: { a: 'Worse hands than a pair of nines will not call here.', b: 'Betting to find out costs chips, because only better hands keep playing.' },
   },
   es: {
-    p: 'Tu rival pasa en el river. Tienes un par de nueves. ¿Cuál es tu jugada?',
+    p: 'Tu rival pasa en el river. Solo igualan manos mejores y ninguna de ellas se retira. ¿Qué haces con tus nueves?',
     o: ['Apostar por valor', 'Apostar para ver dónde estás', 'Pasar'],
     x: 'Si apuestas, las manos peores se retiran y los reyes y los ases igualan. Nada peor iguala y nada mejor se retira, así que pasa: tus nueves todavía pueden ganar en el enfrentamiento final.',
     w: { a: 'Las manos peores que un par de nueves no igualarán aquí.', b: 'Apostar para saber dónde estás cuesta fichas, porque solo siguen las manos mejores.' },
@@ -707,11 +707,11 @@ put('bet-with-a-purpose', 6, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'Betting “to find out where I stand” is a good reason to bet.',
-    x: 'False: that bet costs chips, because only better hands keep playing. If worse hands will not call and better hands will not fold, check.',
+    x: 'False. A call alone does not reveal their hand. If worse hands will not call and better hands will not fold, check.',
   },
   es: {
     p: 'Apostar “para saber dónde estoy” es un buen motivo para apostar.',
-    x: 'Falso: esa apuesta cuesta fichas, porque solo siguen jugando las manos mejores. Si las peores no igualan y las mejores no se retiran, pasa.',
+    x: 'Falso. Que te igualen no revela qué mano tienen. Si las peores no igualan y las mejores no se retiran, pasa.',
   },
 });
 
@@ -721,13 +721,13 @@ put('bet-with-a-purpose', 7, {
     p: 'Tap every bet that is a value bet.',
     o: ['Strong pair, weaker pair calls', 'Missed draw, better pair folds', 'Set, top pair calls', 'Pair, only better hands call'],
     x: 'A value bet expects a worse hand to call. A bluff instead needs a better hand to fold.',
-    w: { b: 'Making a better hand fold is a bluff, not a value bet.', d: 'If only better hands call, the bet loses chips. Check instead.' },
+    w: { b: 'Making a better hand fold is a bluff, not a value bet.', d: 'A bet called only by better hands misses its value target.' },
   },
   es: {
     p: 'Toca cada apuesta que sea una apuesta por valor.',
-    o: ['Par fuerte, iguala un par peor', 'Proyecto fallido, se retira un par mejor', 'Set, iguala un par mayor', 'Par, solo igualan manos mejores'],
+    o: ['Par fuerte, iguala un par peor', 'Proyecto fallido, se retira un par mejor', 'Set, iguala el par más alto', 'Par, solo igualan manos mejores'],
     x: 'Una apuesta por valor espera que una mano peor iguale. Un farol, en cambio, necesita que una mano mejor se retire.',
-    w: { b: 'Hacer que una mano mejor se retire es un farol, no una apuesta por valor.', d: 'Si solo igualan manos mejores, la apuesta pierde fichas. Pasa.' },
+    w: { b: 'Hacer que una mano mejor se retire es un farol, no una apuesta por valor.', d: 'Si solo igualan manos mejores, la apuesta no consigue valor.' },
   },
 });
 
@@ -754,13 +754,13 @@ put('small-flop-bet', 0, {
 put('small-flop-bet', 2, {
   type: 'choice', answer: 'a',
   en: {
-    p: 'What is your own price as a bluffer?',
+    p: 'If a bluff always loses when called, what fold rate breaks even?',
     o: ['Bet ÷ (pot + bet)', 'Call ÷ pot before the call', 'Pot ÷ bet'],
     x: 'A bluff risks your bet to win the pot already there, so its price is your bet divided by the pot plus your bet.',
     w: { b: 'The caller’s price uses the pot after the call, and it is the opponent’s price, not yours.', c: 'That ratio flips the price upside down.' },
   },
   es: {
-    p: '¿Cuál es tu propio precio como farolero?',
+    p: 'Si un farol siempre pierde cuando igualan, ¿qué frecuencia de retiradas cubre el riesgo?',
     o: ['Apuesta ÷ (bote + apuesta)', 'Igualar ÷ bote antes de igualar', 'Bote ÷ apuesta'],
     x: 'Un farol arriesga tu apuesta para ganar el bote que ya hay, así que su precio es tu apuesta dividida entre el bote más tu apuesta.',
     w: { b: 'El precio de igualar usa el bote después de igualar, y es el precio del rival, no el tuyo.', c: 'Esa división pone el precio al revés.' },
@@ -771,14 +771,14 @@ put('small-flop-bet', 3, {
   type: 'scenario', answer: 'c',
   scenario: { pot: 30 },
   en: {
-    p: 'You bluff 10 into a pot of 30. How often must your opponent fold for the bluff to profit?',
+    p: 'You bluff 10 into 30 and always lose when called. What fold rate breaks even?',
     note: 'You bet 10',
     o: ['20%', '33%', '25%', '50%'],
     x: 'You risk 10 to win the 30 already there, so 10 out of 40: the bluff profits if they fold more than 25% of the time.',
     w: { a: '20% is your opponent’s price to call: 10 to play for a final pot of 50.', b: 'Divide by the pot plus your bet, 40, not by the 30 in the pot.', d: '50% would be the price of a pot-sized bluff.' },
   },
   es: {
-    p: 'Te tiras un farol de 10 en un bote de 30. ¿Con qué frecuencia debe retirarse tu rival para que el farol sea rentable?',
+    p: 'Haces un farol de 10 en un bote de 30 y pierdes si te igualan. ¿Con qué porcentaje de retiradas ni ganas ni pierdes?',
     note: 'Apuestas 10',
     o: ['20%', '33%', '25%', '50%'],
     x: 'Arriesgas 10 para ganar los 30 que ya hay, así que 10 de cada 40: el farol es rentable si se retira más del 25% de las veces.',
@@ -789,12 +789,12 @@ put('small-flop-bet', 3, {
 put('small-flop-bet', 5, {
   type: 'truefalse', answer: 'f',
   en: {
-    p: 'On a dry flop, a small c-bet folds far fewer hands that missed completely than a big bet would.',
-    x: 'False. Hands with nothing fold to small and big bets almost alike, so the small c-bet gets nearly the same folds while risking fewer chips.',
+    p: 'On a dry flop, you must bet big to make a hand that missed completely fold.',
+    x: 'False. Even a small c-bet can make a hand with no pair or draw fold, and it risks fewer chips.',
   },
   es: {
-    p: 'En un flop seco, una apuesta de continuación pequeña hace retirarse a muchas menos manos que fallaron por completo que una apuesta grande.',
-    x: 'Falso. Las manos sin nada se retiran casi igual ante apuestas pequeñas y grandes, así que la pequeña consigue casi las mismas retiradas arriesgando menos fichas.',
+    p: 'En un flop seco, tienes que apostar fuerte para que se retire una mano que falló por completo.',
+    x: 'Falso. Incluso una apuesta de continuación pequeña puede hacer que se retire una mano sin par ni proyecto, y arriesga menos fichas.',
   },
 });
 
@@ -839,41 +839,41 @@ put('larger-bet', 3, {
     p: 'Wet flop, and you decide to bet your overpair. Which size fits?',
     o: ['5', '10', '21', '90'],
     x: 'On wet flops use around two-thirds to three-quarters of the pot. Into 30 that is 20 to about 22, so 21 fits.',
-    w: { a: 'A tiny bet lets draws continue far too cheaply.', b: 'One third of the pot is the dry-flop size.', d: 'Three times the pot is far beyond the two-thirds to three-quarters range.' },
+    w: { a: 'A tiny bet lets draws continue far too cheaply.', b: 'One third is below the target size in this example.', d: 'Three times the pot is far beyond the two-thirds to three-quarters range.' },
   },
   es: {
     p: 'Flop húmedo, y decides apostar tu par superior. ¿Qué tamaño encaja?',
     o: ['5', '10', '21', '90'],
     x: 'En flops húmedos usa entre dos tercios y tres cuartos del bote. En un bote de 30 son de 20 a unos 22, así que 21 encaja.',
-    w: { a: 'Una apuesta mínima deja seguir a los proyectos demasiado barato.', b: 'Un tercio del bote es el tamaño de los flops secos.', d: 'Tres veces el bote está muy por encima de dos tercios o tres cuartos.' },
+    w: { a: 'Una apuesta mínima deja seguir a los proyectos demasiado barato.', b: 'Un tercio es menos de lo que buscamos en este ejemplo.', d: 'Tres veces el bote está muy por encima de dos tercios o tres cuartos.' },
   },
 });
 
 put('larger-bet', 4, {
   type: 'truefalse', answer: 't',
   en: {
-    p: 'If your opponent calls a large bet on a wet flop, they likely hold a real pair or a real draw.',
-    x: 'True. Medium hands check and weak hands fold, so a call of a large wet-flop bet points to a real pair or draw, which makes the turn easier to plan.',
+    p: 'After calling a large bet on a wet flop, a player is more likely to have a made hand or draw than pure air.',
+    x: 'True. A player can still trap with a set or call with a draw. Plan for both possibilities.',
   },
   es: {
-    p: 'Si tu rival iguala una apuesta grande en un flop húmedo, probablemente tiene un par real o un proyecto real.',
-    x: 'Verdadero. Las manos medias pasan y las débiles se retiran, así que igualar una apuesta grande en un flop húmedo indica un par o un proyecto real, lo que facilita planificar el turn.',
+    p: 'Tras igualar una apuesta grande en un flop húmedo, es más probable que un jugador tenga una mano hecha o un proyecto que nada.',
+    x: 'Verdadero. Puede tender una trampa con un set o igualar con un proyecto. Planifica para ambos casos.',
   },
 });
 
 put('larger-bet', 5, {
   type: 'multi', answer: ['a', 'b', 'd', 'e'],
   en: {
-    p: 'On a wet flop, tap every hand that should bet bigger.',
-    o: ['Overpair', 'Set', 'Small pocket pair', 'Flush draw', 'Open-ended straight draw'],
-    x: 'Bet bigger for value with overpairs, top pair with a good kicker, two pair, sets and straights, and with strong draws like flush draws and open-ended straight draws.',
-    w: { c: 'Small pocket pairs check on wet flops.' },
+    p: 'Which hands are candidates for a larger bet on a wet flop in this plan?',
+    o: ['Overpair', 'Set', 'Low underpair without a draw', 'Flush draw', 'Open-ended straight draw'],
+    x: 'An overpair or set may bet for value. Strong draws can semi-bluff because they can improve when called.',
+    w: { c: 'An underpair without a draw has few ways to improve.' },
   },
   es: {
-    p: 'En un flop húmedo, toca cada mano que debe apostar más grande.',
-    o: ['Par superior', 'Set', 'Par de mano pequeño', 'Proyecto de color', 'Proyecto de escalera abierta'],
-    x: 'Apuesta más grande por valor con pares superiores, par mayor con buen kicker, doble par, sets y escaleras, y con proyectos fuertes como proyectos de color y de escalera abierta.',
-    w: { c: 'Los pares de mano pequeños pasan en flops húmedos.' },
+    p: '¿Qué manos son candidatas para una apuesta mayor en un flop húmedo según este plan?',
+    o: ['Par superior', 'Set', 'Par inferior sin proyecto', 'Proyecto de color', 'Proyecto de escalera abierta'],
+    x: 'Un par superior o un set pueden apostar por valor. Los proyectos fuertes permiten un semifarol porque pueden mejorar si te igualan.',
+    w: { c: 'Un par inferior sin proyecto tiene pocas formas de mejorar.' },
   },
 });
 
@@ -944,15 +944,15 @@ put('check-behind', 3, {
 put('check-behind', 4, {
   type: 'choice', answer: 'c',
   en: {
-    p: 'Both players checked the flop. The player who checked first now bets the turn. What is that bet called?',
+    p: 'The big blind calls your preflop raise. Both of you check the flop. What is the big blind’s opening bet on the turn called?',
     o: ['A c-bet', 'A check-raise', 'A probe bet', 'A value raise'],
-    x: 'A turn bet by the player who checked the flop is often called a probe bet, and it targets players whose checks always mean weakness.',
+    x: 'The caller bets out of position after the preflop raiser checked back the flop. This turn probe can be for value or a bluff.',
     w: { a: 'A c-bet comes from the preflop raiser continuing on the flop.', b: 'A check-raise is a check followed by a raise in the same round.', d: 'Nobody bet before, so there is nothing to raise.' },
   },
   es: {
-    p: 'Ambos pasaron en el flop. El jugador que pasó primero ahora apuesta en el turn. ¿Cómo se llama esa apuesta?',
+    p: 'La ciega grande iguala tu subida preflop. Ambos pasan en el flop. ¿Cómo se llama la apuesta de la ciega grande al abrir el turn?',
     o: ['Apuesta de continuación', 'Check-raise', 'Apuesta de sondeo', 'Subida por valor'],
-    x: 'Una apuesta en el turn del jugador que pasó en el flop suele llamarse apuesta de sondeo (probe bet), y ataca a jugadores cuyos pases siempre significan debilidad.',
+    x: 'Quien igualó apuesta fuera de posición después de que el agresor preflop pasara detrás en el flop. Esta apuesta de sondeo puede ser por valor o de farol.',
     w: { a: 'La apuesta de continuación la hace quien subió antes del flop al apostar en el flop.', b: 'Un check-raise es pasar y luego subir en la misma ronda.', d: 'Nadie apostó antes, así que no hay nada que subir.' },
   },
 });
@@ -964,13 +964,13 @@ put('check-behind', 5, {
     p: 'You hold J-J on Q-8-3 and your opponent checks. Why does checking behind here help your whole strategy?',
     o: ['Jacks are too weak to call later', 'Your checks are not always weak', 'It forces them to fold the turn'],
     x: 'Checking some medium hands means your checks are not always weak, so turn probe bets can run into a hand that calls.',
-    w: { a: 'Jacks can comfortably call a modest turn bet after checking.', c: 'A check forces nothing. It keeps their bluffs in.' },
+    w: { a: 'On a low blank turn, jacks may call a modest bet.', c: 'A check forces nothing. It keeps their bluffs in.' },
   },
   es: {
     p: 'Tienes J-J en Q-8-3 y tu rival pasa. ¿Por qué pasar detrás aquí ayuda a toda tu estrategia?',
     o: ['Las jotas son demasiado débiles para igualar', 'Tus pases no siempre son débiles', 'Le obliga a retirarse en el turn'],
     x: 'Pasar con algunas manos medias hace que tus pases no siempre sean débiles, así que las apuestas de sondeo en el turn pueden toparse con una mano que iguala.',
-    w: { a: 'Las jotas pueden igualar cómodamente una apuesta moderada en el turn después de pasar.', c: 'Un pase no obliga a nada. Mantiene dentro sus faroles.' },
+    w: { a: 'Si el turn trae una carta baja que cambia poco, las jotas pueden igualar una apuesta moderada.', c: 'Un pase no obliga a nada. Mantiene dentro sus faroles.' },
   },
 });
 
@@ -980,13 +980,13 @@ put('check-behind', 6, {
     p: 'Tap every hand that is a good candidate to check behind on the flop.',
     o: ['Second pair', 'Weak top pair', 'A set', 'Ace-high that may win'],
     x: 'Good check-behind hands are second pair, weak top pair, pocket pairs below the top card and ace-high that may still win.',
-    w: { c: 'A set is Bucket 1. Bet it to build the pot.' },
+    w: { c: 'A set is Bucket 1. You often want to build the pot with it.' },
   },
   es: {
     p: 'Toca cada mano que sea buena candidata para pasar detrás en el flop.',
     o: ['Segundo par', 'Par mayor débil', 'Un set', 'As alto que puede ganar'],
     x: 'Buenas manos para pasar detrás son segundo par, par mayor débil, pares de mano por debajo de la carta más alta y as alto que todavía puede ganar.',
-    w: { c: 'Un set es Categoría 1. Apuéstalo para hacer crecer el bote.' },
+    w: { c: 'Un set es Categoría 1. A menudo conviene apostar para hacer crecer el bote.' },
   },
 });
 
@@ -1030,13 +1030,13 @@ put('several-opponents', 2, {
 put('several-opponents', 3, {
   type: 'choice', answer: 'd',
   en: {
-    p: 'Each of three opponents would fold half the time on their own. How often do all three fold together?',
+    p: 'Three opponents decide independently. Each folds half the time. How often do all three fold?',
     o: ['50%', '33%', '25%', '12.5%'],
     x: 'Half of a half of a half is one time in eight, 12.5%. Each extra opponent is another chance someone connected.',
     w: { a: '50% is one player alone. All three must fold.', b: 'Multiply the chances: 0.5 × 0.5 × 0.5.', c: '25% is two players folding. Add the third.' },
   },
   es: {
-    p: 'Cada uno de tres rivales se retiraría la mitad de las veces por su cuenta. ¿Con qué frecuencia se retiran los tres juntos?',
+    p: 'Tres rivales deciden de forma independiente. Cada uno se retira la mitad de las veces. ¿Con qué frecuencia se retiran los tres?',
     o: ['50%', '33%', '25%', '12.5%'],
     x: 'La mitad de la mitad de la mitad es una vez de cada ocho, el 12.5%. Cada rival extra es otra posibilidad de que alguien conecte.',
     w: { a: 'El 50% es un solo jugador. Los tres deben retirarse.', b: 'Multiplica las probabilidades: 0.5 × 0.5 × 0.5.', c: 'El 25% son dos jugadores retirándose. Añade el tercero.' },
@@ -1083,7 +1083,7 @@ put('several-opponents', 6, {
     x: 'False. Even if one folds, the two others might call, so checking deserves a look.',
   },
   es: {
-    p: 'Fallaste el flop contra tres rivales. Si uno de ellos se retiraría ante una apuesta, eso basta para ganar el bote.',
+    p: 'Fallaste el flop contra tres rivales. Si uno de ellos se retira ante una apuesta, eso basta para ganar el bote.',
     x: 'Falso. Aunque uno se retire, los otros dos podrían igualar, así que vale la pena considerar pasar.',
   },
 });
@@ -1095,28 +1095,28 @@ put('bet-again', 1, {
     p: 'You raised before the flop, one player called, and they check to you. What is a bet now called?',
     o: ['A probe bet', 'A continuation bet', 'A check-raise', 'An all-in'],
     x: 'A bet by the preflop raiser on the flop is a continuation bet, or c-bet.',
-    w: { a: 'A probe bet comes from the player who checked the flop, on the turn.', c: 'A check-raise needs a check and then a raise.', d: 'An all-in is a bet size, not the name for the raiser betting again.' },
+    w: { a: 'A turn probe comes from the caller after the preflop raiser checks back the flop.', c: 'A check-raise needs a check and then a raise.', d: 'An all-in is a bet size, not the name for the raiser betting again.' },
   },
   es: {
     p: 'Subiste antes del flop, un jugador igualó y te pasa. ¿Cómo se llama una apuesta ahora?',
     o: ['Apuesta de sondeo', 'Apuesta de continuación', 'Check-raise', 'Un all-in'],
     x: 'Una apuesta en el flop de quien subió antes del flop es una apuesta de continuación (c-bet).',
-    w: { a: 'La apuesta de sondeo la hace en el turn el jugador que pasó en el flop.', c: 'Un check-raise necesita un pase y luego una subida.', d: 'Un all-in es un tamaño de apuesta, no el nombre de la apuesta de quien subió.' },
+    w: { a: 'En el turn, quien igualó puede apostar de sondeo si el agresor preflop pasó detrás en el flop.', c: 'Un check-raise necesita un pase y luego una subida.', d: 'Un all-in es un tamaño de apuesta, no el nombre de la apuesta de quien subió.' },
   },
 });
 
 put('bet-again', 2, {
   type: 'choice', answer: 'c',
   en: {
-    p: 'How often do two unpaired cards miss the flop, with no pair or better?',
+    p: 'With two unpaired hole cards, how often does the flop contain neither of their ranks?',
     o: ['About 1 in 10', 'About 1 in 3', 'About 2 in 3', 'Almost never'],
-    x: 'Two unpaired cards miss about two times in three, and your preflop raise makes a bet on a fitting flop believable.',
+    x: 'About two times in three, the flop misses both ranks. You might still flop a draw, a straight or a flush.',
     w: { a: 'Missing is far more common than that.', b: 'One in three is roughly how often they hit, not miss.', d: 'Missing is the usual result, not a rare one.' },
   },
   es: {
-    p: '¿Con qué frecuencia dos cartas sin emparejar fallan el flop, sin par ni nada mejor?',
+    p: 'Con dos cartas de distinto valor, ¿con qué frecuencia no aparece ninguno de sus valores en el flop?',
     o: ['1 de cada 10', '1 de cada 3', '2 de cada 3', 'Casi nunca'],
-    x: 'Dos cartas sin emparejar fallan alrededor de dos veces de cada tres, y tu subida antes del flop hace creíble una apuesta en un flop que encaja.',
+    x: 'Alrededor de dos veces de cada tres, no aparece ninguno de los dos valores. Aún puedes ligar un proyecto, una escalera o un color.',
     w: { a: 'Fallar es mucho más común que eso.', b: 'Una de cada tres es más o menos cuánto conectan, no cuánto fallan.', d: 'Fallar es el resultado habitual, no algo raro.' },
   },
 });
@@ -1154,15 +1154,15 @@ put('bet-again', 6, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every job that can justify a c-bet.',
-    o: ['Value', 'A bluff that folds better hands', 'Because you raised', 'A strong draw', 'To see where you stand'],
-    x: 'A c-bet needs a job: value, a bluff that can fold better hands, or a strong draw. If none fits, check.',
-    w: { c: 'Raising before the flop never forces another bet.', e: 'Betting to find out costs chips, because only better hands continue.' },
+    o: ['Value', 'A bluff that folds better hands', 'Because you raised', 'A semi-bluff with a strong draw', 'To see where you stand'],
+    x: 'You can bet for value, bluff or semi-bluff with a strong draw that could improve if called.',
+    w: { c: 'Raising before the flop never forces another bet.', e: 'A call alone does not tell you where you stand.' },
   },
   es: {
     p: 'Toca cada función que puede justificar una apuesta de continuación.',
-    o: ['Valor', 'Farol que retira manos mejores', 'Porque subiste', 'Un proyecto fuerte', 'Para ver dónde estás'],
-    x: 'Una apuesta de continuación necesita una función: valor, un farol que pueda hacer retirarse a manos mejores o un proyecto fuerte. Si ninguna encaja, pasa.',
-    w: { c: 'Subir antes del flop nunca obliga a otra apuesta.', e: 'Apostar para saber dónde estás cuesta fichas, porque solo siguen las manos mejores.' },
+    o: ['Valor', 'Farol que retira manos mejores', 'Porque subiste', 'Semifarol con un proyecto fuerte', 'Para ver dónde estás'],
+    x: 'Puedes apostar por valor, de farol o de semifarol con un proyecto fuerte que podría mejorar si te igualan.',
+    w: { c: 'Subir antes del flop nunca obliga a otra apuesta.', e: 'Que te igualen no te dice si vas por delante.' },
   },
 });
 
@@ -1178,7 +1178,7 @@ put('bet-again', 7, {
   es: {
     p: 'Subiste con as-dama y fallaste este flop bajo y conectado. ¿Qué debes preguntarte antes de volver a apostar?',
     o: ['Con qué igualó antes del flop', 'Cuánto subiste antes del flop', 'Si el crupier barajó bien'],
-    x: 'Los flops bajos y conectados conectan con las manos que juega quien iguala, así que pregúntate con qué manos igualó tu rival antes del flop.',
+    x: 'La ciega grande puede haber igualado con manos que ligan pares, proyectos o escaleras en este flop. Piensa cuáles encajan.',
     w: { b: 'El tamaño de tu subida no te dice cómo conectó este flop con su rango.', c: 'Barajar no es una decisión de póker. Su rango sí lo es.' },
   },
 });
@@ -1190,13 +1190,13 @@ put('build-a-pot', 2, {
   en: {
     p: 'The pot is 6 big blinds. You bet 4 on the flop, 10 on the turn and 25 on the river, and get called each time. How big is the final pot?',
     o: ['34', '45', '84', '70'],
-    x: '6 + 4 + 4 = 14, then 14 + 10 + 10 = 34, then 34 + 25 + 25 = 84. Checking the flop instead ends at only 34.',
+    x: '6 + 4 + 4 = 14, then 14 + 10 + 10 = 34, then 34 + 25 + 25 = 84. If both check the flop and the next two bets of 4 and 10 are called, the pot ends at 34.',
     w: { a: '34 is where the pot ends if you check the flop and bet only 4 and 10.', b: 'Count each bet twice: yours and the call.', d: 'Add both the bet and the call on every street.' },
   },
   es: {
     p: 'El bote es de 6 ciegas grandes. Apuestas 4 en el flop, 10 en el turn y 25 en el river, y te igualan cada vez. ¿De cuánto es el bote final?',
     o: ['34', '45', '84', '70'],
-    x: '6 + 4 + 4 = 14, luego 14 + 10 + 10 = 34, luego 34 + 25 + 25 = 84. Si pasas en el flop, termina en solo 34.',
+    x: '6 + 4 + 4 = 14, luego 14 + 10 + 10 = 34, luego 34 + 25 + 25 = 84. Si ambos pasan en el flop y se igualan las apuestas de 4 y 10, el bote termina en 34.',
     w: { a: '34 es donde termina el bote si pasas en el flop y solo apuestas 4 y 10.', b: 'Cuenta cada apuesta dos veces: la tuya y la igualada.', d: 'Suma la apuesta y la igualada en cada calle.' },
   },
 });
@@ -1205,13 +1205,13 @@ put('build-a-pot', 3, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'You check a strong hand and give a free card. Tap what that free card can do.',
-    o: ['Bring an ace that stops their calls', 'Bring a flush card', 'Make them pay you more', 'Even beat you'],
+    o: ['Bring an ace that stops their calls', 'Bring a flush card', 'Guarantee a bigger payment later', 'Even beat you'],
     x: 'A free card can bring an ace, a flush card or a straight card that makes them stop calling, or even beats you.',
     w: { c: 'A free card means they paid nothing on that street.' },
   },
   es: {
     p: 'Pasas con una mano fuerte y das una carta gratis. Toca lo que puede hacer esa carta gratis.',
-    o: ['Traer un as que frene sus igualadas', 'Traer una carta de color', 'Hacer que te paguen más', 'Incluso ganarte'],
+    o: ['Traer un as que frene sus igualadas', 'Traer una carta de color', 'Garantizar que te paguen más después', 'Incluso ganarte'],
     x: 'Una carta gratis puede traer un as, una carta de color o una carta de escalera que haga que deje de igualar, o que incluso te gane.',
     w: { c: 'Una carta gratis significa que no pagaron nada en esa calle.' },
   },
@@ -1220,12 +1220,12 @@ put('build-a-pot', 3, {
 put('build-a-pot', 4, {
   type: 'truefalse', answer: 'f',
   en: {
-    p: 'You hold a set of sevens on K-7-4. Checking lets hands like K-Q and K-J pay you more.',
-    x: 'False. Those hands would call a bet anyway, so checking just lets them pay less. Betting your strong hand collects more from them.',
+    p: 'You hold a set of sevens on K-7-4. Checking back guarantees more chips from K-Q or K-J.',
+    x: 'False. Both hands might pay now. A scare card on the turn could stop them from calling.',
   },
   es: {
-    p: 'Tienes un set de sietes en K-7-4. Pasar hace que manos como K-Q y K-J te paguen más.',
-    x: 'Falso. Esas manos igualarían una apuesta de todos modos, así que pasar solo hace que paguen menos. Apostar tu mano fuerte les cobra más.',
+    p: 'Tienes un set de sietes en K-7-4. Pasar detrás garantiza que K-Q o K-J te paguen más.',
+    x: 'Falso. Ambas manos podrían pagar ahora. Una carta peligrosa en el turn podría frenar sus igualadas.',
   },
 });
 
@@ -1286,13 +1286,13 @@ put('small-river-value-bet', 2, {
   en: {
     p: 'Your opponent checks the river. Tap every hand that might call a bet and that you beat.',
     o: ['K-J', 'J-10', '7-5', '9-9', 'J-8'],
-    x: 'Weaker jacks, eights and pairs like 9-9 can call. Two pair, sets and the rare 7-5 straight beat you, but there are fewer of them.',
+    x: 'Weaker jacks and 9-9 are behind. Two pair, sets and the straight with 7-5 beat you. How often each calls depends on your opponent and your sizing.',
     w: { c: '7-5 makes a straight, 8-7-6-5-4, which beats you.', e: 'J-8 is two pair, which beats your pair of jacks.' },
   },
   es: {
     p: 'Tu rival pasa en el river. Toca cada mano que podría igualar una apuesta y a la que ganas.',
     o: ['K-J', 'J-10', '7-5', '9-9', 'J-8'],
-    x: 'Jotas más débiles, ochos y pares como 9-9 pueden igualar. El doble par, los sets y la rara escalera con 7-5 te ganan, pero hay menos.',
+    x: 'Las jotas más débiles y 9-9 van por detrás. Te ganan dos pares, los sets y la escalera con 7-5. La frecuencia con que igualan depende del rival y de tu apuesta.',
     w: { c: '7-5 hace escalera, 8-7-6-5-4, que te gana.', e: 'J-8 es doble par, que gana a tu par de jotas.' },
   },
 });
@@ -1301,16 +1301,16 @@ put('small-river-value-bet', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['As', 'Jd'], board: ['Jc', '8s', '4d', '2h', '6c'], pot: 40 },
   en: {
-    p: 'You decide to make a thin value bet into 40. Which size fits?',
+    p: 'Which bet into 40 falls between one third and half the pot?',
     o: ['5', '16', '40', '80'],
-    x: 'Thin value uses about one-third to one-half of the pot, 13 to 20 here. Weaker pairs call small bets they would fold to a pot-sized bet.',
-    w: { a: 'Five is so small it wins almost nothing from the pairs that call.', c: 'A pot-sized bet makes the weaker pairs fold.', d: 'Twice the pot only gets called by hands that beat you.' },
+    x: '16 is 40% of 40. A smaller bet may attract calls from weaker pairs that would fold to a larger bet.',
+    w: { a: 'Five is so small it wins almost nothing from the pairs that call.', c: 'A pot-sized bet makes the weaker pairs fold.', d: 'Twice the pot can drive away weaker pairs.' },
   },
   es: {
-    p: 'Decides hacer una apuesta de valor ajustado en un bote de 40. ¿Qué tamaño encaja?',
+    p: 'Con un bote de 40, ¿qué apuesta está entre un tercio y la mitad del bote?',
     o: ['5', '16', '40', '80'],
-    x: 'El valor ajustado usa entre un tercio y la mitad del bote, de 13 a 20 aquí. Los pares más débiles igualan apuestas pequeñas que retirarían ante una del tamaño del bote.',
-    w: { a: 'Cinco es tan poco que apenas cobra a los pares que igualan.', c: 'Una apuesta del tamaño del bote hace retirarse a los pares más débiles.', d: 'El doble del bote solo lo igualan manos que te ganan.' },
+    x: '16 es el 40% de 40. Una apuesta pequeña puede recibir igualadas de pares peores que se retirarían ante una apuesta mayor.',
+    w: { a: 'Cinco es tan poco que apenas cobra a los pares que igualan.', c: 'Una apuesta del tamaño del bote hace retirarse a los pares más débiles.', d: 'El doble del bote puede hacer que se retiren los pares peores.' },
   },
 });
 
@@ -1334,26 +1334,26 @@ put('small-river-value-bet', 5, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'The best targets for a thin river value bet are players who often raise the river as a bluff.',
-    x: 'False. The best targets call down with any pair. Players who raise rivers as bluffs make a bet-fold costly, so skip thin value against them.',
+    x: 'False. Frequent bluff-raises make a bet-fold risky. Consider how many weaker hands call and how often you can call a raise.',
   },
   es: {
     p: 'Los mejores objetivos para una apuesta de valor ajustado en el river son los jugadores que a menudo suben el river de farol.',
-    x: 'Falso. Los mejores objetivos igualan hasta el final con cualquier par. Los que suben el river de farol hacen caro apostar y retirarse, así que contra ellos evita el valor ajustado.',
+    x: 'Falso. Las subidas frecuentes de farol complican el plan de apostar y retirarte. Considera cuántas manos peores pagan y cuándo puedes igualar una subida.',
   },
 });
 
 put('small-river-value-bet', 6, {
   type: 'multi', answer: ['a', 'c'],
   en: {
-    p: 'Tap every spot where you should skip a thin value bet.',
-    o: ['Opponent raises rivers as bluffs', 'Opponent calls down with any pair', 'River completes a four-card flush'],
-    x: 'Skip thin value against very aggressive river bluff-raisers and on rivers that complete four-card straights or flushes, where worse pairs will not call.',
+    p: 'When should you reconsider betting one pair and folding to a raise?',
+    o: ['Opponent raises rivers as bluffs', 'Opponent calls down with any pair', 'River puts four cards of one suit on board'],
+    x: 'Frequent bluff-raises can push you off the best hand. With four cards of one suit on board, fewer weak pairs may call.',
     w: { b: 'Players who call down with any pair are the best targets for thin value.' },
   },
   es: {
-    p: 'Toca cada situación en la que debes evitar una apuesta de valor ajustado.',
-    o: ['El rival sube rivers de farol', 'El rival iguala con cualquier par', 'El river completa un color de cuatro'],
-    x: 'Evita el valor ajustado contra jugadores muy agresivos que suben el river de farol y en rivers que completan escaleras o colores de cuatro cartas, donde los pares peores no igualarán.',
+    p: '¿Cuándo conviene reconsiderar el plan de apostar con un par y retirarte ante una subida?',
+    o: ['El rival sube rivers de farol', 'El rival iguala con cualquier par', 'El river deja cuatro cartas del mismo palo'],
+    x: 'Las subidas frecuentes de farol pueden hacerte abandonar la mejor mano. Con cuatro cartas del mismo palo en la mesa, menos pares débiles podrían pagar.',
     w: { b: 'Los jugadores que igualan hasta el final con cualquier par son los mejores objetivos del valor ajustado.' },
   },
 });
@@ -1382,13 +1382,13 @@ put('medium-hand-control', 2, {
     p: 'Keeping the pot small on purpose, often by skipping one betting round, is called:',
     o: ['Pot control', 'A slow-play', 'A bet-fold', 'A probe bet'],
     x: 'Pot control usually skips one betting round so a medium hand bets on two streets instead of three.',
-    w: { b: 'A slow-play checks a strong hand to win more, not a medium hand to keep the pot small.', c: 'A bet-fold is betting thin and folding to a raise.', d: 'A probe bet is a turn bet from the player who checked the flop.' },
+    w: { b: 'A slow-play checks a strong hand to win more, not a medium hand to keep the pot small.', c: 'A bet-fold means betting and folding to a raise.', d: 'A turn probe comes from the caller after the preflop raiser checks back the flop.' },
   },
   es: {
     p: 'Mantener el bote pequeño a propósito, a menudo saltándose una ronda de apuestas, se llama:',
     o: ['Control del bote', 'Jugar lento', 'Apostar y retirarse', 'Apuesta de sondeo'],
     x: 'El control del bote suele saltarse una ronda de apuestas para que una mano media apueste en dos calles en lugar de tres.',
-    w: { b: 'Jugar lento es pasar con una mano fuerte para ganar más, no con una mano media para mantener el bote pequeño.', c: 'Apostar y retirarse es apostar ajustado y retirarse ante una subida.', d: 'La apuesta de sondeo es una apuesta en el turn de quien pasó en el flop.' },
+    w: { b: 'Jugar lento es pasar con una mano fuerte para ganar más, no con una mano media para mantener el bote pequeño.', c: 'Apostar y retirarse significa apostar y abandonar ante una subida.', d: 'Si el agresor preflop pasa detrás en el flop, quien igualó puede apostar de sondeo en el turn.' },
   },
 });
 
@@ -1445,14 +1445,14 @@ put('medium-hand-control', 6, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'Pot control is not passive. Tap what a medium-sized pot lets you do.',
-    o: ['Call a river bluff comfortably', 'Never bet again in the hand', 'Thin value bet on a safe river', 'Fold to every river bet'],
-    x: 'You keep the pot medium so you can comfortably call a river bluff or make a thin value bet on a safe river.',
+    o: ['Consider calling a possible bluff', 'Never bet again in the hand', 'Thin value bet on a safe river', 'Fold to every river bet'],
+    x: 'A smaller pot can leave room to catch a bluff at a good price or bet for thin value if weaker hands will call.',
     w: { b: 'Pot control still bets when the river is safe for thin value.', d: 'A medium pot lets you call river bluffs, not fold to them all.' },
   },
   es: {
     p: 'El control del bote no es pasividad. Toca lo que te permite un bote mediano.',
-    o: ['Igualar cómodo un farol en el river', 'No volver a apostar en la mano', 'Valor ajustado en un river seguro', 'Retirarte ante cada apuesta en el river'],
-    x: 'Mantienes el bote mediano para poder igualar cómodamente un farol en el river o hacer una apuesta de valor ajustado en un river seguro.',
+    o: ['Considerar igualar un posible farol', 'No volver a apostar en la mano', 'Valor ajustado en un river seguro', 'Retirarte ante cada apuesta en el river'],
+    x: 'Un bote menor puede dejar margen para cazar un farol a buen precio o apostar por valor ajustado si manos peores igualan.',
     w: { b: 'El control del bote todavía apuesta cuando el river es seguro para el valor ajustado.', d: 'Un bote mediano te deja igualar faroles en el river, no retirarte ante todos.' },
   },
 });
@@ -1480,16 +1480,16 @@ put('medium-hand-control', 7, {
 put('big-raise-reconsider', 2, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
-    p: 'A player who has only been calling suddenly raises the turn. Tap what their range usually holds.',
+    p: 'Which strong made hands could a cautious player raise for value on the turn, depending on the board?',
     o: ['Two pair', 'A set', 'Ace-high bluff', 'A straight or flush'],
-    x: 'Far fewer everyday players bluff-raise the turn, where bets are bigger, so this raise is usually two pair, a set, a straight or a flush.',
-    w: { c: 'Many players bluff the flop, but few bluff-raise the turn.' },
+    x: 'Two pair, sets, straights and flushes can all raise for value on suitable boards.',
+    w: { c: 'An ace-high bluff is outside the value range.' },
   },
   es: {
-    p: 'Un jugador que solo ha estado igualando sube de repente en el turn. Toca lo que suele tener su rango.',
+    p: 'Según el tablero, ¿con qué manos fuertes hechas podría subir por valor un rival prudente en el turn?',
     o: ['Doble par', 'Un set', 'Farol con as alto', 'Escalera o color'],
-    x: 'Muchos menos jugadores habituales suben de farol en el turn, donde las apuestas son más grandes, así que esta subida suele ser doble par, un set, una escalera o un color.',
-    w: { c: 'Muchos jugadores se tiran faroles en el flop, pero pocos suben de farol en el turn.' },
+    x: 'El doble par, los sets, las escaleras y los colores pueden subir por valor según el tablero.',
+    w: { c: 'Un farol con as alto queda fuera del rango de valor.' },
   },
 });
 
@@ -1514,14 +1514,14 @@ put('big-raise-reconsider', 4, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every reason that makes calling a turn raise with one pair more sensible.',
-    o: ['Stacks left are small vs the pot', 'They have shown big bluffs before', 'They are very cautious', 'You also hold a strong draw'],
-    x: 'Calling with one pair makes more sense when the stacks left are small compared with the pot, when this player has bluffed big before, or when you also hold a strong draw.',
+    o: ['The call is small relative to the pot', 'They have shown big bluffs before', 'They are very cautious', 'You also hold a strong draw'],
+    x: 'A low price lowers the equity required. Bluff-raises and a strong draw can increase your chance of winning.',
     w: { c: 'A cautious player’s raise is even more likely to be a strong hand.' },
   },
   es: {
     p: 'Toca cada motivo que hace más sensato igualar una subida en el turn con un solo par.',
-    o: ['Stacks pequeños frente al bote', 'Ha mostrado faroles grandes', 'Es muy prudente', 'También tienes un proyecto fuerte'],
-    x: 'Igualar con un solo par tiene más sentido cuando los stacks que quedan son pequeños frente al bote, cuando este rival ya ha mostrado faroles grandes o cuando también tienes un proyecto fuerte.',
+    o: ['Igualar cuesta poco frente al bote', 'Ha mostrado faroles grandes', 'Es muy prudente', 'También tienes un proyecto fuerte'],
+    x: 'Un precio bajo reduce la equidad necesaria. Las subidas de farol del rival y un proyecto fuerte pueden aumentar tu probabilidad de ganar.',
     w: { c: 'La subida de un jugador prudente es todavía más probablemente una mano fuerte.' },
   },
 });
@@ -1530,11 +1530,11 @@ put('big-raise-reconsider', 5, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'Folding a strong-looking pair to a cautious player’s big raise is a sign of fear.',
-    x: 'False. Folding is reading what the raise means, and a chip you save is worth the same as a chip you win.',
+    x: 'False. The price and the range can make folding the best decision.',
   },
   es: {
     p: 'Retirar un par que parece fuerte ante la subida grande de un jugador prudente es señal de miedo.',
-    x: 'Falso. Retirarte es leer lo que significa la subida, y una ficha que ahorras vale lo mismo que una ficha que ganas.',
+    x: 'Falso. El precio y el rango pueden hacer que retirarte sea la mejor decisión.',
   },
 });
 
@@ -1542,16 +1542,16 @@ put('big-raise-reconsider', 6, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Ah', 'Ks'], board: ['Kd', '9c', '6s', '4d'] },
   en: {
-    p: 'This player is cautious, and your top pair beats none of the hands they would raise for value. What do you do?',
+    p: 'Assume your opponent raises the turn with a set of nines or sixes and never folds it. What should you do with top pair?',
     o: ['Call', 'Fold', 'Re-raise all-in'],
-    x: 'If the player is cautious and you beat none of their value hands, fold.',
-    w: { a: 'Calling pays off the two pairs and sets that make up their range.', c: 'Re-raising only gets called by hands that beat you.' },
+    x: 'Even a king gives your opponent a full house. No river card lets your pair beat either set.',
+    w: { a: 'Calling pays off a set that you cannot beat.', c: 'Re-raising only gets called by hands that beat you.' },
   },
   es: {
-    p: 'Este jugador es prudente y tu par mayor no gana a ninguna de las manos con las que subiría por valor. ¿Qué haces?',
+    p: 'Supón que tu rival sube en el turn con un set de nueves o seises y nunca lo tira. ¿Qué haces con tu par mayor?',
     o: ['Igualar', 'Retirarte', 'Resubir all-in'],
-    x: 'Si el jugador es prudente y no ganas a ninguna de sus manos de valor, retírate.',
-    w: { a: 'Igualar paga los dobles pares y sets que forman su rango.', c: 'Resubir solo lo igualan manos que te ganan.' },
+    x: 'Incluso un rey le da un full a tu rival. Ninguna carta del river permite que tu par gane a esos sets.',
+    w: { a: 'Si igualas, pagas a un set al que no puedes ganar.', c: 'Resubir solo lo igualan manos que te ganan.' },
   },
 });
 
@@ -1560,13 +1560,13 @@ put('big-raise-reconsider', 7, {
   en: {
     p: 'A calling player suddenly raises your big turn bet. Tap every question worth asking before you call.',
     o: ['Do they ever raise big as a bluff?', 'Which draws could they bluff with?', 'Do I beat any of their value raises?', 'How many chips have I put in already?'],
-    x: 'Ask whether this player bluff-raises, which draws or missed hands they could bluff with, and whether you beat any value hands. If cautious and you beat none, fold.',
+    x: 'Compare the value hands, possible bluffs and your chances of improving with the price of the call.',
     w: { d: 'Chips already in the pot are gone either way. Decide on what the raise means now, not on what you have spent.' },
   },
   es: {
     p: 'Un jugador que solo igualaba sube de pronto tu apuesta grande del turn. Toca cada pregunta que vale la pena hacerte antes de igualar.',
     o: ['¿Sube fuerte alguna vez de farol?', '¿Con qué proyectos podría farolear?', '¿Gano a alguna de sus subidas de valor?', '¿Cuántas fichas he metido ya?'],
-    x: 'Pregúntate si este jugador sube de farol, con qué proyectos o manos falladas podría farolear y si ganas a alguna de sus manos de valor. Si es prudente y no ganas a ninguna, retírate.',
+    x: 'Compara las manos de valor, los posibles faroles y tus opciones de mejorar con el precio de igualar.',
     w: { d: 'Las fichas que ya están en el bote se pierden igual. Decide por lo que significa la subida ahora, no por lo que ya gastaste.' },
   },
 });
@@ -1578,14 +1578,14 @@ put('read-the-turn-card', 2, {
   en: {
     p: 'Flop K-9-5, turn 2♣. What kind of turn card is this?',
     o: ['A blank', 'A high card', 'A draw-completing card', 'A board-pairing card'],
-    x: 'The 2♣ changes nothing: no flush, no straight, no pair on the board. Hands that were ahead stay ahead.',
-    w: { b: 'A high card like an ace fits the raiser’s range. A deuce does not.', c: 'No flush or straight draw finishes with this card.', d: 'No board card is a two, so nothing pairs.' },
+    x: 'The 2♣ completes no flush or straight and pairs no flop card. It changes little for most hands, though pocket twos improve to a set.',
+    w: { b: 'A high card like an ace fits the raiser’s range. A deuce does not.', c: 'No flush or straight draw finishes with this card.', d: 'No flop card is a two, so the board stays unpaired.' },
   },
   es: {
     p: 'Flop K-9-5, turn 2♣. ¿Qué tipo de carta del turn es?',
     o: ['Una carta en blanco', 'Una carta alta', 'Una carta que completa proyectos', 'Una carta que empareja el tablero'],
-    x: 'El 2♣ no cambia nada: ni color, ni escalera, ni par en el tablero. Las manos que iban por delante siguen por delante.',
-    w: { b: 'Una carta alta como un as encaja con el rango de quien subió. Un dos no.', c: 'Ningún proyecto de color o de escalera se completa con esta carta.', d: 'No hay ningún dos en el tablero, así que nada se empareja.' },
+    x: 'El 2♣ no completa color ni escalera y no empareja el tablero. Cambia poco para la mayoría, aunque un par de doses en mano liga un set.',
+    w: { b: 'Una carta alta como un as encaja con el rango de quien subió. Un dos no.', c: 'Ningún proyecto de color o de escalera se completa con esta carta.', d: 'En el flop no había ningún dos, así que el tablero sigue sin pareja.' },
   },
 });
 
@@ -1593,13 +1593,13 @@ put('read-the-turn-card', 3, {
   type: 'multi', answer: ['a', 'b', 'c'],
   scenario: { board: ['Qh', '8h', '6c', '9h'] },
   en: {
-    p: 'The 9♥ turn lands on Q♥ 8♥ 6♣. Tap every hand that now beats one pair.',
+    p: 'The 9♥ turn lands on Q♥ 8♥ 6♣. Which hands now make a straight or flush?',
     o: ['10-7', 'J-10', 'Two hearts', 'K-K', 'A-Q'],
     x: 'A third heart allows flushes, and 10-7 or J-10 now make straights. Slow down with one pair: this is a scare card.',
     w: { d: 'Kings are still one pair.', e: 'Ace-queen is top pair, still one pair.' },
   },
   es: {
-    p: 'El 9♥ cae en el turn sobre Q♥ 8♥ 6♣. Toca cada mano que ahora gana a un solo par.',
+    p: 'El 9♥ cae en el turn sobre Q♥ 8♥ 6♣. ¿Qué manos forman ahora escalera o color?',
     o: ['10-7', 'J-10', 'Dos corazones', 'K-K', 'A-Q'],
     x: 'Un tercer corazón permite colores, y 10-7 o J-10 ahora hacen escalera. Frena con un solo par: es una carta amenazante.',
     w: { d: 'Los reyes siguen siendo un solo par.', e: 'As-dama es par mayor, sigue siendo un solo par.' },
@@ -1627,13 +1627,13 @@ put('read-the-turn-card', 5, {
   type: 'multi', answer: ['a', 'b', 'c', 'd'],
   scenario: { heroCards: ['Qs', 'Ts'], board: ['Jc', '8d', '4s'] },
   en: {
-    p: 'You bet Q-10 of spades on J-8-4 with one spade on board. Tap the turns where you plan to bet again.',
+    p: 'You bet Q-10 of spades on J-8-4 with one spade on board. Tap the turns that improve your hand or add a draw.',
     o: ['Any nine', 'Any spade', 'Any king', 'Any queen', 'The 2♥'],
     x: 'A nine makes your straight, a spade adds a flush draw, a king gives an open-ended draw and a queen a pair. A blank like the 2♥ is a reason to slow down.',
     w: { e: 'The 2♥ is a blank that does not help you, so slow down.' },
   },
   es: {
-    p: 'Apuestas Q-10 de picas en J-8-4 con una pica en el tablero. Toca los turns en los que planeas volver a apostar.',
+    p: 'Apuestas Q-10 de picas en J-8-4 con una pica en el tablero. Toca los turns que mejoran tu mano o añaden un proyecto.',
     o: ['Cualquier nueve', 'Cualquier pica', 'Cualquier rey', 'Cualquier dama', 'El 2♥'],
     x: 'Un nueve hace tu escalera, una pica añade proyecto de color, un rey da proyecto de escalera abierta y una dama un par. Una carta en blanco como el 2♥ es un motivo para frenar.',
     w: { e: 'El 2♥ es una carta en blanco que no te ayuda, así que frena.' },
@@ -1694,14 +1694,14 @@ put('bluff-with-a-draw', 3, {
   en: {
     p: 'You have a flush draw, 9 outs, on the turn with only the river to come. About how often do you hit?',
     o: ['19.6%', '35%', '36%', '9%'],
-    x: 'With one card to come, 9 outs hit about 19.6%. The 35% exact figure, about 36% by the rule of 4, is for two cards to come.',
-    w: { b: '35% is the exact chance with two cards to come, from the flop.', c: '36% is the rule of 4 estimate with two cards to come.', d: 'Nine is the number of outs, not the percentage.' },
+    x: 'With 9 outs and only the river left, you hit about 19.6% of the time. With two cards left, the chance rounds to 35%. The rule of 4 estimates 36%.',
+    w: { b: '35% is the rounded chance with two cards to come, from the flop.', c: '36% is the rule of 4 estimate with two cards to come.', d: 'Nine is the number of outs, not the percentage.' },
   },
   es: {
     p: 'Tienes proyecto de color, 9 outs, en el turn con solo el river por salir. ¿Más o menos con qué frecuencia ligas?',
     o: ['19.6%', '35%', '36%', '9%'],
-    x: 'Con una carta por salir, 9 outs ligan alrededor del 19.6%. La cifra exacta del 35%, alrededor del 36% por la regla del 4, es con dos cartas por salir.',
-    w: { b: 'El 35% es la probabilidad exacta con dos cartas por salir, desde el flop.', c: 'El 36% es la estimación de la regla del 4 con dos cartas por salir.', d: 'Nueve es el número de outs, no el porcentaje.' },
+    x: 'Con 9 outs y solo el river por salir, ligas alrededor del 19.6% de las veces. Con dos cartas por salir, el resultado redondeado es el 35%. La regla del 4 estima un 36%.',
+    w: { b: 'El 35% es la probabilidad redondeada con dos cartas por salir, desde el flop.', c: 'El 36% es la estimación de la regla del 4 con dos cartas por salir.', d: 'Nueve es el número de outs, no el porcentaje.' },
   },
 });
 
@@ -1721,15 +1721,15 @@ put('bluff-with-a-draw', 5, {
   type: 'choice', answer: 'b',
   en: {
     p: 'Which draw makes the best semi-bluff?',
-    o: ['A weak draw vs a player who never folds', 'Many outs, cannot win by checking', 'A pair with a backup draw'],
-    x: 'Bet draws that cannot win by checking and have many outs, and only against players who can fold.',
-    w: { a: 'A semi-bluff only works against players who can fold, and weak draws are risky.', c: 'A pair can already win at showdown, so betting it as a bluff wastes that value.' },
+    o: ['A weak draw vs a player who never folds', 'Many outs, little value if it misses', 'A pair with a backup draw'],
+    x: 'A strong draw with little current showdown value benefits from folds and can still improve when called.',
+    w: { a: 'A weak draw has few outs and this opponent never folds.', c: 'A pair can already win at showdown, so betting it as a bluff wastes that value.' },
   },
   es: {
     p: '¿Qué proyecto es el mejor semi-farol?',
-    o: ['Proyecto débil contra quien nunca se retira', 'Muchos outs, no gana pasando', 'Un par con un proyecto extra'],
-    x: 'Apuesta con proyectos que no pueden ganar pasando y que tienen muchos outs, y solo contra jugadores capaces de retirarse.',
-    w: { a: 'Un semi-farol solo funciona contra jugadores capaces de retirarse, y los proyectos débiles son arriesgados.', c: 'Un par ya puede ganar en el enfrentamiento final, así que apostarlo de farol desperdicia ese valor.' },
+    o: ['Proyecto débil contra quien nunca se retira', 'Muchos outs, poco valor si falla', 'Un par con un proyecto extra'],
+    x: 'Un proyecto fuerte con poco valor actual se beneficia de las retiradas y puede mejorar si te igualan.',
+    w: { a: 'Un proyecto débil tiene pocos outs y este rival nunca se retira.', c: 'Un par ya puede ganar en el enfrentamiento final, así que apostarlo de farol desperdicia ese valor.' },
   },
 });
 
@@ -1751,16 +1751,16 @@ put('bluff-with-a-draw', 7, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['8s', '7s'], board: ['Th', '8c', '6s'] },
   en: {
-    p: 'You have a pair of eights plus a weak draw. Your opponent bets. What is your play?',
+    p: 'You have a pair of eights and a gutshot. Your only opponent makes a small flop bet with a wide range. Which play keeps weaker hands in?',
     o: ['Call', 'Raise as a semi-bluff', 'Fold'],
     x: 'A pair plus a weak draw can already win at showdown, so call and avoid getting raised off your hand.',
-    w: { b: 'Raising risks getting re-raised off a hand that can win at showdown.', c: 'A pair plus a draw is too good to fold to one bet.' },
+    w: { b: 'Raising risks getting re-raised off a hand that can win at showdown.', c: 'The small price and wide range favor continuing here.' },
   },
   es: {
-    p: 'Tienes un par de ochos más un proyecto débil. Tu rival apuesta. ¿Cuál es tu jugada?',
+    p: 'Tienes un par de ochos y un proyecto de escalera interna. Tu único rival apuesta poco en el flop con un rango amplio. ¿Qué jugada mantiene dentro las manos peores?',
     o: ['Igualar', 'Subir como semi-farol', 'Retirarte'],
     x: 'Un par más un proyecto débil ya puede ganar en el enfrentamiento final, así que iguala y evita que te suban y te saquen de la mano.',
-    w: { b: 'Subir arriesga que te resuban y te saquen de una mano que puede ganar en el enfrentamiento final.', c: 'Un par más un proyecto es demasiado bueno para retirarse ante una apuesta.' },
+    w: { b: 'Subir arriesga que te resuban y te saquen de una mano que puede ganar en el enfrentamiento final.', c: 'El precio bajo y el rango amplio favorecen continuar aquí.' },
   },
 });
 
@@ -1785,15 +1785,15 @@ put('bluff-with-a-draw', 8, {
 put('bluff-candidate', 2, {
   type: 'multi', answer: ['a', 'c'],
   en: {
-    p: 'The river is dealt. Tap every hand that is a good bluff candidate because it cannot win by checking.',
-    o: ['8-7 high', '9-9 pair', 'Q-J high'],
-    x: 'Bluff with missed hands like 8-7 or Q-J high, never with a pair like 9-9 that can already win at showdown.',
+    p: 'On K-6-5-2-T with no flush possible, which hands have no pair and little showdown value?',
+    o: ['8-7', '9-9 pair', 'Q-J'],
+    x: '8-7 and Q-J missed on this board. Pocket nines can beat missed draws at showdown.',
     w: { b: 'A pair like 9-9 can win at showdown, so check it.' },
   },
   es: {
-    p: 'Sale el river. Toca cada mano que sea buena candidata a farol porque no puede ganar pasando.',
-    o: ['8-7 alto', 'Par 9-9', 'Q-J alto'],
-    x: 'Tírate faroles con manos falladas como 8-7 o Q-J alto, nunca con un par como 9-9 que ya puede ganar en el enfrentamiento final.',
+    p: 'En K-6-5-2-T sin color posible, ¿qué manos no tienen par y tienen poco valor al mostrar las cartas?',
+    o: ['8-7', 'Par 9-9', 'Q-J'],
+    x: '8-7 y Q-J no tienen par en este tablero. El par de nueves puede ganar a proyectos fallidos.',
     w: { b: 'Un par como 9-9 puede ganar en el enfrentamiento final, así que pasa.' },
   },
 });
@@ -1804,13 +1804,13 @@ put('bluff-candidate', 3, {
   en: {
     p: 'Holding the A♠ here means nobody else can have the ace-high flush. What is a card like that called?',
     o: ['An out', 'A kicker', 'A scare card', 'A blocker'],
-    x: 'A card in your hand that removes your opponent’s best hands is called a blocker.',
+    x: 'A blocker is a card you hold that reduces the combinations an opponent can have.',
     w: { a: 'An out is a card still to come that improves your hand.', b: 'A kicker breaks ties between equal pairs.', c: 'A scare card is a board card that completes draws.' },
   },
   es: {
     p: 'Tener el A♠ aquí significa que nadie más puede tener el color al as. ¿Cómo se llama una carta así?',
     o: ['Un out', 'Un kicker', 'Una carta amenazante', 'Un bloqueador'],
-    x: 'Una carta en tu mano que elimina las mejores manos de tu rival se llama bloqueador (blocker).',
+    x: 'Un bloqueador es una carta que tienes y que reduce las combinaciones posibles del rival.',
     w: { a: 'Un out es una carta por salir que mejora tu mano.', b: 'El kicker desempata entre pares iguales.', c: 'Una carta amenazante es una carta del tablero que completa proyectos.' },
   },
 });
@@ -1818,12 +1818,12 @@ put('bluff-candidate', 3, {
 put('bluff-candidate', 4, {
   type: 'truefalse', answer: 'f',
   en: {
-    p: 'You checked the flop and the turn on a dry board. A sudden big river bet tells a believable story.',
-    x: 'False. Your earlier bets should fit the strong hand you pretend to have, and two checks on a dry board do not.',
+    p: 'After you check twice, any large river bet will always look credible.',
+    x: 'False. Consider what the river changed and which strong hands you would actually bet this way.',
   },
   es: {
-    p: 'Pasaste en el flop y en el turn en un tablero seco. Una apuesta grande y repentina en el river cuenta una historia creíble.',
-    x: 'Falso. Tus apuestas anteriores deben encajar con la mano fuerte que finges tener, y dos pases en un tablero seco no encajan.',
+    p: 'Después de pasar dos veces, cualquier apuesta grande en el river siempre parece creíble.',
+    x: 'Falso. Considera qué cambió en el river y con qué manos fuertes apostarías así.',
   },
 });
 
@@ -1848,15 +1848,15 @@ put('bluff-candidate', 6, {
   scenario: { board: ['Jd', '9d', '4c', '2s', '7c'] },
   cards: { a: ['Kd', 'Td'], b: ['Qs', 'Ts'] },
   en: {
-    p: 'The diamond draw missed. Which hand makes the better river bluff?',
+    p: 'Which hand leaves more missed diamond draws available for your opponent to fold?',
     o: ['K♦ 10♦', 'Q♠ 10♠'],
-    x: 'Q♠ 10♠ leaves all the missed diamond draws in their range, and those hands fold. K♦ 10♦ blocks them.',
+    x: 'Q♠ 10♠ removes no diamonds. K♦ 10♦ rules out missed draws containing either diamond.',
     w: { a: 'Holding two diamonds means fewer missed diamond draws for them, which are the hands that fold.' },
   },
   es: {
-    p: 'El proyecto de diamantes falló. ¿Qué mano es mejor farol en el river?',
+    p: '¿Qué mano deja más proyectos de diamantes fallidos que tu rival podría retirar?',
     o: ['K♦ 10♦', 'Q♠ 10♠'],
-    x: 'Q♠ 10♠ deja todos los proyectos de diamantes fallidos en su rango, y esas manos se retiran. K♦ 10♦ los bloquea.',
+    x: 'Q♠ 10♠ no elimina diamantes. K♦ 10♦ descarta proyectos fallidos que contienen cualquiera de esos diamantes.',
     w: { a: 'Tener dos diamantes significa que tu rival tiene menos proyectos de diamantes fallidos, que son las manos que se retiran.' },
   },
 });
@@ -1864,14 +1864,14 @@ put('bluff-candidate', 6, {
 put('bluff-candidate', 7, {
   type: 'multi', answer: ['a', 'c'],
   en: {
-    p: 'Tap every good river bluff.',
-    o: ['Ace of a completed flush suit', 'Ace-high that may win', 'Missed draw not blocking theirs', 'Medium pair'],
+    p: 'Which features can help a river bluff when you expect to lose at showdown?',
+    o: ['Lone ace blocking the nut flush', 'Ace-high that may win', 'Missed draw not blocking theirs', 'Medium pair'],
     x: 'Good bluffs block the best flush or leave the opponent’s missed draws alone. Ace-high or a medium pair can win at showdown, so check them.',
     w: { b: 'Ace-high can win at showdown, which makes it a poor bluff.', d: 'A medium pair can win at showdown, so do not turn it into a bluff.' },
   },
   es: {
-    p: 'Toca cada buen farol en el river.',
-    o: ['As del palo del color completado', 'As alto que puede ganar', 'Proyecto fallido que no bloquea los suyos', 'Par medio'],
+    p: '¿Qué ayuda a un farol en el river si esperas perder al mostrar las cartas?',
+    o: ['As que bloquea el mejor color', 'As alto que puede ganar', 'Proyecto fallido que no bloquea los suyos', 'Par medio'],
     x: 'Los buenos faroles bloquean el mejor color o dejan intactos los proyectos fallidos del rival. El as alto o un par medio pueden ganar en el enfrentamiento final, así que pasa con ellos.',
     w: { b: 'El as alto puede ganar en el enfrentamiento final, lo que lo convierte en mal farol.', d: 'Un par medio puede ganar en el enfrentamiento final, así que no lo conviertas en farol.' },
   },
@@ -1930,13 +1930,13 @@ put('who-to-bluff', 2, {
   en: {
     p: 'Some players call almost every bet with any pair. What do players call them?',
     o: ['Tight players', 'Blockers', 'Calling stations', 'Range advantage'],
-    x: 'They are calling stations. Against them no blocker or story helps, because the fold you need rarely comes.',
+    x: 'They are calling stations. Expect fewer folds and consider more bets for value.',
     w: { a: 'Tight players who fold a lot are the opposite of this player.', b: 'A blocker is a card in your hand, not a type of player.', d: 'Range advantage describes whose hands fit a board better.' },
   },
   es: {
     p: 'Algunos jugadores igualan casi cualquier apuesta con cualquier par. ¿Cómo los llaman los jugadores?',
     o: ['Jugadores cerrados', 'Bloqueadores', 'Calling stations', 'Ventaja de rango'],
-    x: 'Son calling stations. Contra ellos no sirve ningún bloqueador ni ninguna historia, porque la retirada que necesitas rara vez llega.',
+    x: 'Son calling stations. Espera menos retiradas y considera apostar más por valor.',
     w: { a: 'Los jugadores cerrados que se retiran mucho son lo contrario de este jugador.', b: 'Un bloqueador es una carta de tu mano, no un tipo de jugador.', d: 'La ventaja de rango describe a quién le encaja mejor un tablero.' },
   },
 });
@@ -1961,15 +1961,15 @@ put('who-to-bluff', 5, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Kc', 'Qc'], board: ['Jd', '8c', '4s', '2h', 'As'] },
   en: {
-    p: 'You raised preflop and bet the flop; they called. Both checked the turn. The river is the A♠. What is their range mostly?',
+    p: 'They usually raise strong hands on the flop and fold most unpaired aces. They called on the flop and checked the turn. Which group may be common on this river?',
     o: ['A jack, an eight or a pocket pair', 'Sets and two pairs', 'Mostly aces'],
-    x: 'Most players would have bet or raised sets and two pairs by now, so their range is capped at one pair, while your raise holds many aces.',
+    x: 'With those tendencies, many one-pair hands fit the call and check. Some aces and slow-played hands are still possible.',
     w: { b: 'Those strong hands would usually have bet or raised earlier.', c: 'Your preflop raise holds many aces; their calling range on this line mostly does not.' },
   },
   es: {
-    p: 'Subiste antes del flop y apostaste en el flop; tu rival igualó. Ambos pasaron en el turn. El river es el A♠. ¿Qué es sobre todo su rango?',
+    p: 'Tu rival suele subir sus manos fuertes en el flop y retirar la mayoría de los ases sin pareja. Igualó en el flop y pasó en el turn. ¿Qué grupo puede ser frecuente en el river?',
     o: ['Una jota, un ocho o un par de mano', 'Sets y dobles pares', 'Sobre todo ases'],
-    x: 'La mayoría de los jugadores ya habrían apostado o subido con sets y dobles pares, así que su rango está limitado a un solo par, mientras tu subida incluye muchos ases.',
+    x: 'Con esas tendencias, muchas manos de un par encajan con igualar y pasar. Aún son posibles algunos ases y manos fuertes jugadas con cautela.',
     w: { b: 'Esas manos fuertes normalmente habrían apostado o subido antes.', c: 'Tu subida antes del flop incluye muchos ases; su rango de igualar en esta línea casi no.' },
   },
 });
@@ -1977,13 +1977,13 @@ put('who-to-bluff', 5, {
 put('who-to-bluff', 6, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
-    p: 'Tap every sign that your opponent’s range is capped.',
+    p: 'This opponent usually bets or raises strong hands. Which actions suggest a capped range?',
     o: ['They only called preflop', 'Called where they would raise strong', 'They raised the flop', 'Checked back when they could bet'],
     x: 'A capped range shows when they only called preflop, checked or called instead of raising strong hands, or checked back when they could have bet.',
     w: { c: 'Raising the flop shows strength, so their range is not capped.' },
   },
   es: {
-    p: 'Toca cada señal de que el rango de tu rival está limitado.',
+    p: 'Este rival suele apostar o subir con manos fuertes. ¿Qué acciones sugieren un rango limitado?',
     o: ['Solo igualó antes del flop', 'Igualó donde subiría lo fuerte', 'Subió en el flop', 'Pasó detrás pudiendo apostar'],
     x: 'Un rango limitado se ve cuando solo igualó antes del flop, pasó o igualó en lugar de subir con manos fuertes, o pasó detrás cuando podía haber apostado.',
     w: { c: 'Subir en el flop muestra fuerza, así que su rango no está limitado.' },
@@ -2029,7 +2029,7 @@ put('decide-on-the-river', 0, {
   },
   es: {
     p: 'Ya no salen más cartas y te enfrentas a una apuesta. ¿Qué comparas?',
-    o: ['Precio de igualar vs cuánto ganas', 'Tus outs vs sus outs', 'Tu stack vs el suyo'],
+    o: ['Precio de igualar y frecuencia de victoria', 'Tus outs vs sus outs', 'Tu stack vs el suyo'],
     x: 'Compara el precio de igualar con la frecuencia con la que tu mano gana a las manos con las que apostaría tu rival.',
     w: { b: 'En el river ya no quedan outs: las manos están terminadas.', c: 'El tamaño de los stacks no te dice con qué frecuencia ganas en el enfrentamiento final.' },
   },
@@ -2039,24 +2039,24 @@ put('decide-on-the-river', 1, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'On the river, a draw can still improve.',
-    x: 'False: nothing more comes on the river, so your hand either wins or loses. That makes it the cleanest decision in poker.',
+    x: 'False. The board is complete. Your best five cards can win, lose or tie at showdown.',
   },
   es: {
     p: 'En el river, un proyecto todavía puede mejorar.',
-    x: 'Falso: en el river no sale nada más, así que tu mano gana o pierde. Eso la hace la decisión más limpia del póker.',
+    x: 'Falso. El tablero está completo. Al mostrar las cartas puedes ganar, perder o empatar.',
   },
 });
 
 put('decide-on-the-river', 2, {
   type: 'choice', answer: 'c',
   en: {
-    p: 'River bets usually come from strong hands betting for value and missed hands bluffing. What is that range called?',
+    p: 'A player bets strong hands for value and missed hands as bluffs, checking medium hands. What is that betting range called?',
     o: ['A capped range', 'Pot control', 'A polarized range', 'A blocker'],
     x: 'Medium hands prefer to check, so river bets come from both ends: a polarized range. That is why your price matters.',
     w: { a: 'A capped range is missing its strongest hands.', b: 'Pot control is keeping a pot small with a medium hand.', d: 'A blocker is a card that removes hands from a range.' },
   },
   es: {
-    p: 'Las apuestas en el river suelen venir de manos fuertes por valor y de manos falladas de farol. ¿Cómo se llama ese rango?',
+    p: 'Un jugador apuesta manos fuertes por valor, farolea con proyectos fallidos y pasa con manos medias. ¿Cómo se llama ese rango de apuesta?',
     o: ['Un rango limitado', 'Control del bote', 'Un rango polarizado', 'Un bloqueador'],
     x: 'Las manos medias prefieren pasar, así que las apuestas en el river vienen de los dos extremos: un rango polarizado. Por eso importa tu precio.',
     w: { a: 'Un rango limitado no tiene sus manos más fuertes.', b: 'El control del bote es mantener pequeño un bote con una mano media.', d: 'Un bloqueador es una carta que quita manos de un rango.' },
@@ -2084,15 +2084,15 @@ put('decide-on-the-river', 4, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Kh', '9h'], board: ['Kc', '8d', '5s', '2h', '3c'] },
   en: {
-    p: 'Close hand: top pair. Worse kings and eights would call a half-pot bet. What is your river line?',
+    p: 'Your top pair beats slightly more than half the hands that call half the pot. Your opponent never raises. Which bet fits?',
     o: ['Thin value bet', 'Check, it is too weak', 'Bluff big'],
-    x: 'With a close hand, ask whether worse hands call a third or half the pot. If yes, make a thin value bet; if not, check.',
+    x: 'When worse calls slightly outnumber better calls, a small bet can earn thin value.',
     w: { b: 'Worse hands will call, so checking leaves value behind.', c: 'Top pair is not a bluff. You want worse hands to call.' },
   },
   es: {
-    p: 'Mano ajustada: par mayor. Reyes y ochos peores igualarían medio bote. ¿Cuál es tu línea en el river?',
+    p: 'Tu par mayor gana a poco más de la mitad de las manos que pagan medio bote. Tu rival nunca sube. ¿Qué apuesta encaja?',
     o: ['Apuesta de valor ajustado', 'Pasar, es muy débil', 'Farol grande'],
-    x: 'Con una mano ajustada, pregúntate si manos peores igualan un tercio o la mitad del bote. Si es así, haz una apuesta de valor ajustado; si no, pasa.',
+    x: 'Si las igualadas de manos peores superan por poco a las de manos mejores, puedes apostar poco por valor ajustado.',
     w: { b: 'Las manos peores igualarán, así que pasar deja valor sin cobrar.', c: 'El par mayor no es un farol. Quieres que igualen manos peores.' },
   },
 });
@@ -2117,13 +2117,13 @@ put('decide-on-the-river', 8, {
   type: 'choice', answer: 'b',
   en: {
     p: 'Step 2, the bluffs. Which fact makes calling a river bet better?',
-    o: ['Opponent is cautious, rarely bluffs', 'Many obvious draws missed', 'The river paired the board'],
+    o: ['Opponent is cautious, rarely bluffs', 'They bluff many missed draws', 'The river paired the board'],
     x: 'A player with many missed draws in their betting range makes the call better; a cautious player who rarely bluffs makes it worse.',
     w: { a: 'A cautious player who rarely bluffs makes the call worse.', c: 'A paired board adds full houses to their value hands, not bluffs.' },
   },
   es: {
     p: 'Paso 2, los faroles. ¿Qué hecho mejora igualar una apuesta en el river?',
-    o: ['Rival prudente, rara vez farolea', 'Fallaron muchos proyectos evidentes', 'El river emparejó el tablero'],
+    o: ['Rival prudente, rara vez farolea', 'Farolea con muchos proyectos fallidos', 'El river emparejó el tablero'],
     x: 'Un jugador con muchos proyectos fallidos en su rango de apuesta mejora la igualada; un jugador prudente que rara vez farolea la empeora.',
     w: { a: 'Un jugador prudente que rara vez farolea empeora la igualada.', c: 'Un tablero emparejado añade full house a sus manos de valor, no faroles.' },
   },
@@ -2133,17 +2133,17 @@ put('decide-on-the-river', 9, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'Facing a river bet with a bluff-catcher, raising is a good way to win more from their bluffs.',
-    x: 'False. Bluffs fold to a raise and value hands call or re-raise. Call if you win more often than the price, fold if not, and raise only when worse hands can call the raise.',
+    x: 'False. Calling already beats their bluffs. If those hands fold to a raise, they pay nothing extra.',
   },
   es: {
     p: 'Ante una apuesta en el river con un atrapafaroles, subir es una buena forma de ganar más a sus faroles.',
-    x: 'Falso. Los faroles se retiran ante una subida y las manos de valor igualan o vuelven a subir. Iguala si ganas más a menudo que el precio, retírate si no, y sube solo cuando manos peores puedan igualar la subida.',
+    x: 'Falso. Al igualar ya ganas a sus faroles. Si se retiran ante una subida, no pagan nada más.',
   },
 });
 
 put('decide-on-the-river', 10, {
   type: 'scenario', answer: 'c',
-  scenario: { heroCards: ['Qc', 'Jc'], board: ['Qh', '9h', '5c', '2d', '3s'], pot: 40, toCall: 20 },
+  scenario: { heroCards: ['Qc', 'Jc'], board: ['Qh', '9h', '5c', '2d', '3s'], pot: 60, toCall: 20 },
   en: {
     p: 'The heart draw missed. Your opponent bets 20 into 40. How often must you win to call?',
     note: 'Pot 40, bet 20',
@@ -2162,7 +2162,7 @@ put('decide-on-the-river', 10, {
 
 put('decide-on-the-river', 11, {
   type: 'scenario', answer: 'b',
-  scenario: { heroCards: ['Qc', 'Jc'], board: ['Qh', '9h', '5c', '2d', '3s'], pot: 40, toCall: 20 },
+  scenario: { heroCards: ['Qc', 'Jc'], board: ['Qh', '9h', '5c', '2d', '3s'], pot: 60, toCall: 20 },
   en: {
     p: 'You know this player only bets the river with two pair or better. What is your play?',
     note: 'Pot 40, bet 20',
@@ -2479,6 +2479,7 @@ put('groups-of-hands', 0, {
     w: { b: 'Fixing on one exact hand makes you stop noticing everything else they could hold.', c: 'Other players play differently from you, so keep several hands in mind.' },
   },
   es: {
+    note: 'Apuesta quien subió preflop',
     p: 'Rara vez conoces las cartas exactas de un rival. ¿Con qué debes empezar cuando apuesta en este flop?',
     o: ['Varias manos posibles, que reduces según actúa', 'Una mano exacta que mantienes toda la mano', 'Solo la mano con la que tú jugarías así'],
     x: 'Empieza con varias manos posibles, como reyes fuertes, otros pares y faroles, y reduce el grupo cada vez que pasa, apuesta, iguala o sube.',
@@ -2489,15 +2490,15 @@ put('groups-of-hands', 0, {
 put('groups-of-hands', 1, {
   type: 'choice', answer: 'a',
   en: {
-    p: 'Narrowing a range works like a funnel. What happens to the range on every street?',
-    o: ['It gets narrower as each action removes hands', 'It gets wider as more cards come', 'It stays exactly the same'],
-    x: 'Start with their range and remove hands as each action tells you more, so the funnel gets narrower on every street.',
-    w: { b: 'New actions remove hands. They do not add hands back in.', c: 'Each check, bet, call or raise tells you something, so the range changes.' },
+    p: 'How should you update a range after a call?',
+    o: ['Give more weight to hands likely to call', 'It gets wider as more cards come', 'It stays exactly the same'],
+    x: 'Consider the price. A draw might call a small bet much more often than a large one.',
+    w: { b: 'More board cards do not give your opponent more possible starting hands.', c: 'Each check, bet, call or raise tells you something, so the range changes.' },
   },
   es: {
-    p: 'Reducir un rango funciona como un embudo. ¿Qué le pasa al rango en cada calle?',
-    o: ['Se estrecha porque cada acción quita manos', 'Se ensancha porque salen más cartas', 'Se queda exactamente igual'],
-    x: 'Empieza con su rango y quita manos a medida que cada acción te dice más, así que el embudo se estrecha en cada calle.',
+    p: '¿Cómo ajustas el rango de un rival que acaba de igualar?',
+    o: ['Doy más peso a las manos que suelen igualar', 'Se ensancha porque salen más cartas', 'Se queda exactamente igual'],
+    x: 'Considera el precio. Con un proyecto, es más probable que iguale una apuesta pequeña que una grande.',
     w: { b: 'Las nuevas acciones quitan manos. No vuelven a añadirlas.', c: 'Cada pase, apuesta, igualada o subida te dice algo, así que el rango cambia.' },
   },
 });
@@ -2525,14 +2526,14 @@ put('bet-with-a-purpose', 4, {
   en: {
     p: 'Tap the two questions to ask before every bet.',
     o: ['If they call, which worse hands call?', 'If they fold, which better hands fold?', 'Will this bet show me where I stand?', 'How much did I lose last hand?'],
-    x: 'If worse hands call, bet for value. If better hands fold, a bluff can work. If you can answer neither, the bet has no purpose.',
-    w: { c: 'Betting to find out where you stand costs chips, because only better hands keep playing.', d: 'Past results do not change this bet.' },
+    x: 'If worse hands call, bet for value. If better hands fold, a bluff can work. On the river, check back if neither is possible.',
+    w: { c: 'A bet can cost chips without revealing what your opponent holds.', d: 'Past results do not change this bet.' },
   },
   es: {
     p: 'Toca las dos preguntas que debes hacerte antes de cada apuesta.',
     o: ['Si iguala, ¿qué manos peores igualan?', 'Si se retira, ¿qué manos mejores se retiran?', '¿Me mostrará esta apuesta cómo voy?', '¿Cuánto perdí en la mano anterior?'],
-    x: 'Si igualan manos peores, apuesta por valor. Si se retiran manos mejores, un farol puede funcionar. Si no puedes responder ninguna, la apuesta no tiene propósito.',
-    w: { c: 'Apostar para saber cómo vas cuesta fichas, porque solo siguen jugando las manos mejores.', d: 'Los resultados pasados no cambian esta apuesta.' },
+    x: 'Si igualan manos peores, apuesta por valor. Si se retiran manos mejores, un farol puede funcionar. En el river, pasa también si ninguna opción es posible.',
+    w: { c: 'Una apuesta puede costar fichas sin revelar la mano de tu rival.', d: 'Los resultados pasados no cambian esta apuesta.' },
   },
 });
 
@@ -2564,6 +2565,7 @@ put('small-flop-bet', 4, {
     w: { b: 'Low connected flops suit the caller. A dry king-high flop suits the raiser.', c: 'The raiser holds more strong kings and big pairs, so one side is ahead.' },
   },
   es: {
+    pos: 'Botón',
     p: 'Subiste desde el botón y la ciega grande igualó. El flop es K-8-3 de tres palos. ¿Al rango de quién favorece?',
     o: ['Al tuyo, quien subió antes del flop', 'Al de la ciega grande que igualó', 'A ninguno'],
     x: 'Es un flop seco y alto. Quien subió tiene aquí más reyes fuertes y pares altos, y por eso funciona bien una apuesta pequeña.',
@@ -2580,13 +2582,13 @@ put('larger-bet', 0, {
     p: 'You flopped a set of eights. Tap every hand that might call a bigger bet and that you beat.',
     o: ['K-Q, top pair', 'Two hearts, a flush draw', 'K-K, a set of kings', 'Q-J, no pair'],
     x: 'A king and a heart draw can both keep calling a bigger bet, and your set beats them now. Pick a size those hands can continue against.',
-    w: { c: 'A set of kings beats your set of eights.', d: 'Q-J has no pair and no draw here, so it folds to a bigger bet.' },
+    w: { c: 'A set of kings beats your set of eights.', d: 'Q-J needs two more cards to make a straight and usually folds to a large bet.' },
   },
   es: {
     p: 'Ligaste un set de ochos. Toca cada mano que podría igualar una apuesta mayor y a la que ganas.',
     o: ['K-Q, par mayor', 'Dos corazones, proyecto de color', 'K-K, set de reyes', 'Q-J, sin par'],
     x: 'Un rey y un proyecto de corazones pueden seguir igualando una apuesta mayor, y tu set les gana ahora. Elige un tamaño ante el que esas manos puedan continuar.',
-    w: { c: 'Un set de reyes gana a tu set de ochos.', d: 'Q-J no tiene par ni proyecto aquí, así que se retira ante una apuesta mayor.' },
+    w: { c: 'Un set de reyes gana a tu set de ochos.', d: 'Q-J necesita dos cartas más para formar una escalera y suele retirarse ante una apuesta grande.' },
   },
 });
 
@@ -2610,16 +2612,16 @@ put('larger-bet', 1, {
 put('larger-bet', 2, {
   type: 'choice', answer: 'b',
   en: {
-    p: 'A flush draw hits on the next card about 19.1% of the time. Which bet charges it more than one card is worth?',
+    p: 'A flush draw hits the turn about 19.1% of the time. Which bet leaves the bigger gap between that chance and the equity required to call?',
     o: ['One-third pot: caller needs 20%', 'Three-quarter pot: caller needs 30%'],
-    x: 'Needing 30% against a 19.1% chance makes the draw overpay. The one-third-pot price of 20% is close to fair for it.',
-    w: { a: '20% is close to the draw’s 19.1%, so that price is near fair, not expensive.' },
+    x: 'Both prices exceed 19.1%. The gap to 30% is much wider than the gap to 20%. Other ways to win can affect the call.',
+    w: { a: '20% is just above 19.1%. Look for the wider gap.' },
   },
   es: {
-    p: 'Un proyecto de color liga en la siguiente carta alrededor del 19.1% de las veces. ¿Qué apuesta le cobra más de lo que vale una carta?',
+    p: 'Un proyecto de color se completa en el turn alrededor del 19.1% de las veces. ¿Qué apuesta deja más diferencia entre esa probabilidad y la equidad necesaria para igualar?',
     o: ['Un tercio del bote: quien iguala necesita el 20%', 'Tres cuartos del bote: quien iguala necesita el 30%'],
-    x: 'Necesitar el 30% con un 19.1% de probabilidad hace que el proyecto pague de más. El precio del 20% con un tercio del bote es casi justo para él.',
-    w: { a: 'El 20% está cerca del 19.1% del proyecto, así que ese precio es casi justo, no caro.' },
+    x: 'Ambos precios superan el 19.1%. La diferencia hasta el 30% es mayor que hasta el 20%. Otras formas de ganar influyen en la decisión.',
+    w: { a: 'El 20% apenas supera el 19.1%. Busca la diferencia mayor.' },
   },
 });
 
@@ -2634,7 +2636,7 @@ put('check-behind', 0, {
     w: { b: 'Nobody has bet, so there is nothing to call or raise.', c: 'Checking is always allowed when nobody has bet.' },
   },
   es: {
-    p: 'Actúas último con par medio y tu único rival pasa. ¿Qué puedes hacer?',
+    pos: 'Actúas último', p: 'Actúas último con par medio y tu único rival pasa. ¿Qué puedes hacer?',
     o: ['Pasar para cerrar la ronda, o apostar', 'Igualar o subir su pase', 'Tienes que apostar'],
     x: 'Cuando todos te pasan y actúas último, puedes pasar para cerrar la ronda de apuestas, o apostar. Pasar mantiene el bote pequeño.',
     w: { b: 'Nadie ha apostado, así que no hay nada que igualar ni subir.', c: 'Pasar siempre está permitido cuando nadie ha apostado.' },
@@ -2651,7 +2653,7 @@ put('check-behind', 1, {
     w: { a: 'Second pair is not two pair or better. Big bets get paid mostly by better hands.', c: 'Your pair can still win at showdown. Checking behind keeps it in the hand.' },
   },
   es: {
-    p: 'Segundo par, actúas último y tu rival pasa. ¿En qué categoría está y qué suele ser mejor que apostar?',
+    pos: 'Actúas último', p: 'Segundo par, actúas último y tu rival pasa. ¿En qué categoría está y qué suele ser mejor que apostar?',
     o: ['Categoría 1: apostar fuerte en cada calle', 'Categoría 3: pasar detrás', 'Categoría 4: abandonar el bote'],
     x: 'El segundo par es una mano media, Categoría 3. Pasar detrás cierra la ronda, y con una mano media suele ser mejor que apostar. No es rendirse.',
     w: { a: 'El segundo par no es doble par ni algo mejor. Las apuestas grandes las pagan sobre todo manos mejores.', c: 'Tu par todavía puede ganar en el enfrentamiento final. Pasar detrás lo mantiene en la mano.' },
@@ -2670,7 +2672,7 @@ put('several-opponents', 0, {
     w: { d: 'K-2 missed this flop. But one miss among three players is not enough for a bluff to win.' },
   },
   es: {
-    p: 'Fallaste contra tres rivales. Toca cada mano que podría tener uno de ellos y que seguirá con gusto.',
+    note: 'Tres rivales', p: 'Fallaste contra tres rivales. Toca cada mano que podría tener uno de ellos y que seguirá con gusto.',
     o: ['9-5', '10-9', '8-8', 'K-2'],
     x: '9-5 y 10-9 forman escalera, y 8-8 forma un set. Con tres rivales, la probabilidad de que alguien haya conectado no deja de crecer.',
     w: { d: 'K-2 falló este flop. Pero un fallo entre tres jugadores no basta para que gane un farol.' },
@@ -2682,14 +2684,14 @@ put('several-opponents', 1, {
   scenario: { heroCards: ['Ah', 'Qc'], board: ['Ts', '8d', '5c'], note: 'Three opponents called' },
   en: {
     p: 'You raised with ace-queen and three players called. The flop is 10-8-5. What do you hold?',
-    o: ['Ace-high, no pair', 'Top pair', 'A straight draw'],
-    x: 'Neither your ace nor your queen paired, and you have no straight draw. Your ace-high hand faces three separate decisions.',
+    o: ['Ace-high, no pair', 'Top pair', 'A straight draw with one card needed'],
+    x: 'Your ace and queen are unpaired. You could make a straight with a jack and a king, but you need both cards. You have ace-high now.',
     w: { b: 'Top pair needs one of your cards to match the 10, the highest board card.', c: 'Ace-queen with 10-8-5 is not four cards in a row or one card short of a straight.' },
   },
   es: {
-    p: 'Subiste con as-dama y tres jugadores igualaron. El flop es 10-8-5. ¿Qué tienes?',
-    o: ['As alto, sin par', 'Par mayor', 'Un proyecto de escalera'],
-    x: 'Ni tu as ni tu dama emparejaron, y no tienes proyecto de escalera. Tu mano de as alto se enfrenta a tres decisiones distintas.',
+    note: 'Tres rivales igualaron', p: 'Subiste con as-dama y tres jugadores igualaron. El flop es 10-8-5. ¿Qué tienes?',
+    o: ['As alto, sin par', 'Par mayor', 'Escalera a falta de una carta'],
+    x: 'Tu as y tu dama no forman pareja. Podrías completar una escalera con una jota y un rey, pero necesitas ambas cartas. Ahora tienes as alto.',
     w: { b: 'Para el par mayor una de tus cartas tiene que coincidir con el 10, la carta más alta del tablero.', c: 'As-dama con 10-8-5 no son cuatro cartas seguidas ni le falta una sola carta para la escalera.' },
   },
 });
@@ -2723,7 +2725,7 @@ put('bet-again', 5, {
     w: { a: 'High flops like A-K-4 suit the raiser. Low connected ones suit the caller.', c: 'The caller hits this kind of flop more, so one side is clearly ahead.' },
   },
   es: {
-    p: 'Primera pregunta antes de una apuesta de continuación: ¿al rango de quién favorece este flop 9-8-7?',
+    pos: 'Agresor contra ciega grande', p: 'Primera pregunta antes de una apuesta de continuación: ¿al rango de quién favorece este flop 9-8-7?',
     o: ['A quien subió antes del flop', 'A la ciega grande que igualó', 'A ninguno'],
     x: 'Los flops bajos y conectados favorecen a la ciega grande, que iguala con muchas manos que aquí forman pares, escaleras y proyectos. Eso apunta a pasar.',
     w: { a: 'Los flops altos como A-K-4 favorecen a quien subió. Los bajos y conectados favorecen a quien igualó.', c: 'Quien igualó liga más este tipo de flop, así que un lado va claramente por delante.' },
@@ -2752,15 +2754,15 @@ put('build-a-pot', 1, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['7s', '7h'], board: ['Kd', '7c', '4s'] },
   en: {
-    p: 'Beginners with this set often check so they do not scare anyone away. What is that called, and is it usually right?',
-    o: ['Slow-playing, usually a mistake', 'Slow-playing, always right', 'A value bet, usually right'],
-    x: 'Checking a strong hand to lure opponents in is slow-playing, and it is usually a mistake: weaker hands like a king would have paid a bet.',
+    p: 'You check back your set to trap a player who would call now with a king. What is the risk?',
+    o: ['Slow-playing may cost you value', 'Slow-playing, always right', 'A value bet, usually right'],
+    x: 'Slow-playing disguises your strength. A player willing to pay now might fold on a later street.',
     w: { b: 'Slow-playing works only rarely, on very dry boards against players who bluff.', c: 'A value bet puts chips in. Checking is the opposite.' },
   },
   es: {
-    p: 'Con este set, los principiantes suelen pasar para no asustar a nadie. ¿Cómo se llama eso y suele ser correcto?',
-    o: ['Jugar lento, suele ser un error', 'Jugar lento, siempre es correcto', 'Una apuesta por valor, suele ser correcto'],
-    x: 'Pasar con una mano fuerte para atraer a los rivales es jugar lento (slow-play), y suele ser un error: manos más débiles como un rey habrían pagado una apuesta.',
+    p: 'Pasas detrás con tu set para tender una trampa a quien pagaría ahora con un rey. ¿Qué riesgo corres?',
+    o: ['Jugar lento puede costarte valor', 'Jugar lento, siempre es correcto', 'Una apuesta por valor, suele ser correcto'],
+    x: 'Jugar lento oculta tu fuerza. Un rival dispuesto a pagar ahora podría retirarse en otra calle.',
     w: { b: 'Jugar lento funciona muy pocas veces, en tableros muy secos contra jugadores que se tiran faroles.', c: 'Una apuesta por valor mete fichas. Pasar es lo contrario.' },
   },
 });
@@ -2787,13 +2789,13 @@ put('small-river-value-bet', 0, {
 put('small-river-value-bet', 1, {
   type: 'choice', answer: 'a',
   en: {
-    p: 'On the river no more cards come. Which test decides a thin value bet?',
+    p: 'Against one river opponent who never raises, ignoring ties and rake, what should you ask about calls?',
     o: ['Of the hands that call, do I beat more than half?', 'Am I sure I am ahead?', 'Will my opponent fold?'],
     x: 'If you beat more than half of the hands that would call, the bet earns chips even though a better hand sometimes calls.',
     w: { b: 'You do not need certainty. You need to beat most of the hands that call.', c: 'Folds earn nothing from a value bet. You want worse hands to call.' },
   },
   es: {
-    p: 'En el river no salen más cartas. ¿Qué prueba decide una apuesta de valor ajustado?',
+    p: 'Contra un solo rival que nunca sube en el river, sin empates ni comisión, ¿qué debes preguntarte sobre las igualadas?',
     o: ['De las manos que igualan, ¿le gano a más de la mitad?', '¿Estoy seguro de ir por delante?', '¿Se retirará mi rival?'],
     x: 'Si ganas a más de la mitad de las manos que igualarían, la apuesta gana fichas aunque a veces iguale una mano mejor.',
     w: { b: 'No necesitas certeza. Necesitas ganar a la mayoría de las manos que igualan.', c: 'Las retiradas no ganan nada con una apuesta de valor. Quieres que igualen manos peores.' },
@@ -2811,7 +2813,7 @@ put('medium-hand-control', 0, {
     w: { b: 'A check never makes anyone fold.', c: 'You keep your cards and can still win at showdown.' },
   },
   es: {
-    p: 'Tu segundo par puede ganar en el enfrentamiento final. Tu rival pasa en el turn. ¿Qué consigues al pasar detrás?',
+    pos: 'Actúas último', p: 'Tu segundo par puede ganar en el enfrentamiento final. Tu rival pasa en el turn. ¿Qué consigues al pasar detrás?',
     o: ['Mantener el bote pequeño y ver el river gratis', 'Que se retiren sus reyes', 'Abandonar el bote'],
     x: 'Con una mano que puede ganar en el enfrentamiento final, pasar mantiene el bote pequeño y te deja ver el river gratis. Vuelve a evaluar si apuesta en el river.',
     w: { b: 'Pasar nunca hace que nadie se retire.', c: 'Conservas tus cartas y todavía puedes ganar en el enfrentamiento final.' },
@@ -2822,13 +2824,13 @@ put('medium-hand-control', 1, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['9s', '9d'], board: ['Jc', '7h', '2s'] },
   en: {
-    p: 'You hold 9-9 on J-7-2, a medium hand, and bet the flop, turn and river. By the river, who is still calling?',
+    p: 'You hold 9-9 on J-7-2. The turn and river change little. If you bet big on all three streets, who is most likely to call the river?',
     o: ['Mostly better hands', 'Mostly worse hands', 'Nobody ever calls'],
     x: 'Weaker hands fold along the way, so after three bets mostly better hands are still calling. That is why a medium hand skips a betting round.',
     w: { b: 'Worse hands rarely call three bets. They fold on the flop or turn.', c: 'Jacks, two pairs and sets keep calling, and they beat you.' },
   },
   es: {
-    p: 'Tienes 9-9 en J-7-2, una mano media, y apuestas en el flop, el turn y el river. Al llegar al river, ¿quién sigue igualando?',
+    p: 'Tienes 9-9 en J-7-2. El turn y el river cambian poco. Si apuestas fuerte en las tres calles, ¿quién suele pagar en el river?',
     o: ['Sobre todo manos mejores', 'Sobre todo manos peores', 'Nadie iguala nunca'],
     x: 'Las manos más débiles se retiran por el camino, así que tras tres apuestas siguen igualando sobre todo manos mejores. Por eso una mano media se salta una ronda de apuestas.',
     w: { b: 'Las manos peores rara vez igualan tres apuestas. Se retiran en el flop o el turn.', c: 'Las jotas, los dobles pares y los sets siguen igualando, y te ganan.' },
@@ -2860,14 +2862,14 @@ put('big-raise-reconsider', 1, {
   en: {
     p: 'An opponent raises you on the turn. What does the Baluga Theorem tell you?',
     o: ['Think hard about whether one pair is still good', 'Always re-raise with top pair', 'Turn raises are usually bluffs'],
-    x: 'When an opponent raises you on the turn, think hard about whether one pair is still good. Most everyday players rarely bluff-raise the turn.',
-    w: { b: 'Re-raising one pair only gets called by the hands that beat you.', c: 'Far fewer players bluff-raise the turn than bluff the flop.' },
+    x: 'Reassess one pair. The size, board and your opponent’s tendencies all matter.',
+    w: { b: 'A re-raise can drive away weaker hands.', c: 'Look at the player and the board before assuming a bluff.' },
   },
   es: {
     p: 'Un rival te sube en el turn. ¿Qué te dice el teorema de Baluga?',
     o: ['Piensa bien si un solo par sigue siendo bueno', 'Vuelve a subir siempre con par mayor', 'Las subidas en el turn suelen ser faroles'],
-    x: 'Cuando un rival te sube en el turn, piensa bien si un solo par sigue siendo bueno. La mayoría de los jugadores habituales rara vez suben de farol en el turn.',
-    w: { b: 'Volver a subir con un solo par solo lo igualan las manos que te ganan.', c: 'Muchos menos jugadores suben de farol en el turn que los que farolean en el flop.' },
+    x: 'Reevalúa tu par. Importan el tamaño, el tablero y las tendencias de tu rival.',
+    w: { b: 'Una resubida puede ahuyentar a manos peores.', c: 'Considera al rival y el tablero antes de suponer que es un farol.' },
   },
 });
 
@@ -2912,16 +2914,16 @@ put('bluff-with-a-draw', 0, {
   type: 'choice', answer: 'a',
   scenario: { heroCards: ['Ah', '6h'], board: ['Jh', '5h', '3c', 'Ks'] },
   en: {
-    p: 'You bet four hearts on the turn. You can win if they fold now, or a river heart can still complete your hand. What is this bet called?',
+    p: 'You bet a heart draw on the turn hoping a pair folds. You can win if they fold now, or a river heart can still complete your hand. What is this bet called?',
     o: ['A semi-bluff', 'A value bet', 'A slow-play'],
     x: 'A bet with a draw that can win by a fold now or by improving later is a semi-bluff.',
-    w: { b: 'A value bet wants a worse hand to call. Right now your four hearts are behind.', c: 'A slow-play checks a strong hand. You are betting a draw.' },
+    w: { b: 'A value bet wants a worse hand to call. Here you want a better hand to fold.', c: 'A slow-play checks a strong hand. You are betting a draw.' },
   },
   es: {
-    p: 'Apuestas cuatro corazones en el turn. Puedes ganar si se retira ahora, o un corazón en el river todavía puede completar tu mano. ¿Cómo se llama esta apuesta?',
+    p: 'Apuestas con un proyecto de color de corazones en el turn para que se retire un par. Puedes ganar si se retira ahora, o un corazón en el river todavía puede completar tu mano. ¿Cómo se llama esta apuesta?',
     o: ['Un semi-farol', 'Una apuesta por valor', 'Jugar lento'],
     x: 'Una apuesta con un proyecto que puede ganar porque se retiren ahora o porque mejore después es un semi-farol.',
-    w: { b: 'Una apuesta por valor quiere que iguale una mano peor. Ahora mismo tus cuatro corazones van por detrás.', c: 'Jugar lento es pasar con una mano fuerte. Tú estás apostando un proyecto.' },
+    w: { b: 'Una apuesta por valor quiere que iguale una mano peor. Aquí buscas que se retire una mano mejor.', c: 'Jugar lento es pasar con una mano fuerte. Tú estás apostando un proyecto.' },
   },
 });
 
@@ -2931,14 +2933,14 @@ put('bluff-with-a-draw', 1, {
   en: {
     p: 'How is a semi-bluff different from a pure bluff with nothing?',
     o: ['It can still improve if called', 'It always wins when called', 'It needs no fold to win now'],
-    x: 'A pure bluff loses whenever it is called. A semi-bluff is behind now but can improve, usually a draw, so it has a second way to win.',
-    w: { b: 'A semi-bluff is behind when called. It can improve, not win for sure.', c: 'Winning the pot right now still needs a fold. The draw is the backup.' },
+    x: 'A pure bluff relies on folds. A semi-bluff can also win by improving after a call.',
+    w: { b: 'Your draw can miss or improve to a second-best hand.', c: 'Winning the pot right now still needs a fold. The draw is the backup.' },
   },
   es: {
     p: '¿En qué se diferencia un semi-farol de un farol puro sin nada?',
     o: ['Todavía puede mejorar si lo igualan', 'Siempre gana cuando lo igualan', 'No necesita una retirada para ganar ahora'],
-    x: 'Un farol puro pierde siempre que lo igualan. Un semi-farol va por detrás ahora pero puede mejorar, normalmente un proyecto, así que tiene una segunda forma de ganar.',
-    w: { b: 'Un semi-farol va por detrás cuando lo igualan. Puede mejorar, no ganar seguro.', c: 'Ganar el bote ahora mismo sigue necesitando una retirada. El proyecto es el respaldo.' },
+    x: 'Un farol puro depende de las retiradas. Un semifarol también puede ganar al mejorar si te igualan.',
+    w: { b: 'Tu proyecto puede fallar o mejorar sin llegar a ganar.', c: 'Ganar el bote ahora mismo sigue necesitando una retirada. El proyecto es el respaldo.' },
   },
 });
 
@@ -2948,14 +2950,14 @@ put('bluff-candidate', 0, {
   scenario: { heroCards: ['8c', '7d'], board: ['Ks', '6c', '5h', '2d', 'Qh'] },
   en: {
     p: 'Neither a four nor a nine arrived, so your straight draw missed. What do you hold on the river?',
-    o: ['Eight-high, no pair', 'A straight', 'A pair of eights'],
-    x: 'You hold only eight-high. It cannot win by checking, so it is a bluff candidate if a better hand could fold.',
+    o: ['King-high, no pair', 'A straight', 'A pair of eights'],
+    x: 'Your best five cards are king, queen, eight, seven and six. You have king-high with little showdown value.',
     w: { b: 'A straight needed a four or a nine. Neither came.', c: 'No eight is on the board, so your eight is unpaired.' },
   },
   es: {
     p: 'No salió ni un cuatro ni un nueve, así que tu proyecto de escalera falló. ¿Qué tienes en el river?',
-    o: ['Ocho alto, sin par', 'Una escalera', 'Un par de ochos'],
-    x: 'Solo tienes ocho alto. No puede ganar pasando, así que es candidata a farol si una mano mejor podría retirarse.',
+    o: ['Rey alto, sin par', 'Una escalera', 'Un par de ochos'],
+    x: 'Tus cinco mejores cartas son rey, dama, ocho, siete y seis. Tienes rey alto con poco valor al mostrar las cartas.',
     w: { b: 'La escalera necesitaba un cuatro o un nueve. No salió ninguno.', c: 'No hay ningún ocho en el tablero, así que tu ocho no está emparejado.' },
   },
 });
@@ -2965,11 +2967,11 @@ put('bluff-candidate', 1, {
   scenario: { heroCards: ['As', 'Jd'], board: ['Ks', '9d', '6s', '3c', '2s'] },
   en: {
     p: 'A bluff should pass all three tests on the checklist, or you should not bluff.',
-    x: 'False. The first and third tests are musts. The blocker is a bonus that makes a good bluff better, not a requirement.',
+    x: 'False. A useful blocker can help, but you can bluff without one if better hands could fold.',
   },
   es: {
     p: 'Un farol debe superar las tres pruebas de la lista, o no deberías tirarlo.',
-    x: 'Falso. La primera y la tercera prueba son obligatorias. El bloqueador es un extra que mejora un buen farol, no un requisito.',
+    x: 'Falso. Un bloqueador útil ayuda, pero puedes farolear sin él si manos mejores podrían retirarse.',
   },
 });
 
@@ -2980,13 +2982,13 @@ put('who-to-bluff', 4, {
   en: {
     p: 'Your opponent’s earlier checks and calls make strong hands unlikely. What is a range with few strong hands at the top called?',
     o: ['A capped range', 'A dry board', 'A calling station'],
-    x: 'That is a capped range. Even a solid player is a good bluff target when their range is capped.',
+    x: 'That is a capped range. A bluff still needs enough folds to cover its cost.',
     w: { b: 'Dry describes the board’s cards, not an opponent’s range.', c: 'A calling station is a type of player who calls almost every bet.' },
   },
   es: {
     p: 'Los pases e igualadas anteriores de tu rival hacen poco probables las manos fuertes. ¿Cómo se llama un rango con pocas manos fuertes en la parte alta?',
     o: ['Un rango limitado', 'Un tablero seco', 'Un calling station'],
-    x: 'Es un rango limitado. Incluso un jugador sólido es un buen objetivo para un farol cuando su rango está limitado.',
+    x: 'Es un rango limitado. Un farol aún necesita suficientes retiradas para cubrir su coste.',
     w: { b: 'Seco describe las cartas del tablero, no el rango de un rival.', c: 'Un calling station es un tipo de jugador que iguala casi todas las apuestas.' },
   },
 });
@@ -3019,7 +3021,7 @@ put('decide-on-the-river', 7, {
     w: { a: '25% is the price of a half-pot bet.', c: '40 ÷ 80 leaves your own call out of the final pot.' },
   },
   es: {
-    p: 'Tu rival apuesta 40 en un bote de 40. Debes igualar 40. ¿Con qué frecuencia debes ganar para no perder?',
+    note: 'El bote incluye su apuesta de 40', p: 'Tu rival apuesta 40 en un bote de 40. Debes igualar 40. ¿Con qué frecuencia debes ganar para no perder?',
     o: ['25%', '33.3%', '50%'],
     x: 'Tu igualada deja el bote en 120, y 40 ÷ 120 es una de cada tres, el 33.3%. Una apuesta del tamaño del bote exige ganar más que una de medio bote.',
     w: { a: 'El 25% es el precio de una apuesta de medio bote.', c: '40 ÷ 80 deja tu propia igualada fuera del bote final.' },
