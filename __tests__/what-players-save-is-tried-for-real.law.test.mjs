@@ -25,6 +25,7 @@ test('a block or an unblock in any list reaches all three', () => {
 
 /** A signed-in client over plain rows. `broken` tables answer an error, as a refused write does. */
 function world(broken = []) {
+  let nextId = 0;
   const rows = { poker_news: [{ id: 'n1' }] };
   const client = () => ({
     rpc: async () => { rows.friendships = []; rows.social_follows = [{ id: 1 }]; return { data: { success: true } }; },
@@ -37,7 +38,14 @@ function world(broken = []) {
         maybeSingle: async () => answer(rows[table][0] ?? null),
         insert: (row) => { result = () => {
           if (rows.blocked_users?.length && ['friendships', 'social_follows'].includes(table)) return { data: null, error: { message: 'not available' } };
-          const out = answer(null); if (!out.error) rows[table].push({ id: rows[table].length + 1, ...row }); return out;
+          const saved = { id: ++nextId, ...row };
+          const out = answer([saved]);
+          if (out.error) return out;
+          rows[table].push(saved);
+          if (table === 'friendships' && (!rows.notifications || !broken.includes('stale'))) {
+            rows.notifications = [{ data: { friendship_id: saved.id } }];
+          }
+          return out;
         }; return q; },
         delete: () => { result = () => { const was = rows[table]; rows[table] = []; return answer(was); }; return q; },
         then: (yes, no) => Promise.resolve().then(() => result()).then(yes, no),
@@ -53,6 +61,11 @@ test('every action passes when the product works, and nothing is left behind', a
   const { rows, args } = world();
   assert.equal((await runSteps(playerActions(args))).failed, 0);
   assert.deepEqual([rows.blocked_users, rows.news_bookmarks, rows.news_read_later], [[], [], []]);
+});
+
+test('a retained notice pointing at the declined request fails the repeat request check', async () => {
+  const [, request] = playerActions(world(['stale']).args).find(([title]) => title === 'Decline A Friend Request');
+  await assert.rejects(request, /stale request/);
 });
 
 test('one refused save fails its own step, is named in the alert, and hides no other', async () => {
