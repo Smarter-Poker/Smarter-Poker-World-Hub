@@ -18,6 +18,7 @@ import { stageOf } from './guidance.mjs';
 import { STAGE_STATUSES } from './playerRows.mjs';
 import { microTaskLink, taskWords } from './sendToPhone.mjs';
 import { whatToDo } from './whatToDo.mjs';
+import { deadlineAtMs, deadlineReminderDue, timeLeftWords } from './offerDeadline.mjs';
 
 export const REMINDER_TYPE = 'micro_task_reminder';
 export const REMINDER_MIN_AGE_DAYS = 1;
@@ -74,10 +75,27 @@ export function pickReminder({ ledgerRows, activityRows, catalogRows, sent = new
       && (item.stage === 'started' || item.stage === 'waiting') && !item.claimSubmitted && item.stageNote !== PENDING_NOTE
       && live.has(item.id) && (sent.get(item.id) || 0) < REMINDERS_PER_TASK;
   });
-  // A task they have not heard about first, then the newest.
-  due.sort((a, b) => (sent.get(a.id) || 0) - (sent.get(b.id) || 0));
+  // A published deadline inside 36 hours comes first, then a task they have not
+  // heard about, then the newest.
+  due.sort((a, b) => {
+    const aDue = deadlineReminderDue(deadlineAtMs(live.get(a.id), a.startedAt), now) ? 0 : 1;
+    const bDue = deadlineReminderDue(deadlineAtMs(live.get(b.id), b.startedAt), now) ? 0 : 1;
+    return aDue - bDue || (sent.get(a.id) || 0) - (sent.get(b.id) || 0);
+  });
   for (const item of due) {
-    const words = reminderWords(live.get(item.id), paid.get(item.id.toLowerCase()));
+    const offer = live.get(item.id);
+    const deadlineAt = deadlineAtMs(offer, item.startedAt);
+    if (deadlineReminderDue(deadlineAt, now)) {
+      const left = timeLeftWords(deadlineAt, now);
+      const name = taskWords(offer.title);
+      return {
+        offerKey: item.id,
+        nth: (sent.get(item.id) || 0) + 1,
+        title: `${name}: ${left}`,
+        body: `Finish The Remaining Steps Before The Deadline. Never Pay To Earn Diamonds.`,
+      };
+    }
+    const words = reminderWords(offer, paid.get(item.id.toLowerCase()));
     if (words) return { offerKey: item.id, nth: (sent.get(item.id) || 0) + 1, ...words };
   }
   return null;

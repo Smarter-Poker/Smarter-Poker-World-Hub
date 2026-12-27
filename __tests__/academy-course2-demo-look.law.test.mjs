@@ -24,7 +24,7 @@ import { COURSE2_DEMO_REVISIONS } from '../src/content/academy/course2/course2De
 import { COURSE2_LESSONS } from '../src/content/academy/course2/course2Curriculum.mjs';
 import { COURSE2_DEMO_SCRIPTS } from '../scripts/academy-video/course2DemoScripts.mjs';
 import {
-  TONE_NAMES, demoPictureHash, demoRevisionsSource, frameSvg, readDemoRenders, staleDemos,
+  TONE_NAMES, readDemoLoudness, demoPictureHash, demoRevisionsSource, frameSvg, readDemoRenders, staleDemos,
 } from '../scripts/academy-video/renderCourse2Demos.mjs';
 import { TONES, paletteColours, refusedHue } from '../scripts/academy-video/clipPalette.mjs';
 
@@ -147,4 +147,12 @@ test('the demonstration workflow renders on GitHub, commits only to a same-repos
   assert.doesNotMatch(wf, /vercel|deploy|supabase/i, 'renders and commits only; deploys nothing');
   const gate = read('.github/workflows/academy-regression-gate.yml');
   assert.match(gate, /__tests__\/academy-course2-demo-look\.law\.test\.mjs/, 'this law runs in the Academy gate');
+});
+
+test('Course 2 isolates loudnorm measurements from trailing FFmpeg stream stats', () => {
+  const report = { input_i: '-20.53', input_tp: '-4.12' };
+  const log = '[Parsed_loudnorm_0]\n' + JSON.stringify(report, null, 2);
+  assert.deepEqual(readDemoLoudness(log), report);
+  assert.deepEqual(readDemoLoudness(log + '\n[out#0/null] audio:8625KiB'), report);
+  assert.throws(() => readDemoLoudness('missing report'), SyntaxError);
 });
