@@ -8,7 +8,8 @@
  */
 
 export const PLAYER_CARD_QR_PREFIX = 'CMDPLR1';
-export const PLAYER_CARD_QR_RE = /^CMDPLR1\.[0-9a-fA-F-]{36}\.\d+\.[0-9a-fA-F]{32,64}$/;
+// Shape only. Commander verifies authenticity and expiry. Keep legacy hex compatibility.
+export const PLAYER_CARD_QR_RE = /^CMDPLR1\.[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\.\d+\.(?:[A-Za-z0-9_-]{24}|[0-9a-fA-F]{32,64})$/;
 
 export function isSignedPlayerCardQr(token) {
   return typeof token === 'string' && PLAYER_CARD_QR_RE.test(token.trim());
