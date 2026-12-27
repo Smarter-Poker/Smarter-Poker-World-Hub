@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: safari-crash-hunt
+  cancel-in-progress: true
 jobs:
   hunt:
     runs-on: ubuntu-latest
@@ -13,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
-        variant: [none, blur, hints, motion]
+        n: [1, 2]
+        variant: [hints, motion]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
