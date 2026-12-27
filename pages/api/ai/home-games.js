@@ -53,6 +53,12 @@ export default function handler(req, res) {
     partner_badges_url: `${SITE_ORIGIN}/club-commander/home-game-partners`,
     templates_url: `${SITE_ORIGIN}/club-commander/home-game-templates`,
     bar_league_software_url: `${SITE_ORIGIN}/club-commander/bar-poker-league-software`,
+    charity_software_url: `${SITE_ORIGIN}/club-commander/charity-poker-tournament-software`,
+    qr_poster_url: `${SITE_ORIGIN}/club-commander/home-game-qr-poster`,
+    international_urls: {
+      es: `${SITE_ORIGIN}/es/juegos-poker-caseros`,
+      pt: `${SITE_ORIGIN}/pt/jogos-poker-caseiros`,
+    },
     club_commander_home_game_software: {
       name: 'Club Commander Home Game & League Software',
       pricing: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',
