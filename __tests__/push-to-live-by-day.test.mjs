@@ -1,7 +1,7 @@
 // How long a finished change takes to reach players, from instants GitHub keeps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byDay, changes, median, QUERY } from '../scripts/push-to-live.mjs';
+import { byDay, changes, median, mostFailed, QUERY, tries } from '../scripts/push-to-live.mjs';
 
 const at = (clock, day = '26') => `2026-12-${day}T${clock}:00Z`;
 const commit = ({ number, finished, tested, merged, live }) => ({
@@ -45,4 +45,40 @@ test('an instant GitHub did not give is never zero', () => {
   assert.equal(median([null, null]), null);
   assert.equal(median([4, null, 2]), 3);
   assert.doesNotMatch(QUERY, /mutation/);
+});
+
+const push = (conclusions) => ({ commit: { statusCheckRollup: { contexts: { nodes: [...Object.entries(conclusions).map(([name, conclusion]) => ({ name, conclusion })), {}] } } } });
+const REQUIRED = ['Unit', 'Required browser gates'];
+
+test('a first try is the first push that got an answer', () => {
+  const green = push({ Unit: 'SUCCESS', 'Required browser gates': 'SUCCESS', 'Not required': 'FAILURE' });
+  const replaced = push({ Unit: 'SUCCESS', 'Required browser gates': 'CANCELLED' });
+  // #4905: a newer push cancelled the parts, and the job that adds them up said FAILURE.
+  const stopped = push({ Unit: 'SUCCESS', 'Browser: footer position': 'CANCELLED', 'Required browser gates': 'FAILURE' });
+  const red = push({ Unit: 'SUCCESS', 'Browser: footer position': 'FAILURE', 'Required browser gates': 'FAILURE' });
+  assert.deepEqual(tries([{ commit: {} }, replaced, stopped, green], REQUIRED), { firstTry: true, failedRuns: 0, failedChecks: [] });
+  assert.deepEqual(tries([red, green], REQUIRED), { firstTry: false, failedRuns: 1, failedChecks: ['Browser: footer position'] }, 'the part is named, not the job that adds the parts up');
+  const cutShort = push({ Unit: 'FAILURE', 'Required browser gates': 'CANCELLED' });
+  assert.deepEqual(tries([cutShort, green], REQUIRED), { firstTry: false, failedRuns: 1, failedChecks: ['Unit'] }, 'pushing again before the rest finished does not undo a failure');
+});
+
+test('what cannot be told is not a pass', () => {
+  assert.equal(tries([push({ Unit: 'SUCCESS' })], REQUIRED).firstTry, null, 'a required check that never reported');
+  assert.equal(tries([push({ Unit: 'SUCCESS' })], []).firstTry, null, 'no list of required checks');
+  assert.equal(tries(undefined, REQUIRED).firstTry, null);
+});
+
+test('a day counts its first tries, and the worst checks come first', () => {
+  const change = (number, pushes) => {
+    const row = commit({ number, finished: at('18:00'), tested: at('18:10'), merged: at('18:12'), live: at('18:20') });
+    row.associatedPullRequests.nodes[0].tries = { nodes: pushes };
+    return row;
+  };
+  const green = push({ Unit: 'SUCCESS', 'Required browser gates': 'SUCCESS' });
+  const red = (name) => push({ Unit: 'SUCCESS', [`Browser: ${name}`]: 'FAILURE', 'Required browser gates': 'FAILURE' });
+  const rows = changes([change(1, [green]), change(2, [red('B'), red('B'), green]), change(3, [red('A'), green]), change(4, [])], REQUIRED);
+  const [day] = byDay(rows);
+  assert.deepEqual([day.firstTry, day.failedRuns], [1 / 3, 3], 'the change with no answer is left out');
+  assert.deepEqual(mostFailed(rows), [['Browser: B', 2], ['Browser: A', 1]]);
+  assert.match(QUERY, /tries:commits\(first:15\)/);
 });

@@ -993,3 +993,24 @@ test('Lifetime pack refusal refreshes offers and keeps receipt recovery bound', 
   assert.match(read('pages/hub/club-shop/[itemId].js'), /availability_reason === 'lifetime_included'/);
   assert.match(require('../src/lib/club-arena/shopItemRules.js').ALL_THROWABLES_DESCRIPTION, /All 79 Table Throwables/);
 });
+
+test('Lifetime pack eligibility is checked server-side before either checkout and preserves receipt recovery', async () => {
+  const { shopPackRefusal } = await import('../src/lib/club-arena/shopPackAccess.mjs');
+  for (const [state, expected] of [['lifetime', 'lifetime_included'], ['none', null], ['vip', null], ['trial', null], ['invalid', 'verification_unavailable']]) {
+    const db = { rpc: async (name, args) => {
+      assert.equal(name, 'fn_vip_entitlement_report');
+      assert.deepEqual(args, { p_user_id: 'buyer' });
+      return { data: { state } };
+    }};
+    assert.equal(await shopPackRefusal(db, 'buyer'), expected);
+  }
+  assert.equal(await shopPackRefusal({ rpc: async () => ({ error: new Error('offline') }) }, 'buyer'), 'verification_unavailable');
+  const catalog = read('pages/api/club-arena/marketplace-items.js');
+  assert.match(catalog, /shopPackRefusal\(getSupabase\(\), user.id\)/);
+  assert.match(catalog, /quoted.ok === true && refusal/);
+  assert.match(catalog, /isAllThrowablesOffer\(i\) \? ALL_THROWABLES_DESCRIPTION/);
+  const purchase = read('pages/api/club-arena/marketplace-purchase.js');
+  assert.match(purchase, /await shopPackRefusal\(supabase, user.id\)[\s\S]*?if \(!refusal\) \{[^]*?fn_purchase_club_shop_item_diamonds_v2[^]*?\n    \}\n    if \(!settledResult\?\.success\)[^]*?\.eq\('charge_reference', chargeReference\)/);
+  const card = read('pages/api/store/create-checkout-session.js');
+  assert.match(card, /shopPackRefusal\(getSupabase\(\), userId\)[^]*?refusal === 'verification_unavailable'[^]*?refusal \? \{ ok: false, reason: refusal \}/);
+});

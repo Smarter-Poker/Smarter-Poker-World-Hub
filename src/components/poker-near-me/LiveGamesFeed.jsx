@@ -1513,7 +1513,7 @@ function LiveGamesFeed({
                                     {mergedVenues.length > 200 ? (
                                         <>Showing <span style={{ color: '#ef4444', fontWeight: 800 }}>200</span> Of {mergedVenues.length} Poker Venues</>
                                     ) : (
-                                        <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> Poker Venues</>
+                                        <><span style={{ color: '#ef4444', fontWeight: 800 }}>{mergedVenues.length}</span> {mergedVenues.length === 1 ? 'Poker Venue' : 'Poker Venues'}</>
                                     )}
                                     {filterGameType !== 'all' && <span style={{ color: '#3fb950' }}> · {filterGameType.toUpperCase()}</span>}
                                     {filterStakes !== 'any' && <span style={{ color: '#ffffff' }}> · {filterStakes}</span>}

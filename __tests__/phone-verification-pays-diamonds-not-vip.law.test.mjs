@@ -106,6 +106,7 @@ const ALLOWED = [
   // status, not an offer for verifying a phone (#4269's membership screens).
   /complimentary/i,
   /free VIP month ends on its own/i,
+  /^\s*title = 'Your Free VIP Month Has Ended';$/, // the same term, once it is over: the $1 card (2026-12-26)
 ];
 
 function walk(dir, out) {

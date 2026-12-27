@@ -245,7 +245,6 @@ export function scoreSurveyQuality({ answers = {}, timingsMs = {}, totalSeconds 
   const hardFail = rushed || missing.length > 0
     || attentionMisses >= ATTENTION_MISS_FAIL
     || contradictions.length >= 2
-    || (habitStraight && interestStraight)
     || Boolean(openA || openB || sameOpen)
     || (speeding && (attentionMisses > 0 || contradictions.length > 0));
 

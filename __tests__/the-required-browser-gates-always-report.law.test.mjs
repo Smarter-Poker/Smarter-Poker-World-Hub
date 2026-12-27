@@ -69,12 +69,12 @@ test('it passes only when every gate passed, or when none was needed', () => {
 });
 
 test('only a change that cannot reach a page skips the browsers', () => {
-    for (const files of [['docs/x.md'], ['CLAUDE.md', '.agent/audits/a.md'], ['supabase/migrations/1_a.sql', '__tests__/a.test.mjs'], ['.github/workflows/stale.yml']]) {
+    for (const files of [['docs/x.md'], ['CLAUDE.md', '.agent/audits/a.md'], ['supabase/migrations/1_a.sql', '__tests__/a.test.mjs'], ['supabase/history/a.json', 'tests/a.test.mjs', '.husky/pre-push'], ['.github/workflows/stale.yml']]) {
         assert.equal(changesTheApp(files), false, files.join());
     }
     for (const file of ['pages/index.js', 'src/a.css', 'public/a.svg', 'data/a.json', 'next.config.js', 'middleware.ts', 'package.json', 'package-lock.json',
         'playwright.config.ts', 'e2e/a.spec.ts', 'scripts/copy-reader-assets.mjs', 'vendor/commander-shared/a.js', '.github/workflows/global-footer-e2e.yml',
-        'content/a.md', 'src/docs/a.md', 'pages/docs/a.md', 'a-new-folder/a.txt']) {
+        'content/a.md', 'src/docs/a.md', 'src/tests/a.js', 'scripts/ci/a.mjs', 'scripts/a.mjs', 'supabase/functions/a.ts', 'pages/docs/a.md', 'a-new-folder/a.txt']) {
         assert.equal(changesTheApp(['docs/x.md', file]), true, `${file} must run the browser gates`);
     }
     for (const unreadable of [[], undefined, null]) assert.equal(changesTheApp(unreadable), true, 'could not tell runs everything');
@@ -83,14 +83,21 @@ test('only a change that cannot reach a page skips the browsers', () => {
 test('the app is built once, and every browser job uses that build', () => {
     const builders = Object.entries(wf.jobs).filter(([, job]) => job.steps.some((s) => /npm run build|next build|run-build-half\.mjs app/.test(s.run ?? ''))).map(([key]) => key);
     assert.deepEqual(builders, ['browser-build'], 'a second build is five more minutes on every pull request');
-    assert.deepEqual(runners.sort(), [...gated, 'pnm-render', 'pnm-trivia-marketplace'].sort());
+    // 2026-12-26: two jobs that nobody required ended last. Agents waited for them
+    // by hand, and #4922 merged while Home Games was red.
+    assert.deepEqual(runners.sort(), [...gated].sort(), 'a job that uses this build is a part of the required check, or nobody reads it');
     for (const key of runners) {
         const job = wf.jobs[key];
         assert.match(job.if, /needs\.browser-build\.outputs\.app == 'true' && /, key);
         const restore = job.steps.find((s) => s.id === 'production_build');
         assert.match(restore.run, /browser-build-archive\.mjs restore[\s\S]*node scripts\/patch-next\.js/, key);
     }
-    for (const key of gated) assert.ok(!parts[key].strategy && !parts[key]['continue-on-error'], key);
+    for (const key of gated) {
+        assert.ok(!parts[key]['continue-on-error'], key);
+        // GitHub answers for a matrix only when every copy of it passed.
+        if (parts[key].strategy) assert.equal(parts[key].strategy['fail-fast'], false, `${key}: one failure must not hide the others`);
+        assert.doesNotMatch(parts[key].if, /merge_group/, `${key} must run in the merge queue`);
+    }
 });
 
 test('the two halves are exactly the one build command, with nothing lost', () => {
@@ -148,10 +155,12 @@ test('every gate the owner made required runs once, in a required part', () => {
         /029-bankroll-toke-smarterdesign\.spec\.ts/, /videoLibraryOneFrameBrowser\.mjs/, /e2e\/mobile-budget\.spec\.ts/, /worldHubLayoutBrowser\.mjs/,
         /038-hub-routes-zero-pageerror-canary/, /zap-gate\.mjs/, /personalAssistantBrowser\.mjs/, /videoLibraryOwnerToolsBrowser\.mjs/, /videoLibraryLearningBrowser\.mjs/,
         /videoLibraryChannelsBrowser\.mjs/, /videoLibraryPersonalBrowser\.mjs/, /025-horses-console-phase9/, /036-preflop-charts/, /032-image-header-help/,
+        /home-games-live-seats\.spec\.ts e2e\/home-games-320\.spec\.ts/, /trivia-performance-budget/, /trivia-pwa-rollback/, /browser-race-proof\/run\.cjs/, /05-diamond-store/, /pnm-smarterdesign-render/,
         /024-world-menu-mobile-phase3/, /test e2e\/022-world-menu-visual\.spec\.ts e2e\/023/,
     ];
     for (const gate of gates) assert.equal(steps.filter((s) => gate.test(s.run ?? '')).length, 1, `${gate} must run exactly once in the required parts`);
-    assert.doesNotMatch(steps.map((s) => s.run ?? '').join('\n'), /--retries/, 'each spec keeps its own playwright.config.ts policy');
+    // Home Games alone turns retries off: a seat that shows up on the second try is the defect.
+    assert.doesNotMatch(steps.map((s) => s.run ?? '').join('\n').replace('home-games-webkit --workers=2 --retries=0', ''), /--retries/, 'each spec keeps its own playwright.config.ts policy');
     const budget = parts[steps.find((s) => /mobile-budget\.spec/.test(s.run ?? '')).part];
     assert.equal(budget.steps.filter((s) => /playwright test/.test(s.run ?? '')).length, 1, 'a load budget must not be measured beside another gate');
 });
@@ -169,12 +178,11 @@ test('suites that ran one after another stay in separate parts', () => {
         assert.ok(partOf(a) && partOf(b), `${a} and ${b} must both run`);
         assert.notEqual(partOf(a), partOf(b), `${a} and ${b} in one part make every pull request wait for both`);
     }
-    const render = wf.jobs['pnm-render'];
+    const render = wf.jobs['browser-poker-near-me'];
     const shards = render.strategy.matrix.shard;
     assert.deepEqual(shards, shards.map((_, i) => i + 1));
     const run = render.steps.find((s) => /pnm-smarterdesign-render/.test(s.run ?? '')).run;
     assert.ok(run.includes(`--shard=\${{ matrix.shard }}/${shards.length}`), 'a shard total that disagrees with the matrix silently drops tests');
-    assert.ok(!wf.jobs['pnm-trivia-marketplace'].steps.some((s) => /pnm-smarterdesign-render/.test(s.run ?? '')));
 });
 
 test('the footer spec is partitioned, never duplicated or dropped', () => {

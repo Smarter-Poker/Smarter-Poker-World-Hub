@@ -1338,7 +1338,7 @@ export default function App({ Component, pageProps }) {
                   <meta key="og-url" property="og:url" content={defaultCanonical || 'https://smarter.poker/'} />
                 )}
                 <meta key="og-title" property="og:title" content="Smarter.Poker: Free Poker Training, Clubs And Live Games" />
-                <meta key="og-description" property="og:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling." />
+                <meta key="og-description" property="og:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play. No Buy-In Necessary." />
                 {/* og-card.jpg is the 1200x630 hero crop of og-default.png
                     (2026-09-17). The full poster is 1200x2151; every social
                     card crops to about 1.91:1, so it showed a random band of
@@ -1353,7 +1353,7 @@ export default function App({ Component, pageProps }) {
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-site" name="twitter:site" content="@SmarterPoker" />
                 <meta key="twitter-title" name="twitter:title" content="Smarter.Poker: Free Poker Training, Clubs And Live Games" />
-                <meta key="twitter-description" name="twitter:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling." />
+                <meta key="twitter-description" name="twitter:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play. No Buy-In Necessary." />
                 <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/images/og-card.jpg" />
               </>
             )}

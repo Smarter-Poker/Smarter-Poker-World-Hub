@@ -96,8 +96,14 @@ export default function MyTournaments() {
         totalBuyin: tournaments.reduce((sum, r) => sum + (r.buyin || 0) + (r.fee || 0), 0),
     };
 
+    const tournamentsHead = (
+            <SEOHead title="My Tournaments" description="Your Tournament History On Smarter.Poker" noindex={true} />
+    );
+
     if (loading) return (
         <div className="min-h-screen bg-[#18191A] pb-20">
+            {tournamentsHead}
+            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>My Tournaments</h1>
             <style>{`
                 @keyframes mt-shimmer { 0% { background-position: -600px 0; } 100% { background-position: 600px 0; } }
                 .mt-skel { background-image: linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.04) 100%); background-size: 600px 100%; animation: mt-shimmer 1.4s ease-in-out infinite; border-radius: 6px; }
@@ -145,7 +151,7 @@ export default function MyTournaments() {
 
     return (
         <>
-            <SEOHead title="My Tournaments" description="Your Tournament History On Smarter.Poker" noindex={true} />
+            {tournamentsHead}
             <div className="min-h-screen bg-[#18191A] text-[#E4E6EB] font-['Inter'] pb-20">
                 {/* Header */}
                 <div className="bg-[#242526] border-b border-[#3A3B3C] px-4 py-4">

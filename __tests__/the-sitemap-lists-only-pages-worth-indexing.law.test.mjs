@@ -106,21 +106,33 @@ test('no route the sitemap lists is only a redirect', () => {
   assert.deepEqual(offenders, [], `the sitemap lists redirects:\n${offenders.join('\n')}`);
 });
 
+const stripComments = (src) => src
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+/** Unconditional noindex on the page a crawler is sent to. Query-only and preview-only noindex stay allowed. */
+const declaresUnconditionalNoindex = (src) => {
+  const code = stripComments(src);
+  return /(?:^|[\s<{])noindex(?:\s*=\s*\{\s*true\s*\})?(?:\s|\/|>|$)/m.test(code)
+    || /content=["']noindex/i.test(code)
+    || /X-Robots-Tag['"]?\s*,\s*['"][^'"]*noindex/i.test(code)
+    || /robotsDirective\s*=\s*['"]noindex/i.test(code);
+};
+
 test('the sitemap never offers a page that tells crawlers not to index it', () => {
   // The sitemap says "index this" and the page says "do not". The crawler
   // believes the page, so the entry spends budget to be overruled.
   // /hub/trivia/survival did exactly this: listed, noindex, and canonical to
-  // a different URL (AEO phase 3, 2026-09-18).
+  // a different URL (AEO phase 3, 2026-09-18). /hub/toke-tracker did the same
+  // with a bare noindex prop and eight crawlable words (2026-12-23).
   const offenders = [];
   for (const route of sitemapPaths()) {
     const candidates = pageCandidates(route);
     const file = candidates.find((f) => fs.existsSync(path.join(ROOT, f)));
     if (!file) continue;
     const src = read(file);
-    if (/noindex=\{true\}|noindex\s*$|content="noindex/m.test(src) && /noindex/.test(src)) {
-      if (/noindex=\{true\}/.test(src) || /content="noindex/.test(src)) {
-        offenders.push(`${route} (${file}) declares noindex`);
-      }
+    if (declaresUnconditionalNoindex(src)) {
+      offenders.push(`${route} (${file}) declares noindex`);
     }
     // A page whose canonical names a different route is asking not to be the
     // indexed one either.
@@ -130,6 +142,20 @@ test('the sitemap never offers a page that tells crawlers not to index it', () =
     }
   }
   assert.deepEqual(offenders, [], `the sitemap contradicts the page:\n${offenders.join('\n')}`);
+});
+
+test('every public hub page the XML sitemap lists is also in the builder sitemap, and none is unconditionally noindex', () => {
+  const xmlHub = sitemapPaths().filter((route) => route === '/hub' || route.startsWith('/hub/'));
+  const builder = read('src/lib/seo/sitemapBuilders.mjs');
+  assert.ok(xmlHub.includes('/hub/toke-tracker'), 'the public Toke Tracker URL must stay in the XML sitemap');
+  assert.match(builder, /path: '\/hub\/toke-tracker'/, 'the public Toke Tracker URL must stay in the builder sitemap');
+  const offenders = [];
+  for (const route of xmlHub) {
+    const file = pageCandidates(route).find((f) => fs.existsSync(path.join(ROOT, f)));
+    if (!file) continue;
+    if (declaresUnconditionalNoindex(read(file))) offenders.push(`${route} (${file})`);
+  }
+  assert.deepEqual(offenders, [], `a public hub sitemap page became noindex:\n${offenders.join('\n')}`);
 });
 
 test('no admin console is advertised in the public sitemap', () => {
@@ -186,6 +212,7 @@ test('the routes that carry the products are still there', () => {
     '/hub/video-library',
     '/hub/preflop-charts',
     '/hub/trivia',
+    '/hub/toke-tracker',
   ]) {
     assert.ok(listed.has(route), `the sitemap must still list ${route}`);
   }

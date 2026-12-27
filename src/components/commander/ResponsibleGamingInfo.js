@@ -70,8 +70,8 @@ export default function ResponsibleGamingInfo({ as = 'h2' }) {
       </Heading>
       <p style={styles.lead}>
         Club Commander Is Room Management Software For Live Poker Venues, So The Controls Below Govern
-        Waitlists, Tournament Registration And Check In At Participating Rooms. There Is No Real-Money
-        Gambling On Smarter.Poker Itself: Club Chips Are Play Credits With No Cash Value And Diamonds Are A
+        Waitlists, Tournament Registration And Check In At Participating Rooms. Smarter.Poker Itself
+        Is Free To Play: Club Chips Are Play Credits With No Cash Value And Diamonds Are A
         Promotional Rewards Currency. Every Control Here Is Free, Takes Effect Straight Away, And Is Yours
         To Set Without Asking A Venue.
       </p>
@@ -104,7 +104,7 @@ export default function ResponsibleGamingInfo({ as = 'h2' }) {
       </p>
 
       <p style={styles.compliance}>
-        Free To Play. 18+. Diamonds And Chips Have No Cash Value.{' '}
+        Free To Play. Diamonds And Chips Have No Cash Value.{' '}
         <Link href="/hub/commander" style={styles.inlineLink}>
           Club Commander
         </Link>

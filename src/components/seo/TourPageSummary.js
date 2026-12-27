@@ -183,7 +183,7 @@ export default function TourPageSummary({ code, name, type, website, stops = [],
           the page's FAQPage graph is built from. */}
       <FaqSection faqs={tourFaqs({ code, name, stops: stopList.filter((stop) => stop.timing !== 'past') })} id="tour-faq" />
       <p style={styles.compliance}>
-        Schedules And Results Come From The Tour Operators And Can Change. 18+.{' '}
+        Schedules And Results Come From The Tour Operators And Can Change.{' '}
         <Link href="/terms" style={styles.inlineLink}>Terms</Link>
         <Link href="/privacy" style={styles.inlineLink}>Privacy</Link>
       </p>

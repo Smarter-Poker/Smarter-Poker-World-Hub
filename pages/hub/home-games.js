@@ -9,28 +9,9 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
-const HOME_GAMES_FAQS = [
-    {
-        question: 'How Do I Find Poker Home Games Near Me?',
-        answer: 'Smarter.Poker Home Games Directory Provides An Interactive Map And Verified Listings Of Private Poker Home Games, Social Clubs, And Player-Hosted Games Nationwide With Location And Schedule Details.',
-    },
-    {
-        question: 'Are Poker Home Games Legal To Host?',
-        answer: 'In Most US Jurisdictions, Private Poker Games In A Residence Where No Rake, Admission Fee, Or Commercial Profit Is Taken By The Host Are Legal Social Gambling. Always Review Local Municipal Ordinances.',
-    },
-    {
-        question: 'Can I Charge Rake At A Private Poker Home Game?',
-        answer: 'No. Taking A Rake, Seat Fee, Or Time Collection From Poker Pots Generally Violates Social Gambling Exemptions And Requires Commercial Casino Licensing. Smarter.Poker Is Free To Use And Prohibits Real-Money Gambling On Platform.',
-    },
-    {
-        question: 'How Does Smarter.Poker Help Home Game Hosts?',
-        answer: 'Smarter.Poker Provides Free Host Tools Including RSVP Seat Management, Digital Waitlists, Blind Timer Clocks, Automated Player SMS Reminders, And Chip Distribution Calculators.',
-    },
-    {
-        question: 'Can Players RSVP And Join Waitlists Online?',
-        answer: 'Yes. Players Can Browse Upcoming Home Game Schedules, Reserve Open Seats, And Join Digital Waitlists Directly From Mobile And Desktop Browsers.',
-    },
-];
+import { HOME_GAMES_FAQS as HOME_GAMES_DISCOVERY_FAQS, HOME_GAMES_INTRO } from '../../src/content/seo/discoveryFeatureCopy.mjs';
+
+const HOME_GAMES_FAQS = HOME_GAMES_DISCOVERY_FAQS;
 
 // AEO phase 3 (2026-09-17): 4,942 server-rendered words, the largest page
 // on the site, and no structured data at all.
@@ -38,7 +19,7 @@ const HOME_GAMES_SCHEMA = hubProductSchema({
     path: '/hub/home-games',
     name: 'Smarter.Poker Home Games',
     description:
-        'Find Private Poker Home Games Near You, Join The Local Community, Or Host Your Own With Invites, Seating And Results Handled For You. Free To Play, No Real-Money Gambling.',
+        'Find Private Poker Home Games Near You, Join The Local Community, Or Host Your Own With Invites, Seating And Results Handled For You. Free To Play. No Buy-In Necessary.',
     trail: [['Hub', '/hub'], ['Home Games', '/hub/home-games']],
     faqs: HOME_GAMES_FAQS,
 });
@@ -673,7 +654,7 @@ export default function HomeGamesPage() {
         <>
             <SEOHead
                 title="Poker Home Games Near You: Find Or Host One"
-                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Real-Money Gambling."
+                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Buy-In Necessary."
                 canonical="/hub/home-games"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
@@ -1105,6 +1086,9 @@ export default function HomeGamesPage() {
                     includeUnlockGate={false}
                 />
             </div>
+            <p style={{ maxWidth: 920, margin: '24px auto', padding: '0 16px', color: '#dbe7f3', lineHeight: 1.6 }}>
+                {HOME_GAMES_INTRO}
+            </p>
             <FaqSection faqs={HOME_GAMES_FAQS} />
             <HubPageSummary page="home-games" />
         </>

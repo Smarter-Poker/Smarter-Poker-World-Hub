@@ -157,17 +157,20 @@ test('consistency traps catch age, years, stakes, and ZIP mismatches', () => {
   assert.equal(result.passed, false);
 });
 
-test('straight-lining both grids fails the response', () => {
+test('uniform answers in both grids keep the penalties but pass at 70', () => {
   const answers = passingAnswers();
-  answers.habit_grid = { play_online: 'often', play_live: 'often', study: 'often', home_game: 'often' };
-  answers.interest_grid = { training: 'very', near_me: 'very', clubs: 'very', bankroll: 'very' };
-  const result = scoreSurveyQuality({
-    answers,
-    timingsMs: passingTimings(answers),
-    totalSeconds: 280,
-  });
-  assert.equal(result.passed, false);
+  answers.habit_grid = { play_online: 'rarely', play_live: 'rarely', study: 'rarely', home_game: 'rarely' };
+  answers.interest_grid = { training: 'slight', near_me: 'slight', clubs: 'slight', bankroll: 'slight' };
+  const input = { answers, timingsMs: passingTimings(answers), totalSeconds: 280 };
+  const result = scoreSurveyQuality(input);
+  assert.equal(result.score, 70);
+  assert.equal(result.passed, true);
   assert.ok(result.flags.includes('zero_variance_grids'));
+
+  const below = scoreSurveyQuality({ ...input, answers: { ...answers, attn_rarely: 'often' } });
+  assert.equal(below.score, 55);
+  assert.equal(below.passed, false);
+  assert.equal(scoreSurveyQuality({ ...input, totalSeconds: MIN_TOTAL_SECONDS - 1 }).passed, false);
 });
 
 test('open-ended quality rejects mash, copies, short answers, and duplicates', () => {

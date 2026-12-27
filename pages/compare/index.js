@@ -926,7 +926,7 @@ function CompareHubPage() {
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Cost</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free With An Account; Document Scanning With VIP Or A Day Pass</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free With Diamonds Or VIP; Document Scanning With VIP Or A Day Pass</td>
                 </tr>
               </tbody>
             </table>

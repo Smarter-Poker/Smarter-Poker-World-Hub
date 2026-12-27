@@ -48,10 +48,10 @@ function PokerDealerTokeTrackerPage() {
     <FeatureLanderLayout
       title="Poker Dealer Toke Tracker & Shift Scheduler"
       metaTitle="Poker Dealer Toke Tracker & Shift Scheduler | Smarter.Poker"
-      description="Free Toke Tracker For Poker Dealers. Log Downs And Tokes, See Your Average Per Down, Keep A Shift Calendar And Print An Annual Summary."
+      description="Track Poker Dealer Downs, Shifts And Tip Income. Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up."
       canonical="/features/poker-dealer-toke-tracker"
       gaps={gaps}
-      badgeText="Free For Dealers"
+      badgeText="Free With Diamonds Or VIP"
       primaryCtaText="Open Toke Tracker"
       primaryCtaHref="/hub/toke-tracker"
       secondaryCtaText="View Plain-Text Spec"

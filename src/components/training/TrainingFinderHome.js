@@ -40,7 +40,7 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
         <img className={styles.heroArt} src="/images/training/finder/training-games-hero.webp"
           width="926" height="388" alt="" loading="eager" fetchpriority="high" decoding="sync" />
         <div className={styles.heroCopy}>
-          <h1>Training<br />Games</h1>
+          <h1>Training Games</h1>
           <p>Find Your Next Game</p>
         </div>
         <button type="button" className="sd-header-help" data-focus-custom=""

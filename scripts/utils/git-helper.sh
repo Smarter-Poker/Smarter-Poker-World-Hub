@@ -434,7 +434,8 @@ view_pr() {
 merge_pr() {
     local pr="${1:-}"
     
-    gh pr merge $pr --squash --delete-branch
+    # GitHub merges it the moment the required checks pass (PUBLISHING.md).
+    gh pr merge $pr --squash --auto --delete-branch
 }
 
 # ============================================

@@ -284,6 +284,7 @@ const SCAN_SKIP = [
   'src/lib/research/satelliteFacts.mjs',
   // Exercise review ledger: fingerprints, no prose.
   'src/lib/training/catalogExerciseReviews.mjs',
+  'src/lib/training/catalogExerciseReviews.json',
 ];
 /**
  * Sentences that mention a satellite next to a number about something else.

@@ -74,7 +74,8 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderVideoCoachingMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderVideoCoachingMarkdown();
+    const { renderWithLiveVenueStats } = await import('../../src/lib/server/venueStats.mjs');
+    const mdContent = await renderWithLiveVenueStats(renderVideoCoachingMarkdown);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     res.write(mdContent);

@@ -194,6 +194,7 @@ export default function CommanderClaimVenuePage() {
       <PokerNearMeFamilyNav />
 
       <main
+        className="pnm-claim-page"
         id="main-content"
         tabIndex={-1}
         style={{

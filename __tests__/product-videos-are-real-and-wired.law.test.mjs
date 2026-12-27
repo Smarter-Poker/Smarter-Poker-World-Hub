@@ -205,7 +205,7 @@ test('the words follow the product record and the copy rules', () => {
   const free = Object.fromEntries(PRODUCT_VIDEOS.map((item) => [item.slug, item.transcript.at(-1)]));
   assert.equal(PRODUCT_FACTS['poker-equity-calculators'].price, 'Free, No Account Needed');
   assert.match(free['plo5-plo6-odds-calculator'], /Free, With No Account Needed/);
-  assert.match(PRODUCT_FACTS['poker-dealer-toke-tracker'].answer, /Annual Summary Are Free With An Account/);
+  assert.match(PRODUCT_FACTS['poker-dealer-toke-tracker'].answer, /Free With Diamonds Or VIP/);
   assert.match(free['poker-dealer-toke-tracker'], /Free With An Account/);
   assert.match(PRODUCT_FACTS['home-poker-games'].answer, /Listing, Hosting And Joining Are Free\. Smarter\.Poker Takes No Rake And Handles No Money\./);
   assert.match(free['home-poker-games'], /Listing, Hosting And Joining Are Free\. Smarter\.Poker Takes No Rake And Handles No Money\./);

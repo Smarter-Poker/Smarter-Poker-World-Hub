@@ -56,7 +56,7 @@ export const ALL_FEATURES = [
     slug: 'poker-dealer-toke-tracker',
     title: 'Poker Dealer Toke Tracker & Shift Scheduling',
     badge: 'Casino Dealer Suite',
-    description: 'Log Downs And Tokes, See Your Average Per Down And Per Hour, Keep A Shift Calendar, And Print An Annual Summary. Free With An Account; Document Scanning With VIP Or 25 Diamonds Per 24 Hours.',
+    description: 'Log Downs And Tokes, See Your Average Per Down And Per Hour, Keep A Shift Calendar, And Print An Annual Summary. Free With Diamonds Or VIP. Every Player Gets 500+ Free Diamonds When They Sign Up; Document Scanning With VIP Or 25 Diamonds Per 24 Hours.',
     href: '/features/poker-dealer-toke-tracker',
     appHref: '/hub/toke-tracker',
     mdHref: '/features/poker-dealer-toke-tracker.md',

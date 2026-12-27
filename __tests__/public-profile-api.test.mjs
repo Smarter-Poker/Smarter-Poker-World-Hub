@@ -37,10 +37,15 @@ const ROW = {
   diamonds: 999,
 };
 
-function load({ row = ROW, dbError = null, limited = false, accents = { data: [], error: null } } = {}) {
+function load({ row = ROW, resolverError = null, dbError = null, limited = false, accents = { data: [], error: null } } = {}) {
   const calls = { tables: [], rateLimit: [], reports: [] };
   const supabase = {
     async rpc(name, params) {
+      if (name === 'get_public_profile_by_username') {
+        calls.resolution = params;
+        const matches = row?.username.toLowerCase() === params.p_username;
+        return { data: matches ? [row] : [], error: resolverError };
+      }
       calls.rpc = { name, params };
       return accents;
     },
@@ -53,7 +58,7 @@ function load({ row = ROW, dbError = null, limited = false, accents = { data: []
               return {
                 async maybeSingle() {
                   calls.query = { columns, column, value };
-                  return { data: dbError ? null : row, error: dbError };
+                  return { data: dbError || row?.username !== value ? null : row, error: dbError };
                 },
               };
             },
@@ -162,6 +167,31 @@ test('invalid input and rate limits stop before the service read', async () => {
   await limited.handler(req, res);
   assert.equal(res.statusCode, 429);
   assert.deepEqual(limited.calls.tables, []);
+});
+
+test('mixed-case stored names resolve without exposing lookup fields or suspended profiles', async () => {
+  const row = { ...ROW, username: 'River_Player' };
+  for (const username of ['River_Player', 'river_player', 'RIVER_PLAYER']) {
+    const { handler, calls } = load({ row });
+    const { req, res } = request({ username });
+    await handler(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.profile.username, row.username);
+    assert.equal(calls.resolution.p_username, 'river_player');
+    assert.equal(calls.query.value, row.username);
+    assert.equal('email' in res.body.profile, false);
+    assert.equal('status' in res.body.profile, false);
+  }
+  for (const [options, status] of [
+    [{ row: { ...row, status: 'suspended' } }, 404],
+    [{ row, resolverError: { code: '42501' } }, 503],
+  ]) {
+    const { handler } = load(options);
+    const { req, res } = request({ username: 'river_player', view: 'reward-cosmetics' });
+    await handler(req, res);
+    assert.equal(res.statusCode, status);
+    assert.equal(res.body.success, false);
+  }
 });
 
 test('absent or ineligible is 404, while an unavailable owner read is 503', async () => {

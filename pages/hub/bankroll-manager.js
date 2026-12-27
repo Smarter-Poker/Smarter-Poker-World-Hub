@@ -50,7 +50,7 @@ const BANKROLL_SCHEMA = hubProductSchema({
   path: '/hub/bankroll-manager',
   name: 'Smarter.Poker Bankroll Manager',
   description:
-    'Bankroll Tracking For Poker Players: Log Sessions, Analyse Leaks, Track ROI And See Variance Over Time. Free To Use, No Real-Money Gambling.',
+    'Bankroll Tracking For Poker Players: Log Sessions, Analyse Leaks, Track ROI And See Variance Over Time. Free To Use, No Buy-In Necessary.',
   applicationCategory: 'FinanceApplication',
   trail: [['Hub', '/hub'], ['Bankroll Manager', '/hub/bankroll-manager']],
   faqs: BANKROLL_MANAGER_FAQS,
@@ -1612,7 +1612,7 @@ export default function BankrollManagerPage() {
     <PageTransition>
       
       <SEOHead
-        title="Bankroll Manager - Track Your Poker Profits"
+        title="Poker Bankroll Manager Session Log"
         description="Professional Bankroll Tracking For Poker Players. Monitor Sessions, Analyze Leaks, Track ROI, And Visualize Trends With Detailed Analytics And Variance Analysis."
         canonical="/hub/bankroll-manager"
         jsonLd={BANKROLL_SCHEMA}
