@@ -50,12 +50,12 @@ const RAW_QUESTIONS = [
       { id: 'd', label: 'Seven' },
     ],
     correctOptionId: 'a',
-    explanation: "Each player gets two private cards. Five shared cards are dealt face up in the middle, and you make your best five-card hand from all seven.",
+    explanation: "Each player gets two private cards. If the hand reaches the river, the board has five shared cards. Three arrive on the flop, one on the turn and one on the river. Choose the best five of the seven available cards.",
   },
   {
     id: 'pt-2',
     courseId: 'course-1-1',
-    prompt: 'Two players post blinds before the cards are dealt. Which player posts the big blind?',
+    prompt: 'At a full six-player table with a live button, which player posts the big blind?',
     options: [
       { id: 'a', label: 'The player directly to the left of the dealer button' },
       { id: 'b', label: 'The second player to the left of the dealer button' },
@@ -63,7 +63,7 @@ const RAW_QUESTIONS = [
       { id: 'd', label: 'The player directly to the right of the dealer button' },
     ],
     correctOptionId: 'b',
-    explanation: 'The small blind sits directly left of the button and the big blind sits next to it, the second seat to the left of the button.',
+    explanation: 'The small blind sits directly left of the button and the big blind sits next to it, the second seat to the left of the button. Heads-up, the button posts the small blind and the other player posts the big blind.',
   },
   {
     id: 'pt-3',
@@ -103,7 +103,7 @@ const RAW_QUESTIONS = [
       { id: 'd', label: 'Your opponent wins: their king and nine are both clubs' },
     ],
     correctOptionId: 'a',
-    explanation: 'Both players have a pair of nines with the jack and seven from the board. The next card decides it: your ace beats their king. Suits never break a tie.',
+    explanation: 'Both players pair the nine. Compare kickers from highest to lowest. Your ace beats the king before the shared jack and seven matter. Suits do not break ties.',
   },
   {
     id: 'pt-6',
@@ -147,7 +147,7 @@ const RAW_QUESTIONS = [
   {
     id: 'pt-9',
     courseId: 'course-1-4',
-    prompt: 'Before the flop, which player acts first?',
+    prompt: 'Six players are dealt in with two blinds and no straddle. Who acts first before the flop?',
     options: [
       { id: 'a', label: 'The small blind' },
       { id: 'b', label: 'The big blind' },
@@ -155,12 +155,12 @@ const RAW_QUESTIONS = [
       { id: 'd', label: 'The player on the dealer button' },
     ],
     correctOptionId: 'c',
-    explanation: 'Before the flop the blinds have already put chips in, so the action starts with the player to the left of the big blind and the big blind acts last.',
+    explanation: 'The player immediately left of the big blind acts first. The big blind gets the last initial decision if someone enters the pot. A raise can bring the action back to an earlier player.',
   },
   {
     id: 'pt-10',
     courseId: 'course-1-4',
-    prompt: 'After the flop, if every player is still in the hand, who acts last?',
+    prompt: 'All six players can act on the flop. If nobody raises, who acts last?',
     options: [
       { id: 'a', label: 'The small blind' },
       { id: 'b', label: 'The big blind' },

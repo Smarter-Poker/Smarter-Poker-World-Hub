@@ -293,7 +293,7 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
                 targetRole: 'UTG',
                 prompt: `Dealer Button Is At ${seatLabel(btnSeat)} (${tableMode === '6max' ? '6-Max' : '9-Max'}). Which Seat Acts FIRST Preflop?`,
                 explanation: (ansSeat) =>
-                    `Preflop action always opens immediately clockwise (left) of the Big Blind - making ${ansSeat} (Under the Gun) first to act.`,
+                    `In this game without a straddle, action begins left of the big blind. That makes ${ansSeat} (Under the Gun) first to act.`,
             },
             {
                 key: 'first-postflop',
@@ -307,7 +307,7 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
                 key: 'last-preflop',
                 kind: 'Preflop Closing Option',
                 targetRole: 'BB',
-                prompt: `Dealer Button Is At ${seatLabel(btnSeat)}. If Nobody Raises Preflop, Which Seat Acts LAST With The Option?`,
+                prompt: `Dealer Button Is At ${seatLabel(btnSeat)}. After One Limp And No Raise, Who Has The Option?`,
                 explanation: (ansSeat) =>
                     `${ansSeat} (Big Blind) already posted a live forced bet, so preflop action closes on the Big Blind when everyone limps.`,
             },
