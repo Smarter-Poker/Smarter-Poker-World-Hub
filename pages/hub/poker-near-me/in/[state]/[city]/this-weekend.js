@@ -73,6 +73,7 @@ export default function CityWeekendTournamentsPage({ state, city, canonicalPath,
         related={[
           { name: `Poker Rooms In ${city}`, href: `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}` },
           { name: `Poker Tournaments This Weekend In ${state.name}`, href: `/hub/poker-near-me/in/${state.slug}/tournaments/this-weekend` },
+          { name: `Commander Home Games In ${state.name}`, href: `/hub/home-games/in/${state.code.toLowerCase()}` },
           { name: 'Public Poker Clubs', href: '/hub/poker-clubs' },
         ]}
       />

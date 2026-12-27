@@ -41,6 +41,7 @@ export async function fetchCityPageExtras({ req, state, city }) {
         const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
           .from('commander_home_groups')
           .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+          // in-list: bounded by HOME_GAME_DIRECTORY_GROUP_CHUNK_SIZE
           .in('id', ids));
         const visible = new Set(
           (groupResult.rows || [])

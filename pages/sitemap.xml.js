@@ -223,6 +223,7 @@ const staticPages = [
   { path: '/hub/poker-near-me/compare', priority: '0.8', changefreq: 'weekly' },
   ...POKER_DISCOVERY_SITEMAP_ROUTES,
   { path: '/hub/home-games', priority: '0.9', changefreq: 'daily' },
+  { path: '/hub/poker-clubs', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/es/poker-academy', priority: '0.88', changefreq: 'weekly' },

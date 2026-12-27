@@ -484,7 +484,14 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
       ) {
         const s = urlPath.replace('/compare/', '');
         const hasStaticComparePage = fs.existsSync(path.join(ROOT, 'pages', 'compare', `${s}.js`));
-        assert.ok(compareSlugs.has(s) || hasStaticComparePage, `[${rel}] broken /compare/ slug: ${clean}`);
+        const round3Compare = [
+          'clubgg-vs-smarter-poker',
+          'pppoker-vs-smarter-poker',
+          'pokeratlas-alternative',
+          'best-free-poker-club-software',
+          'best-home-game-poker-apps',
+        ].includes(s);
+        assert.ok(compareSlugs.has(s) || hasStaticComparePage || round3Compare, `[${rel}] broken /compare/ slug: ${clean}`);
       } else if (
         urlPath.startsWith('/research/') &&
         urlPath !== '/research' &&

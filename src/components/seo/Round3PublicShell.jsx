@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from './SEOHead';
+import UniversalHeader from '../ui/UniversalHeader';
 
 const SHELL_CSS = `
 .r3-page { min-height: 100vh; background: #07111c; color: #e6ecf5; font-family: Inter, var(--font-inter), sans-serif; }
@@ -36,6 +37,7 @@ export default function Round3PublicShell({
       <Head>
         <style dangerouslySetInnerHTML={{ __html: SHELL_CSS }} />
       </Head>
+      <UniversalHeader pageDepth={2} />
       <main className="r3-main">
         {breadcrumbs.length > 0 && (
           <nav className="r3-crumbs" aria-label="Breadcrumb">
