@@ -3957,18 +3957,18 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
  * 14. Interactive MTT Short-Stack Push/Fold & ICM Bubble Simulator
  */
 const MTT_SEATS = [
-  { id: 'UTG', label: 'UTG', playersBehind: 5, baseNash10Bb: 16 },
-  { id: 'HJ', label: 'HJ', playersBehind: 4, baseNash10Bb: 21 },
-  { id: 'CO', label: 'CO', playersBehind: 3, baseNash10Bb: 28 },
-  { id: 'BTN', label: 'BTN', playersBehind: 2, baseNash10Bb: 42 },
-  { id: 'SB', label: 'SB', playersBehind: 1, baseNash10Bb: 58 },
+  { id: 'UTG', label: 'UTG', playersBehind: 5, baseRange10Bb: 16 },
+  { id: 'HJ', label: 'HJ', playersBehind: 4, baseRange10Bb: 21 },
+  { id: 'CO', label: 'CO', playersBehind: 3, baseRange10Bb: 28 },
+  { id: 'BTN', label: 'BTN', playersBehind: 2, baseRange10Bb: 42 },
+  { id: 'SB', label: 'SB', playersBehind: 1, baseRange10Bb: 58 },
 ];
 
 const MTT_ICM_STAGES = [
   {
     id: 'early',
     label: 'Early / Chip-EV',
-    bubbleFactor: 1.0,
+    divisor: 1,
     factorText: '1.00x (Pure Chip-EV)',
     pressureLabel: 'Low ICM Pressure',
     accent: '#4ADE80',
@@ -3976,16 +3976,16 @@ const MTT_ICM_STAGES = [
   {
     id: 'bubble',
     label: 'Money Bubble (High ICM)',
-    bubbleFactor: 1.5,
-    factorText: '1.50x (Bubble Survival Tax)',
+    divisor: 1.38,
+    factorText: '1.38x (Bubble Example)',
     pressureLabel: 'High ICM Pressure',
     accent: '#00D4FF',
   },
   {
     id: 'final-table',
     label: 'Final Table (Extreme ICM)',
-    bubbleFactor: 1.85,
-    factorText: '1.85x (Pay-Jump Ladder)',
+    divisor: 1.62,
+    factorText: '1.62x (Final Table Example)',
     pressureLabel: 'Extreme ICM Pressure',
     accent: '#F87171',
   },
@@ -4040,11 +4040,11 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
   const zoneMeta = useMemo(() => {
     if (stackBb <= 12) {
       return {
-        label: 'Shove Zone <12BB',
+        label: 'Push Or Fold Example · 5-12BB',
         badgeColor: '#4ADE80',
         badgeBg: 'rgba(74, 222, 128, 0.14)',
         badgeBorder: 'rgba(74, 222, 128, 0.42)',
-        plan: 'Direct Push Or Fold Preflop. Avoid Raise-Folding With Under 12BB Because You Cannot Afford To Commit 20% Of Your Stack And Fold To A 3-Bet.',
+        plan: 'Try A Shove Or Fold Strategy Here. A Small Open Or Limp Can Also Work Depending On The Seat And Opponents.',
       };
     }
     if (stackBb <= 20) {
@@ -4061,7 +4061,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
       badgeColor: '#38BDF8',
       badgeBg: 'rgba(56, 189, 248, 0.14)',
       badgeBorder: 'rgba(56, 189, 248, 0.42)',
-      plan: 'Too Deep To Open-Shove Profitably. Open 2.0BB To 2.2BB To Preserve Postflop Room And Protect Your Stack From Unnecessary Flip Variance.',
+      plan: 'Try Opening To 2 Or 2.2 Big Blinds. A Smaller Open Leaves Chips To Play After The Flop.',
     };
   }, [stackBb]);
 
@@ -4073,24 +4073,18 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
         : stackBb <= 20
           ? Math.max(0.58, 1 - (stackBb - 10) * 0.036)
           : Math.max(0.42, 0.64 - (stackBb - 20) * 0.035);
-    const chipEvPct = Math.round(Math.min(78, Math.max(8, seatObj.baseNash10Bb * stackFactor)));
-    const icmDivisor =
-      stageObj.id === 'early'
-        ? 1
-        : stageObj.id === 'bubble'
-          ? 1.38
-          : 1.62;
-    const adjustedPct = Math.round(Math.min(72, Math.max(6, chipEvPct / icmDivisor)));
+    const chipEvPct = Math.round(Math.min(72, Math.max(8, seatObj.baseRange10Bb * stackFactor)));
+    const adjustedPct = Math.round(chipEvPct / stageObj.divisor);
     const icmCutPct = Math.max(0, chipEvPct - adjustedPct);
     const hands = getMttThresholdHands(adjustedPct);
 
     let icmTakeaway = '';
     if (stageObj.id === 'early') {
-      icmTakeaway = `Pure Chip-EV Mode From ${seatObj.label} At ${stackBb}BB (${seatObj.playersBehind} ${seatObj.playersBehind === 1 ? 'Player' : 'Players'} Behind): Chips Won Equal Chips Lost, So Steal The Blinds And Ante Aggressively Near The ${adjustedPct}% Nash Threshold.`;
+      icmTakeaway = `From ${seatObj.label} At ${stackBb}BB With ${seatObj.playersBehind} ${seatObj.playersBehind === 1 ? 'Player' : 'Players'} Behind, The Example Starts At ${adjustedPct}%. More Players Behind Increase The Chance Of Facing A Strong Hand.`;
     } else if (stageObj.id === 'bubble') {
-      icmTakeaway = `Money Bubble ICM Alert From ${seatObj.label} At ${stackBb}BB: Busting Costs Your Entire Min-Cash, So Tighten By About ${icmCutPct}% Versus Chip-EV (${chipEvPct}% Down To ${adjustedPct}%). Pressure Medium Stacks Only When You Cover Them, And Fold Marginal Offsuit Kickers.`;
+      icmTakeaway = `At ${seatObj.label} With ${stackBb}BB, This Bubble Example Cuts The Range By ${icmCutPct} Percentage Points, From ${chipEvPct}% To ${adjustedPct}%. Covering Opponents Can Change Which Hands You Play.`;
     } else {
-      icmTakeaway = `Final Table Extreme ICM From ${seatObj.label} At ${stackBb}BB: Every Pay Jump Magnifies Bustout Cost (1.85x Bubble Factor). Cut Marginal Shoves From ${chipEvPct}% Down To ${adjustedPct}% And Wait For High-Card Blockers Or Clear Fold Equity.`;
+      icmTakeaway = `At ${seatObj.label} With ${stackBb}BB This Example Narrows The Range From ${chipEvPct}% To ${adjustedPct}%. Actual Final Table Decisions Depend On The Payouts And Every Remaining Stack.`;
     }
 
     return {
@@ -4114,6 +4108,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
         gap: 14,
       }}
     >
+      <p>These Illustrative Ranges Use Fixed Adjustments. Actual ICM Calculations Require Payouts And All Stack Sizes.</p>
       <div
         style={{
           display: 'flex',
@@ -4189,7 +4184,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
                 {seatObj.label} Seat · {stackBb} BB Effective · {stageObj.pressureLabel}
               </div>
               <div style={{ fontSize: 12.5, color: '#CBD5E1' }}>
-                {seatObj.playersBehind} {seatObj.playersBehind === 1 ? 'Player' : 'Players'} Left To Act · Bubble Factor {stageObj.factorText}
+                {seatObj.playersBehind} {seatObj.playersBehind === 1 ? 'Player' : 'Players'} Left To Act · Example Range Divisor {stageObj.factorText}
               </div>
             </div>
           </div>
@@ -4204,7 +4199,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
             }}
           >
             <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-              {stackBb <= 12 ? 'Approx. Nash Push %' : 'Approx. Active Range %'}
+              {stackBb <= 12 ? 'Example Shove %' : 'Approx. Active Range %'}
             </div>
             <strong style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF' }}>
               {computed.adjustedPct}%
@@ -4220,7 +4215,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
             </span>
             <span style={{ color: '#94A3B8' }}>
               Fold: {100 - computed.adjustedPct}%
-              {computed.icmCutPct > 0 ? ` (Tightened -${computed.icmCutPct}% For ICM)` : ''}
+              {computed.icmCutPct > 0 ? ` (Example Reduction Of ${computed.icmCutPct} Percentage Points)` : ''}
             </span>
           </div>
           <div
@@ -4364,7 +4359,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase' }}>
-            {stackBb <= 12 ? 'Profitable Threshold Shoves' : 'Profitable Threshold Opens / Jams'}
+            {stackBb <= 12 ? 'Example Shoves' : 'Example Opens Or Shoves'}
           </span>
           <strong style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.45 }}>
             {computed.hands.borderlinePush}
@@ -4382,7 +4377,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 800, color: '#FCA5A5', textTransform: 'uppercase' }}>
-            Disciplined Folds Just Below Threshold
+            Example Folds
           </span>
           <strong style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.45 }}>
             {computed.hands.justFold}

@@ -23,7 +23,7 @@ const PROOF_STRIP =
 const TOPIC_MICRO_SPOTS = Object.freeze({
   learn: {
     eyebrow: 'Position Basics',
-    prompt: 'In 6-Max Texas Holdem, which seat acts LAST on the flop, turn, and river?',
+    prompt: 'In six-handed Texas Hold’em, which seat acts last on the first pass around the table after the flop if all six players still have chips and cards?',
     options: [
       { id: 'utg', label: 'Under The Gun (UTG)' },
       { id: 'btn', label: 'The Button (BTN)' },
@@ -32,7 +32,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     ],
     correctId: 'btn',
     verdict:
-      'The Button acts last on every postflop street, letting you see every opponent act before risking a single chip.',
+      'If still in the hand, the button sees the other players act before making the first decision on each postflop street.',
     ctaHref: '/hub/training/academy/phase-1/course-1-4?tab=lab',
     ctaLabel: 'Play Position Radar Lab Free',
   },
@@ -80,7 +80,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     ],
     correctId: 'call-25',
     verdict:
-      'Under TDA Rule 44, one silent oversized chip facing this bet calls 25. To raise with that chip, declare the raise before it hits the table.',
+      'Under TDA Rule 46, one silent oversized chip facing this bet calls 25. To raise with that chip, declare the raise before it hits the table.',
     ctaHref: '/hub/training/academy/phase-2/course-2-2?tab=lab',
     ctaLabel: 'Rehearse TDA Floor Rulings',
   },

@@ -1344,7 +1344,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '4.5BB Pot',
         board: [],
-        prompt: 'Blinds and antes total 2.3BB. With 25BB effective after antes and no immediate payout jump, the cutoff opens to 2.2BB. You have ace-king offsuit on the button.',
+        prompt: 'Blinds and antes total 2.3BB. With 25BB effective after antes and no immediate payout jump, everyone folds to the cutoff, who raises to 2.2BB. You have ace-king offsuit on the button.',
         optimalId: 'threebet',
         choices: [
           {

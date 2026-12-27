@@ -168,3 +168,14 @@ test('all daily decisions preserve the board and include bets facing the learner
   assert.equal(pot(14, 2), 2.3 + 2 * (6.5 + 4));
   assert.match(hands[13].streets[0].choices[2].label, /3\.4BB/);
 });
+
+test('practice distinguishes illustrative tournament ranges and the oversized-chip rule', () => {
+  const widget = readFileSync(new URL('AcademyInlineWidgets.jsx', directory), 'utf8');
+  assert.match(widget, /Illustrative Ranges Use Fixed Adjustments/);
+  assert.doesNotMatch(widget, /Nash Threshold|Nash Push|Busting Costs Your Entire Min-Cash/);
+  assert.match(widget, /chipEvPct \/ stageObj.divisor/);
+  const banner = readFileSync(new URL('AcademyPublicEntryBanner.jsx', directory), 'utf8');
+  assert.match(banner, /Rule 46, one silent oversized chip facing this bet calls 25/);
+  assert.match(banner, /calling buys both remaining cards/);
+  assert.doesNotMatch(readFileSync(new URL('cheatSheetData.js', directory), 'utf8'), /cards touching the muck are dead/i);
+});

@@ -732,7 +732,7 @@ const ETIQUETTE_SCENARIOS = [
     proVerdict: 'Pro Approval - Bulletproof Hand Security At Busy Live Tables',
     violationVerdict: 'Preventable Disaster - Mucked Unprotected Hand Is Usually Dead',
     explanation:
-      'Protecting your hand is 100% the player\'s responsibility. If an unprotected hand touches the muck, the Floor almost never restores it.',
+      'Protect your hand. If the dealer sweeps it away, speak up immediately. The floor must be able to identify the cards with certainty to return them.',
   },
   {
     id: 'out-of-turn',
