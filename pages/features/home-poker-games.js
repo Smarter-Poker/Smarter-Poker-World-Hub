@@ -4,12 +4,16 @@ import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFoo
 import ProductVideo from '../../src/components/seo/ProductVideo';
 import gaps from '../../src/content/seo/pageOneGaps/home-poker-games.mjs';
 import facts from '../../src/content/product/facts/home-poker-games.mjs';
+import {
+  HOME_GAMES_FAQS,
+  HOME_GAMES_INTRO,
+  HOME_GAMES_RELATED,
+} from '../../src/content/seo/discoveryFeatureCopy.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function HomePokerGamesPage() {
-  // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
   const howItWorks = [
@@ -30,44 +34,31 @@ function HomePokerGamesPage() {
     },
   ];
 
-  const faqs = [
-    {
-      question: 'How Do I Find Safe Home Poker Games Near Me?',
-      answer: 'Look For The Verified Host Badge, Which Means The Host Confirmed A Phone Number. It Is Not An Identity Check, So Talk To The Host First And Bring A Friend To A New Game.',
-    },
-    {
-      question: 'Is There Any Fee To List Or Join A Home Game?',
-      answer: facts.answer,
-    },
-    {
-      question: 'Can Hosts Manage Waitlists And Blind Clocks On Smarter.Poker?',
-      answer: 'Yes. Hosts Get A Roster, Seat Requests, A Waitlist, A Tournament Clock And Blind Structures. Players Get App Notifications.',
-    },
-  ];
-
   return (
     <>
       <FeatureLanderLayout
-        title="Home Poker Game Directory & Host Tools"
-        metaTitle="Home Poker Game Directory & Host Tools | Smarter.Poker"
+        title="Home Poker Game Directory And Host Tools"
+        metaTitle="Home Poker Game Directory And Host Tools | Smarter.Poker"
         description="Find Home Poker Games By City And State, See Stakes And House Rules, Ask For A Seat, And Host Your Own Game Free With A Waitlist And Clock."
+        intro={HOME_GAMES_INTRO}
         canonical="/features/home-poker-games"
         gaps={gaps}
         badgeText="Free For Hosts And Players"
         primaryCtaText="Explore Home Poker Games"
         primaryCtaHref="/hub/home-games"
-        secondaryCtaText="View Plain-Text Spec"
+        secondaryCtaText="View Plain Text Spec"
         secondaryCtaHref="/features/home-poker-games.md"
         markdownUrl="https://smarter.poker/features/home-poker-games.md"
         video={<ProductVideo slug="home-poker-games" />}
         features={features}
         howItWorks={howItWorks}
-        faqs={faqs}
+        faqs={HOME_GAMES_FAQS}
+        relatedLinks={HOME_GAMES_RELATED}
       />
       <div style={{ maxWidth: 1080, margin: '0 auto', padding: '0 20px 64px' }}>
         <HomeGameSeoFooterKit
           canonicalPath="/features/home-poker-games"
-          title="Home Poker Game Directory & Host Tools"
+          title="Home Poker Game Directory And Host Tools"
           slug="features-home-poker-games"
           includeUnlockGate={false}
           includeAiPrompt={false}
@@ -96,11 +87,9 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
-  // FeatureLanderLayout states this read (venueStatsContext).
   return {
     props: { venueStats: await getVenueStatsProps() },
   };
 }
 
-// The venueStats prop is the room-count read every component on this page states.
 export default withPageVenueStats(HomePokerGamesPage);

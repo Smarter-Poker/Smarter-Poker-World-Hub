@@ -244,7 +244,12 @@ Poker room software in a browser. Paid monthly plans for rooms: Home Game $49, C
 - Tournament clocks with blind levels, breaks and payouts.
 - Dealer rotation and floor map (Charity and Club plans).
 - Hosting a home game in the Home Games directory is separate and free.
+- Club Commander is Smarter.Poker poker room software for casinos, card rooms, charity rooms and private clubs. Floor staff run waitlists, tournament clocks, TV displays and seat texts from a browser. Players use it free. Rooms pay Home Game $49, Charity $199 or Club $299 a month after a $1 first month.
+- Club Commander software hub: https://smarter.poker/club-commander
+- Club Commander feature overview: https://smarter.poker/features/club-commander (Markdown: https://smarter.poker/features/club-commander.md)
 - Club Commander hub: https://smarter.poker/hub/commander
+- How To Manage A Poker Club: https://smarter.poker/guides/how-to-manage-a-poker-club
+- How To Run A Private Poker Club: https://smarter.poker/guides/how-to-run-a-private-poker-club
 - Venues directory: https://smarter.poker/hub/commander/venues
 - Tournaments: https://smarter.poker/hub/commander/tournaments
 - Home games: https://smarter.poker/hub/commander/home-games
@@ -368,7 +373,8 @@ Interactive poker training with 100+ scenario-based games covering MTT, Cash, Sp
 - Poker glossary, club poker, live room and GTO terms: https://smarter.poker/glossary
 
 ### 13. Poker Near Me: Live Venue & Tournament Directory
-Live poker room and venue finder with real-time game information, tournament schedules, and interactive maps covering venues across the United States. Several hundred venue profiles, tournament series, and tour pages rendered on the server with schedules, locations, and structured data.
+Poker Near Me is the Smarter.Poker directory of live poker rooms in the United States. Players use it to find a casino, card room or poker club by state and city, read published cash stakes and tournament times, and open directions. City pages list only real venues from the live directory. A listing is not a live table count unless the room reports one. The directory, schedules and map are free.
+- Feature overview: https://smarter.poker/features/poker-near-me (Markdown: https://smarter.poker/features/poker-near-me.md)
 - Lobby: https://smarter.poker/hub/poker-near-me/lobby
 - Rooms by state and city: https://smarter.poker/hub/poker-near-me/in
 - Venue directory: https://smarter.poker/hub/poker-near-me/venues (Markdown: https://smarter.poker/hub/poker-near-me/venues.md)
@@ -378,13 +384,22 @@ Live poker room and venue finder with real-time game information, tournament sch
 - Events calendar: https://smarter.poker/hub/events-calendar (Markdown: https://smarter.poker/hub/events-calendar.md)
 - Example venue profile: https://smarter.poker/hub/venues/1832
 - Example tour: https://smarter.poker/hub/tours/WSOP
+- How To Find Poker Rooms Near You: https://smarter.poker/guides/how-to-find-poker-rooms-near-you
+- Best Ways To Find Poker Rooms: https://smarter.poker/guides/best-ways-to-find-poker-rooms
+- How To Find Cash Games Near Me: https://smarter.poker/guides/how-to-find-cash-games-near-me
+- Is A Poker Room Open Tonight: https://smarter.poker/guides/is-a-poker-room-open-tonight
 
 ### 14. Verified Home Game Listings & Community
 City and state directories connecting poker players with verified local home games, blind structures, and host reputation scores.
+- Home Games is the Smarter.Poker directory for private poker nights. Players find a hosted game by city and state, read stakes and house rules, and ask for a seat. Hosts publish a listing and keep exact addresses private until a seat is confirmed. Listing, hosting and joining are free. No Buy-In Necessary.
+- Feature overview: https://smarter.poker/features/home-poker-games (Markdown: https://smarter.poker/features/home-poker-games.md)
 - Home games directory: https://smarter.poker/hub/home-games
 - Home games by state: https://smarter.poker/hub/home-games/in
 - Home games near me: https://smarter.poker/hub/home-games/near-me
 - Home game host guide: https://smarter.poker/hub/home-games/host-guide
+- How To Host A Home Poker Game: https://smarter.poker/guides/how-to-host-a-home-poker-game
+- How To Find Home Poker Games: https://smarter.poker/guides/how-to-find-home-poker-games
+- How To Run A Poker Home Game League: https://smarter.poker/guides/how-to-run-a-poker-home-game-league
 - Home game partner badges & embeds: https://smarter.poker/club-commander/home-game-partners (Markdown: https://smarter.poker/club-commander/home-game-partners?format=md)
 - Home game rules, ledger & invite templates: https://smarter.poker/club-commander/home-game-templates (Markdown: https://smarter.poker/club-commander/home-game-templates?format=md)
 - Bar poker league & pub poker software: https://smarter.poker/club-commander/bar-poker-league-software (Markdown: https://smarter.poker/club-commander/bar-poker-league-software?format=md)

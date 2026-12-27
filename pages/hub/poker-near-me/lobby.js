@@ -55,6 +55,8 @@ import { playClickSound, playPanelOpenSound, playPanelCloseSound } from '../../.
 import { cachedFetch, fetchWithRetry, invalidateCache, PAGE_SIZE } from '../../../src/components/poker-near-me/lobby/PnmApiCache';
 
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import FaqSection from '../../../src/components/seo/FaqSection';
+import { POKER_NEAR_ME_INTRO } from '../../../src/content/seo/discoveryFeatureCopy.mjs';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
   CHECKIN_BATCH_MAX_IDS,
@@ -148,7 +150,59 @@ const ActiveWaitlistPill = dynamic(() => import('../../../src/components/social/
 // and POD_ROUTES below — keep all three in step.
 // schemas.website carries the SearchAction that targets this exact URL; the
 // ItemList exposes the twelve destinations as structured data.
-const LOBBY_JSON_LD = createLobbyJsonLd(schemas.website);
+const LOBBY_FAQS = [
+    {
+        question: 'How Do I Find Poker Games Near Me?',
+        answer: 'Open Poker Near Me, Search A City Or State, Or Browse Rooms By State And City. Each Listing Shows The Games, Stakes, Hours And Phone Number On File. Call The Room Before You Travel.',
+    },
+    {
+        question: 'Where Can I Browse Poker Rooms By City?',
+        answer: 'Open The State And City Directory. Each City Page Lists Only The Real Rooms The Live Directory Holds For That City.',
+    },
+    {
+        question: 'Does A Listed Game Mean The Table Is Running Right Now?',
+        answer: 'No. A Listing Shows The Games A Room Spreads. Call The Room To Confirm What Is Running Tonight.',
+    },
+    {
+        question: 'Is Poker Near Me Free?',
+        answer: 'Yes. The Directory, Schedules And Map Are Free. Trip Tools Need VIP Or A 24 Hour Pass For 25 Diamonds.',
+    },
+    {
+        question: 'Can I See Cash Game Stakes Before I Go?',
+        answer: 'Yes. When A Room Publishes Cash Stakes, The Listing Shows Them In Dollars, Such As $1/$3 Or $2/$5.',
+    },
+    {
+        question: 'How Do I Find Tournaments Near Me?',
+        answer: 'Open Daily Tournaments Or A Venue Profile. Start Times And Buy Ins Come From What The Room Or Series Publishes.',
+    },
+];
+
+const LOBBY_JSON_LD = (() => {
+    const base = createLobbyJsonLd(schemas.website);
+    return {
+        '@graph': [
+            ...base['@graph'],
+            {
+                '@type': 'FAQPage',
+                '@id': 'https://smarter.poker/hub/poker-near-me/lobby#faq',
+                mainEntity: LOBBY_FAQS.map((faq) => ({
+                    '@type': 'Question',
+                    name: faq.question,
+                    acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+                })),
+            },
+            {
+                '@type': 'WebApplication',
+                '@id': 'https://smarter.poker/hub/poker-near-me/lobby#app',
+                name: 'Smarter.Poker Poker Near Me',
+                applicationCategory: 'TravelApplication',
+                operatingSystem: 'Any',
+                url: 'https://smarter.poker/hub/poker-near-me/lobby',
+                description: 'Find Live Poker Rooms, Casinos And Card Rooms Near You By State And City.',
+            },
+        ],
+    };
+})();
 
 // Every "wide" venue request (GPS, saved location, deep link, pod search) asks
 // for this many rows in one shot. Kept in one place so the refresh path can
@@ -3912,6 +3966,15 @@ export default function PokerNearMeLobby() {
         bodyClassName="pnm-lobby-summary__body"
       >
         <HubPageSummary page="poker-near-me" />
+        <p style={{ margin: '16px 0', lineHeight: 1.6 }}>{POKER_NEAR_ME_INTRO}</p>
+        <p style={{ margin: '0 0 12px' }}>
+          <a href="/hub/poker-near-me/in">Browse Poker Rooms By State And City</a>
+          {' · '}
+          <a href="/features/poker-near-me">Poker Near Me Overview</a>
+          {' · '}
+          <a href="/guides/how-to-find-poker-rooms-near-you">How To Find Poker Rooms Near You</a>
+        </p>
+        <FaqSection faqs={LOBBY_FAQS} />
       </PokerNearMePanelShell>
     </div>
     </>
