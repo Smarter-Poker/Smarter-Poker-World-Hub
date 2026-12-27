@@ -11,7 +11,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeF
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { due, LIMIT, pick, runTests } from '../scripts/ci/first-try-checks.mjs';
+import { due, LIMIT, newDatabaseCalls, pick, readRecord, runTests } from '../scripts/ci/first-try-checks.mjs';
 import { evaluate } from '../scripts/ci/check-sensitive-paths-reviewed.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -116,12 +116,44 @@ test('a test that cannot load, or ends without an answer, has failed', () => {
 });
 
 test('the limit holds, the change\'s own tests go first, and what is left is counted', () => {
-    assert.ok(LIMIT <= 60, 'a push waits for this');
     const tests = [{ path: 'tests/slow.test.mjs', own: false }, { path: 'tests/quick.test.mjs', own: false }, { path: 'tests/mine.test.mjs', own: true }];
     const record = { seconds: { 'tests/slow.test.mjs': 4, 'tests/mine.test.mjs': 9 } };
     assert.deepEqual(pick(tests, record, 12), { run: ['tests/mine.test.mjs', 'tests/quick.test.mjs'], left: 1 });
     assert.equal(pick(tests, record, 60).left, 0);
     assert.equal(pick(tests, { seconds: { 'tests/slow.test.mjs': 30 } }, 60).left, 1, 'one slow rule never takes the time of dozens');
+});
+
+// It was 60 seconds for one day. In that day it left out 23 of the 25 tests that then refused somebody
+// on GitHub, and each of those pushes went round again (100 minutes instead of 15).
+test('nothing a change can break is left out to save a minute', () => {
+    const record = readRecord();
+    const every = due(ROOT, ['pages/index.js', 'src/lib/x.js', 'supabase/migrations/1_a.sql', '__tests__/x.test.mjs', 'scripts/ci/x.mjs', 'public/x', 'docs/x.md'], record.refusals);
+    assert.ok(every.length > 300, `${every.length} tests are due`);
+    const { run } = pick(every, record);
+    const missing = every.map(({ path }) => path).filter((path) => !run.includes(path));
+    assert.deepEqual(missing.filter((path) => (record.seconds[path] ?? 0) + 0.35 <= 5 || record.refusals[path]), []);
+});
+
+test('a rule that searches with git, and one that refused twice, are never missed', () => {
+    const tests = {
+        '__tests__/greps.test.mjs': "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['grep', '-l', 'x', '--', 'src/']);",
+        '__tests__/hidden.test.mjs': 'export {};',
+    };
+    repository({ 'src/a.js': '', ...tests }, { 'src/a.js': 'x' }, 'change', (root) => {
+        const found = (refusals) => due(root, ['src/a.js'], refusals).map(({ path }) => path);
+        assert.deepEqual(found({}), ['__tests__/greps.test.mjs']);
+        assert.deepEqual(found({ '__tests__/hidden.test.mjs': 2 }), ['__tests__/greps.test.mjs', '__tests__/hidden.test.mjs']);
+    });
+    const real = due(ROOT, ['src/lib/x.js']).map(({ path }) => path);
+    assert.ok(real.includes('__tests__/every-worldhub-alert-producer-has-a-resolver.law.test.mjs'));
+});
+
+test('a database function nobody has called before is named before the push', () => {
+    const before = { 'src/a.js': "db.rpc('old_one');", '.github/CODEOWNERS': '/pages/ @x\n' };
+    repository(before, { 'src/a.js': "db.rpc('old_one'); db.rpc('half_elsewhere'); db.rpc('made_here'); // db.rpc('only_said')", 'supabase/migrations/1_a.sql': 'create function made_here()' }, 'call', (root) => {
+        assert.deepEqual(newDatabaseCalls(root, 'HEAD~1', ['src/a.js']), ['half_elsewhere']);
+        assert.match(push(root).said, /this push calls half_elsewhere in the database/);
+    });
 });
 
 test('the hook runs it and stops the push on its refusal', () => {
