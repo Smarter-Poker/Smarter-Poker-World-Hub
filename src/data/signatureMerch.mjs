@@ -36,7 +36,24 @@ export const cuffedBeanies = [
   };
 });
 
+const fullZipHoodies = [
+  ['Sapphire Black', 'Black', 'blue', 'white and blue'],
+  ['Platinum Navy', 'Navy', 'silver-tone', 'white and grey'],
+  ['Sapphire Sandshell', 'Sandshell', 'blue', 'black and blue'],
+].map(([finish, fabric, spade, lettering]) => {
+  const key = 'zip-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Full-Zip Hoodie · ' + finish,
+    category: 'apparel',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: `${fabric} full-zip hoodie with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Left chest embroidery on the Lane Seven LS14003. Illustrated preview. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 79,
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];

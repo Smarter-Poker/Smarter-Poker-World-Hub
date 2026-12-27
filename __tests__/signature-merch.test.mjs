@@ -5,9 +5,9 @@ import { signatureMerch, spadeDecks, cuffedBeanies } from '../src/data/signature
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 48);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 48);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 48);
+  assert.equal(signatureMerch.length, 51);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 51);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 51);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -45,6 +45,25 @@ test('approved beanies retain their distinct artwork, price and one-line brand',
     assert.equal(item.category, 'headwear');
     assert.equal(item.launchUsd, 35);
     assert.match(item.name, /^Smarter[.]Poker Cuffed Beanie/);
+    assert.ok(item.image.endsWith('/' + item.key + '.webp'));
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
+});
+
+test('full-zip previews pair each approved fabric with its own $79 left chest design', () => {
+  const items = signatureMerch.filter(i => i.key.startsWith('zip-'));
+  assert.deepEqual(items.map(i => i.key), ['zip-sapphire-black', 'zip-platinum-navy', 'zip-sapphire-sandshell']);
+  assert.deepEqual(items.map(i => i.name), ['Sapphire Black', 'Platinum Navy', 'Sapphire Sandshell'].map(
+    finish => 'Smarter.Poker Full-Zip Hoodie · ' + finish
+  ));
+  const images = new Set();
+  for (const item of items) {
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 79);
+    assert.match(item.description, /Smarter[.]Poker .* on one line[.] Left chest embroidery .* LS14003/);
     assert.ok(item.image.endsWith('/' + item.key + '.webp'));
     const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
