@@ -1014,3 +1014,24 @@ test('Lifetime pack eligibility is checked server-side before either checkout an
   const card = read('pages/api/store/create-checkout-session.js');
   assert.match(card, /shopPackRefusal\(getSupabase\(\), userId\)[^]*?refusal === 'verification_unavailable'[^]*?refusal \? \{ ok: false, reason: refusal \}/);
 });
+
+test('Store and account changes restore the complete Club Shop with one shared search', () => {
+  const collection = read('src/components/diamond-store/DiamondCollections.jsx');
+  assert.match(page, /\[collection, setCollection\] = useState\('All Items'\)/);
+  assert.match(page, /setClubShopSubTab\(nextSubTab\);\s+setCollection\('All Items'\);\s+setClubShopCategory\('All'\);\s+setClubShopSearch\(''\)/);
+  assert.match(page, /<SignatureShop[^>]+query=\{collection === 'All Items' \? clubShopSearch : ''\}/);
+  assert.match(page, /<DiamondCollections[^>]+search=\{clubShopSearch\}/);
+  assert.match(collection, /all \|\| \(section === 'Table Studio' \? Boolean\(o.equip\) : o.group === section\)/);
+  assert.match(collection, /all \? search : query/);
+  assert.match(collection, /target.equip\s+\? 'Equip In ' \+ target.equip/);
+});
+
+test('Club products exclude the painted atlas dividers across list, review and detail', () => {
+  const shell = read('src/components/diamond-store/DiamondStoreShell.module.css');
+  for (const selector of ['clubProductAtlas', 'dialogProductAtlas']) {
+    assert.match(shell, new RegExp('\\.' + selector + '\\s*\\{[^}]*mask-image: radial-gradient'));
+  }
+  const detail = read('src/components/store/MarketplaceDetailExperience.jsx');
+  assert.match(detail, /header\?\.art === 'store-club-shop' \? styles.clubCrop/);
+  assert.equal(detail.match(/\$\{clubCrop\}/g)?.length, 3);
+});

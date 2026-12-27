@@ -1,0 +1,242 @@
+.signature {
+  --signature-rim: linear-gradient(
+    150deg,
+    #d4e8ff 0%,
+    #415c79 17%,
+    #8eb6de 40%,
+    #273d57 68%,
+    #b9dcf9 100%
+  );
+  --signature-face: radial-gradient(
+    ellipse at 52% 38%,
+    #144677 0%,
+    #081e37 40%,
+    #050e1a 77%,
+    #0d2239 100%
+  );
+  color: var(--sd-white-ink, #f2f7ff);
+  margin: 20px 0;
+  text-align: left;
+}
+.heading,
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.signature h3,
+.signature h4,
+.signature p {
+  margin: 0;
+}
+.signature h3,
+.signature h4 {
+  font-size: 20px;
+  line-height: 1.22;
+  color: var(--sd-white-ink, #f2f7ff);
+}
+.signature p,
+.heading span,
+.product span,
+.summary span {
+  color: var(--sd-silver, #bdd0e2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.heading span,
+.signature .message,
+.signature b,
+.summary strong {
+  color: var(--sd-ice, #86daff);
+}
+.signature p {
+  margin: 6px 0 14px;
+}
+.signature .message {
+  font-weight: 700;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.signature button,
+.signature a {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--sd-ice, #86daff);
+  background: transparent;
+  border: 0;
+}
+.signature button:disabled {
+  cursor: default;
+  opacity: 0.66;
+}
+.signature button:enabled:hover,
+.signature a:hover {
+  filter: brightness(1.15);
+}
+.signature button:enabled:active {
+  filter: brightness(0.92);
+}
+.signature :is(button, a, input):focus-visible {
+  outline: 3px solid #9ce4ff !important;
+  outline-offset: 2px;
+}
+.signature .gallery .product,
+.signature .cart {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 16px;
+  padding: 14px;
+  border: 2px solid transparent !important;
+  border-radius: 17px !important;
+  background:
+    var(--signature-face) padding-box,
+    var(--signature-rim) border-box !important;
+  box-shadow:
+    inset 0 3px 6px #bde9ff22,
+    inset 0 -5px 8px #0007,
+    0 6px 12px #0005;
+}
+.signature .product img,
+.line img {
+  width: min(75%, 155px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  clip-path: circle(48.5%);
+  margin-bottom: 5px;
+  filter: drop-shadow(0 8px 8px #000a);
+}
+.signature .product strong {
+  font-size: 20px;
+  color: var(--sd-white-ink, #f2f7ff);
+  line-height: 1.14;
+}
+.signature .product b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  margin-top: auto;
+}
+.signature .product .action,
+.signature .summary .action,
+.signature .summary a {
+  display: grid;
+  box-sizing: border-box;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 7px;
+  padding: 7px 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff !important;
+  background: linear-gradient(#1d89ff, #0a50b3 46%, #053679 72%, #0966cd) !important;
+  box-shadow:
+    inset 0 2px 2px #fff5,
+    0 2px 6px #0008;
+  border: 1px solid #96ccff !important;
+  border-radius: 10px !important;
+}
+.signature .product .action[data-secondary='true'] {
+  background: linear-gradient(#274b70, #0a1d35) !important;
+}
+.signature .cart {
+  margin: 12px 0;
+  align-items: stretch;
+  gap: 12px;
+}
+.line {
+  display: grid;
+  grid-template-columns: 56px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #365877;
+  padding-bottom: 8px;
+}
+.signature .line img {
+  width: 56px;
+  margin: 0;
+}
+.cart label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-weight: 700;
+}
+.signature .cart label input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 7px 12px;
+  font-size: 16px;
+}
+.cart p {
+  margin: 0;
+}
+.signature .summary .action,
+.signature .summary a {
+  width: auto;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .gallery {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .signature .gallery .product {
+    display: grid;
+    grid-template-columns: minmax(80px, 34%) 1fr;
+    text-align: left;
+    justify-items: start;
+    gap: 3px 10px;
+    padding: 11px;
+  }
+  .signature .product img {
+    grid-row: 1 / span 4;
+    width: 100%;
+    max-width: 142px;
+    margin: 0;
+    justify-self: center;
+  }
+  .signature .product strong {
+    font-size: 18px;
+  }
+  .signature .product .action {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+  .line {
+    grid-template-columns: 52px 1fr auto;
+    gap: 4px 8px;
+    font-size: 14px;
+  }
+  .signature .line img {
+    width: 52px;
+    grid-row: 1 / span 2;
+  }
+  .line b {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .line button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    padding: 5px;
+  }
+  .signature .summary .action,
+  .signature .summary a,
+  .signature .cart label input {
+    width: 100%;
+  }
+}

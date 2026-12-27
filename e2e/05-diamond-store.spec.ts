@@ -1473,3 +1473,53 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     expect(deleteRequests).toBe(1);
   });
 });
+
+test('Club Shop shows the entire catalog and checks out Lifetime artwork at zero', async ({ page }) => {
+  const account = '00000000-0000-4000-8000-000000000022';
+  const prices = { 'ace-of-ice': 0, 'royal-crest': 0, 'high-roller': 0 };
+  const previews = Object.fromEntries(Object.keys(prices).map(key => [key, '/images/shop/tomato.webp']));
+  const orders: unknown[] = [];
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.route('**/*.supabase.co/**', route => route.fulfill({ json: [] }));
+  await installMarketplaceAuditSession(page);
+  await page.route('**/api/store/diamond-shop', route => route.fulfill({ json: {
+    account, balance: 5000, features: ['emoji_pack', 'studio:table_id:jade_city'].map(feature =>
+      ({ feature, price: 200, usage_type: 'permanent', owned: false })),
+    passes: [{ feature_key: 'lives', label: 'Lives', diamond_cost: 25, duration_hours: 24, owned: false }],
+  }}));
+  await page.route('**/api/store/signature-shop*', async route => {
+    const body = route.request().postDataJSON();
+    if (body) orders.push(body);
+    await route.fulfill({ json: {
+      account, balance: 5000, lifetime: true, prices, previews, requestId: body?.requestId || null,
+      owned: body ? { 'ace-of-ice': { requestId: body.requestId, paid: 0, engraving: 'QA' } } : {},
+    }});
+  });
+  await page.goto('/hub/club-shop', { waitUntil: 'domcontentloaded' });
+  const button = (name: RegExp) => page.getByRole('button', { name });
+  const ace = button(/Ace Of Ice, Add To Cart, \$0\.00/);
+  await expect(ace).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Verified Club Detail', { exact: true }).first()).toBeVisible();
+  await expect(button(/Premium Emoji/)).toBeVisible();
+  await expect(button(/Lives.*24 Hours/)).toBeVisible();
+  await expect(button(/Jade City/)).toBeVisible();
+  const icon = page.locator('nav[aria-label="Store Sections"] img').first();
+  expect((await icon.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('searchbox', { name: 'Search All Items' }).fill('jade');
+  await expect(ace).toBeHidden();
+  await expect(button(/Premium Emoji/)).toBeHidden();
+  await button(/Jade City/).click();
+  await expect(page.getByRole('dialog')).toContainText('Equip In Table Studio');
+  await page.keyboard.press('Escape');
+  await button(/^Passes$/).click();
+  await expect(button(/Jade City/)).toBeHidden();
+  await expect(button(/Lives.*24 Hours/)).toBeVisible();
+  await button(/^Store$/).click();
+  await ace.click();
+  await page.getByLabel('Initials For These Avatars').fill('QA');
+  expect(orders).toHaveLength(0);
+  await button(/Check Out.*\$0\.00/).click();
+  await expect(button(/Ace Of Ice, Download PNG/)).toBeVisible();
+  expect(orders).toEqual([{ account, requestId: expect.any(String), engraving: 'QA', cart: { 'ace-of-ice': 0 } }]);
+});

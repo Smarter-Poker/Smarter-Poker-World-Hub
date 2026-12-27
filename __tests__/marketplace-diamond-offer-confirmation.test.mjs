@@ -45,3 +45,5 @@ test('Diamond-funded VIP is retired: no offer is built and the route refuses', a
   assert.doesNotMatch(api, /vipDiamondOfferConfirmation|\.rpc\(/);
   assert.match(api, /status: 410/);
 });
+
+import './signature-shop.test.mjs';
