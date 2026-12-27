@@ -118,7 +118,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
         </div>
 
         <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-          100 Lessons · 20 Courses · {ACADEMY_LINGO.length} Lingo Terms
+          {ALL_LESSONS.length} Lessons · {ALL_COURSES.length} Courses · {ACADEMY_LINGO.length} Lingo Terms
         </span>
       </div>
 
@@ -144,8 +144,8 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
             autoComplete="off"
             spellCheck={false}
             onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
-            aria-label={`Search 100 Lessons, 20 Courses And ${ACADEMY_LINGO.length} Lingo Terms`}
-            placeholder="Search Lessons, Courses And Terms (Pot Odds, Button, Flush)..."
+            aria-label={`Search ${ALL_LESSONS.length} Lessons, ${ALL_COURSES.length} Courses And ${ACADEMY_LINGO.length} Lingo Terms`}
+            placeholder={`Search ${ALL_LESSONS.length} Lessons, ${ALL_COURSES.length} Courses & ${ACADEMY_LINGO.length} Lingo Terms (Pot Odds, Button, Flush)...`}
             style={{
               width: '100%',
               minHeight: 44,

@@ -134,6 +134,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByText('Live Table Readiness')).toBeVisible();
     await page.getByText('Glossary & Study Tools', { exact: true }).click();
     const search = page.locator('input[placeholder*="Search 100 Lessons"]').first();
+    await expect(search).toHaveAccessibleName('Search 100 Lessons, 20 Courses And 146 Lingo Terms');
     await search.fill('pot odds');
     await expect(page.getByText(/Pot Odds/i).first()).toBeVisible();
 
