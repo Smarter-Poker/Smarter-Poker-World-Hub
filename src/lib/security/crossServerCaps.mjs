@@ -103,3 +103,20 @@ export function bugReportLimit({ userId = null, callerKey = null } = {}) {
         windowSeconds: BUG_REPORT_WINDOW_SECONDS,
     };
 }
+
+/**
+ * POST /api/offerwall/missing-claim
+ * One started task can be claimed once. Five new claims an hour is more than
+ * a player with several late partners needs, and few enough that a script
+ * cannot fill the owner queue. Counted by the signed-in account.
+ */
+export const MISSING_CREDIT_CLAIMS_PER_ACCOUNT_PER_WINDOW = 5;
+export const MISSING_CREDIT_CLAIM_WINDOW_SECONDS = 3600;
+
+export function missingCreditClaimLimit({ userId = null } = {}) {
+    return {
+        key: userId ? `missing-credit:${userId}` : null,
+        max: MISSING_CREDIT_CLAIMS_PER_ACCOUNT_PER_WINDOW,
+        windowSeconds: MISSING_CREDIT_CLAIM_WINDOW_SECONDS,
+    };
+}
