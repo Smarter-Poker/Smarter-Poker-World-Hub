@@ -1,8 +1,8 @@
 /**
  * Big-offer alerts. A player who opted in is told when a new, screened,
  * high-paying, well-rated Micro Task goes live. Default is off. Frequency is
- * capped: one alert a Chicago day and three in seven days. A row is written
- * before the phone is told, so two runs send one.
+ * capped: one alert a Chicago day and three in seven days. The receipt is the
+ * player's own notification row, which already exists.
  *
  * High-paying: published payout of at least 1,000 Diamonds after unreachable
  * milestones are withheld. Well-rated: at least three player ratings averaging
@@ -140,9 +140,10 @@ export async function runBigOfferAlerts(supabase, { notify, now = new Date(), dr
     try {
       [gates, past] = await Promise.all([
         loadGateContext(supabase, chunk, { strict: true }),
-        everyPage(() => supabase.from('micro_task_offer_alerts')
-          .select('user_id, day, offer_key')
+        everyPage(() => supabase.from('notifications')
+          .select('user_id, created_at, data, type')
           .in('user_id', chunk)
+          .eq('type', BIG_OFFER_TYPE)
           .gte('created_at', weekAgo)
           .order('user_id', { ascending: true }), 'past alerts'),
       ]);
@@ -152,8 +153,11 @@ export async function runBigOfferAlerts(supabase, { notify, now = new Date(), dr
       continue;
     }
     for (const userId of chunk) {
-      const mine = past.filter((row) => row.user_id === userId);
-      if (mine.some((row) => String(row.day).slice(0, 10) === day)) { skip('told_today'); continue; }
+      const mine = past.filter((row) => row.user_id === userId).map((row) => ({
+        day: chicagoDay(Date.parse(row.created_at)),
+        offer_key: String(row.data?.offer_key || ''),
+      }));
+      if (mine.some((row) => row.day === day)) { skip('told_today'); continue; }
       if (mine.length >= BIG_OFFER_PER_WEEK) { skip('week_cap'); continue; }
       if (mine.some((row) => row.offer_key === offer.id)) { skip('already_told'); continue; }
       const gate = gateDecision(gates.get(userId), BIG_OFFER_TYPE, { now });
@@ -162,10 +166,6 @@ export async function runBigOfferAlerts(supabase, { notify, now = new Date(), dr
       summary.due = (summary.due || 0) + 1;
       if (dryRun) continue;
       try {
-        const { error } = await supabase.from('micro_task_offer_alerts')
-          .insert({ user_id: userId, day, offer_key: offer.id });
-        if (error?.code === '23505') { skip('told_today'); continue; }
-        if (error) throw new Error(`alert not recorded: ${error.message}`);
         const result = await notify(supabase, {
           userId,
           type: BIG_OFFER_TYPE,
