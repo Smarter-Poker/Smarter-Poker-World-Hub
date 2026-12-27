@@ -8,7 +8,7 @@ import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import TaskSheet, { StarKeys } from './TaskSheet';
 import TaskFrame from './TaskFrame';
 import useTaskLaunch, { readToken } from './useTaskLaunch';
-import { CompletedTasks, InProgressTasks } from './TaskProgress';
+import { CompletedTasks, HoldScreen, InProgressTasks } from './TaskProgress';
 import { CREDIT_WATCH_MS, justFinished, readNewCredits } from '../../lib/offerwall/creditWatch.mjs';
 import { TASK_ENDED, rawOfferIdOf } from '../../lib/offerwall/openTask.mjs';
 import {
@@ -262,7 +262,8 @@ export default function UnifiedEarnFeed() {
     [started, inProgressItems],
   );
   // Nothing started means nothing to look for: a new player sees tasks, not tabs.
-  const hasStarted = inProgressItems.length + completedRows.length > 0;
+  const holdRows = Array.isArray(feed?.holds) ? feed.holds : [];
+  const hasStarted = inProgressItems.length + completedRows.length + holdRows.length > 0;
   const statusTab = hasStarted ? chosenTab : 'available';
 
   const loadMore = useCallback(() => {
@@ -380,7 +381,10 @@ export default function UnifiedEarnFeed() {
         throw new Error(body?.error || 'Could Not Submit Missing Diamonds Claim.');
       }
       setClaimedIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
-      setClaimMessage(`Missing Diamonds Claim Recorded For ${item.title}.`);
+      const ticket = body?.ticket ? ` Ticket ${body.ticket}` : '';
+      const status = body?.ticketStatusWords ? ` · ${body.ticketStatusWords}` : '';
+      setClaimMessage(`Your Report For ${item.title} Is Open.${ticket}${status}. Diamonds Are Paid Only After The Partner Confirms.`);
+      setReloadKey((value) => value + 1);
     } catch (err) {
       setClaimMessage(err?.message || 'Could Not Submit Missing Diamonds Claim.');
     } finally {
@@ -610,6 +614,7 @@ export default function UnifiedEarnFeed() {
             ['available', `Available (${feed.offers.length.toLocaleString()})`],
             ['in_progress', `In Progress (${inProgressItems.length.toLocaleString()})`],
             ['completed', `Completed (${completedRows.length.toLocaleString()})`],
+            ['holds', `Holds (${holdRows.length.toLocaleString()})`],
           ].map(([id, label]) => (
             <button key={id} type="button" className={styles.key} aria-pressed={statusTab === id} onClick={() => setChosenTab(id)}>
               {label}
@@ -707,6 +712,8 @@ export default function UnifiedEarnFeed() {
       ) : null}
 
       {statusTab === 'completed' ? <CompletedTasks rows={completedRows} referral={feed.referralProgress} /> : null}
+
+      {statusTab === 'holds' ? <HoldScreen rows={holdRows} /> : null}
 
       {selected ? (
         <TaskSheet

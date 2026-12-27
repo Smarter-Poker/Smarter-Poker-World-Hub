@@ -648,10 +648,10 @@ export default function PokerNearMeLocationPage({
             </PokerNearMePanelShell>
             <div className="pnm-location-faq__list" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '16px' }}>
               {locationFaqJsonLd.mainEntity.map((item, idx) => (
-                <PokerNearMePanelShell key={idx} className="pnm-location-faq__item" style={{ padding: '16px 20px' }}>
-                  <h3 style={{ margin: '0 0 8px 0', fontSize: '1.05rem', color: '#ffffff', fontWeight: 600 }}>{item.name}</h3>
-                  <p style={{ margin: 0, fontSize: '0.92rem', color: '#cbd5e1', lineHeight: 1.5 }}>{item.acceptedAnswer.text}</p>
-                </PokerNearMePanelShell>
+                <article key={idx} className="pnm-location-faq__item pnm-question">
+                  <h3>{item.name}</h3>
+                  <p>{item.acceptedAnswer.text}</p>
+                </article>
               ))}
             </div>
           </section>

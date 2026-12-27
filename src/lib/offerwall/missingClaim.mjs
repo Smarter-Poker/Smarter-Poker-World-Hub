@@ -10,6 +10,7 @@ import {
   parseClickReceipt,
   quarantineOffer,
 } from './feedIntelligence.mjs';
+import { openMissingCreditTicket } from './missingCreditTicket.mjs';
 
 export const MISSING_CLAIM_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -43,6 +44,25 @@ export async function quarantineUnpaidOffer(supabase, { provider, offerId }) {
   return quarantined.ok;
 }
 
+async function ticketForClaim(supabase, args) {
+  const opened = await openMissingCreditTicket(supabase, args);
+  if (!opened?.ok) {
+    return {
+      ticket: null,
+      ticketStatus: null,
+      ticketStatusWords: null,
+      ticketError: opened?.error || 'Your Missing Credit Ticket Could Not Be Opened Right Now. Please Try Again.',
+    };
+  }
+  return {
+    ticket: opened.ticket,
+    ticketId: opened.ticketId,
+    ticketStatus: opened.ticketStatus,
+    ticketStatusWords: opened.ticketStatusWords,
+    routedTo: opened.routedTo || 'owner',
+  };
+}
+
 export async function submitMissingDiamondsClaim(supabase, {
   userId,
   provider,
@@ -50,6 +70,8 @@ export async function submitMissingDiamondsClaim(supabase, {
   title = '',
   category = '',
   now = Date.now(),
+  env = process.env,
+  fetchImpl = fetch,
 } = {}) {
   const uid = stableOfferwallUserId(userId);
   const prov = String(provider || '').trim().toLowerCase();
@@ -86,9 +108,19 @@ export async function submitMissingDiamondsClaim(supabase, {
 
   const existingClaim = activity.find((row) => row?.event === 'missing_claim');
   if (existingClaim) {
+    const ticket = await ticketForClaim(supabase, {
+      userId: uid,
+      provider: prov,
+      offerId: oid,
+      title: title || existingClaim.title || '',
+      activity,
+      claimedAt: existingClaim.created_at,
+      env,
+      fetchImpl,
+    });
     return {
       statusCode: 200,
-      body: { ok: true, duplicate: true, status: 'claim_submitted' },
+      body: { ok: true, duplicate: true, status: 'claim_submitted', ...ticket },
     };
   }
 
@@ -143,7 +175,16 @@ export async function submitMissingDiamondsClaim(supabase, {
 
   if (insertErr) {
     if (String(insertErr.code || '') === '23505' || /duplicate key/i.test(String(insertErr.message || ''))) {
-      return { statusCode: 200, body: { ok: true, duplicate: true, status: 'claim_submitted' } };
+      const ticket = await ticketForClaim(supabase, {
+        userId: uid,
+        provider: prov,
+        offerId: oid,
+        title: title || startRow.title || '',
+        activity,
+        env,
+        fetchImpl,
+      });
+      return { statusCode: 200, body: { ok: true, duplicate: true, status: 'claim_submitted', ...ticket } };
     }
     return {
       statusCode: 500,
@@ -156,6 +197,17 @@ export async function submitMissingDiamondsClaim(supabase, {
     console.warn('[offerwall] claim quarantine check failed', prov, oid, error?.message || error);
   });
 
+  const ticket = await ticketForClaim(supabase, {
+    userId: uid,
+    provider: prov,
+    offerId: oid,
+    title: title || startRow.title || '',
+    activity: [...activity, insertRow],
+    claimedAt: new Date(now).toISOString(),
+    env,
+    fetchImpl,
+  });
+
   return {
     statusCode: 200,
     body: {
@@ -165,6 +217,7 @@ export async function submitMissingDiamondsClaim(supabase, {
       provider: prov,
       offerId: oid,
       receipt,
+      ...ticket,
     },
   };
 }

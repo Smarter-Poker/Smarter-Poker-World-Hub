@@ -4027,7 +4027,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
                   <strong>{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
-                  <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + ' Results'}</span>
+                  <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + (venueCardList.length === 1 ? ' Area Venue' : ' Area Venues')}</span>
                 </div>
               ) : filters.radius !== 'any' ? (
                 <button type="button" className="pnm-local-summary" onClick={requestGpsLocation}>

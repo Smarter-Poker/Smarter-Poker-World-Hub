@@ -1,3 +1,4 @@
+import { spadeDeskMats } from '../../data/spadeDeskMats.mjs';
 import { spadeTumblers } from '../../data/spadeTumblers.mjs';
 import { signatureApparel } from '../../data/signatureApparel.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
@@ -354,7 +355,7 @@ const concepts = previewOrder
     return { key, name, description, image, category: key === 'hat-diamond' ? 'headwear' : category, preview: true };
   });
 
-const previews = [...spadeTumblers, ...signatureApparel, ...facetedSnapbacks, ...concepts];
+const previews = [...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks, ...concepts];
 
 function PreviewCollection({ items }) {
   const dialog = useRef(null);

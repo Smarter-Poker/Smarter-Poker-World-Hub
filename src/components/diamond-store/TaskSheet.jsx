@@ -165,7 +165,9 @@ export default function TaskSheet({
           {inProgress ? (
             <p className={styles.notice}>
               {inProgress.stageNote || 'Waiting For The Partner To Confirm'}
-              {inProgress.claimSubmitted ? '. We Have Your Missing Diamonds Report' : ''}
+              {inProgress.claimSubmitted
+                ? `. Ticket ${inProgress.ticket || 'Recorded'}${inProgress.ticketStatusWords ? ` · ${inProgress.ticketStatusWords}` : ''}`
+                : ''}
               {inProgress.creditedDiamonds > 0 ? ` Credited ${inProgress.creditedDiamonds.toLocaleString()} Diamonds.` : ''}
               {inProgress.timeLeftWords ? ` ${inProgress.timeLeftWords}.` : ''}
             </p>
@@ -185,7 +187,7 @@ export default function TaskSheet({
           {claimMessage ? <p className={styles.notice} role="status">{claimMessage}</p> : null}
           {inProgress?.canClaimMissing && !inProgress.claimSubmitted ? (
             <button type="button" className={styles.button} disabled={claiming} onClick={() => onClaim(inProgress)}>
-              {claiming ? 'Sending...' : 'Report Missing Diamonds'}
+              {claiming ? 'Sending...' : "I Finished It But Didn't Get Paid"}
             </button>
           ) : null}
           <button type="button" className={styles.button} onClick={onClose}>Close</button>

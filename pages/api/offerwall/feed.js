@@ -35,6 +35,7 @@ import {
 } from '../../../src/lib/offerwall/feed/playerGuidance.mjs';
 import { releaseDueHolds } from '../../../src/lib/offerwall/payoutHold.mjs';
 import { loadActivityRows, loadLedgerRows } from '../../../src/lib/offerwall/playerRows.mjs';
+import { readMissingCreditTickets } from '../../../src/lib/offerwall/missingCreditTicket.mjs';
 import { settleUnfinishedFor } from '../../../src/lib/offerwall/postbackInbox.mjs';
 import { readSavedTasks } from '../../../src/lib/offerwall/savedTasks.mjs';
 import { publishableTask } from '../../../src/lib/offerwall/campaignScreen.mjs';
@@ -220,7 +221,7 @@ export default async function handler(req, res) {
 
   const [
     session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
-    referralProgress, prices, recentPayouts, saved,
+    referralProgress, prices, recentPayouts, saved, ticketRows,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -232,6 +233,7 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => readGoalPrices(supabase, stableId), []),
     within(GUIDANCE_BUDGET_MS, () => readRecentPayouts(supabase), []),
     within(GUIDANCE_BUDGET_MS, () => readSavedTasks(supabase, stableId)),
+    within(GUIDANCE_BUDGET_MS, () => readMissingCreditTickets(supabase, stableId), []),
   ]);
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
   if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
@@ -252,6 +254,7 @@ export default async function handler(req, res) {
     playerRatingRows,
     globalOutcomeRows,
     referralProgress,
+    ticketRows,
   });
 
   // After the answer: a few tasks learn their goals, for the next player too.
@@ -275,6 +278,7 @@ export default async function handler(req, res) {
     offers: guidance.offers,
     completed: feed.completed,
     inProgress: feed.inProgress,
+    holds: Array.isArray(feed.holds) ? feed.holds : [],
     // A history that could not be read is not an empty one: a page keeps what it holds.
     historyKnown: ledgerRows !== null && activityRows !== null,
     starters: guidance.starters,
