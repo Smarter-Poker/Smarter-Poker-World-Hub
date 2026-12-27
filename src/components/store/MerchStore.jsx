@@ -1,3 +1,4 @@
+import { signatureApparel } from '../../data/signatureApparel.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -352,7 +353,7 @@ const concepts = previewOrder
     return { key, name, description, image, category: key === 'hat-diamond' ? 'headwear' : category, preview: true };
   });
 
-const previews = [...facetedSnapbacks, ...concepts];
+const previews = [...signatureApparel, ...facetedSnapbacks, ...concepts];
 
 function PreviewCollection({ items }) {
   const dialog = useRef(null);
