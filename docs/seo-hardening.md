@@ -1,11 +1,13 @@
 # Hub SEO Hardening
 
 Root-cause notes for the 2026-12-27 public `/hub` SEO defects, the source
-repairs, and the guards that keep them from returning.
+repairs, and the CI guards that keep them from returning.
 
 The public route list lives in `src/lib/seo/publicHubRoutes.mjs`. The root
 sitemap, the core sitemap builder, and
 `__tests__/public-hub-seo-cannot-regress.law.test.mjs` all read that module.
+The law test runs on every pull request in the Build Safety Gate step that
+already runs the other hub SEO laws.
 
 ## 1. `/hub/poker-arena` was missing from `sitemap.xml`
 
@@ -22,10 +24,12 @@ edited together. Nothing compared the public World Hub route to the sitemap.
 **Repair.** `/hub/poker-arena` is a catalog entry. Both sitemap builders
 merge `publicHubSitemapEntries()`.
 
-**Guard.** The law test fails if the catalog drops `/hub/poker-arena` or if
-either sitemap builder stops importing the catalog.
+**CI guard.** `__tests__/public-hub-seo-cannot-regress.law.test.mjs` fails if
+the catalog drops `/hub/poker-arena` or if either sitemap builder stops
+importing the catalog. `__tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs`
+also requires the invite page in the catalog and the sitemap builder import.
 
-## 2. `/hub/poker-arena` had no H1, and the audit's "two H1s" sat on a page with none in the server HTML
+## 2. `/hub/poker-arena` had no H1
 
 **Why it broke.** The invite page used a paragraph label "Poker Arena" and
 `InviteFriendsCard` rendered an `h2`. No page-level `h1` existed. Live
@@ -37,7 +41,10 @@ document. Headings were treated as visual labels.
 **Repair.** The page now renders one `h1`: "Invite Friends To Poker Arena".
 The card heading stays an `h2`.
 
-**Guard.** The law test requires exactly one `h1` on the page source.
+**CI guard.** `__tests__/public-hub-seo-cannot-regress.law.test.mjs` requires
+exactly one `h1` on the Poker Arena page source, and requires every public
+catalog page with its own file to render an `h1` in the page or a local
+component.
 
 ## 3. Training Games H1 read as "TrainingGames"
 
@@ -50,8 +57,10 @@ heading. Tag-stripping is the common crawler path.
 
 **Repair.** The heading is the single text node `Training Games`.
 
-**Guard.** The law test requires `<h1>Training Games</h1>` and forbids the
-`<br>` form.
+**CI guard.** `__tests__/public-hub-seo-cannot-regress.law.test.mjs` requires
+`<h1>Training Games</h1>` and forbids the `<br>` form.
+`__tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs` also
+requires the Training Games heading.
 
 ## 4. Trivia daily, trivia arcade, friends, and public profiles had no title
 
@@ -80,9 +89,11 @@ their head on the loading branch. Public profiles load a display-safe
 snapshot in `getServerSideProps` and always emit title, description, and
 an `h1`.
 
-**Guard.** The law test requires `getServerSideProps` on the trivia mode
-and user profile pages, unique daily/arcade titles, and a head that is
-not trapped behind the old loading return.
+**CI guard.** `__tests__/public-hub-seo-cannot-regress.law.test.mjs` requires
+`getServerSideProps` on the trivia mode and user profile pages, unique
+daily/arcade titles, and a head that is not trapped behind the old loading
+return. `__tests__/trivia-forensic-hardening-laws-20261205.test.mjs` still
+requires the survival early return to sit after every hook.
 
 ## 5. Banned public phrases
 
@@ -97,8 +108,10 @@ copy. Each page inherited the previous sentence.
 **Repair.** Public hub copy now uses "No Buy-In Necessary" or "Free To
 Play" and drops "18+", "Play Chips", and "No Real Money".
 
-**Guard.** `BANNED_PUBLIC_PHRASES` is scanned across the named hub pages,
-shared summaries, invite copy, and `_app` Open Graph defaults.
+**CI guard.** `__tests__/public-hub-seo-cannot-regress.law.test.mjs` scans
+`BANNED_PUBLIC_PHRASES` across the named hub pages, shared summaries,
+invite copy, and `_app` Open Graph defaults, and fails if any phrase
+returns.
 
 ## 6. Other public hub routes with the same classes of defect
 
@@ -107,6 +120,10 @@ The same crawl found nameless loading shells on account pages
 `/hub/reset-auth`). Those stay noindex, and they now emit a title on the
 first response. Public hub descriptions that still carried the banned
 phrases were rewritten with the summaries.
+
+**CI guard.** The same law test fails when a public catalog route is
+missing a title, description, or H1, is noindex without being on the
+allowlist, or is absent from the catalog that the sitemap consumes.
 
 ## What the law test enforces on every pull request
 
