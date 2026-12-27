@@ -10,8 +10,9 @@ const fixtureJwt = role => 'eyJfixture.' + Buffer.from(JSON.stringify({ role }))
 const legacy = fixtureJwt('service_role');
 
 // Exercise the actual command in a process with no inherited credentials or network requests.
-function probe(env) {
+function probe(env, setup = '') {
   const run = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    ${setup}
     globalThis.fetch = async (url, init) => {
       if (url.includes('/rest/v1/')) {
         const headers = new Headers(init.headers);
@@ -54,6 +55,29 @@ test('the legacy service JWT remains supported, and a public key cannot authoriz
     const output = probe({ SUPABASE_SECRET_KEY: 'sb_publishable_fixture', SUPABASE_KEY: key });
     assert.doesNotMatch(output, /"hasBearer"/);
     assert.match(output, /Hub Live Check/);
+  }
+});
+
+test('only a local production Mac can prefer the wallet Keychain item over a stale legacy variable', () => {
+  const setup = `
+    import childProcess from 'node:child_process';
+    import { syncBuiltinESMExports } from 'node:module';
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    childProcess.spawnSync = (file, args) => {
+      if (file !== '/usr/bin/security' || !args.includes('Smarter.Poker Diamond Wallet Smoke') ||
+          !args.includes('kuklfnapbkmacvwxktbh')) throw Error('wrong Keychain lookup');
+      console.log('keychain lookup');
+      return { status: 0, stdout: '${named}' };
+    };
+    syncBuiltinESMExports();
+  `;
+  const env = { HOME: '/fixture', SUPABASE_SERVICE_ROLE_KEY: legacy };
+  assert.match(probe(env, setup), /keychain lookup[\s\S]*"named":true/);
+  for (const override of [
+    { CI: 'true' }, { SUPABASE_SECRET_KEY: named },
+    { SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co.example.org' },
+  ]) {
+    assert.doesNotMatch(probe({ ...env, ...override }, setup), /keychain lookup/);
   }
 });
 

@@ -105,6 +105,12 @@ test('C-13 & M-21: /hub/commander/player-card fetches signed CMDPLR1 QR tokens e
     isSignedPlayerCardQr('CMDPLR1.11111111-2222-3333-4444-555555555555.1766700000.0123456789abcdef0123456789abcdef'),
     true
   );
+  const current = 'CMDPLR1.11111111-2222-3333-4444-555555555555.1234567.aZ_-0123456789abcdefghij';
+  assert.equal(isSignedPlayerCardQr(current), true);
+  assert.equal(isSignedPlayerCardQr(current.slice(0, -1)), false);
+  assert.match(src, /Math.min\(remaining, QR_REFRESH_MS\)/);
+  assert.match(src, /clearTimeout\(qrTimerRef.current\)/);
+  assert.doesNotMatch(src, /fetchSignedQr, qrToken/);
   assert.equal(isSignedPlayerCardQr('eyJwaWQiOiIxMjMifQ=='), false);
 });
 

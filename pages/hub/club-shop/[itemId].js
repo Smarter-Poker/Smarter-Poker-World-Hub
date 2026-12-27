@@ -1118,6 +1118,7 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
   const diamondShortfall = diamondProjection?.shortfall ?? null;
   const cardPurchaseBalance = cardQuote?.cardPurchaseBalance ?? null;
   const itemAvailable = item?.available === true;
+  const included = item?.availability_reason === 'lifetime_included';
   const isFreeItem = itemAvailable && Number(item?.price) === 0;
   const canPurchaseWithDiamonds =
     itemAvailable &&
@@ -1150,8 +1151,8 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
         { label: name, href: canonical },
       ]}
       price={cardCharge}
-      diamondPrice={item?.price}
-      status={state.kind === 'ready' && itemAvailable ? 'Club Verified' : state.message}
+      diamondPrice={included ? undefined : item?.price}
+      status={included ? 'Unlimited With Lifetime VIP' : state.kind === 'ready' && itemAvailable ? 'Club Verified' : state.message}
       presentation="product"
       header={{
         art: 'store-club-shop',
@@ -1164,7 +1165,9 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
         },
       }}
       actions={
-        item && state.kind !== 'auth' ? (
+        included && !hasExactDiamondRecovery ? (
+          <Link href={clubShopReturnHref}>Return To Club Shop</Link>
+        ) : item && state.kind !== 'auth' ? (
           <>
             <button
               ref={diamondReviewTriggerRef}
@@ -1217,7 +1220,7 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
     >
       <div role="status" aria-live="polite" className={detailStyles.detailCard}>
         <h2>Live Purchase Console</h2>
-        <p>{marketplaceCopy(state.message)}</p>
+        <p>{included ? 'Lifetime VIP Includes Unlimited Use. No Purchase Needed.' : marketplaceCopy(state.message)}</p>
         {balance != null && (
           <p>
             Verified Wallet Balance: <strong>{balance.toLocaleString()} Diamonds</strong>.
@@ -1228,7 +1231,7 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
             {marketplaceCopy(diamondRecovery.message)}
           </p>
         )}
-        {item && !itemAvailable && !hasExactDiamondRecovery && (
+        {item && !included && !itemAvailable && !hasExactDiamondRecovery && (
           <p role="alert">
             This Item Is Not Available For Purchase. Reload Live Inventory Before Trying Again.
           </p>
@@ -1246,14 +1249,14 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
             Prevents A Paid Order From Failing Its Automatic Item Redemption.
           </p>
         )}
-        {diamondProjection && diamondShortfall > 0 && (
+        {!included && diamondProjection && diamondShortfall > 0 && (
           <p>
             A Diamond Purchase Needs{' '}
             <strong>{diamondShortfall.toLocaleString()} More Diamonds</strong> At The Verified
             Balance Above.
           </p>
         )}
-        {diamondProjection && diamondShortfall === 0 && !isFreeItem && (
+        {!included && diamondProjection && diamondShortfall === 0 && !isFreeItem && (
           <p>
             A Diamond Purchase Redeems{' '}
             <strong>{Number(item.price || 0).toLocaleString()} Diamonds</strong> And Leaves A

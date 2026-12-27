@@ -16,6 +16,7 @@ import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
 import { loadAdmantumOffers } from '../../../src/lib/offerwall/admantumOffers.mjs';
 import { loadOfferwallGgOffers } from '../../../src/lib/offerwall/offerwallGgOffers.mjs';
 import { iframeWallMayBeShown } from '../../../src/lib/offerwall/qualityGate.mjs';
+import { screenCampaign } from '../../../src/lib/offerwall/campaignScreen.mjs';
 import { curateOffers, readCuratedMax } from '../../../src/lib/offerwall/curatedRank.mjs';
 import {
   attachCategoryActivity,
@@ -119,9 +120,10 @@ export default async function handler(req, res) {
     }
   }
 
+  const visible = collected.filter((offer) => screenCampaign(offer).publish);
   const curatedMax = readCuratedMax(process.env);
-  const ranked = curateOffers(collected, {
-    ...qualityOptions(activity, collected, ''),
+  const ranked = curateOffers(visible, {
+    ...qualityOptions(activity, visible, ''),
     max: curatedMax,
     profile,
   });

@@ -1,13 +1,27 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { loadHubStuck } from './hubStuck.mjs';
 import { loadSearchGrowth } from './searchGrowth.mjs';
+import {
+    applyAlertRecurrenceEscalation,
+    computeAlertRecurrenceRollup,
+    loadAlertRecurrenceRollup,
+    RECURRENCE_ESCALATION_THRESHOLD,
+    RECURRENCE_WINDOW_DAYS,
+} from './alertRecurrence.mjs';
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, stripeDailySummary, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 import { summarizeFailedVipPromoAwards } from '../store/vipPromoReconciliation.mjs';
 
-export { SMS_ERROR_LABELS };
+export {
+    SMS_ERROR_LABELS,
+    applyAlertRecurrenceEscalation,
+    computeAlertRecurrenceRollup,
+    loadAlertRecurrenceRollup,
+    RECURRENCE_ESCALATION_THRESHOLD,
+    RECURRENCE_WINDOW_DAYS,
+};
 
 /**
  * A database statement that was cancelled for running past its limit. The
@@ -1291,6 +1305,10 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
         });
     }
     await loadAlertFixes(sb, digest);
+    if (digest && !digest.alert_recurrence_7d) {
+        const recurrenceRollup = await loadAlertRecurrenceRollup(sb, day);
+        if (recurrenceRollup) applyAlertRecurrenceEscalation(digest, recurrenceRollup, pushAttention);
+    }
     if (digest && !digest.week) {
         digest.week = await loadWeeklySummary(sb, day);
     }
@@ -1398,16 +1416,25 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     }
     if (digest && !digest.meta_ad_creative_roi) {
         try {
-            const { buildAdIdRoiLeaderboard, detectUnmappedMetaAdIds } = await import('../meta/adCreativeRoi.mjs');
-            const [leaderboard, unmapped] = await Promise.all([
+            const { buildAdIdRoiLeaderboard, detectUnmappedMetaAdIds, loadAutoInferredMetaAdMappings } = await import('../meta/adCreativeRoi.mjs');
+            const [leaderboard, unmapped, autoInferred] = await Promise.all([
                 buildAdIdRoiLeaderboard(sb, { windowDays: 14 }),
                 detectUnmappedMetaAdIds(sb, { windowDays: 14 }),
+                loadAutoInferredMetaAdMappings(sb, { windowDays: 7 }),
             ]);
             if (Array.isArray(leaderboard) && leaderboard.length > 0) {
                 digest.meta_ad_creative_roi = {
                     window_days: 14,
                     top: leaderboard.slice(0, 5),
                     unmapped_ad_ids: Array.isArray(unmapped) ? unmapped.slice(0, 5) : [],
+                };
+            }
+            if (Array.isArray(autoInferred) && autoInferred.length > 0) {
+                // Quiet informational review queue (NOT a Needs Your Attention alert):
+                // operators can confirm or override auto_inferred mappings to source='operator'.
+                digest.meta_auto_inferred_mappings = {
+                    window_days: 7,
+                    items: autoInferred.slice(0, 20),
                 };
             }
             if (Array.isArray(unmapped) && unmapped.length > 0) {

@@ -24,7 +24,92 @@ import { withDestination } from '../operationalAlerts.mjs';
 export const CREDENTIAL_ALERT_SOURCE = 'worldhub.credential-watch';
 export const CREDENTIAL_ALERT_NAME = 'CredentialNeedsRenewal';
 export const EXPIRY_WARNING_DAYS = 14;
+export const EXPIRING_SOON_DAYS = EXPIRY_WARNING_DAYS;
 const DAY = 86_400_000;
+
+/**
+ * Safely parse a JWT `exp` claim (seconds since epoch) into milliseconds.
+ * Never throws and never returns or logs any portion of the token.
+ */
+export function parseJwtExpMs(token) {
+  if (typeof token !== 'string') return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
+    const exp = Number(payload?.exp);
+    return Number.isFinite(exp) && exp > 0 ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parse a provider expiry header (GitHub `github-authentication-token-expiration`
+ * or generic `x-token-expires-at`) into epoch milliseconds, or null.
+ */
+export function parseExpiryHeaderMs(res) {
+  const ghRaw = res?.headers?.get?.('github-authentication-token-expiration');
+  if (ghRaw) {
+    const ms = Date.parse(
+      String(ghRaw)
+        .trim()
+        .replace(/^(\S+) (\S+) UTC$/, '$1T$2Z')
+        .replace(/^(\S+) (\S+) ([+-]\d\d)(\d\d)$/, '$1T$2$3:$4'),
+    );
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  const genericRaw = res?.headers?.get?.('x-token-expires-at');
+  if (genericRaw) {
+    const num = Number(genericRaw);
+    if (Number.isFinite(num) && num > 0) return num < 1e12 ? num * 1000 : num;
+    const ms = Date.parse(String(genericRaw).trim());
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  return null;
+}
+
+/**
+ * Resolve the earliest trustworthy expiry timestamp (ms) from explicit metadata,
+ * provider-specific expiry extractor, response headers, or JWT `exp` claim.
+ */
+export function extractCredentialExpiryMs({ spec, key, res, body, metadata } = {}) {
+  const candidates = [];
+  const metaAt = metadata?.expiresAt ?? metadata?.expires_at;
+  if (metaAt != null && metaAt !== '') {
+    const ms = typeof metaAt === 'number' ? metaAt : Date.parse(String(metaAt));
+    if (Number.isFinite(ms) && ms > 0) candidates.push(ms);
+  }
+  const specAt = spec?.expiry?.(res, body);
+  if (Number.isFinite(specAt) && specAt > 0) candidates.push(specAt);
+  const headerAt = parseExpiryHeaderMs(res);
+  if (Number.isFinite(headerAt) && headerAt > 0) candidates.push(headerAt);
+  const jwtAt = parseJwtExpMs(key);
+  if (Number.isFinite(jwtAt) && jwtAt > 0) candidates.push(jwtAt);
+  return candidates.length ? Math.min(...candidates) : null;
+}
+
+/**
+ * Proactive expiry lead-time evaluation.
+ * Emits `expiring_soon` (`verdict: 'expiring'`) when an accepted credential
+ * expires within `leadDays` (default 14). Never downgrades already-rejected
+ * (401/403) or unknown credentials.
+ */
+export function evaluateExpiryLeadTime({ verdict, expiresAt, now = Date.now(), leadDays = EXPIRING_SOON_DAYS } = {}) {
+  if (verdict !== 'accepted') {
+    return { verdict, expiryStatus: verdict === 'rejected' ? 'rejected' : 'unknown', daysRemaining: null };
+  }
+  if (!Number.isFinite(expiresAt) || expiresAt <= 0) {
+    return { verdict: 'accepted', expiryStatus: 'ok', daysRemaining: null };
+  }
+  const daysRemaining = Math.max(0, Math.ceil((expiresAt - now) / DAY));
+  if (expiresAt <= now + leadDays * DAY) {
+    return { verdict: 'expiring', expiryStatus: 'expiring_soon', daysRemaining };
+  }
+  return { verdict: 'accepted', expiryStatus: 'ok', daysRemaining };
+}
 
 const bearer = (key) => ({ Authorization: `Bearer ${key}` });
 const github = {
@@ -88,7 +173,7 @@ export const CREDENTIALS = {
 const value = (env, name) => String(env?.[name] || '').trim();
 
 /** Ask one provider once. Never throws and never returns anything the provider said in words. */
-async function askOnce(spec, key, env, fetchImpl, timeoutMs) {
+async function askOnce(spec, key, env, fetchImpl, timeoutMs, metadata) {
   try {
     const res = await fetchImpl(typeof spec.url === 'function' ? spec.url(env) : spec.url, {
       headers: spec.headers(key, env), redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
@@ -99,7 +184,7 @@ async function askOnce(spec, key, env, fetchImpl, timeoutMs) {
     // 403 and 404 come from a provider that recognised the credential.
     if (!res.ok && !refused && ![403, 404].includes(res.status)) return { verdict: 'unknown', status: res.status };
     if (spec.rejected && res.status === 403) return { verdict: 'unknown', status: 403 };
-    const at = spec.expiry?.(res, body);
+    const at = extractCredentialExpiryMs({ spec, key, res, body, metadata });
     return { verdict: 'accepted', status: res.status, expiresAt: Number.isFinite(at) && at > 0 ? at : null, id: spec.id?.(body) ?? null };
   } catch {
     return { verdict: 'unknown', status: null };
@@ -107,18 +192,23 @@ async function askOnce(spec, key, env, fetchImpl, timeoutMs) {
 }
 
 /** What each configured credential's provider says today. Variables that are not set are left out. */
-export async function askProviders({ env = process.env, fetchImpl = globalThis.fetch, now = Date.now(), timeoutMs = 8000, confirmMs = 2000 } = {}) {
+export async function askProviders({ env = process.env, fetchImpl = globalThis.fetch, now = Date.now(), timeoutMs = 8000, confirmMs = 2000, metadataByName = {} } = {}) {
   const names = Object.keys(CREDENTIALS).filter((name) => value(env, name) && (CREDENTIALS[name].needs ?? []).every((n) => value(env, n)));
   return Promise.all(names.map(async (name) => {
     const spec = CREDENTIALS[name];
-    const ask = () => askOnce(spec, value(env, name), env, fetchImpl, timeoutMs);
+    const ask = () => askOnce(spec, value(env, name), env, fetchImpl, timeoutMs, metadataByName?.[name]);
     let answer = await ask();
     if (answer.verdict === 'rejected') { // one bad answer is not a dead key
       await new Promise((r) => setTimeout(r, confirmMs));
       const again = await ask();
       if (again.verdict !== 'rejected') answer = { ...again, verdict: again.verdict === 'accepted' ? 'accepted' : 'unknown' };
     }
-    if (answer.verdict === 'accepted' && answer.expiresAt && answer.expiresAt <= now + EXPIRY_WARNING_DAYS * DAY) answer = { ...answer, verdict: 'expiring' };
+    const lead = evaluateExpiryLeadTime({ verdict: answer.verdict, expiresAt: answer.expiresAt, now, leadDays: EXPIRING_SOON_DAYS });
+    if (lead.verdict === 'expiring') {
+      answer = { ...answer, verdict: 'expiring', expiryStatus: lead.expiryStatus, daysRemaining: lead.daysRemaining };
+    } else if (lead.daysRemaining != null) {
+      answer = { ...answer, expiryStatus: lead.expiryStatus, daysRemaining: lead.daysRemaining };
+    }
     return { name, provider: spec.provider, ...answer };
   }));
 }
@@ -137,6 +227,7 @@ export function credentialAlerts(answers, open, env = process.env) {
     if (verdict === 'rejected' || verdict === 'expiring') {
       events.push({ ...event, status: 'firing', severity: verdict === 'rejected' ? rejectedSeverity : 'warning', payload: withDestination({
         problem_key, variable: name, provider, state: verdict, http_status: status,
+        ...(verdict === 'expiring' ? { expiry_status: 'expiring_soon' } : {}),
         ...(until ? { expires_at: until } : {}),
         summary: verdict === 'rejected'
           ? `${provider} no longer accepts ${name} in the World Hub's production settings`

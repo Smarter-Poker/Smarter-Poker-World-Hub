@@ -19,6 +19,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
@@ -503,6 +504,15 @@ export default function HomeGameDirectorPage({
               title="Home Game Tournament Director"
               canonicalUrl={canonicalUrl}
               markdownUrl={`${canonicalUrl}.md`}
+            />
+
+            <HomeGameSeoFooterKit
+              canonicalPath="/tools/home-game-director"
+              title="Home Game Tournament Director & Blind Clock"
+              slug="home-game-director"
+              includeUnlockGate={false}
+              includeAiPrompt={false}
+              includeCitation={false}
             />
           </>
         )}

@@ -50,15 +50,28 @@ test('review covers changed terms, stale links, cached history and new offers', 
   const { reviewedTask } = await import('../src/lib/offerwall/reviewedTasks.mjs');
   const { taskStanding } = await import('../src/lib/offerwall/taskStanding.mjs');
   const { buildOfferFeed, clearOfferFeedCache } = await import('../src/lib/offerwall/feed/aggregate.mjs');
-  const survey = { id:'offerwallgg:1783', provider:'offerwallgg', offer_id:'1783',
-    status:'live', title:'Earn Haus', category:'surveys', description:'Complete a survey.',
-    requirements:'', payout_diamonds:172, milestones:null, tracking_url:'https://offerwall.gg/example/[USER_ID]' };
+  const survey = { id:'admantum:19670967', provider:'admantum', offer_id:'19670967',
+    status:'live', title:'Ipsos iSay', category:'surveys', description:'Open the app, complete the registration process and complete 2 surveys successfully.',
+    requirements:'Open the app, complete the registration process and complete 2 surveys successfully.', payout_diamonds:90, milestones:null, tracking_url:'https://www.admantum.com/example/[USER_ID]' };
   assert.ok(reviewedTask(survey));
+  // A saved link must not reopen either failed iframe, even with unchanged terms.
+  for (const withdrawn of [
+    {...survey, id:'offerwallgg:1783', provider:'offerwallgg', offer_id:'1783', title:'Earn Haus',
+      description:'Complete a survey.', requirements:'', payout_diamonds:172},
+    {...survey, id:'admantum:19670839', offer_id:'19670839', title:'Fun Surveys',
+      description:'Choose any survey and answer honestly!\r \r Set up a quick profile and complete 2 surveys.',
+      requirements:'Set up a quick profile and complete 2 surveys.', payout_diamonds:17},
+  ]) {
+    const staleDb = {from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:withdrawn})})})})};
+    for (const review of ['start', () => true]) {
+      assert.equal(await taskStanding(staleDb, {provider:withdrawn.provider, offerId:withdrawn.offer_id, review}), 'ended');
+    }
+  }
   for (const change of [{title:'$500 Gift Card'}, {requirements:'Buy something'}, {payout_diamonds:50},
     {milestones:[{title:'Deal completion',payoutDiamonds:172}]}, {id:'offerwallgg:new'}, {status:'expired'}]) {
     assert.equal(reviewedTask({...survey,...change}),false);
   }
-  const row = {...survey,id:'offerwallgg:185385',offer_id:'185385',title:'eBay $500 Gift Card'};
+  const row = {...survey,provider:'offerwallgg',id:'offerwallgg:185385',offer_id:'185385',title:'eBay $500 Gift Card'};
   const db = {from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row})})})})};
   for (const review of ['start', () => true]) {
     assert.equal(await taskStanding(db, {provider:row.provider,offerId:row.offer_id,review}), 'ended');
