@@ -1996,6 +1996,8 @@ jobs:
             __tests__/old-page-against-new-page.law.test.mjs \
             __tests__/the-earn-list-is-one-row-of-keys.law.test.mjs \
             __tests__/micro-tasks-money-audit.law.test.mjs \
+            __tests__/micro-task-fraud-protection.test.mjs \
+            __tests__/micro-task-fraud-cannot-farm-diamonds.law.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \

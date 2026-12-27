@@ -15,6 +15,7 @@ import {
 } from './money.mjs';
 import { HOLD_DAYS, HOLD_THRESHOLD_DIAMONDS } from './holdPolicy.mjs';
 import { stableOfferwallUserId } from './providers.mjs';
+import { fraudHoldForCredit } from './fraudGate.mjs';
 import {
   offerIdFromPostback,
   readListedDiamonds,
@@ -204,9 +205,9 @@ export function createMemoryLedger() {
           return { ok: true, status, diamonds: 0 };
         }
         daily.set(dayKey, used + diamonds);
-        if (diamonds >= HOLD_THRESHOLD_DIAMONDS && !event.startedBeforeHolds) {
+        if (event.fraudHold || (diamonds >= HOLD_THRESHOLD_DIAMONDS && !event.startedBeforeHolds)) {
           const releaseAt = new Date(new Date(event.day || Date.now()).getTime() + HOLD_DAYS * 86_400_000).toISOString();
-          rows.set(id, { ...event, userId, status: 'held', diamonds, releaseAt });
+          rows.set(id, { ...event, userId, status: 'held', diamonds, releaseAt, fraudHold: Boolean(event.fraudHold) });
           return { ok: true, status: 'held', diamonds, release_at: releaseAt };
         }
         balances.set(userId, (balances.get(userId) || 0) + diamonds);
@@ -376,6 +377,11 @@ export async function settleWithDatabase(supabase, event, env = process.env) {
     });
   }
 
+  const fraud = event.kind === 'credit' || event.kind === 'screenout'
+    ? await fraudHoldForCredit(supabase, { ...event, userId, offerId }, env)
+    : { hold: false, reasons: [] };
+  const fraudFlags = [...new Set([...(event.fraudFlags || []), ...(fraud.hold ? fraud.reasons : [])])];
+
   const { data, error } = await supabase.rpc('fn_offerwall_settle', {
     p_provider: event.provider,
     p_transaction_id: event.transactionId,
@@ -385,12 +391,13 @@ export async function settleWithDatabase(supabase, event, env = process.env) {
     p_diamonds: Math.trunc(event.diamonds || 0),
     p_payout_usd: event.payoutUsd || 0,
     p_daily_cap: readDailyCap(env),
-    p_fraud_flags: event.fraudFlags || [],
+    p_fraud_flags: fraudFlags,
     p_raw: {
       ...(event.raw || {}),
       ...(offerId ? { offerId } : {}),
       listedDiamonds,
       consolationDailyCap: readScreenoutConsolationCap(env),
+      ...(fraud.hold ? { fraudHold: 'true', fraudReasons: fraud.reasons } : {}),
     },
   });
   if (error) return { ok: false, status: 'db_error', error: error.message, diamonds: 0 };
