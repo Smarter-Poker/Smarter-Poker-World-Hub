@@ -109,11 +109,11 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
       category: 'bankroll', conceptTag: 'bankroll_in_buy_ins', reviewTopic: 'c2-bankroll-rules',
       options: o('2 buy-ins', '20 buy-ins', '25 buy-ins', '50 buy-ins'),
       correctOptionId: 'b',
-      explanation: '5,000 ÷ 250 = 20 buy-ins, right at the floor many players use for a cash game.',
+      explanation: '5,000 ÷ 250 = 20 buy-ins. That count alone cannot tell you whether the game fits your budget.',
     },
     {
       id: 'c2a-q2',
-      prompt: 'A player wins 5 big blinds per 100 hands with a standard deviation of 80. About how many 100 big blind buy-ins keep the risk of ruin near 1%?',
+      prompt: 'Assume a steady win rate of 5 big blinds per 100 hands and a standard deviation of 80 per 100. How many 100-big-blind buy-ins give roughly 1% risk of ruin in the lesson model?',
       category: 'bankroll', conceptTag: 'risk_of_ruin_bankroll', reviewTopic: 'c2-bankroll-rules',
       options: o(`About ${BI_5_AT_5}`, `About ${BI_2_AT_1}`, 'About 10', `About ${BI_5_AT_1}`),
       correctOptionId: 'd',
@@ -150,7 +150,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c2a-q6',
-      prompt: 'After 10,000 hands you measure 5 big blinds per 100 with a standard deviation of 80. Which range for your true win rate is about right?',
+      prompt: 'Over 10,000 hands you average 5 big blinds per 100 with a standard deviation of 80 per 100. What is the approximate 95% confidence interval for your win rate?',
       category: 'results', conceptTag: 'win_rate_confidence', reviewTopic: 'c2-track-results',
       options: o('Between 4.5 and 5.5 only', `From ${num(RANGE_10K.low)} to ${num(RANGE_10K.high)}`, 'Exactly 5, no range', 'Between 0 and 10 exactly'),
       correctOptionId: 'b',
@@ -183,7 +183,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
         'Directly to their left',
       ),
       correctOptionId: 'd',
-      explanation: 'On their left they act just before you on almost every hand, so you see their action before you decide.',
+      explanation: 'Sitting directly to their left lets you act after them on most hands. Check the button and blinds for exceptions.',
     },
     {
       id: 'c2a-q10',
@@ -207,7 +207,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
       category: 'hand_reading', conceptTag: 'range_board_removal', reviewTopic: 'c2-narrow-ranges',
       options: o('70', '81', String(TIGHT_PRE), String(TIGHT_FLOP)),
       correctOptionId: 'd',
-      explanation: `Board cards cannot be in a hand. Kings and eights drop to 3 combos each, AKs to 3, AKo to 9 and KQs to 3, leaving ${TIGHT_FLOP}.`,
+      explanation: `Remove combinations containing a board card. KK and 88 drop to 3 each, AKs to 3, AKo to 9 and KQs to 3. That leaves ${TIGHT_FLOP}.`,
       visual: { type: 'board', heroCards: [], board: ['Ks', '8h', '3d'] },
     },
     {
@@ -254,7 +254,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
       category: 'reads', conceptTag: 'timing_tells', reviewTopic: 'c2-live-and-online-reads',
       options: o(
         'Instant checks are against the rules',
-        'Pre-selected buttons cause many of them',
+        'A player can preselect check',
         'It always means a strong hand',
         'Timing is hidden from the other players at the table',
       ),
@@ -263,7 +263,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c2b-q7',
-      prompt: 'Over 600 hands a player shows VPIP 45% and PFR 5%. Which description fits best?',
+      prompt: 'At a nine-handed table a player has 45% VPIP and 5% PFR over 600 hands. What best describes their preflop play?',
       category: 'stats', conceptTag: 'vpip_pfr_gap', reviewTopic: 'c2-notes-and-stats',
       options: o('Tight and aggressive', 'Tight and passive', 'Loose and aggressive', 'Loose and passive'),
       correctOptionId: 'd',
@@ -288,11 +288,11 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
         'More small re-raises before the flop',
       ),
       correctOptionId: 'b',
-      explanation: 'Their mistake is calling. Value bets make that mistake pay you; bluffs run into it.',
+      explanation: 'When weaker hands keep calling, value bets can earn more and bluffs succeed less often.',
     },
     {
       id: 'c2b-q10',
-      prompt: 'Your table has one recreational player and several solid regulars. Where should most of your adjustments go?',
+      prompt: 'One recreational player repeatedly calls with weak hands. You have no clear reads on the other players. Where should you focus your adjustments?',
       category: 'opponents', conceptTag: 'target_selection', reviewTopic: 'c2-regulars-and-recreational',
       options: o(
         'Toward the recreational player',
@@ -316,20 +316,20 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c2c-q2',
-      prompt: 'Your tournament stack falls below about 15 big blinds. What plan does Course 2 recommend?',
+      prompt: 'Your tournament stack falls below 15 big blinds and everyone folds to you on the button. Which option should you consider with a suitable hand?',
       category: 'tournaments', conceptTag: 'short_stack_plan', reviewTopic: 'c2-tournament-stages',
       options: o(
-        'Mostly all in or fold',
+        'Move all in to put pressure on the blinds',
         'Limp to see cheap flops',
         'Play small pairs for sets',
         'Wait for aces only',
       ),
       correctOptionId: 'a',
-      explanation: 'With a short stack, a small raise then a fold wastes chips. All in or fold uses the chips you have best.',
+      explanation: 'A shove can win the blinds immediately. A smaller raise may also work. Check the stacks and payouts before choosing a size.',
     },
     {
       id: 'c2c-q3',
-      prompt: 'Final table: stacks 40,000, 25,000 (you), 20,000, 10,000 and 5,000; payouts 35/25/18/12/10%. About what share must you win to call the 40,000 stack’s all in?',
+      prompt: 'Final table: stacks 40,000, 25,000 (you), 20,000, 10,000 and 5,000; payouts 35/25/18/12/10%. Ignoring blinds, antes and ties, what win rate do you need to call the 40,000 stack’s all in?',
       category: 'icm', conceptTag: 'icm_covered_call', reviewTopic: 'c2-icm-final-tables',
       options: o('50%', FT_SHORT, FT_BIG, '75.8%'),
       correctOptionId: 'c',
@@ -337,7 +337,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c2c-q4',
-      prompt: 'At a final table, against which all in can you usually call with a wider range of hands?',
+      prompt: 'At a five-handed final table, assume similar pot odds and shoving ranges. Against which shove can you usually call wider?',
       category: 'icm', conceptTag: 'icm_cover_direction', reviewTopic: 'c2-icm-final-tables',
       options: o(
         'One from a stack that covers you',
@@ -363,7 +363,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c2c-q6',
-      prompt: 'You cover a player who moves all in. Calling costs 10,000 into a pot of 11,500 and their bounty is worth 5,000 chips to you. What share must you win?',
+      prompt: 'Ignore ties and pay jumps. You cover a player who shoves. Calling costs 10,000 into 11,500. Their immediate bounty is worth 5,000 chips. What is your break-even win rate?',
       category: 'bounties', conceptTag: 'bounty_price', reviewTopic: 'c2-satellites-and-bounties',
       options: o(BOUNTY_PLAIN, '50%', '30%', BOUNTY_WITH),
       correctOptionId: 'd',
@@ -371,7 +371,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c2c-q7',
-      prompt: 'In Omaha, how many different five-card hands can one player choose from at showdown?',
+      prompt: 'With four hole cards and five board cards, how many legal five-card combinations can you form in Omaha?',
       category: 'plo', conceptTag: 'omaha_two_and_three', reviewTopic: 'c2-plo-hand-selection',
       options: o('10', '21', String(PLO_SHOWDOWN), '6'),
       correctOptionId: 'c',
@@ -388,7 +388,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
         'No pair',
       ),
       correctOptionId: 'b',
-      explanation: 'You must use exactly two hole cards, so two of the four hearts are wasted and block your own flush.',
+      explanation: 'You can use only two hearts. Each additional heart you hold leaves one fewer that could come on the board.',
     },
     {
       id: 'c2c-q9',
@@ -396,11 +396,11 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
       category: 'plo', conceptTag: 'pot_limit_open', reviewTopic: 'c2-plo-pot-limit-math',
       options: o('5', '6', '9', String(PL_OPEN)),
       correctOptionId: 'd',
-      explanation: `Call 2 to make the pot 5, then raise 5 more: ${PL_OPEN}.`,
+      explanation: `Count 2 for the call. The pot would be 5, so the maximum raise is to ${PL_OPEN}.`,
     },
     {
       id: 'c2c-q10',
-      prompt: 'In Omaha you flop a 13-out straight draw. About how often do you make a straight by the river?',
+      prompt: 'In four-card Omaha, you flop a straight draw with 13 outs. How often will at least one of those 13 cards come on the turn or river?',
       category: 'plo', conceptTag: 'omaha_unseen_cards', reviewTopic: 'c2-plo-pot-limit-math',
       options: o(WRAP_RIVER, WRAP_HOLDEM_COUNT, '28.9%', '52%'),
       correctOptionId: 'a',
@@ -428,7 +428,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
         'Move up in stakes tonight',
       ),
       correctOptionId: 'b',
-      explanation: 'Stop first: sit out or fold until you are calm. Then move, breathe and check before you play on.',
+      explanation: 'Sit out before the next deal. Step away, breathe and check whether you can think clearly. You can end the session.',
     },
     {
       id: 'c2d-q3',
@@ -448,13 +448,13 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
       prompt: 'You slept badly and feel foggy, but a good game is running. What is the better choice?',
       category: 'mental_game', conceptTag: 'fatigue', reviewTopic: 'c2-sleep-and-session-length',
       options: o(
-        'Skip it or play briefly',
+        'Skip the game and rest',
         'Play your usual long session',
         'Play longer to make up time',
         'Play two tables at once',
       ),
       correctOptionId: 'a',
-      explanation: 'Tired decisions cost money and feel more confident than they are. A good game will run again.',
+      explanation: 'Fatigue can make mistakes harder to notice. Rest before you consider playing again.',
     },
     {
       id: 'c2d-q5',
@@ -501,7 +501,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
         'A good decision',
       ),
       correctOptionId: 'd',
-      explanation: 'You won more often than the price required, so the call was right even though it lost this time.',
+      explanation: 'Your estimated equity exceeded the price of the call. Review the range you assumed before drawing conclusions from the loss.',
     },
     {
       id: 'c2d-q9',
@@ -527,7 +527,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
         'Setting a stop time',
       ),
       correctOptionId: 'c',
-      explanation: 'Borrowing to play is a warning sign. Free help is available at 1-800-GAMBLER in the United States.',
+      explanation: 'Borrowing to play is a warning sign. Free help is available at 1-800-MY-RESET in the United States.',
     },
   ],
 });
@@ -537,7 +537,7 @@ export const COURSE2_UNIT_QUIZ_BANKS = Object.freeze({
 export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
   {
     id: 'c2f-q1',
-    prompt: 'Standard deviation 80 per 100 hands. About how many buy-ins does a 2 big blind per 100 winner need for a 1% risk of ruin?',
+    prompt: 'Assume a steady win rate of 2 big blinds per 100 hands and a standard deviation of 80 per 100. In the model, how many 100-big-blind buy-ins give roughly 1% risk of ruin?',
     category: 'bankroll', conceptTag: 'risk_of_ruin_bankroll', reviewTopic: 'c2-bankroll-rules',
     options: o(`About ${BI_5_AT_5}`, `About ${BI_5_AT_1}`, 'About 40', `About ${BI_2_AT_1}`),
     correctOptionId: 'd',
@@ -545,7 +545,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
   },
   {
     id: 'c2f-q2',
-    prompt: 'You cash in 15% of tournaments. What is the chance of 20 entries in a row without a cash?',
+    prompt: 'Assume each tournament independently gives you a 15% chance to cash. What is the probability of no cashes in the next 20 entries?',
     category: 'bankroll', conceptTag: 'tournament_variance', reviewTopic: 'c2-bankroll-rules',
     options: o('15%', NO_CASH_20, '0.1%', '19.7%'),
     correctOptionId: 'b',
@@ -582,7 +582,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
   },
   {
     id: 'c2f-q6',
-    prompt: 'You hold Q♦. How many combos of pocket queens can an opponent have?',
+    prompt: 'You hold Q♦ and one non-queen. With no board cards visible, how many combinations of pocket queens can an opponent hold?',
     category: 'combos', conceptTag: 'blocker_count', reviewTopic: 'c2-combos-and-blockers',
     options: o('6', '4', String(QQ_WITH_Q), '1'),
     correctOptionId: 'c',
@@ -590,15 +590,15 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
   },
   {
     id: 'c2f-q7',
-    prompt: 'An opponent’s 3-bet percentage reads 8% after 30 chances to re-raise. About how wide is its 95% margin?',
+    prompt: 'Assume an 8% three-bet rate. For 30 independent opportunities, what rough 95% margin does the normal approximation give?',
     category: 'stats', conceptTag: 'stat_sample_size', reviewTopic: 'c2-notes-and-stats',
     options: o('±0.8 points', `±${TB_30} points`, '±30 points', '±2 points'),
     correctOptionId: 'b',
-    explanation: `1.96 × √(0.08 × 0.92 ÷ 30) is about ${TB_30} points. 3-bet figures need many chances to settle.`,
+    explanation: `The formula gives 1.96 × √(0.08 × 0.92 ÷ 30), or about ${TB_30} points. This approximation can be poor for rare actions in small samples.`,
   },
   {
     id: 'c2f-q8',
-    prompt: `On K♠ 8♥ 3♦ 10♣, a tight raiser bets flop and turn, and only does that with top pair or better: KK, 88, AA, AK and KQs. How many combos is that?`,
+    prompt: `On K♠ 8♥ 3♦ 10♣, a raiser needs top pair or better on each street to bet both. Tens check the flop. The remaining hands are KK, 88, AA, AK and KQs. How many combos is that?`,
     category: 'hand_reading', conceptTag: 'range_action_filter', reviewTopic: 'c2-narrow-ranges',
     options: o(String(TWO_BARREL), String(TIGHT_FLOP), '40', '18'),
     correctOptionId: 'a',
@@ -616,7 +616,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
       'Called 3 streets with second pair',
     ),
     correctOptionId: 'd',
-    explanation: 'A factual note with the action and the hand can be checked and tells you what to do.',
+    explanation: 'A factual note tells you which hand the player called with. Look for similar situations before you adjust.',
   },
   {
     id: 'c2f-q10',
@@ -629,11 +629,11 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
       'Leave the table at once',
     ),
     correctOptionId: 'a',
-    explanation: 'Your edge against a regular is small. Play solid ranges and save your biggest adjustments for weaker players.',
+    explanation: 'Use position, stack depth and their likely range to decide how to respond. Frequency alone cannot tell you which hands to re-raise.',
   },
   {
     id: 'c2f-q11',
-    prompt: 'Final table: stacks 40,000, 25,000 (you), 20,000, 10,000 and 5,000; payouts 35/25/18/12/10%. About what share must you win to call the 5,000 stack’s all in?',
+    prompt: 'Final table: stacks 40,000, 25,000 (you), 20,000, 10,000 and 5,000; payouts 35/25/18/12/10%. Ignoring blinds, antes and ties, what win rate do you need to call the 5,000 stack’s all in?',
     category: 'icm', conceptTag: 'icm_covering_call', reviewTopic: 'c2-icm-final-tables',
     options: o(FT_BIG, '57.3%', FT_SHORT, '40%'),
     correctOptionId: 'c',
@@ -641,7 +641,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
   },
   {
     id: 'c2f-q12',
-    prompt: 'Satellite, 11 left, 10 equal seats. You have 20,000, a 25,000 stack puts you all in, and one player has 2,000. About what share must a call win?',
+    prompt: 'Eleven players compete for ten equal seats. You have 20,000, the leader shoves 25,000, eight stacks have 9,000 each and one has 2,000. Ignoring blinds, antes and ties, what win rate does ICM require to call?',
     category: 'satellites', conceptTag: 'satellite_flat_prize', reviewTopic: 'c2-satellites-and-bounties',
     options: o('50%', '85%', '68.7%', SAT_NEED),
     correctOptionId: 'd',
@@ -681,7 +681,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
   },
   {
     id: 'c2f-q17',
-    prompt: `Over 1,500 hands, a true 5 big blind per 100 winner could measure anywhere from about ${Math.round(WEEK.low)} to ${Math.round(WEEK.high)}. What does that suggest for weekly goals?`,
+    prompt: `Assume a win rate of 5 big blinds per 100 hands and standard deviation of 80 per 100. Over 1,500 hands, the approximate 95% range is ${Math.round(WEEK.low)} to ${Math.round(WEEK.high)} big blinds per 100. What does that suggest for weekly goals?`,
     category: 'goals', conceptTag: 'process_goals', reviewTopic: 'c2-process-goals',
     options: o(
       'Set a bigger money target for the week',
@@ -710,13 +710,13 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
     prompt: 'You have had a few drinks and the game looks soft. What fits the lesson on session planning?',
     category: 'mental_game', conceptTag: 'session_readiness', reviewTopic: 'c2-sleep-and-session-length',
     options: o(
-      'Play less, or not at all',
+      'Skip the game after drinking',
       'Play longer while it is soft',
       'Move up while you feel good',
       'Add a table to see more hands',
     ),
     correctOptionId: 'a',
-    explanation: 'Alcohol loosens decisions. It is a reason to play less, not more.',
+    explanation: 'Alcohol can impair judgment. Skip the session.',
   },
   {
     id: 'c2f-q20',
@@ -725,11 +725,11 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
     options: o(
       'It guarantees a winning year',
       'It removes the need for a bankroll',
-      'It improves decisions, not luck',
+      'It teaches skills for making decisions',
       'It means rake no longer matters',
     ),
     correctOptionId: 'c',
-    explanation: 'The course improves decisions. Results still depend on opponents, rake and short-run luck, and no strategy guarantees profit.',
+    explanation: 'The course teaches decision-making. Results also depend on opponents, rake and luck. No strategy guarantees a profit.',
   },
 ]);
 
@@ -742,7 +742,7 @@ export const ALL_COURSE2_QUESTIONS = Object.freeze([
 
 // Part of every saved Course 2 attempt. A change to wording, keys or diagrams
 // ships under a new release id; __tests__/academy-course2-content.test.mjs pins it.
-export const COURSE2_QUESTION_BANK_VERSION = 'academy-course2-2026-12-10-v1';
+export const COURSE2_QUESTION_BANK_VERSION = 'academy-course2-2026-12-27-v1';
 
 const SLOT_BY_TOPIC = new Map(COURSE2_LESSONS.map((lesson) => [lesson.topic, lesson.id]));
 

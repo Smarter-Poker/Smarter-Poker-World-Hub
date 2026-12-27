@@ -101,7 +101,7 @@ export const AUTHORED_ACTIVITIES = {
         "options": [
           {
             "id": "a",
-            "label": "How far a typical 100 hands lands from the average"
+            "label": "The spread of results over blocks of 100 hands"
           },
           {
             "id": "b",
@@ -117,7 +117,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "a",
-        "explain": "Standard deviation measures the size of the swings: a typical 100 hands lands about 80 big blinds away from the 5 big blind average.",
+        "explain": "The 80 is the standard deviation of results over 100 hands. The average profit is 5 big blinds per block. Neither number limits the size of a swing.",
         "wrong": {
           "b": "That is the win rate, 5 big blinds per 100 hands.",
           "c": "It is a typical swing, not a limit. Bigger swings still happen.",
@@ -181,7 +181,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "d",
         "explain": "Risk of ruin is the chance a losing stretch takes the whole bankroll before your edge shows. More buy-ins means a smaller chance.",
         "wrong": {
-          "a": "Higher stakes means fewer buy-ins, so the risk grows.",
+          "a": "At higher stakes the same funds cover fewer buy-ins. With the same edge and volatility in big blinds, risk rises.",
           "b": "Session length does not change how many buy-ins you can lose.",
           "c": "Confidence does not change the math of swings."
         }
@@ -190,7 +190,7 @@ export const AUTHORED_ACTIVITIES = {
     "6": {
       "en": {
         "type": "choice",
-        "prompt": "Your win rate drops from 5 to 2 big blinds per 100 hands. About how many buy-ins do you need for a 1% risk of ruin?",
+        "prompt": "At the same standard deviation of 80, your win rate drops from 5 to 2 big blinds per 100 hands. About how many buy-ins correspond to a 1% risk of ruin?",
         "options": [
           {
             "id": "a",
@@ -266,7 +266,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "f",
-        "explain": "The risk of ruin of a losing player is 100% over time. A bankroll protects a winner from bad luck, it does not create an edge.",
+        "explain": "With fixed stakes, no deposits and a negative win rate, the model gives a 100% risk of ruin over an unlimited time horizon.",
         "wrong": {
           "t": "No bankroll can survive a negative win rate. Over time it all goes."
         }
@@ -328,7 +328,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "c",
         "explain": "A few deep runs pay for many empty entries, so tournament players keep 100 or more buy-ins, and more for very large fields.",
         "wrong": {
-          "a": "Ten straight misses happen about 19.7% of the time for a solid player. Ten buy-ins would not last.",
+          "a": "At a 15% independent cash rate, the chance of missing the next ten payouts is about 19.7%. Ten buy-ins would be gone.",
           "b": "Larger fields swing more, so they need more buy-ins, not fewer.",
           "d": "That is the cash-game range. Tournaments swing far more."
         }
@@ -396,7 +396,7 @@ export const AUTHORED_ACTIVITIES = {
     "1": {
       "en": {
         "type": "multi",
-        "prompt": "When does a shot end? Pick every one.",
+        "prompt": "Which two financial boundaries end a planned shot? Pick both.",
         "options": [
           {
             "id": "a",
@@ -512,7 +512,7 @@ export const AUTHORED_ACTIVITIES = {
     "5": {
       "en": {
         "type": "scenario",
-        "prompt": "Your rule: play 2/5 while you hold 25 buy-ins of 2/5, drop to 1/2 below 20. The 2/5 buy-in is 500. What do you do?",
+        "prompt": "You started playing 2/5 with at least 25 buy-ins. Your plan says to drop to 1/2 below 20. The 2/5 buy-in is 500. What do you do?",
         "scenario": {
           "note": "Bankroll now 9,000 after a losing week at 2/5"
         },
@@ -570,7 +570,7 @@ export const AUTHORED_ACTIVITIES = {
           "c",
           "d"
         ],
-        "explain": "Playing scared or chasing means the shot is no longer a fair test, so you move down even with budget left.",
+        "explain": "A tougher game can invalidate the plan. If you feel afraid or start chasing losses, stop the session.",
         "wrong": {
           "b": "One lucky river is normal variance, not a reason by itself."
         }
@@ -682,7 +682,7 @@ export const AUTHORED_ACTIVITIES = {
     "2": {
       "en": {
         "type": "choice",
-        "prompt": "You played a 4 hour live session at a full table. About how many hands is that?",
+        "prompt": "At an estimated 30 hands per hour, how many hands would you play in four hours?",
         "options": [
           {
             "id": "a",
@@ -787,7 +787,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "f",
-        "explain": "A real 5 big blind winner could measure anywhere from about -10.7 to 20.7 after 10,000 hands, so 15 proves little.",
+        "explain": "With a true rate of 5 and a standard deviation of 80 per 100 hands, an observed rate of 15 after 10,000 hands is plausible. It does not establish a long-term rate of 15.",
         "wrong": {
           "t": "Short samples flatter some players. 15 sits inside the normal range of a 5 big blind winner."
         }
@@ -880,7 +880,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Your measured rate is 5 per 100, but with 12,000 hands the true rate could reasonably be anywhere from about -9.3 to 19.3.",
+        "explain": "The measured rate is 5 big blinds per 100. The approximate 95% confidence interval runs from -9.3 to 19.3 under the stated assumptions.",
         "wrong": {
           "a": "Still too narrow. The real range even includes losing rates.",
           "c": "5 is only the measured rate. The sample is too small to pin it down.",
@@ -905,7 +905,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Rake comes out of pots and entries every hand, and over 100 hands it can exceed what a typical winner earns.",
+        "explain": "Cash-game rake over 100 hands can exceed a winning player’s net profit over that sample. Tournament fees apply per entry.",
         "wrong": {
           "f": "Count it per 100 hands: the house can take more than a winner keeps."
         }
@@ -914,7 +914,7 @@ export const AUTHORED_ACTIVITIES = {
     "1": {
       "en": {
         "type": "scenario",
-        "prompt": "Live 1/2, 10% rake. Everyone folds to you in the big blind before the flop. How much rake comes out?",
+        "prompt": "Live 1/2, 10% rake with no flop, no drop. Everyone folds to you in the big blind. How much pot rake comes out?",
         "scenario": {
           "position": "BB",
           "pot": 3,
@@ -931,14 +931,14 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "c",
-            "label": "Often none: the pot ended preflop"
+            "label": "None under this rule"
           }
         ],
         "answer": "c",
-        "explain": "Many rooms take no rake from a pot that ends before the flop. Rake is a percentage of each pot, up to the cap.",
+        "explain": "No flop, no drop means there is no pot rake here. Other rooms may have different rules.",
         "wrong": {
           "a": "Many rooms do not rake pots that end before the flop.",
-          "b": "The cap is a maximum, and this pot is tiny and unflopped."
+          "b": "The cap limits a fee. Here no fee applies."
         }
       }
     },
@@ -1031,7 +1031,7 @@ export const AUTHORED_ACTIVITIES = {
           "c",
           "d"
         ],
-        "explain": "Rake and dealer tips both come out of your winnings. Online rake per hand is smaller, but many more hands per hour add up.",
+        "explain": "Count the cost of rake and tips once. Your cash-out often already reflects both.",
         "wrong": {
           "a": "Small per hand, but many more hands per hour, so it still adds up."
         }
@@ -1066,7 +1066,7 @@ export const AUTHORED_ACTIVITIES = {
     "6": {
       "en": {
         "type": "scenario",
-        "prompt": "Rake is 10% up to 5. Three players limp, you hold a weak offsuit hand in late position. What wastes the least to the rake?",
+        "prompt": "Three players limp in a 1/2 game with 10% rake capped at 5. In the cutoff, which choice avoids investing in a weak offsuit hand?",
         "scenario": {
           "position": "CO",
           "heroCards": [
@@ -1091,10 +1091,10 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "Small pots won without a showdown pay the full percentage. Tight, purposeful play wastes less to the rake.",
+        "explain": "Folding costs you nothing more. Paying to enter a small pot can be especially expensive when the full rake percentage applies.",
         "wrong": {
           "a": "Weak hands in loose limped pots are expensive for everyone.",
-          "b": "Calling many small pots \"to see a flop\" pays full-percentage rake for nothing."
+          "b": "Limping still risks two chips with a weak hand."
         }
       }
     },
@@ -1119,8 +1119,8 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "c",
         "explain": "When games look equally soft, the one with the lower rake leaves more money on the table for the players.",
         "wrong": {
-          "a": "The bigger cap takes more out of every pot, not less.",
-          "b": "Rake comes out of every pot, so the lower one always leaves more."
+          "a": "Both the rate and cap are higher in game one.",
+          "b": "Compare a qualifying pot of 40. Game one takes 4 and game two takes 2."
         }
       }
     },
@@ -1183,7 +1183,7 @@ export const AUTHORED_ACTIVITIES = {
           "b",
           "d"
         ],
-        "explain": "Your results depend on your opponents as much as your play: pick the softest game and a seat with loose players acting before you.",
+        "explain": "Choose an affordable game where opponents make mistakes you recognize. Acting after a loose player gives you more information.",
         "wrong": {
           "a": "Playing a tough game to prove you can is a cost, not a strategy.",
           "c": "They act after you and raise behind you. You want them on your right."
@@ -1193,7 +1193,7 @@ export const AUTHORED_ACTIVITIES = {
     "1": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: sitting with players who make bigger mistakes widens your edge even if you change nothing about your play.",
+        "prompt": "True or false: if your opponents call too often, that can improve the value of your strong hands even if you keep betting the same way.",
         "options": [
           {
             "id": "t",
@@ -1205,7 +1205,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Your edge is the gap between your decisions and theirs, so weaker opponents widen it on their own.",
+        "explain": "A player who calls too often may pay off bets that a more selective player would fold to.",
         "wrong": {
           "f": "Edge is relative. The same play earns more against weaker opponents."
         }
@@ -1240,14 +1240,14 @@ export const AUTHORED_ACTIVITIES = {
         ],
         "explain": "Many players seeing each flop and calling down with weak pairs usually means a good game.",
         "wrong": {
-          "a": "Raise-or-fold tables are usually the toughest kind."
+          "a": "A single raise ending many pots tells you little about how often opponents call with weak pairs."
         }
       }
     },
     "3": {
       "en": {
         "type": "choice",
-        "prompt": "Which table is usually the toughest?",
+        "prompt": "Which table is likely to offer the fewest opportunities to get called by weak pairs?",
         "options": [
           {
             "id": "a",
@@ -1263,7 +1263,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "A table full of quiet, tight players who raise or fold usually has the fewest big mistakes to win from.",
+        "explain": "Players who mostly raise or fold call less often. How much they talk is irrelevant.",
         "wrong": {
           "a": "That means more chips to win with your strong hands.",
           "c": "That is usually a good sign for you."
@@ -1289,9 +1289,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "a",
-        "explain": "A player directly to your right acts just before you, so you can raise to isolate them and play the pot with position.",
+        "explain": "In this example the cutoff acts before the button, giving you the option to isolate a limper.",
         "wrong": {
-          "b": "That would be true if they sat on your left.",
+          "b": "The cutoff acts before the button here.",
           "c": "Who acts before you changes every decision you make against them."
         }
       }
@@ -1318,7 +1318,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "On their left, you act after them, so you see their raise first. On their right, they raise behind you on most hands.",
+        "explain": "On their left you usually act after them. The first player to act changes with the button and the street.",
         "wrong": {
           "a": "Seat changes are a normal request and can help a lot.",
           "b": "Then they act after you and raise behind you on most hands."
@@ -1396,8 +1396,8 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "c",
         "explain": "Loose tables where many players see flops and call down usually offer more chances to win chips with good hands.",
         "wrong": {
-          "a": "One-raise pots mean tight, solid opponents: usually the tougher game.",
-          "b": "Opponents decide your edge as much as your own play."
+          "a": "Few callers means fewer opportunities to get paid by weak pairs.",
+          "b": "The frequency of loose calls can change the value of a strong hand."
         }
       }
     }
@@ -1601,7 +1601,7 @@ export const AUTHORED_ACTIVITIES = {
     "6": {
       "en": {
         "type": "multi",
-        "prompt": "They bet the flop and again on the turn, and you have only seen them do that with top pair or better. Which hands stay in the range? Pick every one.",
+        "prompt": "An opponent bets both streets only with at least top pair on each street. They bet the flop and turn. Which hands can they have?",
         "scenario": {
           "board": [
             "Ks",
@@ -1643,7 +1643,7 @@ export const AUTHORED_ACTIVITIES = {
           "d",
           "e"
         ],
-        "explain": "Top pair or better leaves sets of kings and eights, aces, ace-king and suited king-queen: 27 combos. Middle pairs would more often check the turn.",
+        "explain": "Tens fail the flop test. Three sets of kings, three sets of eights, six aces, twelve ace-king and three suited king-queen combinations total 27.",
         "wrong": {
           "a": "Queens are below the king on board, so they are not top pair. They would more often check.",
           "f": "Ace-queen has no pair on this board, so it leaves the range."
@@ -1653,7 +1653,7 @@ export const AUTHORED_ACTIVITIES = {
     "7": {
       "en": {
         "type": "choice",
-        "prompt": "An opponent just calls your flop bet. Which hands does a call usually remove from their range?",
+        "prompt": "This player usually raises their strongest hands and folds their weakest. Which hands become less likely when they call?",
         "options": [
           {
             "id": "a",
@@ -1673,18 +1673,18 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "a",
-        "explain": "A call usually removes the strongest hands, which would often raise, and the weakest, which would fold.",
+        "explain": "Both extremes become less likely. Allow for an occasional trap or loose call.",
         "wrong": {
           "b": "Every action is a filter, including a call.",
-          "c": "The weakest hands fold, so they leave the range as well.",
-          "d": "The strongest hands often raise, so a call removes many of them too."
+          "c": "Very weak hands often fold, making those less likely too.",
+          "d": "Raises are common with strong hands, so some of those become less likely too."
         }
       }
     },
     "8": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: a habit you have actually seen from this player beats a general rule.",
+        "prompt": "True or false: repeated observations in comparable situations can improve a read based on a general rule.",
         "options": [
           {
             "id": "t",
@@ -1696,7 +1696,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Use what you know about this player. A real observed habit is better evidence than a rule about players in general.",
+        "explain": "Patterns from similar positions, stack sizes and bet sizes can help. A single hand may be misleading.",
         "wrong": {
           "f": "Specific evidence wins. What you have seen this player do is stronger than a general rule."
         }
@@ -1943,7 +1943,7 @@ export const AUTHORED_ACTIVITIES = {
     "5": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: a good blocker can turn a clear fold into a call by itself.",
+        "prompt": "True or false: a useful blocker guarantees a profitable call at any price.",
         "options": [
           {
             "id": "t",
@@ -1955,16 +1955,16 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "f",
-        "explain": "Blockers shift the odds only slightly. They help break close decisions but never turn a clear fold into a call.",
+        "explain": "Compare the remaining combinations of value hands and bluffs with your pot odds.",
         "wrong": {
-          "t": "Blockers are tie-breakers for close spots, never a reason on their own."
+          "t": "Blocking some value hands still leaves other hands that beat you."
         }
       }
     },
     "6": {
       "en": {
         "type": "scenario",
-        "prompt": "The river completes the heart flush and you consider a bluff. Which hand makes the better bluff?",
+        "prompt": "Three hearts flopped. The river is the four of spades. Which hand rules out all opposing ace-high flushes?",
         "scenario": {
           "board": [
             "9h",
@@ -1978,7 +1978,7 @@ export const AUTHORED_ACTIVITIES = {
         "options": [
           {
             "id": "a",
-            "label": "8♣ 7♦: no blocker",
+            "label": "8♣ 7♦: no heart",
             "cards": [
               "8c",
               "7d"
@@ -1986,7 +1986,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "J♦ T♠: no blocker",
+            "label": "J♦ T♠: no heart",
             "cards": [
               "Jd",
               "Ts"
@@ -2002,9 +2002,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "Holding the ace of hearts blocks the nut flush, your opponent's strongest call, which makes a bluff a little better.",
+        "explain": "The ace of hearts blocks every opposing ace-high flush here. Other flushes can still call a bluff.",
         "wrong": {
-          "a": "Holding no heart, you block none of their best calls.",
+          "a": "Neither card removes a heart from the remaining deck.",
           "b": "This hand blocks none of the flushes that would call you."
         }
       }
@@ -2012,7 +2012,7 @@ export const AUTHORED_ACTIVITIES = {
     "7": {
       "en": {
         "type": "scenario",
-        "prompt": "You hold the third king and want a king to call your value bet. How does your king affect the bet?",
+        "prompt": "Two kings are on the board. You hold another. How does that affect the number of kings available to opponents?",
         "scenario": {
           "heroCards": [
             "Kh",
@@ -2034,18 +2034,18 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "A little better"
+            "label": "More kings are available"
           },
           {
             "id": "c",
-            "label": "A little worse: fewer kings can call"
+            "label": "Fewer kings are available"
           }
         ],
         "answer": "c",
-        "explain": "With two kings on the board and the third in your hand, only one king is left for them, so your blocker makes the value bet a little worse.",
+        "explain": "Only one king remains. Depending on the kicker, an opposing king could beat you or pay off a value bet.",
         "wrong": {
-          "a": "Your king removes many of the king hands that would pay you.",
-          "b": "Blocking the hands that would call you hurts a value bet."
+          "a": "Your king reduces the number of kings left from two to one.",
+          "b": "Each visible king removes one possible king from the unseen cards."
         }
       }
     },
@@ -2126,7 +2126,7 @@ export const AUTHORED_ACTIVITIES = {
         "options": [
           {
             "id": "a",
-            "label": "What did they show down, street by street?"
+            "label": "How did they play the hand they showed at showdown?"
           },
           {
             "id": "b",
@@ -2183,7 +2183,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "A player who only calls with draws is raising with something else. Their raise leans toward a strong made hand.",
+        "explain": "Given the pattern you observed, a raise suggests a strong made hand. Draws remain possible.",
         "wrong": {
           "a": "This player calls with draws. A raise breaks that pattern.",
           "c": "Patterns are the most reliable information you have."
@@ -2273,7 +2273,7 @@ export const AUTHORED_ACTIVITIES = {
     "6": {
       "en": {
         "type": "choice",
-        "prompt": "An opponent is playing eight tables at once. What should you expect?",
+        "prompt": "An opponent plays eight tables. Why might they take longer to respond?",
         "options": [
           {
             "id": "a",
@@ -2281,7 +2281,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "A simpler, more standard strategy"
+            "label": "Another table needs attention"
           },
           {
             "id": "c",
@@ -2289,7 +2289,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Players who play many tables at once tend to play a simpler, more standard strategy.",
+        "explain": "There may be action on another table. A delay alone is weak evidence of hand strength.",
         "wrong": {
           "a": "With many tables, pauses often mean another table needs attention.",
           "c": "Multi-tabling leaves little time for fancy lines."
@@ -2325,7 +2325,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Their own sizing pattern is a better clue than how fast they clicked: large means a strong made hand for this player.",
+        "explain": "The size is consistent with prior strong hands. A fast click tells you much less.",
         "wrong": {
           "a": "Speed is a weak clue. Their size pattern says strong made hand.",
           "c": "This player has bet small with draws, not large."
@@ -2337,7 +2337,7 @@ export const AUTHORED_ACTIVITIES = {
     "0": {
       "en": {
         "type": "multi",
-        "prompt": "Which three numbers describe most opponents? Pick every one.",
+        "prompt": "Which three preflop statistics does this lesson cover?",
         "options": [
           {
             "id": "a",
@@ -2441,13 +2441,13 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "d",
-            "label": "How often they re-raise preflop"
+            "label": "How often they make the first preflop re-raise when possible"
           }
         ],
         "answer": "d",
-        "explain": "3-bet percentage is how often a player re-raises before the flop when they have the chance.",
+        "explain": "Divide the number of first re-raises by the number of opportunities to make one.",
         "wrong": {
-          "a": "That is PFR.",
+          "a": "Raising first is an open raise. PFR also counts hands with later raises.",
           "b": "That is VPIP.",
           "c": "It is a preflop stat, not a postflop one."
         }
@@ -2476,7 +2476,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "a",
-        "explain": "Every hand is a chance for VPIP, but a chance to 3-bet comes only when someone raises first, so the 3-bet count grows slowly.",
+        "explain": "VPIP covers more hands. You only get a 3-bet opportunity after someone raises and before another player re-raises.",
         "wrong": {
           "b": "It is one of the three basic stats. It just needs more chances to settle.",
           "c": "Posting a blind does not count toward VPIP.",
@@ -2536,9 +2536,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Rules differ between sites. Follow each site's rules, and write plain notes where tools are not allowed.",
+        "explain": "Check each site’s rules on notes and tracking tools before you use either.",
         "wrong": {
-          "a": "Short, factual notes are fine where tools are banned.",
+          "a": "Use plain notes only where allowed.",
           "c": "Some sites ban them. Breaking site rules is not an option."
         }
       }
@@ -2590,9 +2590,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Make your biggest adjustments against the players who make the biggest mistakes, usually recreational players.",
+        "explain": "Repeated mistakes give you the clearest reason to change your strategy.",
         "wrong": {
-          "a": "Your edge there is smaller. Big adjustments pay most against big mistakes.",
+          "a": "Skill alone tells you little about which adjustments to make.",
           "c": "That is revenge, not strategy."
         }
       }
@@ -2600,7 +2600,7 @@ export const AUTHORED_ACTIVITIES = {
     "1": {
       "en": {
         "type": "scenario",
-        "prompt": "Which player is most likely recreational?",
+        "prompt": "Which profile shows more loose, passive preflop play?",
         "scenario": {
           "note": "Player 1: VPIP 48%, PFR 7%. Player 2: VPIP 21%, PFR 18%."
         },
@@ -2619,9 +2619,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "Recreational players often show a high VPIP and a low PFR. Regulars keep VPIP and PFR close together.",
+        "explain": "Player 1 enters nearly half the hands but raises only seven percent of all hands.",
         "wrong": {
-          "a": "VPIP and PFR close together is the regular pattern.",
+          "a": "Player 2 raises most hands they enter.",
           "b": "They are starting points to update with what you see."
         }
       }
@@ -2629,7 +2629,7 @@ export const AUTHORED_ACTIVITIES = {
     "2": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: a regular's VPIP and PFR are usually close together.",
+        "prompt": "True or false? A narrow gap between VPIP and PFR suggests a player raises most of the hands they enter when both rates are around 20%.",
         "options": [
           {
             "id": "t",
@@ -2641,16 +2641,16 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Regulars raise more of the hands they play and fold weak hands, so the two numbers sit close together.",
+        "explain": "For example, at 21% VPIP and 18% PFR, the player raised in 18 of every 21 hands they entered voluntarily.",
         "wrong": {
-          "f": "Regulars raise most hands they play, so VPIP and PFR are close."
+          "f": "Compare 18 raises with 21 voluntary entries. Most entries included a raise."
         }
       }
     },
     "3": {
       "en": {
         "type": "scenario",
-        "prompt": "A recreational player who calls too much checks to you on the river. What is your play?",
+        "prompt": "A frequent caller checks to you on the river. They call a half-pot bet as often as a tiny bet with weaker kings. What is your play?",
         "scenario": {
           "heroCards": [
             "Ah",
@@ -2681,17 +2681,17 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Their mistakes are mostly about calling, so value bet more often and a little bigger with good hands. They pay off too often.",
+        "explain": "With top pair and the best kicker, bet for value against weaker kings.",
         "wrong": {
-          "a": "Top pair, top kicker against a calling station is a clear value bet.",
-          "c": "They call too much anyway. A bigger bet earns more."
+          "a": "Checking misses value from weaker kings.",
+          "c": "When weaker hands call either size just as often, the larger bet earns more from them."
         }
       }
     },
     "4": {
       "en": {
         "type": "scenario",
-        "prompt": "A recreational player limps in front of you. What is your best play?",
+        "prompt": "A loose player limps in front of you. What is your usual play on the button?",
         "scenario": {
           "position": "BTN",
           "heroCards": [
@@ -2716,7 +2716,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Raise to isolate them when they limp, so you play them alone with position.",
+        "explain": "Raising gives you a chance to play heads-up in position against a wide range.",
         "wrong": {
           "a": "Limping invites the blinds in and gives up the initiative.",
           "c": "Ace-jack on the button is a strong hand against a loose limper."
@@ -2750,9 +2750,9 @@ export const AUTHORED_ACTIVITIES = {
           "b",
           "d"
         ],
-        "explain": "Regulars adjust to you, so a simple, solid plan loses less, and your edge is smaller than against recreational players.",
+        "explain": "Begin with a sound plan and expect observant players to adjust.",
         "wrong": {
-          "c": "They adjust to you. A fancy plan loses more."
+          "c": "Use an unusual play only when you can explain how it helps."
         }
       }
     },
@@ -2769,7 +2769,7 @@ export const AUTHORED_ACTIVITIES = {
             "Kh",
             "6s",
             "2c",
-            "Jd"
+            "9s"
           ],
           "pot": 30,
           "toCall": 15
@@ -2789,7 +2789,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Look for regulars' habits too. A player who folds too often to turn raises gives you more profitable turn raises.",
+        "explain": "Consider raising more draws. Here a spade can make a flush and a five or ten can make a straight.",
         "wrong": {
           "a": "A habit you have seen beats a general rule.",
           "c": "Their habit of folding makes turn raises more profitable, not less."
@@ -2815,10 +2815,10 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Against a solid regular you play closer to the standard strategy from Course 1, because their mistakes are smaller.",
+        "explain": "Without evidence of excessive calling, stay closer to your usual strategy.",
         "wrong": {
           "a": "Value-heavy adjustments target heavy callers, not solid regulars.",
-          "c": "Regulars notice and adjust. A solid plan loses less."
+          "c": "You need evidence that this opponent folds too often."
         }
       }
     }
@@ -2827,15 +2827,15 @@ export const AUTHORED_ACTIVITIES = {
     "0": {
       "en": {
         "type": "order",
-        "prompt": "Put the tournament stages in the order you meet them.",
+        "prompt": "Arrange these example stacks from deepest to shortest.",
         "options": [
           {
             "id": "a",
-            "label": "Middle: antes, 20 to 40 big blinds"
+            "label": "Medium stack of 20 to 40 big blinds"
           },
           {
             "id": "b",
-            "label": "Short: below about 15, all in or fold"
+            "label": "Short stack below about 15 big blinds"
           },
           {
             "id": "c",
@@ -2847,7 +2847,7 @@ export const AUTHORED_ACTIVITIES = {
           "a",
           "b"
         ],
-        "explain": "Your chips stay the same while blinds rise, so your stack in big blinds falls from deep, to middle, to short."
+        "explain": "With a fixed chip count, rising blinds reduce your stack in big blinds. Winning pots can take you back to a deeper stack."
       }
     },
     "1": {
@@ -2884,7 +2884,7 @@ export const AUTHORED_ACTIVITIES = {
     "2": {
       "en": {
         "type": "scenario",
-        "prompt": "Early level, 100/200. Everyone has about 120 big blinds. A player opens to 500 and it folds to you on the button. What is your play?",
+        "prompt": "At 100/200, a loose cutoff opens to 500. You are on the button, the blinds rarely squeeze and everyone has 120 big blinds. How can you see a flop in position without re-raising?",
         "scenario": {
           "position": "BTN",
           "heroCards": [
@@ -2920,7 +2920,7 @@ export const AUTHORED_ACTIVITIES = {
     "3": {
       "en": {
         "type": "scenario",
-        "prompt": "Early level, 100 big blinds deep. A tight player moves all in on the turn. You have one pair. What is your play?",
+        "prompt": "A tight player shoves 18,500 into 3,000 on the turn. You expect two pair or better and very few bluffs. What do you do?",
         "scenario": {
           "position": "BTN",
           "heroCards": [
@@ -2933,7 +2933,7 @@ export const AUTHORED_ACTIVITIES = {
             "5c",
             "8d"
           ],
-          "pot": 3000,
+          "pot": 21500,
           "toCall": 18500,
           "stack": 18500
         },
@@ -2952,17 +2952,17 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Avoid risking your whole stack early with one pair. Busting early with a marginal hand ends your tournament, while patience keeps you in.",
+        "explain": "You would need nearly 46% equity to call. Top pair is far behind this range.",
         "wrong": {
-          "a": "One pair is a marginal hand for your whole stack this early.",
-          "c": "A tight player rarely puts 100 big blinds in with a hand that loses to top pair."
+          "a": "You need to call 18,500 for a final pot of 40,000.",
+          "c": "Top pair rarely beats two pair or better on this board."
         }
       }
     },
     "4": {
       "en": {
         "type": "choice",
-        "prompt": "Antes have started. How should your opening from the cutoff and button change?",
+        "prompt": "Antes start and the blinds defend at the same rate. How can you adjust your cutoff and button opens?",
         "options": [
           {
             "id": "a",
@@ -2978,7 +2978,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "Antes put more money in the middle before anyone acts, so raising first from late seats wins more. Open a little wider.",
+        "explain": "The extra chips make a successful steal worth more. Some marginal raises can now show a profit.",
         "wrong": {
           "a": "Limping gives up the chance to win the antes and blinds right away.",
           "b": "More dead money makes steals worth more, not less."
@@ -3012,16 +3012,16 @@ export const AUTHORED_ACTIVITIES = {
           "b",
           "c"
         ],
-        "explain": "Players with 20 to 40 big blinds can re-raise all in against frequent openers, and you fold more speculative hands because you cannot wait for them.",
+        "explain": "Shorter stacks leave less to win after the flop. Expect some all-in re-raises and be more selective with speculative calls.",
         "wrong": {
-          "d": "With fewer big blinds you can no longer wait for them to pay off."
+          "d": "You may win too little when you hit to cover the times you miss."
         }
       }
     },
     "6": {
       "en": {
         "type": "scenario",
-        "prompt": "You have 12 big blinds and it folds to you in the cutoff. What is your play?",
+        "prompt": "In a push-or-fold drill far from the money, everyone folds to you in the cutoff with 12 big blinds. Which play fits?",
         "scenario": {
           "position": "CO",
           "heroCards": [
@@ -3035,7 +3035,7 @@ export const AUTHORED_ACTIVITIES = {
         "options": [
           {
             "id": "a",
-            "label": "Raise small, fold if shoved on"
+            "label": "Fold"
           },
           {
             "id": "b",
@@ -3047,9 +3047,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "Below about 15 big blinds, most decisions become all in or fold. A small raise then a fold wastes chips you need.",
+        "explain": "A shove with ace-nine offsuit gives you a chance to win 2.5 big blinds immediately and can still win when called.",
         "wrong": {
-          "a": "A small raise then a fold wastes chips you need at 12 big blinds.",
+          "a": "Far from the money, ace-nine offsuit has enough strength to contest the blinds and ante against typical calling ranges.",
           "b": "Short stacks need fold equity. Limping gives it away."
         }
       }
@@ -3090,7 +3090,7 @@ export const AUTHORED_ACTIVITIES = {
     "0": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: at a final table, chips you could lose are worth more than chips you could win.",
+        "prompt": "True or false? With several pay jumps left, losing chips usually costs more in expected prize money than winning as many adds.",
         "options": [
           {
             "id": "t",
@@ -3127,7 +3127,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "ICM turns every stack into a share of the prize pool, which matters most at a final table where each place pays more.",
+        "explain": "ICM estimates each player’s share of the prize pool from all remaining stacks and payouts.",
         "wrong": {
           "a": "That is equity from outs, not ICM.",
           "c": "Blinds come from the structure sheet, not ICM."
@@ -3202,7 +3202,7 @@ export const AUTHORED_ACTIVITIES = {
     "4": {
       "en": {
         "type": "scenario",
-        "prompt": "Final table. A bigger stack that covers you moves all in. You hold a good but not great hand. What is the rule?",
+        "prompt": "The leader shoves. You estimate a 54% chance to win, with no ties. Your ICM break-even point is 69.7%. What should you do?",
         "scenario": {
           "heroCards": [
             "Ks",
@@ -3217,7 +3217,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "Fold: call only with the strongest"
+            "label": "Fold because 54% falls short"
           },
           {
             "id": "c",
@@ -3225,7 +3225,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "When a bigger stack can bust you, call all in only with your strongest hands. When you cover a player, you can call more widely.",
+        "explain": "The risk of finishing fifth pushes the required win rate above your estimate.",
         "wrong": {
           "a": "At a final table chips are not money. Busting costs a pay jump.",
           "c": "Being ahead sometimes is not enough when losing ends your tournament."
@@ -3268,7 +3268,7 @@ export const AUTHORED_ACTIVITIES = {
     "6": {
       "en": {
         "type": "choice",
-        "prompt": "You are second in chips with five left. Which all in can you call with the widest range?",
+        "prompt": "In this five-player example, which shove requires the lower break-even win rate?",
         "options": [
           {
             "id": "a",
@@ -3308,7 +3308,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "c",
-            "label": "Bounties make covered calls cheaper"
+            "label": "A bounty you can win lowers the break-even equity"
           },
           {
             "id": "d",
@@ -3320,7 +3320,7 @@ export const AUTHORED_ACTIVITIES = {
           "c",
           "d"
         ],
-        "explain": "A satellite pays equal seats, so extra chips stop mattering once a seat is sure. A bounty pays for each knockout, so calls get cheaper.",
+        "explain": "Equal seats have the same value. A bounty adds to what you can win when you eliminate an opponent.",
         "wrong": {
           "a": "Every seat is the same prize."
         }
@@ -3360,13 +3360,13 @@ export const AUTHORED_ACTIVITIES = {
     "2": {
       "en": {
         "type": "scenario",
-        "prompt": "Satellite, one player from the seats. You are a big stack almost sure of a seat. A medium stack moves all in on you. What is your play?",
+        "prompt": "One player from the seats, the leader shoves. You need 95% to call and expect to win 60% with ace-king. What do you do?",
         "scenario": {
           "heroCards": [
             "As",
             "Kh"
           ],
-          "toCall": 9000,
+          "toCall": 30000,
           "stack": 30000,
           "note": "Every seat is the same prize"
         },
@@ -3377,18 +3377,18 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "Re-raise to bust them"
+            "label": "Raise over the leader"
           },
           {
             "id": "c",
-            "label": "Fold and lock up the seat"
+            "label": "Fold to protect your chance of a seat"
           }
         ],
         "answer": "c",
         "explain": "Once your stack is very likely to win a seat, more chips add almost nothing and losing chips can cost you the seat. A big stack can fold into a seat.",
         "wrong": {
-          "a": "Winning chips adds nothing here, and losing could cost the seat.",
-          "b": "Busting them gains you nothing you do not already have."
+          "a": "Winning adds very little and losing costs you the seat.",
+          "b": "The call takes your entire stack. You have no extra chips to raise."
         }
       }
     },
@@ -3416,7 +3416,7 @@ export const AUTHORED_ACTIVITIES = {
     "4": {
       "en": {
         "type": "choice",
-        "prompt": "In a bounty tournament, who collects a player’s bounty?",
+        "prompt": "In a standard knockout, who gets the bounty when one player eliminates another with the winning hand?",
         "options": [
           {
             "id": "a",
@@ -3470,7 +3470,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "A bounty is extra prize for winning the pot, so it lowers the share of the time you need to win a call against a player you cover.",
+        "explain": "Winning now earns the pot and the knockout reward. The extra reward lowers your break-even equity.",
         "wrong": {
           "a": "The bounty is part of what you win, so it changes the math.",
           "b": "The bounty is extra reward for winning, so the price drops."
@@ -3513,7 +3513,7 @@ export const AUTHORED_ACTIVITIES = {
     "7": {
       "en": {
         "type": "choice",
-        "prompt": "Which format rewards calling all ins from stacks you cover?",
+        "prompt": "Which format pays an extra prize for knocking out a player you cover?",
         "options": [
           {
             "id": "a",
@@ -3529,7 +3529,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "a",
-        "explain": "Bounty events reward calling stacks you cover. Regular events reward survival and pay jumps more.",
+        "explain": "A bounty event pays for eliminations. You still need enough equity for a call.",
         "wrong": {
           "b": "Near the bubble, satellites reward folding into a seat.",
           "c": "Regular events reward survival and pay jumps more."
@@ -3564,7 +3564,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "You need about 99.5% to call, because the 2,000 stack is almost sure to bust first. You fold even pocket aces.",
+        "explain": "In the example, folding leaves you with about a 99.5% chance of a seat. Calling and losing ends your tournament.",
         "wrong": {
           "a": "No starting hand wins anywhere near 99.5% of the time, not even pocket aces.",
           "c": "Every seat is the same prize. Folding nearly guarantees yours."
@@ -3602,7 +3602,7 @@ export const AUTHORED_ACTIVITIES = {
         ],
         "explain": "You must use exactly two of your four cards, so good hands have all four cards working together and can make the best possible hand.",
         "wrong": {
-          "d": "You can use only two, so the extra cards of that suit are wasted."
+          "d": "The extra card of that suit leaves fewer cards to complete a flush."
         }
       }
     },
@@ -3617,7 +3617,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "Any five of your nine cards, as in Hold’em"
+            "label": "Any five of the nine cards"
           },
           {
             "id": "c",
@@ -3631,7 +3631,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "a",
         "explain": "Omaha always uses exactly two of your four hole cards and exactly three of the five board cards.",
         "wrong": {
-          "b": "That is the Hold’em freedom. Omaha always uses exactly two hole cards.",
+          "b": "Hold’em lets you choose any five of seven. Four-card Omaha requires exactly two hole cards.",
           "c": "You must use exactly two hole cards, never one.",
           "d": "You can never use more than two of your hole cards."
         }
@@ -3715,7 +3715,7 @@ export const AUTHORED_ACTIVITIES = {
     "4": {
       "en": {
         "type": "scenario",
-        "prompt": "Which hand can make the nut flush on this flop?",
+        "prompt": "On this flop, which hand has the ace-high spade flush draw?",
         "scenario": {
           "board": [
             "Ks",
@@ -3758,15 +3758,15 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "c",
         "explain": "An ace with a card of the same suit draws to the best possible flush. A lower flush often loses to a higher one in Omaha.",
         "wrong": {
-          "a": "With the king of spades on the board, Q♠ J♠ makes a king-high flush, which loses to the ace-high flush.",
-          "b": "No spades, so this hand cannot make a flush at all."
+          "a": "If the turn is the two of spades, the queen and jack make a king-high flush that loses to an ace-high flush.",
+          "b": "Without two spades in your hand you cannot make a spade flush."
         }
       }
     },
     "5": {
       "en": {
         "type": "choice",
-        "prompt": "Which starting hand blocks its own flush?",
+        "prompt": "Which hand leaves the fewest unseen cards of its own suit for a flush?",
         "options": [
           {
             "id": "a",
@@ -3900,33 +3900,33 @@ export const AUTHORED_ACTIVITIES = {
     "8": {
       "en": {
         "type": "choice",
-        "prompt": "Compared with Hold'em, how many hands should you play in Pot-Limit Omaha?",
+        "prompt": "What should guide your starting-hand choices in four-card Omaha?",
         "options": [
           {
             "id": "a",
-            "label": "More, four cards are all playable"
+            "label": "Play any four cards"
           },
           {
             "id": "b",
-            "label": "The same as Hold'em"
+            "label": "Use the same starting hands as in Hold’em"
           },
           {
             "id": "c",
-            "label": "Fewer, aiming for the nuts"
+            "label": "Favor hands with several ways to make the nuts"
           }
         ],
         "answer": "c",
-        "explain": "Strong hands are common, so play fewer hands than in Hold'em and prefer hands that can make the nut straight or nut flush.",
+        "explain": "Look for high, connected cards with suited combinations that can make the best straight or flush.",
         "wrong": {
           "a": "Strong hands are common, so weak holdings lose big pots.",
-          "b": "Omaha rewards nut hands far more. Tighten up."
+          "b": "In Omaha every player has six hole-card pairs to choose from. Consider how well they work together."
         }
       }
     },
     "9": {
       "en": {
         "type": "choice",
-        "prompt": "Which starting hand will make the best hand most often?",
+        "prompt": "Which hand has four consecutive ranks and two suited pairs?",
         "options": [
           {
             "id": "a",
@@ -3945,7 +3945,7 @@ export const AUTHORED_ACTIVITIES = {
               "Ah",
               "6d",
               "5c",
-              "Kc"
+              "Ks"
             ]
           },
           {
@@ -3972,7 +3972,7 @@ export const AUTHORED_ACTIVITIES = {
     "0": {
       "en": {
         "type": "choice",
-        "prompt": "In a pot-limit game, what is the largest raise you can make?",
+        "prompt": "With enough chips, what is the maximum raise increment in pot-limit play?",
         "options": [
           {
             "id": "a",
@@ -3992,7 +3992,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "a",
-        "explain": "The largest raise is the size of the pot after you call: call first, then raise by the whole pot.",
+        "explain": "Include the amount needed to call in the pot. That total is the maximum you can raise above the current bet.",
         "wrong": {
           "b": "Your call counts too. Count the pot after you call.",
           "c": "That is no-limit. Pot-limit caps the raise.",
@@ -4031,7 +4031,7 @@ export const AUTHORED_ACTIVITIES = {
         "type": "scenario",
         "prompt": "Flop, the pot is 30 and an opponent bets 10. What is the largest raise you can make?",
         "scenario": {
-          "pot": 30,
+          "pot": 40,
           "toCall": 10,
           "note": "Pot-limit"
         },
@@ -4065,7 +4065,7 @@ export const AUTHORED_ACTIVITIES = {
     "3": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: in a live game you can say \"pot\" and ask the dealer to count it for you.",
+        "prompt": "True or false? In a live pot-limit game, you can ask the dealer how much is in the pot before you decide.",
         "options": [
           {
             "id": "t",
@@ -4077,16 +4077,16 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Live dealers will count the pot if you say \"pot\" and ask. Online, the pot button does it.",
+        "explain": "Ask a clear question. Announcing pot on its own can commit you to betting or raising the pot.",
         "wrong": {
-          "f": "Dealers count it on request, and online the pot button does the same job."
+          "f": "You may request a pot count in pot-limit play."
         }
       }
     },
     "4": {
       "en": {
         "type": "scenario",
-        "prompt": "A wrap is a straight draw that uses three or four of your cards around the board. Which hand has a wrap on this flop?",
+        "prompt": "Which hand has a wrap, a draw with more than eight straight outs, on this flop?",
         "scenario": {
           "board": [
             "9d",
@@ -4234,7 +4234,7 @@ export const AUTHORED_ACTIVITIES = {
         ],
         "explain": "Big draws often have as much equity as a made hand, so betting and raising them is common, and you plan your turn cards before calling the flop.",
         "wrong": {
-          "a": "The pot-limit cap means stacks go in over several streets."
+          "a": "Short stacks can get all in on the flop. Deep stacks may need several rounds of betting."
         }
       }
     },
@@ -4265,7 +4265,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "d",
-        "explain": "Call 5 first, making the pot 2 + 5 + 5 = 12, then raise 12 more: a raise to 17.",
+        "explain": "Include the 5 needed to call. The pot would be 2 + 5 + 5 = 12, so the maximum raise is to 17.",
         "wrong": {
           "a": "That treats pot as three big blinds. Count the small blind and your call.",
           "b": "That is the 1/2 answer from the page.",
@@ -4290,9 +4290,9 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "f",
-        "explain": "Tilt is any emotion that makes you play worse than you know how, including feeling tired, entitled or unbeatable.",
+        "explain": "Excitement and fatigue can also interfere with decisions.",
         "wrong": {
-          "t": "Tilt is any emotion that hurts your play, not just anger."
+          "t": "Several different triggers can disrupt your play."
         }
       }
     },
@@ -4442,7 +4442,7 @@ export const AUTHORED_ACTIVITIES = {
           "c",
           "d"
         ],
-        "explain": "Calling faster, raising hands you would fold and wanting to buy more chips at once all show tilt in your actions.",
+        "explain": "A change from your usual pace or an urge to buy more chips can be an early warning sign.",
         "wrong": {
           "a": "Thinking a hard spot through is good play, not tilt."
         }
@@ -4455,7 +4455,7 @@ export const AUTHORED_ACTIVITIES = {
         "options": [
           {
             "id": "a",
-            "label": "Stop: sit out or fold until calm"
+            "label": "Stop and sit out"
           },
           {
             "id": "b",
@@ -4591,7 +4591,7 @@ export const AUTHORED_ACTIVITIES = {
     "1": {
       "en": {
         "type": "truefalse",
-        "prompt": "True or false: tired players tend to feel more sure of themselves.",
+        "prompt": "True or false? You can feel confident and still miss details when tired.",
         "options": [
           {
             "id": "t",
@@ -4603,16 +4603,16 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Late in long sessions players miss bet sizes and call out of habit, while feeling more confident, not less.",
+        "explain": "You might miss a bet size or forget who raised without noticing your focus has slipped.",
         "wrong": {
-          "f": "That is the trap: fatigue raises confidence while it lowers decision quality."
+          "f": "Feeling confident does not tell you whether you have tracked the action correctly."
         }
       }
     },
     "2": {
       "en": {
         "type": "choice",
-        "prompt": "How can your results log show whether fatigue costs you?",
+        "prompt": "How can your session notes help you look for signs of fatigue?",
         "options": [
           {
             "id": "a",
@@ -4628,7 +4628,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "c",
-        "explain": "Compare results in the first hours of your sessions with the last hours. Many players find their worst decisions late at night.",
+        "explain": "Compare the decisions and energy levels you recorded early and late in several sessions.",
         "wrong": {
           "a": "Win count hides when in the session mistakes happen.",
           "b": "One pot shows nothing about fatigue."
@@ -4679,7 +4679,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "c",
-            "label": "Two breaks in a row show mistakes"
+            "label": "You are losing focus"
           },
           {
             "id": "d",
@@ -4691,7 +4691,7 @@ export const AUTHORED_ACTIVITIES = {
           "b",
           "c"
         ],
-        "explain": "End early if two breaks in a row show mistakes or tiredness, and avoid starting when tired, hungry or drinking.",
+        "explain": "Stop when your concentration slips. Skip play if you are tired, hungry or have been drinking.",
         "wrong": {
           "d": "One small pot is normal. It is not a fatigue sign."
         }
@@ -4745,14 +4745,14 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "c",
-            "label": "Play less, or not at all"
+            "label": "Skip the session"
           }
         ],
         "answer": "c",
-        "explain": "Alcohol makes decisions looser. If you drink, it is a reason to play less, not more.",
+        "explain": "Alcohol can affect judgment. Skip play after drinking.",
         "wrong": {
-          "a": "Alcohol loosens decisions whether you notice it or not.",
-          "b": "Looser decisions cost money. Drinking is a reason to play less."
+          "a": "Feeling fine does not guarantee sound judgment.",
+          "b": "Feeling relaxed is no reason to extend a session after drinking."
         }
       }
     },
@@ -4900,7 +4900,7 @@ export const AUTHORED_ACTIVITIES = {
         "explain": "Choose topics from your own hands and notes, one focus per week: this week, river decisions.",
         "wrong": {
           "a": "Pick topics from your own play, not whatever is newest.",
-          "c": "Many topics at once means none sticks."
+          "c": "One topic gives you time to practise and review specific decisions."
         }
       }
     },
@@ -5055,7 +5055,7 @@ export const AUTHORED_ACTIVITIES = {
         "type": "scenario",
         "prompt": "You have time to review one hand from tonight. Which do you pick?",
         "scenario": {
-          "note": "A: folded 7-2 under the gun. B: called off your stack against your stop-loss rule. C: won the blinds with a raise."
+          "note": "A: folded 7-2 under the gun. B: played another hand after reaching your session loss limit. C: won the blinds with a raise."
         },
         "options": [
           {
@@ -5116,7 +5116,7 @@ export const AUTHORED_ACTIVITIES = {
             "4h",
             "2s"
           ],
-          "pot": 90,
+          "pot": 120,
           "toCall": 30,
           "note": "Villain bets 30 into 90"
         },
@@ -5176,7 +5176,7 @@ export const AUTHORED_ACTIVITIES = {
     "6": {
       "en": {
         "type": "choice",
-        "prompt": "Which tool checks how often your hand wins against a range?",
+        "prompt": "Which tool estimates equity for specific hands on a chosen board?",
         "options": [
           {
             "id": "a",
@@ -5196,7 +5196,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "d",
-        "explain": "The Equity Calculator checks how often your hand wins against a range. The Felt Lab replays decisions at a practice table.",
+        "explain": "Use the Equity Calculator to compare hands. Use the Felt Lab to practise decisions.",
         "wrong": {
           "a": "That retries Course 1 questions you missed.",
           "b": "The Felt Lab replays decisions with guidance.",
@@ -5438,7 +5438,7 @@ export const AUTHORED_ACTIVITIES = {
     "7": {
       "en": {
         "type": "choice",
-        "prompt": "In the United States, which free, 24 hour helpline can you call?",
+        "prompt": "Which free, 24-hour service in the United States offers help with problem gambling?",
         "options": [
           {
             "id": "a",
@@ -5446,7 +5446,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "1-800-GAMBLER"
+            "label": "1-800-MY-RESET"
           },
           {
             "id": "c",
@@ -5454,10 +5454,10 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "The National Problem Gambling Helpline is 1-800-GAMBLER. Outside the US, search for your country's helpline, and use site limits or self-exclusion.",
+        "explain": "Call or text the National Problem Gambling Helpline at 1-800-MY-RESET (1-800-697-3738). Outside the US, look for local gambling support.",
         "wrong": {
-          "a": "That is for emergencies. The problem gambling helpline is 1-800-GAMBLER.",
-          "c": "There is: 1-800-GAMBLER, free and open 24 hours a day."
+          "a": "Use 911 for emergencies. For gambling support, call or text 1-800-MY-RESET.",
+          "c": "The free US helpline is available at 1-800-MY-RESET around the clock."
         }
       }
     },
@@ -5482,7 +5482,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "c",
         "explain": "Pick three process goals, write them in your log and check them every Sunday.",
         "wrong": {
-          "a": "Too many goals and no check day means none stick.",
+          "a": "A shorter list and a regular check make progress easier to track.",
           "b": "Result goals depend on luck. Pick process goals."
         }
       }
@@ -5490,7 +5490,7 @@ export const AUTHORED_ACTIVITIES = {
     "9": {
       "en": {
         "type": "choice",
-        "prompt": "Over 1,500 hands, where could a real 5 big blind per 100 winner's results land?",
+        "prompt": "Using the assumptions in the example, what is the approximate 95% range over 1,500 hands in big blinds per 100?",
         "options": [
           {
             "id": "a",
@@ -5506,7 +5506,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Anywhere from about -35 to 45 big blinds per 100, which is why \"win this week\" is a poor goal and \"review three hands\" is a good one.",
+        "explain": "About −35 to 45 big blinds per 100. Results outside that range are possible. Measure progress by actions you control.",
         "wrong": {
           "a": "Far too narrow for 1,500 hands.",
           "c": "A real winner can easily show a loss over 1,500 hands."

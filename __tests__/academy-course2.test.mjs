@@ -150,7 +150,7 @@ test('lesson copy is clean: no broken values, dashes, emoji, bots or profit prom
     }
   }
   const all = JSON.stringify(COURSE2_LESSON_CONTENT);
-  assert.match(all, /1-800-GAMBLER/);
+  assert.match(all, /1-800-MY-RESET/);
 });
 
 // ─── 2. Shape parity with Course 1 ──────────────────────────────────────────
@@ -290,6 +290,7 @@ test('Course 2 questions reach the browser blind, and the release digest is pinn
   }
   const manifest = ALL_COURSE2_QUESTIONS.map((q) => [q.id, q.versionId, q.correctOptionId, q.visual, q.explanation]);
   const releaseDigests = {
+    'academy-course2-2026-12-27-v1': '95a23601f30755bbc2463eb7695e7cc45070ea9d19f05874703c84b211fc5907',
     'academy-course2-2026-12-09-v1': 'a3ae358c6f33558a405ded1dbacb5d34bc932bc535e29e3e5ecaf81e2cfafcd5',
     'academy-course2-2026-12-10-v1': '72973948e2757728ffdac86996e4cf0e15ddefcf155ebe5f6b25dda73e66543c',
   };

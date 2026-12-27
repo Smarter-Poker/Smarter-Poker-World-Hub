@@ -61,7 +61,7 @@ export const UNIT_C_LESSONS = {
   'c2-tournament-stages': {
     headline: 'Play Each Tournament Stage',
     summary:
-      'A tournament stack keeps the same chips while the blinds rise, so your stack in big blinds falls. Change your plan as you move from deep, to middle, to short.',
+      'If your chip count stays the same while the blinds rise, you have fewer big blinds. Adapt to your stack depth at every stage of a tournament.',
     workedExample:
       `You start with 20,000 chips at 100/200: ${EARLY_BB} big blinds. Hours later you hold 30,000 at 1,000/2,000 with a 2,000 big blind ante: ${MID_BB} big blinds, an M of ${MID_M}.`,
     durationMin: 9,
@@ -69,7 +69,7 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'Measure in Big Blinds, Not Chips',
         paragraphs: [
-          'Course 1 taught you to read a stack in big blinds and to use M, the number of rounds of the table you can pay without winning a pot. In a tournament, both fall every time the level goes up.',
+          'Divide your chips by the big blind to find your stack depth. M estimates how many orbits of blinds and antes you can afford at the current level. Recalculate both when the level changes.',
         ],
         mathBox: {
           formula: 'Big blinds = stack ÷ big blind; M = stack ÷ (small blind + big blind + all antes in a round)',
@@ -80,36 +80,36 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'Early: Deep Stacks',
         paragraphs: [
-          'With 100 big blinds or more, play much like a cash game. You can play suited connectors and small pairs in position because a big hand can win a big pot.',
-          'Avoid risking your whole stack early with one pair. Busting early with a marginal hand ends your tournament, while patience keeps you in.',
+          'With 100 big blinds or more behind both players, suited connectors and small pairs can be worth a call in position against a small raise. A strong hand can win a big pot.',
+          'Compare the price with the hands you can beat. Even top pair with the best kicker can be a fold against a huge bet from a tight player.',
         ],
       },
       {
         heading: 'Middle: Antes Make Stealing Worth More',
         paragraphs: [
-          'Once antes start, there is more money in the middle before anyone acts. Raising first from late seats wins that money more often, so open a little wider from the cutoff and button.',
-          'Players with 20 to 40 big blinds can re-raise all in against frequent openers. Fold more speculative hands, because you can no longer wait for them to pay off.',
+          'Antes add chips to the pot before anyone acts. If the players behind you defend at the same rate, opening a little wider from late position can pay off.',
+          'Watch for all-in re-raises from stacks of 20 to 40 big blinds. Shorter effective stacks leave less to win when a speculative call hits.',
         ],
       },
       {
         heading: 'Late: Short Stacks and Push or Fold',
         paragraphs: [
-          'Below about 15 big blinds, most decisions become all in or fold, as you practised in Course 1. A small raise then a fold wastes chips you need.',
-          'Watch the stacks around you. A short stack behind you may call all in with many hands, and a big stack can put you all in at any time.',
+          'Below about 15 big blinds, consider moving all in first. Small raises can still work, depending on position and payouts.',
+          'Check the stacks behind you. Who can call for less? Who can put your whole stack at risk by raising?',
         ],
       },
     ],
     keyTakeaways: [
       'Measure your stack in big blinds and M at every new level.',
-      'Deep: play like a cash game and avoid big pots with one pair. Middle: steal more once antes start.',
-      'Short: switch to all in or fold below about 15 big blinds.',
+      'Deep stacks leave room to play after the flop. Consider the price and position.',
+      'Short stacks can often move all in first to put pressure on the blinds.',
     ],
     mythBuster: {
       myth: 'You should play the same way all tournament long.',
       truth: 'The same chips are worth fewer big blinds every level. The right play changes with the stack depth.',
     },
     beginnerTrap:
-      'Still playing small pairs and suited connectors for set value with 15 big blinds. They need deep stacks to pay off.',
+      'Calling too much with small pairs when the stacks leave little to win if you flop a set.',
     proTip:
       'At each break, write your stack, the next level’s big blind and your M. It takes one minute and tells you which plan to use next.',
     lingoSlugs: ['mtt', 'ante', 'effective-stack', 'fold-equity', 'all-in'],
@@ -120,13 +120,13 @@ export const UNIT_C_LESSONS = {
       prompt: 'You have 18,000 chips at 600/1,200 blinds. How many big blinds is that?',
       options: ['15', '30', '1.5'],
       answerIndex: 0,
-      feedback: '18,000 ÷ 1,200 = 15 big blinds: time to think in all-in-or-fold terms.',
+      feedback: '18,000 divided by 1,200 is 15 big blinds. Recheck your depth at the next level.',
     },
     transferExample: {
       prompt: 'Antes have just started and everyone folds to you on the button. Compared with the level before antes, should you raise more hands or fewer?',
       options: ['More hands', 'Fewer hands'],
       answerIndex: 0,
-      explanation: 'Antes add money to the middle, so winning the blinds and antes is worth more and stealing pays more often.',
+      explanation: 'Antes make a successful steal more valuable. With other conditions unchanged, that can make more opening raises worthwhile.',
       retryExample: 'At 500/1,000 with a 1,000 big blind ante there are 2,500 chips in the middle before anyone acts, compared with 1,500 without the ante.',
     },
   },
@@ -134,22 +134,22 @@ export const UNIT_C_LESSONS = {
   'c2-icm-final-tables': {
     headline: 'Use ICM at Final Tables',
     summary:
-      'At a final table, prize money is paid by finishing place, so chips you could lose are worth more than chips you could win. ICM turns that into how often you must win to call.',
+      'With several pay jumps left, losing chips usually costs more in expected prize money than gaining the same number adds. Use ICM to estimate the price of a call.',
     workedExample:
-      `Five players remain. You have the second-biggest stack. Calling the chip leader’s all in needs about ${C_FT_VS_BIG_PCT} to win, while calling the shortest stack’s all in needs about ${C_FT_VS_SHORT_PCT}.`,
+      `In this five-player example, ignore blinds, antes and ties. With 25,000, you need about ${C_FT_VS_BIG_PCT} to win against the leader’s shove and ${C_FT_VS_SHORT_PCT} against the shortest stack’s shove.`,
     durationMin: 9,
     sections: [
       {
         heading: 'Chips Are Not Money at a Final Table',
         paragraphs: [
-          'Course 1 introduced ICM, the Independent Chip Model. It turns every stack into a share of the prize pool. At a final table its effect is large, because each place you move up pays more.',
-          `For example, say the payouts are 35%, 25%, 18%, 12% and 10% of the prize pool, and the stacks are 40,000, 25,000, 20,000, 10,000 and 5,000. The leader holds 40% of the chips but only ${FT_LEADER_EQ} of the prize money. The shortest stack holds 5% of the chips but ${FT_SHORT_EQ} of the prize money, because fifth place is already paid.`,
+          'The Independent Chip Model, or ICM, uses stack sizes and payouts to estimate each player’s share of the prize pool. It assumes equal skill and ignores position.',
+          `Payouts are 35%, 25%, 18%, 12% and 10%. The stacks are 40,000, 25,000, 20,000, 10,000 and 5,000. ICM values the leader’s 40% of the chips at ${FT_LEADER_EQ} of the prize pool. The shortest stack has 5% of the chips and ${FT_SHORT_EQ} in expected prizes. Everyone has locked up 10%.`,
         ],
       },
       {
         heading: 'Who Can Bust You Matters',
         paragraphs: [
-          'You hold 25,000. If the chip leader puts you all in and you lose, you finish fifth. If the 5,000 stack puts you all in and you lose, you still have 20,000.',
+          'Ignore blinds, antes and ties. You have 25,000. Lose an all-in call against the chip leader and you finish fifth. Lose a call against the 5,000 shove and you keep 20,000.',
         ],
         mathBox: {
           formula: 'Win share needed = (value now − value if you lose) ÷ (value if you win − value if you lose)',
@@ -160,9 +160,9 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'Playing a Final Table',
         bullets: [
-          'When a bigger stack can bust you, call all in only with your strongest hands.',
-          'When you cover a player, you can call them more widely, because losing does not end your tournament.',
-          'The chip leader can raise often against medium stacks, who must avoid busting.',
+          'When losing would knock you out, check how much extra equity you need to call.',
+          'Covering a short stack often lets you call wider against a similar range.',
+          'As chip leader, look for medium stacks that fold often to protect their chance at a pay jump.',
           'Short stacks: every pay jump you reach is real money, but blinds also shrink you. Pick spots to move all in first, rather than waiting until you are forced.',
         ],
         paragraphs: [
@@ -171,8 +171,8 @@ export const UNIT_C_LESSONS = {
       },
     ],
     keyTakeaways: [
-      'Prize money follows finishing place, so losing chips costs more than winning chips gains.',
-      `Facing a bigger stack’s all in needs much more than 50%: here about ${C_FT_VS_BIG_PCT}.`,
+      'With several pay jumps left, the cost of losing chips can exceed the value of gaining as many.',
+      `In this example the break-even win rate against the leader is about ${C_FT_VS_BIG_PCT}.`,
       'Call wider against stacks you cover, and tighten against stacks that cover you.',
     ],
     mythBuster: {
@@ -188,13 +188,13 @@ export const UNIT_C_LESSONS = {
       { label: 'Open the ICM Calculator', href: '/tools/icm-calculator' },
     ],
     quickCheck: {
-      prompt: 'At a final table, who usually needs the stronger hand to call an all in?',
+      prompt: 'At a final table with several pay jumps left, who usually needs a stronger hand to call a shove at similar pot odds and against similar ranges?',
       options: ['A player who is covered by the bettor', 'A player who covers the bettor', 'Both need the same hand'],
       answerIndex: 0,
       feedback: 'If the bettor covers you, losing ends your tournament, so ICM asks for a stronger hand.',
     },
     transferExample: {
-      prompt: 'You have the biggest stack at a final table. A medium stack must avoid busting before the shortest stack. Should you raise their blind often or rarely?',
+      prompt: 'You lead the final table. A medium stack folds their big blind too often to outlast the shortest stack. Should you raise their blind often or rarely?',
       options: ['Often', 'Rarely'],
       answerIndex: 0,
       explanation: 'The medium stack needs a strong hand to call you, so your raises win the blinds more often.',
@@ -205,9 +205,9 @@ export const UNIT_C_LESSONS = {
   'c2-satellites-and-bounties': {
     headline: 'Satellites and Bounty Tournaments',
     summary:
-      'A satellite pays equal seats, so extra chips stop mattering once you are sure of a seat. A bounty tournament pays a prize for each player you knock out, so calls get cheaper.',
+      'In an equal-seat satellite, extra chips add little once a seat is nearly certain. In a knockout, a bounty you can win lowers the equity needed to call.',
     workedExample:
-      `Eleven players remain in a satellite that awards ten equal seats. One player has only 2,000 chips. You have 20,000 and a 25,000 stack puts you all in. You need about ${C_SAT_NEED_PCT} to call, so you fold even pocket aces.`,
+      `Eleven players compete for ten equal seats. You have 20,000. The leader shoves 25,000. Eight others have 9,000 each and one has 2,000. Ignoring blinds, antes and ties, ICM requires about ${C_SAT_NEED_PCT} to call. Fold even pocket aces.`,
     durationMin: 9,
     sections: [
       {
@@ -223,7 +223,7 @@ export const UNIT_C_LESSONS = {
         },
         bullets: [
           'Near the end, a big stack can often fold into a seat.',
-          'A short stack must take risks before the blinds eat it.',
+          'Even a short stack may be able to wait if another stack is much shorter. Compare the next blind costs.',
           'Check the payout first: some satellites also pay cash for the place just outside the seats.',
         ],
       },
@@ -231,7 +231,7 @@ export const UNIT_C_LESSONS = {
         heading: 'Bounty Tournaments',
         paragraphs: [
           'In a bounty tournament, also called a knockout, part of each entry is a bounty on that player. Whoever knocks a player out collects it. In progressive versions, part of each bounty you win is added to your own.',
-          'A bounty is extra prize for winning the pot, so it lowers the share of the time you need to win a call against a player you cover.',
+          'Heads-up against a player you cover, count the immediate knockout reward in chip equivalents. This estimate ignores pay jumps and ties.',
         ],
         mathBox: {
           formula: 'Share needed = call ÷ (pot + call + bounty value)',
@@ -242,8 +242,8 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'Satellite or Regular Event?',
         bullets: [
-          'Satellites are a cheaper way to reach a big event, but you need the time for both tournaments.',
-          'Bounty events reward calling stacks you cover; regular events reward survival and pay jumps more.',
+          'A satellite can offer a lower entry fee. Budget time for both events and include every attempt in your costs.',
+          'In a knockout, check whose bounty you can win. In every format, check the next pay jump.',
           'Count each event’s fee and buy-in against your bankroll the same way, whatever its format.',
         ],
         paragraphs: [
@@ -295,7 +295,7 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'The Rules You Already Know, Plus Four Cards',
         paragraphs: [
-          'Course 1 showed you the Omaha rule. Use exactly two of your four hole cards and exactly three of the five board cards. Pot-Limit Omaha, often written PLO, also limits every bet to the size of the pot, which the next lesson teaches.',
+          'In four-card Pot-Limit Omaha, or PLO, use exactly two hole cards and three board cards. You can bet up to the pot. When facing a bet, count your call in the pot before calculating your maximum raise.',
           `Four cards give ${PLO_HANDS} possible starting hands, compared with ${NLH_HANDS} in Hold’em. At showdown each player has ${PLO_SHOWDOWN} different five-card hands to choose from (6 pairs of hole cards × 10 sets of three board cards), so strong hands are much more common.`,
         ],
         cards: { hero: ['As', 'Ks', 'Qh', 'Jh'] },
@@ -315,7 +315,7 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'Hands That Look Good but Are Not',
         bullets: [
-          'Three or four cards of one suit: you can only use two, so the extra cards of that suit are wasted and block your own flush.',
+          'With three or four cards of a suit, you can still use only two. Each extra card of that suit leaves one fewer to come on the board.',
           'One weak pair with two unrelated cards, such as 7-7 with K and 2.',
           'Small flush draws: a non-nut flush often loses to a higher flush in Omaha, because many players hold suited cards.',
           'A “dangler”: one card that does not connect or share a suit with the other three.',
@@ -326,14 +326,14 @@ export const UNIT_C_LESSONS = {
         heading: 'Draw to the Best Hand',
         paragraphs: [
           `Because strong hands are common, aim to make the nuts, the best possible hand. A nut flush draw with 9 outs on the flop arrives by the river about ${NFD_BY_RIVER} of the time. In Omaha there are ${OMAHA_UNSEEN_ON_FLOP} unseen cards after the flop, not 47, because you hold four cards.`,
-          'Play fewer hands than you would in Hold’em, and prefer hands that can make the nut straight or the nut flush.',
+          'Choose hands that can make the nut straight or nut flush. Even when you make a flush, a full house can beat it on a paired board.',
         ],
       },
     ],
     keyTakeaways: [
       'Use exactly two hole cards and three board cards. Strong hands are common in Omaha.',
       'Choose connected, suited (ideally double-suited) hands that can make the nuts.',
-      'Avoid three of a suit, weak lone pairs, danglers and small flush draws.',
+      'Check for danglers, small flush draws and cards that block your own draws.',
     ],
     mythBuster: {
       myth: 'Four cards means you can play almost any hand.',
@@ -351,18 +351,18 @@ export const UNIT_C_LESSONS = {
       feedback: 'Q-J-10-9 double-suited is connected and has two flush chances. Four hearts waste two cards, and the lone sevens rarely make the best hand.',
     },
     transferExample: {
-      prompt: 'The flop has two hearts. You hold 8♥ 6♥ and an opponent may hold the ace of hearts. Why is your flush draw riskier in Omaha than in Hold’em?',
+      prompt: 'The flop has two hearts. Your four cards include 8♥ 6♥ and two non-hearts. Why is this draw vulnerable in Omaha?',
       options: ['Higher flushes are common because players hold four cards', 'Flushes are not allowed in Omaha'],
       answerIndex: 0,
       explanation: 'With four cards each, players hold suited aces and kings far more often, so a small flush can lose to a bigger one.',
-      retryExample: 'On K♥ 9♥ 4♣, A♥ 5♥ draws to the nut flush, while 7♥ 6♥ draws to a flush that loses to any higher heart.',
+      retryExample: 'On K♥ 9♥ 4♣, compare A♥ 5♥ J♣ 2♠ with 7♥ 6♥ Q♣ 3♦. If the turn is 2♥, both make a flush. The ace-high flush wins at that point.',
     },
   },
 
   'c2-plo-pot-limit-math': {
     headline: 'Pot-Limit Betting and Nut Draws',
     summary:
-      'In pot-limit games the largest raise is the size of the pot after you call. Learn to count it, and use the big draws Omaha gives you, with the right number of unseen cards.',
+      'In pot-limit games, count your call in the pot to find the largest raise increment. In Omaha, count all four of your hole cards when working out the number of unseen cards.',
     workedExample:
       `At 1/2 with no one in yet, the largest first raise is to ${C_PL_OPEN}. On a flop with 20 in the pot, if an opponent bets 20, the largest raise is to ${C_PL_FLOP_RAISE}.`,
     durationMin: 9,
@@ -380,14 +380,14 @@ export const UNIT_C_LESSONS = {
         bullets: [
           `Big blind facing a raise to 7 after the small blind folds: pot 1 + 2 + 7 = 10, you already have 2 in, so a call is 5 and the pot becomes 15. The largest raise is to ${C_PL_BB_RERAISE}.`,
           `Flop: pot 20, an opponent bets 20. Your call makes it 60, so the largest raise is to ${C_PL_FLOP_RAISE}.`,
-          'Live dealers will count the pot for you if you say “pot” and ask. Online, the pot button does it.',
+          'In live pot-limit play, ask “How much is in the pot?” Saying “pot” alone can commit you to a pot-sized bet or raise.',
         ],
       },
       {
         heading: 'Big Draws: Count the Outs',
         paragraphs: [
-          'Four hole cards make huge draws possible. A wrap is a straight draw that uses three or four of your cards around the board.',
-          `With J♥ 10♦ 8♠ 7♣ on 9♦ 6♥ 2♣, any 5, 7, 8 or 10 makes a straight. You hold a 7, an 8 and a 10, so 3 of each are left, plus all 4 fives: 13 cards. With ${OMAHA_UNSEEN_ON_FLOP} unseen cards, you hit on the turn ${WRAP_TURN} of the time and by the river ${WRAP_RIVER} of the time.`,
+          'A wrap has more than eight straight outs. Different pairs of your four hole cards can complete a straight, but each straight still uses exactly two hole cards.',
+          `With J♥ 10♦ 8♠ 7♣ on 9♦ 6♥ 2♣, any 5, 7, 8 or 10 makes a straight. Four fives and three of each other rank give 13 outs among ${OMAHA_UNSEEN_ON_FLOP} unseen cards. The chance of seeing one of those 13 is ${WRAP_TURN} on the turn and ${WRAP_RIVER} by the river.`,
         ],
         cards: { hero: ['Jh', 'Td', '8s', '7c'], board: ['9d', '6h', '2c'] },
       },
@@ -395,8 +395,8 @@ export const UNIT_C_LESSONS = {
         heading: 'Nut Draws First',
         bullets: [
           'A draw to the nuts can win a big pot when it hits. A draw to the second-best hand can lose one.',
-          'Big draws often have as much equity as a made hand on the flop, so betting and raising them is common in PLO.',
-          'The pot-limit cap means stacks go in over several streets. Plan which turn cards you would continue on before you call the flop.',
+          'A big draw can have as much equity as a made hand on the flop. Betting or raising can also win the pot immediately.',
+          'Before calling the flop, plan which turns to continue on. Deep stacks can leave room for several rounds of betting.',
         ],
         paragraphs: [
           'Use pot odds from Course 1 exactly as before, but count unseen cards as 45 after the flop and 44 after the turn.',
@@ -404,7 +404,7 @@ export const UNIT_C_LESSONS = {
       },
     ],
     keyTakeaways: [
-      'Largest raise = the bet you face plus the pot after your call.',
+      'Maximum raise-to amount equals the current total bet plus the pot after matching it.',
       `At 1/2 the largest first raise is to ${C_PL_OPEN}; facing a 20 bet into 20, the largest raise is to ${C_PL_FLOP_RAISE}.`,
       'Count Omaha outs against 45 unseen cards on the flop, and prefer draws to the nuts.',
     ],
@@ -425,7 +425,7 @@ export const UNIT_C_LESSONS = {
       prompt: 'The pot is 30 and an opponent bets 30. What is the largest raise you can make, as a raise-to amount?',
       options: ['60', '90', '120'],
       answerIndex: 2,
-      feedback: 'Call 30 to make the pot 90, then raise 90 more: 30 + 90 = 120.',
+      feedback: 'Count a call of 30 in the pot to get 90. Add the raise of 90 to the bet of 30 for a total of 120.',
     },
     transferExample: {
       prompt: 'In Omaha you have 9 outs on the flop. How many unseen cards should you count against?',
