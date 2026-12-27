@@ -7,6 +7,10 @@
  * diff that cannot be read answers true: "could not tell" runs every browser
  * gate. The list names what a page cannot read, never what it can.
  *
+ * A SIMPLE CHANGE IS BUILT AND NOT BROWSED (2026-12-27, owner order; change-tier.mjs says which).
+ * build=true builds the site, so a page that cannot be built never merges; app=true also opens it
+ * in fourteen groups of browser tests.
+ *
  * WHY IT DOES NOT CHOOSE BETWEEN THE PARTS (measured 2026-12-26). Following
  * every import from each part's pages, the API routes those pages can call
  * and _app, a choice would have skipped 34 of the 900 parts of the last 60
@@ -18,6 +22,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { needsABuild, tierOf } from './change-tier.mjs';
 
 const CANNOT_REACH_A_PAGE = [
     /^docs\//,
@@ -48,7 +53,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     } catch (error) {
         console.log(`could not read the change (${error.message.split('\n')[0]}); running every browser gate`);
     }
-    const app = process.env.GITHUB_EVENT_NAME !== 'pull_request' || changesTheApp(files);
-    console.log(`${files.length} changed file(s); browser gates ${app ? 'run' : 'are not needed: nothing here reaches a page'}`);
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `app=${app}\n`);
+    const reaches = process.env.GITHUB_EVENT_NAME !== 'pull_request' || changesTheApp(files);
+    const simple = process.env.GITHUB_EVENT_NAME === 'pull_request' && tierOf(files).tier === 'simple';
+    const app = reaches && !simple;
+    const build = reaches && (!simple || needsABuild(files));
+    console.log(`${files.length} changed file(s); browser gates ${app ? 'run' : simple ? 'are not needed: a simple change' : 'are not needed: nothing here reaches a page'}; the site is ${build ? '' : 'not '}built`);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `app=${app}\nbuild=${build}\n`);
 }
