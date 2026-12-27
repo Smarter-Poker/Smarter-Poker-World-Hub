@@ -1066,6 +1066,12 @@ ALL_CRONS = [
     # what is still listed, and at what price. Same handler, about every 4 hours.
     # Never vercel.json. Off the :00 crowd and the :50-:03 UTC break.
     ('/api/cron/micro-task-sync',                 dict(hour='1,5,9,10,13,17,21', minute=7)),
+    # Monday owner operations (2026-12-27). Open Claw fires Monday 14:17 and
+    # 15:17 UTC so one of those is morning in Chicago under CST and CDT. Each
+    # handler no-ops unless the Chicago weekday is Monday. Match runs first so
+    # the summary can name mismatches. Never vercel.json.
+    ('/api/cron/micro-task-weekly-payout-match',  dict(day_of_week='mon', hour='14,15', minute=17)),
+    ('/api/cron/micro-task-weekly-owner-summary', dict(day_of_week='mon', hour='14,15', minute=37)),
 
 
     # ══ WAVE 5 — Club Arena platform crons (Round 9 + X7.4, 2026-04-29) ═════

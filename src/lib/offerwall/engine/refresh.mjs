@@ -14,6 +14,7 @@ import { clearSharedFeedCaches, LAUNCH_FAILED_REASON, PARTNER_ENDED_REASON } fro
 import { microTaskArtSrc } from './art.mjs';
 import { catalogHideReason } from '../campaignScreen.mjs';
 import { runBigOfferAlerts } from '../bigOfferAlerts.mjs';
+import { killedProviderSet, loadPartnerKillState } from '../partnerKillSwitch.mjs';
 import {
   attachPartnerSteps,
   expireRows,
@@ -48,8 +49,9 @@ async function bringBack(supabase, rows, { answersAgain, nowIso }) {
 export async function runLightRefresh({ supabase, env = process.env, fetchImpl = fetch, now = new Date() } = {}) {
   if (!supabase) throw new Error('supabase_required');
   const nowIso = now.toISOString();
+  const killState = await loadPartnerKillState(supabase);
   const [{ providerReports, pulled }, stored] = await Promise.all([
-    pullPartners({ env, fetchImpl }),
+    pullPartners({ env, fetchImpl, killedProviders: killedProviderSet(killState) }),
     readStoredOffers(supabase),
   ]);
   const { offers } = gateOffers(pulled);

@@ -43,12 +43,36 @@ import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 import { loadEarnConsent } from '../../../src/lib/offerwall/earnConsent.mjs';
 import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs';
 import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
+import { DEVICE_TEST_TABLE, confirmDeviceTestAccount, publicDeviceTestKit } from '../../../src/lib/offerwall/deviceTestKit.mjs';
+import { playerCountryFromRequest, playerDeviceFromRequest } from '../../../src/lib/offerwall/playerTargeting.mjs';
 import { ensureFeaturedOfferOfTheDay } from '../../../src/lib/offerwall/featuredOfferOfTheDay.mjs';
 import { loadSpendOptions } from '../../../src/lib/offerwall/diamondSpendOptions.mjs';
 import {
   lifetimeTaskDiamonds, milestoneState, loadClaimedMilestoneIds, readLiveChipRate,
 } from '../../../src/lib/offerwall/chipMilestones.mjs';
 import { inAppNudgeFromHistory } from '../../../src/lib/offerwall/comebackNudges.mjs';
+import { filterOffersByKill, loadPartnerKillState } from '../../../src/lib/offerwall/partnerKillSwitch.mjs';
+
+async function deviceTestKitFor(supabase, user, req, surveyRow) {
+  if (!(await confirmDeviceTestAccount(supabase, user))) return publicDeviceTestKit({ visible: false });
+  let evidence = [];
+  try {
+    const { data, error } = await supabase
+      .from(DEVICE_TEST_TABLE)
+      .select('id, kind, outcome, device_class, spent, real_device, simulated')
+      .eq('user_id', user.id)
+      .limit(50);
+    if (!error && Array.isArray(data)) evidence = data;
+  } catch {
+    evidence = [];
+  }
+  return publicDeviceTestKit({
+    visible: true,
+    evidence,
+    country: playerCountryFromRequest(req),
+    device: playerDeviceFromRequest(req, surveyRow),
+  });
+}
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -233,6 +257,7 @@ export default async function handler(req, res) {
     spendOptions,
     claimedMilestones,
     chipRate,
+    killState,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -249,15 +274,17 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => loadSpendOptions(supabase), []),
     within(GUIDANCE_BUDGET_MS, () => loadClaimedMilestoneIds(supabase, stableId), []),
     within(GUIDANCE_BUDGET_MS, () => readLiveChipRate(supabase), 100),
+    loadPartnerKillState(supabase),
   ]);
   const pricedSpend = await within(
     GUIDANCE_BUDGET_MS,
     () => loadSpendOptions(supabase, { rate: chipRate || 100 }),
     spendOptions || [],
   );
+  const visibleCatalogRows = filterOffersByKill(catalogRows, killState);
   const featuredDay = await within(
     GUIDANCE_BUDGET_MS,
-    () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows, now: Date.now() }),
+    () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows: visibleCatalogRows, now: Date.now() }),
     null,
   );
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
@@ -275,12 +302,13 @@ export default async function handler(req, res) {
     surveyRow,
     ledgerRows,
     activityRows,
-    catalogRows,
+    catalogRows: visibleCatalogRows,
     playerRatingRows,
     globalOutcomeRows,
     referralProgress,
     surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
     ticketRows,
+    killState,
   });
 
   // After the answer: a few tasks learn their goals, for the next player too.
@@ -325,6 +353,7 @@ export default async function handler(req, res) {
     // A survey partner is still answering: ask once more in a few seconds.
     surveysPending: feed.surveysPending === true,
     storeSafe: feed.storeSafe === true || isNativeAppRequest(req),
+    deviceTestKit: await deviceTestKitFor(supabase, user, req, surveyRow),
     diamondsTermsAccepted: earnConsent?.diamondsTermsAccepted === true,
     surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
     leaderboardOptOut: earnConsent?.leaderboardOptOut === true,

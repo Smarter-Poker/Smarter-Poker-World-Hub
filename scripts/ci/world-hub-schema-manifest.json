@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "projectRef": "kuklfnapbkmacvwxktbh",
-  "generatedAt": "2026-12-26",
+  "generatedAt": "2026-12-27",
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 970,
-  "liveVerifiedTableCount": 970,
+  "tableCount": 976,
+  "liveVerifiedTableCount": 976,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -7886,6 +7886,25 @@
         "welcome_email_sent_at"
       ]
     },
+    "micro_task_device_test_evidence": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "country",
+        "created_at",
+        "device_class",
+        "id",
+        "kind",
+        "notes",
+        "offer_id",
+        "outcome",
+        "provider",
+        "real_device",
+        "simulated",
+        "spent",
+        "user_agent",
+        "user_id"
+      ]
+    },
     "micro_task_offers": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -7956,6 +7975,30 @@
         "day",
         "offer_key",
         "picked_at"
+      ]
+    },
+    "micro_task_partner_kill_audit": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "action",
+        "actor",
+        "created_at",
+        "id",
+        "provider",
+        "reason"
+      ]
+    },
+    "micro_task_partner_kills": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "killed",
+        "killed_at",
+        "killed_by",
+        "provider",
+        "reason",
+        "restored_at",
+        "restored_by",
+        "updated_at"
       ]
     },
     "micro_task_player_ratings": {
@@ -8212,6 +8255,21 @@
         "reported_revenue_usd"
       ]
     },
+    "offerwall_partner_weekly_reports": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "entered_at",
+        "entered_by",
+        "id",
+        "notes",
+        "provider",
+        "reported_diamonds",
+        "reported_revenue_usd",
+        "reported_reversals_usd",
+        "source",
+        "week_start"
+      ]
+    },
     "offerwall_player_profile": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -8261,6 +8319,37 @@
         "title",
         "transaction_id",
         "user_id"
+      ]
+    },
+    "offerwall_weekly_owner_summaries": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "email_error",
+        "email_ok",
+        "emailed_at",
+        "id",
+        "payload",
+        "week_start"
+      ]
+    },
+    "offerwall_weekly_payout_matches": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "delta_usd",
+        "flagged",
+        "id",
+        "ledger_diamonds",
+        "ledger_revenue_usd",
+        "ledger_reversals_usd",
+        "matched_at",
+        "provider",
+        "reported_diamonds",
+        "reported_revenue_usd",
+        "reported_reversals_usd",
+        "source",
+        "status",
+        "week_start"
       ]
     },
     "operational_alert_events": {

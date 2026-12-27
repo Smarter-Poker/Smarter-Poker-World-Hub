@@ -11,7 +11,7 @@ export default function DiamondsTermsPage() {
     <>
       <SEOHead
         title="Diamonds Terms"
-        description="Diamonds Holds, Reversals, No Cash Value, And Fraud Enforcement For Earn Diamonds."
+        description="Diamonds Holds, Reversals, No Cash Value, And Fraud Enforcement For Earn Diamonds. A Reward Of 5,000 Or More Waits Seven Days."
         canonical="/diamonds-terms"
       />
       <div style={styles.container}>
@@ -41,6 +41,8 @@ export default function DiamondsTermsPage() {
               <p style={styles.paragraph}>
                 The Full Platform Agreement Is On The <Link href="/terms" style={styles.link}>Terms Of Service</Link> Page.
                 What We Collect Is On The <Link href="/privacy" style={styles.link}>Privacy Policy</Link> Page.
+                A Short Diamonds Explanation Is On The <Link href="/diamonds" style={styles.link}>Diamonds</Link> Page.
+                Partner Offer Tracking Is On The <Link href="/offerwall-disclosure" style={styles.link}>Offerwall Disclosure</Link> Page.
               </p>
             </div>
           </div>
