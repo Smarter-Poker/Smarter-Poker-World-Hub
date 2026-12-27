@@ -55,7 +55,7 @@ export default function TokePublicLanding() {
       <section className={styles.section} aria-labelledby="toke-how-heading">
         <h2 id="toke-how-heading">How A Dealer Uses The Tracker</h2>
         <ol className={styles.steps}>
-          <li>Create A Free Account. Every Player Gets 500 Free Diamonds When They Sign Up.</li>
+          <li>Create A Free Account. Every Player Gets 500+ Free Diamonds When They Sign Up.</li>
           <li>Open Shift Tracker, Start The Shift, And Log Each Down With Its Tokes.</li>
           <li>Close The Shift, Then Review Analytics, Dealer Vault And Venue Intel.</li>
         </ol>
