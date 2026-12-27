@@ -101,7 +101,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     phaseNumber: 1,
     headline: 'Find the Button and Blinds',
     summary:
-      'The dealer button marks where the deal starts. At a table with three or more players, the next two seats clockwise put in the small and big blinds before cards arrive.',
+      'The dealer button marks the dealer position. The first card goes to the first player clockwise from the button. At a table with three or more players, the next two seats clockwise put in the small and big blinds before cards arrive.',
     workedExample:
       'At a six-player table, look one seat clockwise from the button for the small blind. The next seat posts the big blind. Both bets count toward the first round.',
     durationMin: 5,
@@ -110,12 +110,12 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Why Every Hand Starts With Forced Bets',
         paragraphs: [
           'You just saw that a hand is played for the pot. If nobody had to put chips in, a player could wait all night for perfect cards and risk nothing. So before any cards are dealt, two players must each put in a fixed amount. These forced bets are called blinds, because they go in before anyone has seen a card. They start the pot, so every hand has something to win.',
-          'A round disc called the dealer button (BTN) shows which seat is the dealer for this hand, even when the cardroom has a paid dealer. After every hand it moves one seat clockwise, which means to the left. That way everyone takes turns paying the blinds.',
+          'A round disc called the dealer button (BTN) shows which seat is the dealer for this hand, even when the cardroom has a paid dealer. When the same players stay seated, the button moves one seat clockwise after each hand, to the current button player’s left. That way everyone takes turns paying the blinds.',
         ],
         bullets: [
-          'Dealer button (BTN): marks the dealer seat and moves one seat clockwise after every hand.',
-          'Small blind (SB): the first seat clockwise from the button. Posts the smaller forced bet, usually half of the big blind.',
-          'Big blind (BB): the second seat clockwise from the button. Posts the full forced bet.',
+          'Dealer button (BTN): marks the dealer position. With two players, the button posts the small blind and the opponent posts the big blind.',
+          'Small blind (SB): with three or more players, the first seat clockwise from the button. Usually half the big blind.',
+          'Big blind (BB): with three or more players, the second seat clockwise from the button. Posts the full big blind.',
           'Stakes are written as small blind / big blind. In a 1/2 game, the small blind posts 1 chip and the big blind posts 2.',
         ],
         tableHighlight: {
@@ -184,7 +184,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
           'Once the blinds are in, the hand moves through four betting rounds, called streets. The first happens before any shared cards appear. Each of the other three starts when new shared cards are turned face up.',
         ],
         bullets: [
-          'Preflop: each player gets two private cards, dealt one at a time from the small blind. The first betting round follows, starting left of the big blind.',
+          'Preflop: deal two private cards per player, one at a time, starting left of the button. Betting starts left of the big blind.',
           'Flop: three shared cards are turned up at once. The second round starts with the first player still in, left of the button.',
           'Turn: the dealer turns up one more shared card, making four. The third betting round follows.',
           'River: the dealer turns up the fifth and last shared card. The final betting round follows. If two or more players are still in after it, they show their hands at showdown.',
@@ -192,30 +192,30 @@ export const PHASE_1_LESSONS = withTransferExamples({
         cards: {
           hero: ['Js', 'Ts'],
           board: ['Qs', '9d', '4s', '2c', '8h'],
-          caption: 'The flop is Q♠ 9♦ 4♠. The turn is the 2♣. The river is the 8♥. Each new card starts a new betting round.',
+          caption: 'The flop is Q♠ 9♦ 4♠. The turn is the 2♣. The river is the 8♥. The three flop cards start one betting round together. The turn and river each start one more.',
         },
       },
       {
         heading: 'Why the Dealer Burns a Card',
         paragraphs: [
-          'Just before the flop, the turn and the river, the dealer slides the top card of the deck face down to one side. This is the burn card. If anyone had glimpsed or marked that top card during the betting, burning it makes that knowledge useless. Burn cards are never used by any player.',
+          'Before the flop, the turn and the river, the dealer sets the top card aside face down. This is the burn card. If someone saw a mark on it during betting, that mark cannot tell them which card will land on the board.',
         ],
         bullets: [
           'A hand that reaches the river uses three burn cards, one before the flop, one before the turn and one before the river.',
-          'At a live table, do not ask to see the burn cards or the cards that would have come next. That is called rabbit hunting, and many cardrooms do not allow it.',
+          'Leave burn cards face down. Looking to see what community cards would have come after a hand ended early is called rabbit hunting. Many rooms prohibit it.',
         ],
       },
       {
         heading: 'When Does a Betting Round End?',
         paragraphs: [
-          'A betting round ends when every player still in the hand has had a turn, and everyone has either checked or put in the same amount. Then the dealer moves on to the next street.',
+          'If everyone checks, the round ends. After a bet, every player still in must respond to the latest action. They must match the bet or be all-in, meaning they have put in all their chips. A player who goes all-in for less can still win the part they covered.',
           'A hand can also end early, on any street, when every player but one folds. That player wins the pot and no more cards are dealt. Next you will learn the five actions you can choose from when it is your turn.',
         ],
       },
     ],
     keyTakeaways: [
       'The four streets are preflop (two private cards), the flop (three shared cards), the turn (the fourth) and the river (the fifth).',
-      'Each street has its own betting round. A round ends when everyone still in has acted and put in the same amount.',
+      'A round can end with unequal contributions if someone is all-in.',
       'A hand can end on any street when everyone else folds.',
     ],
     mythBuster: {
@@ -256,7 +256,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Check: put in nothing and pass the turn to the next player. You stay in the hand. At a live table, tap the table or say "check".',
-          'Bet: put in the first chips of this round. A bet must be at least one big blind. Everyone after you must then call, raise or fold.',
+          'Bet: open the betting on this street. In no-limit Hold’em, the minimum opening bet after the flop is one big blind. If you have less, you can bet all your remaining chips.',
         ],
       },
       {

@@ -363,3 +363,12 @@
   .screen:has(.anatomy) > :is(.path, .number, h1) { order: -2; }
   .screen > .anatomy { order: -1; }
 }
+
+.film { min-width:0; color:var(--sd-white-ink); margin:4px 0 10px; }
+.film summary {
+  cursor:pointer; padding:12px 16px; min-height:48px; border:5px solid transparent;
+  border-image:url('/images/smarterdesign/chrome-row.webp') 21 / 6px stretch;
+  background:linear-gradient(110deg,#123f85,#091e3b 64%,#041228);
+  font:750 1rem/1.25 Inter,system-ui,sans-serif;
+}
+.film summary:focus-visible { outline:2px solid var(--sd-ice); outline-offset:2px; }

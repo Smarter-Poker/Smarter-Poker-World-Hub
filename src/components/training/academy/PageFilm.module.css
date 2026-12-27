@@ -1,0 +1,12 @@
+.player { padding: .5rem; color: #f5faff; background:#050e20; border-radius: 14px; }
+.stage { position:relative; aspect-ratio:16/9; container-type:inline-size; isolation:isolate; border-radius:10px; overflow:hidden; }
+.stage canvas { width:100%; height:100%; position:absolute; inset:0; z-index:-1; }
+.stage > span { display:block; padding:1rem; }
+.copy, .cards { position:absolute; display:grid; align-content:center; text-align:left; color:white; line-height:1.24; text-shadow:0 2px 7px #000; }
+.copy { inset:0 0 0 43%; padding:0 4% 0 6%; background:linear-gradient(90deg, transparent, #031021bf 17%, #031021eb); gap:1.7cqw; }
+.copy strong, .cards strong { font-size:3cqw; font-weight:800; color:#c4e4ff; }
+.copy span { font-size:3.4cqw; font-weight:600; text-wrap:balance; }
+.cards { bottom:0; left:0; width:100%; padding:2cqw; text-align:center; background:linear-gradient(transparent,#031021ef 35%); }
+.player p { font:500 1rem/1.45 system-ui,sans-serif; color:#e7f4ff; margin:.75rem .3rem; }
+.player audio { width:100%; color-scheme:dark; }
+.player button { background:#163c74; border:1px solid #99cfff; padding:12px; color:white; border-radius:12px; }

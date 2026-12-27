@@ -147,7 +147,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
   'find-button-and-blinds': {
     headline: 'Encuentra El Botón Y Las Ciegas',
     summary:
-      'El botón del repartidor marca dónde empieza el reparto. En una mesa de tres o más jugadores, los dos asientos siguientes en sentido horario ponen la ciega pequeña y la ciega grande antes de que lleguen las cartas.',
+      'El botón del repartidor indica la posición del repartidor. La primera carta va al primer jugador en sentido horario a partir del botón. En una mesa de tres o más jugadores, los dos asientos siguientes en sentido horario ponen la ciega pequeña y la ciega grande antes de que lleguen las cartas.',
     workedExample:
       'En una mesa de seis jugadores, busca la ciega pequeña un asiento en sentido horario desde el botón. El asiento siguiente pone la ciega grande. Las dos apuestas cuentan para la primera ronda.',
     sections: [
@@ -155,12 +155,12 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Por Qué Cada Mano Empieza Con Apuestas Obligatorias',
         paragraphs: [
           'Acabas de ver que una mano se juega por el bote. Si nadie tuviera que poner fichas, un jugador podría esperar toda la noche por cartas perfectas sin arriesgar nada. Por eso, antes de repartir las cartas, dos jugadores deben poner cada uno una cantidad fija. Estas apuestas obligatorias se llaman ciegas, porque se ponen antes de que nadie vea una carta. Ellas inician el bote, así que en cada mano hay algo que ganar.',
-          'Un disco redondo llamado botón del repartidor (BTN) indica qué asiento es el repartidor en esta mano, aunque la sala tenga un repartidor pagado. Después de cada mano se mueve un asiento en sentido horario, es decir, hacia la izquierda. Así todos se turnan para pagar las ciegas.',
+          'Un disco redondo llamado botón del repartidor (BTN) indica qué asiento es el repartidor en esta mano, aunque la sala tenga un repartidor pagado. Si siguen los mismos jugadores, el botón pasa después de cada mano al jugador de la izquierda, en sentido horario. Así todos se turnan para pagar las ciegas.',
         ],
         bullets: [
-          'Botón del repartidor (BTN): marca el asiento del repartidor y se mueve un asiento en sentido horario después de cada mano.',
-          'Ciega pequeña (SB): el primer asiento en sentido horario desde el botón. Pone la apuesta obligatoria menor, normalmente la mitad de la ciega grande.',
-          'Ciega grande (BB): el segundo asiento en sentido horario desde el botón. Pone la apuesta obligatoria completa.',
+          'Botón del repartidor (BTN): indica quién reparte. Con dos jugadores, el botón pone la ciega pequeña y el rival pone la grande.',
+          'Ciega pequeña (SB): con tres o más jugadores, el primer asiento en sentido horario desde el botón. Suele ser la mitad de la grande.',
+          'Ciega grande (BB): con tres o más jugadores, el segundo asiento en sentido horario desde el botón. Pone la ciega completa.',
           'Los niveles se escriben como ciega pequeña / ciega grande. En una partida 1/2, la ciega pequeña pone 1 ficha y la ciega grande pone 2.',
         ],
         tableHighlight: {
@@ -222,36 +222,36 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
           'Una vez puestas las ciegas, la mano pasa por cuatro rondas de apuestas, llamadas calles. La primera ocurre antes de que aparezca cualquier carta comunitaria. Cada una de las otras tres empieza cuando se ponen boca arriba nuevas cartas comunitarias.',
         ],
         bullets: [
-          'Preflop: cada jugador recibe dos cartas privadas, una a la vez, desde la ciega pequeña. La primera ronda empieza a la izquierda de la ciega grande.',
+          'Preflop: se dan dos cartas por jugador, una por vez, desde la izquierda del botón. Se apuesta desde la izquierda de la ciega grande.',
           'Flop: se ponen boca arriba tres cartas comunitarias. La segunda ronda empieza con el primer jugador activo a la izquierda del botón.',
           'Turn: el repartidor pone boca arriba una carta comunitaria más, y ya son cuatro. Sigue la tercera ronda de apuestas.',
           'River: el repartidor pone boca arriba la quinta y última carta comunitaria. Sigue la ronda final de apuestas. Si después de ella siguen dos o más jugadores, muestran sus manos en el showdown.',
         ],
         cards: {
-          caption: 'El flop es Q♠ 9♦ 4♠. El turn es el 2♣. El river es el 8♥. Cada carta nueva abre una nueva ronda de apuestas.',
+          caption: 'El flop es Q♠ 9♦ 4♠. El turn es el 2♣. El river es el 8♥. Las tres cartas del flop abren una sola ronda de apuestas. El turn y el river abren una ronda cada uno.',
         },
       },
       {
         heading: 'Por Qué El Repartidor Quema Una Carta',
         paragraphs: [
-          'Justo antes del flop, del turn y del river, el repartidor desliza la carta de arriba de la baraja boca abajo hacia un lado. Esta es la carta quemada. Si alguien hubiera visto o marcado esa carta de arriba durante las apuestas, quemarla hace que ese conocimiento no sirva. Ningún jugador usa nunca las cartas quemadas.',
+          'Antes del flop, del turn y del river, el repartidor aparta la carta superior boca abajo. Es la carta quemada. Si alguien vio una marca en esa carta durante las apuestas, la marca no le indica qué carta saldrá en la mesa.',
         ],
         bullets: [
           'Una mano que llega al river usa tres cartas quemadas, una antes del flop, una antes del turn y una antes del river.',
-          'En una mesa en vivo, no pidas ver las cartas quemadas ni las cartas que habrían salido después. Eso se llama rabbit hunting, y muchas salas no lo permiten.',
+          'Deja las cartas quemadas boca abajo. Mirar qué cartas comunitarias habrían salido tras terminar una mano antes de tiempo se llama rabbit hunting. Muchas salas lo prohíben.',
         ],
       },
       {
         heading: '¿Cuándo Termina Una Ronda De Apuestas?',
         paragraphs: [
-          'Una ronda de apuestas termina cuando cada jugador que sigue en la mano ha tenido su turno y todos han pasado o han puesto la misma cantidad. Entonces el repartidor avanza a la siguiente calle.',
+          'Si todos pasan, termina la ronda. Tras una apuesta, quienes sigan en la mano deben responder a la última acción e igualar la apuesta o estar all-in, con todas sus fichas en juego. Quien va all-in por menos todavía puede ganar la parte que cubrió.',
           'Una mano también puede terminar antes, en cualquier calle, cuando todos los jugadores menos uno se retiran. Ese jugador gana el bote y no se reparten más cartas. A continuación aprenderás las cinco acciones que puedes elegir cuando es tu turno.',
         ],
       },
     ],
     keyTakeaways: [
       'Las cuatro calles son el preflop (dos cartas privadas), el flop (tres cartas comunitarias), el turn (la cuarta) y el river (la quinta).',
-      'Cada calle tiene su propia ronda de apuestas. Una ronda termina cuando todos los que siguen han actuado y han puesto la misma cantidad.',
+      'La ronda puede terminar con aportes distintos si alguien está all-in.',
       'Una mano puede terminar en cualquier calle cuando todos los demás se retiran.',
     ],
     mythBuster: {
@@ -292,7 +292,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         ],
         bullets: [
           'Pasar (check): no pones nada y cedes el turno al siguiente jugador. Sigues en la mano. En una mesa en vivo, da un toque en la mesa o di "paso".',
-          'Apostar (bet): pones las primeras fichas de esta ronda. Una apuesta debe ser de al menos una ciega grande. Todos los que van después de ti deben igualar, subir o retirarse.',
+          'Apostar (bet): abres las apuestas de esta calle. En Hold’em sin límite, desde el flop la apuesta mínima es una ciega grande. Si te queda menos, puedes apostar todas tus fichas.',
         ],
       },
       {
