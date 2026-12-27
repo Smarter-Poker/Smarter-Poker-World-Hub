@@ -132,3 +132,25 @@ test('tour details are limited to filtered venues and states regardless of headq
   assert.deepEqual(tourStopsInArea(tour, 'IL'), [local]);
   assert.deepEqual(tourStopsInArea(tour, 'NV'), []);
 });
+
+test('cash room search filters the local map and list without selecting a suggestion', async () => {
+  const { cashRoomSearch } = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  const rooms = [{id:1,name:'Rivers Casino Des Plaines'}, {id:2,name:'Windy City'}, {id:3,name:'Rivers East'}];
+  assert.deepEqual(cashRoomSearch(rooms,' rivers ',null), [rooms[0],rooms[2]]);
+  assert.deepEqual(cashRoomSearch(rooms,'Rivers',rooms[0]), [rooms[0]]);
+  assert.deepEqual(cashRoomSearch(rooms.slice(1),'Rivers',rooms[0]), []);
+  assert.deepEqual(cashRoomSearch(rooms,'Reno',null), []);
+  assert.deepEqual(cashRoomSearch(rooms,'W',null), [rooms[1]]);
+  assert.equal(cashRoomSearch(rooms,'',null), rooms);
+});
+
+test('default comparisons select nearby rooms in distance order without national filler', async () => {
+  const { comparisonRooms } = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  const center = {lat:41.71,lng:-87.75,radius:50};
+  const close = {latitude:41.72,longitude:-87.75};
+  const next = {latitude:41.99,longitude:-87.75};
+  const rooms = [{latitude:36,longitude:-115},next,{},close];
+  assert.deepEqual(comparisonRooms(rooms, center), [close,next]);
+  assert.deepEqual(comparisonRooms(rooms, {...center,radius:10}), [close]);
+  assert.deepEqual(comparisonRooms(rooms, null), []);
+});
