@@ -85,7 +85,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
     title: 'Buying Chips At The Cage Or Brush',
     subtitle: 'Table Buy-In Minimums & Keeping Large Chips Visible',
     scenario:
-      'Your name is called for Seat 4 at 1/2 No-Limit (standard 100BB buy-in). You pick up your chips and walk to the table. How should you arrange your stack?',
+      'Your name is called for Seat 4 in a 1/2 no-limit game. You buy in for 200 chips, or 100 big blinds. How should you arrange your stack?',
     optimalId: 'visible-big-chips',
     choices: [
       {
@@ -98,13 +98,13 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'hide-green',
         label: 'Tuck your larger chips behind tall stacks of smaller chips so nobody knows your stack size',
         feedback:
-          'Beginner Trap: Hiding high-value chips violates standard cardroom rules (TDA Rule 25). Every player at the table has the right to clearly see your stack.',
+          'Beginner Trap: Hidden chips make it hard to estimate your stack. Keep the highest denominations visible and follow the room’s stacking rules.',
       },
       {
         id: 'pile-loose',
         label: 'Dump all chips into one loose unsorted pile and keep extra chips in your pocket for later',
         feedback:
-          'Beginner Trap: Loose piles slow down pot counts, and adding or removing chips from your pocket mid-session ("going south") is strictly prohibited.',
+          'Beginner Trap: Piles are hard to count. Taking chips off the table while still playing is called “going south.” Ask the dealer before adding chips between hands.',
       },
       {
         id: 'keep-rack',
@@ -120,32 +120,32 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
     title: 'Taking Your Seat & Blinds',
     subtitle: 'Waiting For The Big Blind vs. Posting Behind',
     scenario:
-      'You sit down in Seat 4 just as the Button is two seats to your right. The dealer asks if you want to post a Big Blind now or wait for the Big Blind. What saves you chips?',
+      'You join a full six-handed game in the cutoff. The dealer offers a choice. You can post a big blind now or wait until you reach the big blind. How can you avoid an extra post?',
     optimalId: 'wait-bb',
     choices: [
       {
         id: 'wait-bb',
         label: 'Say "I will wait for the Big Blind, thank you" and relax for a few hands while watching table flow',
         feedback:
-          'Smartest beginner move! Waiting for the Big Blind saves a dead blind payment and gives you 2-3 calm minutes to watch the dealer pace and table rhythm.',
+          'Waiting lets you watch a few hands and enter when the blind is due. You avoid an extra post.',
       },
       {
         id: 'post-immediately',
         label: 'Post extra blinds out of position immediately so nobody thinks you are slow',
         feedback:
-          'Beginner Trap: Posting early out of position puts dead chips into the pot with random cards. Regulars wait for the Big Blind all the time - nobody minds.',
+          'Beginner Trap: A live post may count toward a call, but you still put chips in sooner than necessary.',
       },
       {
         id: 'demand-button',
         label: 'Ask the dealer to move the Dealer Button directly to your seat for your first hand',
         feedback:
-          'Beginner Trap: The Button always rotates clockwise seat by seat. Simply wait patiently until the Big Blind reaches you.',
+          'Beginner Trap: The dealer follows the room’s button procedure. A new player cannot choose where the button goes.',
       },
       {
         id: 'post-both-blinds',
         label: 'Offer to pay both the Small Blind and Big Blind together out of turn to join faster',
         feedback:
-          'Beginner Trap: Paying extra dead blinds immediately lowers your starting stack before you even see a playable hand. Waiting two hands is always free.',
+          'Beginner Trap: You can wait for the big blind. Ask the dealer when it will reach your seat.',
       },
     ],
   },
@@ -162,7 +162,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'silent-chip',
         label: 'Stay silent and drop your single 100-unit chip cleanly across the betting line',
         feedback:
-          'Beginner Trap: Under the universal One-Chip Rule, dropping one oversized chip silently facing a bet is ALWAYS a binding call of 10, never a raise.',
+          'Beginner Trap: Facing 10, putting in one oversized chip without saying anything calls 10 under the one-chip rule. The other 90 comes back as change.',
       },
       {
         id: 'two-trips',
@@ -174,7 +174,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'say-raise-first',
         label: 'Wait for your turn, clearly announce "Raise to 30," and then place your chip forward',
         feedback:
-          'Flawless! Verbal declarations in turn are binding and protect you 100% from both the One-Chip Rule and accidental String Bets.',
+          'You stated the total before moving the chip. The dealer can take 30 and return 70 in change.',
       },
       {
         id: 'say-call-and-raise',
@@ -197,7 +197,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'protect-and-wait',
         label: 'Keep a chip resting on your cards, wait for action to reach you, and place chips neatly in front of your seat',
         feedback:
-          'Exact pro etiquette! Placing a chip on your cards prevents accidental dealer sweeps, waiting preserves fairness, and neat bets never splash the pot.',
+          'Exact pro etiquette! Placing a chip on your cards helps prevent accidental dealer sweeps, waiting preserves fairness, and neat bets never splash the pot.',
       },
       {
         id: 'splash-early',
@@ -223,22 +223,22 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
     id: 'scene-6-tip-colorup',
     number: 6,
     title: 'Tipping The Dealer & Coloring Up To Leave',
-    subtitle: 'Standard Winning-Pot Toke & Smoothly Leaving The Table',
+    subtitle: 'Optional Tips And Leaving Between Hands',
     scenario:
-      'You win a nice pot and decide it is a great time to wrap up your first live session. How do you tip and leave smoothly?',
+      'You win a pot in a cash game where tipping is allowed. You want to tip and leave. How can you do that without interrupting play?',
     optimalId: 'toke-and-colorup',
     choices: [
       {
         id: 'toke-and-colorup',
-        label: 'Slide a standard 1-unit chip to the dealer after winning a pot, finish your orbit, and ask the dealer to color up small chips',
+        label: 'Offer a tip if you wish, then ask for a rack between hands and tell the dealer you are leaving',
         feedback:
-          'Class act! A single small chip (standard 1-unit equivalent toke) on won pots is customary, and asking the dealer for a rack or color-up between hands keeps the table moving.',
+          'Tipping practices vary by room. Ask for a rack or a color-up between hands. You can leave without playing another orbit.',
       },
       {
         id: 'grab-midhand',
         label: 'Rack up your chips and walk away while your hand is still live in the middle of a pot',
         feedback:
-          'Beginner Trap: Always finish the active hand (or fold cleanly) before racking up. Leaving between hands after the Button passes is great etiquette.',
+          'Beginner Trap: Finish the hand or fold in turn. Then let the dealer know you are leaving.',
       },
       {
         id: 'leave-tip-in-pot',
@@ -250,7 +250,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'pocket-chips-slowly',
         label: 'Quietly pocket half your chips for a few orbits before standing up to leave',
         feedback:
-          'Beginner Trap: Removing chips from your active stack while continuing to play ("going south") is against every cardroom rule. Rack up cleanly all at once when done.',
+          'Beginner Trap: Removing chips while continuing to play is called “going south.” Keep the full stack on the table until you finish.',
       },
     ],
   },

@@ -1645,7 +1645,7 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
     [blindId],
   );
 
-  const minLegalRaiseTo = Math.max(facingBet * 2, facingBet + blinds.bb);
+  const minLegalRaiseTo = facingBet + (facingBet - blinds.bb);
   const isLegalRaise = yourRaise >= minLegalRaiseTo;
   const effectiveRaise = isLegalRaise ? yourRaise : minLegalRaiseTo;
   const raiseIncrement = Math.max(effectiveRaise - facingBet, blinds.bb);
@@ -1703,6 +1703,9 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
         </div>
       </div>
 
+      <p style={{fontSize:13, color:'#CBD5E1'}}>
+        You And The Opener Are Outside The Blinds. No Antes Or Calls.
+      </p>
       {/* Sliders */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
         <div
@@ -1717,7 +1720,7 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
             <label htmlFor="sp-bet-sim-facing" style={{ color: '#CBD5E1', fontWeight: 700 }}>
-              Facing Bet
+              Preflop Open To
             </label>
             <strong style={{ color: '#38BDF8' }}>{facingBet} Chips</strong>
           </div>
@@ -1755,9 +1758,9 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
           <input
             id="sp-bet-sim-raise"
             type="range"
-            min={20}
+            min={15}
             max={250}
-            step={5}
+            step={1}
             value={yourRaise}
             onChange={(e) => setYourRaise(Number(e.target.value))}
             style={{ width: '100%', accentColor: isLegalRaise ? '#4ADE80' : '#F87171', cursor: 'pointer' }}
@@ -1857,8 +1860,8 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
           lineHeight: 1.55,
         }}
       >
-        <strong style={{ color: '#60A5FA' }}>All-In Short Raise Rule (TDA Rule 47):</strong>{' '}
-        If A Short-Stacked Opponent Goes All-In For {shortAllInExample} Chips (Less Than The Full {raiseIncrement}-Chip Increment Needed To Reach {minLegalReRaise} Chips), Their All-In Stands Legally, But It Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For Players Who Already Acted.
+        <strong style={{ color: '#60A5FA' }}>Short All-In (TDA Rule 49):</strong>{' '}
+        If A Short-Stacked Opponent Goes All-In For {shortAllInExample} Chips (A Smaller Increase Than The {raiseIncrement}-Chip Increment Needed To Reach {minLegalReRaise} Chips), The All-In Stands But Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For You If Nobody Else Raises. The Original Opener Still Faces Your Full Raise.
       </div>
     </section></PracticeLanguage>
   );
@@ -1873,7 +1876,7 @@ const VERBAL_ACTION_SCENARIOS = [
     shortLabel: 'Raise To 45 With 100-Value Chip',
     situation: 'Facing A 15-Chip Bet And You Want To Raise To 45 Chips Using One 100-Value Black Chip',
     silentTrap:
-      'Tossing A Single 100-Value Chip Across The Line Silently Triggers The One-Chip Rule (TDA Rule 45). The Dealer Must Rule It A 15-Chip Call And Return 85 Chips Change - Your Raise Is Lost.',
+      'Facing 15, One Silent Oversized Chip Calls Under TDA Rule 46. The Dealer Returns 85 In Change.',
     spokenWords: '"Raise to forty-five."',
     dealerRuling:
       'Spoken Intent Is Binding First. Say "Raise to forty-five", Then Drop The 100-Value Chip - The Dealer Makes 55 Chips Change And Puts 45 Chips Into Play.',
@@ -1913,7 +1916,7 @@ const VERBAL_ACTION_SCENARIOS = [
     shortLabel: 'Raise To 15 Over Limpers',
     situation: 'Preflop At 1/2 Blinds Over Two 2-Chip Limpers - You Want To Isolate To 15 Chips Total',
     silentTrap:
-      'Saying "Raise 15" Without The Word "To" Can Be Ruled As 15 Chips MORE On Top Of 2 (17 Chips Total), And Pushing Chips One By One Risks A String Bet.',
+      'Under TDA Rule 45, “Raise 15” Normally Means 15 Total. State The Total First To Avoid Confusion.',
     spokenWords: '"Raise to fifteen."',
     dealerRuling:
       'Including The Word "To" Eliminates Ambiguity Between Total Bet And Raise Increment. Slide Three 5-Value Red Chips Forward In One Clean Motion.',
@@ -1958,7 +1961,7 @@ export function InlineVerbalActionSimulator({ lang = 'en' } = {}) {
             fontWeight: 700,
           }}
         >
-          100% TDA Rule Safe
+          Clear Declarations
         </span>
       </div>
 
@@ -2041,7 +2044,7 @@ export function InlineVerbalActionSimulator({ lang = 'en' } = {}) {
         >
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
             <CheckCircle2 size={15} aria-hidden="true" />
-            <span>Exact Binding Spoken Words (100% TDA Safe)</span>
+            <span>Say This In Turn</span>
           </div>
           <div
             style={{

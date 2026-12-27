@@ -439,3 +439,32 @@ test('rewards math: the first week adds 35 Diamonds at most, 590 from signup thr
   assert.match(audit, /maximum 590\s+Diamonds \(\$5\.90\)/);
 });
 
+
+test('every limits chapter pairs a unique film and poster with its current narration', async () => {
+  const { masterUrl } = await import('../src/components/training/academy/masterUrl.mjs');
+  const films = JSON.parse(read('src/content/academy/limitsFilms.json'));
+  const manifest = JSON.parse(read('public/academy/voice/phrases.json'));
+  assert.equal(films.length, PLAY_LIMITS_PAGES.length);
+  const urls = new Set();
+  PLAY_LIMITS_PAGES.forEach(({id}, i) => {
+    const voice = phraseVoiceUrl(manifest, phraseKey('limits', id), 'en');
+    const url = masterUrl(films, i, 'en', voice);
+    assert.match(url, /academy-films\/b\d+\/[a-f0-9]{64}\.mp4$/);
+    urls.add(url);
+    assert.equal(read('public/academy/limits/limit' + i + '.webp').slice(8, 12), 'WEBP');
+  });
+  assert.equal(urls.size, 5);
+  const page = read('pages/hub/poker-academy/play-within-your-limits.js');
+  assert.match(page, /controls\s+playsInline\s+preload="none"/);
+  assert.match(page, /currentFilm\.current\?\.pause\(\)/);
+});
+
+test('live table rulings use current TDA rules and preflop raises account for the blind', () => {
+  const dealer = read('src/content/academy/dealerCallouts.mjs');
+  for (const rule of [17, 44, 46, 71]) assert.ok(dealer.includes('TDA Rule ' + rule));
+  assert.match(dealer, /checking behind here carries no automatic penalty/);
+  const lab = read('src/components/training/academy/labs/FloorRulingLab.jsx');
+  assert.match(lab, /nine-high flush with 9♥ 8♥ 7♥ 6♥ 2♥/);
+  const widget = read('src/components/training/academy/AcademyInlineWidgets.jsx');
+  assert.ok(widget.includes('minLegalRaiseTo = facingBet + (facingBet - blinds.bb)'));
+});

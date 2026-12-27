@@ -242,3 +242,22 @@ test('Course 2 uses the actual player stats, board and helpline in its films',()
   const wrap=blocking(direction('lesson-c2-c-5',4),beats,20);
   for(const card of ['Jh','Td','8s','7c','9d','6h','2c'])assert.ok([...wrap.codes].includes(card));
 });
+
+test('the five-card board builds street by street in captions and in the shot',()=>{
+  for(const lang of ['en','es']){
+    const plan=readingCards({beats:beats.map(beat=>({...beat,text:''}))},'follow-the-deal',1,lang);
+    const scene=blocking(direction('follow-the-deal',1),plan.beats,20);
+    for(const [i,cards,text] of [[6,['Qs','9d','4s'],'Flop · Q♠ 9♦ 4♠'],[7,['Qs','9d','4s'],'Flop · Q♠ 9♦ 4♠'],[8,['Qs','9d','4s','2c'],'Turn · Q♠ 9♦ 4♠ 2♣']]){
+      assert.equal(plan.beats[i].text,text);
+      assert.deepEqual([...scene.frame(i+.85).cards.keys()],cards);
+    }
+  }
+});
+
+test('a paused choice cannot masquerade as instruction in either language',()=>{
+  for(const [lang,prompt,label] of [['en','Choose an option','Option'],['es','Elige una opción','Opción']]){
+    const plan={beats:['?',prompt,'1','2','3','4'].map(text=>({text}))};
+    readingCards(plan,'follow-the-deal',9,lang);
+    assert.deepEqual(plan.beats.map(b=>b.text),['?',prompt,...['A','B','C','D'].map((c,i)=>label+' '+c+' · '+(i+1))]);
+  }
+});

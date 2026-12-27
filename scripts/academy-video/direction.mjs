@@ -107,7 +107,7 @@ function table(c,flop=false){
 }
 const collect=[
   {name:'pot-between-queens',lens:[-.4,.18,-.6],extra:[...queen,...river.slice(0,3)],
-    pot:(i,p)=>[0,.08,i<3?1.18:.7],place:(c,i)=>i<3?null:i<5?row(queen,c,1,-.58):table(c,true)},
+    pot:i=>[i<3?0:1.97,i<3?.08:-.42,i<3?1.18:.58],place:(c,i)=>i<3?null:i<5?row(queen,c,1,-.58):table(c,true)},
   {name:'two-rail-showdown',lens:[.19,-.16,1],extra:showdown,place:(c,i)=>{
     if(i===1||i===5||i===6)return row(queen,c,1.76);
     if(i===2||i===7||i===8)return row(river,c);
@@ -130,7 +130,7 @@ const collect=[
   {name:'match-a-queen',lens:[-.2,-.09,.79],extra:showdown,
     place:(c,i)=>i<2?row(queen,c,1.58):i===2?table(c):row(queens,c)},
   {name:'third-player-live',lens:[.22,-.23,-1],extra:river.slice(0,3),place:c=>row(river.slice(0,3),c,1,1.2),
-    hands:(i,p)=>[1,i===0?1:i===1?1-ease(p*1.7):0,1],pot:i=>[0,-.28,i===0?.45:.68]},
+    hands:(i,p)=>[1,i===0?1:i===1?1-ease(p*1.7):0,1],pot:i=>[1.32,-.18,i===0?.39:.44]},
   {name:'double-fold',lens:[-.21,.11,.74],place:()=>null,
     hands:(i,p)=>[1,i?0:1-ease((p-.24)*4),i?0:1-ease((p-.6)*4)],pot:()=>[0,.13,.75]},
 ];
@@ -208,7 +208,7 @@ const actions=[
 // and (optionally) which ranks move into the light. Two rows represent
 // independent five-card examples unless a common board is supplied.
 function exhibit(name,lens,...cuts){
-  const tracks=cuts.map(([at,layout,high=''])=>({at,groups:layout.split('/').map(s=>s.match(/../g)),high:high.match(/../g)||[]}));
+  const tracks=cuts.map(([at,layout,high=''])=>({at,groups:layout?layout.split('/').map(s=>s.match(/../g)):[],high:high.match(/../g)||[]}));
   const extra=tracks.flatMap(t=>t.groups.flat());
   return {name,lens,extra,place:(c,i,p)=>{
     const {groups,high}=tracks.findLast(t=>t.at<=i);
@@ -727,6 +727,7 @@ function matrix(name,lens,...cues){
  return {name:name+'-enamel',lens,extra:takes.flatMap(t=>t.cards),chart:(i,p)=>select(i,p).zone,place:(code,i,p)=>{
    const cards=select(i,p).cards,index=cards.indexOf(code);
    if(index===-1)return null;
+   if(cards.length===3)return pose(1.82+(index-1)*.98,.36,.91,.15);
    const side=index%2-.5;
    return pose(1.98+side*1.17,cards.length>2?(index<2?1.21:-.48):.36,1.04,.15,-side*.1);
  }};
@@ -1106,7 +1107,7 @@ const pairedFilm=[
 
 const nutFilm=[
  exhibit('eight-high-on-six-five-four',[.25,.14,-.83],[0,'6h5s4c'],[1,'6h5s4c/AdAh'],[2,'6h5s4c/8s7s'],[3,'6h5s4c']),
- matrix('possible-hands-not-one-hand',[-.13,.14,.79],[0,['AA','KK','AKs','AKo'],'AcKh'],[2,['AA','KK','AKs','AQs','AJs','ATs','KQs','QQ','JJ','TT','99','88','77','AKo','AQo'],'AcKhQhQd']),
+ matrix('possible-hands-not-one-hand',[-.13,.14,.79],[0,['AA','KK','AKs','AKo'],'AcKh'],[2,['AA','KK','AKs','AQs','AJs','ATs','KQs','QQ','JJ','TT','99','88','77','AKo','AQo'],'AcKhQhQd'],[6,['AA','KK','AKs','AKo','55'],'AsKd5c']),
  montage('early-opener-and-blind',[.25,.15,-.81],[0,'AsKd5c'],[3,'AsKd5c/AhAd'],[3.31,'AsKd5c/KsKc'],[3.62,'AsKd5c/AcKh'],[3.83,'AsKd5c/AhQs'],[4,'AsKd5c/8h7h'],[4.52,'AsKd5c/Qd9s']),
  exhibit('average-equity',[-.25,.16,.83],[0,'AsKd5c'],[1,'AsKd5c/AcQh8h7h'],[2,'AsKd5c/Qd9s']),
  exhibit('nut-straight-nine-high',[.22,.17,-.8],[0,'7h6c5d'],[1,'7h6c5d/7s7c'],[2,'7h6c5d/8c4c'],[3,'7h6c5d/9c8c','9c8c'],[4,'7h6c5d']),
@@ -1185,7 +1186,7 @@ const behindFilm=[
  montage('jacks-protect-the-check',[-.24,.14,.86],[0,'Qd8c3s'],[1,'Qd8c3s/8d7d'],[1.28,'Qd8c3s/Qh5h'],[1.49,'Qd8c3s/JcJh'],[1.76,'Qd8c3s2h/JcJh']),
  montage('showdown-hands-behind',[.26,.15,-.8],[0,'Qd8c3s'],[2,'Qd8c3s/8s7s'],[2.24,'Qd8c3s/Qc5c'],[2.46,'Qd8c3s/TsTh'],[2.73,'Qd8c3s/AcJh'],[3,'Qd8c3s2d/TsTh']),
  exhibit('nine-eight-free-turn',[-.22,.15,.86],[0,'9h8h'],[1,'Ks9c4d/9h8h'],[2,'Ks9c4d8d/9h8h']),
- exhibit('quiz-eights-in-position',[.24,.17,-.85],[0,'8c8s'],[1,'Qd7h2c/8c8s']),
+ exhibit('quiz-eights-in-position',[.24,.17,-.85],[0,'Qd7h2c/8c8s']),
  exhibit('quiz-last-check',[-.26,.16,.77],[0,'Kh9d3c/As9h'],[6,'Kh9d3c4h/As9h'])
 ].map(shot=>({...shot,optics:true}));
 
@@ -1286,7 +1287,7 @@ const semiFilm=[
  exhibit('nine-river-hearts',[-.24,.18,.82],[0,'Kh8h3c/Ah5h'],[2,'Kh8h3c6h/Ah5h'],[3,'Kh8h3c/Ah5h'],[5,'Kh8h3c2d/Ah5h']),
  montage('flush-against-a-boat',[.22,.17,-.8],[0,'Kh8h3c2d6h/JhTh'],[2,'Kh8h3c2d6h/JhThAh5h'],[2.56,'Kh8h3c2h3d/JhThKsKc']),
  montage('weak-showdown-strong-draw',[-.26,.16,.83],[0,'9s6s2d/8s7s'],[1,'9s6s2d/8s7s','9s6s8s7s'],[2,'9s6s2d/8s7s4h4c'],[3,'9s6s2dTs/8s7s']),
- montage('three-live-draws',[.21,.16,-.86],[0,'9s6s2d'],[2,'Kh8h3c/Ah5h'],[2.22,'Qd9h3s/JsTc'],[2.53,'9s6s2d/8s7s'],[2.81,'9s6s2d/8s7s','9s6s8s7s']),
+ montage('three-live-draws',[.21,.16,-.86],[0,'9s6s2d/8s7s'],[2,'Kh8h3c/Ah5h'],[2.22,'Qd9h3s/JsTc'],[2.53,'9s6s2d/8s7s'],[2.81,'9s6s2d/8s7s','9s6s8s7s']),
  exhibit('pair-and-gutshot',[-.25,.15,.84],[0,'8s7s'],[1,'Th8c6s/8s7s'],[2,'Th8c6s9h/8s7s','Th8c6s9h7s'],[3,'Th8c6s/8s7s'],[4,'Th8c3s/6h5d']),
  exhibit('heart-seven-called',[.24,.14,-.79],[0,'Ah7h'],[1,'Kh9h4c2s/Ah7h'],[3,'Kh9h4c2s8h/Ah7h','Kh9h8hAh7h']),
  exhibit('quiz-eight-seven-still-live',[-.24,.18,.81],[0,'9c6s2d/8h7c'],[1,'9c6s2d/8h7c']),
@@ -1762,7 +1763,7 @@ const lesson75=[
 exhibit('one-ace-visible',[.22,.14,-.81],[0,'AsQd'],[1,'7h4c2s/AsQd'],[2,'7h4c2s/AsQd','As']),
  montage('six-pairs-of-jacks',[-.24,.16,.82],[0,'JcJdJhJs'],[2,'JcJd'],[2.16,'JcJh'],[2.33,'JcJs'],[2.5,'JdJh'],[2.66,'JdJs'],[2.83,'JhJs'],[3,'AcKcAdKd'],[3.5,'AhKhAsKs']),
  matrix('ace-king-sixteen',[.22,.14,-.83],[0,['AKo'],'AsKd'],[2,['AKo','AKs'],'AsKdAhKh']),
- montage('remove-ace-then-king',[-.23,.16,.82],[0,'Ah'],[1,'AsAcAd/Ah'],[2,'AhKd'],[3,'AsAcAd/KcKhKs']),
+ montage('remove-ace-then-king',[-.23,.16,.82],[0,'Ah'],[1,'AsAcAd/Ah'],[2,'AhKd'],[3,'AsAcAd/KcKhKs'],[5,'AhKd']),
  plot('range-reweight',[.24,.15,-.82],['Full',34,''],['A♥ K♦ held',21,''],['QQ left',6,'']),
  exhibit('remove-value-not-bluffs',[-.23,.16,.8],[0,'As9d'],[2,'Ac8d6s3h2d/As9d'],[3,'Ac8d6s3h2d/As9d','AsAc']),
  montage('hearts-were-on-the-flop',[.21,.14,-.83],[0,'9h6h2h'],[1,'9h6h2hKc'],[1.42,'9h6h2hKc4s'],[1.77,'9h6h2hKc4s/AhQs']),
@@ -1862,7 +1863,7 @@ exhibit('nine-hearts-to-come',[-.3,.08,-.62],[0,'Kh7h2s/AhQhTc9d','Kh7hAhQh'],[2
 exhibit('sevens-pair-vs-nut-flush',[.31,.18,-.76],[0,'Kh7h2s3h/AhQhTc9d','Kh7h3hAhQh'],[2,'Kh7h2s3h7d/KdKc4s5c','KhKdKc7h7d']),
 exhibit('broadway-against-sevens',[-.28,.14,-.81],[0,'AsKsQhJh','AsKs'],[1,'AsKsQhJh','QhJh'],[2,'Kd7c7s2h','7c7s']),
 exhibit('eight-six-hearts',[.23,.12,-.69],[0,'Kh9h4c/8h6hQdJs','Kh9h8h6h']),
-montage('compare-three-omaha-hands',[-.27,.1,-.68],[0,'Kd7c7s2h'],[2,'QhJhTs9s'],[3,'9h6h4h2h']),
+montage('compare-three-omaha-hands',[-.27,.1,-.68],[0,'Kd7c7s2h'],[3,'QhJhTs9s'],[4,'9h6h4h2h']),
 ].map(shot=>({...shot,optics:true}));
 
 const lesson83=[
@@ -1871,7 +1872,7 @@ timedRack('pot-increment-and-total',[.33,.1,-.7],[0,[4,5]],[1,[4,5],[4,5]],[2,[4
 {...timedRack('blind-reraise-to-twenty-two',[.24,.12,-.79],[0,[1,1],[2,1],[7,1]],[1,[1,1],[7,1],[7,1]],[2,[1,1],[2,10],[2,1],[7,1]]),stackTotals:true},
 seats('ask-for-a-count',[-.28,.12,-.67],i=>i===0?[3,0]:[0],i=>1),
 exhibit('different-pairs-wrap',[.29,.15,-.72],[0,'9d6h2c/JhTd8s7c'],[1,'9d6h2c5s/JhTd8s7c','9d6h5s8s7c'],[2,'9d6h2c7s/JhTd8s7c','9d6h7sTd8s']),
-montage('thirteen-original-outs',[-.29,.11,-.8],[0,'9d6h2c/JhTd8s7c'],[1,'5s5d5c5h'],[1.5,'7h7d7s'],[2,'8h8d8c'],[2.5,'ThTsTc']),
+montage('thirteen-original-outs',[-.29,.11,-.8],[0,'9d6h2c/JhTd8s7c'],[3,'5s5d5c5h'],[3.25,'7h7d7s'],[3.5,'8h8d8c'],[3.75,'ThTsTc'],[4,'9d6h2c/JhTd8s7c']),
 exhibit('diamond-river-chance',[.21,.19,-.74],[0,'Td7d3s/AdKdQc8h'],[1,'Td7d3s2c/AdKdQc8h','Td7dAdKd']),
 exhibit('semibluff-turn-plan',[-.3,.11,-.71],[0,'9d6h2d/AdKd8s7c','AdKd9d2d'],[2,'9d6h2d5c/AdKd8s7c','5c6h7c8s9d']),
 {...timedRack('compare-pot-opens',[.3,.16,-.68],[0,[1,1],[2,1],[7,1]],[2,[4,5],[4,5],[8,10]]),stackTotals:true},
@@ -1946,7 +1947,16 @@ timedRack('respect-monthly-limit',[.25,.09,-.76],[0,[5,5]],[1,[3,5]]),
 exhibit('personal-process-choice',[-.24,.14,-.72],[0,'JdTc'],[1,'9s8s']),
 ].map(shot=>({...shot,optics:true}));
 
+const limits=[
+  {name:'choose-your-boundaries',lens:[.29,.24,-.78],place:()=>null,instrument:'compass'},
+  {...timedRack('separate-the-play-budget',[-.29,.16,.8],[0,[8,5]],[2,[6,5],[2,5]],[3,[5,5],[3,5]],[4,[7,5],[1,5]]),stackTotals:true},
+  {name:'stopwatch-at-the-rail',lens:[-.38,.14,.69],place:()=>null,instrument:'watch'},
+  {...montage('release-the-next-hand',[.24,.12,-.82],[0,'AsAh'],[2,'7s7c2h/AsAh'],[3,'7d2c'],[5,'']),optics:true},
+  {name:'help-is-available',lens:[.17,.16,-.59],place:()=>null,inscription:['1-800-MY-RESET','1-800-697-3738']},
+];
+
 export function direction(topic,index){
+  if(topic==='limits')return limits[index];
   if(topic==='meet-the-cards')return opening[index];
   if(topic==='choose-a-game-format')return format[index];
   if(topic==='find-your-seat')return positions[index];
@@ -2094,6 +2104,19 @@ export function blocking(shot,beats,duration){
 export function readingCards(plan,topic,index,lang){
   const key=topic+'/'+index;
   const es=lang==='es';
+  // Synchronize the caption with the street or comparison being shown.
+  const flop='Flop';
+  const turn='Turn';
+  const kickers='Kickers';
+  const labels={
+    'follow-the-deal/1':{6:flop+' · Q♠ 9♦ 4♠',7:flop+' · Q♠ 9♦ 4♠',8:turn+' · Q♠ 9♦ 4♠ 2♣'},
+    'break-a-tie/1':{12:kickers+' · A♠ / K♦',13:kickers+' · A♠ / K♦'},
+    'break-a-tie/2':{11:kickers+' · A♠ / A♥'},
+    'defend-the-big-blind/1':{3:'K♦ 7♦',4:'9♣ 7♣'},
+    'groups-of-hands/1':{8:flop+' · K♠ 9♥ 4♦',9:turn+' · K♠ 9♥ 4♦ 2♣'},
+    'bet-with-a-purpose/4':{7:flop+' · K♦ 9♣ 4♥',8:turn+' · K♦ 9♣ 4♥ 2♦'},
+  }[key];
+  for(const [at,text] of Object.entries(labels||{}))plan.beats[at].text=text;
   const cards={
     'compare-starting-hands/7':es?['Nivel 3, manos jugables (11%)','77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo','QJo, QTo, JTo','Posición media · Pares, manos suited, ATo, KJo y QJo','Cutoff · Casi todo el nivel. Botón · Todo el nivel.']:null,
     'open-middle-position/5':es?['De UTG al hijack','K8s, K7s, Q8s, J8s, T8s, 97s, 87s, 76s, 65s, 54s y los pares 44 y 33','Tres broadways offsuit · ATo, KJo y QJo']:null,
@@ -2169,6 +2192,11 @@ export function readingCards(plan,topic,index,lang){
   if(cards)cards.forEach((text,i)=>{
     if(!plan.beats[i+1])throw Error('Check narration timing for '+key);
     plan.beats[i+1].text=text;
+  });
+  // Keep each distractor identifiable even if playback resumes mid-choice.
+  const question=plan.beats.findIndex(b=>b.text===(es?'Elige una opción':'Choose an option'));
+  if(question>=0)plan.beats.slice(question+1).forEach((beat,i)=>{
+    beat.text=(es?'Opción ':'Option ')+String.fromCharCode(65+i)+' · '+beat.text;
   });
   return plan;
 }
