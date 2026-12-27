@@ -295,6 +295,20 @@ test('identical legit games across providers keep the more reliable copy', () =>
   assert.equal(kept[0].provider, 'b');
 });
 
+test('the player feed routes the same store listing to the copy that pays more and credits more reliably', async () => {
+  const { dedupeOffersByPayAndReliability } = await import('../src/lib/offerwall/offerIntelligence.mjs');
+  const kept = dedupeOffersByPayAndReliability([
+    { id: 'a:1', provider: 'a', title: 'Vita Mahjong', category: 'games', payoutDiamonds: 9000, successRate: 0.2, rating: 2, appleAppId: '123456789' },
+    { id: 'b:1', provider: 'b', title: 'Vita Mahjong', category: 'games', payoutDiamonds: 1000, successRate: 0.95, rating: 4.8, appleAppId: '123456789' },
+    { id: 'c:1', provider: 'c', title: 'Vita Mahjong', category: 'games', payoutDiamonds: 5000, successRate: 0.9, rating: 4.5 },
+  ]);
+  assert.equal(kept.length, 2);
+  assert.equal(kept.some((offer) => offer.provider === 'c'), true);
+  const routed = kept.find((offer) => offer.appleAppId === '123456789');
+  assert.ok(routed);
+  assert.notEqual(routed.provider, 'a');
+});
+
 test('every player feed path and the catalog engine import the screening step', () => {
   const files = [
     'src/lib/offerwall/feed/aggregate.mjs',

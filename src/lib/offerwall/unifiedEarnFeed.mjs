@@ -30,6 +30,7 @@ export function formatRemainingClaimCountdown(remainingHours) {
 export const FEED_PATH = '/api/offerwall/feed';
 export const LAUNCH_PATH = '/api/offerwall/launch';
 export const ACTIVITY_PATH = '/api/offerwall/activity';
+export const VIEW_EVENT = 'view';
 export const MISSING_CLAIM_PATH = '/api/offerwall/missing-claim';
 export const RATE_PATH = '/api/offerwall/rate';
 export const SAVED_PATH = '/api/offerwall/saved';
@@ -341,6 +342,15 @@ export function normalizeOfferRow(input, providers = []) {
     successSource: String(input.successSource || 'unknown'),
     successLabel: String(input.successLabel || '').trim(),
     valueScore: finiteNumber(input.valueScore),
+    qualityScore: finiteNumber(input.qualityScore),
+    thumbsUp: Math.max(0, Math.floor(finiteNumber(input.thumbsUp) || 0)),
+    thumbsDown: Math.max(0, Math.floor(finiteNumber(input.thumbsDown) || 0)),
+    funnel: input.funnel && typeof input.funnel === 'object' ? {
+      viewed: Math.max(0, Math.floor(finiteNumber(input.funnel.viewed) || 0)),
+      clicked: Math.max(0, Math.floor(finiteNumber(input.funnel.clicked) || 0)),
+      started: Math.max(0, Math.floor(finiteNumber(input.funnel.started) || 0)),
+      credited: Math.max(0, Math.floor(finiteNumber(input.funnel.credited) || 0)),
+    } : null,
     serverRank: finiteNumber(input.serverRank),
     devices: Array.isArray(input.devices) ? input.devices.map(String) : [],
     repeatable: Boolean(input.repeatable),

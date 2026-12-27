@@ -42,9 +42,9 @@ Diamonds terms (`/diamonds-terms`) must be accepted before the first partner off
 
 ## Ratings and times
 
-A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. A partner's own score is used only by the quality gate and to choose between two partners' copies of a task.
+A star rating is the average of `micro_task_player_ratings`, and only a player who opened or finished the task can add one. With none, the feed sends `rating: null`, `ratingCount: 0` and `playerRatingsCount: 0`, and no screen shows stars. After a credit the player can also send a thumbs up or thumbs down, stored as 5 or 1. Eight votes with half or more thumbs down hide the offer. A partner's own score is used only by the quality gate.
 
-`estimatedMinutes` is the measured median once five completions have a time, otherwise the partner's number, or `null`. A partner figure is labeled `Partner:`. Screens show no time for `null`, and it sorts last by time. Success rate follows the same rule: measured after ten starts, otherwise the partner figure labeled `Partner:`. The default list order is earnings per start from our data, or payout times likelihood when that sample is missing. Highest Pay still sorts by advertised Diamonds.
+`estimatedMinutes` is the measured median once five completions have a time, otherwise the partner's number, or `null`. A partner figure is labeled `Partner:`. Screens show no time for `null`, and it sorts last by time. Success rate follows the same rule: measured after ten starts, otherwise the partner figure labeled `Partner:`. The default list order is the first-party quality score: credit rate, credit speed, missing-credit rate and drop-off. Highest Pay still sorts by advertised Diamonds. Each offer records view, click, start and credit. When the same store listing is on two networks, the feed keeps the copy that pays more and credits more reliably, and only when identity is a store id, campaign id or destination.
 
 ## Progress, alerts and streak
 

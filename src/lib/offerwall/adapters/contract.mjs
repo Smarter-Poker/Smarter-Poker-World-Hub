@@ -382,6 +382,14 @@ export function normalizeOffer(input, env = process.env) {
     if (Number.isFinite(parsedExpiry)) normalized.expiresAt = new Date(parsedExpiry).toISOString();
   }
   if (input.successRate !== undefined && input.successRate !== null) normalized.successRate = input.successRate;
+  const appleAppId = String(input.appleAppId || input.apple_app_id || input.iosAppId || '').trim();
+  if (/^\d{5,}$/.test(appleAppId)) normalized.appleAppId = appleAppId;
+  const androidPackage = String(input.androidPackage || input.android_package || input.packageName || input.package_name || '').trim();
+  if (/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$/i.test(androidPackage)) normalized.androidPackage = androidPackage.toLowerCase();
+  const storeUrl = String(input.storeUrl || input.store_url || '').trim();
+  if (storeUrl) normalized.storeUrl = storeUrl;
+  const campaignId = String(input.originalCampaignId || input.campaign_id || input.campaignId || input.external_offer_id || input.externalOfferId || '').trim();
+  if (campaignId) normalized.originalCampaignId = campaignId;
   return normalized;
 }
 

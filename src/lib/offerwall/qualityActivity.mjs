@@ -12,6 +12,7 @@ import { median } from './curatedRank.mjs';
 import { normalizeClaimedMinutes, normalizeListedDiamonds } from './activity.mjs';
 
 const EVENTS = new Set([
+  'view',
   'start',
   'click',
   'credit',
@@ -24,6 +25,7 @@ const EVENTS = new Set([
 
 function emptyCounts() {
   return {
+    viewed: 0,
     started: 0,
     clicked: 0,
     credited: 0,
@@ -37,7 +39,8 @@ function emptyCounts() {
 
 function addEvent(bucket, row) {
   const event = String(row?.event || '');
-  if (event === 'start') bucket.started += 1;
+  if (event === 'view') bucket.viewed = (bucket.viewed || 0) + 1;
+  else if (event === 'start') bucket.started += 1;
   else if (event === 'click') bucket.clicked += 1;
   else if (event === 'credit' || event === 'completion') {
     bucket.credited += 1;

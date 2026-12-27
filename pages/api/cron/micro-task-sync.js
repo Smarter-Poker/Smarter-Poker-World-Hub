@@ -19,6 +19,7 @@ import { enabledProviders } from '../../../src/lib/offerwall/providers.mjs';
 import { runLivePostbackCanary } from '../../../src/lib/offerwall/postbackCanary.mjs';
 import { checkLedgerReadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 import { runPostbackHealthCheck } from '../../../src/lib/offerwall/runPostbackHealthCheck.mjs';
+import { runDailyMicroTaskHealth } from '../../../src/lib/offerwall/dailyMicroTaskHealth.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -98,6 +99,12 @@ async function handler(req, res) {
     } catch (error) {
       alertsRecorded = false;
       console.error('[micro-task-sync] postback health was not checked:', error?.message || error);
+    }
+    try {
+      await runDailyMicroTaskHealth(supabase, { env: process.env });
+    } catch (error) {
+      alertsRecorded = false;
+      console.error('[micro-task-sync] daily health was not checked:', error?.message || error);
     }
     return res.status(200).json({ success: true, ...result, alertsRecorded });
   } catch (error) {

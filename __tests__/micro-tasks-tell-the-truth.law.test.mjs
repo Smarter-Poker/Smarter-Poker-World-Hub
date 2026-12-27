@@ -462,15 +462,15 @@ test('the stars on the credit message light up and say what happened', async () 
   });
   try {
     assert.match(page.text(), /How Was Weather Now\?/);
-    const star = () => page.root.findAll((node) => node.type === 'button' && node.props['aria-label'] === 'Rate 4 Stars')[0];
+    const thumb = () => page.root.findAll((node) => node.type === 'button' && node.props['aria-label'] === 'Thumbs Up')[0];
     page.answer('rate', 503, { error: 'Could Not Save Rating Right Now' });
-    await page.act(() => star().props.onClick());
+    await page.act(() => thumb().props.onClick());
     assert.match(page.text(), /Could Not Save Rating Right Now/);
-    assert.doesNotMatch(star().props.className, /starOn/);
+    assert.doesNotMatch(thumb().props.className, /starOn/);
     page.answer('rate', 200, { ok: true });
-    await page.act(() => star().props.onClick());
-    assert.match(page.text(), /Saved Your 4-Star Rating!/);
-    assert.match(star().props.className, /starOn/);
+    await page.act(() => thumb().props.onClick());
+    assert.match(page.text(), /Saved Your Thumbs Up/);
+    assert.match(thumb().props.className, /starOn/);
   } finally {
     page.close();
   }

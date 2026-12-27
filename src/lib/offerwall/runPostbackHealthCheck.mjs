@@ -10,6 +10,7 @@ const ACTIVITY_OWNER_SELECT = 'id,user_id,provider,offer_id,title,event,diamonds
 const INBOX_OWNER_SELECT = 'id,provider,transaction_id,kind,user_id,received_at,settled_at,outcome';
 import { buildPostbackHealth } from './postbackHealth.mjs';
 import { recordPostbackHealthAlerts } from './postbackHealthAlerts.mjs';
+import { buildPostbackLatency } from './postbackLatency.mjs';
 
 export async function loadPostbackHealthInputs(supabase) {
   const [ledgerRows, inboxRows, activityRows] = await Promise.all([
@@ -30,6 +31,11 @@ export async function runPostbackHealthCheck(supabase, {
     return { ok: false, error: 'unreadable', health: null };
   }
   const health = buildPostbackHealth({ ...inputs, providers: MICRO_TASK_PROVIDERS, now });
+  health.latency = buildPostbackLatency({
+    activityRows: inputs.activityRows,
+    providers: MICRO_TASK_PROVIDERS,
+    now,
+  });
   if (recordAlerts) await alert(health);
   return { ok: true, health };
 }
