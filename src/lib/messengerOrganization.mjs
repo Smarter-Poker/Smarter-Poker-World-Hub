@@ -2,6 +2,8 @@
 // conversation data. It must never infer a conversation, invoice, or reply
 // obligation that the workspace reader did not return.
 
+import { shouldElevateOfficialConversation } from '../components/messenger/dock/dockState.mjs';
+
 function timestamp(value) {
     const parsed = Date.parse(value || '');
     return Number.isFinite(parsed) ? parsed : 0;
@@ -38,6 +40,11 @@ export function compareConversations(left, right, pins = new Set()) {
     const leftUnread = Number(left?.unreadCount || 0) > 0;
     const rightUnread = Number(right?.unreadCount || 0) > 0;
     if (leftUnread !== rightUnread) return leftUnread ? -1 : 1;
+    if (leftUnread && rightUnread) {
+        const leftUrgent = shouldElevateOfficialConversation(left);
+        const rightUrgent = shouldElevateOfficialConversation(right);
+        if (leftUrgent !== rightUrgent) return leftUrgent ? -1 : 1;
+    }
     if (!leftUnread) {
         const leftPinned = pins.has(left?.id);
         const rightPinned = pins.has(right?.id);

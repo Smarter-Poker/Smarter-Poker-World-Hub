@@ -397,7 +397,12 @@ self.addEventListener('push', (event) => {
         details = { event: details.event, outboxId: details.outboxId, expiresAt: details.expiresAt };
     }
     const title = toTitleCase(data.title || 'Smarter Poker');
-    const url = data.url || '/hub';
+    const rawPushUrl = data.url || '/hub';
+    const candidateMsgId = details.message_id ?? details.messageId ?? data.message_id ?? data.messageId ?? null;
+    const url = (/^\/hub\/messenger\?conversation=[0-9a-f-]{36}$/i.test(rawPushUrl) &&
+        typeof candidateMsgId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidateMsgId))
+        ? `${rawPushUrl}&message=${encodeURIComponent(candidateMsgId)}`
+        : rawPushUrl;
 
     const options = {
         body: toTitleCase(data.body || ''),

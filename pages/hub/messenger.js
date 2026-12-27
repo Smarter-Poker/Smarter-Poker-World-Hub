@@ -51,6 +51,7 @@ import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs'
 import MessengerChips from '../../src/components/messenger/dock/MessengerChips';
 import { AccountLabel, PokerAlias, SupportBadge } from '../../src/components/messenger/dock/PokerAlias';
 import {
+    SMARTER_POKER_OFFICIAL_ID,
     SMARTER_POKER_SUPPORT_ID,
     dockAccount,
     dockAccountLabel,
@@ -60,10 +61,14 @@ import {
 } from '../../src/components/messenger/dock/dockState.mjs';
 import {
     classifyOfficialThreadMessage,
+    formatBatchOfficialHandoff,
     groupOfficialAlertStorms,
     officialBugReportControls,
+    parseOfficialBugReport,
+    publishReliabilityIncidentTriage,
     reliabilityIncidentControls,
 } from '../../src/lib/messenger/reliabilityIncident.mjs';
+import { safeCopyToClipboard } from '../../src/lib/clipboard';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
@@ -87,12 +92,12 @@ import { usePresence, refreshPresence } from '../../src/hooks/usePresence';
 import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 // BottomNavBar intentionally removed from messenger — input area was blocked
 
-import NoticeBoard from '../../src/components/messenger/NoticeBoard';
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
-import InvoicesFolder from '../../src/components/messenger/InvoicesFolder';
-import StatementsPanel from '../../src/components/messenger/StatementsPanel';
-import AccountingConversationIntroduction from '../../src/components/messenger/AccountingConversationIntroduction';
+const NoticeBoard = dynamic(() => import('../../src/components/messenger/NoticeBoard'), { ssr: false });
+const InvoicesFolder = dynamic(() => import('../../src/components/messenger/InvoicesFolder'), { ssr: false });
+const StatementsPanel = dynamic(() => import('../../src/components/messenger/StatementsPanel'), { ssr: false });
+const AccountingConversationIntroduction = dynamic(() => import('../../src/components/messenger/AccountingConversationIntroduction'), { ssr: false });
 import { getTheme } from '../../src/components/messenger/MessengerTheme';
 import { encodeMessageMedia, extractSharedThreadMedia, formatReplyQuote, isStructuredMessageContent, mediaThumbnailUrl, resolveUploadMedia, resolveVoiceUploadMeta, stripForwardPrefix, videoPreviewUrl } from '../../src/lib/messenger/messageMedia.mjs';
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../src/lib/messenger/mediaUpload';
@@ -700,12 +705,30 @@ function MessengerPage() {
         setMessageSounds: (val) => updatePreference('messageSounds', val)
     });
 
-    // Check for mobile
+    // Check for mobile and iOS/PWA virtual keyboard visualViewport offset
+    const [keyboardOffsetPx, setKeyboardOffsetPx] = useState(0);
+    const [canNativeShare, setCanNativeShare] = useState(false);
     useEffect(() => {
-        const check = () => setIsMobile(window.innerWidth < 768);
+        setCanNativeShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+        const check = () => {
+            setIsMobile(window.innerWidth < 768);
+            const vv = window.visualViewport;
+            if (vv) {
+                const kb = Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0)));
+                setKeyboardOffsetPx(kb > 60 ? kb : 0);
+            } else {
+                setKeyboardOffsetPx(0);
+            }
+        };
         check();
         window.addEventListener('resize', check);
-        return () => window.removeEventListener('resize', check);
+        window.visualViewport?.addEventListener('resize', check);
+        window.visualViewport?.addEventListener('scroll', check);
+        return () => {
+            window.removeEventListener('resize', check);
+            window.visualViewport?.removeEventListener('resize', check);
+            window.visualViewport?.removeEventListener('scroll', check);
+        };
     }, []);
 
     // Reset per-conversation overlay state whenever the active thread changes.
@@ -929,8 +952,10 @@ function MessengerPage() {
     const [officialFilter, setOfficialFilter] = useState('all');
     const [officialStatusByMessageId, setOfficialStatusByMessageId] = useState({});
     const [clearingResolved, setClearingResolved] = useState(false);
+    const [scanningOlderFilter, setScanningOlderFilter] = useState(false);
     const [unreadArrivalBelowId, setUnreadArrivalBelowId] = useState(null);
     const lastRealtimeArrivalIdRef = useRef(null);
+    const syncedTicketStatusKeysRef = useRef(new Set());
     useEffect(() => {
         if (!user?.id) return;
         const { compose, uid } = router.query;
@@ -1568,7 +1593,14 @@ function MessengerPage() {
                     if (m.id !== updatedMsg.id) return m;
                     // Detect real edit: content changed AND message not deleted
                     const wasEdited = m.is_edited || (updatedMsg.content !== m.content && !updatedMsg.is_deleted);
-                    return { ...m, content: updatedMsg.content, is_deleted: updatedMsg.is_deleted, updated_at: updatedMsg.updated_at, is_edited: wasEdited };
+                    return {
+                        ...m,
+                        content: updatedMsg.content,
+                        is_deleted: updatedMsg.is_deleted,
+                        updated_at: updatedMsg.updated_at,
+                        media_metadata: updatedMsg.media_metadata !== undefined ? updatedMsg.media_metadata : m.media_metadata,
+                        is_edited: wasEdited,
+                    };
                 }));
             })
             .subscribe();
@@ -2524,14 +2556,56 @@ function MessengerPage() {
         setOfficialStatusByMessageId(prev => (prev[messageId] === statusState ? prev : { ...prev, [messageId]: statusState }));
     }, []);
 
-    const handleResolveBugReport = async ({ messageId, sourceTable, sourceId }) => {
+    useEffect(() => {
+        if (!user?.id || !isOfficialBroadcastAccount(activeConversation) || !messages.length) return undefined;
+        const targets = [];
+        const idsByKey = new Map();
+        for (const msg of messages) {
+            if (!msg || msg.is_deleted || msg.media_metadata?.resolved === true) continue;
+            const parsed = parseOfficialBugReport(msg);
+            if (!parsed?.sourceTable || !parsed?.sourceId) continue;
+            const key = `${parsed.sourceTable}:${parsed.sourceId}`;
+            if (syncedTicketStatusKeysRef.current.has(key)) continue;
+            syncedTicketStatusKeysRef.current.add(key);
+            targets.push({ sourceTable: parsed.sourceTable, sourceId: parsed.sourceId });
+            const list = idsByKey.get(key) || [];
+            list.push(msg.id);
+            idsByKey.set(key, list);
+        }
+        if (!targets.length) return undefined;
+        let alive = true;
+        void (async () => {
+            try {
+                const token = getAccessToken();
+                const response = await authedFetch('/api/messenger/bug-reports', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                    body: JSON.stringify({ action: 'ticket_statuses', targets }),
+                });
+                const result = await response.json().catch(() => null);
+                if (!alive || !response.ok || !result?.statuses) return;
+                const resolvedUpdates = {};
+                for (const [key, info] of Object.entries(result.statuses)) {
+                    if (info?.resolved) {
+                        for (const msgId of idsByKey.get(key) || []) resolvedUpdates[msgId] = 'resolved';
+                    }
+                }
+                if (Object.keys(resolvedUpdates).length > 0) {
+                    setOfficialStatusByMessageId(prev => ({ ...prev, ...resolvedUpdates }));
+                }
+            } catch { /* best-effort background /admin status sync */ }
+        })();
+        return () => { alive = false; };
+    }, [user?.id, activeConversation, messages]);
+
+    const handleResolveBugReport = async ({ messageId, sourceTable, sourceId, notifyReporter = false }) => {
         if (!user || !sourceTable || !sourceId) return false;
         try {
             const token = getAccessToken();
             const response = await authedFetch('/api/messenger/bug-reports', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-                body: JSON.stringify({ action: 'resolve', sourceTable, sourceId }),
+                body: JSON.stringify({ action: 'resolve', sourceTable, sourceId, notifyReporter: notifyReporter === true }),
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok || result.success !== true) {
@@ -2542,14 +2616,70 @@ function MessengerPage() {
                 ? { ...m, media_metadata: { ...(m.media_metadata || {}), resolved: true, resolved_at: now } }
                 : m)));
             handleOfficialStatusChange(messageId, 'resolved');
+            broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
             if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('sp:messenger-read-updated', { detail: { conversationId: activeConversationRef.current?.id } }));
             }
-            setToast({ type: 'success', message: 'Ticket Marked Resolved' });
+            setToast({
+                type: 'success',
+                message: result.resolved?.notifiedReporter ? 'Ticket Resolved & Reporter Notified' : 'Ticket Marked Resolved',
+            });
             return true;
         } catch (err) {
             setToast({ type: 'error', message: err?.message || 'Could Not Resolve Ticket' });
             return false;
+        }
+    };
+
+    const handleTriageIncident = async ({ messageId, incidentId, triageState }) => {
+        if (!user || !incidentId || !['claimed', 'resolved'].includes(triageState)) return false;
+        try {
+            const token = getAccessToken();
+            const response = await authedFetch('/api/messenger/bug-reports', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: JSON.stringify({ action: 'triage_incident', incidentId, triageState, messageId }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) {
+                throw new Error(result.error || 'Could Not Update Incident Status');
+            }
+            const now = result.triaged?.triagedAt || new Date().toISOString();
+            publishReliabilityIncidentTriage(incidentId, triageState, now);
+            setMessages(prev => prev.map(m => (m && (m.id === messageId || m.media_metadata?.incident_id === incidentId)
+                ? {
+                    ...m,
+                    media_metadata: {
+                        ...(m.media_metadata || {}),
+                        owner_triage_status: triageState,
+                        owner_triaged_at: now,
+                        ...(triageState === 'resolved' ? { resolved: true, resolved_at: now } : { resolved: false }),
+                    },
+                }
+                : m)));
+            handleOfficialStatusChange(messageId, triageState);
+            broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sp:messenger-read-updated', { detail: { conversationId: activeConversationRef.current?.id } }));
+            }
+            setToast({
+                type: 'success',
+                message: triageState === 'resolved' ? 'Incident Marked Resolved' : 'Incident Claimed',
+            });
+            return true;
+        } catch (err) {
+            setToast({ type: 'error', message: err?.message || 'Could Not Update Incident Status' });
+            return false;
+        }
+    };
+
+    const handleScanOlderFilteredHistory = async () => {
+        if (!activeConversation || !hasMoreMessages || scanningOlderFilter || loadingOlderMessages) return;
+        setScanningOlderFilter(true);
+        try {
+            await loadOlderMessages();
+        } finally {
+            setScanningOlderFilter(false);
         }
     };
 
@@ -3775,6 +3905,12 @@ function MessengerPage() {
                                             const who = hit.isOwn
                                                 ? 'You'
                                                 : (hit.sender?.display_name || hit.sender?.username || '');
+                                            const isOfficialHit = String(hit.sender?.id || '').toLowerCase() === SMARTER_POKER_OFFICIAL_ID
+                                                || isOfficialBroadcastAccount(conv || { otherUser: hit.sender });
+                                            const plainHitPreview = messengerPreviewText(hit.content || '', 120);
+                                            const officialHitPreview = isOfficialHit
+                                                ? officialConversationPreview(hit.content || '', plainHitPreview)
+                                                : null;
                                             return (
                                                 <button
                                                     key={hit.id}
@@ -3782,10 +3918,11 @@ function MessengerPage() {
                                                     onClick={() => {
                                                         if (conv) {
                                                             setSearchQuery('');
+                                                            explicitAnchorRef.current = { conversationId: conv.id, messageId: hit.id };
                                                             handleSelectConversation(conv);
                                                         } else if (openable) {
                                                             setSearchQuery('');
-                                                            resolveConversationRef.current(hit.conversation_id)
+                                                            resolveConversationRef.current(hit.conversation_id, '', { messageId: hit.id })
                                                                 .then(() => loadConversationsRef.current?.(user.id, { invalidate: true }));
                                                         }
                                                     }}
@@ -3822,7 +3959,9 @@ function MessengerPage() {
                                                         textOverflow: 'ellipsis',
                                                         whiteSpace: 'nowrap',
                                                     }}>
-                                                        {messengerPreviewText(hit.content || '', 120)}
+                                                        {officialHitPreview?.badge
+                                                            ? `[${officialHitPreview.badge}] ${messengerPreviewText(officialHitPreview.text, 110)}`
+                                                            : plainHitPreview}
                                                     </div>
                                                 </button>
                                             );
@@ -4124,7 +4263,7 @@ function MessengerPage() {
                                                     background: C.card,
                                                     borderRadius: 8,
                                                     boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
-                                                    maxHeight: 240,
+                                                    maxHeight: keyboardOffsetPx > 0 ? Math.max(120, Math.min(240, (typeof window !== 'undefined' && window.visualViewport ? window.visualViewport.height : 420) - 160)) : 240,
                                                     overflowY: 'auto',
                                                     zIndex: 100,
                                                 }}>
@@ -4211,9 +4350,11 @@ function MessengerPage() {
                                 </div>}
                                 {isOfficialBroadcaster && messages.length > 0 && (() => {
                                     const visibleList = (messages || []).filter(m => m && !getHiddenMessageIds().has(m.id));
-                                    const resolvedIds = visibleList
-                                        .filter(m => officialStatusByMessageId[m.id] === 'resolved' || m.media_metadata?.resolved === true)
-                                        .map(m => m.id);
+                                    const isResolvedMsg = (m) => officialStatusByMessageId[m.id] === 'resolved'
+                                        || m.media_metadata?.resolved === true
+                                        || m.media_metadata?.owner_triage_status === 'resolved';
+                                    const resolvedIds = visibleList.filter(isResolvedMsg).map(m => m.id);
+                                    const openList = visibleList.filter(m => !isResolvedMsg(m));
                                     const filterOptions = [
                                         { key: 'all', label: 'All' },
                                         { key: 'open', label: 'Open' },
@@ -4247,6 +4388,60 @@ function MessengerPage() {
                                                     >{opt.label}</button>
                                                 );
                                             })}
+                                            {openList.length > 0 && (
+                                                <button
+                                                    key="copy-all-open-btn"
+                                                    type="button"
+                                                    data-testid="copy-all-open-official"
+                                                    onClick={async () => {
+                                                        const brief = formatBatchOfficialHandoff(openList);
+                                                        if (brief && await safeCopyToClipboard(brief)) {
+                                                            setToast({ type: 'success', message: `Copied ${openList.length} Open ${openList.length === 1 ? 'Item' : 'Items'} For AI Swarm` });
+                                                        } else {
+                                                            setToast({ type: 'error', message: 'Could Not Copy Open Items' });
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        minHeight: 32, padding: '4px 10px', borderRadius: 999,
+                                                        border: `1px solid ${C.blue}`, background: C.card, color: C.blue,
+                                                        fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+                                                        cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit',
+                                                    }}
+                                                >{`Copy All Open (${openList.length})`}</button>
+                                            )}
+                                            {canNativeShare && openList.length > 0 && (
+                                                <button
+                                                    key="share-all-open-btn"
+                                                    type="button"
+                                                    data-testid="share-all-open-official"
+                                                    onClick={() => {
+                                                        const brief = formatBatchOfficialHandoff(openList);
+                                                        if (brief) void navigator.share({ title: 'Smarter.Poker Open Alerts Brief', text: brief }).catch(() => {});
+                                                    }}
+                                                    style={{
+                                                        minHeight: 32, padding: '4px 10px', borderRadius: 999,
+                                                        border: `1px solid ${C.border}`, background: C.card, color: C.text,
+                                                        fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+                                                        cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit',
+                                                    }}
+                                                >Share All Open</button>
+                                            )}
+                                            {officialFilter !== 'all' && hasMoreMessages && (
+                                                <button
+                                                    key="scan-older-filter-btn"
+                                                    type="button"
+                                                    data-testid="scan-older-official-history"
+                                                    disabled={scanningOlderFilter || loadingOlderMessages}
+                                                    onClick={() => void handleScanOlderFilteredHistory()}
+                                                    style={{
+                                                        minHeight: 32, padding: '4px 10px', borderRadius: 999,
+                                                        border: `1px solid ${C.border}`, background: C.card, color: C.textSec,
+                                                        fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+                                                        cursor: (scanningOlderFilter || loadingOlderMessages) ? 'default' : 'pointer',
+                                                        flexShrink: 0, fontFamily: 'inherit',
+                                                    }}
+                                                >{(scanningOlderFilter || loadingOlderMessages) ? 'Scanning...' : 'Scan Older History'}</button>
+                                            )}
                                             {resolvedIds.length > 0 && (
                                                 <button
                                                     key="clear-resolved-btn"
@@ -4371,7 +4566,9 @@ function MessengerPage() {
                                             ? _allValidMessages
                                             : _allValidMessages.filter(m => {
                                                 if (officialFilter === 'open') {
-                                                    return officialStatusByMessageId[m.id] !== 'resolved' && m.media_metadata?.resolved !== true;
+                                                    return officialStatusByMessageId[m.id] !== 'resolved'
+                                                        && m.media_metadata?.resolved !== true
+                                                        && m.media_metadata?.owner_triage_status !== 'resolved';
                                                 }
                                                 return classifyOfficialThreadMessage(m) === officialFilter;
                                             });
@@ -4383,7 +4580,17 @@ function MessengerPage() {
                                         if (_validMessages.length === 0) {
                                             return (
                                                 <div key="official-filter-empty" style={{ textAlign: 'center', padding: 32, color: C.textSec, fontSize: 14 }}>
-                                                    <span>No Matching Alerts In This Filter</span>
+                                                    <div><span>No Matching Alerts In Loaded Window</span></div>
+                                                    {hasMoreMessages && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={scanningOlderFilter || loadingOlderMessages}
+                                                            onClick={() => void handleScanOlderFilteredHistory()}
+                                                            style={{ ...continuityButtonStyle, marginTop: 12 }}
+                                                        >
+                                                            {(scanningOlderFilter || loadingOlderMessages) ? 'Scanning Older History...' : 'Load Older History'}
+                                                        </button>
+                                                    )}
                                                 </div>
                                             );
                                         }
@@ -4459,6 +4666,7 @@ function MessengerPage() {
                                                         earlierOccurrences={stormGroup.earlier}
                                                         onOfficialStatusChange={handleOfficialStatusChange}
                                                         onResolveBugReport={isOfficialBroadcaster ? handleResolveBugReport : undefined}
+                                                        onTriageIncident={isOfficialBroadcaster ? handleTriageIncident : undefined}
                                                         isHighlighted={highlightedMessageId === msg.id}
                                                         theme={C}
                                                     />
@@ -4507,7 +4715,7 @@ function MessengerPage() {
                                         }}
                                         style={{
                                             position: 'absolute',
-                                            bottom: isOfficialBroadcaster ? 64 : 84,
+                                            bottom: (isOfficialBroadcaster ? 64 : 84) + keyboardOffsetPx,
                                             left: '50%',
                                             transform: 'translateX(-50%)',
                                             minHeight: 38,
@@ -4535,7 +4743,7 @@ function MessengerPage() {
                                         onClick={() => { stickToBottomRef.current = true; if (hasNewerMessages) void loadMessages(activeConversation.id, { latest: true }); else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }}
                                         style={{
                                             position: 'absolute',
-                                            bottom: 80,
+                                            bottom: 80 + keyboardOffsetPx,
                                             right: 20,
                                             width: 40,
                                             height: 40,

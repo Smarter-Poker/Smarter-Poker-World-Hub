@@ -1,8 +1,104 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { getAccessToken } from '../../lib/authUtils';
+import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])';
+const BUG_QUEUE_STORAGE_PREFIX = 'sp_pending_bug_reports_v1:';
+const MAX_QUEUED_BUG_REPORTS = 15;
+const inFlightBugReplayIds = new Set();
+
+function createBugRequestId() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    return `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`;
+}
+
+function bugQueueStorageKey() {
+    const uid = typeof getAuthUserId === 'function' ? getAuthUserId() : null;
+    return `${BUG_QUEUE_STORAGE_PREFIX}${uid || 'anon'}`;
+}
+
+function readQueuedBugReports() {
+    if (typeof window === 'undefined') return [];
+    try {
+        const parsed = JSON.parse(window.localStorage.getItem(bugQueueStorageKey()) || '[]');
+        return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.requestId === 'string' && item.payload) : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeQueuedBugReports(entries) {
+    if (typeof window === 'undefined') return;
+    try {
+        const key = bugQueueStorageKey();
+        if (!entries.length) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, JSON.stringify(entries.slice(-MAX_QUEUED_BUG_REPORTS)));
+    } catch {
+        // Storage quota restriction is non-fatal.
+    }
+}
+
+export function enqueuePendingBugReport(payload) {
+    const existing = readQueuedBugReports();
+    const requestId = payload?.requestId || createBugRequestId();
+    const deduped = existing.filter((item) => item.requestId !== requestId
+        && !(item.payload?.subject === payload?.subject && item.payload?.description === payload?.description));
+    const next = [...deduped, { requestId, queuedAt: new Date().toISOString(), payload: { ...payload, requestId } }];
+    writeQueuedBugReports(next);
+    return requestId;
+}
+
+export async function flushPendingBugReports(fetchImpl = typeof fetch === 'function' ? fetch : null) {
+    if (!fetchImpl || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 0;
+    const queue = readQueuedBugReports();
+    if (!queue.length) return 0;
+    const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+    let delivered = 0;
+    const remaining = [];
+    for (let idx = 0; idx < queue.length; idx += 1) {
+        const entry = queue[idx];
+        if (inFlightBugReplayIds.has(entry.requestId)) {
+            remaining.push(entry);
+            continue;
+        }
+        inFlightBugReplayIds.add(entry.requestId);
+        try {
+            const resp = await fetchImpl('/api/live-help/report-bug', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify(entry.payload),
+            });
+            if (resp.status === 429) {
+                remaining.push(entry, ...queue.slice(idx + 1));
+                break;
+            }
+            if (resp.ok || resp.status === 400) {
+                if (resp.ok) delivered += 1;
+            } else {
+                remaining.push(entry);
+            }
+        } catch {
+            remaining.push(entry);
+        } finally {
+            inFlightBugReplayIds.delete(entry.requestId);
+        }
+    }
+    writeQueuedBugReports(remaining);
+    return delivered;
+}
 
 // ─── Priority config ───────────────────────────────────────────────────────
 const PRIORITIES = [
@@ -57,6 +153,14 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
     const fileInputRef = useRef(null);
 
     useEffect(() => setPortalReady(true), []);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        void flushPendingBugReports();
+        const onOnline = () => { void flushPendingBugReports(); };
+        window.addEventListener('online', onOnline);
+        return () => window.removeEventListener('online', onOnline);
+    }, []);
 
     useEffect(() => {
         onOpenChange?.(open);
@@ -197,36 +301,60 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
         e.preventDefault();
         if (!subject.trim() || !description.trim()) return;
         setSubmitting(true);
+        const requestId = createBugRequestId();
+        const viewport = typeof window !== 'undefined'
+            ? `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`
+            : '';
+        const buildSha = (process.env.BUILD_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || '').slice(0, 12);
+        const fullRoute = typeof window !== 'undefined'
+            ? `${window.location.pathname}${window.location.search || ''}`
+            : currentPage;
+        const payload = {
+            requestId,
+            subject:     `${category ? category + ' - ' : ''}${subject.trim()}`,
+            description: description.trim(),
+            priority,
+            currentPage: contextPath || fullRoute,
+            userAgent:   typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+            ...(viewport ? { viewport } : {}),
+            ...(buildSha ? { buildSha } : {}),
+            ...(screenshotDataUrl ? { screenshotDataUrl } : {}),
+        };
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            enqueuePendingBugReport(payload);
+            setResult({ success: true, queuedOffline: true, ticketId: requestId });
+            setSubmitting(false);
+            return;
+        }
         try {
             const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
-            const viewport = typeof window !== 'undefined'
-                ? `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`
-                : '';
-            const buildSha = (process.env.BUILD_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || '').slice(0, 12);
-            const fullRoute = typeof window !== 'undefined'
-                ? `${window.location.pathname}${window.location.search || ''}`
-                : currentPage;
             const resp = await fetch('/api/live-help/report-bug', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 },
-                body: JSON.stringify({
-                    subject:     `${category ? category + ' - ' : ''}${subject.trim()}`,
-                    description: description.trim(),
-                    priority,
-                    currentPage: contextPath || fullRoute,
-                    userAgent:   typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
-                    ...(viewport ? { viewport } : {}),
-                    ...(buildSha ? { buildSha } : {}),
-                    ...(screenshotDataUrl ? { screenshotDataUrl } : {}),
-                }),
+                body: JSON.stringify(payload),
             });
+            if (resp.status >= 502 && resp.status <= 504) {
+                enqueuePendingBugReport(payload);
+                setResult({ success: true, queuedOffline: true, ticketId: requestId });
+                return;
+            }
             const data = await resp.json();
             setResult({ success: data.success, ticketId: data.ticketId });
         } catch (err) {
-            setResult({ success: false });
+            const isTransportFailure = typeof navigator !== 'undefined' && (
+                navigator.onLine === false
+                || err?.name === 'TypeError'
+                || /failed to fetch|load failed|networkerror|network request failed/i.test(String(err?.message || ''))
+            );
+            if (isTransportFailure) {
+                enqueuePendingBugReport(payload);
+                setResult({ success: true, queuedOffline: true, ticketId: requestId });
+            } else {
+                setResult({ success: false });
+            }
         } finally {
             setSubmitting(false);
         }
@@ -342,9 +470,13 @@ export default function ReportBugWidget({ contextPath, theme = 'dark', instanceI
                         {/* ── Success State ── */}
                         {result?.success ? (
                             <div style={{ padding: '36px 24px', textAlign: 'center' }}>
-                                <div style={{ fontWeight: 700, fontSize: 17, color: '#fff', marginBottom: 8 }}>Report Sent!</div>
+                                <div style={{ fontWeight: 700, fontSize: 17, color: '#fff', marginBottom: 8 }}>
+                                    {result.queuedOffline ? 'Saved Offline - Will Send Automatically' : 'Report Sent!'}
+                                </div>
                                 <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6, marginBottom: 4 }}>
-                                    Our Team Has Been Notified And Will Look Into It.
+                                    {result.queuedOffline
+                                        ? 'Your Report Is Saved On This Device And Will Deliver Automatically When Reconnected.'
+                                        : 'Our Team Has Been Notified And Will Look Into It.'}
                                 </div>
                                 {result.ticketId && (
                                     <div style={{
