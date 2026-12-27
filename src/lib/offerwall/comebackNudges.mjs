@@ -86,6 +86,7 @@ export async function runComebackNudges(supabase, {
   try {
     const { data, error } = await supabase.from('offerwall_user_activity')
       .select('user_id')
+      // in-list: two fixed events
       .in('event', ['start', 'click'])
       .gte('created_at', new Date(now.getTime() - 14 * 86_400_000).toISOString())
       .limit(2000);
@@ -177,6 +178,7 @@ async function loadPlayerSlice(supabase, userId) {
   const catalog = keys.length
     ? await supabase.from('micro_task_offers')
       .select('id, provider, offer_id, title, description, category, devices, geo, payout_usd, payout_diamonds, estimated_minutes, claimed_minutes, requirements, milestones, tracking_url, hero_image, rating, conversion, status, hidden_reason, measured_success_rate, first_seen_at, updated_at')
+      // in-list: bounded by the 100-key slice above
       .in('id', keys).limit(100)
     : { data: [] };
   return {

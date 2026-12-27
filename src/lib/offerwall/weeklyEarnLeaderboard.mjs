@@ -70,6 +70,7 @@ export async function loadWeeklyEarnLeaderboard(supabase, { now = Date.now(), li
     const ids = [...new Set((ledger || []).map((row) => String(row.user_id)).filter(Boolean))].slice(0, 500);
     let profiles = [];
     if (ids.length) {
+      // in-list: bounded by the 500-id slice above
       const { data } = await supabase.from('profiles').select('id, username').in('id', ids).limit(500);
       profiles = Array.isArray(data) ? data : [];
     }

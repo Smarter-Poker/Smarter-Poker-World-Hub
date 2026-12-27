@@ -23,7 +23,9 @@ export async function openOfferProblemTicket(supabase, {
       .select('created_at, event')
       .eq('user_id', userId)
       .eq('provider', provider)
+      // in-list: bounded 2-item raw and prefixed offer_id lookup
       .in('offer_id', [offerId, `${provider}:${offerId}`])
+      // in-list: two fixed events
       .in('event', ['click', 'start'])
       .order('created_at', { ascending: true })
       .limit(1);
