@@ -53,7 +53,7 @@
 //   node scripts/ci/pr-status.mjs --all           # every open PR, ranked
 //
 // EXIT CODES (branch on these, do not parse the prose)
-//   0  GREEN    every required check passed; autopilot will merge it
+//   0  GREEN    every required check passed; an armed merge lands now
 //   1  RED      at least one check failed - the job and step are named
 //   2  RUNNING  something is genuinely still in progress, nothing failed yet
 //   3  UNKNOWN  could not determine. NOT a synonym for pending. Read the note.
@@ -205,7 +205,7 @@ async function gh(path, { allow404 = false } = {}) {
             : '') +
           '  You almost certainly got here by POLLING. Do not: push, open the PR,\n' +
           '  report the number, end the session (AGENT-PLAYBOOK 7b, CLAUDE.md\n' +
-          '  10.8.3). Autopilot merges and the watchdogs verify, server-side.\n' +
+          '  10.8.3). Arm the merge once and GitHub lands it: gh pr merge <number> --squash --auto.\n' +
           '  To read a failing job once, cheaply: node scripts/ci/pr-status.mjs <pr> --log'
       );
     }
@@ -484,21 +484,21 @@ function render(pr, st) {
   }
   if (st.state === 'RED_NON_BLOCKING') {
     line('  RED (non-blocking) - a check failed but the ruleset does not require it.');
-    line('  Autopilot can still merge this. Fix it anyway: CLAUDE.md 10.83 - a red');
+    line('  GitHub can still merge this. Fix it anyway: CLAUDE.md 10.83 - a red');
     line('  nobody is required to look at is how a gate rots for two days.');
     line('');
     return EXIT.RED;
   }
   if (st.state === 'RUNNING') {
     line(`  RUNNING - ${st.activeRuns.length} run(s) in progress, nothing has failed yet.`);
-    line('  Open the PR and stop. Autopilot merges it when they go green');
-    line('  (AGENT-PLAYBOOK 7b / CLAUDE.md 10.8.3 - never sit in a poll loop).');
+    line('  Arm the merge and move on: gh pr merge <number> --squash --auto');
+    line('  (PUBLISHING.md - GitHub merges when they pass; never sit in a poll loop).');
     line('');
     return EXIT.RUNNING;
   }
   line('  GREEN - every required check passed.');
   if (pr && mergeLabel(pr) === 'BLOCKED')
-    line('  (GitHub still says "blocked" - that clears when autopilot enables auto-merge.)');
+    line('  (GitHub still says "blocked" - arm it: gh pr merge <number> --squash --auto.)');
   if (pr && mergeLabel(pr) === 'UNCOMPUTED')
     line(
       '  (GitHub has not computed mergeability yet - that is not a problem, just not an answer.)'

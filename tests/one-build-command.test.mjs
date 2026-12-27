@@ -239,22 +239,10 @@ test('the authenticated E2E gate can finish and report without masking test resu
     );
 });
 
-test('the isolated push helper reports the merge SHA without nested-shell quoting', () => {
+test('the isolated push helper arms GitHub to merge and never tries to merge a pull request whose checks have only begun', () => {
     const helper = fs.readFileSync(path.join(REPO, 'scripts/agent-push.sh'), 'utf8');
-
-    assert.match(
-        helper,
-        /MERGE_SHA="\$\(node -e '[^']+' <<<"\$MERGE_RESP"\)"/,
-        'the merge SHA must be parsed in a separate, shell-safe assignment'
-    );
-    assert.match(
-        helper,
-        /\[ -z "\$MERGE_SHA" \]/,
-        'a successful merge without a parseable SHA must fail instead of printing a blank receipt'
-    );
-    assert.doesNotMatch(
-        helper,
-        /echo "\[agent-push\] merged \$\(node -e "/,
-        'nested double quotes split the node parser into invalid shell arguments on current runtimes'
-    );
+    assert.match(helper, /gh pr merge "\$PR_NUM" [^\n]*--squash --auto; \}/);
+    assert.doesNotMatch(helper, /pulls\/\$\{PR_NUM\}\/merge|mergeable_state|--admin/, 'the checks take ten minutes: a merge tried after 90 seconds was always refused');
+    assert.doesNotMatch(helper, /echo "[^"]*\$\(node -e "/, 'nested double quotes split the node parser into invalid shell arguments');
+    assert.match(helper, /the merge was not armed[\s\S]*exit 1/, 'a merge that was not armed is not a success');
 });

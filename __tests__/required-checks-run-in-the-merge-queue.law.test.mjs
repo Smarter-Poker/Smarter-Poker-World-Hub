@@ -44,6 +44,7 @@ const REQUIRED_CHECKS = [
   'Audit-marker registry vs. tree',
   'U4.2: No phantom tables',
   'U4.3: Scheduled jobs actually succeed',
+  'U4.4: Policy functions are executable',
   'TypeScript Check',
   'Pre-Deploy Safety Checks',
   'Top bars own their safe-area inset',
@@ -82,7 +83,7 @@ test('every required check is produced by a workflow job, and the scan found the
   const missing = REQUIRED_CHECKS.filter((n) => !names.has(n));
   assert.deepEqual(missing, [], `required checks with no producing job: ${missing.join(', ')}`);
   // Floor: if the parser silently stops finding jobs, this must not pass vacuously.
-  assert.ok(found.length >= 9, `found only ${found.length} required jobs`);
+  assert.ok(found.length >= 10, `found only ${found.length} required jobs`);
   assert.ok(new Set(found.map((f) => f.file)).size >= 7, 'expected at least 7 workflows behind required checks');
 });
 

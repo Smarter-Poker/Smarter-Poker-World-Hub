@@ -197,7 +197,7 @@ test('the existing production-build browser job owns Trivia budgets and installe
     const triviaPwaStep = workflow.indexOf('name: Trivia installed-PWA upgrade and rollback compatibility');
     const triviaRacesStep = workflow.indexOf('name: Trivia mounted-account and pending-result browser regressions');
     // The footer matrix runs in another job (2026-12-24), so it cannot delay this evidence.
-    const trivia = workflow.slice(workflow.indexOf('\n  pnm-trivia-marketplace:\n'), workflow.indexOf('\n  video-library-phase5-live:\n'));
+    const trivia = workflow.slice(workflow.indexOf('\n  browser-trivia:\n'), workflow.indexOf('\n  browser-home-games:\n'));
     assert.ok(
         triviaPerformanceStep >= 0 && triviaPwaStep > triviaPerformanceStep && triviaRacesStep > triviaPwaStep
             && trivia.includes('name: Trivia Phase 11 mobile p75 performance budgets')
