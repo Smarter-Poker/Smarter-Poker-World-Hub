@@ -65,7 +65,7 @@ export function TaskFacts({ offer }) {
 }
 
 /** One task. The card says the whole job, so nobody has to open it to find out. */
-export default function TournamentStyleOfferCard({ offer, favorite = false, started = false, onOpen, onToggleFavorite }) {
+export default function TournamentStyleOfferCard({ offer, favorite = false, started = false, onOpen, onToggleFavorite, onProblem }) {
   const [noAppImage, setNoAppImage] = useState(false);
   if (!offer) return null;
   const stars = playerStarsOf(offer);
@@ -138,6 +138,15 @@ export default function TournamentStyleOfferCard({ offer, favorite = false, star
         >
           {act}
         </button>
+        {onProblem ? (
+          <button
+            type="button"
+            className={styles.problem}
+            onClick={() => onProblem(offer)}
+          >
+            Problem With This Offer?
+          </button>
+        ) : null}
       </div>
     </article>
   );

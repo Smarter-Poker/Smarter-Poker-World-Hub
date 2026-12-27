@@ -11,7 +11,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { playerSessionVerdict } from '../../../src/lib/horses/playerSessionAccess.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
-import { buildOfferFeed } from '../../../src/lib/offerwall/feed/aggregate.mjs';
+import { buildOfferFeed, extractPaidMilestonesByOffer } from '../../../src/lib/offerwall/feed/aggregate.mjs';
 import { fillMissingStepsLater } from '../../../src/lib/offerwall/engine/missingSteps.mjs';
 import {
   applyForYouRanking,
@@ -43,6 +43,11 @@ import { surveyIsOver } from '../../../src/lib/playerSurvey/constants.mjs';
 import { loadEarnConsent } from '../../../src/lib/offerwall/earnConsent.mjs';
 import { isNativeAppRequest } from '../../../src/lib/offerwall/nativeAppMode.mjs';
 import { readBigOfferOptIn } from '../../../src/lib/offerwall/bigOfferAlerts.mjs';
+import { ensureFeaturedOfferOfTheDay } from '../../../src/lib/offerwall/featuredOfferOfTheDay.mjs';
+import { loadWeeklyEarnLeaderboard } from '../../../src/lib/offerwall/weeklyEarnLeaderboard.mjs';
+import { loadSpendOptions } from '../../../src/lib/offerwall/diamondSpendOptions.mjs';
+import { lifetimeTaskDiamonds, milestoneState, DOCUMENTED_BRIDGE_RATE } from '../../../src/lib/offerwall/chipMilestones.mjs';
+import { inAppNudgeFromHistory } from '../../../src/lib/offerwall/comebackNudges.mjs';
 
 async function loadSurveyRow(supabase, userId) {
   if (typeof supabase?.from !== 'function') return null;
@@ -224,6 +229,7 @@ export default async function handler(req, res) {
   const [
     session, surveyRow, [ledgerRows, activityRows, balance], catalogRows, playerRatingRows, globalOutcomeRows,
     referralProgress, prices, recentPayouts, saved, earnConsent, ticketRows,
+    leaderboard, spendOptions,
   ] = await Promise.all([
     playerSessionVerdict(supabase, user.id, token),
     loadSurveyRow(supabase, stableId),
@@ -237,7 +243,14 @@ export default async function handler(req, res) {
     within(GUIDANCE_BUDGET_MS, () => readSavedTasks(supabase, stableId)),
     loadEarnConsent(supabase, stableId),
     within(GUIDANCE_BUDGET_MS, () => readMissingCreditTickets(supabase, stableId), []),
+    within(GUIDANCE_BUDGET_MS, () => loadWeeklyEarnLeaderboard(supabase), { entries: [], known: false }),
+    within(GUIDANCE_BUDGET_MS, () => loadSpendOptions(supabase), []),
   ]);
+  const featuredDay = await within(
+    GUIDANCE_BUDGET_MS,
+    () => ensureFeaturedOfferOfTheDay(supabase, { catalogRows, now: Date.now() }),
+    null,
+  );
   if (session === 'revoked') return res.status(401).json({ error: 'SESSION_REVOKED' });
   if (session !== 'alive') return res.status(503).json({ error: 'SESSION_CHECK_UNAVAILABLE' });
   const loaded = Date.now();
@@ -305,6 +318,30 @@ export default async function handler(req, res) {
     storeSafe: feed.storeSafe === true || isNativeAppRequest(req),
     diamondsTermsAccepted: earnConsent?.diamondsTermsAccepted === true,
     surveyMatchOptIn: earnConsent?.surveyMatchOptIn === true,
+    leaderboardOptOut: earnConsent?.leaderboardOptOut === true,
+    comebackOptOut: earnConsent?.comebackOptOut === true,
+    featuredDaily: featuredDay && overlaid.find((offer) => offer.id === featuredDay.offer_key)
+      ? {
+        offer: overlaid.find((offer) => offer.id === featuredDay.offer_key),
+        bonusDiamonds: featuredDay.bonus_diamonds || 25,
+        day: featuredDay.day,
+      }
+      : null,
+    leaderboard: leaderboard?.entries || [],
+    leaderboardWeekStart: leaderboard?.weekStart || '',
+    spendOptions: spendOptions || [],
+    chipMilestones: milestoneState({
+      earned: lifetimeTaskDiamonds(ledgerRows || []),
+      claimedIds: [],
+    }),
+    chipRate: DOCUMENTED_BRIDGE_RATE,
+    comebackNudge: earnConsent?.comebackOptOut === true
+      ? null
+      : inAppNudgeFromHistory({
+        inProgress: feed.inProgress,
+        offers: overlaid,
+        paid: extractPaidMilestonesByOffer(ledgerRows || []),
+      }),
     providers: feed.providers,
     beforeGate: feed.beforeGate,
     afterGate: feed.afterGate,

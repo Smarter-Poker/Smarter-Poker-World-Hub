@@ -13,6 +13,8 @@ export const EMPTY_EARN_CONSENT = Object.freeze({
   diamondsTermsVersion: '',
   surveyMatchOptIn: false,
   privacyAcknowledged: false,
+  leaderboardOptOut: false,
+  comebackOptOut: false,
 });
 
 function missingTable(error) {
@@ -29,17 +31,26 @@ export function publicEarnConsent(row) {
     diamondsTermsVersion: String(row.diamonds_terms_version || ''),
     surveyMatchOptIn: row.survey_match_opt_in === true,
     privacyAcknowledged: Boolean(row.privacy_acknowledged_at),
+    leaderboardOptOut: row.leaderboard_opt_out === true,
+    comebackOptOut: row.comeback_opt_out === true,
   };
 }
 
 export async function loadEarnConsent(supabase, userId) {
   if (!supabase || !userId) return { ...EMPTY_EARN_CONSENT, known: false };
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('earn_diamonds_consent')
-      .select('diamonds_terms_accepted_at, diamonds_terms_version, survey_match_opt_in, privacy_acknowledged_at')
+      .select('diamonds_terms_accepted_at, diamonds_terms_version, survey_match_opt_in, privacy_acknowledged_at, leaderboard_opt_out, comeback_opt_out')
       .eq('user_id', userId)
       .maybeSingle();
+    if (error?.code === '42703') {
+      ({ data, error } = await supabase
+        .from('earn_diamonds_consent')
+        .select('diamonds_terms_accepted_at, diamonds_terms_version, survey_match_opt_in, privacy_acknowledged_at')
+        .eq('user_id', userId)
+        .maybeSingle());
+    }
     if (error) {
       if (missingTable(error)) return { ...EMPTY_EARN_CONSENT, known: false, tableMissing: true };
       return { ...EMPTY_EARN_CONSENT, known: false };
@@ -54,7 +65,7 @@ export async function loadEarnConsent(supabase, userId) {
 async function readConsentRow(supabase, userId) {
   const { data, error } = await supabase
     .from('earn_diamonds_consent')
-    .select('diamonds_terms_accepted_at, diamonds_terms_version, survey_match_opt_in, survey_match_opt_in_at, privacy_acknowledged_at')
+      .select('diamonds_terms_accepted_at, diamonds_terms_version, survey_match_opt_in, survey_match_opt_in_at, privacy_acknowledged_at, leaderboard_opt_out, comeback_opt_out')
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw error;

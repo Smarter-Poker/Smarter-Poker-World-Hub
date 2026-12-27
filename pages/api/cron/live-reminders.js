@@ -18,6 +18,7 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
+import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -178,8 +179,11 @@ async function microTaskHandler(req, res) {
   // Header only, constant time; an unset CRON_SECRET refuses everyone.
   if (!authorizedAlert(req, process.env.CRON_SECRET)) return res.status(401).json({ error: 'Unauthorized' });
   try {
-    const summary = await runTaskReminders(supabase, { notify, dryRun: req.query?.dry === '1', deadline: Date.now() + 50_000 });
-    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+    const dryRun = req.query?.dry === '1';
+    const summary = await runTaskReminders(supabase, { notify, dryRun, deadline: Date.now() + 40_000 });
+    const comeback = await runComebackNudges(supabase, { notify, dryRun, deadline: Date.now() + 50_000 });
+    const ok = summary.ok && comeback.ok;
+    return res.status(ok ? 200 : 500).json({ success: ok, ...summary, comeback });
   } catch (err) {
     console.error('[micro-task-reminders]', err?.message || err);
     return res.status(500).json({ success: false, error: String(err?.message || err) });

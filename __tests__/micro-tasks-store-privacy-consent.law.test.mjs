@@ -117,6 +117,8 @@ test('feed, launch, start, privacy, export, and deletion stay wired', () => {
     'player_profile_survey',
     'offerwall_player_profile',
     'earn_diamonds_consent',
+    'micro_task_comeback_nudges',
+    'micro_task_chip_conversions',
   ]);
   const policy = read('docs/offerwall-in-app-policy.md');
   assert.match(policy, /3\.2\.2\(x\)/);
