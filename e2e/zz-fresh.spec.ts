@@ -3,6 +3,17 @@ import { installPersonalAssistantFixtures } from './fixtures/personalAssistantBr
 async function activate(c: Locator) { await c.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'auto' })); await c.click(); }
 test('fresh', async ({ page, context, baseURL }) => {
   await installPersonalAssistantFixtures(page, context, baseURL);
+  const css: Record<string, string> = {
+    blur: '*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
+    hints: '*,*::before,*::after{will-change:auto!important}',
+    motion: '*,*::before,*::after{animation:none!important;transition:none!important}',
+  };
+  await page.addInitScript(({ v, text }) => {
+    if (v === 'motion') delete (Element.prototype as { animate?: unknown }).animate;
+    if (!text) return;
+    const add = () => { const s = document.createElement('style'); s.textContent = text; document.head.append(s); };
+    if (document.head) add(); else document.addEventListener('DOMContentLoaded', add);
+  }, { v: process.env.VARIANT || '', text: css[process.env.VARIANT || ''] || '' });
   await page.goto('/hub/personal-assistant/sandbox', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'VIP Membership Active', exact: true })).toBeVisible({ timeout: 45000 });
   const load = async (name: string) => {
