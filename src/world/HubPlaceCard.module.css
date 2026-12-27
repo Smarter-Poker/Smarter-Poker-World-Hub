@@ -5,10 +5,10 @@
     grid-template-rows: minmax(28px, 1fr) auto;
     gap: 4px;
     width: 100%;
-    aspect-ratio: 2 / 3;
+    /* The art sets a floor. A ratio on this grid caps long labels on narrow phones. */
+    min-height: calc(var(--hub-recent-card-width) * 1.5);
     padding: 5px 1px 6px;
     container-type: inline-size;
-    min-height: min-content;
     border: 3px solid transparent;
     border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
     background: linear-gradient(180deg, #123c74, #0a2145 45%, #040d1c) padding-box;
