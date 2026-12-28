@@ -456,7 +456,14 @@ export function attachPokerPopupViewportGuard(map) {
     if (naturalTop < bounds.top + POPUP_EDGE_GAP) {
       below = Math.round(rect.height + POPUP_MARKER_CLEARANCE);
     }
-    if (dock) below = Math.round(bounds.bottom - POPUP_EDGE_GAP - rect.height - naturalTop);
+    if (dock) {
+      // Leaflet paints attribution above the popup. Its height changes as
+      // credit lines wrap and Safari expands or collapses the bottom bar.
+      const credit = container.querySelector?.('.leaflet-control-attribution')?.getBoundingClientRect();
+      const edge = credit?.height && credit.top > bounds.top ? Math.min(bounds.bottom, credit.top) : bounds.bottom;
+      const sheetTop = Math.max(bounds.top + POPUP_EDGE_GAP, edge - POPUP_EDGE_GAP - rect.height);
+      below = Math.round(sheetTop - naturalTop);
+    }
     const top = naturalTop + below;
     const bottom = top + rect.height;
 

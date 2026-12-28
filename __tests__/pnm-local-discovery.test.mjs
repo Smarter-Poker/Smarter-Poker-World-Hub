@@ -198,3 +198,19 @@ test('compact weekly schedule keeps the exact venue coordinates, logo, and radiu
   assert.deepEqual(local,[{venue_id:1,latitude:41.72,longitude:-87.75,venue_slug:'central',logo_url:'central.png'}]);
   assert.throws(() => scheduleRows({error:'offline'}),/Missing schedule/);
 });
+
+test('GPS denial clears both restored points but keeps a manual city and the chosen radius', async () => {
+  const {discardDeniedGps} = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  const data = new Map([['sp-user-gps','point'],['pnm_last_location','point'],['pnm_location_mode','manual'],['poker-near-me-search-filters','{"radius":10}']]);
+  const events = [];
+  const target = {localStorage:{getItem:k=>data.get(k), removeItem:k=>data.delete(k)}, dispatchEvent:e=>events.push(e.type)};
+  assert.equal(discardDeniedGps(target), false);
+  assert.equal(data.size,4);
+  data.set('pnm_location_mode','gps');
+  assert.equal(discardDeniedGps(target), true);
+  assert.equal(data.has('sp-user-gps'),false);
+  assert.equal(data.has('pnm_last_location'),false);
+  assert.equal(data.get('poker-near-me-search-filters'),'{"radius":10}');
+  assert.deepEqual(events,['sp_user_gps_updated']);
+  assert.equal(discardDeniedGps({get localStorage(){throw Error('private');}}), true);
+});
