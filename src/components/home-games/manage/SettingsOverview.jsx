@@ -246,17 +246,18 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     </div>
     {isGroupOwner && <details className={styles.preview}>
       <summary>Recent Settings Changes</summary>
+      <p>Up To Ten Changes, Newest First. Review Earlier Values Only Where The Change History Matches Current Settings. Text And Contact Details Are Excluded.</p>
       {!Array.isArray(history) ? <p>History Unavailable. Refresh Settings To Check Again.</p> :
         !history.length ? <p>No Recorded Changes Yet.</p> : history.slice(0,10).map((entry,index) => {
           const at = Date.parse(entry?.created_at);
-          const values = restorableSettings(history,index,group);
+          const values = draft || stale ? {} : restorableSettings(history,index,group);
           return <article key={index}>
             <strong>{entry?.actor === 'Owner' ? 'Owner' : 'Unattributed Update'}</strong>
             {Number.isFinite(at) && <time> · {new Date(at).toLocaleString(undefined,{timeZone:zone})} {zone}</time>}
             <p>{historyLines(entry).join(' · ') || 'Settings Changed'}</p>
             <p>{settingEffects(entry?.fields).join(' · ')}</p>
-            {Object.keys(values).length>0 && !draft && <button type="button" disabled={!editable}
-              onClick={()=>restore(values)}>Review Previous {Object.keys(values).map(key=>fields[key]).join(', ')}</button>}
+            {Object.entries(values).map(([key,value])=><button key={key} type="button" disabled={!editable}
+              onClick={()=>restore({[key]:value})}>Review Previous {fields[key]} · {typeof value==='boolean' ? value?'On':'Off' : value}</button>)}
           </article>;
         })}
     </details>}
@@ -317,8 +318,9 @@ export function useRoomRecovery({current,currentUserId:user,canEdit,isGroupOwner
       const at=Date.now();
       tick(at);
       const copy=read('localStorage',backup);
-      if (copy && (!Number.isFinite(copy.at) || at-copy.at>=3600000 || copy.at>at)) storeValue('localStorage',backup,null);
-      setDevice(copy);
+      const expired=copy && (!Number.isFinite(copy.at) || at-copy.at>=3600000 || copy.at>at);
+      if (expired) storeValue('localStorage',backup,null);
+      setDevice(expired ? null : copy);
       setPrevious(read('sessionStorage',undo));
     }
     load();
@@ -342,8 +344,16 @@ export function useRoomRecovery({current,currentUserId:user,canEdit,isGroupOwner
     setPrevious(storeValue('sessionStorage',undo,record)?record:null);
     tick(Date.now());
   }
-  const recover=()=>interruptedChoices(recovery,user,current) ||
-    (owner && readSnapshot(read('localStorage',backup),user,current));
+  function recover() {
+    // A different tab can replace the device copy between the offer and click.
+    // Never substitute that tab's unseen values, even at the same revision.
+    const tab=interruptedChoices(recovery,user,current);
+    if (tab) return tab;
+    const latest=owner && read('localStorage',backup);
+    if (JSON.stringify(latest)===JSON.stringify(device)) return readSnapshot(latest,user,current);
+    setDevice(latest);
+    return null;
+  }
   const reviewUndo=()=>owner && readSnapshot(read('sessionStorage',undo),user,current);
   return {recover,reviewUndo,forget,saveCopy,rememberUndo,
     copiedFields:Object.keys(snapshot()?.values||{}),

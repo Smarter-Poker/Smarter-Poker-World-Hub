@@ -343,7 +343,7 @@ test('private invitations require a valid ticket and a fresh owner read and disa
   } finally {await view.close();}
 });
 
-import {roomEvidence,forecastEvidence,compareAttendance,alertEngagement,evidenceAnswer,suggestedDraft} from '../src/lib/home-games/hostForecast.mjs';
+import {roomEvidence,requestMatches,forecastEvidence,compareAttendance,alertEngagement,evidenceAnswer,suggestedDraft} from '../src/lib/home-games/hostForecast.mjs';
 describe('selected-room history and demand',()=>{
   const upcoming={id:'g1',status:'scheduled',scheduled_date:'2027-01-03',game_type:'Omaha',stakes:'$1/$2'};
   const counts={minimum:6,max:9,yes:8,waiting:0};
@@ -394,6 +394,40 @@ describe('selected-room history and demand',()=>{
     assert.deepEqual(alertEngagement(alerts),[{label:'New Games',created:5,opened:2},{label:'Other Alerts',created:1,opened:0}]);
     assert.doesNotMatch(evidenceAnswer('Alerts',room,upcoming,counts,alerts),/Secret/);
   });
+  test('smoothed minimum estimates require five earlier-date trials and include zero check-ins',()=>{
+    const good=Array.from({length:8},(_,i)=>({...history[0],checked_in:6,
+      scheduled_date:new Date(Date.UTC(2026,11,27-7*i)).toISOString().slice(0,10)}));
+    const model=rows=>forecastEvidence(roomEvidence({...board,history:rows}).history,upcoming,counts).minimumModel;
+    assert.equal(model(good.slice(1)),null);
+    assert.equal(model(good.map(g=>({...g,scheduled_date:'2026-12-27'}))),null);
+    assert.deepEqual(model(good),{percent:90,trials:5,brier:0.023});
+    assert.deepEqual(model(good.map(g=>({...g,checked_in:0}))),{percent:10,trials:5,brier:0.023});
+    assert.deepEqual(model([{...good[0],scheduled_date:upcoming.scheduled_date,checked_in:0},...good]),model(good));
+    assert.match(evidenceAnswer('Chance',roomEvidence({...board,history:good}),upcoming,counts),/90%/);
+  });
+  test('requests compare published formats and local times without counting duplicates or interpreting unknown titles',()=>{
+    const game={...upcoming,game_type:'plo5',scheduled_date:'2027-01-02',start_time:'17:00:00'};
+    const room=roomEvidence({...board,posts:[...posts,posts[0],
+      {id:'d',content:'Game Request · Omaha Cash · Any Day · Any Time · Any Style'},
+      {id:'e',content:'Game Request · Hold’em Cash · Any Day · Late Night · Social'}]});
+    const other={...game,id:'g2',game_type:'nlhe',start_time:'00:30'};
+    const inspect=(patch={})=>requestMatches(room.requests,{...game,...patch},[game,other]);
+    const result=inspect();
+    assert.equal(result.total,4);
+    assert.equal(result.unmatched,0);
+    assert.equal(result.selected,3);
+    assert.equal(result.rows[0].likes,6);
+    assert.equal(inspect({start_time:'21:59:59'}).selected,3);
+    for(const start_time of ['16:59','22:00','25:00',null]) assert.equal(inspect({start_time}).selected,1);
+    assert.equal(inspect({scheduled_date:'2027-01-03'}).selected,1);
+    assert.equal(inspect({game_type:'Custom',title:'Omaha Cash'}).selected,null);
+    assert.equal(inspect({status:'completed'}).selected,null);
+    assert.equal(requestMatches(room.requests,null,[{...game,status:'cancelled'},other]).unmatched,3);
+    assert.equal(requestMatches(null,game,[]),null);
+    assert.equal(requestMatches([{label:'Secret',posts:2,likes:1}],game,[]).total,0);
+    assert.match(evidenceAnswer('Demand',room,game,counts),/3 Of 4 Requests Match/);
+    assert.doesNotMatch(JSON.stringify(result),/Secret|author|g2/);
+  });
   test('drafts use fixed messages and respect group, game, waiting list and capacity',()=>{
     const row={staff:true,game:'g1',counts:{...counts,unanswered:3}};
     const prompt=(q,r=row)=>suggestedDraft(q,r,upcoming);
@@ -432,6 +466,8 @@ describe('selected-room history and demand',()=>{
       assert.equal(env.requests.some(r=>r.rpc==='hg_night'),false);
       await toggle('Game Health And Insights');
       assert.match(view.text(),/Check-In Forecast · 7/);
+      assert.match(view.text(),/2 Requests Have No Clear Match/);
+      assert.equal(view.root.find(n=>n.type==='a'&&n.children[0]==='Review A New Date In Commander').props.href,'?tab=events&action=schedule');
       await toggle('Help And Troubleshooting');
       await view.do(()=>view.button('Compare Weekdays').props.onClick());
       assert.match(view.text(),/Sunday · 5.8 Average Check-Ins/);
@@ -451,7 +487,7 @@ describe('selected-room history and demand',()=>{
       allowed=false;
       await view.do(()=>view.button('Refresh Insights').props.onClick());
       await view.do(()=>view.button('Check Again').props.onClick());
-      assert.doesNotMatch(view.text(),/Check-In Forecast|2 Requests · 6 Likes|Secret/);
+      assert.doesNotMatch(view.text(),/Check-In Forecast|2 Requests · 6 Likes|Compare Requests With The Schedule|Secret/);
       await env.connect(false);
       assert.doesNotMatch(view.text(),/Game Health And Insights|Help And Troubleshooting/);
     }finally{await view.close();}

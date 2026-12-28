@@ -1,7 +1,7 @@
 // hg_night returns the last 20 completed games in room date/time order.
 // Retain only evidence needed for this desk. Never copy names, player IDs,
 // individual replies, hand histories or unstructured posts into a forecast.
-import { exchangeRows } from './communityExchange.mjs';
+import { exchangeRows, readExchange } from './communityExchange.mjs';
 
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function weekday(value){
@@ -22,14 +22,70 @@ export function roomEvidence(board){
     return [{day,date:g.scheduled_date,stakes:stakes(g.stakes),format:key(g.game_type),checked:g.checked_in}];
   }):null;
   const requests=Array.isArray(board.posts)?exchangeRows(board.posts.slice(0,25),'requests'):null;
-  const demand=new Map();
+  const demand=new Map(),seen=new Set();
   for (const {parsed,post} of requests||[]) {
+    if(seen.has(post.id))continue;
+    seen.add(post.id);
     const item=demand.get(parsed.summary)||{label:parsed.summary,posts:0,likes:0};
     item.posts++;
     if(count(post.likes_count))item.likes+=post.likes_count;
     demand.set(parsed.summary,item);
   }
   return {history,requests:requests?Array.from(demand.values()).sort((a,b)=>b.likes-a.likes||b.posts-a.posts):null};
+}
+
+// Only structured room requests and exact known formats are comparable.
+// Never infer a game from a title, an address, a reminder or a user's locale.
+const formats=new Map([
+  ['Hold’em Cash',['nlhe','holdem','holdem cash','no limit holdem','lhe']],
+  ['Omaha Cash',['omaha','omaha cash','plo','plo4','plo5','plo6','big o','pot limit omaha']],
+  ['Mixed Games',['mixed','mixed games','horse','dealers choice']],
+  ['Tournament',['tournament','mtt','nlhe tournament','plo tournament','tourney']],
+].flatMap(([label,values])=>values.map(v=>[v,label])));
+
+function scheduleSlot(game){
+  if(!['scheduled','confirmed'].includes(game?.status))return null;
+  const day=weekday(game.scheduled_date);
+  const format=formats.get(key(game.game_type).replace(/['’]/g,'').replace(/[- ]+/g,' '));
+  if(!day||!format)return null;
+  const time=typeof game.start_time==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(game.start_time);
+  const hour=time?Number(game.start_time.slice(0,2)):null;
+  const period=hour===null?'':hour<5||hour>=22?'Late Night':hour<12?'Morning':hour<17?'Afternoon':'Evening';
+  return {format,day,period};
+}
+
+export function requestMatches(requests,selected,games){
+  if(!Array.isArray(requests)||!Array.isArray(games))return null;
+  const current=scheduleSlot(selected);
+  const slots=games.slice(0,100).map(scheduleSlot).filter(Boolean);
+  const rows=[];
+  for(const item of requests.slice(0,25)){
+    if(typeof item?.label!=='string'||!count(item.posts)||!item.posts||!count(item.likes))continue;
+    const parsed=readExchange('Game Request · '+item.label);
+    if(!parsed)continue;
+    const [format,day,time]=parsed.summary.split(' · ');
+    const matches=slot=>slot?.format===format&&(day==='Any Day'||day===slot.day)&&(time==='Any Time'||time===slot.period);
+    rows.push({label:parsed.summary,posts:item.posts,likes:item.likes,selected:matches(current),scheduled:slots.some(matches)});
+  }
+  return {rows,total:rows.reduce((n,r)=>n+r.posts,0),
+    selected:current?rows.reduce((n,r)=>n+(r.selected?r.posts:0),0):null,
+    unmatched:rows.reduce((n,r)=>n+(!r.scheduled?r.posts:0),0)};
+}
+
+// Estimate the event "at least this many check-ins" with a uniform beta
+// prior. Score each held-out game against strictly earlier dates. The Brier
+// score is mean squared probability error, 0 perfect and 1 worst.
+function minimumModel(sample,minimum){
+  const reached=row=>Number(row.checked>=minimum);
+  const estimate=rows=>(1+rows.reduce((n,r)=>n+reached(r),0))/(rows.length+2);
+  const errors=[];
+  for(const row of sample){
+    const past=sample.filter(other=>other.date<row.date);
+    if(past.length>=3)errors.push((estimate(past)-reached(row))**2);
+  }
+  if(errors.length<5)return null;
+  return {percent:Math.round(100*estimate(sample)),trials:errors.length,
+    brier:Math.round(1000*errors.reduce((n,v)=>n+v,0)/errors.length)/1000};
 }
 
 // A historical frequency is not a probability that the next game will run.
@@ -42,7 +98,7 @@ export function forecastEvidence(history,game,counts){
   if(!day)return null;
   // Exclude later and same-date sessions. History omits the start time, so
   // their chronological order relative to the selected game is unknown.
-  const earlier=history.filter(r=>r?.date<game.scheduled_date&&count(r.checked)).sort((a,b)=>b.date.localeCompare(a.date));
+  const earlier=history.filter(r=>weekday(r?.date)&&r.date<game.scheduled_date&&count(r.checked)).sort((a,b)=>b.date.localeCompare(a.date));
   const same=earlier.filter(r=>format&&r.format===format);
   const match=[
     ['Format, Day And Stakes',same.filter(r=>day&&r.day===day&&stake&&r.stakes===stake)],
@@ -66,7 +122,7 @@ export function forecastEvidence(history,game,counts){
   };
   const latest=median(n.slice(0,3));
   return {
-    basis,games:n.length,latest,
+    basis,games:n.length,latest,minimumModel:minimumModel(sample,counts.minimum),
     minimumHits:n.filter(v=>v>=counts.minimum).length,capacityHits:n.filter(v=>v>=counts.max).length,
     lower:percentile(.25),upper:percentile(.75),
     trials:errors.length,error:errors.length>=3 ? Math.round(10*errors.reduce((sum,v)=>sum+v,0)/errors.length)/10:null,
@@ -110,7 +166,9 @@ export function evidenceAnswer(query,room,game,counts,report){
   if(/request|demand|interest/i.test(query)){
     const requests=room?.requests;
     if(!requests?.length)return requests?'No Game Requests In The Latest 25 Posts.':'Refresh To Check Member Requests.';
-    return requests.slice(0,3).map(r=>r.label+' · '+r.posts+' Requests · '+r.likes+' Likes').join('. ')+'. Latest 25 Posts. Likes Are Not Reservations Or Unique Players.';
+    const match=requestMatches(requests,game,[game]);
+    const note=match?.selected!=null?match.selected+' Of '+match.total+' Requests Match This Format, Day And Time. Style Is Not Compared. ':'';
+    return note+match.rows.slice(0,3).map(r=>r.label+' · '+r.posts+' Requests · '+r.likes+' Likes').join('. ')+'. Latest 25 Posts. Likes Are Not Reservations Or Unique Players.';
   }
   if(!room?.history)return /forecast|confidence|likely|chance|projection|estimate|weekday|stakes/i.test(query)?
     'Could Not Read Game History. Refresh And Try Again.':'';
@@ -125,7 +183,8 @@ export function evidenceAnswer(query,room,game,counts,report){
   if(/forecast|confidence|likely|chance|projection|estimate/i.test(query)){
     const f=forecastEvidence(room.history,game,counts);
     if(!f)return 'Choose An Upcoming Game With A Valid Minimum And Three Completed Games Of History.';
-    return 'Planning Estimate · '+f.latest+' Check-Ins From The Median Of The Latest Three. '+f.minimumHits+' Of '+f.games+
+    const chance=f.minimumModel?'Estimated Chance Of Reaching '+counts.minimum+' Check-Ins · '+f.minimumModel.percent+'%. Backtested On '+f.minimumModel.trials+' Earlier Games. ':'';
+    return chance+'Planning Estimate · '+f.latest+' Check-Ins From The Median Of The Latest Three. '+f.minimumHits+' Of '+f.games+
       ' Reached The Current Minimum Of '+counts.minimum+' · '+f.basis+'. Historical Check-Ins Do Not Count Guests Or Guarantee Attendance.';
   }
   return '';

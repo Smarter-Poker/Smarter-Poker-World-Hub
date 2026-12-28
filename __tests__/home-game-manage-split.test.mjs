@@ -203,7 +203,7 @@ async function mount(net,extra={},globals={}) {
   const overview=load('manage/SettingsOverview',{'playerSchedule.mjs':schedule,'pnmToday.mjs':zone,'hostSettings.mjs':rules},net,globals);
   const Tab=load('manage/SettingsTab',{
     'lucide-react':{Users:empty,AlertCircle:empty,Megaphone:empty},
-    'toastStore':{toast:{success:()=>{}}},EventBus:{},authUtils:{getAccessToken:()=> 'fixture'},
+    'toastStore':{toast:{success:()=>{}}},EventBus:{},authUtils:{getAccessToken:globals.accessToken || (()=> 'fixture')},
     clipboard:{},PublicListingCode:empty,HomeListing:empty,HostTools:{ExportRoster:empty,TransferGroup:empty},
     'hostSettings.mjs':rules,'pnmToday.mjs':zone,SettingsOverview:overview
   },net,globals).default;
@@ -485,4 +485,83 @@ test('a seat link is not copied when its game becomes unavailable before the cli
  assert.deepEqual(copied,[]);
  assert.match(words(view.toJSON()),/Availability Changed/);
  await act(async()=>view.unmount());
+});
+
+test('multiple settings changes can be reviewed individually only across a verified chain',async()=>{
+  const recent={created_at:'2026-12-26T11:00:00Z',fields:['max_players'],before:{max_players:8},after:{max_players:9}};
+  const older={created_at:'2026-12-25T11:00:00Z',fields:['max_players','requires_approval','is_private','name'],
+    before:{max_players:6,requires_approval:false,is_private:true,name:'SECRET'},
+    after:{max_players:8,requires_approval:true,is_private:false}};
+  const history=[recent,older];
+  assert.deepEqual(rules.restorableSettings(history,1,base),{max_players:6,requires_approval:false,visibility:'private'});
+  for(const bad of [null,{...recent,fields:null},{...recent,created_at:older.created_at},{...recent,created_at:'invalid'},
+    {...recent,created_at:'2026-12-23T11:00:00Z'}]) assert.deepEqual(rules.restorableSettings([bad,older],1,base),{});
+  for(const bad of [{before:{max_players:7}},{after:{max_players:10}},{after:{max_players:'9'}}])
+    assert.equal(rules.restorableSettings([{...recent,...bad},older],1,base).max_players,undefined);
+  const privateNow={...base,is_private:true,visibility:'private'};
+  assert.deepEqual(rules.restorableSettings([{...recent,fields:['is_private'],before:{is_private:false},after:{is_private:true}}],0,privateNow),{});
+  const writes=[];
+  const p=await mount(async(_url,opts)=>{
+    writes.push(JSON.parse(opts.body));
+    return {ok:true,json:async()=>({success:true,group:{...base,updated_at:'v2',max_players:6}})};
+  },{history});
+  const review=p.view.root.findAllByType('button').find(b=>/Review Previous\s+Capacity\s+·\s+6/.test(words(b)));
+  await act(async()=>review.props.onClick());
+  assert.equal(p.field('capacity').props.value,6);
+  assert.equal(p.field('approval').props.checked,true);
+  assert.equal(p.field('visibility').props.value,'public');
+  assert.deepEqual(writes,[]);
+  await act(async()=>p.submit());
+  assert.deepEqual(writes,[{max_players:6,expected_updated_at:'v1'}]);
+});
+
+test('a privacy save requires matching visibility, privacy flag and Social transaction receipt',()=>{
+  const group={...base,visibility:'private',is_private:true,updated_at:'v2'};
+  const saved={success:true,social_page_synced:true,group};
+  const verify=receipt=>confirmedGroup(receipt,'a',{visibility:'private'});
+  assert.ok(verify(saved));
+  assert.equal(verify({success:true,group}),false);
+  assert.equal(verify({...saved,group:{...group,is_private:false}}),false);
+  assert.equal(verify({...saved,group:{...group,visibility:'public'}}),false);
+  const impact=Object.fromEntries(rules.impactSummary({...group,visibility:'public'},'Listed',false));
+  assert.equal(impact['Poker Near Me'],'Hidden');
+  assert.equal(impact.Membership,'Invitation Required');
+});
+
+test('lost sessions cannot submit and replacement sessions cannot inherit a save response',async()=>{
+  let token=null,writes=0;
+  const p=await mount(async()=>{
+    writes++;
+    token='second';
+    return {ok:true,json:async()=>({success:true,group:{...base,name:'Edited',updated_at:'v2'}})};
+  },{},{accessToken:()=>token});
+  await act(async()=>p.field('name').props.onChange({target:{value:'Edited'}}));
+  await act(async()=>p.submit());
+  assert.equal(writes,0);
+  assert.match(p.text(),/Sign In Again/);
+  token='first';
+  await act(async()=>p.submit());
+  assert.equal(writes,1);
+  assert.equal(p.refreshes(),1);
+  assert.match(p.text(),/Session Changed/);
+  assert.doesNotMatch(p.text(),/Settings Saved/);
+});
+
+test('a device copy overwritten in another window must be offered again before review',async()=>{
+  let copy=JSON.stringify(rules.defaultSnapshot('user',base,{max_players:6}));
+  const localStorage={getItem:()=>copy,removeItem:()=>{copy=null;}};
+  const p=await mount(()=>assert.fail('no writes'),{},{
+    window:{localStorage,addEventListener(){},removeEventListener(){},setInterval(){},clearInterval(){}},
+    document:{getElementById:()=>null,addEventListener(){},removeEventListener(){}}
+  });
+  const review=()=>p.view.root.findAllByType('button').find(b=>words(b)==='Review Unsaved Defaults').props.onClick();
+  copy=JSON.stringify(rules.defaultSnapshot('user',base,{max_players:4}));
+  await act(async()=>review());
+  assert.equal(p.field('capacity').props.value,9);
+  assert.ok(copy);
+  assert.match(p.text(),/Device Copy Changed/);
+  await act(async()=>review());
+  assert.equal(p.field('capacity').props.value,4);
+  assert.equal(copy,null);
+  await act(async()=>p.view.unmount());
 });

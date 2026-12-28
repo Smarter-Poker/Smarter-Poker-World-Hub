@@ -81,5 +81,38 @@ export function templateProblem(event) {
 }
 
 export function eventProblem(event, zone, now = Date.now()) {
+  const {buyin_min:min,buyin_max:max} = event;
+  if ([min,max].some(value=>!empty(value) && !whole(value,0,1000000))) return 'Choose Whole Buy-Ins From 0 To 1,000,000.';
+  if (!empty(min) && !empty(max) && Number(max)<Number(min)) return 'Maximum Buy-In Must Cover The Minimum.';
   return templateProblem(event) || startProblem(event.scheduled_date, event.scheduled_time, zone, now);
+}
+
+// Typical days are suggestions, never reservations. Use calendar days in
+// the room's zone, even when the operator is on another continent.
+export function suggestedNights(group, events, now = Date.now()) {
+  if (group?.frequency !== 'weekly' || !validTime(group.typical_time)) return [];
+  const zone = scheduleTimeZoneForVenue(group);
+  const time = group.typical_time.slice(0,5);
+  const days = String(group.typical_day || '').toLowerCase().split(',').map(day=>day.trim());
+  if (!daysChosen(days)) return [];
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(now);
+  const nights = [];
+  const names = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  for (let i=0; i<28 && nights.length<4; i++) {
+    const d = new Date(Date.parse(today+'T00:00:00Z') + i*86400000);
+    const date = d.toISOString().slice(0,10);
+    if (!days.includes(names[d.getUTCDay()]) || startProblem(date,time,zone,now)) continue;
+    // Never suggest re-creating a cancelled date either.
+    if (events?.some(row=>row.scheduled_date===date)) continue;
+    nights.push({date,time});
+  }
+  return nights;
+}
+
+export function savedScheduleMatches(event, groupId, draft, zone) {
+  return event?.group_id === groupId && event.scheduled_date === draft.scheduled_date
+    && validTime(event.start_time) && event.start_time.slice(0,5) === draft.scheduled_time.slice(0,5)
+    && (!event.timezone || event.timezone === zone)
+    && (!event.status || ['scheduled','confirmed'].includes(event.status))
+    && Number(event.max_players) === Number(draft.max_players);
 }
