@@ -275,7 +275,7 @@ try {
       }
 
       if (req.method === 'PUT') {
-        const { notification_id, mark_all } = req.body;
+        const { notification_id, notification_ids, mark_all } = req.body;
         const user_id = authenticatedUserId; // Use JWT identity, not body param
 
         // Mark all as read
@@ -367,8 +367,31 @@ try {
           return res.status(200).json({ success: true, marked: totalMarked });
         }
 
-        // Mark single notification as read
+        // Mark batch of notifications as read (up to 200 per PUT)
         const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (Array.isArray(notification_ids)) {
+          const uniqueIds = [...new Set(notification_ids.filter((id) => typeof id === 'string' && uuidRe.test(id)))].slice(0, 200);
+          if (uniqueIds.length === 0) {
+            return res.status(400).json({ success: false, error: 'At least one valid notification_id is required' });
+          }
+          const nowIso = new Date().toISOString();
+          const inserts = uniqueIds.map((id) => ({
+            notification_id: id,
+            user_id,
+            read_at: nowIso,
+          }));
+          const { error } = await getSupabase()
+            .from('notification_reads')
+            .upsert(inserts, { onConflict: 'notification_id,user_id', ignoreDuplicates: true });
+          if (error) {
+            console.warn('Error marking notifications read in batch:', error);
+            return res.status(500).json({ success: false, error: 'Internal server error' });
+          }
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(200).json({ success: true, marked: uniqueIds.length });
+        }
+
+        // Mark single notification as read
         if (!notification_id || typeof notification_id !== 'string' || !uuidRe.test(notification_id)) {
           return res.status(400).json({ success: false, error: 'Valid notification_id is required (or set mark_all: true)' });
         }

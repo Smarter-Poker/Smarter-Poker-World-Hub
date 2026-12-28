@@ -10,12 +10,13 @@
 
 // TRAIN-CSS-TOKENS-BATCH5-51 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-43 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { createToolRecordSnapshotSaver } from '../../../src/lib/training/toolRecordsClient.mjs';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
@@ -151,20 +152,36 @@ export default function SessionNotesPage() {
     return () => unsub();
   }, [fetchRecentSession]);
 
+  const notesSaverRef = useRef(null);
+  if (!notesSaverRef.current) {
+    notesSaverRef.current = createToolRecordSnapshotSaver();
+  }
+
+  useEffect(() => {
+    const flushNow = () => { void notesSaverRef.current?.flush({ keepalive: true }); };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void notesSaverRef.current?.flush({ keepalive: true });
+      notesSaverRef.current?.dispose();
+    };
+  }, []);
+
   const persistNotesToServer = (updatedNotes, summaryText = 'Session notes updated') => {
     if (!getAccessToken()) return;
-    authedFetch('/api/training/tool-records', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tool_id: 'session-notes',
-        record_key: 'notes_snapshot',
-        record_type: 'notes_snapshot',
-        title: `Session Notes (${updatedNotes.length})`,
-        summary: summaryText,
-        payload: { notes: updatedNotes },
-      }),
-    }).catch(() => {});
+    notesSaverRef.current?.update({
+      tool_id: 'session-notes',
+      record_key: 'notes_snapshot',
+      record_type: 'notes_snapshot',
+      title: `Session Notes (${updatedNotes.length})`,
+      summary: summaryText,
+      payload: { notes: updatedNotes },
+    });
   };
 
   const saveNote = () => {

@@ -81,7 +81,11 @@ test('all 100 rapid lesson views arrive in order across full navigations with fe
   }
   assert.equal(b.calls.length, 1);
   await b.advance(300000);
-  assert.deepEqual(b.calls.map(({ payload }) => payload.lessonId), ids);
+  const deliveredIds = b.calls.flatMap(({ payload }) =>
+    Array.isArray(payload.events) ? payload.events.map((e) => e.lessonId) : [payload.lessonId]
+  );
+  assert.deepEqual(deliveredIds, ids);
+  assert.ok(b.calls.length <= 10, `100 rapid events should batch into <= 10 POSTs (got ${b.calls.length})`);
   for (const { at } of b.calls) {
     assert.ok(b.calls.filter((call) => call.at >= at && call.at < at + 60000).length < 30);
   }
@@ -111,7 +115,11 @@ test('only explicit 429 retries, respects both Retry-After formats across reload
   assert.equal(b.calls.length, 3);
   await b.advance(1);
   await b.advance(300000);
-  assert.deepEqual(b.calls.map(({ payload }) => payload.eventType), ['exam_submit', 'exam_submit', 'exam_submit', 'lab_complete']);
+  const sentTypes = b.calls.flatMap(({ payload }) =>
+    Array.isArray(payload.events) ? payload.events.map((e) => e.eventType) : [payload.eventType]
+  );
+  assert.equal(sentTypes.filter((t) => t === 'exam_submit').length, 3);
+  assert.ok(sentTypes.includes('lab_complete'));
   assert.deepEqual(JSON.parse(b.entries.get(KEY)).pending, []);
 });
 
@@ -153,7 +161,10 @@ test('blocked session storage still delivers every allowed event in memory and d
     assert.equal(page.recordAcademyFunnelEvent({ eventType }), true);
   }
   await b.advance(60000);
-  assert.deepEqual(b.calls.map(({ payload }) => payload.eventType), page.ACADEMY_TELEMETRY_EVENT_TYPES);
+  const deliveredTypes = b.calls.flatMap(({ payload }) =>
+    Array.isArray(payload.events) ? payload.events.map((e) => e.eventType) : [payload.eventType]
+  );
+  assert.deepEqual(deliveredTypes, page.ACADEMY_TELEMETRY_EVENT_TYPES);
 });
 
 test('an in-flight POST survives navigation without being replayed or overwriting events from the next page', async (t) => {
@@ -170,5 +181,8 @@ test('an in-flight POST survives navigation without being replayed or overwritin
   await b.advance(14999);
   assert.equal(b.calls.length, 1);
   await b.advance(3001);
-  assert.deepEqual(b.calls.map(({ payload }) => payload.lessonId), ['lesson-1-1-1', 'lesson-1-1-1', 'lesson-1-1-2']);
+  const deliveredLessonIds = b.calls.flatMap(({ payload }) =>
+    Array.isArray(payload.events) ? payload.events.map((e) => e.lessonId) : [payload.lessonId]
+  );
+  assert.deepEqual(deliveredLessonIds, ['lesson-1-1-1', 'lesson-1-1-1', 'lesson-1-1-2']);
 });

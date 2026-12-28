@@ -180,7 +180,11 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 }
             } catch (_) { /* SSR / private-mode Safari */ }
             if (ensureInFlightUserId === user.id) return;
+            if (remoteEnsureInFlight.get(user.id) && (Date.now() - remoteEnsureInFlight.get(user.id)) < 15_000) {
+                return;
+            }
             ensureInFlightUserId = user.id;
+            try { ensureChannel?.postMessage?.({ type: 'in_flight', userId: user.id, ts: Date.now() }); } catch (_) {}
             const generation = identityRef.current.generation;
             try {
                 // Use the session passed in directly (avoids race condition where
@@ -242,10 +246,24 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 }
             } finally {
                 if (ensureInFlightUserId === user.id) ensureInFlightUserId = null;
+                try { ensureChannel?.postMessage?.({ type: 'done', userId: user.id, ts: Date.now() }); } catch (_) {}
             }
         }
 
         let ensureInFlightUserId = null;
+        const remoteEnsureInFlight = new Map();
+        let ensureChannel = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                ensureChannel = new BroadcastChannel('sp_ensure_profile_sync');
+                ensureChannel.onmessage = (ev) => {
+                    const msg = ev?.data;
+                    if (!msg || typeof msg.userId !== 'string') return;
+                    if (msg.type === 'in_flight') remoteEnsureInFlight.set(msg.userId, Number(msg.ts) || Date.now());
+                    else if (msg.type === 'done') remoteEnsureInFlight.delete(msg.userId);
+                };
+            }
+        } catch (_) { ensureChannel = null; }
 
         // Listen for auth changes - this includes INITIAL_SESSION event
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -381,6 +399,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             identityRef.current = { ...identityRef.current, generation: identityRef.current.generation + 1 };
             vipRequestRef.current++;
             if (vipRetryRef.current) { clearTimeout(vipRetryRef.current); vipRetryRef.current = null; }
+            try { ensureChannel?.close?.(); } catch (_) {}
             subscription.unsubscribe();
             clearTimeout(fallbackTimeout);
         };

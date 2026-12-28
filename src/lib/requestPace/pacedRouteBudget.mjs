@@ -141,18 +141,46 @@ export const PACED_ROUTE_BUDGETS = Object.freeze([
 // not per component, because every component that calls the route is counted
 // against the same cap.
 const lastSentAt = new Map();
+const SHARED_PACE_PREFIX = 'sp_paced_route_last_v1:';
 
-/** How long to wait before calling: the page's own delay, or longer if the route was just called. */
+function readSharedLastSent(name) {
+    try {
+        if (typeof globalThis.localStorage === 'undefined') return undefined;
+        const raw = globalThis.localStorage.getItem(`${SHARED_PACE_PREFIX}${name}`);
+        if (raw === null || raw === '') return undefined;
+        const val = Number(raw);
+        return Number.isFinite(val) ? val : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function writeSharedLastSent(name, ts) {
+    try {
+        if (typeof globalThis.localStorage === 'undefined') return;
+        const prev = readSharedLastSent(name);
+        if (prev === undefined || ts > prev) {
+            globalThis.localStorage.setItem(`${SHARED_PACE_PREFIX}${name}`, String(ts));
+        }
+    } catch {
+        /* ignore private-mode / SSR storage restrictions */
+    }
+}
+
+/** How long to wait before calling: the page's own delay, or longer if the route was just called (in this tab or another). */
 export function paceDelay(budget, ownDelayMs = 0, now = Date.now()) {
-    const last = lastSentAt.get(budget.name);
+    const localLast = lastSentAt.get(budget.name);
+    const sharedLast = readSharedLastSent(budget.name);
+    const last = localLast === undefined ? sharedLast : sharedLast === undefined ? localLast : Math.max(localLast, sharedLast);
     const own = Math.max(0, Number(ownDelayMs) || 0);
     if (last === undefined) return own;
     return Math.max(own, last + budget.minGapMs - now);
 }
 
-/** Record that the route is being called now. */
+/** Record that the route is being called now (shared across tabs via localStorage). */
 export function notePacedSend(budget, now = Date.now()) {
     lastSentAt.set(budget.name, now);
+    writeSharedLastSent(budget.name, now);
 }
 
 /**
@@ -172,4 +200,13 @@ export function pacedTimeout(budget, callback, ownDelayMs = 0, clock = {}) {
 /** For tests: forget every recorded call. */
 export function resetPaceForTests() {
     lastSentAt.clear();
+    try {
+        if (typeof globalThis.localStorage !== 'undefined') {
+            for (const budget of PACED_ROUTE_BUDGETS) {
+                globalThis.localStorage.removeItem(`${SHARED_PACE_PREFIX}${budget.name}`);
+            }
+        }
+    } catch {
+        /* ignore */
+    }
 }
