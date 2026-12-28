@@ -46,9 +46,12 @@ const card = () => compile('../src/components/messenger/AgentStatementCard.js', 
 test('the bottom line says who owes whom in plain words', () => {
     assert.equal(display.statementHeadline(statement()), 'You Owe KINGS CLUB 1,000.00');
     assert.equal(display.statementHeadline(statement({ bottom_line: { direction: 'club_owes_agent', amount: 3072.98, counterparty: 'KINGS CLUB', document: 'receipt', number: 'CA-2026-00033370', numbers: ['CA-2026-00033370'], status: 'paid' } })),
-        'KINGS CLUB Owes You 3,072.98');
-    assert.equal(display.statementHeadline(statement({ bottom_line: { direction: 'upline_owes_agent', amount: 5, counterparty: 'BigDog', document: 'receipt', number: 'R1', status: 'paid' } })), 'BigDog Owes You 5.00');
+        'KINGS CLUB Paid You 3,072.98');
+    assert.equal(display.statementHeadline(statement({ bottom_line: { direction: 'upline_owes_agent', amount: 5, counterparty: 'BigDog', document: 'receipt', number: 'R1', status: 'paid' } })), 'BigDog Paid You 5.00');
     assert.equal(display.statementHeadline(statement({ bottom_line: { direction: 'none', amount: 0, counterparty: 'KINGS CLUB' } })), 'Nothing Owed This Week');
+    const invoice = statement().bottom_line;
+    assert.equal(display.statementHeadline({ bottom_line: { ...invoice, remaining: 2.25 } }), 'You Owe KINGS CLUB 2.25');
+    assert.equal(display.statementHeadline({ bottom_line: { ...invoice, remaining: 0, status: 'paid' } }), 'Nothing Owed This Week');
     assert.equal(display.statementHeadline({}), 'Statement Unavailable');
     assert.equal(display.statementDocumentLine(statement()), 'Invoice CA-2026-00033354 · Unpaid');
     assert.equal(display.statementDocumentLine(statement({ bottom_line: { direction: 'agent_owes_club', amount: 1000, counterparty: 'KINGS CLUB', document: 'invoice', number: 'CA-1', status: 'overdue' } })), 'Invoice CA-1 · Overdue');

@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 978,
-  "liveVerifiedTableCount": 978,
+  "tableCount": 980,
+  "liveVerifiedTableCount": 980,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -17273,6 +17273,38 @@
         "source_fingerprint",
         "total_rake",
         "tournament_rake"
+      ]
+    },
+    "weekly_games_sends": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "id",
+        "resend_id",
+        "sent_at",
+        "status",
+        "subscription_id",
+        "week_key"
+      ]
+    },
+    "weekly_games_subscriptions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "confirm_expires_at",
+        "confirm_token_hash",
+        "confirmed_at",
+        "created_at",
+        "email",
+        "id",
+        "latitude",
+        "longitude",
+        "radius_miles",
+        "state",
+        "status",
+        "unsubscribed_at",
+        "updated_at",
+        "user_id"
       ]
     },
     "weekly_hand_sends": {

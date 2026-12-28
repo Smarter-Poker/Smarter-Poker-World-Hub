@@ -23,9 +23,9 @@ const INSTRUCTIONS = {
     'Return here and try location again',
   ],
   desktop: [
-    'Open site controls beside the address bar',
-    'Change Location permission to Allow',
-    'Reload this page and try location again',
+    'On Mac, Open System Settings, Privacy & Security, Location Services.',
+    'Enable Your Browser. For The Chrome App, Look For Google Chrome.',
+    'Allow Location For Smarter.Poker In Site Settings. Keep This Window Visible And Try Location Again.',
   ],
 };
 

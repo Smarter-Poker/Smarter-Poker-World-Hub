@@ -1877,6 +1877,8 @@ jobs:
             __tests__/a-signup-code-is-never-dropped.law.test.mjs \
             __tests__/every-referral-is-paid.law.test.mjs \
             __tests__/growth-referral-attribution-city.law.test.mjs \
+            __tests__/weekly-games-digest.law.test.mjs \
+            __tests__/weekly-games-digest.test.mjs \
             __tests__/build-2-deliverables.test.mjs \
             __tests__/retired-error-provider.test.mjs \
             __tests__/notification-feed-recovery.test.mjs \

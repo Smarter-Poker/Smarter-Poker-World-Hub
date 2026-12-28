@@ -19,6 +19,7 @@ import {
     ShoppingCart, Sigma, Swords, Vault, WalletCards,
 } from 'lucide-react';
 import { getWorldMenuByKey, resolveWorldMenu } from './worldMenuNavigation';
+import { WEEKLY_GAMES_EMAIL_ON } from '../lib/retention/weeklyGamesSwitch.mjs';
 
 // NOTE: sign-out lives in exactly ONE place — HamburgerMenu.handleLogout,
 // which clears the full cache list (sp-social-user, sp-vip-status,
@@ -350,6 +351,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Reels', '/hub/reels?category=for-you', MenuIcons.video),
             createMenuItem.navigation('News', '/hub/news'),
             createMenuItem.navigation('Poker Near Me', '/hub/poker-near-me/lobby'),
+            ...(WEEKLY_GAMES_EMAIL_ON ? [createMenuItem.navigation('Weekly Games', '/hub/weekly-games')] : []),
             createMenuItem.navigation('Home Games', '/hub/home-games'),
             createMenuItem.navigation('Session History', '/hub/session-history'),
             createMenuItem.navigation('Odds Calculator', '/hub/poker-tools'),
@@ -1142,6 +1144,7 @@ export const MENU_CONFIGS = {
             createMenuItem.divider(),
             createMenuItem.section('Quick Links'),
             createMenuItem.navigation('Poker Near Me', '/hub/poker-near-me/lobby'),
+            ...(WEEKLY_GAMES_EMAIL_ON ? [createMenuItem.navigation('Weekly Games', '/hub/weekly-games')] : []),
             createMenuItem.navigation('Home Games', '/hub/home-games'),
             createMenuItem.navigation('Promotions', '/hub/promotions')
         ],

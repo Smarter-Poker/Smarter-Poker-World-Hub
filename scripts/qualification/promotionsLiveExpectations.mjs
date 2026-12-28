@@ -121,6 +121,22 @@ export function pastTheTerms(body) {
   return Array.isArray(body) ? body.map(read) : read(body);
 }
 
+const OWN_PROVIDERS = new Set(['smarter', 'smarterpoker']);
+
+/** Partner tasks in a feed answer. Our own survey is not one, so a feed of only that is empty. */
+export const partnerTasksIn = (offers) => (Array.isArray(offers) ? offers : [])
+  .filter((offer) => offer && !OWN_PROVIDERS.has(String(offer.provider || '').trim().toLowerCase())).length;
+
+/**
+ * Whose fault a list with only our survey is. On December 27 the feed held 28 partner tasks
+ * and the page had opened on a key that hid them; the issue said only that they were missing.
+ */
+export function onlyTheSurvey({ partnerTasks, key }) {
+  return partnerTasks > 0
+    ? `the feed holds ${partnerTasks} partner tasks for this phone, and the page opened on "${key || 'no key'}" lists only the player survey`
+    : 'the feed holds the player survey and no partner task for this phone';
+}
+
 const BAD_TEXT = [
   ['a raw server code', /\b[A-Z]{3,}(?:_[A-Z0-9]{2,})+\b/],
   ['an undecoded character', /&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);/i],

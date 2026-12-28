@@ -30,6 +30,7 @@ import {
   newerFeed,
   nextEasyTask,
   readFeedPayload,
+  openingTaskKey,
   shownTaskKeys,
   taskKeyFromLink,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
@@ -261,13 +262,16 @@ export default function UnifiedEarnFeed() {
 
   const keys = shownTaskKeys(feed?.offers, favoriteIds);
   // Taking the last saved task away takes its key away too.
-  const lit = keys.find((key) => key.id === pressedKey) || keys[0] || TASK_KEYS[1];
+  const pressed = keys.find((key) => key.id === pressedKey);
+  const lit = pressed || keys.find((key) => key.id === openingTaskKey(feed)) || TASK_KEYS[1];
+  // Opened on Highest Pay because nothing here is easy: our survey still leads, as under Easy.
+  const opening = !pressed && lit.id === 'top';
   const searching = Boolean(query.trim());
   const { tasks: listed, elsewhere } = useMemo(
-    () => listTasks(feed, { key: lit.id, query, savedIds: favoriteIds, allDevices }),
-    [feed, lit.id, query, favorites, allDevices],
+    () => listTasks(feed, { key: lit.id, query, savedIds: favoriteIds, allDevices, surveyFirst: opening }),
+    [feed, lit.id, query, favorites, allDevices, opening],
   );
-  const picks = lit.id === 'easy' && !searching ? becausePicks(feed) : [];
+  const picks = (lit.id === 'easy' || opening) && !searching ? becausePicks(feed) : [];
   const offers = picks.length > 0 ? listed.filter((offer) => !picks.includes(offer)) : listed;
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -631,7 +635,7 @@ export default function UnifiedEarnFeed() {
     : null;
   const { streak } = feed;
   const nextBestTask = nextEasyTask(feed)
-    || listTasks(feed, { key: keys[0]?.id || 'top' }).tasks.find((offer) => !isFeaturedPlayerSurvey(offer))
+    || listTasks(feed, { key: openingTaskKey(feed) }).tasks.find((offer) => !isFeaturedPlayerSurvey(offer))
     || null;
   const finishedTask = creditToast ? justFinished(completedRows, creditToast.before) : null;
 
@@ -923,7 +927,7 @@ export default function UnifiedEarnFeed() {
             <section className={styles.list} aria-label={feed.because.title}>
               <h3 className={styles.subhead}>{feed.because.title}</h3>
               {picks.map(card)}
-              {offers.length > 0 ? <h3 className={styles.subhead}>More Easy Tasks</h3> : null}
+              {offers.length > 0 ? <h3 className={styles.subhead}>{opening ? 'More Tasks' : 'More Easy Tasks'}</h3> : null}
             </section>
           ) : null}
 

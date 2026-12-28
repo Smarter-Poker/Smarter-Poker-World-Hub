@@ -89,7 +89,7 @@ function clubHtml(details, variant, legacy = false) {
 test('all three club statement and legacy designs distinguish player results, rake split, full net and unpaid invoice', () => {
     for (const variant of ['overview', 'ledger', 'compact']) for (const legacy of [false, true]) {
         const html = clubHtml(clubDetails, variant, legacy);
-        for (const text of ['Players Lost', '7,896.86', 'Cash Rake', '4,830.99', 'Tournament Rake', '323.82', 'Total Rake', '5,154.81', 'Full Weekly Net · Club Owes Union', '4,511.16', 'Invoice Unpaid · Club Owes Union', '1,253.62', 'Not An Additional Payment Request']) assert.ok(html.includes(text), `${variant}/${legacy}: ${text}`);
+        for (const text of ['Players Lost', '7,896.86', 'Cash Rake', '4,830.99', 'Tournament Rake', '323.82', 'Total Rake', '5,154.81', 'Full Weekly Net · Club To Union', '4,511.16', 'Invoice Balance · Club To Union', '1,253.62', 'Not An Additional Payment Request']) assert.ok(html.includes(text), `${variant}/${legacy}: ${text}`);
     }
 });
 test('saved and delivered prospective statements collect only player results after rakeback', () => {
@@ -105,14 +105,14 @@ test('saved and delivered prospective statements collect only player results aft
 test('winning clubs and even weeks use explicit result conventions, never the ECO sign', () => {
     for (const variant of ['overview', 'ledger', 'compact']) {
         const html = clubHtml({ ...clubDetails, weekly_player_results: { ...clubDetails.weekly_player_results, total_net_loss: -200, weekly_net_due_to_union: -350, eco_charge: 999 }, settlement: { ...clubDetails.settlement, direction: 'union owes club', remaining: 80 } }, variant);
-        assert.match(html, /Players Won/); assert.match(html, /Full Weekly Net · Union Owes Club/); assert.match(html, /Invoice Unpaid · Union Owes Club/); assert.doesNotMatch(html, /999/);
+        assert.match(html, /Players Won/); assert.match(html, /Full Weekly Net · Union To Club/); assert.match(html, /Invoice Balance · Union To Club/); assert.doesNotMatch(html, /999/);
         assert.match(clubHtml({ ...clubDetails, weekly_player_results: { ...clubDetails.weekly_player_results, total_net_loss: 0, weekly_net_due_to_union: 0 } }, variant), /Full Weekly Net · Even/);
     }
 });
 test('unavailable splits preserve independently recorded results and never invent zeros or debt direction', () => {
     const html = clubHtml({ ...clubDetails, rake_status: 'unavailable', cash_rake: 0, tournament_rake: 0 }, 'overview');
     assert.match(html, /Players Lost/); assert.match(html, /7,896.86/); assert.match(html, /Cash Rake<\/dt><dd[^>]*>Unavailable/);
-    const missing = clubHtml(null, 'overview'); assert.match(missing, /Players Won \/ Lost/); assert.doesNotMatch(missing, /Club Owes Union|Union Owes Club/);
+    const missing = clubHtml(null, 'overview'); assert.match(missing, /Players Won \/ Lost/); assert.doesNotMatch(missing, /Club To Union|Union To Club/);
     const invalid = clubHtml({ ...clubDetails, weekly_player_results: { ...clubDetails.weekly_player_results, sign_convention: 'unknown' } }, 'compact');
     assert.doesNotMatch(invalid, /Players Lost|4,511.16/);
 });
@@ -144,5 +144,14 @@ test('actual message API obtains club details only through the verified recipien
     denied = true; await handler(request, res); assert.equal(result.messages[0].media_metadata.weekly_club_details, null);
     failure = true; await handler(request, res); assert.equal(status, 503);
     const settled = clubHtml({ ...clubDetails, settlement: { ...clubDetails.settlement, direction: 'square', remaining: 0 } }, 'compact');
-    assert.match(settled, /Invoice Unpaid · Even/);
+    assert.match(settled, /No Balance Due/);
+});
+
+test('a settled week with a nonzero original result does not claim a second debt', () => {
+    for (const delivered of [false, true]) {
+        const html = clubHtml({ ...clubDetails, settlement: { ...clubDetails.settlement, remaining: 0 } }, 'ledger', delivered);
+        assert.match(html, /No Balance Due/);
+        assert.doesNotMatch(html, /Invoice Unpaid|Owes Union|Owes Club/);
+        assert.match(html, /Retained Before Owner Wallet Funding/i);
+    }
 });
