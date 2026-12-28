@@ -1642,7 +1642,7 @@ function AcademyForReader({
                       <ChapterEntry href={courseStart ? `${href}?lesson=${courseStart.id}` : null} className={styles.courseRow}>
                         <BookOpen size={21} aria-hidden="true" />
                         <span><strong>{academyNavigationTitle(courseLang, course.id, course.title)}</strong><small>
-                          {done > 0 ? `${done} Of ${course.lessons.length} Lessons Complete` : countLabel(course.lessons.length, 'Lesson')}
+                          {done > 0 ? `${done} Of ${countLabel(course.lessons.length, 'Lesson')} Complete` : countLabel(course.lessons.length, 'Lesson')}
                           {completedLabSet.has(course.id) ? ' · Practice Complete' : ''}
                           {bestScores[course.id] ? ` · Quiz ${bestScores[course.id].scorePct}%` : ''}
                         </small></span>
@@ -2292,7 +2292,7 @@ function AcademyForReader({
                 </div>
                 <h2 style={{ margin: '6px 0 6px', fontSize: 18, fontWeight: 800 }}>{academyAssessmentTitle(courseLang, 'capstone', 'capstone', CAPSTONE_EXAM.title)}</h2>
                 <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-                  Score At Least {CAPSTONE_EXAM.passPct}% On {CAPSTONE_EXAM.questionCount} Questions Across All {ACADEMY_PHASES.length} Chapters To Earn Your
+                  Score At Least {CAPSTONE_EXAM.passPct}% On {countLabel(CAPSTONE_EXAM.questionCount, 'Question')} Across All {countLabel(ACADEMY_PHASES.length, 'Chapter')} To Earn Your
                   Verifiable Graduate Certificate, Permanent Badge, And <strong>{CAPSTONE_EXAM.rewardDiamonds} Diamonds</strong>.
                 </p>
               </div>

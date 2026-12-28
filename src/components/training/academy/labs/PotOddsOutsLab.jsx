@@ -1229,7 +1229,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 ? `${icmAnswered} Of ${ICM_SPOTS.length} ICM Spots Played`
                 : activeTab === 'endless'
                 ? `${countLabel(procAnswered, 'Hand')} Played · Goal 6`
-                : `${completedIds.size} Of ${SCENARIOS.length} Hands Played · Goal 6`}
+                : `${completedIds.size} Of ${countLabel(SCENARIOS.length, 'Hand')} Played · Goal 6`}
             </span>
           </div>
         </div>
@@ -2390,16 +2390,16 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               {correctDecisions} / {SCENARIOS.length} Correct Calls &amp; Folds
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
-              All {SCENARIOS.length} Pot Odds Scenarios Completed
+              All {countLabel(SCENARIOS.length, 'Pot Odds Scenario')} Completed
             </div>
             <p style={{ margin: 0, maxWidth: 500, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
               Here The Call Buys Every Remaining Card And Each Listed Out Wins. In A Live Hand, Allow For Later Bets, Ties And Draws That Can Still Lose.
-              Experiment With Any Bet Size In The Sandbox Tab Or Replay The {SCENARIOS.length} Hands.
+              Experiment With Any Bet Size In The Sandbox Tab Or Replay The {countLabel(SCENARIOS.length, 'Hand')}.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 6 }}>
               <button type="button" className="sp-po-primary-btn" onClick={handleRestartTrainer}>
                 <RotateCcw size={16} />
-                <span>Replay All {SCENARIOS.length} Hands</span>
+                <span>Replay All {countLabel(SCENARIOS.length, 'Hand')}</span>
               </button>
               <button
                 type="button"
