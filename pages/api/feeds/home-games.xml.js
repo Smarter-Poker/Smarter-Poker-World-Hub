@@ -95,6 +95,24 @@ const FEED_ITEMS = [
     guid: 'sp-vs-pokerrrr-2',
     description: 'Manage Live In-Person Felt Home Games, Bar Leagues, And Charity Tournaments With Smart TV Clocks And Physical Chip Calculators.',
   },
+  {
+    title: 'Club Commander Vs. PokerBROS (Live In-Person Home Games)',
+    link: `${SITE}/club-commander/vs-pokerbros`,
+    guid: 'sp-vs-pokerbros',
+    description: 'Zero-Rake Live Felt Home Game Software With Smart TV Blind Clocks, Mobile Waitlists, And Local Player Discovery.',
+  },
+  {
+    title: 'Club Commander Vs. ClubGG (Live Home Games & Leagues)',
+    link: `${SITE}/club-commander/vs-clubgg`,
+    guid: 'sp-vs-clubgg',
+    description: 'Run Live In-Person Home Games And Bar Poker Leagues With Smart TV Clocks, Privacy-First RSVPs, And Free Player Discovery.',
+  },
+  {
+    title: 'Corporate & Office Poker Night Tournament Software',
+    link: `${SITE}/club-commander/corporate-and-office-poker-nights`,
+    guid: 'sp-corporate-office-poker-nights',
+    description: 'Host Company Team-Building Poker Nights And Multi-Table Office Events With Browser Smart TV Clocks And QR Check-In.',
+  },
 ];
 
 function escapeXml(str) {

@@ -6,19 +6,24 @@ import { getAccessToken } from '../../../lib/authUtils';
 import { planner } from '../../../lib/home-games/plannerRpc';
 import { getLocalDateKey, nextGameDate } from '../../../lib/home-games/playerSchedule.mjs';
 import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
-import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
-import { eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
+import { venueTimeZone, scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
+import { suggestedNights, savedScheduleMatches, eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
 import { makeIdemKey } from './requests';
 
 // The manage page keeps this mounted after it is first opened, so a game the
 // host started typing is still here when they close the dialog and come back.
 export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview, group, events }) {
   const zone = scheduleTimeZoneForVenue(group);
+  const areaZone = venueTimeZone({state: group?.state});
+  const needsReview = areaZone && areaZone !== zone;
+  const [confirmedZone, confirmZone] = useState('');
+  const nights = isOpen ? suggestedNights(group,events) : [];
   const busy = useRef(false);
   const [review, setReview] = useState('');
   const [eventData, setEventData] = useState({
     scheduled_date: '',
-    scheduled_time: '19:00',
+    scheduled_time: /^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(group?.typical_time) ? group.typical_time.slice(0,5) : '19:00',
+    buyin_min:group?.typical_buyin_min ?? '', buyin_max:group?.typical_buyin_max ?? '',
     title: '', food_drinks: '', allow_guests: false, guest_limit: 1, min_players: Math.min(4,group?.max_players||9),
     stakes: group?.default_stakes || group?.stakes || '$1/$2',
     game_type: group?.default_game_type || group?.game_type || 'nlhe',
@@ -57,6 +62,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
 
   useEffect(() => {
     if (isOpen) {
+      confirmZone('');
       setMinDate(getLocalDateKey(zone));
     }
   }, [isOpen, zone]);
@@ -71,6 +77,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
 
   async function handleSubmit() {
     if (busy.current || submitting || review) return;
+    if (needsReview && confirmedZone !== zone) return toast.error('Confirm The Room Time Zone Before Scheduling.');
     const problem = eventProblem(eventData, zone);
     if (problem) return toast.error(problem);
     const token = getAccessToken();
@@ -93,6 +100,8 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
           group_id: group.id,
           scheduled_date: eventData.scheduled_date,
           start_time: eventData.scheduled_time,
+          buyin_min:eventData.buyin_min === '' ? undefined : Number(eventData.buyin_min),
+          buyin_max:eventData.buyin_max === '' ? undefined : Number(eventData.buyin_max),
           title: eventData.title.trim() || undefined,
           min_players: eventData.min_players,
           allow_guests: eventData.allow_guests,
@@ -107,6 +116,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
 
       const data = await res.json();
       const created = res.ok && !data?.error && data?.success !== false
+        && savedScheduleMatches(data.event,group.id,eventData,zone)
         && typeof data?.event?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.event.id);
       if (created) {
         idemKeyRef.current = makeIdemKey();
@@ -167,6 +177,18 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
         </div>}
         <fieldset className="min-w-0 p-4 space-y-4" disabled={submitting || !!review}>
           <p className="text-sm text-[#C9E4FF]">Room Time Zone · {zone}. Players Contact You Directly For The Address. Keep It Out Of Game Notes And Templates.</p>
+          {needsReview && <div className="rounded-xl border border-[#6694BF] bg-[#0B1C34] p-3 text-white">
+            <p role="alert">The Usual Zone For This State Is {areaZone}. Check Settings If The Room Clock Is Wrong.</p>
+            <label className="flex items-center gap-2 py-3"><input type="checkbox" checked={confirmedZone===zone}
+              onChange={e=>confirmZone(e.target.checked?zone:'')}/>Use {zone} For This Game</label>
+          </div>}
+          {nights.length>0 && <section aria-label="Dates From Room Settings" className="space-y-2 rounded-xl border border-[#39638D] bg-[#07182D] p-3 text-white">
+            <h3>Suggested Dates · {zone}</h3>
+            <p className="text-sm text-[#C9E4FF]">Choose A Date To Review. Nothing Is Published Until You Schedule.</p>
+            <div className="flex flex-wrap gap-2">{nights.map(({date,time})=><button key={date} type="button" className="cmd-btn cmd-btn-secondary"
+              aria-pressed={eventData.scheduled_date===date && eventData.scheduled_time===time}
+              onClick={()=>setEventData(old=>({...old,scheduled_date:date,scheduled_time:time}))}>{date} · {time}</button>)}</div>
+          </section>}
           <details className="space-y-3">
             <summary className="cursor-pointer py-2">Saved Templates And Quick Dates</summary>
             <label className="block">Templates<select className="w-full cmd-input" value="" onChange={e=>{
@@ -176,7 +198,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
               const template=templates[name];
               // Old templates can have null optional fields. Reset those
               // instead of reusing notes from the previous game.
-              setEventData(old => ({ ...old, title:template.title ?? '', notes:template.notes ?? '',
+              setEventData(old => ({ ...old, buyin_min:group?.typical_buyin_min ?? '',buyin_max:group?.typical_buyin_max ?? '',title:template.title ?? '', notes:template.notes ?? '',
                 stakes:template.stakes ?? '', food_drinks:template.food_drinks ?? '',
                 game_type:template.game_type ?? '', scheduled_time:template.scheduled_time ?? '',
                 min_players:template.min_players ?? 2, max_players:template.max_players ?? old.max_players,
@@ -197,7 +219,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
             <select className="w-full cmd-input" value="" onChange={e=>{
               const game=events.find(item=>item.id===e.target.value);
               if (!game) return;
-              setEventData(prev=>({...prev,title:game.title||'',scheduled_time:game.start_time?.slice(0,5)||prev.scheduled_time,
+              setEventData(prev=>({...prev,buyin_min:game.buyin_min??'',buyin_max:game.buyin_max??'',title:game.title||'',scheduled_time:game.start_time?.slice(0,5)||prev.scheduled_time,
                 game_type:game.game_type||prev.game_type,stakes:game.stakes||'',min_players:game.min_players||2,max_players:game.max_players||9,
                 notes:game.special_rules||'',food_drinks:game.food_drinks||'',allow_guests:!!game.allow_guests,guest_limit:game.guest_limit||1}));
             }}>
@@ -233,6 +255,12 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
           </div>
 
           <div>
+            <div className="grid grid-cols-2 gap-3 mb-3">
+              {['buyin_min','buyin_max'].map(key=><label key={key} className="min-w-0 text-sm text-white">{key==='buyin_min'?'Minimum Buy-In':'Maximum Buy-In'}
+                <input type="number" min="0" max="1000000" step="1" className="cmd-input w-full" id={'schedule-'+key}
+                  value={eventData[key]} onChange={e=>setEventData(old=>({...old,[key]:e.target.value}))}/>
+              </label>)}
+            </div>
             <label htmlFor="schedule-home-game-stakes" className="block text-sm font-medium text-white mb-2">Stakes</label>
             <input
               id="schedule-home-game-stakes" maxLength={40}

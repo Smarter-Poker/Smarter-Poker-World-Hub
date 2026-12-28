@@ -79,7 +79,8 @@ const DESKTOP_STEPS = [
 ];
 
 export default function LocationEnableModal({ 
-  isOpen, 
+  isOpen,
+  gpsError,
   onClose, 
   onRetry,
   onManualEntry,
@@ -87,7 +88,6 @@ export default function LocationEnableModal({
   const [deviceType, setDeviceType] = useState('desktop');
   const [browserName, setBrowserName] = useState('browser');
   const [isPwa, setIsPwa] = useState(false);
-  const [permissionState, setPermissionState] = useState('denied');
   const [retrying, setRetrying] = useState(false);
   const { dialogRef, initialFocusRef } = useAccessibleDialog({
     open: isOpen,
@@ -99,21 +99,27 @@ export default function LocationEnableModal({
     setBrowserName(detectBrowser());
     setIsPwa(isStandalone());
 
-    // Check permission state
-    if (typeof navigator !== 'undefined' && navigator.permissions) {
-      navigator.permissions.query({ name: 'geolocation' }).then(status => {
-        setPermissionState(status.state);
-        status.onchange = () => {
-          setPermissionState(status.state);
-          if (status.state === 'granted' && onRetry) {
-            onRetry();
-          }
-        };
-      }).catch(() => {
-        setPermissionState('denied');
-      });
-    }
   }, []);
+
+  useEffect(() => {
+    // Poker Near Me owns its active watch. Preserve permission-change
+    // recovery for other callers only while their dialog is actually open.
+    if (!isOpen || gpsError !== undefined || !navigator.permissions?.query) return;
+    let disposed = false;
+    let permission;
+    const changed = () => {
+      if (!disposed && permission?.state === 'granted') onRetry?.();
+    };
+    navigator.permissions.query({name:'geolocation'}).then(status => {
+      if (disposed) return;
+      permission = status;
+      permission.addEventListener?.('change', changed);
+    }).catch(() => { /* The retry button still requests location directly. */ });
+    return () => {
+      disposed = true;
+      permission?.removeEventListener?.('change', changed);
+    };
+  }, [isOpen, gpsError, onRetry]);
 
   const handleRetry = useCallback(() => {
     setRetrying(true);
@@ -202,7 +208,7 @@ export default function LocationEnableModal({
             </div>
             <div>
               <div id="location-enable-title" className="location-enable-modal__title" style={{ fontSize: 18, fontWeight: 800, color: '#e6edf5', letterSpacing: '-0.3px' }}>Enable Location</div>
-              <div id="location-enable-description" className="location-enable-modal__description" style={{ fontSize: 12, color: '#9fbacc', marginTop: 1 }}>Find Poker Rooms Near You Instantly</div>
+              <div id="location-enable-description" className="location-enable-modal__description" style={{ fontSize: 12, color: '#9fbacc', marginTop: 1 }}>{gpsError ? <span role="alert">{gpsError}</span> : 'Find Poker Rooms Near You Instantly'}</div>
             </div>
           </div>
           <button

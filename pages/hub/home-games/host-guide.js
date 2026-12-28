@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -8,7 +9,19 @@ import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeo
 import { HOST_GUIDE_DESCRIPTION, HOST_GUIDE_FAQ, HOST_GUIDE_PATH, HOST_GUIDE_SECTIONS, HOST_GUIDE_TITLE } from '../../../src/lib/home-games/hostGuide.mjs';
 
 // The public host guide. Static content, no data reads, safe to cache.
+const HOST_READINESS_STEPS = [
+  { id: 'chips', label: 'Calculate Chip Set Denominations & Starting Stacks', href: '/tools/home-game-kit', cta: 'Chip Calculator' },
+  { id: 'clock', label: 'Configure Blind Levels & Payout Splits In Browser', href: '/tools/home-game-director', cta: 'Blind Clock' },
+  { id: 'rules', label: 'Print House Rules & Cash Bank Sheet Templates', href: '/club-commander/home-game-templates', cta: 'Templates' },
+  { id: 'poster', label: 'Print 1-Page QR Table Tent & Calendar Invite (.ICS)', href: '/club-commander/home-game-qr-poster', cta: 'QR Poster' },
+  { id: 'listing', label: 'Publish Your Free Home Game Directory Listing', href: '/hub/commander/home-games/create', cta: 'Create Listing' },
+  { id: 'commander', label: 'Upgrade Recurring Leagues To Club Commander ($1 First Month)', href: '/club-commander/home-game-and-league-software', cta: 'Club Commander' },
+];
+
 export default function HomeGameHostGuide() {
+  const [checkedSteps, setCheckedSteps] = useState({});
+  const toggleStep = (id) => setCheckedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
+  const completedCount = Object.values(checkedSteps).filter(Boolean).length;
   const faq = {
     '@context': 'https://schema.org', '@type': 'FAQPage',
     mainEntity: HOST_GUIDE_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
@@ -46,6 +59,22 @@ export default function HomeGameHostGuide() {
           <h2>{s.heading}</h2>
           <ul>{s.points.map((p) => <li key={p}>{p}</li>)}</ul>
         </section>)}
+        <section className="hg-guide-card" data-testid="host-readiness-checklist">
+          <h2>Interactive Host Readiness Checklist ({completedCount}/{HOST_READINESS_STEPS.length} Ready)</h2>
+          <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+            {HOST_READINESS_STEPS.map((item) => (
+              <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '8px 10px', background: 'rgba(5,11,20,0.65)', border: '1px solid rgba(148,184,224,0.2)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 14, color: checkedSteps[item.id] ? '#7dd3fc' : '#eaf3ff', textDecoration: checkedSteps[item.id] ? 'line-through' : 'none' }}>
+                  <input type="checkbox" checked={Boolean(checkedSteps[item.id])} onChange={() => toggleStep(item.id)} />
+                  <span>{item.label}</span>
+                </label>
+                <Link href={item.href} style={{ fontSize: 12.5, fontWeight: 800, color: '#38bdf8', textDecoration: 'none' }}>
+                  {item.cta} →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
         <section className="hg-guide-card">
           <h2>Common Questions</h2>
           <dl>{HOST_GUIDE_FAQ.map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
