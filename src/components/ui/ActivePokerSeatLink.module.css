@@ -16,6 +16,12 @@
   color: white;
 }
 
+.card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
 .seat, .notice {
   box-sizing: border-box;
   min-width: 0;
@@ -37,8 +43,57 @@
 .seat {
   position: relative;
   isolation: isolate;
+  width: 100%;
   padding-left: 39%;
   cursor: pointer;
+}
+
+.eyebrow {
+  padding-right: 34px;
+}
+
+.noticeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dismiss,
+.dismissNotice {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1.5px solid rgba(196, 224, 248, 0.72);
+  background: rgba(4, 18, 42, 0.86);
+  color: #eef7ff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.dismiss {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+}
+
+.dismiss:hover,
+.dismissNotice:hover {
+  background: rgba(16, 48, 96, 0.96);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.dismiss:active,
+.dismissNotice:active {
+  transform: scale(0.94);
 }
 
 .seat::before {
@@ -57,7 +112,7 @@
   text-shadow: 0 2px 2px #000;
 }
 
-.action, .notice button {
+.action, .retry {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -88,7 +143,13 @@
   outline-offset: -5px;
 }
 
-.seat:active .action, .notice button:active {
+.dock .dismiss:focus-visible,
+.dock .dismissNotice:focus-visible {
+  outline: 2px solid #69ddff;
+  outline-offset: 2px;
+}
+
+.seat:active .action, .retry:active {
   transform: translateY(1px);
 }
 
