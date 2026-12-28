@@ -476,3 +476,10 @@ test('the footer gate makes a page tall with real content, not a minimum height 
     assert.doesNotMatch(spec.replace(helper, ''), /style\.minHeight\s*=/, 'every tall page must go through makePageTall');
     assert.equal(spec.match(/await makePageTall\(page\)/g)?.length, 2);
 });
+
+test('the merchandise sample tracks an approved detail page across product retirements', () => {
+    const suite = read('e2e/global-footer-visual.spec.ts');
+    assert.match(suite, /productId: signatureMerch\[0\]\.key/);
+    assert.match(suite, /must be an approved detail page`\)\.toBe\(200\)/);
+    assert.match(read('pages/hub/merch-store/[productId].js'), /paths: signatureMerch\.map/);
+});

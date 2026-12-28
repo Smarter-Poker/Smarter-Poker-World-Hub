@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page, type APIRequestContext } 
 import fs from 'node:fs';
 import path from 'node:path';
 import footerRegistry from '../src/config/world-footer-navigation.json';
+import { signatureMerch } from '../src/data/signatureMerch.mjs';
 import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
 import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.mjs';
 import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
@@ -113,7 +114,7 @@ const dynamicSamples: Record<string, string> = {
   page: '2',
   pageId: 'sample',
   pnmTab: 'venues',
-  productId: 'card-protector-gold',
+  productId: signatureMerch[0].key,
   rewardId: 'daily_login',
   slug: 'sample',
   state: 'il',
@@ -558,6 +559,9 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
             timeout: 30_000,
           });
           expect(response.status(), `${sourceRoute} returned a server error`).toBeLessThan(500);
+          if (sourceRoute === '/hub/merch-store/[productId]') {
+            expect(response.status(), `${sampledRoute} must be an approved detail page`).toBe(200);
+          }
           const html = await response.text();
           if (sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && !cityWeekendSample.path) {
             if (cityWeekendSample.complete) {

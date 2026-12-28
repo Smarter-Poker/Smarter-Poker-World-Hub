@@ -29,7 +29,7 @@ export async function validateFixtures(repo = REPO_ROOT) {
 
   const V = await load(repo, 'src/lib/store/verifiedCheckoutUrl.mjs');
   assert.ok(
-    V.merchandiseDiamondOfferConfirmation(F.USER_ID, [{ id: 'hoodie-neural', variantId: 'hoodie-neural-s', quantity: 1, unitDiamonds: 6000 }]),
+    V.merchandiseDiamondOfferConfirmation(F.USER_ID, [{ id: 'signature-hoodie-black-white', variantId: 'signature-hoodie-black-white-s', quantity: 1, unitDiamonds: 7900 }]),
     'merchandise diamond offer confirmation',
   );
 

@@ -566,3 +566,22 @@
 .clubCrop {
   composes: cutout from '../diamond-store/ClubProductArt.module.css';
 }
+
+.mediaStage[data-named='true'] {
+  bottom: 64px;
+}
+
+.mediaRail[data-named='true'] {
+  bottom: 4px;
+  justify-content: center;
+}
+
+.mediaRail[data-named='true'] button {
+  width: min(46%, 180px);
+  height: 48px;
+  font: 700 14px/1.1 var(--font-inter), Arial, sans-serif;
+}
+
+.mediaRail[data-named='true'] button[aria-pressed='true'] {
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+}

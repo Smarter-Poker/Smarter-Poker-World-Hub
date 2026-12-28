@@ -587,7 +587,7 @@ test('cart and merchandise operations cannot complete into a replacement account
   assert.match(cart, /const expectedCartOwnerId = synchronousAccountId \|\| 'guest'/);
   assert.match(
     cart,
-    /const visibleCart =\s*!authChecking && cartOwnerId === expectedCartOwnerId && hydrated \? cart : \[\]/
+    /const visibleCart =\s*!authChecking && cartOwnerId === expectedCartOwnerId && hydrated\s*\? cart\.filter\(isVisibleCartLine\)\s*: \[\]/
   );
   assert.match(cart, /const diamondItems = visibleCart\.filter/);
   assert.match(cart, /const vipItems = visibleCart\.filter/);

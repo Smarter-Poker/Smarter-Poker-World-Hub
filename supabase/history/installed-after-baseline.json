@@ -3337,6 +3337,12 @@
       "sha256": "e9cf65f9e6adf76cd258b27b16212ca676f7d2cf093f16767749464b3d03d159",
       "installedVersion": "20261227192608",
       "installedName": "club_page_posts_realtime"
+    },
+    {
+      "path": "supabase/migrations/20261228024207_merch_reservation_isolated_fixtures.sql",
+      "sha256": "d1d9a804bd35509d38727d2654a3c6d7db52bb559215c46653e16b77597bc18d",
+      "installedVersion": "20261228024207",
+      "installedName": "merch_reservation_isolated_fixtures"
     }
   ]
 }

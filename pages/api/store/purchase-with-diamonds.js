@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -390,7 +391,7 @@ export default async function handler(req, res) {
     if (cashValueRefusal) {
       return res.status(403).json(boundPurchaseResponse(cashValueRefusal));
     }
-    if ((catalogRows || []).length !== requestedIds.length) {
+    if ((catalogRows || []).length !== requestedIds.length || !requestedIds.every(isApprovedMerch)) {
       return res.status(400).json(
         boundPurchaseResponse({
           success: false,

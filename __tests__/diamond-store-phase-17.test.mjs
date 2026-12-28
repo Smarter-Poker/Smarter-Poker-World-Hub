@@ -130,7 +130,7 @@ test('marketplace detail media is an in-page, keyboard-dismissible gallery', asy
   assert.doesNotMatch(detail, /target=["']_blank["']/);
   assert.match(css, /\.mediaDialog/);
   assert.match(product, /resolveReviewedMerchArt/);
-  assert.match(product, /STATIC_DETAIL_IMAGES/);
+  assert.match(product, /\[art\.rightSleeveImage\]/);
   assert.doesNotMatch(product, /metadata\.gallery_images/);
   assert.match(product, /galleryImages=\{galleryImages\}/);
 });

@@ -52,7 +52,7 @@ const MARKETPLACE_COPY_ROUTES = [
   '/hub/vip-membership/compare',
   '/hub/vip-membership/manage',
   '/hub/merch-store',
-  '/hub/merch-store/hoodie-neural',
+  '/hub/merch-store/signature-hoodie-black-white',
   '/hub/merch-store/fulfillment',
   '/hub/smarter-rewards',
   '/hub/smarter-rewards/daily_login',
@@ -315,7 +315,8 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Design Previews' })).toBeVisible();
     await expect(page.getByText('Loading Merch Store...', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /View .* Details/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Preview / }).first()).toBeVisible();
+    await expect(page.getByText(/Diamond Altitude Hoodie|Royal Circuit Tee/)).toHaveCount(0);
   });
 
   test('live merchandise variants stay available and update both displayed prices', async ({ page }) => {
@@ -326,9 +327,9 @@ test.describe('5. Storefront Routes And Design Contract', () => {
         success: true,
         data: {
           items: [{
-            id: 'hoodie-neural',
-            name: 'Neural Network Hoodie',
-            description: 'Premium Hoodie With Neural Poker Design',
+            id: 'signature-hoodie-black-white',
+            name: 'Signature Hoodie · Black / White',
+            description: 'Black Hoodie With A White Embroidered Wordmark',
             category: 'apparel',
             price_usd: 60,
             price_diamonds: 6000,
@@ -347,18 +348,18 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     }));
 
     await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
-    const card = page.getByRole('article', { name: 'Diamond Altitude Hoodie' });
+    const card = page.getByRole('article', { name: 'Signature Hoodie · Black / White' });
     await expect(card).toBeVisible({ timeout: 15000 });
     await expect(card.getByText('Sold Out', { exact: true })).toHaveCount(0);
-    await card.getByRole('link', { name: 'View Diamond Altitude Hoodie Details' }).click();
-    await expect(page).toHaveURL('/hub/merch-store/hoodie-neural');
-    await expect(page.getByRole('heading', { level: 1, name: 'Diamond Altitude Hoodie' })).toBeVisible();
+    await card.getByRole('link', { name: 'View Signature Hoodie · Black / White Details' }).click();
+    await expect(page).toHaveURL('/hub/merch-store/signature-hoodie-black-white');
+    await expect(page.getByRole('heading', { level: 1, name: 'Signature Hoodie · Black / White' })).toBeVisible();
     await card.getByRole('button', { name: 'Black / 2XL' }).click();
     await expect(card.getByText('$62', { exact: true })).toBeVisible();
     await expect(card.getByRole('button', { name: /With Card For \$62/ })).toBeEnabled();
     const diamondButton = card.getByRole('button', { name: /With 6,200 Diamonds/ });
     await expect(diamondButton).toHaveCount(0);
-    await card.getByRole('button', { name: 'Add Diamond Altitude Hoodie To Cart' }).click();
+    await card.getByRole('button', { name: 'Add Signature Hoodie · Black / White To Cart' }).click();
     await expect(page.getByRole('navigation', { name: 'Marketplace Commerce' }).getByRole('link', { name: /Cart/ })).toContainText('1');
   });
 
@@ -387,9 +388,9 @@ test.describe('5. Storefront Routes And Design Contract', () => {
           success: true,
           data: {
             items: [{
-              id: 'hoodie-neural',
-              name: 'Diamond Altitude Hoodie',
-              description: 'Heavyweight Black Hoodie With The Diamond Altitude Circuit Graphic',
+              id: 'signature-hoodie-black-white',
+              name: 'Signature Hoodie · Black / White',
+              description: 'Black Hoodie With A White Embroidered Wordmark',
               category: 'apparel',
               price_usd: 60,
               price_diamonds: 6000,
@@ -407,7 +408,7 @@ test.describe('5. Storefront Routes And Design Contract', () => {
       });
     });
 
-    await page.goto('/hub/merch-store/hoodie-neural', { waitUntil: 'domcontentloaded' });
+    await page.goto('/hub/merch-store/signature-hoodie-black-white', { waitUntil: 'domcontentloaded' });
     const purchaseConsole = page.locator('#purchase-console');
     await expect(purchaseConsole).toBeVisible();
     await expect(purchaseConsole.getByRole('article')).toHaveCount(1);
@@ -416,7 +417,7 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await expect(page.getByRole('link', { name: 'Choose Purchase Options' })).not.toHaveAttribute('target');
     await expect(page.locator('meta[property="og:type"][content="product"]')).toHaveCount(1);
     await expect.poll(() => catalogRequestUrl).toContain('category=apparel');
-    await purchaseConsole.getByRole('button', { name: 'Add Diamond Altitude Hoodie To Cart' }).click();
+    await purchaseConsole.getByRole('button', { name: 'Add Signature Hoodie · Black / White To Cart' }).click();
     const cartLink = page.getByRole('navigation', { name: 'Marketplace Commerce' }).getByRole('link', { name: /Cart/ });
     await expect(cartLink).toContainText('1');
     const persistedCart = await page.evaluate(() => JSON.parse(localStorage.getItem('smarter-poker-cart') || '{}'));
@@ -447,13 +448,13 @@ test.describe('5. Storefront Routes And Design Contract', () => {
       window.localStorage.setItem('smarter-poker-cart', JSON.stringify({
         state: {
           items: [{
-            id: 'hoodie-neural',
-            name: 'Diamond Altitude Hoodie With A Deliberately Long Product Name',
+            id: 'signature-hoodie-black-white',
+            name: 'Signature Hoodie · Black / White With A Deliberately Long Product Name',
             price: 60,
             priceDiamonds: 6000,
             quantity: 1,
             type: 'merchandise',
-            image: '/images/merch/neural-steel/mockups/diamond-altitude-hoodie.webp',
+            image: '/images/merch/neural-steel/mockups/signature-hoodie-black-white.webp',
           }],
           ownerId,
         },
@@ -518,28 +519,50 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
     const search = page.getByRole('searchbox', { name: 'Search Marketplace Gear' });
     await search.fill('tumbler');
-    const tile = page.getByRole('button', { name: 'Preview Tournament Wire Insulated Tumbler' });
+    const tile = page.getByRole('button', { name: 'Preview Sapphire Black Tumbler · 20 oz' });
     await expect(tile).toBeVisible();
     await expect(page.locator('article[id^="merch-product-"]')).toHaveCount(0);
     await tile.click();
-    const preview = page.getByRole('dialog', { name: 'Tournament Wire Insulated Tumbler' });
+    const preview = page.getByRole('dialog', { name: 'Sapphire Black Tumbler · 20 oz' });
     await expect(preview).toContainText('Not For Sale');
-    await expect(preview.getByText(/[$]|Buy With Card|Add To Cart/)).toHaveCount(0);
+    await expect(preview.getByText(/Buy With Card|Add To Cart/)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(tile).toBeFocused();
     await search.fill('');
     await page.getByRole('button', { name: 'Drinkware', exact: true }).click();
     await expect(tile).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Preview Ice Orbit Snapback' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Preview Smarter.Poker Premium Polo/ })).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Sort Products' }).selectOption('price-high');
   });
 
+  test('approved Printful sleeve views work in the tile, dialog and direct detail', async ({ page }) => {
+    await page.route('**/api/store/merch-catalog*', route => route.fulfill({
+      json: { success: true, data: { items: [], catalog_available: true } },
+    }));
+    await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
+    const title = 'Smarter.Poker Premium Polo · Sapphire Black';
+    const tile = page.getByRole('button', { name: 'Preview ' + title });
+    await expect(tile.locator('img')).toHaveAttribute('src', /polo-sapphire-black-front.webp$/);
+    await page.getByRole('group', { name: title + ' views' }).getByRole('button', { name: 'Right Sleeve' }).click();
+    await expect(tile.locator('img')).toHaveAttribute('src', /polo-sapphire-black-right.webp$/);
+    await tile.click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog.locator('img')).toHaveAttribute('src', /polo-sapphire-black-right.webp$/);
+    await dialog.getByRole('button', { name: 'Front' }).click();
+    await expect(dialog.locator('img')).toHaveAttribute('src', /polo-sapphire-black-front.webp$/);
+    await page.keyboard.press('Escape');
+    await page.goto('/hub/merch-store/signature-tee-black-white');
+    await page.getByRole('button', { name: /Show .* Right Sleeve/ }).click();
+    await page.getByRole('button', { name: /Inspect .* Image Full Screen/ }).click();
+    await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', /signature-tee-black-white-right.webp$/);
+  });
+
   test('marketplace product inspection stays in-page and supports keyboard dismissal', async ({ page }) => {
-    await page.goto('/hub/merch-store/hoodie-neural', { waitUntil: 'domcontentloaded' });
-    const inspect = page.getByRole('button', { name: /Inspect Diamond Altitude Hoodie image full screen/i });
+    await page.goto('/hub/merch-store/signature-hoodie-black-white', { waitUntil: 'domcontentloaded' });
+    const inspect = page.getByRole('button', { name: /Inspect Signature Hoodie · Black \/ White image full screen/i });
     await expect(inspect).toBeVisible();
     await inspect.click();
-    const dialog = page.getByRole('dialog', { name: /Diamond Altitude Hoodie image inspection/i });
+    const dialog = page.getByRole('dialog', { name: /Signature Hoodie · Black \/ White image inspection/i });
     await expect(dialog).toBeVisible();
     await expect(inspect).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
@@ -549,7 +572,7 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await expect(inspect).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
     await expect(inspect).toBeFocused();
-    await expect(page).toHaveURL('/hub/merch-store/hoodie-neural');
+    await expect(page).toHaveURL('/hub/merch-store/signature-hoodie-black-white');
   });
 
   test('VIP selected terms expose the card option and no Diamond payment', async ({ page }) => {
@@ -1123,18 +1146,18 @@ test.describe('5. Storefront Routes And Design Contract', () => {
           syncPending: false,
           items: [
             {
-              id: 'hoodie-neural::small',
-              catalogId: 'hoodie-neural',
+              id: 'signature-hoodie-black-white::small',
+              catalogId: 'signature-hoodie-black-white',
               variantId: 'small',
-              name: 'Diamond Altitude Hoodie',
+              name: 'Signature Hoodie · Black / White',
               type: 'Merchandise: Small',
               price: 60,
               quantity: 2,
             },
             {
-              id: 'range-grid-desk-mat::standard',
-              catalogId: 'range-grid-desk-mat',
-              name: 'Range Grid Desk Mat',
+              id: 'desk-mat-sapphire-black::standard',
+              catalogId: 'desk-mat-sapphire-black',
+              name: 'Sapphire Black Desk Mat',
               type: 'Merchandise',
               price: 40,
               quantity: 1,
@@ -1181,7 +1204,7 @@ test.describe('5. Storefront Routes And Design Contract', () => {
             orderSource: 'merchandise',
             cartItems: [{
               kind: 'merchandise',
-              id: 'hoodie-neural',
+              id: 'signature-hoodie-black-white',
               variantId: 'small',
               quantity: 1,
             }],
@@ -1211,8 +1234,8 @@ test.describe('5. Storefront Routes And Design Contract', () => {
       ownerId: userId,
       syncPending: true,
       items: [
-        expect.objectContaining({ id: 'hoodie-neural::small', quantity: 1 }),
-        expect.objectContaining({ id: 'range-grid-desk-mat::standard', quantity: 1 }),
+        expect.objectContaining({ id: 'signature-hoodie-black-white::small', quantity: 1 }),
+        expect.objectContaining({ id: 'desk-mat-sapphire-black::standard', quantity: 1 }),
       ],
     });
     expect(statusRequests).toBe(2);
@@ -1270,8 +1293,15 @@ test.describe('5. Storefront Routes And Design Contract', () => {
   });
 
   test('wide merchandise purchase controls retain the 44-pixel target', async ({ page }) => {
+    await page.route('**/api/store/merch-catalog*', route => route.fulfill({
+      json: { success: true, data: { items: [{
+        id: 'signature-hoodie-black-white', name: 'Signature Hoodie · Black / White',
+        category: 'apparel', price_usd: 79, in_stock: true, fulfillment_ready: true,
+        variants: [{ id: 'small', size: 'S', color: 'Black', price_usd: 79, stock: 20, in_stock: true, fulfillment_ready: true }],
+      }] } },
+    }));
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto('/hub/merch-store/hoodie-neural', { waitUntil: 'domcontentloaded' });
+    await page.goto('/hub/merch-store/signature-hoodie-black-white', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll<HTMLImageElement>('main img')).every((image) =>
         image.loading === 'lazy' || image.complete

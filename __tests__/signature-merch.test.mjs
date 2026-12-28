@@ -84,7 +84,7 @@ test('all premium polos show the approved one-line chest and sleeve designs at $
     assert.equal(item.category, 'apparel');
     assert.equal(item.launchUsd, 59);
     assert.match(item.description, /Smarter[.]Poker .* on one line[.] Left chest embroidery on the Port Authority K500[.]/);
-    assert.ok(item.image.endsWith('/' + item.key + '.webp'));
+    assert.ok(item.image.endsWith('/' + item.key + '-front.webp'));
     const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
     art.add(bytes.toString('base64'));
@@ -104,4 +104,28 @@ test('the printed Royal Circuit tee identifies the low right sleeve print', () =
   const seed = readFileSync(new URL('../src/data/diamondStoreData.js', import.meta.url), 'utf8');
   const item = seed.split("id: 'tshirt-gto'")[1].split('},')[0];
   assert.ok(item.includes("Black tee with the Royal Circuit poker graphic and Smarter.Poker printed on one line low on the wearer’s right sleeve."));
+});
+
+test('the 13 sleeve designs have two real, product-specific WebP views with truthful captions', () => {
+  const tops = signatureMerch.filter(i => /^(polo-|signature-tee-)/.test(i.key));
+  assert.equal(tops.length, 13);
+  const fronts = new Set();
+  for (const item of signatureMerch) {
+    if (!tops.includes(item)) {
+      assert.equal(item.rightSleeveImage, undefined);
+      continue;
+    }
+    assert.match(item.description, /Printful mockups/);
+    assert.doesNotMatch(item.description, /concept rendering|illustrated preview/i);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    assert.equal(item.rightSleeveImage, `/images/merch/printful/${item.key}-right.webp`);
+    const [front, right] = [item.image, item.rightSleeveImage].map((src) => {
+      const bytes = readFileSync(new URL('../public' + src, import.meta.url));
+      assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+      return bytes.toString('base64');
+    });
+    assert.notEqual(front, right);
+    fronts.add(front);
+  }
+  assert.equal(fronts.size, 13);
 });

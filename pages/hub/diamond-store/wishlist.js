@@ -5,6 +5,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
@@ -171,10 +172,13 @@ export default function Wishlist() {
       operationSettled = true;
       setWishlist((current) => {
         if (!commitIsCurrent()) return current;
-        return (Array.isArray(items) ? items : []).map((item) => ({
-          ...item,
-          catalog: catalogById[item.product_id] || null,
-        }));
+        return (Array.isArray(items) ? items : [])
+          .filter((item) => ['diamond', 'diamonds', 'vip'].includes(item.product_type) ||
+            isApprovedMerch(item.product_id))
+          .map((item) => ({
+            ...item,
+            catalog: catalogById[item.product_id] || null,
+          }));
       });
     } catch (error) {
       if (!operationOwnsCurrentAccount()) return;

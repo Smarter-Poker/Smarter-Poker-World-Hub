@@ -139,5 +139,5 @@ test('merchandise detail builds bound live catalog latency and preserve the stat
   assert.match(source, /controller\.abort\(\)/);
   assert.match(source, /\.abortSignal\(signal\)/);
   assert.match(source, /product = await boundedCatalogProduct\(productId\)/);
-  assert.match(source, /product \|\|= staticProduct\(MERCHANDISE\.find/);
+  assert.match(source, /product \|\|= staticProduct\(\{ \.\.\.approved, id: productId, price: approved\.launchUsd/);
 });
