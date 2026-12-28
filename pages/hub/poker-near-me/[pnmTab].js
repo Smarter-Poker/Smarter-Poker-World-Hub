@@ -2506,7 +2506,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   ); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [gpsError, setGpsError] = useState('');
-  const [travel, liveGps] = useTravelGps({
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
     onPending(_explicit, precise) {
       gpsGeneration.current++;
       setGpsError(precise ? '' : 'Still Locating. Trying Standard Accuracy…');
@@ -4491,6 +4491,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
         {/* ═══ SMART LOCATION ENABLE MODAL ═══ */}
         <LocationEnableModal
+          gpsBlocked={gpsBlocked}
           isOpen={showLocationModal}
           gpsError={gpsError}
           onClose={() => setShowLocationModal(false)}

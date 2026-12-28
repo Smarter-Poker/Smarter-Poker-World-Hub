@@ -428,3 +428,20 @@ test('a granted session resumes after hidden mount and a second interruption dur
   assert.deepEqual(errors,[]);
   controller.dispose();
 });
+
+test('immediate repeated denials have distinct visible receipts, and policy blocks are identified without raw browser text',()=>{
+  const {controller,calls,errors}=gpsFixture();
+  controller.start();
+  calls[0].fail({code:1,message:'User denied Geolocation'});
+  controller.start();
+  calls[1].fail({code:1,message:'User denied Geolocation'});
+  assert.match(errors[0][0],/GPS Attempt 1 .*Location Access Blocked/);
+  assert.match(errors[1][0],/GPS Attempt 2 .*Location Access Blocked/);
+  controller.start();
+  calls[2].fail({code:2});
+  calls[3].fail({code:1,message:'Origin does not have permission to use Geolocation service: private text'});
+  assert.match(errors[2][0],/GPS Attempt 3 .*Page Policy/);
+  assert.doesNotMatch(errors[2][0],/private text/);
+  assert.equal(calls.length,4);
+  controller.dispose();
+});
