@@ -414,7 +414,7 @@ export default function PlayerWaitlistPage() {
         router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
         return;
       }
-      // Ensure webpush_ack_at receipt is recorded idempotently alongside any seat-call response
+      // Ensure webpush_ack_at receipt is recorded idempotently alongside any called seat-call response
       void acknowledgeWaitlistSeatCall({
         waitlistId: entry.id,
         venueId: Number(venueId) || entry.venue_id || null,
@@ -476,12 +476,14 @@ export default function PlayerWaitlistPage() {
         router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
         return;
       }
-      // Ensure webpush_ack_at receipt is recorded idempotently alongside any seat-call response
-      void acknowledgeWaitlistSeatCall({
-        waitlistId: entry.id,
-        venueId: Number(venueId) || entry.venue_id || null,
-        token,
-      });
+      // Ensure webpush_ack_at receipt is recorded idempotently alongside any called seat-call response
+      if (targetEntry?.id && targetEntry?.status === 'called') {
+        void acknowledgeWaitlistSeatCall({
+          waitlistId: targetEntry.id,
+          venueId: Number(venueId) || targetEntry.venue_id || null,
+          token,
+        });
+      }
       if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
         setError('Location Services Unavailable On This Device - Check In At The Floor Desk');
         return;

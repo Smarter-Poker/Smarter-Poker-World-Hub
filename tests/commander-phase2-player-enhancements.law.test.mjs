@@ -557,6 +557,9 @@ test('Items #24 & #25: /hub/commander/waitlist/[venueId] wires 1-tap Seat-Call a
     if (name.endsWith('/activeYieldUtils')) {
       return { resolveWaitlistGameEtaLabel: () => null, normalizeActiveVenueYield: () => null };
     }
+    if (name.includes('seatCallAck')) {
+      return { acknowledgeWaitlistSeatCall: async () => ({ ok: true }), isWaitlistEntryAcked: () => false, markWaitlistEntryAcked: () => {} };
+    }
     if (name.includes('playerApiContracts')) return playerApiContracts;
     return require(name);
   };
