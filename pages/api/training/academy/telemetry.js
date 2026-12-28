@@ -34,6 +34,7 @@ function getSupabase() {
 }
 
 const MAX_PAYLOAD_BYTES = 2048;
+const MAX_BATCH_EVENTS = 25;
 
 export const ALLOWED_EVENT_TYPES = new Set([
   'lesson_view',
@@ -128,15 +129,40 @@ export function createAcademyTelemetryHandler(deps = {}) {
       body = req.body;
     }
 
-    const eventType = typeof body.eventType === 'string' ? body.eventType.trim() : '';
-    if (!ALLOWED_EVENT_TYPES.has(eventType)) {
-      return res.status(400).json({ success: false, error: 'Unsupported telemetry eventType' });
+    const isBatch = Array.isArray(body.events);
+    const rawEvents = isBatch
+      ? body.events
+      : [body];
+    if (rawEvents.length === 0 || rawEvents.length > MAX_BATCH_EVENTS) {
+      return res.status(400).json({ success: false, error: 'Telemetry batch must contain 1 to 25 events' });
     }
 
-    for (const key of Object.keys(body)) {
-      if (FORBIDDEN_PII_KEYS.has(key.toLowerCase())) {
-        return res.status(400).json({ success: false, error: 'PII fields are not permitted' });
+    const validatedMetrics = [];
+    const nowIso = new Date().toISOString();
+    for (const item of rawEvents) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        return res.status(400).json({ success: false, error: 'Invalid telemetry event object' });
       }
+      const eventType = typeof item.eventType === 'string' ? item.eventType.trim() : '';
+      if (!ALLOWED_EVENT_TYPES.has(eventType)) {
+        return res.status(400).json({ success: false, error: 'Unsupported telemetry eventType' });
+      }
+      for (const key of Object.keys(item)) {
+        if (FORBIDDEN_PII_KEYS.has(key.toLowerCase())) {
+          return res.status(400).json({ success: false, error: 'PII fields are not permitted' });
+        }
+      }
+      validatedMetrics.push({
+        eventType,
+        phaseId: sanitizeSafeToken(item.phaseId, 32),
+        courseId: sanitizeSafeToken(item.courseId, 32),
+        lessonId: sanitizeSafeToken(item.lessonId, 40),
+        labId: sanitizeSafeToken(item.labId, 40),
+        questionId: sanitizeSafeToken(item.questionId, 48),
+        result: sanitizeSafeToken(item.result, 32),
+        durationSec: sanitizeDuration(item.durationSec),
+        ts: nowIso,
+      });
     }
 
     const syntheticEnv =
@@ -149,26 +175,16 @@ export function createAcademyTelemetryHandler(deps = {}) {
       return res.status(200).json({
         success: true,
         skipped: 'synthetic',
+        ...(isBatch ? { count: validatedMetrics.length } : {}),
       });
     }
 
-    const metric = {
-      eventType,
-      phaseId: sanitizeSafeToken(body.phaseId, 32),
-      courseId: sanitizeSafeToken(body.courseId, 32),
-      lessonId: sanitizeSafeToken(body.lessonId, 40),
-      labId: sanitizeSafeToken(body.labId, 40),
-      questionId: sanitizeSafeToken(body.questionId, 48),
-      result: sanitizeSafeToken(body.result, 32),
-      durationSec: sanitizeDuration(body.durationSec),
-      ts: new Date().toISOString(),
-    };
-
-    const compactMetric = Object.fromEntries(
-      Object.entries(metric).filter(([, v]) => v !== undefined)
-    );
-
-    console.info('[AcademyTelemetry]', JSON.stringify(compactMetric));
+    for (const metric of validatedMetrics) {
+      const compactMetric = Object.fromEntries(
+        Object.entries(metric).filter(([, v]) => v !== undefined)
+      );
+      console.info('[AcademyTelemetry]', JSON.stringify(compactMetric));
+    }
 
     let persisted = false;
     try {
@@ -179,17 +195,18 @@ export function createAcademyTelemetryHandler(deps = {}) {
       const live = isProductionRuntime(deps.env !== undefined ? deps.env : process.env);
       const supabase = !live ? null : deps.supabase !== undefined ? deps.supabase : getSupabase();
       if (supabase) {
+        const dbRows = validatedMetrics.map((metric) => ({
+          event_type: metric.eventType,
+          phase_id: metric.phaseId ?? null,
+          course_id: metric.courseId ?? null,
+          lesson_id: metric.lessonId ?? null,
+          lab_id: metric.labId ?? null,
+          result: metric.result ?? null,
+          duration_sec:
+            metric.durationSec !== undefined ? Math.max(0, Math.round(metric.durationSec)) : 0,
+        }));
         const { error: insertErr } = await withTrainingQueryTimeout(
-          supabase.from('academy_funnel_events').insert({
-            event_type: metric.eventType,
-            phase_id: metric.phaseId ?? null,
-            course_id: metric.courseId ?? null,
-            lesson_id: metric.lessonId ?? null,
-            lab_id: metric.labId ?? null,
-            result: metric.result ?? null,
-            duration_sec:
-              metric.durationSec !== undefined ? Math.max(0, Math.round(metric.durationSec)) : 0,
-          }),
+          supabase.from('academy_funnel_events').insert(dbRows.length === 1 ? dbRows[0] : dbRows),
           4_000,
           'ACADEMY_TELEMETRY_TIMEOUT',
         );
@@ -206,6 +223,7 @@ export function createAcademyTelemetryHandler(deps = {}) {
     return res.status(200).json({
       success: true,
       recorded: true,
+      ...(isBatch ? { count: validatedMetrics.length } : {}),
       persisted,
     });
   } catch (error) {

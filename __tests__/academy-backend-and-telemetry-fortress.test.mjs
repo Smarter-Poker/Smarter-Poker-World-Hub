@@ -461,6 +461,26 @@ function createStatefulAcademyDb(initial = {}, intercept = null) {
           award_reason: args.p_award_reason, awarded_at: pass.graded_at });
         return { data: !had, error: null };
       }
+      if (name === 'fn_upsert_academy_reader_position') {
+        const existing = state.training_tool_records.find(
+          (row) => row.user_id === args.p_user_id && row.tool_id === 'academy-study-notes' && row.record_key === 'reader-position'
+        );
+        if (!existing) {
+          state.training_tool_records.push({
+            id: 'tr-' + nextId++,
+            user_id: args.p_user_id,
+            tool_id: 'academy-study-notes',
+            record_key: 'reader-position',
+            record_type: 'reader-position',
+            data: args.p_data,
+            updated_at: args.p_updated_at,
+          });
+        } else if (String(existing.updated_at) < String(args.p_updated_at)) {
+          existing.data = args.p_data;
+          existing.updated_at = args.p_updated_at;
+        }
+        return { data: true, error: null };
+      }
       assert.equal(name, 'record_academy_pass_milestone');
       const pass = state.academy_assessment_attempts.find(row => row.id === args.p_attempt_id && row.user_id === args.p_user_id && row.passed);
       assert.ok(pass);
@@ -910,7 +930,8 @@ test('4. telemetry + admin/academy-analytics support placement_start, placement_
     else globalThis.window = prevWindow;
   }
 
-  assert.equal(postedPayloads.length, 7);
+  const deliveredEvents = postedPayloads.flatMap((p) => (Array.isArray(p.events) ? p.events : [p]));
+  assert.equal(deliveredEvents.length, 7);
   for (const packId of ['pack_nine-max', 'pack_multiway', 'pack_plo', 'pack_bubble', 'pack_live-rules']) {
     assert.ok(
       db.state.academy_funnel_events.some((e) => e.phase_id === packId),
