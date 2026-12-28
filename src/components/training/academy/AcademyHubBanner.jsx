@@ -87,7 +87,7 @@ export default function AcademyHubBanner({ authUser }) {
           <summary>Your Practice Progress</summary>
           {showWarmupNudge && <Link href="/hub/poker-academy#mistake-vault">{countLabel(dueWarmupCount, 'Mistake Vault Review')} Due</Link>}
           {showStreakNudge && <Link href={resumeHref || '/hub/poker-academy'}>Protect Your {streakDays}-Day Streak</Link>}
-          {feltLabTiersClearedCount > 0 && <p>Practice Levels Finished: {feltLabTiersClearedCount} Of 5</p>}
+          {feltLabTiersClearedCount > 0 && <p>Guided Practice Levels Finished: {feltLabTiersClearedCount} Of 5</p>}
         </details>
       )}
       <style jsx>{`

@@ -1,13 +1,12 @@
 import Link from 'next/link';
 
 import MarketplaceRouteIcon from './MarketplaceRouteIcon';
+import { visibleCartCount } from '../../data/signatureMerch.mjs';
 import useCartStore from '../../stores/cartStore';
 import styles from './MarketplaceCommerceNav.module.css';
 
 export default function MarketplaceCommerceNav({ active = 'store', variant = 'default' }) {
-  const itemCount = useCartStore((state) =>
-    state.items.reduce((total, item) => total + (Number(item.quantity) || 1), 0)
-  );
+  const itemCount = useCartStore(visibleCartCount);
 
   return (
     <nav

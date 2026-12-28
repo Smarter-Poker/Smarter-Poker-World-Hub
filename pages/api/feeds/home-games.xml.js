@@ -71,6 +71,30 @@ const FEED_ITEMS = [
     guid: 'sp-tool-home-game-kit',
     description: 'Calculate Exact Chip Breakdowns, Color-Ups, And Starting Stacks For 6 To 30+ Home Game Players.',
   },
+  {
+    title: 'Club Commander Vs. Blind Valet (2027 Home Game Comparison)',
+    link: `${SITE}/club-commander/vs-blind-valet`,
+    guid: 'sp-vs-blind-valet',
+    description: 'Compare Cloud Smart TV Blind Clocks, Public Local Discovery, Mobile Waitlists, And Printable Host Tools For Home Games And Bar Leagues.',
+  },
+  {
+    title: 'Club Commander Vs. PokerNow (Live In-Person Home Games)',
+    link: `${SITE}/club-commander/vs-pokernow`,
+    guid: 'sp-vs-pokernow',
+    description: 'Purpose-Built Live In-Person Felt Home Game Rosters, Smart TV Blind Clocks, Privacy-First RSVPs, And Local Discovery.',
+  },
+  {
+    title: 'Club Commander Vs. Blinds Are Up (Full Suite Vs. Mobile Timer)',
+    link: `${SITE}/club-commander/vs-blinds-are-up`,
+    guid: 'sp-vs-blinds-are-up',
+    description: 'Upgrade From Single-Phone Blind Timers To Browser-Based Smart TV Clocks, QR Check-In, Mobile Waitlists, And Local Discovery.',
+  },
+  {
+    title: 'Club Commander Vs. Pokerrrr 2 (Live Felt Home Games)',
+    link: `${SITE}/club-commander/vs-pokerrrr-2`,
+    guid: 'sp-vs-pokerrrr-2',
+    description: 'Manage Live In-Person Felt Home Games, Bar Leagues, And Charity Tournaments With Smart TV Clocks And Physical Chip Calculators.',
+  },
 ];
 
 function escapeXml(str) {

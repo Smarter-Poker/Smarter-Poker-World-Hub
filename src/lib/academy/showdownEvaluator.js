@@ -146,7 +146,7 @@ function describeHand(category, tb) {
     case 6:
       return `Full House, ${L(tb[0])}s Full Of ${L(tb[1])}s`;
     case 5:
-      return `Flush (${L(tb[0])} High)`;
+      return `Flush (${tb.map(L).join('-')})`;
     case 4:
       return `Straight (${L(tb[0])} High)`;
     case 3:
@@ -156,7 +156,7 @@ function describeHand(category, tb) {
     case 1:
       return `Pair Of ${L(tb[0])}s (${L(tb[1])}, ${L(tb[2])}, ${L(tb[3])} Kickers)`;
     default:
-      return `High Card ${L(tb[0])} (${L(tb[1])} Next)`;
+      return `High Card (${tb.map(L).join('-')})`;
   }
 }
 
@@ -211,21 +211,11 @@ export function resolveShowdown(playerAHole, playerBHole, boardCards) {
   const evalB = evaluateBestHand([...bCards, ...bBoard]);
 
   let winner = 'split';
-  let ruling = `Chopped Pot! Both Players Play The Exact Same 5-Card Hand: ${evalA.description}.`;
-  if (evalA.score > evalB.score) {
-    winner = 'A';
-    if (evalA.category === evalB.category) {
-      ruling = `Player A Wins On Tiebreaker / Kicker: ${evalA.description} Beats ${evalB.description}.`;
-    } else {
-      ruling = `Player A Wins: ${evalA.description} Beats ${evalB.description}.`;
-    }
-  } else if (evalB.score > evalA.score) {
-    winner = 'B';
-    if (evalA.category === evalB.category) {
-      ruling = `Player B Wins On Tiebreaker / Kicker: ${evalB.description} Beats ${evalA.description}.`;
-    } else {
-      ruling = `Player B Wins: ${evalB.description} Beats ${evalA.description}.`;
-    }
+  let ruling = `Split pot. Both players have equally ranked five-card hands (${evalA.description}).`;
+  if (evalA.score !== evalB.score) {
+    winner = evalA.score > evalB.score ? 'A' : 'B';
+    const [best, other] = winner === 'A' ? [evalA, evalB] : [evalB, evalA];
+    ruling = `Player ${winner} wins. ${best.description} beats ${other.description}.`;
   }
 
   return {

@@ -23,6 +23,7 @@ import {
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
+import { copyLabText } from './labClipboard.mjs';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -53,11 +54,11 @@ const RULINGS = [
         rationale:
             'Under TDA Rule 46, facing a bet and putting in one oversized chip silently means a call. Seat 4 calls 15 and receives 85 in change.',
         etiquette:
-            'Always verbalize "Raise to 100" BEFORE dropping a single large chip so there is zero ambiguity.',
+            'If you intend to raise to 100, say “raise to 100” before putting out the chip.',
     },
     {
         id: 'string-bet',
-        ruleRef: 'TDA Rule 44 · Forward Motion',
+        ruleRef: 'TDA Rules 44 and 58 · String Raises',
         venue: '2/5 Chips Live Table',
         title: 'The String Raise',
         incident:
@@ -95,11 +96,11 @@ const RULINGS = [
     },
     {
         id: 'out-of-turn',
-        ruleRef: 'TDA Rule 55 · Action Out of Turn',
+        ruleRef: 'TDA Rule 55A · Action Out of Turn',
         venue: 'Daily Live Tournament',
         title: 'Acting Out of Turn',
         incident:
-            'Only Seats 3 and 5 remain. Seat 3 is first on the turn, but Seat 5 announces “Bet 40” out of turn. The dealer returns action to Seat 3, who checks.',
+            'Seats 3, 5 and 7 remain, in that order. Seat 3 is first on the turn, but Seat 5 announces “Bet 40” out of turn before Seat 7 acts. The dealer returns action to Seat 3, who checks.',
         options: [
             'Seat 5\'s 40-Chip bet stands as binding because Seat 3\'s check did not change action',
             'Seat 5 gets to pull the 40 Chips back and choose freely since they spoke early',
@@ -108,7 +109,7 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'Under TDA Rule 55, the check leaves the amount facing Seat 5 unchanged. The bet of 40 stands. If Seat 3 had bet, Seat 5 could choose a new action.',
+            'Under TDA Rule 55A, the check leaves the amount facing Seat 5 unchanged. The bet of 40 stands. If Seat 3 had bet, Seat 5 could choose a new action. Heads-up, Rule 55B limits a player who checks out of turn to calling or folding against a subsequent bet on that street.',
         etiquette:
             'Wait until it is your turn. Acting early can give away information and may lead to a penalty.',
     },
@@ -137,7 +138,7 @@ const RULINGS = [
         venue: '2/5 Chips Live Table',
         title: 'Who Shows First at Showdown?',
         incident:
-            'On the river, Seat 7 (Button) bets 60 Chips and Seat 2 (Big Blind) calls. Both players stare at each other waiting for the other to table their cards first.',
+            'On the river, Seat 7 (button) bets 60 chips and Seat 2 (big blind) calls. Both have chips left. Both players stare at each other waiting for the other to table their cards first.',
         options: [
             'Seat 7 must show first - the last aggressor on the final betting street shows first',
             'Seat 2 must show first because Big Blind is first left of the Button',
@@ -146,7 +147,7 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'The player who made the LAST aggressive action (bet or raise) on the final betting street (the river) must show first. Only when the river checks through completely does action revert to first active seat left of the Button.',
+            'In a non-all-in showdown under TDA rules, the last river bettor or raiser shows first if nobody volunteers. If everyone checked, start with the first remaining player clockwise from the button.',
         etiquette:
             'If you made the river bet and got called, table both cards promptly face-up - stalling slows the entire table down.',
     },
@@ -209,7 +210,7 @@ const RULINGS = [
     },
     {
         id: 'angle-pump-check',
-        ruleRef: 'TDA Rule 73 · Ethical Play / Angle Shooting',
+        ruleRef: 'TDA Rule 73 · Deceptive Motion',
         venue: '2/5 Chips Live Table',
         title: 'The Forward-Motion Pump Fake',
         incident:
@@ -243,7 +244,7 @@ const RULINGS = [
         rationale:
             'At 10% without a cap, a pot of 350 costs the table 35 chips. With a five-chip cap, the same pot would cost five. Compare fees before joining.',
         etiquette:
-            'Always ask the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
+            'Always ask about the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
     },
     {
         id: 'one-player-hand',
@@ -303,7 +304,7 @@ const VERBAL_REHEARSAL_SPOTS = [
         rationale:
             'Announcing "Call" cleanly before moving a single 100-Chip black chip removes all doubt so the dealer immediately pulls 25 Chips and returns 75 Chips change without pausing the table.',
         etiquette:
-            'Never say "I see your bet" (Hollywood phrasing confuses dealers) and never drop two oversized chips when intending to call.',
+            'Say “call” in turn. Several oversized chips put in silently may be ruled a raise.',
     },
     {
         id: 'verbal-3',
@@ -431,7 +432,7 @@ const ETIQUETTE_SPOTS = [
             'Seat 6 shoves on the river. Seat 2 calls with the nut flush. After Seat 6 shows a king-high flush, Seat 2 pretends to have lost for 20 seconds before showing the winner.',
         options: [
             'Slowrolling. Seat 2 should show the winning hand promptly.',
-            'Illegal fold: saying "you got me" automatically kills Seat 2 cards even though they never mucked',
+            'Illegal fold: saying "you got me" automatically kills Seat 2’s cards even though they never mucked',
             'Standard Hollywooding: players are encouraged to pretend they lost before tabling winning hands',
             'Automatic pot chop because Seat 2 delayed showdown beyond 10 seconds',
         ],
@@ -439,7 +440,7 @@ const ETIQUETTE_SPOTS = [
         rationale:
             'Deliberately delaying the reveal of a clear winner is slowrolling. The winning hand still wins, but the floor may penalize stalling or deception.',
         etiquette:
-            'When facing an all-in with the nuts or tabling a clear winner at showdown, turn your hand face-up smoothly and respectfully right away.',
+            'Wait until all betting is finished. In a TDA all-in showdown, all live hands must then be tabled without delay.',
     },
     {
         id: 'forward-motion-pump-fake',
@@ -458,7 +459,7 @@ const ETIQUETTE_SPOTS = [
         rationale:
             'A fake bet can induce a premature fold or call. Ask the floor whether the motion counts as a bet under this room’s rules.',
         etiquette:
-            'Never react, flinch, or toss your cards until the dealer clearly confirms your opponent action is complete.',
+            'Never react, flinch, or toss your cards until the dealer clearly confirms your opponent’s action is complete.',
     },
     {
         id: 'splashing-the-pot',
@@ -482,7 +483,7 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'folded-cards-multiway-talk',
         ruleRef: 'TDA Rule 69 · One Player To A Hand',
-        venue: '1/3 Chips Live · 3-Way Turn',
+        venue: '1/3 Chips Live · Heads-Up Turn',
         title: 'Talking About Folded Cards Multiway',
         incident:
             'Two players are still in on the turn with 9-8-7-6 on the board. A player who folded preflop says “I folded a ten. I would have made a straight!” What is wrong?',
@@ -504,7 +505,7 @@ const ETIQUETTE_SPOTS = [
         venue: '2/5 Chips Live · River Value Spot',
         title: 'String-Bet Angling For A Reaction',
         incident:
-            'Facing a 40-Chip river bet, Seat 1 silently sets 40 Chips forward, studies Seat 7 face for two seconds, then reaches back to their stack for 120 Chips more to "raise" after seeing Seat 7 look uncomfortable.',
+            'Facing a 40-Chip river bet, Seat 1 silently sets 40 Chips forward, studies Seat 7’s face for two seconds, then reaches back to their stack for 120 Chips more to "raise" after seeing Seat 7 look uncomfortable.',
         options: [
             'Only the call of 40 stands. The extra chips came in a separate motion.',
             'Legal raise to 160 Chips because Seat 1 still had chips in their hand',
@@ -559,7 +560,6 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
     const [streak, setStreak] = useState(0);
     const [bestStreak, setBestStreak] = useState(0);
     const [localSound, setLocalSound] = useState(soundEnabled);
-    const [completedBanner, setCompletedBanner] = useState(false);
     const completedRef = useRef(false);
     const persistedRulingsRef = useRef(false);
 
@@ -657,7 +657,8 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
     const activeAnswered = isVerbal ? verbalAnswered : isEtiquette ? etiquetteAnswered : answered;
     const activeStreak = isVerbal ? verbalStreak : isEtiquette ? etiquetteStreak : streak;
     const isRevealed = activeChoice !== null;
-    const isVerbalLocked = isVerbal && verbalDone;
+    const isVerbalLocked = isVerbal && (verbalDone || timerPaused || timerSec === 0);
+    const goalReached = isVerbal ? verbalDone : isEtiquette ? etiquetteAnswered >= ETIQUETTE_SPOTS.length : answered >= COMPLETE_TARGET;
     const isCorrect = activeChoice === ruling.answerIndex;
     const accuracy = activeAnswered > 0 ? Math.round((activeScore / activeAnswered) * 100) : 0;
 
@@ -690,7 +691,6 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 const shouldNotify = !completedRef.current;
                 if (shouldNotify) {
                     completedRef.current = true;
-                    setCompletedBanner(true);
                     playSfx('mastery');
                 }
                 persistFloorRun('etiquette', nextScore, nextAnswered, nextBest, 0, true);
@@ -724,7 +724,6 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 const shouldNotify = !completedRef.current;
                 if (shouldNotify) {
                     completedRef.current = true;
-                    setCompletedBanner(true);
                     playSfx('mastery');
                 }
                 persistFloorRun('verbal_rehearsal', nextScore, nextAnswered, nextBest,
@@ -755,7 +754,6 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
 
         if (nextAnswered >= COMPLETE_TARGET && !completedRef.current) {
             completedRef.current = true;
-            setCompletedBanner(true);
             playSfx('mastery');
             persistedRulingsRef.current = true;
             persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0, true);
@@ -785,7 +783,6 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
     const handleReset = () => {
         haptic('light');
         completedRef.current = false;
-        setCompletedBanner(false);
         if (isEtiquette) {
             setEtiquetteIdx(0);
             setEtiquetteChoice(null);
@@ -818,14 +815,14 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
         persistedRulingsRef.current = false;
     };
 
-    const handleCopyChallenge = () => {
+    const [manualLink, setManualLink] = useState('');
+    const handleCopyChallenge = async () => {
         haptic('light');
         const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
         const url = `${origin}/hub/training/academy?challenge=floor&seed=${challengeSeed}`;
-        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(url).catch(() => {});
-        }
-        setChallengeCopied(true);
+        const copied = await copyLabText(url);
+        setManualLink(copied ? '' : url);
+        setChallengeCopied(copied);
         setTimeout(() => setChallengeCopied(false), 3000);
     };
 
@@ -1198,8 +1195,14 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         onClick={handleCopyChallenge}
                     >
                         {challengeCopied ? <Check size={14} /> : <Share2 size={14} />}
-                        <span>{challengeCopied ? 'Challenge Link Copied!' : 'Challenge A Friend (5 Rulings)'}</span>
+                        <span aria-live="polite">{challengeCopied ? 'Challenge Link Copied!' : 'Challenge A Friend (5 Rulings)'}</span>
                     </button>
+                {manualLink && (
+                    <label role="status">
+                        Copy This Challenge Link Manually
+                        <input readOnly value={manualLink} onFocus={event => event.target.select()} />
+                    </label>
+                )}
                     <button
                         type="button"
                         className="fr-icon-btn"
@@ -1212,7 +1215,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         type="button"
                         className="fr-icon-btn"
                         onClick={handleReset}
-                        aria-label="Reset floor rulings"
+                        aria-label={isVerbal ? 'Restart verbal rehearsal' : isEtiquette ? 'Reset etiquette cases' : 'Reset floor rulings'}
                     >
                         <RotateCcw size={17} />
                     </button>
@@ -1276,7 +1279,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <button
                             type="button"
-                            disabled={verbalDone}
+                            disabled={verbalDone || timerSec === 0}
                             onClick={() => setTimerPaused((p) => !p)}
                             style={{
                                 minHeight: 44,
@@ -1299,14 +1302,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         </button>
                         <button
                             type="button"
-                            onClick={() => {
-                                if (verbalDone) {
-                                    handleReset();
-                                } else {
-                                    setTimerSec(VERBAL_TIMER_START);
-                                    setTimerPaused(false);
-                                }
-                            }}
+                            onClick={handleReset}
                             style={{
                                 minHeight: 44,
                                 padding: '4px 10px',
@@ -1323,7 +1319,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                             }}
                         >
                             <RotateCcw size={13} />
-                            <span>Reset 60s</span>
+                            <span>Restart Rehearsal</span>
                         </button>
                     </div>
                 </div>
@@ -1365,14 +1361,14 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 </div>
             </div>
 
-            {(completedBanner || (isVerbal && verbalDone)) && (
+            {goalReached && (
                 <div className="fr-complete-banner" role="status">
                     <Award size={18} />
                     {isVerbal && verbalDone
-                        ? `Verbal Action Rehearsal Complete! You Scored ${verbalScore}/${VERBAL_REHEARSAL_SPOTS.length} With ${timerSec}s On The Clock.`
+                        ? `You answered ${verbalAnswered} of ${VERBAL_REHEARSAL_SPOTS.length} spots with ${verbalScore} correct and ${countLabel(timerSec, 'second')} left.`
                         : isEtiquette
-                        ? `Etiquette & Angle-Shoot Judge Complete! You Scored ${etiquetteScore}/${ETIQUETTE_SPOTS.length} Across All Live Table Scenarios.`
-                        : `Floor Certification Earned! Complete All ${countLabel(RULINGS.length, 'Dispute')} To Cover Every Major Casino Rule.`}
+                        ? `All etiquette cases reviewed. You answered ${etiquetteScore} of ${etiquetteAnswered} correctly, including any repeats.`
+                        : `Practice Goal Reached! Try All ${countLabel(RULINGS.length, 'Dispute')} And Check The Rules In Your Room.`}
                 </div>
             )}
 
@@ -1397,7 +1393,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     <div className="fr-incident-top">
                         <span className="fr-call-badge">
                             {isVerbal ? <Mic size={13} /> : isEtiquette ? <Shield size={13} /> : <AlertTriangle size={13} />}
-                            {isVerbal ? 'Action On You!' : isEtiquette ? 'Table Etiquette Check!' : 'Floor Call!'}
+                            {isVerbal ? (isVerbalLocked ? 'Rehearsal Locked' : 'Action On You!') : isEtiquette ? 'Table Etiquette Check!' : 'Floor Call!'}
                         </span>
                         <span className="fr-venue-badge">{ruling.venue}</span>
                     </div>
@@ -1417,13 +1413,13 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                 }}
             >
                 {isVerbal
-                    ? 'Speak Before Touching Chips - Choose The Exact Binding Phrase:'
+                    ? 'Speak Before Touching Chips - Choose A Clear Declaration:'
                     : isEtiquette
-                    ? 'Judge This Live Table Behavior - Pick The Official Live-Room Verdict:'
-                    : 'You Are The Floor Director - What Is The Official Ruling?'}
+                    ? 'Which Response Best Fits This Situation?'
+                    : 'How Should The Floor Rule Here?'}
             </div>
 
-            <div className="fr-options" role="group" aria-label={isVerbal ? 'Verbal phrase options' : 'Floor ruling options'}>
+            <div className="fr-options" role="group" aria-label={isVerbal ? 'Verbal phrase options' : isEtiquette ? 'Etiquette options' : 'Floor ruling options'}>
                 {ruling.options.map((opt, idx) => {
                     let cls = '';
                     if (isRevealed) {
@@ -1467,9 +1463,9 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         fontWeight: 700,
                     }}
                 >
-                    {isVerbal
-                        ? 'Keys: 1-4 Pick Phrase · Enter / Right Arrow Next'
-                        : 'Keys: 1-4 Pick Ruling · Enter / Right Arrow Next'}
+                    {isVerbalLocked
+                        ? (timerPaused ? 'Resume the clock to continue.' : 'Restart the rehearsal to practice again.')
+                        : `Keys 1 to ${ruling.options.length} select an answer. Enter or right arrow advances after your answer.`}
                 </span>
             </div>
 
@@ -1502,7 +1498,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                     : 'Risky Phrasing - Review The Exact Verbal Rule'
                                 : isCorrect
                                 ? 'Correct Floor Ruling!'
-                                : 'Official Ruling Overruled Your Call'}
+                                : 'Review The Ruling'}
                         </span>
                         <span
                             style={{
@@ -1540,8 +1536,8 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                        <button type="button" className="fr-next-btn" onClick={handleNext}>
-                            {isVerbal ? 'Next Verbal Spot' : isEtiquette ? 'Next Etiquette Case' : 'Next Floor Call'}
+                        <button type="button" className="fr-next-btn" disabled={isVerbal && timerPaused} onClick={isVerbal && verbalDone ? handleReset : handleNext}>
+                            {isVerbal && verbalDone ? 'Restart Rehearsal' : isVerbal ? 'Next Verbal Spot' : isEtiquette ? 'Next Etiquette Case' : 'Next Floor Call'}
                             <ChevronRight size={17} />
                         </button>
                     </div>

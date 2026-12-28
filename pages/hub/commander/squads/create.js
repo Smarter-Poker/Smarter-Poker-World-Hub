@@ -20,6 +20,8 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeFriends, filterFriends } from '../../../../src/lib/commander/friendSearch';
 
 const GAME_TYPES = [
@@ -31,6 +33,7 @@ const GAME_TYPES = [
 
 export default function CreateSquadPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const queryVenueId = Array.isArray(router.query.venue_id)
     ? router.query.venue_id[0]
     : router.query.venue_id;
@@ -207,7 +210,7 @@ export default function CreateSquadPage() {
         <header className="cmd-header-bar sticky top-0 z-40">
           <div className="max-w-lg mx-auto px-4 py-4">
             <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-white">Create Squad</h1>
+              <h1 className="text-xl font-bold text-white">{t('squad_create_title')}</h1>
             </div>
           </div>
         </header>
@@ -232,6 +235,10 @@ export default function CreateSquadPage() {
         </div>
 
         <main className="max-w-lg mx-auto px-4 py-6">
+          <div className="flex justify-end mb-4">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Step 1: Choose Venue */}
           {step === 1 && (
             <div className="space-y-4">

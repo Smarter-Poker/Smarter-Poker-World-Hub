@@ -350,6 +350,12 @@ export default function InviteFriendsModal({
                     </div>
                 </div>
 
+                {!customUrl && (
+                    <p style={{ margin: 0, padding: '0 24px 14px', fontSize: 13 }}>
+                        <a href="/hub/invite" style={{ color: '#7cb7ff', display: 'inline-block', padding: '10px 0' }}>See Your Invite Page And Referrals</a>
+                    </p>
+                )}
+
                 {/* Primary Actions */}
                 <div style={{ padding: '0 24px 16px', display: 'flex', gap: 10 }}>
                     {/* Copy Link */}

@@ -391,11 +391,16 @@ function sourceInventory(file) {
   const source = read(file);
   const apiInventory = apiReferenceInventory(source);
   const markerPattern = /\b(TODO|FIXME|HACK|STUB|MOCK|PLACEHOLDER|DUMMY)\b|\b(simulat(?:e|ed|ion)|fallback)\b/gi;
-  const markers = [...source.matchAll(markerPattern)].map((match) => ({
-    kind: (match[1] || match[2] || '').toUpperCase(),
-    line: lineNumber(source, match.index),
-    excerpt: source.split('\n')[lineNumber(source, match.index) - 1].trim().slice(0, 240),
-  }));
+  const lines = source.split('\n');
+  const markers = [...source.matchAll(markerPattern)].map((match) => {
+    const kind = match[0].toUpperCase();
+    const line = lineNumber(source, match.index);
+    const excerpt = lines[line - 1].trim();
+    // A long translation can put the matched word beyond the report preview.
+    // Classify the original case and context before limiting display length.
+    const classification = classifyMarker(rel(file), { kind, line, excerpt });
+    return { kind, line, excerpt: excerpt.slice(0, 240), ...classification };
+  });
   const functions = functionCandidates(source);
   return {
     file: rel(file),
@@ -435,7 +440,7 @@ function sourceInventory(file) {
     },
     functions,
     possibleUnwiredFunctions: functions.filter((entry) => entry.references === 1).map((entry) => entry.name),
-    markers: markers.map((marker) => ({ ...marker, ...classifyMarker(rel(file), marker) })),
+    markers,
   };
 }
 

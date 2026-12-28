@@ -8,7 +8,12 @@
 export const RECURRENCE_WINDOW_DAYS = 7;
 export const RECURRENCE_ESCALATION_THRESHOLD = 3;
 const DAY_MS = 86_400_000;
-const CLOSED_STATUSES = new Set(['verified_fixed', 'historical']);
+const CLOSED_STATUSES = new Set(['verified_fixed', 'historical', 'test', 'informational']);
+const MIRROR_PREFIX_RE = /^(?:drift_incident:|financial_alerts:)+/;
+
+function isDrillRow(row) {
+  return row?.payload?.drill === true || row?.payload?.drill === 'true';
+}
 
 function parseTs(value) {
   if (!value) return null;
@@ -68,6 +73,7 @@ export function computeAlertRecurrenceRollup(
   for (const r of recent) {
     if (r.status !== 'resolved') continue;
     if (CLOSED_STATUSES.has(String(r.investigation_status || ''))) continue;
+    if (isDrillRow(r)) continue;
     if (isLiveVerifiedRecoveryTwin(r)) continue;
 
     const alertType = String(r.alertname || r.alert_type || '').trim();
@@ -77,7 +83,7 @@ export function computeAlertRecurrenceRollup(
     const resolvesKey = String(r.payload?.resolves || '').trim()
       || (rawKey.endsWith(':resolved') ? rawKey.slice(0, -':resolved'.length) : rawKey);
     const parent = resolvesKey ? parentsByKey.get(`${r.source || ''}\0${resolvesKey}`) : null;
-    if (parent && CLOSED_STATUSES.has(String(parent.investigation_status || ''))) continue;
+    if (parent && (CLOSED_STATUSES.has(String(parent.investigation_status || '')) || isDrillRow(parent))) continue;
 
     const incidentKey = resolvesKey || `id:${r.id}`;
     if (!incidentsByType.has(alertType)) {
@@ -94,7 +100,15 @@ export function computeAlertRecurrenceRollup(
     if (ts && (!bucket.latest_at || ts > bucket.latest_at)) bucket.latest_at = ts;
   }
 
+  // A financial_alerts: or drift_incident: row is a mirror of an alert already
+  // counted under its canonical base name (matching fn_sp_digest_attention).
+  // Preserve standalone mirrors if no base row exists so nothing is dropped.
   const byAlertType = [...incidentsByType.values()]
+    .filter((b) => {
+      if (!MIRROR_PREFIX_RE.test(b.alertname)) return true;
+      const base = b.alertname.replace(MIRROR_PREFIX_RE, '');
+      return !base || !incidentsByType.has(base);
+    })
     .map((b) => ({
       alertname: b.alertname,
       alert_type: b.alert_type,

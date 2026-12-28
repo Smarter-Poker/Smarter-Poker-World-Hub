@@ -60,7 +60,7 @@ const STAKE_OPTIONS = Object.freeze([
     label: 'MTT Session',
     buyInLabel: '1 Tournament Entry',
     stopLossCap: '3 Entries Max',
-    note: 'Cap Re-Entries At 3 Bullets Total Per Session',
+    note: 'Count The Initial Entry And Any Re-Entries Together',
   },
 ]);
 
@@ -87,7 +87,7 @@ const WARMUP_QUESTIONS = Object.freeze([
     id: 'warmup-pot-odds',
     tag: 'Pot Odds Math',
     prompt:
-      'On The Turn, The Pot Is 100 Chips And Villain Bets 50 Chips (You Must Call 50 Into A 200-Chip Final Pot). What Minimum Equity Do You Need To Break Even?',
+      'On the turn, your only opponent goes all-in for 50 into a pot of 100. You cover the bet. With no fees, what equity does a call need to break even?',
     correctId: '25',
     choices: [
       { id: '20', label: '20%' },
@@ -102,7 +102,7 @@ const WARMUP_QUESTIONS = Object.freeze([
     id: 'warmup-position',
     tag: 'Table Position',
     prompt:
-      'Which Seat Guarantees Acting LAST On The Flop, Turn, And River On Every Single Hand?',
+      'All six players reach the flop with chips left. Which seat acts last on the first pass around the table?',
     correctId: 'btn',
     choices: [
       { id: 'utg', label: 'Under The Gun (UTG)' },
@@ -111,13 +111,13 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: 'bb', label: 'Big Blind (BB)' },
     ],
     verdict:
-      'The Button Acts Last Across All Three Postflop Streets, Letting You Observe Every Opponent Before Committing Chips.',
+      'The button sees the other players act first on each postflop street. A raise can bring the action back around.',
   },
   {
     id: 'warmup-rule-of-4',
     tag: 'Rule Of 4 & 2',
     prompt:
-      'You Flop A 9-Out Nut Flush Draw With Two Cards Still To Come (Turn And River). Roughly What Is Your Equity To Complete The Flush?',
+      'You flop a flush draw with nine outs. Using the rule of four, what is the estimated chance of hitting the flush by the river?',
     correctId: '36',
     choices: [
       { id: '18', label: '18%' },
@@ -126,13 +126,13 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: '45', label: '45%' },
     ],
     verdict:
-      'Rule Of 4 On The Flop: 9 Clean Flush Outs X 4 = Roughly 36% Equity To Hit By The River.',
+      'Nine times four gives 36%. The exact chance of hitting is about 35%. Completing a flush does not guarantee winning the pot.',
   },
   {
     id: 'warmup-stop-loss',
     tag: 'Bankroll Discipline',
     prompt:
-      'You Hit Your 3-Buy-In Stop-Loss After Running Kings Into Aces And Feel Irritated. What Is The Highest-EV Next Move?',
+      'You reach your three-buy-in loss limit after running kings into aces and feel frustrated. Which choice respects your limit?',
     correctId: 'stop',
     choices: [
       { id: 'move-up', label: 'Move Up A Stake Level To Win Back Losses Faster' },
@@ -333,7 +333,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
             id="pre-session-ritual-heading"
             style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}
           >
-            Lock Your Stop-Loss &amp; A-Game Before Sitting Down
+            Plan Your Session Before Sitting Down
           </h2>
         </div>
 
@@ -352,7 +352,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                 fontWeight: 700,
               }}
             >
-              {isRitualReady ? `Locked ${formattedLockedAt}` : `Saved ${formattedLockedAt}`}
+              {isRitualReady ? `Confirmed ${formattedLockedAt}` : `Saved ${formattedLockedAt}`}
             </span>
           )}
 
@@ -410,7 +410,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
               }}
             >
               <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
-                Step 1: Pick Stakes &amp; Lock 3-Buy-In Stop-Loss
+                Step 1: Review An Example Session Limit
               </strong>
               <span
                 style={{
@@ -419,7 +419,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                   color: stopLossLocked ? '#86EFAC' : '#38BDF8',
                 }}
               >
-                {stopLossLocked ? 'Stop-Loss Locked' : 'Required Before Play'}
+                {stopLossLocked ? 'Plan Confirmed' : 'Review Your Plan'}
               </span>
             </div>
 
@@ -481,12 +481,13 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
             >
               <div style={{ display: 'grid', gap: 2 }}>
                 <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-                  Disciplined 3-Buy-In Stop-Loss Cap ({activeStake.buyInLabel} X 3)
+                  Example Session Cap ({activeStake.buyInLabel} X 3)
                 </span>
                 <strong style={{ fontSize: 16, color: '#00D4FF' }}>
-                  {activeStake.stopLossCap} Hard Session Limit
+                  {activeStake.stopLossCap} Example Limit
                 </strong>
                 <span style={{ fontSize: 12, color: '#CBD5E1' }}>{activeStake.note}</span>
+                <span>This Reminder Does Not Enforce A Table Limit. Stop Sooner If You Reach Your Own Limit.</span>
               </div>
 
               <button
@@ -515,7 +516,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                 ) : (
                   <Unlock size={14} aria-hidden="true" />
                 )}
-                <span>{stopLossLocked ? 'Stop-Loss Locked' : 'Lock Stop-Loss'}</span>
+                <span>{stopLossLocked ? 'Edit Plan' : 'Confirm Plan'}</span>
               </button>
             </div>
           </div>

@@ -386,7 +386,7 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
 
   assert.ok(job, 'build-safety-gate.yml must define the vercel-build-parity job');
   assert.equal(job.name, 'Vercel Build Parity (webpack)');
-  assert.equal(job.if, "github.event_name == 'pull_request'");
+  assert.equal(job.if, "github.event_name == 'pull_request' && needs.change.outputs.tier == 'full'");
 
   const nmStep = job.steps.find((s) => s.with?.path === 'node_modules');
   assert.ok(nmStep, 'vercel-build-parity must restore node_modules');

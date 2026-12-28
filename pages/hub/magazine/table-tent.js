@@ -467,7 +467,7 @@ export default function CardroomTableTentKitPage({
                     minHeight: '100vh',
                     background: '#05070a',
                     color: '#ffffff',
-                    padding: '28px 16px 72px 16px',
+                    padding: '28px 16px 16px 16px',
                     fontFamily:
                         "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                 }}

@@ -170,7 +170,10 @@ test('seat-request notification dispatch is atomically idempotent across serverl
 test('public Home Games seat UI recognizes RPC owner and event-host exemptions', async () => {
   const source = await readFile(publicHomeGamePagePath, 'utf8');
   assert.match(source, /\['active', 'approved', 'owner', 'host'\]\.includes\(memberStatus\)/);
-  assert.match(source, /json\.data\?\.membership\?\.status/);
+  assert.match(source, /const outcome = json\?\.data;/);
+  assert.match(source, /const membership = outcome\?\.membership\?\.status/);
+  assert.match(source, /const receipt = seatReceipt\(json,seatEvent\.id\)/);
+  assert.match(source, /setMemberStatus\(membership\)/);
 });
 
 test('member-visible Commander share modal uses only the share-safe club code', async () => {
@@ -247,7 +250,8 @@ test('public seat request exposes event guest policy and forwards the controlled
     readFile(publicHomeGamePagePath, 'utf8'),
   ]);
   assert.match(apiSource, /max_players, min_players, allow_guests, guest_limit, rsvp_yes/);
-  assert.match(apiSource, /addPublicHomeGameSeatCounts\(supabase, gamesAhead\(upcomingGames, group\.timezone\)\)/);
+  assert.match(apiSource, /const ahead = await publicGameWindow\([\s\S]+?\.range\(start, end\), \(upcomingGames\) => gamesAhead\(upcomingGames, group\.timezone\)\);/);
+  assert.match(apiSource, /addPublicHomeGameSeatCounts\(supabase, ahead\)/);
   const aggregateSource = await readFile(path.join(repoRoot, 'src/lib/home-games/publicScheduleServer.mjs'), 'utf8');
   assert.match(aggregateSource, /\.select\('id, game_id, bringing_guests'\)/);
   assert.match(aggregateSource, /rsvp_seats: seatsByGame\.get\(game\.id\) \|\| 0/);

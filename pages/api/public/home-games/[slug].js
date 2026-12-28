@@ -13,10 +13,12 @@
 
 import { readVerifiedHosts } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
+import { isGroupPubliclyVisible } from '../../../../src/lib/home-games/locationUtils.js';
+import { homeListingHidden } from '../../../../src/lib/home-games/publicVenueProjection.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
@@ -55,7 +57,7 @@ export default async function handler(req, res) {
     const { data: page, error: pageErr } = await supabase
       .from('social_pages')
       .select(
-        'id, slug, name, description, avatar_url, cover_url, location_city, location_state, location_country, is_public, follower_count, post_count, view_count, linked_entity_type, linked_entity_id, metadata, created_at, updated_at'
+        'id, slug, name, description, avatar_url, cover_url, location_city, location_state, location_country, is_public, follower_count, post_count, view_count, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing, created_at, updated_at'
       )
       .eq('slug', slug)
       .in('page_type', ['home_game', 'club'])
@@ -82,7 +84,7 @@ export default async function handler(req, res) {
         typical_day, typical_time, frequency, member_count, games_hosted,
         cover_photo_url, profile_photo_url, club_code, owner_id,
         contact_phone, website_url,
-        created_at, updated_at, settings,
+        created_at, updated_at, last_activity_at, visibility_override_until, settings,
         profiles:owner_id (id, display_name, avatar_url)
       `
       )
@@ -102,7 +104,7 @@ export default async function handler(req, res) {
     // Player Journey (2026-12-17): one count per group per local day in
     // hg_listing_views. Nothing about the viewer is stored or sent. Obvious
     // crawlers are skipped; a counting failure never affects the page.
-    if (!LISTING_CRAWLER.test(String(req.headers?.['user-agent'] || ''))) {
+    if (req.query.preview !== '1' && !LISTING_CRAWLER.test(String(req.headers?.['user-agent'] || ''))) {
       // try/catch as well as the await: a client that cannot count at all (no
       // rpc, a thrown call) must not turn the page into an outage either.
       try { await supabase.rpc('hg_count_listing_view', { p_group: group.id }); } catch { /* the count is best effort */ }
@@ -114,11 +116,7 @@ export default async function handler(req, res) {
     //     are host PII. The page stays reachable (so the join-request flow
     //     still works) but only exposes identity + a join link, mirroring
     //     what pages/api/public/home-game/[code].js returns for private groups.
-    //     `is_public === false` (not `!is_public`) on purpose: the column
-    //     defaults to true and is set explicitly to false when a host unlists
-    //     their page, so this catches the real unlisted case without
-    //     mass-hiding rows where the column happens to be NULL.
-    if (group.is_private || page.is_public === false) {
+    if (group.is_private !== false || !isGroupPubliclyVisible(group) || homeListingHidden(page)) {
       res.setHeader('Cache-Control', 'private, no-store');
       return res.status(200).json({
         success: true,
@@ -127,7 +125,7 @@ export default async function handler(req, res) {
             id: page.id,
             slug: page.slug,
             name: page.name,
-            description: page.description,
+            description: null,
             avatar_url: page.avatar_url || group.profile_photo_url,
             cover_url: page.cover_url || group.cover_photo_url,
             city: page.location_city || group.city,
@@ -173,7 +171,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // 3. Upcoming games (next 10 scheduled)
+    // 3. Upcoming games (next 20 scheduled)
     // Two days back is earlier than now in every zone; gamesAhead then keeps
     // only games whose start, in the room's own zone, is still to come. A date
     // alone left last night's unclosed game on the page as upcoming.
@@ -186,7 +184,7 @@ export default async function handler(req, res) {
       // scheduled/confirmed) then rejected, and the two public endpoints
       // disagreed about the same group's schedule.
 
-    const { data: upcomingGames, error: upcomingErr } = await supabase
+    const ahead = await publicGameWindow((start, end) => supabase
       .from('commander_home_games')
       // Dan-fix/tournament-buildout: include format so the client can render
       // tournaments distinctly from cash games, plus structure/starting_stack
@@ -203,21 +201,13 @@ export default async function handler(req, res) {
       .order('scheduled_date', { ascending: true })
       .order('start_time', { ascending: true })
       .order('id', { ascending: true })
-      .limit(20);
-
-    // Never swallow a schema drift here — an errored select yields
-    // upcoming_games: [] which looks identical to "no games scheduled".
-    if (upcomingErr) {
-      // eslint-disable-next-line no-console
-      console.warn('[public/home-games/[slug]] upcoming games query failed:', upcomingErr.message);
-      throw upcomingErr;
-    }
+      .range(start, end), (upcomingGames) => gamesAhead(upcomingGames, group.timezone));
 
     // rsvp_yes is a legacy party-row count. Capacity is guest-aware now, so
     // publish a privacy-safe aggregate seat count without exposing RSVP rows.
     // Also snap/jitter every event's approximate coordinates through the shared
     // home-game geoPrivacy primitive so raw host coordinates never leak here.
-    const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, gamesAhead(upcomingGames, group.timezone));
+    const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, ahead);
     const upcomingGamesOut = upcomingGamesWithSeats.map((ev) => {
       const jittered = jitterCoord(ev.id || group.id, ev.approximate_lat, ev.approximate_lng);
       return {

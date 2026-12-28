@@ -100,7 +100,7 @@ has a limit of about three times its slowest normal run.
 answer, how many pushes failed a required check, and which checks failed most. Of 24 merges on December
 26, 17 passed first time (71%).
 
-## 8. Found on the way, not fixed: the test browser itself sometimes crashes
+## 8. The test browser itself sometimes crashed
 
 "Browser: Personal Assistant" failed twice on December 27, on two branches, with "Target crashed" while
 opening Hand Replay in WebKit. Repeating that one test about 140 times against saved builds crashed 3
@@ -110,6 +110,12 @@ an iPhone, so this is no evidence that a player's phone crashes. The two hosted 
 the same crash; their machines kept no such log. A build from before the Matte Silver
 frames (#4863) did not crash in 36 tries, a later one crashed 3 times in about 61: too few to blame the
 design. If it fails a third time, look at Playwright's WebKit version first.
+
+**Settled on December 27.** The check always meant to run with motion off, and said so where Playwright does not
+read it: `reducedMotion` counts only inside `contextOptions`, and beside them it is dropped in silence. With motion on,
+8 of 360 openings crashed; with it off, 0 of 360. The setting moved, and the check now asks the page itself whether
+motion is off. The change of that morning (one reduced-motion hook, #4996) was right for players who ask for no motion
+and did not cause or cure this.
 
 ## 9. First tries failed on something the author's machine could have said
 
@@ -134,7 +140,7 @@ is an estimate. On three merges replayed as they were it refused none.
 `--learn` reads the lately refused from GitHub and `--time` measures the tests; both write
 `scripts/ci/first-try-record.json`. A push asks GitHub nothing. An old record only catches less.
 
-**Guard.** `__tests__/what-ci-refuses-is-refused-before-the-push.law.test.mjs`.
+**Withdrawn on the evening of December 27.** No test runs before a push any more; section 14 says what runs where.
 
 ## 10. The security review was asked for by GitHub, ten minutes late
 
@@ -167,3 +173,38 @@ ruleset and names a check that stands on one side alone. It writes nothing there
 **Why.** The hooks are named by the `prepare` script, and `npm ci --ignore-scripts` skips it. Git then
 pushes without a word. **Fix.** `scripts/agent-push.sh` wires them in, and refuses a tree in which git
 would still run none. A plain `git push` from such a clone is not covered. **Guard.** The law of section 9.
+
+## 14. Every change was treated the same (2026-12-27, owner order)
+
+**What happened.** A change of three files that let a picture frame grow ran 34 checks and 131 machine
+minutes. Before that, the hook ran up to 400 test files, a scan of every page, and for a `.ts` file a
+second checkout of the whole site with two runs of the compiler, all from one external drive that every
+agent on the Mac shares.
+
+**Why.** Every fault that reached main was given a check, each check ran for every change, and nobody
+weighed what a change waits for. This page itself made it worse that morning by moving tests in front of
+the push.
+
+**What runs now.** `scripts/ci/change-tier.mjs` decides, and says why in the check called "What this
+change touches".
+
+| | runs |
+| --- | --- |
+| Before a push | the branch is still open, the pushed commit is the one on disk, the changed files parse. No tests |
+| Every merge | TypeScript with no errors, no conflict marker, no undefined name, every changed code file parses, every changed picture and data file opens |
+| Simple: nothing about money, sign-in, the database, every page or the checks | one build, and one job with the secret scan, the live database's tables and functions, the wording rules and the tests that read what changed |
+| Full: the rest | the parts it can break. The scrapers only for scrapers, PostgreSQL only for server code and migrations, the browser groups only when a page can look different |
+
+What a stranger may read is full too: a change to twelve public Home Games routes was called simple that evening
+(#5002). Its browser check, run afterwards, still pressed the old screen: the host page had moved to a Save button and the
+check had not. The page was right; the check now follows it.
+
+A change that cannot be read is full. Every path in `.github/CODEOWNERS` is full.
+
+**No merge has zero checks** (owner, the same evening). The TypeScript check only listed errors until then; the
+push hook was what stopped a new one. The three errors main had are fixed and any error now stops the merge.
+
+**What was given up.** A simple
+change is built but not opened in a browser before it merges.
+
+**Guard.** `__tests__/not-every-change-is-the-same.law.test.mjs`.

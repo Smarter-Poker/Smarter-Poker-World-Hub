@@ -212,7 +212,7 @@ export default function VerifyAcademyCertificatePage({
   const achievementLine = certificate ? certificateAchievementLine(certificate) : '';
   const shareText = achievementLine
     ? `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy: ${achievementLine}. Free play-credit poker education:`
-    : `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
+    : `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Practice Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
   const shareToXUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(canonicalVerifyUrl)}`;
   const linkedInDateSuffix = isValidGradDate
     ? `&issueYear=${parsedGradDate.getUTCFullYear()}&issueMonth=${parsedGradDate.getUTCMonth() + 1}`
@@ -554,7 +554,7 @@ export default function VerifyAcademyCertificatePage({
                   Start Your Own Free 30-Day Academy
                 </strong>
                 <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Go From Complete Beginner To Confident Table Regular With 100 Interactive Lessons, 10 Felt Labs, And A Verified Graduation Diploma.
+                  Go From Complete Beginner To Confident Table Regular With 100 Interactive Lessons, 10 Practice Labs, And A Verified Graduation Diploma.
                 </p>
               </div>
               <Link className="sd-button sd-primary"

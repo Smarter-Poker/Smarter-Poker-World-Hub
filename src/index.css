@@ -74,7 +74,48 @@ body {
 #__next {
   width: 100%;
   min-height: 100vh;
+  min-height: calc(100dvh - env(safe-area-inset-bottom, 0px));
   position: relative;
+}
+
+#__next > div:has(> .sd-guest-bar--below-header) {
+  display: flow-root;
+}
+
+/* The dock spacer includes the safe area. */
+body:has([data-sp-scroll-shell=docked]) {
+  padding-bottom: 0;
+}
+
+#__next [data-sp-scroll-shell] :is(
+  [data-sp-page-transition], [data-hub-page-shell],
+  .sp-training-page-stage, .sp-training-route-shell, .sp-training-state,
+  .sp-training-journey, .sp-training-command, .sp-training-tool,
+  .avatars-page, .strategy-trivia, .trivia-challenge-page, .trivia-progress-page
+),
+#__next > div:has(> .sd-guest-bar) > .smarterdesign > .cmd-page.min-h-screen,
+#__next :is(div:has(> .sd-guest-bar), [data-sp-scroll-shell], [data-sp-scroll-shell] :is([data-sp-page-transition], .sp-training-page-stage))
+  > :is(main, article, div):not([aria-hidden], [role], [aria-modal], [data-bottom-nav-clearance], .approved-global-header__clearance) {
+  min-height: 0 !important;
+}
+
+#__next > div:has(> [data-sp-signup-dock]) > :is(div, main) > :is(main, article):not([role], [aria-modal]) {
+  padding-bottom: 16px !important;
+}
+
+/* Page roots get a gutter, not a second dock. */
+#__next [data-sp-scroll-shell] :is(
+  .avatars-page, .article-page, .settings-page, .dt-page, .ec-page,
+  .pnm-page.pnm-map-directory, .pnm-cmp-page, .pnm-location-listing__main,
+  .news-hub, .archive-shell, .archive-main, .series-page, .venue-page,
+  .pages-wrapper, .promos-wrapper, .vlc-collection-page,
+  .diamond-store-page, .pnm-home-geo-page > .pb-24,
+  .sp-training-journey, .sp-main.sp-arena-lobby-shell,
+  .trivia-progress-shell, .trivia-challenge-shell, .strategy-trivia > .content,
+  [data-first-session-page], [data-academy-course2], [data-academy-course2-unit], [data-academy-course2-exam]
+),
+#__next [data-sp-scroll-shell] > [data-sp-page-transition] > .notifications-page {
+  padding-bottom: 12px !important;
 }
 
 

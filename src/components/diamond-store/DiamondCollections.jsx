@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { betterTimeBank, diamondOffers, pendingPurchase, purchaseIntent, verifiedReceipt } from '../../lib/store/diamondOffers.mjs';
+import {
+  betterTimeBank,
+  diamondOffers,
+  pendingPurchase,
+  purchaseIntent,
+  verifiedReceipt,
+} from '../../lib/store/diamondOffers.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
 import { boundedCommerceFetch } from '../../lib/store/boundedCommerceFetch';
 import { getAuthUser } from '../../lib/authUtils';
+import { ATLAS_POSITIONS } from '../../lib/store/clubShopProductArt';
 import css from './DiamondCollections.module.css';
 import shell from './DiamondStoreShell.module.css';
 
@@ -19,7 +26,19 @@ function Art({ offer }) {
   const theme = offer.group === 'Themes' && themes[offer.asset];
   return (
     <div className={css.art} data-group={offer.group} data-asset={offer.asset} aria-hidden="true">
-      {theme ? (
+      {offer.key === 'time_bank_seconds' ? (
+        <div
+          className={shell.clubProductAtlas}
+          style={{ backgroundPosition: ATLAS_POSITIONS['Time Bank +60s'] }}
+        />
+      ) : offer.key === 'all_in_squeeze' ? (
+        <div className={css.cards}>
+          {['compact-v2/gold.webp', 'compact-v2/carbon.webp'].map((back) => (
+            <img key={back} src={'/images/shop/' + back} alt="" />
+          ))}
+          <img src="/hub/club-arena/cards/4color/spades_a.png" alt="" />
+        </div>
+      ) : theme ? (
         <>
           <img src={'/images/shop/backgrounds/bg_' + theme[1] + '.webp'} alt="" loading="lazy" />
           <img src={'/images/shop/tables/skin_' + theme[0] + '.webp'} alt="" loading="lazy" />
@@ -41,7 +60,15 @@ function Art({ offer }) {
 
 const endpoint = '/api/store/diamond-shop';
 const amount = (n) => n.toLocaleString() + (n === 1 ? ' Diamond' : ' Diamonds');
-export default function DiamondCollections({ account, section, onRefresh, packs = [], onViewPacks }) {
+export default function DiamondCollections({
+  account,
+  section,
+  search = '',
+  catalogVersion = 0,
+  onRefresh,
+  packs = [],
+  onViewPacks,
+}) {
   const [catalog, setCatalog] = useState(null);
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
@@ -82,7 +109,7 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
       if (!signal.aborted) setCatalog({ error: true });
     });
     return () => controller.abort();
-  }, [account, revision]);
+  }, [account, revision, catalogVersion]);
 
   async function confirm() {
     if (lock.current || !target) return;
@@ -123,7 +150,9 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
               ' Spent' +
               (target.pass
                 ? ' · Ends ' + new Date(receipt.expiresAt).toLocaleString()
-                : target.equip ? ' · Equip In ' + target.equip : ' · Added To Your Account')
+                : target.equip
+                  ? ' · Equip In ' + target.equip
+                  : ' · Added To Your Account')
           : receipt.message || receipt.error || 'Purchase Declined'
       );
       setTarget(null);
@@ -158,65 +187,79 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
         </button>
       </div>
     );
-  const offers = catalog.offers.filter((o) =>
-    section === 'Table Studio' ? !['Passes', 'Table Tools'].includes(o.group) : o.group === section
+  const all = section === 'All Items';
+  const order = [
+    'Table Tools',
+    'Passes',
+    'Themes',
+    'Tables',
+    'Rooms',
+    'Card Backs',
+    'Card Faces',
+    'Controls',
+  ];
+  const offers = catalog.offers.filter(
+    (o) => all || (section === 'Table Studio' ? Boolean(o.equip) : o.group === section)
   );
-  const order = ['Themes', 'Tables', 'Rooms', 'Card Backs', 'Card Faces', 'Controls'];
-  if (section === 'Table Studio') {
-    offers.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
-  }
+  offers.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+  const needle = (all ? search : query).trim().toLowerCase();
   const filtered = offers.filter(
     (o) =>
       (group === 'All' || o.group === group) &&
-      (o.name + ' ' + o.detail).toLowerCase().includes(query.trim().toLowerCase())
+      [o.name, o.detail, o.group, o.equip].join(' ').toLowerCase().includes(needle)
   );
   if (sort !== 'featured')
     filtered.sort((a, b) => (sort === 'low' ? a.price - b.price : b.price - a.price));
   return (
     <section className={shell.clubShopSurface} aria-label={section}>
-      <div className={css.tools}>
-        <input
-          type="search"
-          autoComplete="off"
-          spellCheck={false}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && query) {
-              e.preventDefault();
-              e.stopPropagation();
-              setQuery('');
-            }
-          }}
-          aria-label={'Search ' + section}
-          placeholder={'Search ' + section}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {section === 'Table Studio' && (
-          <select
-            aria-label="Studio Collection"
-            value={group}
-            onChange={(e) => setGroup(e.target.value)}
-          >
-            <option value="All">All Designs</option>
-            {[...new Set(offers.map((o) => o.group))].map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </select>
-        )}
-        <select aria-label="Sort Offers" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="featured">Featured</option>
-          <option value="low">Lowest Price</option>
-          <option value="high">Highest Price</option>
-        </select>
-      </div>
-      <div className={css.info}>
-        <strong>
-          {filtered.length} {section === 'Table Studio' ? 'Designs' : 'Offers'}
-        </strong>
-        <span>{amount(catalog.balance)} Available</span>
-      </div>
+      {!all && (
+        <>
+          <div className={css.tools}>
+            <input
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setQuery('');
+                }
+              }}
+              aria-label={'Search ' + section}
+              placeholder={'Search ' + section}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {section === 'Table Studio' && (
+              <select
+                aria-label="Studio Collection"
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+              >
+                <option value="All">All Designs</option>
+                {[...new Set(offers.map((o) => o.group))].map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            )}
+            <select aria-label="Sort Offers" value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="featured">Featured</option>
+              <option value="low">Lowest Price</option>
+              <option value="high">Highest Price</option>
+            </select>
+          </div>
+          <div className={css.info}>
+            <strong>
+              {filtered.length} {section === 'Table Studio' ? 'Designs' : 'Offers'}
+            </strong>
+            <span>{amount(catalog.balance)} Available</span>
+          </div>
+        </>
+      )}
       {message && !target && <p role="status">{message}</p>}
-      {!filtered.length && (
+      {!filtered.length && all && <p>No Matching Table Tools, Passes Or Designs.</p>}
+      {!filtered.length && !all && (
         <p>
           No Matches.{' '}
           <button
@@ -230,32 +273,40 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
           </button>
         </p>
       )}
-      <div className={css.grid}>
-        {filtered.map((o) => (
-          <button
-            type="button"
-            className={css.tile}
-            key={o.key}
-            onClick={() => {
-              setMessage('');
-              try {
-                const pending = pendingPurchase(localStorage, account, o);
-                setTarget({ ...o, pending });
-                if (pending) setMessage('Previous Request Unconfirmed. Retry At The Original Price.');
-              } catch {
-                setMessage('Enable Browser Storage To Verify Purchases.');
-                return;
-              }
-              dialog.current.showModal();
-            }}
-          >
-            <Art offer={o} />
-            <strong>{o.name}</strong>
-            <span>{o.detail}</span>
-            <b>{o.owned ? 'Already Active' : o.price === 0 ? 'Included' : amount(o.price)}</b>
-          </button>
-        ))}
-      </div>
+      {(all ? [...new Set(filtered.map((o) => o.group))] : [section]).map((name) => (
+        <div key={name}>
+          {all && <h2 className={css.heading}>{name}</h2>}
+          <div className={css.grid}>
+            {filtered
+              .filter((o) => !all || o.group === name)
+              .map((o) => (
+                <button
+                  type="button"
+                  className={css.tile}
+                  key={o.key}
+                  onClick={() => {
+                    setMessage('');
+                    try {
+                      const pending = pendingPurchase(localStorage, account, o);
+                      setTarget({ ...o, pending });
+                      if (pending)
+                        setMessage('Previous Request Unconfirmed. Retry At The Original Price.');
+                    } catch {
+                      setMessage('Enable Browser Storage To Verify Purchases.');
+                      return;
+                    }
+                    dialog.current.showModal();
+                  }}
+                >
+                  <Art offer={o} />
+                  <strong>{o.name}</strong>
+                  <span>{o.detail}</span>
+                  <b>{o.owned ? 'Already Active' : o.price === 0 ? 'Included' : amount(o.price)}</b>
+                </button>
+              ))}
+          </div>
+        </div>
+      ))}
       <dialog
         ref={dialog}
         className={css.review}
@@ -273,7 +324,7 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
             <p>
               {target.pass
                 ? 'Access Begins At Purchase And Does Not Renew.'
-                : section === 'Table Studio'
+                : target.equip
                   ? 'Equip In ' + target.equip
                   : 'Available In Poker Arena At Eligible Tables.'}
             </p>
@@ -304,7 +355,8 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
                 <button type="button" className={css.action} onClick={onViewPacks}>
                   View Club Packs
                 </button>
-              ) : (target.pending || !target.owned) &&
+              ) : (
+                (target.pending || !target.owned) &&
                 target.price > 0 &&
                 (target.pending || target.price <= catalog.balance || message ? (
                   <button disabled={busy} className={css.action} onClick={confirm}>
@@ -314,7 +366,8 @@ export default function DiamondCollections({ account, section, onRefresh, packs 
                   <a className={css.action} href="/hub/diamond-store">
                     Get Diamonds
                   </a>
-                ))}
+                ))
+              )}
             </div>
           </>
         )}

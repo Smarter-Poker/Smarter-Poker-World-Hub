@@ -24,11 +24,9 @@ test('detail mode remains a single-product surface and the load control is acces
 });
 
 test('preview selection cannot expose seed prices, purchase links or wishlist actions', () => {
-  const selection = component.slice(component.indexOf('const previewOrder ='), component.indexOf('function PreviewCollection'));
-  const keys = [...selection.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).slice(0, 18);
-  assert.equal(new Set(keys).size, 18);
-  const seed = readFileSync(resolve(root, 'src/data/diamondStoreData.js'), 'utf8');
-  for (const key of keys) assert.ok(seed.includes(`id: '${key}'`), key);
+  assert.match(component, /const previews = signatureMerch;/);
+  assert.doesNotMatch(component, /MERCHANDISE|previewOrder|NEURAL_STEEL_MERCH/);
+  assert.match(component, /function normalizeProduct[\s\S]+const rawId = [^;]+;\s*if \(!isApprovedMerch\(rawId\)\) return null/);
   const viewer = component.slice(component.indexOf('function PreviewCollection'), component.indexOf('function errorCodeOf'));
   assert.match(viewer, /Not For Sale/);
   assert.doesNotMatch(viewer, /price|catalogId|href=|onBuy|onAddToCart|Wishlist|MerchProductCard/i);
@@ -66,6 +64,7 @@ test('illustrated filters use distinct navigation artwork and preserve catalog c
 });
 
 test('filtered previews and lower merchandise controls share the content center', () => {
+  assert.match(styles, /\.storefront \.categoryGroup\s*\{[^}]*--category-columns: 5;[^}]*justify-content: center;/);
   assert.match(styles, /\.previewGrid\s*\{[^}]*flex-wrap: wrap;[^}]*justify-content: center;/);
   assert.match(styles, /\.storefront \.faq\s*\{[^}]*text-align: center;/);
   assert.match(styles, /\.storefront \.operatorRow\s*\{[^}]*justify-content: center;/);

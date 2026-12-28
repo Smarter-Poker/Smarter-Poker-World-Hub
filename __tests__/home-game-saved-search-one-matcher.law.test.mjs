@@ -18,7 +18,13 @@ import test from 'node:test';
 import * as matcher from '../src/lib/home-games/savedSearchMatch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+// Eight independent assertions scan the same product. Read each file once
+// per invocation, without carrying results across test runs or revisions.
+const sourcesByPath = new Map();
+function read(p) {
+  if (!sourcesByPath.has(p)) sourcesByPath.set(p, readFileSync(join(root, p), 'utf8'));
+  return sourcesByPath.get(p);
+}
 const MATCHER = 'src/lib/home-games/savedSearchMatch.mjs';
 const PAGE = 'pages/hub/home-games.js';
 const DIRECTORY = 'src/components/home-games/NightDirectory.jsx';
@@ -39,7 +45,7 @@ function sources(dir, out = []) {
 const product = [...sources('src'), ...sources('pages')].map((p) => relative(root, join(root, p)));
 
 test('the page, the directory and the sweep import the one matcher', () => {
-  assert.match(read(PAGE), /import \{ discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES \} from '\.\.\/\.\.\/src\/lib\/home-games\/savedSearchMatch\.mjs';/);
+  assert.match(read(PAGE), /import \{ coarsePoint, discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES \} from '\.\.\/\.\.\/src\/lib\/home-games\/savedSearchMatch\.mjs';/);
   assert.match(read(PAGE), /new URLSearchParams\(discoveryParams\(\{ filters, search: searchQuery \}, userLocation\)\)/);
   assert.match(read(PAGE), /uniqueRows\.map\(g => \(\{ \.\.\.directoryRow\(g\), detailUrl: homeGameUrl\(g\) \}\)\)/);
   assert.match(read(PAGE), /directoryFilter\(night\.matches\.map\(game => game\.row\),\s*\{ filters, search: searchQuery \}, userLocation\)/);
@@ -91,7 +97,8 @@ test('discovery is decided in one place, and the server never calls its own endp
   const core = read(CORE);
   for (const rule of [/\.eq\('is_active', true\)/, /\.eq\('is_private', false\)/, /HOME_GROUP_INACTIVITY_DAYS = 45/, /function jitterCoord\(/,
     /readVerifiedHosts\(supabase, groupIds\)/, /addPublicHomeGameSeatCounts\(supabase, /, /matchesListingFilters\(g\.amenities, listingFilter\)/,
-    /p\.is_public !== true \|\| p\.home_listing\?\.paused === true/]) assert.match(core, rule);
+    /if \(homeListingHidden\(p\)\) unlistedGroups\.add/]) assert.match(core, rule);
+  assert.match(read('src/lib/home-games/publicVenueProjection.mjs'), /page\?\.is_public !== true \|\| page\.home_listing\?\.paused === true/);
   const sweep = read(SWEEP);
   assert.doesNotMatch(sweep, /\bfetch\s*\(|https?:\/\/|\/api\/public\/home-games/, 'in-process only');
   assert.doesNotMatch(sweep, /\.from\('commander_home|\.from\('social_pages/, 'the sweep reads listings only through discovery');

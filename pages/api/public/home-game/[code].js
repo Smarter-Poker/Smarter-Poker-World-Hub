@@ -4,6 +4,8 @@
  * No authentication required - returns only public data
  */
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
+import { isGroupPubliclyVisible } from '../../../../src/lib/home-games/locationUtils.js';
+import { homeListingHidden } from '../../../../src/lib/home-games/publicVenueProjection.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 // audit F-13: this was the only public home-games route with no limiter,
@@ -12,7 +14,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
-import { addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -90,7 +92,7 @@ export default async function handler(req, res) {
           frequency,
           member_count,
           games_hosted,
-          created_at,
+          created_at, last_activity_at, visibility_override_until,
           owner:owner_id (
             id,
             display_name,
@@ -113,11 +115,11 @@ export default async function handler(req, res) {
       // as the slug route. A failed visibility read cannot grant publication.
       const { data: linkedPages, error: pageError } = await getSupabase()
         .from('social_pages')
-        .select('id, is_public')
+        .select('id, is_public, home_listing:metadata->home_listing')
         .eq('linked_entity_type', 'home_group')
         .eq('linked_entity_id', group.id);
       if (pageError) throw pageError;
-      if (group.is_private || (linkedPages || []).some((page) => page.is_public === false)) {
+      if (group.is_private !== false || !isGroupPubliclyVisible(group) || !Array.isArray(linkedPages) || linkedPages.some(homeListingHidden)) {
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(200).json({
           success: true,
@@ -164,7 +166,7 @@ export default async function handler(req, res) {
       // Two days back is earlier than now in every zone; gamesAhead then keeps
       // only games whose start, in the room's own zone, is still to come.
       const todayCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().split('T')[0];
-      const { data: upcomingGames, error: upcomingErr } = await getSupabase()
+      const ahead = await publicGameWindow((start, end) => getSupabase()
         .from('commander_home_games')
         .select(`
           id,
@@ -193,14 +195,9 @@ export default async function handler(req, res) {
         .order('scheduled_date', { ascending: true })
         .order('start_time', { ascending: true })
         .order('id', { ascending: true })
-        .limit(20);
+        .range(start, end), (upcomingGames) => gamesAhead(upcomingGames, group.timezone));
 
-      // Surface schema drift instead of rendering "no upcoming games".
-      if (upcomingErr) {
-        console.warn('[public/home-game/[code]] upcoming games query failed:', upcomingErr.message);
-        throw upcomingErr;
-      }
-      const upcomingGamesOut = await addPublicHomeGameSeatCounts(getSupabase(), gamesAhead(upcomingGames, group.timezone));
+      const upcomingGamesOut = await addPublicHomeGameSeatCounts(getSupabase(), ahead);
 
       // Get recent game history (count only)
       const { count: recentGamesCount, error: recentGamesError } = await getSupabase()

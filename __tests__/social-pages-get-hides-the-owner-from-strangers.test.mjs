@@ -13,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { fakeDb, fakeRes, loadRoute } from './helpers/route-harness.mjs';
 
 const ROUTE = 'pages/api/social/pages/index.js';
@@ -37,8 +38,8 @@ function seed() {
   };
 }
 
-async function get(query, { viewer = null } = {}) {
-  const db = fakeDb(seed());
+async function get(query, { viewer = null, fixtures = seed() } = {}) {
+  const db = fakeDb(fixtures);
   const route = await loadRoute(ROUTE, {
     imports: {
       supabaseServerClient: { createClient: () => db },
@@ -126,4 +127,35 @@ test('restricted: another player passing ?owner_id&include_memberships gets no p
   assert.equal(db.reads.some((r) => r.table === 'club_members'), false, 'the target account memberships are not read');
   assert.equal(db.rpcCalls.some((c) => c.name === 'fn_get_all_identity_unread_counts'), false, 'no unread counts for someone else');
   assert.equal(res.body.data.some((p) => 'unread_count' in p), false);
+});
+
+test('generic Social Pages withhold promoted Home Games on every public lookup', async () => {
+  for (const page_type of ['home_game', 'club']) {
+    const fixtures = seed();
+    const home = fixtures.social_pages.find(row => row.id === HOME_PAGE);
+    Object.assign(home, { page_type, linked_entity_type: 'home_group', linked_entity_id: 'group',
+      linked_venue_id: '71', metadata: { address: '12 Private Lane' } });
+    for (const query of [{ id: HOME_PAGE }, { slug: home.slug }]) {
+      const { res } = await get(query, { fixtures });
+      assert.equal(res.statusCode, 404);
+      assert.doesNotMatch(JSON.stringify(res.body), /Private Lane/);
+    }
+    const venue = await get({ linked_venue_id: '71' }, { fixtures });
+    assert.deepEqual(ids(venue.res.body.data), []);
+    const list = await get({}, { fixtures });
+    assert.deepEqual(ids(list.res.body.data), [PUBLIC_PAGE]);
+  }
+});
+
+test('the promoted Social Page redirects to the public Home Game without embedding private details in its HTML', async () => {
+  const source = await readFile(new URL('../pages/hub/social-pages/[pageId].js', import.meta.url), 'utf8');
+  const ssr = source.slice(source.indexOf('export async function getServerSideProps(')).replace('export ', '');
+  const db = fakeDb({ social_pages: [{ id: HOME_PAGE, slug: 'friday', page_type: 'club', linked_entity_type: 'home_group',
+    is_public: true, name: 'Friday Night', description: '12 Private Lane' }] });
+  const render = new Function('_spgssGetSupabase', ssr + ';return getServerSideProps;')(() => db);
+  for (const pageId of [HOME_PAGE, 'friday']) {
+    const result = await render({ params: { pageId } });
+    assert.equal(result.redirect.destination, '/hub/home-games/friday');
+    assert.equal(result.props, undefined);
+  }
 });

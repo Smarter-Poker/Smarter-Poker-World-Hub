@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
 import MarketplaceRouteIcon from './MarketplaceRouteIcon';
+import { visibleCartCount } from '../../data/signatureMerch.mjs';
 import useCartStore from '../../stores/cartStore';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import StoreImageHeader from '../diamond-store/StoreImageHeader';
@@ -39,9 +40,7 @@ export default function MarketplaceSubpageShell({
   const copyDescription = marketplaceCopy(description);
   const routeRailRef = useRef(null);
   const activeRouteRef = useRef(null);
-  const itemCount = useCartStore((state) =>
-    state.items.reduce((total, item) => total + (Number(item.quantity) || 1), 0)
-  );
+  const itemCount = useCartStore(visibleCartCount);
 
   useEffect(() => {
     const rail = routeRailRef.current;

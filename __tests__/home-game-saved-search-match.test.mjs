@@ -95,7 +95,9 @@ test('the directory row is what the cards and every filter read', () => {
   assert.deepEqual([row.default_game_type, row.default_stakes, row.variant, row.stakes], ['plo', '2/5', 'plo', '2/5']);
   assert.deepEqual(row.games_offered, ['PLO 2/5']);
   assert.deepEqual([row.distance_miles, row.distance_mi, row.saves_count, row.host_display_name], [12, 12, 4, 'Ann']);
-  assert.equal(row.has_tournaments, true);
+  assert.equal(row.has_tournaments, false, 'a dated cash game does not advertise a tournament');
+  assert.equal(directoryRow(group({next_game_format:'tournament', next_game_id:'g'})).has_tournaments,true);
+  assert.equal(directoryRow(group({next_game_format:'tournament'})).has_tournaments,false,'require a real game link');
   assert.equal(row.schedule, 'weekly');
   assert.equal(typeof row.start, 'number');
   assert.equal('detailUrl' in row, false, 'the page adds its own link');

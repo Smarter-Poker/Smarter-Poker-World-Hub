@@ -3493,7 +3493,7 @@ function MessengerPage() {
                         /* Keep the full-screen composer above the app-shell footer. */
                         height: ${router.query.hideHeader === 'true' ? 'calc(100vh - var(--sp-footer-height, 0px))' : 'calc(100vh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
                         height: ${router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))'};
-                        padding-bottom: ${router.query.bottomPad ? `${parseInt(router.query.bottomPad, 10)}px` : '0px'};
+                        padding-bottom: max(${router.query.bottomPad ? `${parseInt(router.query.bottomPad, 10)}px` : '0px'}, var(--sp-active-seat-clearance, 0px));
                         box-sizing: border-box;
                     }
                     .messenger-page .sp-message-row [data-user-content] > span {

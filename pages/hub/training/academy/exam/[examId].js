@@ -252,7 +252,7 @@ function resolveAssessmentKind(examId, mode = '') {
   return null;
 }
 
-function QuestionVisual({ visual, deckStyle, fourColorDeck, ui = academyUi('en') }) {
+function QuestionVisual({ visual, deckStyle, fourColorDeck, lang = 'en', ui = academyUi(lang) }) {
   if (!visual) return null;
   const activeDeckStyle = deckStyle || (fourColorDeck === false ? '2color' : '4color');
   const renderRow = (codes, label) =>
@@ -261,7 +261,7 @@ function QuestionVisual({ visual, deckStyle, fourColorDeck, ui = academyUi('en')
         <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
         <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {codes.map((card, i) => (
-            <span key={`${card}-${i}`} role="img" aria-label={cardAccessibleName(card)} data-academy-card-name="">
+            <span key={`${card}-${i}`} role="img" aria-label={cardAccessibleName(card, undefined, lang)} data-academy-card-name="">
               <span aria-hidden="true" style={{ display: 'contents' }}>
                 <TableCard card={card} deckStyle={activeDeckStyle} />
               </span>
@@ -884,7 +884,7 @@ export default function AcademyExamPage() {
                 </div>
                 {isTestOut && <p data-academy-testout-result style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: '#CBD5E1' }}>
                   {gradedPayload.graded.passed
-                    ? 'You Skipped This Course. Its Lessons Are Marked Complete And Stay Open For Review, And The Next Course Is Unlocked.'
+                    ? 'You Passed The Test-Out. These Lessons Are Marked Complete And Stay Open For Review.'
                     : 'Nothing Is Lost. Your Lessons Pick Up Where You Left Off, And The Course Quiz Is Still Ahead.'}
                 </p>}
                 <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -960,13 +960,10 @@ export default function AcademyExamPage() {
                     <button className="sd-button"
                       type="button"
                       onClick={() => {
-                        setGradedPayload(null);
-                        setAssessment(current => ({ ...current, submissionId: crypto.randomUUID() }));
-                        setAnswers({});
-                        setFlaggedIds(new Set());
-                        setElapsedSec(0);
-                        setFocusIdx(0);
-                        setJarvisCoachState(null);
+                        // The server binds each grade to its signed attempt. A retake
+                        // needs a new delivery, while a retry keeps the original draft.
+                        clearAttempt(attemptKey);
+                        setAssessmentRequest(n => n + 1);
                         window.scrollTo({ top: 0, behavior: academyScrollBehavior() });
                       }}
                       style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5 }}
@@ -1233,7 +1230,7 @@ export default function AcademyExamPage() {
                   {ui.testOutIntro(assessment.passThreshold)}
                 </p>}
                 <h1 id="exam-question" ref={questionHeading} tabIndex={-1}>{activeQuestion.prompt}</h1>
-                <QuestionVisual visual={activeQuestion.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} ui={ui} />
+                <QuestionVisual visual={activeQuestion.visual} lang={courseLang} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} ui={ui} />
                 <div className={reader.answers} role="group" aria-labelledby="exam-question">
                   {activeQuestion.options.map(opt => (
                     <button key={opt.id} type="button" data-training-raw-control="true"

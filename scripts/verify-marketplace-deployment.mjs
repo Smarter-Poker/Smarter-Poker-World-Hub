@@ -38,7 +38,7 @@ const routes = [
   { path: '/hub/vip-membership/compare', canonical: '/hub/vip-membership/compare' },
   { path: '/hub/vip-membership/manage', canonical: '/hub/vip-membership/manage' },
   { path: '/hub/merch-store', canonical: '/hub/merch-store' },
-  { path: '/hub/merch-store/hoodie-neural', canonical: '/hub/merch-store/hoodie-neural' },
+  { path: '/hub/merch-store/signature-tee-black-white', canonical: '/hub/merch-store/signature-tee-black-white' },
   { path: '/hub/merch-store/fulfillment', canonical: '/hub/merch-store/fulfillment' },
   { path: '/hub/diamond-store/cart', canonical: '/hub/diamond-store/cart' },
   { path: '/hub/diamond-store/orders', canonical: '/hub/diamond-store/orders' },

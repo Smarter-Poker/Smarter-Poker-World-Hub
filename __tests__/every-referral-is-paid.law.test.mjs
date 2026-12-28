@@ -81,13 +81,12 @@ test('the email signup transport awaits a verified referrer and emits the accoun
 
 test('every World Hub referral door settles through the one database function', () => {
     const rewards = read('pages/api/rewards/referral.js');
-    assert.match(rewards, /settleReferralWithFraud|rpc\('fn_settle_signup_referral'/);
-    assert.match(read('src/lib/growth/settleReferralWithFraud.mjs'), /rpc\('fn_settle_signup_referral'/);
+    assert.match(rewards, /rpc\('fn_settle_signup_referral'/);
     for (const gate of [/MIN_LOGIN_DAYS/, /MIN_REFEREE_AGE_DAYS/, /MAX_QUALIFIED_PER_MONTH/, /phone_verified/]) {
         assert.doesNotMatch(rewards, gate, `the old ${gate} gate is back`);
     }
     const crew = read('pages/api/social/referral.js');
-    assert.match(crew, /settleReferralWithFraud|rpc\('fn_settle_signup_referral'/);
+    assert.match(crew, /rpc\('fn_settle_signup_referral'/);
     assert.doesNotMatch(crew, /add_diamonds_to_balance/, 'no second payout path with its own amounts');
     assert.doesNotMatch(crew, /[`'"]https:\/\/smarter\.poker\/\?ref=/, 'a share link must not point at the homepage root');
     assert.match(crew, /playerInviteUrl/);

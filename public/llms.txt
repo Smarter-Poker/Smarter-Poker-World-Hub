@@ -411,7 +411,8 @@ City and state directories connecting poker players with verified local home gam
 - Bar poker league & pub poker software: https://smarter.poker/club-commander/bar-poker-league-software (Markdown: https://smarter.poker/club-commander/bar-poker-league-software?format=md)
 - Charity poker tournament software: https://smarter.poker/club-commander/charity-poker-tournament-software (Markdown: https://smarter.poker/club-commander/charity-poker-tournament-software?format=md)
 - Printable home game QR poster: https://smarter.poker/club-commander/home-game-qr-poster (Markdown: https://smarter.poker/club-commander/home-game-qr-poster?format=md)
-- Migrate home game to Club Commander: https://smarter.poker/club-commander/migrate-home-game-to-club-commander (Markdown: https://smarter.poker/club-commander/migrate-home-game-to-club-commander?format=md)
+- Migrate home game to Club Commander: https://smarter.poker/club-commander/migrate-home-game-to-club-commander (Markdown: https://smarter.poker/club-commander/migrate-home-game-to-club-commander.md)
+- Club Commander vs. Blind Valet, PokerNow, Blinds Are Up & Pokerrrr 2: https://smarter.poker/club-commander/vs-blind-valet | https://smarter.poker/club-commander/vs-pokernow | https://smarter.poker/club-commander/vs-blinds-are-up | https://smarter.poker/club-commander/vs-pokerrrr-2
 - Home games RSS feed: https://smarter.poker/api/feeds/home-games.xml
 - Espanol / Portugues home games: https://smarter.poker/es/juegos-poker-caseros | https://smarter.poker/pt/jogos-poker-caseiros
 

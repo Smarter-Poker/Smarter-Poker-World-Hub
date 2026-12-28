@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/router';
+import PublicListingCode from '../../src/components/home-games/PublicListingCode';
+import { publicPosterUrl } from '../../src/lib/home-games/publicPoster.mjs';
+import { campaignProfile, safeCampaignText, verifyCampaign } from '../../src/lib/home-games/promotion.mjs';
 import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -18,7 +22,7 @@ const POSTER_FAQS = [
   },
   {
     q: 'Does The Poster Reveal My Private Street Address?',
-    a: 'No. Print Only Your City Or Neighborhood On The Poster. Exact Residential Addresses Stay Private Inside Smarter.Poker And Are Revealed Only To Players Whose Seat Request You Approve.',
+    a: 'No. Print Only Your City Or Neighborhood On The Poster. Players Must Contact The Host Directly For The Address.',
   },
   {
     q: 'Is The Printable Table Tent Free For Home Game Hosts?',
@@ -65,15 +69,90 @@ export async function getServerSideProps({ req, res, query }) {
 }
 
 export default function HomeGameQrPosterPage() {
-  const [gameName, setGameName] = useState('Friday Night Poker Club');
-  const [locationLabel, setLocationLabel] = useState('Austin, TX');
-  const [scheduleLabel, setScheduleLabel] = useState('Fridays At 7:00 PM');
-  const [stakesLabel, setStakesLabel] = useState('$1/$2 NLH & Monthly Tournament');
+  const router = useRouter();
+  const slug = router.query?.group;
+  const [gameName, setGameName] = useState('');
+  const [locationLabel, setLocationLabel] = useState('');
+  const [scheduleLabel, setScheduleLabel] = useState('');
+  const [stakesLabel, setStakesLabel] = useState('');
   const [gameSlug, setGameSlug] = useState('hub/home-games');
-
-  const cleanSlug = String(gameSlug || 'hub/home-games').replace(/^https?:\/\/[^/]+\//i, '').replace(/^\/+/, '');
-  const shareUrl = `https://smarter.poker/${cleanSlug || 'hub/home-games'}`;
-
+  const [ready, setReady] = useState(null);
+  const [verified, setVerified] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [attempt, retry] = useState(0);
+  const printing = useRef(null);
+  const [problem, setProblem] = useState('');
+  const shareUrl = publicPosterUrl(gameSlug);
+  useEffect(() => {
+    if (typeof slug === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(slug)) setGameSlug('hub/home-games/' + slug);
+  }, [slug]);
+  useEffect(() => {
+    setVerified(null);
+    setChecking(false);
+    setProblem('');
+    if (!shareUrl || shareUrl.endsWith('/home-games')) return;
+    const controller = new AbortController();
+    const profile = shareUrl.split('/').pop();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setProblem('Listing Check Timed Out. Try Again.');
+    }, 15000);
+    const delay = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/public/home-games/' + profile + '?preview=1', {credentials:'omit',signal:controller.signal,cache:'no-store'});
+        const body = await response.json();
+        if (controller.signal.aborted) return;
+        const group = response.ok && campaignProfile(body,body?.data?.group?.id,shareUrl);
+        if (!group) throw Error('Unavailable');
+        setGameName(group.name);
+        setLocationLabel(group.area);
+        setStakesLabel(group.format);
+        setScheduleLabel(group.when);
+        setVerified({url:shareUrl,id:body.data.group.id,profile:group});
+      } catch {
+        if (!controller.signal.aborted) setProblem('This Listing Could Not Be Verified. Check Its Public Visibility In Commander.');
+      } finally {
+        clearTimeout(timeout);
+      }
+    }, 300);
+    return () => { controller.abort(); clearTimeout(delay); clearTimeout(timeout); };
+  }, [shareUrl,attempt]);
+  useEffect(() => () => {
+    printing.current?.abort();
+    printing.current = null;
+  }, [shareUrl]);
+  const valid = shareUrl && (shareUrl.endsWith('/home-games') || shareUrl === verified?.url);
+  const safe = [gameName, locationLabel, scheduleLabel, stakesLabel].every(value => !value.trim() || !!safeCampaignText(value));
+  const canPrint = valid && safe && ready === shareUrl && gameName.trim();
+  async function printPoster() {
+    if (!canPrint || printing.current) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(() => request.abort(),15000);
+    printing.current = request;
+    setChecking(true);
+    setProblem('');
+    try {
+      if (shareUrl === verified?.url) {
+        const current = await verifyCampaign(verified.id,shareUrl,request.signal);
+        if (printing.current !== request) return;
+        if (!current || JSON.stringify(current)!==JSON.stringify(verified.profile)) {
+          setVerified(null);
+          setProblem('Listing Changed Or Unavailable. Refresh To Review Before Printing.');
+          return;
+        }
+      }
+      if (request.signal.aborted || typeof window.print !== 'function') throw Error('Unavailable');
+      window.print();
+    } catch {
+      if (printing.current === request) setProblem('Could Not Verify Or Print. Check Your Connection And Try Again.');
+    } finally {
+      window.clearTimeout(timer);
+      if (printing.current === request) {
+        printing.current = null;
+        setChecking(false);
+      }
+    }
+  }
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -114,6 +193,12 @@ export default function HomeGameQrPosterPage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=POSTER&statValue=PRINT+FREE`}
       />
       <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Home Game QR Poster & Printables Updates - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -148,64 +233,70 @@ export default function HomeGameQrPosterPage() {
         <section
           aria-label="Poster Builder"
           data-testid="home-game-qr-poster-builder"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 20, marginBottom: 24 }}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 20, marginBottom: 24 }}
         >
           <div style={{ background: '#0a1628', border: '1px solid rgba(148,184,224,0.24)', padding: 20, display: 'grid', gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>Customize Poster Details</h2>
             <div>
               <label htmlFor="poster-name" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>Game Or League Name</label>
-              <input id="poster-name" type="text" value={gameName} onChange={(e) => setGameName(e.target.value)} maxLength={64} style={{ width: '100%', minHeight: 40, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+              <input disabled={checking} id="poster-name" type="text" value={gameName} onChange={(e) => setGameName(e.target.value)} maxLength={64} style={{ width: '100%', minHeight: 44, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
             </div>
             <div>
               <label htmlFor="poster-city" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>City &amp; State (No Street Address)</label>
-              <input id="poster-city" type="text" value={locationLabel} onChange={(e) => setLocationLabel(e.target.value)} maxLength={48} style={{ width: '100%', minHeight: 40, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+              <input disabled={checking} id="poster-city" type="text" value={locationLabel} onChange={(e) => setLocationLabel(e.target.value)} maxLength={48} style={{ width: '100%', minHeight: 44, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
             </div>
             <div>
               <label htmlFor="poster-sched" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>Schedule</label>
-              <input id="poster-sched" type="text" value={scheduleLabel} onChange={(e) => setScheduleLabel(e.target.value)} maxLength={48} style={{ width: '100%', minHeight: 40, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+              <input disabled={checking} id="poster-sched" type="text" value={scheduleLabel} onChange={(e) => setScheduleLabel(e.target.value)} maxLength={48} style={{ width: '100%', minHeight: 44, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
             </div>
             <div>
               <label htmlFor="poster-stakes" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>Stakes &amp; Format</label>
-              <input id="poster-stakes" type="text" value={stakesLabel} onChange={(e) => setStakesLabel(e.target.value)} maxLength={64} style={{ width: '100%', minHeight: 40, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+              <input disabled={checking} id="poster-stakes" type="text" value={stakesLabel} onChange={(e) => setStakesLabel(e.target.value)} maxLength={64} style={{ width: '100%', minHeight: 44, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
             </div>
             <div>
               <label htmlFor="poster-slug" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>Smarter.Poker Game Path Or URL</label>
-              <input id="poster-slug" type="text" value={gameSlug} onChange={(e) => setGameSlug(e.target.value)} maxLength={100} style={{ width: '100%', minHeight: 40, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+              <input disabled={checking} id="poster-slug" type="text" value={gameSlug} onChange={(e) => setGameSlug(e.target.value)} maxLength={150} style={{ width: '100%', minHeight: 44, padding: '8px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
             </div>
+            <p role="status">{!safe ? 'Remove Street Addresses, Codes And Links From Poster Text.' : !shareUrl ? 'Use A Public Smarter.Poker Home Games Link Without Parameters.' : problem || (!valid ? 'Checking Public Listing…' : 'Review The Poster Before Printing. Leave Addresses And Entry Instructions Out.')}</p>
+            {problem && !valid && shareUrl && <button className="cmd-btn cmd-btn-secondary" type="button"
+              onClick={() => retry(value => value+1)}>Refresh Listing</button>}
             <button
               type="button"
-              onClick={() => typeof window !== 'undefined' && window.print && window.print()}
+              disabled={!canPrint || checking}
+              onClick={printPoster}
               style={{ minHeight: 44, padding: '0 18px', background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, fontSize: 14, cursor: 'pointer', marginTop: 6 }}
             >
-              Print 1-Page Table Poster / Save PDF
+              {checking ? 'Checking Public Listing…' : 'Print 1-Page Table Poster / Save PDF'}
             </button>
           </div>
 
-          <div style={{ background: '#ffffff', color: '#0f172a', border: '3px solid #0284c7', padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'center' }}>
+          <style>{`@media print {body *:not(:has(#hg-printable)):not(#hg-printable):not(#hg-printable *) {display:none!important} body *:has(#hg-printable){display:block!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important} #hg-printable{width:100%;break-inside:avoid}}`}</style>
+          <div id="hg-printable" style={{ minWidth:0, overflowWrap:'anywhere', background: '#ffffff', color: '#0f172a', border: '3px solid #0284c7', padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'center' }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 900, color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: 8 }}>
                 Powered By Smarter.Poker &amp; Club Commander
               </div>
               <h2 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 900, color: '#0f172a', lineHeight: 1.15 }}>
-                {gameName || 'Friday Night Poker Club'}
+                {safe && valid && gameName || 'Home Game'}
               </h2>
               <div style={{ fontSize: 16, fontWeight: 700, color: '#334155', marginBottom: 14 }}>
-                {locationLabel}
+                {safe && valid && locationLabel}
               </div>
               <div style={{ padding: '12px 16px', background: '#f1f5f9', border: '1px solid #cbd5e1', marginBottom: 16 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>{scheduleLabel}</div>
-                <div style={{ fontSize: 14, fontWeight: 600, color: '#475569', marginTop: 4 }}>{stakesLabel}</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>{safe && valid && scheduleLabel}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#475569', marginTop: 4 }}>{safe && valid && stakesLabel}</div>
               </div>
             </div>
             <div style={{ borderTop: '2px dashed #94a3b8', paddingTop: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
-                Request A Seat Or Join The Waitlist Free
+                Scan For Public Game Details
               </div>
               <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', wordBreak: 'break-all', fontFamily: 'monospace' }}>
-                {shareUrl}
+                {valid && safe && <PublicListingCode url={shareUrl} onReady={setReady}/>}
+                {valid && safe && shareUrl}
               </div>
               <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 8 }}>
-                Zero Rake Friendly Game. Exact Location Shared Only With Host-Approved Players.
+                General Area Only. Contact The Host Directly For The Address.
               </div>
             </div>
           </div>

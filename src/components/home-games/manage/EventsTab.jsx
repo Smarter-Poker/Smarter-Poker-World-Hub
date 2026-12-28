@@ -1,8 +1,9 @@
 import layout from '../HomeGameManagement.module.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calendar, Clock, DollarSign, Trash2, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { getAccessToken } from '../../../lib/authUtils';
+import { usePlayerLocale } from '../../../lib/commander/usePlayerLocale';
 import { gameClock, getLocalDateKey } from '../../../lib/home-games/playerSchedule.mjs';
 import { startDirectMessage } from './requests';
 import { tabChunk } from './tabChunk';
@@ -19,14 +20,18 @@ export default function EventsTab({
   expandedEventId, setExpandedEventId, eventRsvps, setEventRsvps, rsvpLoading, setRsvpLoading,
   seatRefreshKey, setRosterPickerState, setCreateTableState, setShowScheduleModal,
 }) {
+  const localeState = usePlayerLocale();
+  const locale = localeState?.locale || 'en';
   const [readFailed, setReadFailed] = useState(false);
   const [revision, refresh] = useState(0);
   const [updating, setUpdating] = useState(false);
 
+  const inRoom = (event) => !event.group_id || event.group_id === group?.id;
+  const readable = isGroupStaff && events?.some(e => e.id === expandedEventId && inRoom(e));
   // Only the currently expanded game can publish a result, including errors
   // and the end of loading. Switching tabs also retires the previous read.
   useEffect(() => {
-    if (!expandedEventId) return;
+    if (!expandedEventId || !readable) return;
     const controller = new AbortController();
     const { signal } = controller;
     async function loadEventRsvps(eventId) {
@@ -53,7 +58,7 @@ export default function EventsTab({
     }
     loadEventRsvps(expandedEventId);
     return () => controller.abort();
-  }, [expandedEventId, revision, setEventRsvps, setRsvpLoading]);
+  }, [expandedEventId, readable, revision, setEventRsvps, setRsvpLoading]);
 
   async function handleRsvpAction(rsvpId, action) {
     if (updating) return;
@@ -116,15 +121,31 @@ export default function EventsTab({
   // return format, tournament rows are still excluded by id.
   const tournamentIds = new Set((tournaments || []).map((t) => t.id));
   const cashEvents = (events || []).filter(
-    (e) => e.format !== 'tournament' && !tournamentIds.has(e.id)
+    (e) => inRoom(e) && e.format !== 'tournament' && !tournamentIds.has(e.id)
   );
   // Finished, or its day has passed where the game is played and it never
   // started. A game waiting for a late start tonight is still tonight's game.
-  const isPast = (event) => event.status === 'completed' || (event.status !== 'in_progress'
+  const isPast = (event) => ['completed','cancelled'].includes(event.status) || (event.status !== 'in_progress'
     && String(event.scheduled_date || '').slice(0, 10) < getLocalDateKey(event.timezone || group?.timezone));
   const upcoming = cashEvents.filter((event) => !isPast(event));
   const past = cashEvents.filter(isPast);
   const liveDates = upcoming.filter(e => ['scheduled','confirmed','in_progress'].includes(e.status));
+  // Resolve the link against this room's fetched schedule. Never use a query
+  // parameter as an API path or reopen after the host closes the panel.
+  const target = isGroupStaff && typeof router?.query?.eventId === 'string' ? router.query.eventId : '';
+  const match = liveDates.find(event => event.id === target);
+  const handled = useRef(null);
+  useEffect(() => {
+    if (!target) { handled.current = null; return; }
+    const key = JSON.stringify([group.id,target]);
+    if (!match || handled.current === key) return;
+    handled.current = key;
+    setExpandedEventId(match.id);
+    setEventRsvps([]);
+    setReadFailed(false);
+    setRsvpLoading(true);
+    if (typeof document !== 'undefined') document.getElementById('hg-rsvp-'+match.id)?.focus();
+  },[group.id,target,match,setExpandedEventId,setEventRsvps,setRsvpLoading]);
   const yes = e => Number(e.rsvp_yes ?? e.rsvp_count ?? 0);
   const summary = [
     ['calendar','Active Dates',liveDates.length],
@@ -152,14 +173,14 @@ export default function EventsTab({
               <span className="flex items-center gap-1">
                 <Users className="w-4 h-4" />
                 {/* B2: use server-authoritative rsvp_yes (not legacy rsvp_count) */}
-                {(event.rsvp_yes ?? event.rsvp_count) || 0}/{event.max_players}
+                {yes(event)} Yes RSVPs · Capacity {event.max_players}
               </span>
               <span className="flex items-center gap-1">
                 <DollarSign className="w-4 h-4" />
                 {event.stakes}
               </span>
               {(event.status === 'in_progress' || isPast(event)) && (
-                <span>{event.status === 'in_progress' ? 'In Progress' : event.status === 'completed' ? 'Completed' : 'Not Started'}</span>
+                <span>{event.status === 'in_progress' ? 'In Progress' : event.status === 'completed' ? 'Completed' : event.status === 'cancelled' ? 'Cancelled' : 'Not Started'}</span>
               )}
             </div>
           </div>
@@ -175,6 +196,7 @@ export default function EventsTab({
                   setRsvpLoading(true);
                 }
               }}
+              id={'hg-rsvp-'+event.id}
               aria-expanded={expandedEventId === event.id}
               className="cmd-btn cmd-btn-secondary text-xs px-3 py-1"
             >
@@ -242,7 +264,10 @@ export default function EventsTab({
               rsvps={eventRsvps}
               event={event}
               isHost={isGroupStaff}
+              authToken={getAccessToken() || ''}
+              locale={locale}
               isLoading={rsvpLoading || updating}
+              onRsvpUpdated={() => { refresh(value => value + 1); fetchData?.(); }}
               onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
               onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}
               onWaitlist={(rsvpId) => handleRsvpAction(rsvpId, 'waitlist')}
@@ -263,6 +288,7 @@ export default function EventsTab({
           <strong>{value}</strong><span>{label}</span>
         </div>)}
       </section>}
+      {target && !match && <p role="status">No Active Cash Game Matches This Link. Check The Schedule Or Tournaments.</p>}
       {upcoming.length === 0 ? (
         <div className="cmd-panel p-8 text-center">
           <Calendar className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />

@@ -24,6 +24,9 @@
  *     same normalised name and buy-in, or come from different collectors with
  *     the same start, buy-in and game. The higher-quality row is kept.
  */
+import { jitterCoord } from '../home-games/geoPrivacy.js';
+import { gameStart } from '../home-games/playerSchedule.mjs';
+import { homeListingHidden } from '../home-games/publicVenueProjection.mjs';
 import {
   normalizeTournamentGame,
   parseDailyTournamentStartMinutes,
@@ -168,13 +171,55 @@ export function qualifyDailyTournamentRows(rows, { anchor, venuesById, now = new
   return { rows: served, dropped };
 }
 
-/**
- * A public Home Game tournament carries its group's state, not a zone. The
- * same anchor rules apply in that state's dominant zone.
- */
+// The room clock wins even in states with multiple time zones. State is a
+// fallback for older records without a saved zone.
+export function homeGameTournamentZone(game) {
+  const state = String(game?.group?.state || '').trim().toUpperCase();
+  return game?.timezone || game?.group?.timezone || US_STATE_TIME_ZONES[state] || PNM_DEFAULT_TIME_ZONE;
+}
+
+// An unlinked public group can still be reached by its share code. If a
+// link exists, every linked page must allow publication. Read whole batches
+// before returning any rows so an incomplete lookup cannot become permission.
+export async function listedHomeGameTournaments(db, games) {
+  const ids = [...new Set(games.map(game => String(game.group.id)))];
+  const slugs = new Map();
+  const withheld = new Set();
+  for (let i = 0; i < ids.length; i += 75) {
+    const batch = ids.slice(i, i + 75);
+    for (let start = 0; ; start += 100) {
+      const { data, error } = await db.from('social_pages')
+        .select('id, slug, linked_entity_id, is_public, home_listing:metadata->home_listing')
+        .eq('linked_entity_type', 'home_group')
+        .in('linked_entity_id', batch)
+        .order('id').range(start, start + 99);
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error('Home Game Publication Unavailable');
+      for (const page of data) {
+        const key = String(page.linked_entity_id);
+        if (homeListingHidden(page)) withheld.add(key);
+        else if (page.slug) slugs.set(key, page.slug);
+      }
+      if (data.length < 100) break;
+      if (start >= 9900) throw new Error('Incomplete Home Game Publication Read');
+    }
+  }
+  return games.filter(game => !withheld.has(String(game.group.id)))
+    .map(game => {
+      const { id, latitude, longitude } = game.group;
+      return {
+        ...game, home_group_slug: slugs.get(String(id)) || null,
+        // Radius filtering and the client venue dictionary must both use
+        // the same coarse point as the Home Games directory.
+        area: jitterCoord(id, latitude, longitude),
+      };
+    });
+}
+
 export function homeGameServesAnchor(homeGame, { anchor, now = new Date(), window = null } = {}) {
-  const state = String(homeGame?.group?.state || '').trim().toUpperCase();
-  const zone = US_STATE_TIME_ZONES[state] || PNM_DEFAULT_TIME_ZONE;
+  const zone = homeGameTournamentZone(homeGame);
+  if (!['scheduled', 'confirmed'].includes(homeGame?.status)
+      || !(gameStart(homeGame, zone) > now.getTime())) return false;
   const date = String(homeGame?.scheduled_date || '').slice(0, 10);
   if (!isIsoCalendarDate(date)) return false;
   const today = isoDateInTimeZone(now, zone);

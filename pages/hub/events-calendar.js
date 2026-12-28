@@ -803,7 +803,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const request = ++locationRequestRef.current;
     
     // Attempt to restore location from localStorage (poker-near-me shared state)
-    const saved = localStorage.getItem('sp-user-gps') || localStorage.getItem('pnm_last_location');
+    const saved = savedDiscovery() && localStorage.getItem('sp-user-gps');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -1606,7 +1606,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 hideLegend={false}
                 uniformColor="#ffffff"
                 mapEyebrow="Tournament Calendar Map"
-                mapTitle="Events Across The Country"
+                mapTitle={mapPoint(userLocation) && distance && distance !== 'any'
+                  ? `Events Within ${distance} Mi` : 'Tournament Locations'}
                 mapDetail={`${mapEvents.length} Scheduled Locations · Select A Marker For Event Details`}
                 onSearchBounds={(b) => {
                   if (

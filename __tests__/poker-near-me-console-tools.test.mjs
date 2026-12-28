@@ -134,3 +134,50 @@ test('global cascade wires the tools layer after the base painted console', () =
   assert.ok(baseAt >= 0, 'base painted console stylesheet must be global');
   assert.ok(toolsAt > baseAt, 'secondary tools layer must load after the base painted console');
 });
+
+test('calendar fits seven weekdays or switches to labelled, tappable event rows', () => {
+  const css = read('src/styles/worlds/poker-near-me-console-tools.css');
+  assert.match(css, /\.sc-month-body\s*\{[^}]*container-type: inline-size/);
+  assert.match(css, /\.sc-day-grid\)\s*\{[^}]*repeat\(7, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@container \(width < 320px\)[\s\S]*?\.sc-day-grid:has\(\.has-events\)\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.ok(sources['SeasonalCalendar.jsx'].includes('DAY_HEADERS[(mo.firstDay + di) % 7]'));
+});
+
+test('Home Games uses the selected radius for the first search and each replacement request', async () => {
+  const { homeGameRadius } = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  assert.equal(homeGameRadius(null, {radius:10}), 10);
+  assert.equal(homeGameRadius('150', {radius:10}), 150);
+  assert.equal(homeGameRadius('501', {radius:10}), 10);
+  assert.equal(homeGameRadius('500', null), 500);
+  assert.equal(homeGameRadius(null, null), 50);
+  assert.ok(read('pages/hub/home-games.js').includes('/hub/home-games/near-me?radius='));
+  const src = read('pages/hub/home-games/near-me.js');
+  assert.ok(src.includes('setRadius(initialRadius)') && src.includes('radiusMiles: initialRadius'));
+  assert.match(src, /setRadius\(miles\);\s*search\(\{[^}]+radiusMiles: miles/);
+});
+
+test('empty months render one weekday header and only event days carry agenda labels', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const ts = require('typescript');
+  const { outputText } = ts.transpileModule(sources['SeasonalCalendar.jsx'], {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  new Function('require', 'exports', outputText)(id => id === './PokerNearMeConsole'
+    ? { PokerNearMePanelShell: ({children}) => children, PokerNearMeConsoleIcon: () => null }
+    : require(id), exports);
+  const render = series => renderToStaticMarkup(React.createElement(exports.default, { series }));
+  const empty = render([]);
+  assert.equal(empty.match(/class="sc-dh"/g)?.length, 7);
+  assert.doesNotMatch(empty, /sc-agenda-label/);
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const date = [first.getFullYear(), String(first.getMonth() + 1).padStart(2, '0'), '01'].join('-');
+  const populated = render([{start_date:date}]);
+  const day = first.toLocaleDateString('en-US', {weekday:'short'});
+  assert.ok(populated.includes(`class="sc-agenda-label">${day}</span>`));
+  assert.equal(populated.match(/class="sc-agenda-label"/g)?.length, 2);
+});

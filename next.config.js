@@ -26,6 +26,7 @@ const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { frameSrcDirective: framePolicy } = require('./src/lib/security/frameHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
 const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
+const { compactRetiredWatchRedirects } = require('./src/lib/build/retiredWatchRedirectGroups');
 const { buildMergedPageRedirects } = require('./src/lib/seo/mergedPages');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
@@ -2678,8 +2679,9 @@ const nextConfig = {
       { source: '/hub/club-arena/lobby', destination: '/hub/club-arena', permanent: true },
       // Push producers still emit /table/<id>; keep their seat alert click live.
       { source: '/table/:id', destination: '/hub/club-arena/table/:id', permanent: true },
-      // Redirect legacy/broken Club Arena share links to the correct SPA mount point
-      { source: '/clubs/:slug*', destination: '/hub/club-arena/clubs/:slug*', permanent: true },
+      // Redirect legacy/broken Club Arena sub-route share links to the correct SPA mount point
+      // while single-segment /clubs/:slug serves SEO-indexed public live club microsites (pages/clubs/[slug].js).
+      { source: '/clubs/:slug/:subpath+', destination: '/hub/club-arena/clubs/:slug/:subpath+', permanent: true },
       { source: '/tournaments/:id*', destination: '/hub/club-arena/tournaments/:id*', permanent: true },
       { source: '/invite/:id*', destination: '/hub/club-arena/invite/:id*', permanent: true },
       { source: '/profile/:id*', destination: '/hub/club-arena/profile/:id*', permanent: true },
@@ -4917,8 +4919,8 @@ const nextConfig = {
           destination: '/club-commander/:slug?format=md',
         },
         {
-          source: '/:lang(es|pt)/club-commander.md',
-          destination: '/:lang/club-commander?format=md',
+          source: '/:lang(es|pt)/:slug(club-commander|juegos-poker-caseros|jogos-poker-caseiros).md',
+          destination: '/:lang/:slug?format=md',
         },
         {
           source: '/daily-tournaments/:state.md',
@@ -5095,6 +5097,11 @@ const nextConfig = {
     return rewritesConfig;
   },
 };
+
+// Vercel allows 2048 routes in total. The retired videos stay written one by one
+// in redirects() above; src/lib/build/retiredWatchRedirectGroups.js joins them.
+const everyRedirect = nextConfig.redirects;
+nextConfig.redirects = async () => compactRetiredWatchRedirects(await everyRedirect());
 
 // Keep the existing service-worker and cache policy, while gating next-pwa's
 // custom-worker ChildCompilationPlugin + GenerateSW setup strictly to the

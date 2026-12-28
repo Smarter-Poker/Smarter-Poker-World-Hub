@@ -60,6 +60,7 @@ export default function MarketplaceDetailExperience({
   imageCropGrid = '4x3',
   imageCropShape = 'square',
   galleryImages = [],
+  galleryLabels = [],
   imageAlt,
   breadcrumbs,
   price,
@@ -111,6 +112,10 @@ export default function MarketplaceDetailExperience({
   const copyDescription = marketplaceCopy(description);
   const copyEyebrow = marketplaceCopy(eyebrow);
   const copyImageAlt = marketplaceCopy(imageAlt || title);
+  const namedViews = media.length > 1 && galleryLabels.length === media.length;
+  const mediaAlt = namedViews
+    ? `${copyImageAlt} · ${galleryLabels[selectedMedia]}`
+    : selectedMedia === 0 ? copyImageAlt : `${copyImageAlt} Detail ${selectedMedia + 1}`;
   const copyCardLabel = marketplaceCopy(cardLabel);
   const copyDiamondLabel = marketplaceCopy(diamondLabel);
   const copyInventoryLabel = marketplaceCopy(inventoryLabel);
@@ -118,6 +123,7 @@ export default function MarketplaceDetailExperience({
   const copySecurity = marketplaceCopy(securityCopy);
   const hasProductMedia = safePresentation === 'product' && media.length > 0;
   const cropBackgroundSize = imageCropGrid === '4x1' ? '400% 100%' : '400% 300%';
+  const clubCrop = header?.art === 'store-club-shop' ? styles.clubCrop : '';
   const cropShapeClass = imageCropShape === 'portrait' ? styles.spriteMediaPortrait : '';
   const presentationClass = {
     product: styles.heroProduct,
@@ -220,10 +226,10 @@ export default function MarketplaceDetailExperience({
           >
             {hasProductMedia && (
               <div className={styles.mediaFrame}>
-                <div className={styles.mediaStage}>
+                <div className={styles.mediaStage} data-named={namedViews}>
                   {selectedMedia === 0 && imageCropPosition ? (
                     <div
-                      className={`${styles.spriteMedia} ${cropShapeClass}`}
+                      className={`${styles.spriteMedia} ${cropShapeClass} ${clubCrop}`}
                       role="img"
                       aria-label={copyImageAlt}
                       style={{
@@ -235,11 +241,7 @@ export default function MarketplaceDetailExperience({
                   ) : (
                     <img
                       src={media[selectedMedia]}
-                      alt={
-                        selectedMedia === 0
-                          ? copyImageAlt
-                          : `${copyImageAlt} Detail ${selectedMedia + 1}`
-                      }
+                      alt={mediaAlt}
                       width={1200}
                       height={900}
                       loading="eager"
@@ -262,6 +264,7 @@ export default function MarketplaceDetailExperience({
                 {media.length > 1 && (
                   <div
                     className={styles.mediaRail}
+                    data-named={namedViews}
                     role="group"
                     aria-label={`${copyTitle} Image Gallery`}
                   >
@@ -269,13 +272,13 @@ export default function MarketplaceDetailExperience({
                       <button
                         type="button"
                         key={source}
-                        aria-label={`Show ${copyTitle} Image ${index + 1}`}
+                        aria-label={namedViews ? `Show ${copyTitle} ${galleryLabels[index]}` : `Show ${copyTitle} Image ${index + 1}`}
                         aria-pressed={selectedMedia === index}
                         onClick={() => setSelectedMedia(index)}
                       >
-                        {index === 0 && imageCropPosition ? (
+                        {namedViews ? galleryLabels[index] : index === 0 && imageCropPosition ? (
                           <span
-                            className={`${styles.mediaRailCrop} ${cropShapeClass}`}
+                            className={`${styles.mediaRailCrop} ${cropShapeClass} ${clubCrop}`}
                             role="img"
                             aria-label={copyImageAlt}
                             style={{
@@ -319,7 +322,7 @@ export default function MarketplaceDetailExperience({
                     </button>
                     {selectedMedia === 0 && imageCropPosition ? (
                       <div
-                        className={`${styles.spriteMediaExpanded} ${cropShapeClass}`}
+                        className={`${styles.spriteMediaExpanded} ${cropShapeClass} ${clubCrop}`}
                         role="img"
                         aria-label={copyImageAlt}
                         style={{
@@ -329,7 +332,7 @@ export default function MarketplaceDetailExperience({
                         }}
                       />
                     ) : (
-                      <img src={media[selectedMedia]} alt={copyImageAlt} />
+                      <img src={media[selectedMedia]} alt={mediaAlt} />
                     )}
                   </div>
                 )}

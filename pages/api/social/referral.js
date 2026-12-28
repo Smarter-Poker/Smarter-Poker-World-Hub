@@ -208,10 +208,9 @@ export default async function handler(req, res) {
                     }
                 }
 
-                const { settleReferralWithFraud } = await import('../../../src/lib/growth/settleReferralWithFraud.mjs');
-                let settled = null;
-                let settleErr = null;
-                try { settled = await settleReferralWithFraud(supabase, user.id); } catch (err) { settleErr = err; }
+                const { data: settled, error: settleErr } = await supabase.rpc('fn_settle_signup_referral', {
+                    p_referee: user.id,
+                });
                 if (settleErr) {
                     console.warn('[Referral] Settlement RPC failed:', settleErr.message || settleErr);
                     return res.status(500).json({ error: 'Referral recorded; the bonus could not be paid yet - please retry' });

@@ -542,7 +542,7 @@ export async function readSafePostWindow(offset, limit, options = {}) {
         let homePageFlags = new Map();
         if (mirroredPageIds.length) {
             const pageParams = new URLSearchParams({
-                select: 'id,page_type,is_public,linked_entity_type,linked_entity_id,name,slug,avatar_url,linked_venue_id',
+                select: 'id,page_type,is_public,linked_entity_type,linked_entity_id,name,slug,avatar_url,linked_venue_id,home_listing:metadata->home_listing',
                 id: `in.(${mirroredPageIds.join(',')})`,
             });
             const mirroredPages = await supaFetch(`/social_pages?${pageParams}`);

@@ -64,3 +64,16 @@ test('rake findings carry only recorded in-force terms and disclose the audit-te
   assert.equal(result.counts.under_spec, 1);
   assert.equal(result.overSpec, 0);
 });
+
+test('register and conservation consume exactly one complete meter reading from PostgREST', async () => {
+  const reading = { register_net_at_meter: '122.12', meter_total: '123.45',
+    difference: '1.33', unexplained_since_baseline: '1.33' };
+  for (const data of [[reading], [], [reading, reading], [null], [{ ...reading, difference: null }]]) {
+    const db = makeDb({}, { fn_ca_mint_register_vs_supply: { data, error: null } });
+    const expected = data.length === 1 && data[0] === reading ? reading : null;
+    const measured = await handleEconomyAdmin(context('conservation', db));
+    assert.equal(measured.state, expected ? 'conservation.measured' : 'conservation.unknown');
+    assert.deepEqual(measured.operands, expected);
+    assert.deepEqual((await handleEconomyAdmin(context('register', db))).reconciliation, expected);
+  }
+});

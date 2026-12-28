@@ -74,6 +74,8 @@ export function provenDifferentFrom(listingId, matchId) {
 }
 
 const KEEP_MILESTONES = new Map([
+  ['torox:19662104', ['Open the game!']],
+  ['torox:19662105', ['Open the game!']],
   ['offerwallgg:122', ['Collect 50 Coins.', 'Collect 500 Coins.', 'Collect 2,500 Coins.']],
   ['offerwallgg:206', ['Collect 55 Coins.', 'Collect 250 Coins.', 'Collect 2,500 Coins.']],
   ['offerwallgg:1431', ['Collect 55 Coins.', 'Collect 250 Coins.', 'Collect 2,500 Coins.']],
@@ -110,11 +112,17 @@ export function publishedReviewedOffer(row) {
   const keep = KEEP_MILESTONES.get(row.id);
   if (!keep || !Array.isArray(row.milestones)) return row;
   const kept = new Set(keep);
-  const milestones = row.milestones.filter((milestone) => kept.has(milestone?.title));
+  // A partner may send 2,500 coins before 500. Follow the reviewed sequence.
+  const milestones = row.milestones.filter((milestone) => kept.has(milestone?.title))
+    .sort((a, b) => keep.indexOf(a.title) - keep.indexOf(b.title));
   const payout = milestones.reduce((sum, milestone) => sum + (Number(milestone.payoutDiamonds) || 0), 0);
   return {
     ...row,
     milestones,
+    ...(row.provider === 'torox' && keep.length === 1 && keep[0] === 'Open the game!' ? {
+      description: 'Install And Open The Free Game Within 30 Days.',
+      requirements: 'Open The Game Within 30 Days.',
+    } : {}),
     storedMilestones: row.milestones,
     payout_diamonds: payout,
     payoutDiamonds: payout,
@@ -124,6 +132,10 @@ export function publishedReviewedOffer(row) {
 // 2026-12-26. Explicit gameplay or survey goals only. No purchase, prize,
 // deal, subscription, vague lead form or mismatch between steps and total.
 const REVIEWED = new Map([
+  // Torox: two introductory quests, or opening the free game only.
+  ['torox:19660417', '0abf69e808ddbb93dafb3f067039149b19081384fd38bbcca3fb431ccc8c399c'],
+  ['torox:19662104', '5f90e0ef6631873f6f40d6cc9ccea26ec6bd86084ffa910ae76e013ad98a586e'],
+  ['torox:19662105', '4e0fbb7ca23debcfa0bd3a19ab1315812b3613811d583a55cce70a2c490f5081'],
   ['admantum:100129', 'f3e724d85c6d767d8979c01bbe27b8cd6c36cbf1f364fb120a75464d53096cf0'], // Fusion Blocks - Android - CPE - US
   ['admantum:100615', '24821a50daeb1c094857d62cd49980373b91f17a76b48267241762a2fe96a91b'], // Skincare Time - Android - CPE - US
   ['admantum:101483', 'a80ee912a2077c4f85def12f2767bf696e5cc740598daadaa1d99b27532ba3f0'], // Woodoku Blast - iPhone - CPI - US

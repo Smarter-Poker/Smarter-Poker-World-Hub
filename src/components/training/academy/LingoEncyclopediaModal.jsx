@@ -381,17 +381,18 @@ export default function LingoEncyclopediaModal({
     setRequeueNotice('');
   }
 
+  const gap = Math.min(3, Math.max(0, deckSlugs.length - 1));
+  const repeatLabel = gap === 0 ? 'Again Now' : `After ${gap} ${gap === 1 ? 'Card' : 'Cards'}`;
   function handleReviewAgain() {
     if (!activeCard) return;
     safeTap();
     setDeckSlugs((prev) => {
       if (prev.length <= 1) return prev;
       const [current, ...rest] = prev;
-      const insertAt = Math.min(3, rest.length);
-      return [...rest.slice(0, insertAt), current, ...rest.slice(insertAt)];
+      return [...rest.slice(0, gap), current, ...rest.slice(gap)];
     });
     setFlipped(false);
-    setRequeueNotice(`"${activeCard.term}" Re-Queued 3 Cards Later For Active Recall.`);
+    setRequeueNotice(`Review "${activeCard.term}" ${repeatLabel}.`);
   }
 
   function handleShuffleDeck() {
@@ -1030,7 +1031,7 @@ export default function LingoEncyclopediaModal({
                     }}
                   >
                     <RotateCcw size={15} aria-hidden="true" />
-                    <span>Review Again (Re-Queue +3)</span>
+                    <span>Review {repeatLabel}</span>
                   </button>
                   <button
                     type="button"

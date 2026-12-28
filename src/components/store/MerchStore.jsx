@@ -1,5 +1,5 @@
 import { sortMerch } from '../../lib/store/sortMerch.mjs';
-import { signatureMerch } from '../../data/signatureMerch.mjs';
+import { alternateMerchPhoto, isApprovedMerch, signatureMerch } from '../../data/signatureMerch.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -8,7 +8,7 @@ import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
  *
  * Catalog source
  *   1. GET /api/store/merch-catalog  (active items + variants + stock)
- *   2. Falls back to the static MERCHANDISE array in src/data/diamondStoreData
+ *   2. Falls back to approved design previews in src/data/signatureMerch
  *      when that endpoint is missing / errors, so the tab is never empty.
  *
  * Checkout
@@ -37,7 +37,6 @@ import React, {
 import Link from 'next/link';
 
 import merchStyles from './MerchStore.module.css';
-import { MERCHANDISE } from '../../data/diamondStoreData';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { showStoreToast } from './StoreToast';
 import useDiamondBalance from '../../hooks/useDiamondBalance';
@@ -82,27 +81,6 @@ const MERCH_PAGE_SIZE = 12;
 
 const CATALOG_URL = '/api/store/merch-catalog';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-
-const NEURAL_STEEL_MERCH = {
-  'hoodie-neural': {
-    name: 'Diamond Altitude Hoodie',
-    description: 'Heavyweight Black Hoodie With The Diamond Altitude Circuit Graphic',
-    image: '/images/merch/neural-steel/mockups/diamond-altitude-hoodie.webp',
-    madeToOrder: true,
-  },
-  'tshirt-gto': {
-    name: 'Royal Circuit Tee',
-    description: 'Premium Black Tee With The Royal Circuit Poker Graphic',
-    image: '/images/merch/neural-steel/mockups/royal-circuit-tee.webp',
-    madeToOrder: true,
-  },
-  'hat-diamond': {
-    name: 'Neural Steel Diamond Hat',
-    description: 'Structured Black Hat With The Brain-Spade Crest Embroidered On The Crown',
-    image: '/images/merch/neural-steel/mockups/diamond-dad-hat.webp',
-    madeToOrder: true,
-  },
-};
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const usd = (n) => `$${formatStoreUsd(Number(n) || 0)}`;
@@ -223,6 +201,7 @@ function normalizeProduct(raw, index, source) {
   if (!name) return null;
 
   const rawId = firstString([raw.id, raw.item_id, raw.product_id]);
+  if (!isApprovedMerch(rawId)) return null;
   const priceUsd = firstFiniteNumber([raw.price_usd, raw.priceUsd, raw.price, raw.usd_price]);
   if (priceUsd === null || priceUsd <= 0) return null;
 
@@ -255,9 +234,8 @@ function normalizeProduct(raw, index, source) {
   const inStock =
     variants.length > 0 ? own.inStock && variants.some((v) => v.inStock) : own.inStock;
 
-  const branded = rawId ? NEURAL_STEEL_MERCH[rawId] : null;
   const reviewedArt = resolveReviewedMerchArt(rawId);
-  const approvedImage = branded?.image || reviewedArt.image;
+  const approvedImage = reviewedArt.image;
   const atlasPosition = reviewedArt.atlasPosition;
   const fulfillmentProvider = firstString([
     raw.fulfillment_provider,
@@ -266,8 +244,7 @@ function normalizeProduct(raw, index, source) {
   ]);
   const madeToOrder =
     firstBoolean([raw.made_to_order, raw.madeToOrder, raw.metadata?.made_to_order]) === true ||
-    fulfillmentProvider === 'printful' ||
-    branded?.madeToOrder === true;
+    fulfillmentProvider === 'printful';
   const requiresShipping =
     firstBoolean([raw.requires_shipping, raw.requiresShipping]) ??
     fulfillmentProvider !== 'digital';
@@ -279,11 +256,13 @@ function normalizeProduct(raw, index, source) {
     // recognise, so this does not have to guess.
     catalogId: isCatalogId(rawId) ? rawId.trim() : null,
     source,
-    name: marketplaceCopy(branded?.name || name),
+    name: marketplaceCopy(name),
     description: marketplaceCopy(
-      branded?.description || firstString([raw.description, raw.subtitle, raw.blurb]) || ''
+      firstString([raw.description, raw.subtitle, raw.blurb]) || ''
     ),
     image: approvedImage || null,
+    rightSleeveImage: reviewedArt.rightSleeveImage,
+    backImage: reviewedArt.backImage,
     atlasPosition,
     mediaApproved: Boolean(approvedImage || atlasPosition),
     category: (
@@ -331,46 +310,54 @@ const CATEGORY_LABELS = {
 // Navigation artwork only. The catalog still owns all product photography.
 const categoryArt = ['apparel', 'headwear', 'tabletop', 'lifestyle', 'eyewear', 'accessories'];
 const categoryLabel = (key) => CATEGORY_LABELS[key] || marketplaceCopy(key);
-const STATIC_PRODUCTS = MERCHANDISE.map((row, index) =>
-  normalizeProduct(row, index, 'static')
-).filter(Boolean);
+const previews = signatureMerch;
 
-// An editorial selection, independent of inventory. Never pass a preview to
-// commerce or use a seed price. A live listing always replaces its mockup.
-const previewOrder = [
-  'ice-orbit-snapback', 'circuit-breaker-playing-cards', 'tournament-wire-tumbler',
-  'range-grid-desk-mat', 'stack-pressure-zip-hoodie', 'final-table-mirror-sunglasses',
-  'midnight-circuit-beanie', 'all-in-after-dark-tee', 'neural-steel-card-protector',
-  'cold-four-bet-hoodie', 'hat-diamond', 'vault-cut-poker-towel',
-  'range-architect-tee', 'river-signal-trucker-hat', 'no-free-cards-tee',
-  'river-read-polarized-sunglasses', 'final-table-voltage-hoodie', 'dead-money-detector-tee',
-];
+function PhotoPicker({ item, alternate, showAlternate, select }) {
+  if (!alternate) return null;
+  return (
+    <div className={merchStyles.photoPicker} role="group" aria-label={`${item.name} views`}>
+      {['Front', alternate.label].map((label, i) => (
+        <button key={label} type="button" aria-pressed={showAlternate === Boolean(i)}
+          className={`${merchStyles.categoryControl} ${showAlternate === Boolean(i) ? merchStyles.categoryControlSelected : ''}`}
+          onClick={() => select(Boolean(i))}>{label}</button>
+      ))}
+    </div>
+  );
+}
 
-const concepts = previewOrder
-  .map((key) => STATIC_PRODUCTS.find((item) => item.key === key))
-  .filter((item) => item?.image)
-  .map(({ key, name, description, image, category }) => {
-    return { key, name, description, image, category: key === 'hat-diamond' ? 'headwear' : category, preview: true };
-  });
-
-const previews = [...signatureMerch, ...concepts];
+function PreviewTile({ item, open }) {
+  const alternate = alternateMerchPhoto(item);
+  const [showAlternate, select] = useState(false);
+  return (
+    <div className={merchStyles.previewTile}>
+      <button type="button" className={merchStyles.previewOpen}
+        aria-haspopup="dialog" aria-label={`Preview ${item.name}`}
+        onClick={() => open(showAlternate)}>
+        <img alt="" src={showAlternate && alternate ? alternate.image : item.image} loading="lazy" decoding="async" />
+        <span>{usd(item.launchUsd)} · Coming Soon</span>
+        <strong>{item.name}</strong>
+      </button>
+      <PhotoPicker item={item} alternate={alternate} showAlternate={showAlternate} select={select} />
+    </div>
+  );
+}
 
 function PreviewCollection({ items }) {
+  const [showAlternate, select] = useState(false);
   const dialog = useRef(null);
   const [index, setIndex] = useState(0);
   const current = items[index] || items[0];
+  const alternate = alternateMerchPhoto(current);
   const heading = useId();
   return (
     <>
       <div className={merchStyles.previewGrid}>
         {items.map((item, position) => (
-          <button key={item.key} type="button" className={merchStyles.previewTile}
-            aria-haspopup="dialog" aria-label={`Preview ${item.name}`}
-            onClick={() => { setIndex(position); dialog.current.showModal(); }}>
-            <img alt="" src={item.image} loading="lazy" decoding="async" />
-            <span>{item.launchUsd ? usd(item.launchUsd) + ' · Coming Soon' : categoryLabel(item.category) + ' / Preview'}</span>
-            <strong>{item.name}</strong>
-          </button>
+          <PreviewTile key={item.key} item={item} open={(selectedAlternate) => {
+            setIndex(position);
+            select(selectedAlternate);
+            dialog.current.showModal();
+          }} />
         ))}
       </div>
       <dialog ref={dialog} className={merchStyles.viewer} aria-labelledby={heading}>
@@ -380,15 +367,20 @@ function PreviewCollection({ items }) {
             onClick={() => dialog.current.close()}>Close</button>
         </div>
         <div aria-live="polite">
-          <img src={current.image} loading="lazy" alt={current.name} />
+          <img src={showAlternate && alternate ? alternate.image : current.image}
+            loading="lazy" alt={`${current.name}${showAlternate && alternate ? ' · ' + alternate.label : ''}`} />
+          <PhotoPicker item={current} alternate={alternate} showAlternate={showAlternate} select={select} />
           <h4 id={heading}>{current.name}</h4>
           <p>{current.description}</p>
-          <strong>{current.launchUsd ? usd(current.launchUsd) + ' · Coming Soon' : 'Concept Only · Not For Sale'}</strong>
+          <strong>{usd(current.launchUsd)} · Coming Soon · Not For Sale</strong>
         </div>
         {items.length > 1 && <div className={merchStyles.viewerBar}>
           {['Previous', 'Next'].map((label, direction) => (
             <button key={label} type="button" className={merchStyles.categoryControl}
-              onClick={() => setIndex((items.indexOf(current) + (direction ? 1 : -1) + items.length) % items.length)}>
+              onClick={() => {
+                select(false);
+                setIndex((items.indexOf(current) + (direction ? 1 : -1) + items.length) % items.length);
+              }}>
               {label}
             </button>
           ))}
@@ -462,6 +454,8 @@ function MerchProductCard({
     return first ? first.key : null;
   });
   const [qty, setQty] = useState(1);
+  const [showAlternate, selectView] = useState(false);
+  const alternate = alternateMerchPhoto(product);
   const [imageFailed, setImageFailed] = useState(false);
 
   // Cards are keyed by product id, so their local selection survives the
@@ -522,7 +516,7 @@ function MerchProductCard({
       className={`${merchStyles.productCard} ${soldOut ? merchStyles.productCardUnavailable : ''}`}
     >
       {/* Only reviewed product photography may represent a sellable item. */}
-      <div className={merchStyles.mediaBay}>
+      <div className={merchStyles.mediaBay} data-multiple={alternate ? true : undefined}>
         {product.atlasPosition && !imageFailed ? (
           <div
             role="img"
@@ -538,18 +532,19 @@ function MerchProductCard({
           />
         ) : product.image && !imageFailed ? (
           <img
-            src={product.image}
-            alt={product.name}
+            className={merchStyles.productImage}
+            src={showAlternate && alternate ? alternate.image : product.image}
+            alt={showAlternate && alternate ? product.name + ' · ' + alternate.label : product.name}
             loading={mediaPriority ? 'eager' : 'lazy'}
             decoding="async"
-            onError={() => setImageFailed(true)}
-            className={merchStyles.productImage}
+            onError={() => showAlternate ? selectView(false) : setImageFailed(true)}
           />
         ) : (
           <div className={merchStyles.mediaUnavailable} role="status">
             Product Artwork Requires Review
           </div>
         )}
+        {!detailMode && alternate && <PhotoPicker item={product} alternate={alternate} showAlternate={showAlternate} select={selectView} />}
         {soldOut && (
           <div className={`${merchStyles.mediaBadge} ${merchStyles.mediaBadgeUnavailable}`}>
             {availabilityReason}
@@ -738,7 +733,7 @@ export default function MerchStore({
           initialProduct.catalogVerified === true ? 'catalog' : 'static'
         )
       : null;
-    return normalized ? [normalized] : STATIC_PRODUCTS;
+    return normalized ? [normalized] : [];
   }, [initialProduct]);
   // Render the verified static lineup on the server and during the live
   // catalog refresh. The database remains the checkout price oracle, but a
@@ -912,7 +907,10 @@ export default function MerchStore({
           rows = rowsFromCatalogBody(body)
             .map((r, i) => normalizeProduct(r, i, 'catalog'))
             .filter(Boolean);
-          if (rows.length === 0) failure = 'Live Catalog Returned No Items';
+          if (!rows.length && !(body?.success === true && body?.data?.catalog_available === true &&
+            Array.isArray(body.data.items) && body.data.items.length === 0)) {
+            failure = 'Live Catalog Returned No Items';
+          }
         }
       } catch (err) {
         if (err?.name === 'AbortError') return;
@@ -994,7 +992,7 @@ export default function MerchStore({
   );
 
   const sections = [
-    { key: 'catalog', label: 'Neural Steel Collection', items: pagedProducts.filter((p) => !p.preview) },
+    { key: 'catalog', label: 'Signature Collection', items: pagedProducts.filter((p) => !p.preview) },
     { key: 'previews', label: 'Design Previews', items: pagedProducts.filter((p) => p.preview) },
   ].filter((section) => section.items.length);
 
@@ -1729,15 +1727,6 @@ export default function MerchStore({
         {loading && (
           <div role="status" aria-live="polite" className={merchStyles.loadingStatus}>
             Verifying Live Prices, Options, And Stock...
-          </div>
-        )}
-
-        {!loading && products.length === 0 && (
-          <div role="status" className={merchStyles.emptyState}>
-            <div className={merchStyles.emptyStateTitle}>No Merch Available Right Now</div>
-            <div className={merchStyles.emptyStateCopy}>
-              New Gear Drops Regularly: Check Back Soon.
-            </div>
           </div>
         )}
 

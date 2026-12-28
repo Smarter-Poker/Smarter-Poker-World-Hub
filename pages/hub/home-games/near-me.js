@@ -69,11 +69,14 @@ const NEAR_ME_SCHEMA = hubCollectionSchema({
   trail: [['Hub', '/hub'], ['Home Games', '/hub/home-games'], ['Near Me', '/hub/home-games/near-me']],
 });
 
+import { savedDiscovery, homeGameRadius } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+
 const RADIUS_OPTIONS = [
   { value: 10,  label: '10 MI' },
   { value: 25,  label: '25 MI' },
   { value: 50,  label: '50 MI' },
   { value: 100, label: '100 MI' },
+  { value: 150, label: '150 MI' },
   { value: 250, label: '250 MI' },
 ];
 
@@ -320,6 +323,8 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   // tap "Use My Location" or search directly by state and city.
   useEffect(() => {
     try {
+      const initialRadius = homeGameRadius(new URLSearchParams(window.location.search).get('radius'), savedDiscovery());
+      setRadius(initialRadius);
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -334,7 +339,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         ) {
           setCoords({ lat: parsed.lat, lng: parsed.lng });
           setMode('nearby');
-          search({ lat: parsed.lat, lng: parsed.lng, radiusMiles: radius });
+          search({ lat: parsed.lat, lng: parsed.lng, radiusMiles: initialRadius });
         }
       }
     } catch { /* ignore */ }
@@ -345,14 +350,15 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     };
   }, []);
 
-  // When the user changes radius, re-search. Also fires after a failed
-  // search ('error') — otherwise the pill highlight moves but nothing
-  // happens and the only way out is a full page reload.
-  useEffect(() => {
-    if (mode === 'nearby' && coords && (status === 'ready' || status === 'error')) {
-      search({ lat: coords.lat, lng: coords.lng, radiusMiles: radius });
-    }
-  }, [radius]);
+  function chooseRadius(miles) {
+    if (!coords || mode !== 'nearby') return;
+    setRadius(miles);
+    search({ lat: coords.lat, lng: coords.lng, radiusMiles: miles });
+  }
+
+  const radiusOptions = RADIUS_OPTIONS.some(opt => opt.value === radius)
+    ? RADIUS_OPTIONS
+    : [...RADIUS_OPTIONS, { value: radius, label: `${radius} MI` }].sort((a, b) => a.value - b.value);
 
   function handleManualSearch(e) {
     e.preventDefault();
@@ -445,12 +451,12 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 <span className="pnc-label">Within</span>
               </div>
               <div className={homeGameStyles.radiusOptions} role="group" aria-label="Search Radius">
-                {RADIUS_OPTIONS.map((opt) => (
+                {radiusOptions.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setRadius(opt.value)}
-                    disabled={isLoading}
+                    onClick={() => chooseRadius(opt.value)}
+                    disabled={status === 'locating'}
                     aria-pressed={radius === opt.value}
                     className={`${homeGameStyles.paintedAction} ${homeGameStyles.radiusAction} ${
                       radius === opt.value ? homeGameStyles.paintedActionPrimary : ''

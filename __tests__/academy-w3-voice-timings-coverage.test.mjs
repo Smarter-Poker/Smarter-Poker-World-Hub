@@ -40,6 +40,7 @@ import {
 import { renderedSentences, sentenceTimeline } from '../src/lib/academy/readAlong.mjs';
 import {
   DEFAULT_TIMINGS_FILE,
+  SPANISH_TIMINGS_FILE,
   buildAllNarration,
   buildNarrationCatalog,
   manifestFiles,
@@ -165,4 +166,27 @@ test('DEFAULT_TIMINGS_FILE is canonical, auto-loaded by exportNarrationManifest 
   const phase1Null = JSON.parse(nullBuilt['phase-1.json']);
   assert.equal(Object.hasOwn(phase1Null, 'timings'), false,
     'buildAllNarration({ timings: null }) explicitly omits timings');
+});
+
+test('Spanish render timings stay attached to their exact page and survive the default export', async () => {
+  const raw = fs.readFileSync(SPANISH_TIMINGS_FILE, 'utf8');
+  const spanish = JSON.parse(raw);
+  const keys = Object.keys(spanish);
+  assert.deepEqual(keys, [...keys].sort());
+  assert.equal(raw, JSON.stringify(spanish) + '\n');
+  assert.ok(keys.length >= 28, 'all corrected Spanish recordings retain their sentence timings');
+  const { pages, files } = await buildAllNarration();
+  const manifests = Object.fromEntries(VOICE_GROUPS.map(group => [group, JSON.parse(files[group + '.json'])]));
+  const verified = new Set();
+  for (const { lang, hash, group, lessonId, pageIndex, text } of pages) {
+    if (lang !== 'es' || !Object.hasOwn(spanish, hash)) continue;
+    const spans = pageVoiceTimings(manifests[group], lessonId, pageIndex, lang);
+    assert.deepEqual(spans, spanish[hash]);
+    const sentences = renderedSentences(text);
+    assert.equal(sentences.length, spans.length);
+    const timeline = sentenceTimeline(sentences, spans.at(-1)[1] / 1000 + 0.25, VOICE.pauses, spans);
+    assert.deepEqual(timeline.map(({ start, end }) => [start, end]), spans.map(([a, b]) => [a / 1000, b / 1000]));
+    verified.add(hash);
+  }
+  assert.deepEqual(verified, new Set(keys), 'no stale or orphaned Spanish timings');
 });

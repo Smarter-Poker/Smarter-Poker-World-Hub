@@ -410,9 +410,44 @@ export async function loadLimiterRefusals(sb, day) {
         const routes = [...byRoute.values()].sort((a, b) => b.refusals - a.refusals || a.route.localeCompare(b.route));
         const top = routes.slice(0, 5);
         await attachRefusalSources(sb, day, top);
+        const near_misses = await loadDailyNearMisses(sb, day);
         const review = isCapReviewDay(day) ? await loadCapReview(sb, day) : null;
-        return { day, total: routes.reduce((sum, r) => sum + r.refusals, 0), route_count: routes.length, routes: top, ...(review ? { review } : {}) };
+        return {
+            day,
+            total: routes.reduce((sum, r) => sum + r.refusals, 0),
+            route_count: routes.length,
+            routes: top,
+            ...(near_misses.length ? { near_misses } : {}),
+            ...(review ? { review } : {}),
+        };
     } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+// Routes that crossed 80% of their rate-limit cap without refusing (or before refusing).
+// Surfaces approaching bottlenecks in the Daily Digest before players hit 429.
+export const DIGEST_NEAR_MISS_MIN = 10;
+
+async function loadDailyNearMisses(sb, day) {
+    try {
+        const { data, error } = await sb.from('api_rate_limit_near_misses').select('route, cap, near_misses')
+            .eq('day', day).order('near_misses', { ascending: false }).limit(200);
+        if (error || !Array.isArray(data)) return [];
+        const byRoute = new Map();
+        for (const r of data) {
+            const n = Number(r.near_misses) || 0;
+            if (n <= 0 || typeof r.route !== 'string') continue;
+            const entry = byRoute.get(r.route) || { route: r.route, near_misses: 0, caps: [] };
+            entry.near_misses += n;
+            if (typeof r.cap === 'string' && !entry.caps.includes(r.cap)) entry.caps.push(r.cap);
+            byRoute.set(r.route, entry);
+        }
+        return [...byRoute.values()]
+            .filter((r) => r.near_misses >= DIGEST_NEAR_MISS_MIN)
+            .sort((a, b) => b.near_misses - a.near_misses || a.route.localeCompare(b.route))
+            .slice(0, 5);
+    } catch {
+        return [];
+    }
 }
 
 // Which page sent most of a route's refusals, and how many came from signed-in

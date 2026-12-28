@@ -599,7 +599,6 @@ test('social Profile Details only persists an authenticated caller’s validated
         if (name.endsWith('/growthServer.mjs')) return {};
         if (name.endsWith('/signupProfileDetails.mjs')) return helpers;
         if (name.endsWith('/signupAlias.mjs')) return signupAlias;
-        if (name.endsWith('/settleReferralWithFraud.mjs')) return { settleReferralWithFraud: async (client, refereeId) => { const { data } = await client.rpc('fn_settle_signup_referral', { p_referee: refereeId }); return data; } };
         throw new Error(`Unexpected Import ${name}`);
     } });
     const body = { accountId: id, pokerAlias: 'RiverNorth', birthMonth: '02', birthYear: '1990', ageConfirmed: true, outsideUs: true, country: 'Canada', state: 'NY', city: ' Toronto ' };

@@ -46,6 +46,7 @@ import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import AvatarContext from '../../../../src/contexts/AvatarContext';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../src/lib/authUtils';
+import { studyDays, studyDayComplete, assessmentComplete } from '../../../../src/components/training/academy/studyCalendar.mjs';
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
   clearAcademyProgressCache,
@@ -88,7 +89,6 @@ import {
   CAPSTONE_EXAM,
   FIVE_PILLARS,
   GOAL_TRACKS,
-  getLessonsForDay,
 } from '../../../../src/content/academy/curriculum';
 import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
 import AcademyCourseDesk from '../../../../src/components/training/academy/AcademyCourseDesk';
@@ -468,7 +468,7 @@ const PHASE_OUTCOMES = [
 ];
 
 const PREVIEW_LESSON_COUNT = ALL_LESSONS.filter(lesson => lesson.previewFree).length;
-const LESSON_PAGES = new Map(ALL_LESSONS.map((lesson, index) => [lesson.id, index + 1]));
+const LESSON_NUMBERS = new Map(ALL_LESSONS.map((lesson, index) => [lesson.id, index + 1]));
 
 const ANCHOR_TABS = {
   'academy-aeo-summary': 'home',
@@ -487,9 +487,9 @@ const ANCHOR_TABS = {
   'grad-bridge-tracker-h': 'study',
 };
 
-function ChapterEntry({ href, className, children }) {
-  return href ? <Link href={href} prefetch={false} className={className}>{children}</Link>
-    : <span aria-disabled="true" className={className}>{children}</span>;
+function ChapterEntry({ href, className, style, children }) {
+  return href ? <Link href={href} prefetch={false} className={className} style={style}>{children}</Link>
+    : <span aria-disabled="true" className={className} style={style}>{children}</span>;
 }
 
 function academyTab(query, anchor) {
@@ -553,16 +553,6 @@ function StudySection({ title, children, anchors = '', reveal = false }) {
     </details>
   );
 }
-
-const WALL_TRACKER_DAYS = Array.from({ length: 30 }, (_, idx) => idx + 1);
-const WALL_TRACKER_EXAM_LABELS = Object.freeze({
-  5: 'Chapter 1 Quiz',
-  10: 'Chapter 2 Quiz',
-  16: 'Chapter 3 Quiz',
-  23: 'Chapter 4 Quiz',
-  29: 'Chapter 5 Quiz',
-  30: 'Day 30 Capstone Exam',
-});
 
 const ACADEMY_COMMAND_CSS = `
 .sp-academy-main a:focus-visible,
@@ -1389,6 +1379,7 @@ function AcademyForReader({
   }
 
   const courseOrder = academyCourseOrder(visibleCredits, bestScores);
+  const capstoneAvailable = courseOrder.canTakeAssessment(CAPSTONE_EXAM.id);
   const practiceVisit = lastPractice(lastVisited);
   const continuation = courseContinuation({ signedIn: Boolean(authUser?.id), progress, guestProgress, lastVisited });
 
@@ -1534,7 +1525,7 @@ function AcademyForReader({
               }}
             >
               <span>
-                Saved Guest Practice Ready To Sync (
+                Saved Guest Practice On This Device (
                 {[
                   guestProgress.previewedLessons?.length
                     ? countLabel(guestProgress.previewedLessons.length, 'Preview Lesson')
@@ -1543,6 +1534,10 @@ function AcademyForReader({
                     ? countLabel(guestProgress.feltLabHandsPlayed, 'Felt Lab Hand')
                     : null,
                   guestProgress.heroHookCompleted ? 'Instant Instinct Spot' : null,
+                  guestProgress.partialPreview ? 'Saved Reading Place' : null,
+                  guestProgress.dailyHandSolvedDates?.length
+                    ? countLabel(guestProgress.dailyHandSolvedDates.length, 'Daily Hand')
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -1647,7 +1642,7 @@ function AcademyForReader({
                       <ChapterEntry href={courseStart ? `${href}?lesson=${courseStart.id}` : null} className={styles.courseRow}>
                         <BookOpen size={21} aria-hidden="true" />
                         <span><strong>{academyNavigationTitle(courseLang, course.id, course.title)}</strong><small>
-                          {done > 0 ? `${done} Of ${course.lessons.length} Lessons Complete` : countLabel(course.lessons.length, 'Lesson')}
+                          {done > 0 ? `${done} Of ${countLabel(course.lessons.length, 'Lesson')} Complete` : countLabel(course.lessons.length, 'Lesson')}
                           {completedLabSet.has(course.id) ? ' · Practice Complete' : ''}
                           {bestScores[course.id] ? ` · Quiz ${bestScores[course.id].scorePct}%` : ''}
                         </small></span>
@@ -1658,7 +1653,7 @@ function AcademyForReader({
                         <ol>{course.lessons.map(lesson => (
                           <li key={lesson.id}>
                             <ChapterEntry href={courseOrder.canReadLesson(lesson.id) ? `${href}?lesson=${lesson.id}` : null}>
-                              <small>Page {LESSON_PAGES.get(lesson.id)}</small>
+                              <small>{courseLang === 'es' ? 'Lección' : 'Lesson'} {LESSON_NUMBERS.get(lesson.id)}</small>
                               <span>{academyNavigationTitle(courseLang, lesson.id, lesson.title)}</span>
                               {visibleCredits.has(lesson.id) && <CheckCircle2 size={16} aria-label="Completed" />}
                             {!courseOrder.canReadLesson(lesson.id) && <Lock size={14} aria-label="Locked" />}
@@ -1672,7 +1667,7 @@ function AcademyForReader({
               </ol>
               <div className={styles.toolRow}>
                 <ChapterEntry href={courseOrder.canTakeAssessment(selectedPhase.examId) ? `/hub/training/academy/exam/${selectedPhase.examId}` : null} className="sd-button">
-                  {bestScores[selectedPhase.examId]?.passed ? 'Review' : 'Take'} Chapter {selectedPhase.number} Quiz
+                  {assessmentComplete(bestScores[selectedPhase.examId]) ? 'Review' : 'Take'} Chapter {selectedPhase.number} Quiz
                 </ChapterEntry>
                 <AcademyCourseDeskExtras section="chapter-drill" currentPhase={selectedPhase.id} />
                 <button type="button" className="sd-button" disabled={Boolean(savingOfflinePhaseId)}
@@ -1904,13 +1899,11 @@ function AcademyForReader({
           <AcademyWidgetErrorBoundary label="Daily Focus Mission">
             <AcademyDailyMissionBar courseOrder={courseOrder}
               pillars={pillars}
-              nextLesson={nextLesson}
+              dailyStudy={progress?.dailyStudy}
               dueWarmupCount={dueWarmupCount}
               highestUnlockedPhase={highestUnlockedPhase}
               labSummary={progress?.labSummary}
-              completedLessonsCount={progress?.summary?.completedLessonsCount || 0}
               isSignedIn={Boolean(authUser?.id)}
-              enrollment={progress?.enrollment}
             />
           </AcademyWidgetErrorBoundary>
 
@@ -2098,7 +2091,7 @@ function AcademyForReader({
                     Smarter.Poker Zero-To-Hero Poker Academy - 30-Day Wall Tracker
                   </h2>
                   <p style={{ margin: '4px 0 0', fontSize: 12 }}>
-                    Check Off Each Day After Finishing Your Micro-Lessons And Interactive Lab · Play-Credit Only
+                    Check Off Each Day After Finishing Its Lessons And Passing Its Assessments · Play Credits Only
                   </p>
                 </div>
                 <strong style={{ fontSize: 13 }}>
@@ -2106,11 +2099,9 @@ function AcademyForReader({
                 </strong>
               </div>
               <div className="sp-wall-tracker-grid">
-                {WALL_TRACKER_DAYS.map((day) => {
-                  const dayLessons = getLessonsForDay(day);
-                  const examLabel = WALL_TRACKER_EXAM_LABELS[day] || '';
-                  const dayComplete =
-                    dayLessons.length > 0 && dayLessons.every((l) => completedSet.has(l.id));
+                {studyDays.map(plan => {
+                  const { day, lessons: dayLessons, exams } = plan;
+                  const dayComplete = studyDayComplete(plan, completedSet, bestScores);
                   return (
                     <div key={`wall-day-${day}`} className="sp-wall-tracker-cell">
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, marginBottom: 4 }}>
@@ -2118,10 +2109,8 @@ function AcademyForReader({
                         <span>{dayComplete ? '[X]' : '[ ]'}</span>
                       </div>
                       <div style={{ fontSize: 12 }}>
-                        {examLabel ||
-                          (dayLessons[0]
-                            ? `Course ${dayLessons[0].courseNumber} (${countLabel(dayLessons.length, 'Lesson')})`
-                            : 'Study & Review')}
+                        {dayLessons.length > 0 && <div>Course {dayLessons[0].courseNumber} · {countLabel(dayLessons.length, 'Lesson')}</div>}
+                        {exams.map(exam => <div key={exam.id}>{exam.title}</div>)}
                       </div>
                     </div>
                   );
@@ -2303,19 +2292,19 @@ function AcademyForReader({
                 </div>
                 <h2 style={{ margin: '6px 0 6px', fontSize: 18, fontWeight: 800 }}>{academyAssessmentTitle(courseLang, 'capstone', 'capstone', CAPSTONE_EXAM.title)}</h2>
                 <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-                  Pass 25 Comprehensive Server-Graded Questions Spanning All 5 Phases (≥85%) To Earn Your
+                  Score At Least {CAPSTONE_EXAM.passPct}% On {countLabel(CAPSTONE_EXAM.questionCount, 'Question')} Across All {countLabel(ACADEMY_PHASES.length, 'Chapter')} To Earn Your
                   Verifiable Graduate Certificate, Permanent Badge, And <strong>{CAPSTONE_EXAM.rewardDiamonds} Diamonds</strong>.
                 </p>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                <Link
-                  href="/hub/training/academy/exam/capstone"
+                <ChapterEntry
+                  href={capstoneAvailable ? `/hub/training/academy/exam/${CAPSTONE_EXAM.id}` : null}
                   style={{
                     minHeight: 46,
                     padding: '0 18px',
                     borderRadius: 8,
-                    background: highestUnlockedPhase >= 5 ? '#38BDF8' : 'rgba(148,163,184,0.2)',
-                    color: highestUnlockedPhase >= 5 ? '#06101F' : '#94A3B8',
+                    background: capstoneAvailable ? '#38BDF8' : 'rgba(148,163,184,0.2)',
+                    color: capstoneAvailable ? '#06101F' : '#94A3B8',
                     fontWeight: 800,
                     fontSize: 13.5,
                     textDecoration: 'none',
@@ -2324,16 +2313,16 @@ function AcademyForReader({
                     gap: 6,
                   }}
                 >
-                  {highestUnlockedPhase >= 5 ? <Sparkles size={15} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
+                  {capstoneAvailable ? <Sparkles size={15} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
                   <span>
-                    {highestUnlockedPhase >= 5
-                      ? 'Launch Day 30 Capstone Exam'
-                      : 'Unlock Phase 5 To Take Capstone'}
+                    {capstoneAvailable
+                      ? assessmentComplete(bestScores[CAPSTONE_EXAM.id]) ? 'Review Capstone Exam' : 'Launch Day 30 Capstone Exam'
+                      : `Complete ${courseOrder.next.title} First`}
                   </span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </Link>
+                  {capstoneAvailable && <ArrowRight size={14} aria-hidden="true" />}
+                </ChapterEntry>
                 <span style={{ fontSize: 12, color: '#BAE6FD', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Gem size={13} aria-hidden="true" /> +100 Diamonds Milestone
+                  <Gem size={13} aria-hidden="true" /> {countLabel(CAPSTONE_EXAM.rewardDiamonds, 'Diamond')} On First Pass
                 </span>
               </div>
             </div>

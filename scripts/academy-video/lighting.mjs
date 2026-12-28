@@ -1,3 +1,4 @@
+import {filigree,bullion} from './filigree.mjs';
 import {instrument} from './instrument.mjs';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as T from 'three';
@@ -5,7 +6,7 @@ import {blocking} from './direction.mjs';
 
 // Offline stage. The gilt shell splits into individually rotating facets.
 // Keep the entire debris field behind the plane of the lesson cards.
-export function lightStage(shot,beats,duration){
+export function lightStage(shot,beats,duration,setup){
   shot=shot.forBeats?.(beats.length)??shot;
   const {codes,frame}=blocking(shot,beats,duration);
   return {codes, mount({world,own,camera,hero,background,key,edge,flash,glow,arcs,streaks,
@@ -66,60 +67,9 @@ export function lightStage(shot,beats,duration){
         card.add(lip,recess);
       }
     }
-    // Optical cutaway. Deep concentric tracks and edge-lit crystal facets
-    // surround a clear projection area for the deal, chart or action.
-    const ring=new T.Group();
-    // Sightlines stay open down the middle for dense boards. Isolated
-    // objects get a closer, tilted rim and a moving highlight behind them.
-    const detail=shot.guard||shot.discard||codes.length===1;
-    const banking=shot.chart||shot.rack?-.28:detail?.52:.26;
-    const phase=spin*Math.atan2(tilt,truck);
-    const trim=shot.rack?0x3794cc:shot.chart?0x1c76eb:0x59baff;
-    world.add(ring);
     const blue=own(new T.MeshPhysicalMaterial({color:0x0a377d,metalness:.82,roughness:.19,clearcoat:1}));
-    const fire=own(new T.MeshBasicMaterial({color:trim,toneMapped:false}));
-    const ribs=own(new T.InstancedMesh(own(new RoundedBoxGeometry(1,1,1,2,.07)),blue,168));
-    const cuts=own(new T.InstancedMesh(own(new T.OctahedronGeometry(1)),silver,112));
-    const ticks=own(new T.InstancedMesh(own(new T.BoxGeometry(1,1,1)),fire,168));
-    const dummy=new T.Object3D();
-    ring.add(ribs,cuts,ticks);
-    for(let n=0;n<168;n++){
-      const a=n*Math.PI/84;
-      const length=1.1+.85*Math.sin(n*12.2)+.32*Math.cos(n*.24);
-      dummy.rotation.set(0,.23*Math.sin(n*.5),a);
-      dummy.position.set(6.36*Math.cos(a),6.36*Math.sin(a),.6*Math.cos(n*.29));
-      dummy.scale.set(2.9+length,.204,.31);
-      dummy.updateMatrix();
-      ribs.setMatrixAt(n,dummy.matrix);
-      dummy.position.set(4.38*Math.cos(a),4.38*Math.sin(a),.86);
-      dummy.scale.set(n%7?.091:.36,.026,.017);
-      dummy.updateMatrix();
-      ticks.setMatrixAt(n,dummy.matrix);
-      if(n<112){
-        const angle=n*2.39996;
-        const r=4.9+n*1.37%3;
-        dummy.position.set(r*Math.cos(angle),r*Math.sin(angle),1.6+Math.sin(n*5.89));
-        dummy.rotation.set(n*.73,n*.27,angle);
-        dummy.scale.set(.06+(n%13)*.037,.033+(n%7)*.014,.13);
-        dummy.updateMatrix();
-        cuts.setMatrixAt(n,dummy.matrix);
-      }
-    }
-    for(const [r,t,m] of [[4.09,.024,silver],[4.17,.008,fire],[4.67,.071,dark],[4.78,.019,silver],[5.15,.042,blue]]){
-      const track=new T.Mesh(own(new T.TorusGeometry(r,t,10,192)),m);
-      track.position.z=.75;
-      ring.add(track);
-    }
-    const lamps=[];
-    for(let k=0;k<6;k++){
-      const spot=new T.Sprite(own(new T.SpriteMaterial({map:lights,color:k%3?0x1682ff:0xffb967,blending:T.AdditiveBlending,depthWrite:false})));
-      const a=k*Math.PI/3+.18+phase;
-      spot.position.set(4.46*Math.cos(a),4.46*Math.sin(a),1.7);
-      spot.scale.set(5.1,3.5,1);
-      ring.add(spot);lamps.push(spot);
-    }
-    const kick=new T.PointLight(0x147dff,68);
-    world.add(kick);
+    const illuminate=filigree({world,own,gold,silver,lights},shot,setup);
+    const scatter=bullion({world,own,gold,lights},shot,setup);
     // Printed ink with a satin finish. Soft fill keeps suits legible.
     for(const card of cards){
       const face=card.children[1];
@@ -129,11 +79,12 @@ export function lightStage(shot,beats,duration){
 
     const muck=[];
     if(shot.hands||shot.burn||shot.discard||shot.guard){
+      const backInk=own(new T.MeshStandardMaterial({color:0x102343,roughness:.63,metalness:.12}));
       const box=own(new RoundedBoxGeometry(.78,1.11,.043,3,.035));
       const inset=own(new RoundedBoxGeometry(.71,1.03,.035,3,.026));
       for(let j=0;j<6;j++){
         const back=new T.Mesh(box,silver);
-        const panel=new T.Mesh(inset,dark);
+        const panel=new T.Mesh(inset,backInk);
         panel.position.z=.012;
         const logo=new T.Mesh(symbol,gold);
         logo.scale.setScalar(.235);
@@ -203,20 +154,10 @@ export function lightStage(shot,beats,duration){
       rig.add(node);
       return {node,rim};
     }
-    const plates=new Map();
-    if(shot.table){
-      const cloth=new T.Mesh(own(new T.CylinderGeometry(1.68,1.68,.21,128)),dark);
-      cloth.rotation.x=Math.PI/2;
-      cloth.scale.set(1.71,1,1);
-      cloth.position.set(0,.33,-.44);
-      const rail=new T.Mesh(own(new T.TorusGeometry(1.64,.074,10,112)),silver);
-      rail.scale.x=1.71;
-      rail.position.set(0,.33,-.31);
-      rig.add(cloth,rail);
-      for(const label of ['BTN','SB','BB','UTG','HJ','CO','BTN / SB','UTG+1','UTG+2','LJ'])plates.set(label,medal(label,.445));
-    }
     const banks=[],bankLabels=[];
     if(shot.wagers){
+      const insert=own(new T.BoxGeometry(.099,.148,.058));
+      const stamp=own(new T.CircleGeometry(.435,64));
       for(let n=0;n<2;n++){
         const x=n?1.41:-1.41;
         const {node}=medal(shot.wagers(7,1)[n],.38);
@@ -229,6 +170,19 @@ export function lightStage(shot,beats,duration){
           ring.rotation.x=Math.PI/2;
           ring.position.y=.091;
           chip.add(ring);
+          const seal=new T.Mesh(stamp,dark);
+          seal.rotation.x=-Math.PI/2;
+          seal.position.y=.091;
+          const mark=new T.Mesh(symbol,gold);
+          mark.scale.setScalar(.327);
+          seal.add(mark);
+          chip.add(seal);
+          for(let slot=0;slot<12;slot++){
+            const tab=new T.Mesh(insert,slot%3?silver:blue);
+            tab.rotation.y=slot*Math.PI/6;
+            tab.position.set(.615*Math.sin(tab.rotation.y),0,.615*Math.cos(tab.rotation.y));
+            chip.add(tab);
+          }
           world.add(chip);
           chips.push(chip);
         }
@@ -305,21 +259,6 @@ export function lightStage(shot,beats,duration){
         contactPlaque.rotation.y=.2*Math.sin((i+p)*1.4);
         contactPlaque.rotation.x=.065*Math.cos(i+p);
       }
-      const labels=shot.table?.(i,p,beats.length);
-      rig.visible=!!labels;
-      if(labels){
-        for(const {node} of plates.values())node.visible=false;
-        labels.labels.forEach((label,j)=>{
-          const {node,rim}=plates.get(label);
-          const a=Math.PI/2-(j+labels.turn)*2*Math.PI/labels.labels.length;
-          const lit=labels.lit.includes(j);
-          node.visible=true;
-          node.position.set(2.25*Math.cos(a),.33+1.19*Math.sin(a),lit?.22:-.17);
-          node.scale.setScalar((lit?1.18:.91)*(labels.labels.length>6?.79:1));
-          rim.material=lit?gold:silver;
-        });
-        rig.scale.setScalar(burst);
-      }
       const wager=shot.wagers?.(i,p);
       for(const label of bankLabels)label.visible=!!wager;
       if(!wager)return;
@@ -328,12 +267,12 @@ export function lightStage(shot,beats,duration){
         bankLabels[n].scale.setScalar(burst);
         banks[n].forEach((chip,j)=>{
           chip.visible=j<count;
-          chip.rotation.x=.42;
+          chip.rotation.set(.42,.29*j+.17*Math.sin(i+p),0);
           chip.scale.setScalar(burst);
-          chip.position.set(n?1.41:-1.41,.02+j*.211+Math.max(0,j+1-count)*2,j*.1);
+          chip.position.set(n?1.41:-1.41,.02+j*.18*Math.cos(.42)+Math.max(0,j+1-count)*2,j*.18*Math.sin(.42));
         });
       }
-      if(!shot.table)rig.visible=true;
+
     }
     const columns=[];
     if(shot.rack){
@@ -501,12 +440,12 @@ export function lightStage(shot,beats,duration){
       sweep.intensity=52+shine*130;
       hero.visible=false;
       seal.visible=t<1.2;
-      shell.visible=wave>0&&t<2;
+      shell.visible=t<2;
       seal.position.set(0,.23,.24-burst*10);
       seal.rotation.set(.17*(1-burst),spin*(-.38+burst*4),-.12);
       seal.scale.setScalar(1.19-burst*.9);
-      shell.position.set(0,.23,.3-burst*1.8);
-      shell.rotation.set(.12,spin*(-.38+burst*.47),-.12);
+      shell.position.set(0,.23,.39-burst*1.8);
+      shell.rotation.set(.17,spin*(-.38+burst*.47),-.12);
       shell.scale.setScalar(1.19);
       if(shell.visible)for(const {face,pivot,angle,speed} of faces){
         const r=wave*5.8*speed;
@@ -518,7 +457,7 @@ export function lightStage(shot,beats,duration){
       }
       halo.position.set(0,.27,-.6);
       halo.scale.setScalar(15+shine*17);
-      halo.material.opacity=.22+.52*shine;
+      halo.material.opacity=.17+.83*shine;
       flash.position.set(Math.sin(time*1.32)*3.7,.34,-.9);
       flash.scale.set(16,.26+.38*shine,1);
       flash.material.opacity=.14+.73*shine;
@@ -534,23 +473,20 @@ export function lightStage(shot,beats,duration){
       bokeh.rotation.z=orbit*.41;
       shards.position.z=-3.7;
       for(const g of [bodies,inserts,rims])g.visible=false;
-      ring.position.set((shot.chart?-1:0)+.31*Math.sin(orbit),.24,-4.8);
-      ring.rotation.set(banking+.09*Math.sin(orbit),-.21+truck*.1,phase+spin*time*.044+spin*.41*burst);
-      ring.scale.setScalar((detail?.7:.82)+.23*burst);
-      cuts.rotation.z=spin*.08*time;
-      kick.position.set(4.2*Math.cos(orbit),3.2*Math.sin(orbit),-2.25);
-      lamps.forEach((l,k)=>{l.material.opacity=.48+.27*Math.cos(orbit+k)+shine*.22;});
-      halo.material.color.setHex(0x257cff);
-      glow.material.color.setHex(0x007cff);
-      bokeh.material.color.setHex(0x94ccff);
-      bokeh.material.opacity=.64;
+      illuminate(time,burst,shine);
+      scatter(time,burst,shine);
+      halo.material.color.setHex(setup.tint);
+      glow.material.color.setHex(0xffa04a);
+      bokeh.material.color.setHex(0xffdaa6);
+      bokeh.material.opacity=.38;
       arcs.visible=false;
       streaks.visible=t<1.6;
-      background.material.color.setHex(0x081325);
-      edge.color.setHex(0x7ac6ff);
-      edge.intensity=30;
-      key.intensity=26;
-      sweep.intensity=4+shine*116;
+      background.material.color.setHex(0x21171b);
+      edge.color.setHex(setup.tint);
+      edge.intensity=32;
+      key.intensity=28;
+      sweep.color.setHex(0xffe2af);
+      sweep.intensity=5+shine*125;
 
       playTable(i,p,burst);
       drawPlot?.(time,burst);

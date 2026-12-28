@@ -169,10 +169,60 @@ function formatDate(dateStr) {
 
 function formatTime(t) {
   if (!t) return '';
-  const [h, m] = String(t).split(':').map(Number);
-  const date = new Date();
-  date.setHours(h || 0, m || 0, 0, 0);
-  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  // This field is already wall time at the game. A viewer's daylight
+  // saving transition must never move the room's 2 AM game to 3 AM.
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(String(t));
+  if (!match) return 'Time Unconfirmed';
+  const h = Number(match[1]);
+  return `${h % 12 || 12}:${match[2]} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+// One interpretation for the visible card, incoming links, the final
+// submission check and crawler offers. A party can occupy several seats.
+function seatRequestsClosed(game, now = Date.now()) {
+  return !game || game.rsvp_closed === true || game.rsvps_closed === true
+    || (game.status != null && !['scheduled', 'confirmed'].includes(game.status))
+    || (!!game.rsvp_closes_at && !(Date.parse(game.rsvp_closes_at) > now));
+}
+
+function availableSeats(g) {
+  if (seatRequestsClosed(g)) return 0;
+  const occupied = g.rsvp_seats ?? g.rsvp_yes ?? 0;
+  if (!Number.isSafeInteger(g.max_players) || g.max_players < 1 ||
+      !Number.isSafeInteger(occupied) || occupied < 0 ||
+      (g.rsvp_seats == null && g.rsvp_yes == null)) return null;
+  return Math.max(0,g.max_players-occupied);
+}
+
+function seatReceipt(json,eventId) {
+  const outcome = json?.data;
+  const response = outcome?.rsvp?.response;
+  const membership = outcome?.membership?.status;
+  if (json?.success !== true || !eventId || outcome?.event?.id !== eventId ||
+      !['yes','waitlist'].includes(response) ||
+      !['approved','pending','active','host','owner'].includes(membership)) return null;
+  return { response, membership, confirmed: response === 'yes' && outcome.rsvp.is_confirmed === true &&
+    membership !== 'pending' && outcome.wait_for_host_approval === false };
+}
+
+// A previously opened profile may now be unlisted, renamed or have a
+// different owner. Share only the currently advertised room and event.
+async function verifiedShare(page, group, eventId) {
+  if (!group?.id || group.is_private || !page?.slug) return false;
+  try {
+    const response = await fetch('/api/public/home-games/' + encodeURIComponent(page.slug) + '?preview=1',
+      {credentials:'omit', cache:'no-store'});
+    if (!response.ok) return false;
+    const body = await response.json();
+    const live = body?.data;
+    if (body?.success !== true || live?.group?.id !== group.id || live.group.is_private ||
+        live.group.is_active === false || live.group.visibility === 'private' || live.page?.slug !== page.slug ||
+        live.page?.name !== page.name || live.page?.is_public === false || live.page?.home_listing?.paused ||
+        !Array.isArray(live.upcoming_games)) return false;
+    return !eventId || live.upcoming_games.some(game=>game?.id === eventId && !seatRequestsClosed(game));
+  } catch {
+    return false;
+  }
 }
 
 function buildHomeGameFaqs(data) {
@@ -197,6 +247,7 @@ function buildHomeGameFaqs(data) {
 // Build JSON-LD for crawlers. One LocalBusiness for the host, one Event per
 // upcoming game, plus BreadcrumbList, SpeakableSpecification, and FAQPage.
 function buildJsonLd(data) {
+  if (data?.group?.is_private) return [];
   const { page, group, host, upcoming_games = [] } = data;
   const canonicalUrl = `${SITE_URL}/hub/home-games/${page.slug}`;
   const stateCode = page.state ? String(page.state).trim().toLowerCase() : '';
@@ -237,6 +288,7 @@ function buildJsonLd(data) {
   const events = upcoming_games
     .filter((g) => g.scheduled_date)
     .map((g) => {
+      const remaining = availableSeats(g);
       const startIso = g.start_time
         ? `${g.scheduled_date}T${String(g.start_time).slice(0, 8)}`
         : g.scheduled_date;
@@ -275,11 +327,10 @@ function buildJsonLd(data) {
             '@type': 'Offer',
             price: g.buyin_min,
             priceCurrency: 'USD',
-            availability: g.max_players && (g.rsvp_yes || 0) < g.max_players
-              ? 'https://schema.org/InStock'
-              : g.max_players
-                ? 'https://schema.org/SoldOut'
-                : 'https://schema.org/InStock',
+            availability: seatRequestsClosed(g) ? 'https://schema.org/OutOfStock'
+              : remaining === 0 ? 'https://schema.org/SoldOut'
+              : remaining === null ? 'https://schema.org/LimitedAvailability'
+              : 'https://schema.org/InStock',
             validFrom: deriveOfferValidFrom(startIso),
             url: canonicalUrl,
           }
@@ -292,8 +343,8 @@ function buildJsonLd(data) {
         maximumAttendeeCapacity: g.format === 'tournament' && g.max_players
           ? g.max_players
           : undefined,
-        remainingAttendeeCapacity: g.format === 'tournament' && g.max_players
-          ? Math.max(0, g.max_players - (g.rsvp_yes || 0))
+        remainingAttendeeCapacity: g.format === 'tournament' && remaining !== null
+          ? remaining
           : undefined,
         // Tournaments also benefit from a more specific name pattern that
         // search engines can parse for "[buy-in] [structure] tournament"
@@ -357,6 +408,32 @@ function buildJsonLd(data) {
 
 // ── Component ──────────────────────────────────────────────────────────────
 export default function PublicHomeGamePage({ data, serverError }) {
+  // The Pages router reuses the page between slugs. Recreate all modals,
+  // draft guest names, role gates and follow/vouch state on identity changes.
+  const [identity, setIdentity] = useState(undefined);
+  useEffect(() => {
+    let active = true;
+    let observed = false;
+    const subscription = supabase.auth?.onAuthStateChange?.((_event,session) => {
+      if (!active) return;
+      observed = true;
+      setIdentity(session?.user?.id || null);
+    })?.data?.subscription;
+    void (async () => {
+      try {
+        const user = await getSafeUser(supabase);
+        if (active && !observed) setIdentity(user?.id || null);
+      } catch {
+        if (active && !observed) setIdentity(null);
+      }
+    })();
+    return () => { active = false; subscription?.unsubscribe(); };
+  }, []);
+  return <RoomProfile key={JSON.stringify([data?.page?.slug,data?.group?.id,!!data?.group?.is_private,identity])}
+    data={data} serverError={serverError} currentUserId={identity} />;
+}
+
+function RoomProfile({ data, serverError, currentUserId }) {
   const router = useRouter();
   useTrainingBus('hub-home-games-slug');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -395,7 +472,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
   // Seat-picker modal state (phase 41 — replaces old yes/maybe/no request-seat flow)
   const [seatEvent, setSeatEvent] = useState(null);        // event object when picker is open
-  const [currentUserId, setCurrentUserId] = useState(null);
+  const [membershipError, setMembershipError] = useState(false);
   const [isCoHost, setIsCoHost] = useState(false); // An approved admin of this group
 
   // Non-member seat request. The live seat grid is member-gated, so visitors
@@ -412,12 +489,20 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const vouchLockRef = useRef(false);
   const joinLockRef = useRef(false);
   const friendLockRef = useRef(false);
+  const messageLockRef = useRef(false);
+  const [messageBusy,setMessageBusy] = useState(false);
   const seatRequestLockRef = useRef(false);
+  const seatRequestGeneration = useRef(0);
   const trackedHomeGameRef = useRef(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     const trackedPage = data?.page;
-    if (!trackedPage?.slug || trackedHomeGameRef.current === trackedPage.slug) return;
+    if (currentUserId === undefined || data?.group?.is_private || !trackedPage?.slug || trackedHomeGameRef.current === trackedPage.slug) return;
     trackedHomeGameRef.current = trackedPage.slug;
     const href = `/hub/home-games/${encodeURIComponent(trackedPage.slug)}`;
     rememberPokerPlace({
@@ -431,21 +516,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       state: trackedPage.state,
       city: trackedPage.city,
     });
-  }, [data]);
-
-  // Resolve the signed-in user once on mount so the seat picker can highlight own claims
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const u = await getSafeUser(supabase);
-        if (!cancelled) setCurrentUserId(u?.id || null);
-      } catch {
-        if (!cancelled) setCurrentUserId(null);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+  }, [data,currentUserId]);
 
   // Fetch member status for the Join Group button
   // NOTE: group?.id comes from data?.group?.id — safe because this
@@ -459,17 +530,18 @@ export default function PublicHomeGamePage({ data, serverError }) {
       try {
         // BUG-FIX: was 'commander_home_group_members' (doesn't exist).
         // Correct table is 'commander_home_members'.
-        const { data: memberRow } = await supabase
+        const { data: memberRow, error } = await supabase
           .from('commander_home_members')
           .select('status, role')
           .eq('group_id', groupIdForMemberCheck)
           .eq('user_id', currentUserId)
           .maybeSingle();
         if (!cancelled) {
+          if (error) { setMembershipError(true); return; }
           setMemberStatus(memberRow?.status || 'none');
           setIsCoHost(memberRow?.status === 'approved' && memberRow.role === 'admin');
         }
-      } catch { /* ignore */ }
+      } catch { if (!cancelled) setMembershipError(true); }
     })();
     return () => { cancelled = true; };
   }, [currentUserId, groupIdForMemberCheck]);
@@ -480,7 +552,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const slugForFollow = data?.page?.slug;
   const encodedSlug = slugForFollow ? encodeURIComponent(slugForFollow) : '';
   useEffect(() => {
-    if (!encodedSlug) return;
+    if (currentUserId === undefined || !encodedSlug) return;
     let cancelled = false;
     (async () => {
       try {
@@ -500,11 +572,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [encodedSlug]);
+  }, [encodedSlug,currentUserId]);
 
   // Fetch vouch state + voucher list on mount
   useEffect(() => {
-    if (!encodedSlug) return;
+    if (currentUserId === undefined || !encodedSlug) return;
     let cancelled = false;
     (async () => {
       try {
@@ -522,7 +594,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       } catch { /* non-fatal */ }
     })();
     return () => { cancelled = true; };
-  }, [encodedSlug]);
+  }, [encodedSlug,currentUserId]);
 
   const handleFollowToggle = async () => {
     if (followBusy || followLockRef.current) return;
@@ -746,8 +818,6 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // Open the seat-picker overlay for a specific upcoming game. If the user
   // isn't signed in, bounce them to login with ?seatEvent=<id> in the return
   // URL so we can auto-open the picker on their way back.
-  const seatRequestsClosed = game => game?.rsvp_closed === true
-    || (!!game?.rsvp_closes_at && Date.parse(game.rsvp_closes_at) <= Date.now());
   const openRequestSeat = async (gameObj) => {
     if (!gameObj || !gameObj.id) return;
     if (seatRequestsClosed(gameObj)) return toast.error('Seat Requests Closed');
@@ -767,6 +837,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   };
 
   const closeRequestSeat = () => {
+    seatRequestGeneration.current++;
     setSeatEvent(null);
     setSeatRequestResult(null);
     setSeatRequestNote('');
@@ -797,12 +868,17 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const autoOpenedSeatIdsRef = useRef(new Set());
   useEffect(() => {
     const q = router?.query?.seatEvent;
-    if (!q || typeof q !== 'string') return;
+    if (currentUserId === undefined || !q || typeof q !== 'string') return;
     if (autoOpenedSeatIdsRef.current.has(String(q))) return;
     const games = data?.upcoming_games || [];
     const match = games.find((g) => String(g.id) === String(q));
     if (!match) return;
     autoOpenedSeatIdsRef.current.add(String(q));
+    if (!currentUserId) {
+      const destination = '/hub/home-games/' + encodedSlug + '?seatEvent=' + encodeURIComponent(q);
+      router.push('/auth/login?redirect=' + encodeURIComponent(destination));
+      return;
+    }
     if (seatRequestsClosed(match)) toast.error('Seat Requests Closed');
     else setSeatEvent(match);
     // Clean the query string so a refresh doesn't re-open the modal.
@@ -810,7 +886,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       const cleanUrl = window.location.pathname;
       window.history.replaceState(null, '', cleanUrl);
     }
-  }, [router?.query?.seatEvent, data?.upcoming_games]);
+  }, [router?.query?.seatEvent, data?.upcoming_games, currentUserId, encodedSlug]);
 
   // ── Add Friend status ───────────────────────────────────────────────────────
   // Check friend status on mount, then allow sending a request (handler lives
@@ -1009,8 +1085,20 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // The previous code awaited the promise (good) but had no execCommand
   // fallback, so non-secure / unfocused contexts always returned "Copy Failed"
   // even though the textarea-based fallback would have succeeded.
-  const handleShare = () => setShareModalOpen(true);
+  const mayShare = async (eventId) => {
+    const available = await verifiedShare(page,group,eventId);
+    if (!mounted.current) return false;
+    if (!available) {
+      setShareModalOpen(false);
+      toast.error('Public Link Unavailable. Refresh The Listing And Try Again.');
+    }
+    return available;
+  };
+  const handleShare = async () => {
+    if (await mayShare()) setShareModalOpen(true);
+  };
   const copyShareUrl = async () => {
+    if (!await mayShare()) return;
     const ok = await safeCopyToClipboard(shareUrl);
     setCopyState(ok ? 'Copied!' : 'Copy Failed');
     setTimeout(() => setCopyState(''), 2000);
@@ -1026,6 +1114,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
     shareLock.current = true;
     setSharing(true);
     try {
+      if (!await mayShare()) return;
       // WIRING FIX: '/api/social/posts' has no handler (verified against the full repo),
       // so "Share to feed" 404'd every time and the caller's `if (res.ok)` silently
       // swallowed it. The real route is POST /api/social/create-post; link metadata
@@ -1034,26 +1123,25 @@ export default function PublicHomeGamePage({ data, serverError }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          content: `Check Out ${page.name} - A Poker Home Game${page.city ? ` In ${page.city}, ${page.state}` : ''}! ${shareUrl}`,
+          content: `Check Out ${page.name} - A Poker Home Game! ${shareUrl}`,
           content_type: 'text',
           visibility: 'public',
           metadata: {
             post_type: 'link',
             link_url: shareUrl,
             link_title: page.name,
-            link_description: metaDesc,
-            link_image: page.avatar_url || page.cover_url || null,
+            link_description: 'Visit The Home Game Profile For Current Details.',
           },
         }),
       });
-      if (res.ok) {
+      const posted = await res.json().catch(() => null);
+      if (res.ok && posted?.success === true) {
         setSharePosted(true);
         setTimeout(() => { setSharePosted(false); setShareModalOpen(false); }, 2000);
       } else {
         // Was a silent no-op on every non-2xx (expired session, validation,
         // 5xx) — the button simply did nothing and the user kept tapping it.
-        const json = await res.json().catch(() => ({}));
-        toast.error(json.error || 'Could Not Post To Your Feed.');
+        toast.error(typeof posted?.error === 'string' ? posted.error : 'Could Not Confirm Your Post. Check Your Feed Before Retrying.');
       }
     } catch (err) {
       console.warn('Share to feed error:', err);
@@ -1069,32 +1157,43 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // anonymous visitors are bounced to login with ?redirect back here.
   const handleMessageHost = async () => {
     const hostId = host?.id;
-    if (!hostId) return;
-    const token = await getAccessToken();
-    if (!token) {
-      const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${page.slug}`;
-      router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
-      return;
-    }
-    // Create or find existing DM conversation, then navigate to it with draft pre-filled
+    if (!hostId || messageLockRef.current) return;
+    messageLockRef.current = true;
+    setMessageBusy(true);
     try {
+      const token = await getAccessToken();
+      if (!mounted.current) return;
+      if (!token) {
+        const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${page.slug}`;
+        router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
+        return;
+      }
       const res = await fetch('/api/messenger/start-conversation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           otherUserId: hostId,
         }),
       });
       const json = await res.json().catch(() => ({}));
+      if (!mounted.current) return;
+      if (!res.ok || json?.success === false) {
+        toast.error('Could Not Open The Host Conversation. Please Try Again Later.');
+        return;
+      }
       // API returns { conversationId } (camelCase) — not conversation_id
       const convId = json.conversationId || json.conversation_id || json.id;
-      if (convId) {
+      if (typeof convId === 'string' && /^[a-f0-9-]{36}$/i.test(convId)) {
         router.push(`/hub/messenger?conversation=${convId}&draft=Hi!+I'm+interested+in+joining+${encodeURIComponent(page.name)}.+Can+you+tell+me+more%3F`);
       } else {
         router.push(`/hub/messenger?recipientId=${hostId}&recipientName=${encodeURIComponent(host?.display_name || 'Host')}&draft=Hi!+I'm+interested+in+joining+${encodeURIComponent(page.name)}.+Can+you+tell+me+more%3F`);
       }
     } catch {
+      if (!mounted.current) return;
       router.push(`/hub/messenger?recipientId=${hostId}&recipientName=${encodeURIComponent(host?.display_name || 'Host')}`);
+    } finally {
+      messageLockRef.current = false;
+      if (mounted.current) setMessageBusy(false);
     }
   };
 
@@ -1163,27 +1262,22 @@ export default function PublicHomeGamePage({ data, serverError }) {
       closeRequestSeat();
       return toast.error('Seat Requests Closed');
     }
-    const token = await getAccessToken();
-    if (!token) {
-      const returnTo = typeof window !== 'undefined'
-        ? `${window.location.pathname}?seatEvent=${encodeURIComponent(seatEvent.id)}`
-        : `/hub/home-games/${page.slug}?seatEvent=${encodeURIComponent(seatEvent.id)}`;
-      router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
-      return;
-    }
     seatRequestLockRef.current = true;
+    const generation = ++seatRequestGeneration.current;
     setSeatRequestBusy(true);
-    // The request also asks for membership, which the database refuses without
-    // the player age confirmation, so ask for it here as Join Group does.
     try {
+      const token = await getAccessToken();
+      if (!token) {
+        const returnTo = typeof window !== 'undefined'
+          ? `${window.location.pathname}?seatEvent=${encodeURIComponent(seatEvent.id)}`
+          : `/hub/home-games/${page.slug}?seatEvent=${encodeURIComponent(seatEvent.id)}`;
+        router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
+        return;
+      }
+      if (!mounted.current || generation !== seatRequestGeneration.current) return;
       await ensurePlayerAge(supabase, ageConfirmed);
-    } catch (ageError) {
-      toast.error(trustErrorMessage(ageError) || 'Confirm Your Age Before Requesting A Seat.');
-      seatRequestLockRef.current = false;
-      setSeatRequestBusy(false);
-      return;
-    }
-    try {
+      if (!mounted.current || generation !== seatRequestGeneration.current) return;
+      if (seatRequestsClosed(seatEvent)) throw new Error('Seat Requests Closed');
       const note = seatRequestNote.trim().slice(0, 500);
       const rawGuestLimit = Number(seatEvent.guest_limit);
       const guestLimit = seatEvent.allow_guests === true
@@ -1216,20 +1310,23 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (!res.ok || !json.success) {
         throw new Error(trustErrorMessage(json) || (typeof json.error === 'string' && json.error) || 'Could Not Send Your Seat Request.');
       }
-      const response = json.data?.rsvp?.response || 'yes';
-      const membership = json.data?.membership?.status || 'pending';
-      setSeatRequestResult({ response, membership });
+      if (!mounted.current || generation !== seatRequestGeneration.current) return;
+      const receipt = seatReceipt(json,seatEvent.id);
+      if (!receipt) throw new Error('Request Unconfirmed. Check With The Host Before Retrying.');
+      const {response,membership} = receipt;
+      setSeatRequestResult(receipt);
       // Meta Pixel Lead: a player asked the host for a seat.
       import('../../../src/lib/meta/pixel').then((m) => m.trackMetaLead('home_game_seat_request')).catch(() => {});
       if (membership && membership !== 'active') setMemberStatus(membership);
       toast.success(
         response === 'waitlist'
-          ? 'You Are On The Waitlist. The Host Has Been Notified.'
-          : 'Seat Request Sent. The Host Has Been Notified.'
+          ? 'You Are On The Waitlist.'
+          : receipt.confirmed ? 'Seat Confirmed.' : 'Seat Request Sent.'
       );
     } catch (err) {
+      if (!mounted.current || generation !== seatRequestGeneration.current) return;
       console.warn('Seat request error:', err);
-      toast.error(err.message || 'Could Not Send Your Seat Request.');
+      toast.error(trustErrorMessage(err) || err.message || 'Could Not Send Your Seat Request.');
     } finally {
       seatRequestLockRef.current = false;
       setSeatRequestBusy(false);
@@ -1345,7 +1442,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               <button type="button" className={isFollowing || followPending ? 'is-active' : ''} onClick={handleFollowToggle} disabled={followBusy}>
                 {isFollowing ? 'Following' : followPending ? 'Requested' : 'Follow Game'}
               </button>
-              <button type="button" onClick={handleShare}>Share Profile</button>
+              {!group.is_private && <button type="button" onClick={handleShare}>Share Profile</button>}
             </>
           )}
         />
@@ -1432,6 +1529,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 id="hgs-message-host-btn"
                 className="hgs-ghost-btn"
                 onClick={handleMessageHost}
+                disabled={messageBusy}
+                aria-busy={messageBusy}
                 title={`Message ${host.display_name || 'Host'}`}
               >
                 Message Host
@@ -1472,9 +1571,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 </>
               )}
             </button>
-            <button className="hgs-ghost-btn" onClick={handleShare}>
+            {!group.is_private && <button className="hgs-ghost-btn" onClick={handleShare}>
               {copyState || 'Share'}
-            </button>
+            </button>}
             {followError && <span className="hgs-follow-err">{followError}</span>}
           </div>
         </div>
@@ -1560,9 +1659,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 <div className="hgs-games-list">
                   {(upcoming_games || []).filter((g) => g.format !== 'tournament').map((g) => {
                     const closed = seatRequestsClosed(g);
-                    const seatsLeft = !closed && g.max_players
-                      ? Math.max(0, g.max_players - (g.rsvp_seats ?? g.rsvp_yes ?? 0))
-                      : null;
+                    const seatsLeft = closed ? null : availableSeats(g);
                     const dparts = formatDate(g.scheduled_date).split(' ');
                     return (
                       <div key={g.id} className="hgs-game-card" id={'event-' + g.id}>
@@ -1580,6 +1677,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                             {g.neighborhood && <span>· {g.neighborhood}</span>}
                           </div>
                           {!closed && <button type="button" className="hgs-ghost-btn" onClick={async () => {
+                            if (!await mayShare(g.id)) return;
                             const copied = await safeCopyToClipboard(shareUrl + '?seatEvent=' + encodeURIComponent(g.id));
                             if (copied) toast.success('Game Link Copied');
                             else toast.error('Could Not Copy Game Link');
@@ -1706,13 +1804,13 @@ export default function PublicHomeGamePage({ data, serverError }) {
               </dl>
             </section>
 
-            <section className="hgs-section hgs-card">
+            {!group.is_private && <section className="hgs-section hgs-card">
               <h2>Share</h2>
               <div className="hgs-share-url">{shareUrl.replace(/^https?:\/\//, '')}</div>
               <button className="hgs-ghost-btn hgs-full" onClick={copyShareUrl}>
                 {copyState || 'Copy Link'}
               </button>
-            </section>
+            </section>}
 
             <FaqSection
               title={`Frequently Asked Questions About ${page.name}`}
@@ -1728,7 +1826,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
           </aside>
         </div>
 
-        <div style={{ maxWidth: 1060, margin: '0 auto', padding: '0 16px 40px' }}>
+        <div style={{ maxWidth: 1060, margin: '0 auto', padding: '0 16px' }}>
           <HomeGameSeoFooterKit
             canonicalPath={`/hub/home-games/${page.slug || ''}`}
             title={`${page.name || 'Local Poker Home Game'} On Smarter.Poker`}
@@ -1895,14 +1993,19 @@ export default function PublicHomeGamePage({ data, serverError }) {
                   ×
                 </button>
               </div>
-              {canSeeSeatList ? (
+              {canSeeSeatList && !seatRequestResult ? (
                 <HomeGameLineup embedded groupId={group.id} eventId={seatEvent.id} area={[page.city, page.state].filter(Boolean).join(', ')}
                   userId={currentUserId} pickerOptions={{ isHost: false }} />
               ) : memberStatus === 'banned' ? (
                 <div className="hgs-seat-request">
                   <p className="hgs-seat-request-lead">
-                    You Can&apos;T Request A Seat At This Home Game.
+                    Seat Requests Are Unavailable For This Account.
                   </p>
+                </div>
+              ) : membershipError ? (
+                <div className="hgs-seat-request">
+                  <p role="alert">Could Not Check Membership.</p>
+                  <button type="button" className="hgs-ghost-btn" onClick={()=>router.reload()}>Try Again</button>
                 </div>
               ) : memberStatus === null ? (
                 <div className="hgs-seat-request">
@@ -1913,12 +2016,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
                   <p className="hgs-seat-request-lead">
                     {seatRequestResult.response === 'waitlist'
                       ? 'You Are On The Waitlist For This Game.'
-                      : 'Your Seat Request Has Been Sent.'}
+                      : seatRequestResult.confirmed ? 'Seat Confirmed.' : 'Your Seat Request Has Been Sent.'}
                   </p>
                   <p className="hgs-seat-request-note">
-                    {seatRequestResult.membership === 'active'
-                      ? 'The Host Has Been Notified And Will Confirm Your Seat.'
-                      : 'The Host Has Been Notified. Once They Approve You, The Live Seat List Opens Up Here.'}
+                    {seatRequestResult.confirmed ? 'Contact The Host Directly For The Address.'
+                      : 'Wait For Confirmation Before Travelling. Contact The Host Directly For The Address.'}
                   </p>
                   <button type="button" className="hgs-ghost-btn hgs-full" onClick={closeRequestSeat}>
                     Done
@@ -1932,8 +2034,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                       : 'The Live Seat List Is For Members Of This Home Game.'}
                   </p>
                   <p className="hgs-seat-request-note">
-                    Request A Seat And The Host Gets Your Request Straight Away. They&apos;Ll
-                    Approve You And Confirm Your Seat - No Need To Join First.
+                    Request A Seat Without Joining First. A Request Does Not Guarantee A Seat.
                   </p>
                   {selectedGuestLimit > 0 && (
                     <>
@@ -2011,7 +2112,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 }
 
 const pageStyles = `
-.hgs-page{min-height:100vh;background:linear-gradient(180deg,#0a0f1c 0%,#050810 100%);color:#fff;font-family:"Inter",-apple-system,sans-serif;padding-bottom:80px}
+.hgs-page{min-height:100vh;background:linear-gradient(180deg,#0a0f1c 0%,#050810 100%);color:#fff;font-family:"Inter",-apple-system,sans-serif;padding-bottom:12px}
 .hgs-notfound{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px}
 .hgs-notfound h1{font-size:24px;margin:0 0 8px}
 .hgs-notfound p{color:rgba(255,255,255,.6);margin-bottom:20px;max-width:420px}

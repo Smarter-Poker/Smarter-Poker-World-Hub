@@ -708,7 +708,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(plan.getByRole('heading', { name: 'First Week At The Tables' })).toBeVisible({ timeout: 30000 });
     await expect(plan.getByRole('list', { name: 'Your Seven Days' }).getByRole('listitem')).toHaveCount(7);
     await expect(plan.getByText('0 Of 7 Days Done')).toBeVisible();
-    await expect(plan.locator('[data-first-week-coaching="not_enough_hands"]')).toContainText("Play At Least 20 Hold'em Hands At Club Arena");
+    await expect(plan.locator('[data-first-week-coaching="not_enough_hands"]')).toContainText("Your Coach Needs At Least 20 Recent Hold'em Hands At Club Arena To Look For Patterns. Hands Available So Far · 0.");
     const complete = plan.getByRole('button', { name: 'Complete Day 1', exact: true });
     await expect(complete).toBeDisabled();
     await plan.getByRole('radio', { name: 'End the session and review a few hands later' }).check();
@@ -860,11 +860,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const radar = page.getByRole('region', { name: 'Rotating Dealer Button Position Radar' });
     await expect(radar.locator('[data-arena-seat]')).toHaveCount(6);
     await radar.getByRole('button', { name: 'Seat 4', exact: true }).click();
-    await expect(radar.locator('.pr-seat-btn.correct')).toHaveAccessibleName('Seat 4');
+    await expect(radar.locator('.pr-seat-btn.correct')).toHaveAccessibleName(/^Seat 4, Under The Gun \(UTG\)$/i);
     await radar.getByRole('button', { name: '9-Max Full Ring' }).click();
     await expect(radar.locator('[data-arena-seat]')).toHaveCount(9);
     await radar.getByRole('button', { name: 'Seat 9', exact: true }).click();
-    await expect(radar.getByRole('button', { name: 'Seat 9', exact: true })).toBeDisabled();
+    await expect(radar.getByRole('button', { name: 'Seat 9, Cutoff (CO)', exact: true })).toBeDisabled();
+    await expect(radar.locator('.pr-seat-btn.correct')).toHaveAccessibleName(/^Seat 4, Under The Gun \(UTG\)$/i);
     await expect(radar.locator('[data-arena-pot]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
   });
@@ -957,7 +958,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     // Pre-Session Ritual card on Command Center
     await expect(page.getByText(/60-Second Pre-Session Ritual/i)).toBeVisible();
-    await expect(page.getByText(/Lock Your Stop-Loss/i)).toBeVisible();
+    await expect(page.getByText('Step 1: Review An Example Session Limit', { exact: true })).toBeVisible();
+    await expect(page.getByText(/This Reminder Does Not Enforce A Table Limit/i)).toBeVisible();
 
     await page.getByText('Glossary & Study Tools', { exact: true }).click();
     const glossaryTrigger = page.getByRole('button', { name: 'Poker Glossary' });
@@ -987,9 +989,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByRole('tab', { name: 'Showdown' })).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(equityTab).toBeFocused();
-    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator/i).first()).toBeVisible({
+    await expect(page.getByText(/Heads-Up Hold’em Equity Calculator/i).first()).toBeVisible({
       timeout: 10000,
     });
+    await expect(page.getByText('Exact (990 Runouts)', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Preflop (0)', exact: true }).click();
+    await expect(page.getByText('1,000-Runout Estimate', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /Pocket Cheat Sheet/i })).toBeFocused();
 
@@ -1277,8 +1282,14 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.reload();
     await expect(answer).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    const returnToSeat = page.getByRole('button', { name: 'Sit Down: Practice Table' });
+    const returnToSeat = page.getByRole('button', { name: 'Your Game Is Still Open Practice Table Return to Table' });
     await expect(returnToSeat).toBeHidden();
+    const submitted: string[] = [];
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/api/training/academy/grade')) {
+        submitted.push(request.postDataJSON().attempt);
+      }
+    });
     await page.route('**/api/training/academy/grade', route =>
       route.fulfill({ status: 503, json: { success: false, error: 'Grading temporarily unavailable.' } }), { times: 1 });
     await advance.click();
@@ -1296,6 +1307,22 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(
       page.locator('[role="region"][aria-label*="Poker lingo definition" i]').first()
     ).toBeVisible({ timeout: 10000 });
+
+    expect(submitted).toHaveLength(2);
+    expect(submitted[0]).toBeTruthy();
+    expect(submitted[1]).toBe(submitted[0]);
+    const fresh = page.waitForRequest(req => req.url().includes('/api/training/academy/assessment?'));
+    await page.getByRole('button', { name: 'Retake Assessment' }).click();
+    expect(new URL((await fresh).url()).searchParams.has('attempt')).toBe(false);
+    await expect(advance).toBeDisabled();
+    await exam.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+    await advance.click();
+    await exam.getByRole('button', { name: /Compare Pot Odds/i }).click();
+    await advance.click();
+    await expect(page.locator('[data-graded-summary]')).toBeVisible();
+    expect(submitted).toHaveLength(3);
+    expect(submitted[2]).toBeTruthy();
+    expect(submitted[2]).not.toBe(submitted[0]);
 
     await gotoReady(page, BASE + '/hub/poker-academy');
     await expect(returnToSeat).toBeInViewport();
@@ -1405,7 +1432,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     expect(res?.status()).toBe(200);
 
     await expect(
-      page.getByText(/Does Villain Story Make Sense\? 3-Street Range-Narrowing Lab/i)
+      page.getByText('Does The Opponent’s Story Make Sense? 3-Street Range-Narrowing Lab', { exact: true })
     ).toBeVisible({ timeout: 15000 });
 
     const board = page.locator('[data-arena-board] [data-arena-card]');
@@ -1612,10 +1639,10 @@ test.describe('First table touch path', () => {
     await expect(page.getByRole('link', { name: 'Go To My Next Page' })).toHaveAttribute('href', first);
     await expect(page.getByRole('article', { name: 'Assessment' })).toHaveCount(0);
     await gotoReady(page, BASE + '/hub/poker-academy');
-    const jump = page.getByRole('region', { name: 'Jump To Page' });
-    await jump.getByLabel('Page Number').fill('20');
+    const jump = page.getByRole('region', { name: 'Jump To Lesson' });
+    await jump.getByLabel('Lesson Number').fill('20');
     await expect(jump.getByRole('button', { name: 'Go', exact: true })).toBeDisabled();
-    await jump.getByLabel('Page Number').press('Enter');
+    await jump.getByLabel('Lesson Number').press('Enter');
     await expect(page).toHaveURL(BASE + '/hub/poker-academy');
     expect(completions).toEqual([]);
   });

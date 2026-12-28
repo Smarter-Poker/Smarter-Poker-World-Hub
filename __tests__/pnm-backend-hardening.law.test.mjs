@@ -138,7 +138,9 @@ test('PNM API security, privacy, caching, and offset-resolution source invariant
 
   const daily = read('pages/api/poker/daily-tournaments.js');
   assert.match(daily, /ROUTINE_HYGIENE_WARNINGS/, 'routine hygiene suppression counts do not disable CDN caching');
-  assert.match(daily, /\['scheduled', 'confirmed', 'in_progress'\]/, 'daily-tournaments includes confirmed home games');
+  assert.match(daily, /\.in\('status', \['scheduled', 'confirmed'\]\)/, 'upcoming daily games include confirmed dates and exclude games already running');
+  assert.match(daily, /await listedHomeGameTournaments\(getSupabase\(\), filteredByState\)/);
+  assert.match(daily, /!hasDegradedWarning && !containsHomeGames && !req\.query\._rt/);
 
   const evCal = read('pages/api/poker/events-calendar.js');
   assert.match(evCal, /Number\.isFinite\(parsedMinBuyin\)/, 'events-calendar guards against NaN buy-in filters');

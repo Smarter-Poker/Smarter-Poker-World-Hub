@@ -13,9 +13,12 @@ import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 export default function ProfileEditPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
@@ -92,11 +95,14 @@ export default function ProfileEditPage() {
         </div>
         <header className="cmd-header-bar">
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-4">
-            <h1 className="text-lg font-bold text-white">Edit Profile</h1>
+            <h1 className="text-lg font-bold text-white">{t('profile_edit_title')}</h1>
           </div>
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
           {/* Avatar */}
           <div className="flex justify-center">
             <div className="w-24 h-24 rounded-full bg-[#132240] border-2 border-[#445E77] flex items-center justify-center overflow-hidden">

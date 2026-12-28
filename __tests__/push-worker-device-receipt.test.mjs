@@ -24,11 +24,12 @@ const ENDPOINT = 'https://web.push.apple.com/test-endpoint';
 const RECEIPT = { id: 'aaaaaaaa-0000-4000-8000-000000000001', token: 'ab'.repeat(32) };
 const PATH = '/api/push/delivery-receipt';
 
-function loadWorker(file, { showNotification, fetchImpl, visibleClient = false } = {}) {
+function loadWorker(file, { showNotification, fetchImpl, visibleClient = false, storage } = {}) {
     const listeners = {};
     const fetches = [];
     const shown = [];
     const self = {
+        caches: storage,
         addEventListener: (type, fn) => { listeners[type] = fn; },
         skipWaiting: () => {},
         clients: {
@@ -53,7 +54,7 @@ function loadWorker(file, { showNotification, fetchImpl, visibleClient = false }
     // worker/index.js is an ES module bundled by next-pwa; strip import lines
     // so the push handler can run in a plain script context.
     const source = readFileSync(join(ROOT, file), 'utf8').replace(/^import .*$/gm, '');
-    vm.runInNewContext(source, { self, fetch, console, URL, setTimeout, clearTimeout, Response: class {}, caches: {} });
+    vm.runInNewContext(source, { self, fetch, console, URL, setTimeout, clearTimeout, Response, caches: {} });
     return { listeners, fetches, shown };
 }
 
@@ -217,3 +218,54 @@ for (const file of WORKERS) {
         }
     });
 }
+
+test('closed-app test persists only the matching device outcome across a Settings restart', async () => {
+    const testTag = 'lock-test-aaaaaaaa-0000-4000-8000-000000000123';
+    const request = { testTag, delaySeconds: 40, testId: '000291' };
+    const payload = { title: 'Smarter Poker', body: 'Lock Screen Test 000291', tag: testTag, data: { event: 'self_test' } };
+    const local = new Map();
+    let record, clock = 100000;
+    const storage = { open: async name => {
+        assert.equal(name, 'sp-lock-test-v1');
+        return {
+            put: async (key, res) => {
+                assert.equal(key, '/push/last-lock-test');
+                record = await res.json();
+            },
+            match: async key => key === '/push/last-lock-test' && record && Response.json(record),
+        };
+    }};
+    function reopen() {
+        const context = {
+            Date: { now: () => clock }, window: { caches: storage },
+            localStorage: { getItem: key => local.get(key) || null, setItem: (key, value) => local.set(key, value) },
+        };
+        const source = readFileSync(join(ROOT, 'src/lib/push/lockTestResult.mjs'), 'utf8').replace(/export function|export async function/g, match => match.slice(7));
+        vm.runInNewContext(source, context);
+        return context;
+    }
+    assert.equal(reopen().rememberLockTest('a', request).stage, 'pending');
+    assert.equal(await reopen().checkLockTest('b'), null);
+    clock += 41000;
+    const worker = loadWorker(WORKERS[0], { storage });
+    const stage = async () => (await reopen().checkLockTest('a')).stage;
+    assert.equal(await stage(), 'unknown');
+    await dispatchPush(worker, { ...payload, data: { event: 'admin_test' } });
+    assert.equal(record, undefined);
+    await dispatchPush(worker, { ...payload, tag: testTag.replace('aaaaaaaa','bbbbbbbb') });
+    assert.equal(await stage(), 'unknown', 'same visible digits are insufficient');
+    await dispatchPush(worker, payload);
+    assert.equal(await stage(), 'accepted');
+    assert.deepEqual(record, { tag: testTag, stage: 'accepted' });
+    assert.equal(worker.shown.length, 3);
+    assert.equal(await reopen().checkLockTest('b'), null);
+    record = null;
+    const refused = loadWorker(WORKERS[0], { storage, showNotification: async () => { throw new Error('denied'); } });
+    await dispatchPush(refused, payload);
+    assert.equal(await stage(), 'received');
+    const broken = loadWorker(WORKERS[0], { storage: { open: async () => { throw new Error('quota'); } } });
+    await dispatchPush(broken, payload);
+    assert.equal(broken.shown.length, 1);
+    clock += 86400000;
+    assert.equal(await reopen().checkLockTest('a'), null);
+});

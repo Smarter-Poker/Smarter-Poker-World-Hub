@@ -47,7 +47,7 @@ const LINGO_CANONICAL_URL = 'https://smarter.poker/hub/poker-academy/lingo';
 
 export default function PokerAcademyBilingualLingoPage({
   lingoSeoTitle = 'Bilingual Poker Lingo Dictionary (EN & ES)',
-  lingoSeoDescription = 'Search 146 Free Poker Terms & Hand Rankings In English, Spanish & Portuguese With Audio Pronunciation, Casino Rules & Smarter.Poker Academy Links.',
+  lingoSeoDescription = 'Search English And Spanish Poker Terms, Listen To Pronunciations And Compare Hand Rankings. Selected Terms Also Include Portuguese.',
   lingoOgImage = '/api/og/tool-card?title=Bilingual+Poker+Lingo+Dictionary&subtitle=146+Poker+Terms+In+English+%26+Spanish&badge=100%25+Free',
   lingoJsonLd = null,
 }) {
@@ -261,14 +261,13 @@ export default function PokerAcademyBilingualLingoPage({
                 letterSpacing: '0.07em',
               }}
             >
-              100% Always Free · {ACADEMY_LINGO.length} Poker Terms · English, Español &amp; Português
+              Free · {ACADEMY_LINGO.length} Poker Terms · English &amp; Español · Selected Terms In Português
             </div>
             <h1 style={{ margin: 0, fontSize: 'var(--academy-heading)', fontWeight: 900, color: '#F8FAFC', lineHeight: 1.25 }}>
               Bilingual Poker Lingo Dictionary &amp; Spanish Academy Guide
             </h1>
             <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.6 }}>
-              Master Every Table Term, Hand Ranking, Betting Action, And Live Casino Floor Rule Used
-              In Modern Cardrooms. Built Directly Into The{' '}
+              Look Up Hand Rankings, Betting Actions And Rules For Live Play. Practice In The{' '}
               <Link href="/hub/poker-academy" style={{ color: '#38BDF8', fontWeight: 700 }}>
                 Smarter.Poker Zero-To-Hero Poker Academy
               </Link>{' '}
@@ -373,7 +372,7 @@ export default function PokerAcademyBilingualLingoPage({
               id="bilingual-hand-rankings-heading"
               style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#F8FAFC' }}
             >
-              Bilingual Poker Hand Rankings Ladder (English · Español · Português)
+              Poker Hand Rankings (English · Español · Português)
             </h2>
             <div style={{ overflowX: 'auto' }}>
               <table className={referenceStyles.matrix} role="table"
@@ -662,7 +661,7 @@ export default function PokerAcademyBilingualLingoPage({
                     <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.55 }}>
                       {unmasteredOnly && drillState.total === 0
                         ? `You Have Saved Mastery For Every Term In ${selectedCategory}. Practice The Full Category Anytime To Keep Recall Sharp.`
-                        : `Mastered ${drillState.knownCount} Of ${drillState.total} Poker Terms In ${selectedCategory} Across ${drillState.reviewedCount} Reviews.`}
+                        : `Mastered ${drillState.knownCount} Of ${drillState.total} ${drillState.total === 1 ? 'Poker Term' : 'Poker Terms'} In ${selectedCategory} Across ${drillState.reviewedCount} ${drillState.reviewedCount === 1 ? 'Review' : 'Reviews'}.`}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       {unmasteredOnly && drillState.total === 0 ? (
@@ -1020,7 +1019,7 @@ export default function PokerAcademyBilingualLingoPage({
                   What Is The Smarter.Poker Bilingual Poker Lingo Dictionary?
                 </strong>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.5 }}>
-                  It Is Smarter.Poker Academy Free {ACADEMY_LINGO.length}-Term Reference Covering
+                  It Is A Free {ACADEMY_LINGO.length}-Term Reference Covering
                   Poker Hand Rankings, Table Shorthand, Preflop And Postflop Actions, Player Types,
                   And Tournament Rules In English And Spanish. Selected Terms Also Include Portuguese.
                 </p>

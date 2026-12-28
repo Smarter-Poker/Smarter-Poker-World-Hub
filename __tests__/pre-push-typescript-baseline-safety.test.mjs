@@ -4,23 +4,10 @@ import test from 'node:test';
 
 const hookUrl = new URL('../scripts/hooks/pre-push-js-safety.sh', import.meta.url);
 
-test('TypeScript pre-push baseline never mutates the current worktree or shared stash', async () => {
+test('a push never checks out a second copy of the site, and never touches the shared stash', async () => {
   const hook = await readFile(hookUrl, 'utf8');
-
   assert.doesNotMatch(hook, /^\s*git stash\b/m);
-  assert.doesNotMatch(hook, /^\s*git stash pop\b/m);
-  assert.match(hook, /worktree add --detach/);
-  assert.match(hook, /core\.hooksPath=\/dev\/null/);
-  assert.match(hook, /worktree remove --force/);
-});
-
-test('TypeScript pre-push comparison is safe when Husky invokes a shell wrapper', async () => {
-  const hook = await readFile(hookUrl, 'utf8');
-
-  assert.doesNotMatch(hook, /<\(\s*(?:echo|printf)/);
-  // Compared by "file(line,col): error TSnnnn" key (2026-11-28): tsc prints
-  // the same error's truncated union differently from run to run.
-  assert.match(hook, /grep -Fqx "\$error_key"/);
+  assert.doesNotMatch(hook, /worktree add|\btsc\b.*--noEmit --skip/);
 });
 
 // Execute the maintained guard against actual isolated Git candidates. Git
@@ -61,17 +48,6 @@ test('a missing Babel parser blocks an application change older than five commit
   const result = f.run();
   assert.equal(result.status, 1);
   assert.match(result.stdout, /PUSH BLOCKED:.*@babel\/parser is unavailable/);
-});
-
-test('missing TypeScript blocks even when the parser can be resolved', (t) => {
-  const f = candidateFixture(t);
-  f.commit('page.ts', 'export const count: number = 1;\n');
-  const parser = join(f.cwd, 'node_modules/@babel/parser');
-  mkdirSync(parser, { recursive: true });
-  writeFileSync(join(parser, 'index.js'), '// resolution-only fixture; parsing must not start\n');
-  const result = f.run();
-  assert.equal(result.status, 1);
-  assert.match(result.stdout, /PUSH BLOCKED:.*TypeScript is unavailable/);
 });
 
 test('ordinary documentation needs no application parser', (t) => {

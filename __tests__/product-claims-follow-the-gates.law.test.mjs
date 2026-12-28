@@ -282,7 +282,6 @@ const CLEARED = new Set([
   'src/components/seo/HubPageSummary.js',
   'src/components/seo/SEOHead.js',
   'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
-  'src/components/training/academy/AcademySeoGeoAeoSection.jsx',
   'src/components/training/academy/CourseSeoGeoAeoSection.jsx',
   'src/content/guides/states.js',
   'src/content/learn/playerGuides.mjs',

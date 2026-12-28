@@ -1,65 +1,81 @@
 /**
  * GET/POST /api/growth/home-city
- * Persist a new player's city and return nearby rooms, public home games and tournaments.
+ * The caller's own city, and the rooms, tournaments and public home games in it.
+ *   GET                         the saved city and what is nearby
+ *   POST { city, state }        save it
+ *   POST { skip: true }         never ask again
+ *   POST { lat, lng }           name the city at a position; nothing is saved
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { cleanCityName, cleanRegion } from '../../../src/lib/growth/cityWelcome.mjs';
+import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { isServableDailyTournamentRow } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 
-async function reverseCity(lat, lng) {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&format=json&zoom=10`;
-    const res = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': 'Smarter.Poker city welcome (https://smarter.poker)' },
+const SHOWN = 8;
+
+/** The position leaves here rounded to about a kilometre: enough to name a city, not a home. */
+async function cityAt(lat, lng) {
+    const query = new URLSearchParams({ lat: lat.toFixed(2), lon: lng.toFixed(2), format: 'json', zoom: '10' });
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${query}`, {
+        headers: { Accept: 'application/json', 'Accept-Language': 'en-US,en', 'User-Agent': 'SmarterPoker/1.0' },
         signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    const body = await res.json().catch(() => null);
-    const address = body?.address || {};
+    const address = (await res.json().catch(() => null))?.address || {};
     const city = cleanCityName(address.city || address.town || address.village || address.hamlet || '');
-    const state = cleanRegion(address.state || address.region || '');
-    return city ? { city, state } : null;
+    return city ? { city, state: cleanRegion(address.state || address.region || '') } : null;
 }
 
 async function nearby(supabase, city, state) {
+    // Both values passed cleanCityName / cleanRegion, which refuse the pattern characters % _ and *.
     let venuesQuery = supabase
         .from('poker_venues')
-        .select('id, name, city, state, slug')
+        .select('id, name, city, state, is_active, is_suppressed, canonical_venue_id, source, data_quality, venue_type')
         .eq('is_active', true)
         .ilike('city', city)
-        .limit(8);
+        .limit(80);
     if (state) venuesQuery = venuesQuery.ilike('state', state);
-    const { data: venues, error: venueError } = await venuesQuery;
-    if (venueError) throw venueError;
-
     let gamesQuery = supabase
         .from('home_game_groups')
         .select('id, name, slug, city, state')
         .eq('is_active', true)
         .eq('is_private', false)
         .ilike('city', city)
-        .limit(8);
+        .limit(SHOWN);
     if (state) gamesQuery = gamesQuery.ilike('state', state);
-    const { data: games, error: gameError } = await gamesQuery;
-    if (gameError) throw gameError;
+    const [venues, games] = await Promise.all([venuesQuery, gamesQuery]);
+    if (venues.error) throw venues.error;
+    if (games.error) throw games.error;
 
-    const venueIds = (venues || []).map((v) => v.id).filter(Boolean);
+    const rooms = (venues.data || []).filter(isListedRoom).slice(0, SHOWN);
     let tournaments = [];
-    if (venueIds.length > 0) {
+    if (rooms.length > 0) {
         const { data, error } = await supabase
             .from('venue_daily_tournaments')
-            .select('id, venue_id, venue_name, tournament_name, start_time, buy_in, day_of_week')
-            .in('venue_id', venueIds.slice(0, 8)) // in-list: bounded by the nearby venue limit of 8
+            .select('id, venue_id, venue_name, tournament_name, start_time, day_of_week, event_date, is_recurring, last_scraped, scrape_timestamp')
+            .in('venue_id', rooms.map((room) => room.id)) // in-list: bounded by SHOWN (8) rooms
             .eq('is_active', true)
-            .limit(12);
+            .eq('is_suppressed', false)
+            .limit(300);
         if (error) throw error;
-        tournaments = data || [];
+        const today = new Date().toISOString().slice(0, 10);
+        tournaments = (data || [])
+            .filter((row) => isServableDailyTournamentRow(row))
+            .filter((row) => {
+                const date = String(row.event_date || '').slice(0, 10);
+                return !date || date === '1970-01-01' || row.is_recurring === true || date >= today;
+            })
+            .slice(0, 12)
+            .map(({ id, venue_id, venue_name, tournament_name, start_time, day_of_week }) => ({
+                id, venue_id, venue_name, tournament_name, start_time, day_of_week,
+            }));
     }
-
     return {
-        venues: venues || [],
-        homeGames: games || [],
+        venues: rooms.map(({ id, name }) => ({ id, name })),
+        homeGames: (games.data || []).filter((game) => game.slug).map(({ id, name, slug }) => ({ id, name, slug })),
         tournaments,
     };
 }
@@ -83,37 +99,42 @@ export default async function handler(req, res) {
     if (status === 503) return res.status(503).json({ error: 'Your Session Could Not Be Checked. Please Try Again.' });
     if (authError || !user) return res.status(401).json({ error: 'Please Sign In' });
 
+    // `nearby: null` means it could not be read, never that nothing is there.
+    const lookAround = (city, state) => nearby(supabase, city, state).catch((error) => {
+        console.warn('[home-city] nearby read failed:', error?.message || error);
+        return null;
+    });
+
     if (req.method === 'GET') {
-        const lat = Number(req.query.lat);
-        const lng = Number(req.query.lng);
-        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-            const located = await reverseCity(lat, lng);
-            return res.status(200).json(located || { city: null, state: null });
-        }
-        const { data: profile, error } = await supabase
-            .from('profiles')
-            .select('city, state')
-            .eq('id', user.id)
-            .maybeSingle();
-        if (error) return res.status(503).json({ error: 'Your City Could Not Be Read.' });
-        const { data: welcome } = await supabase
-            .from('growth_city_welcome')
-            .select('skipped_at, saved_at')
-            .eq('user_id', user.id)
-            .maybeSingle();
-        const city = cleanCityName(profile?.city || '');
-        const nearbyRows = city ? await nearby(supabase, city, cleanRegion(profile?.state || '')).catch(() => null) : { venues: [], homeGames: [], tournaments: [] };
+        const [profile, welcome] = await Promise.all([
+            supabase.from('profiles').select('city, state').eq('id', user.id).maybeSingle(),
+            supabase.from('growth_city_welcome').select('skipped_at').eq('user_id', user.id).maybeSingle(),
+        ]);
+        if (profile.error || welcome.error) return res.status(503).json({ error: 'Your City Could Not Be Read. Please Try Again.' });
+        const city = cleanCityName(profile.data?.city || '');
+        const state = cleanRegion(profile.data?.state || '');
         return res.status(200).json({
-            city: profile?.city || null,
-            state: profile?.state || null,
-            skipped: Boolean(welcome?.skipped_at),
-            nearby: nearbyRows,
+            city: profile.data?.city || null,
+            state: profile.data?.state || null,
+            skipped: Boolean(welcome.data?.skipped_at),
+            nearby: city ? await lookAround(city, state) : null,
         });
     }
 
-    const skip = req.body?.skip === true;
-    const city = skip ? null : cleanCityName(req.body?.city);
-    const state = skip ? null : cleanRegion(req.body?.state || '');
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if ('lat' in body || 'lng' in body) {
+        const { lat, lng } = body;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+            return res.status(400).json({ error: 'That Location Could Not Be Read.' });
+        }
+        const found = await cityAt(lat, lng).catch(() => null);
+        if (!found) return res.status(502).json({ error: 'Your City Could Not Be Found From Your Location. Enter It Instead.' });
+        return res.status(200).json(found);
+    }
+
+    const skip = body.skip === true;
+    const city = skip ? null : cleanCityName(body.city);
+    const state = skip ? null : cleanRegion(body.state || '');
     if (!skip && !city) return res.status(400).json({ error: 'Enter A City Name.' });
 
     const { data, error } = await supabase.rpc('fn_growth_save_home_city', {
@@ -122,7 +143,6 @@ export default async function handler(req, res) {
         p_state: state,
         p_skip: skip,
     });
-    if (error || data?.ok === false) return res.status(503).json({ error: 'Your City Could Not Be Saved. Please Try Again.' });
-    const nearbyRows = city ? await nearby(supabase, city, state).catch(() => ({ venues: [], homeGames: [], tournaments: [] })) : null;
-    return res.status(200).json({ ok: true, ...data, nearby: nearbyRows });
+    if (error || data?.ok !== true) return res.status(503).json({ error: 'Your City Could Not Be Saved. Please Try Again.' });
+    return res.status(200).json({ ok: true, city, state, skipped: skip, nearby: city ? await lookAround(city, state) : null });
 }

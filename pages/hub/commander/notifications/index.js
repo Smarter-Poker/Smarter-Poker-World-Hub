@@ -25,6 +25,8 @@ import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizePlayerNotificationRow } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   mergeUnifiedCommanderNotifications,
@@ -157,6 +159,7 @@ function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
 
 export default function PlayerNotificationsPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'commander' | 'world_hub'
   const [notifications, setNotifications] = useState([]);
@@ -397,7 +400,7 @@ export default function PlayerNotificationsPage() {
                     <Bell className="w-6 h-6" />
                   </div>
                   <div>
-                    <h1 className="text-xl font-extrabold text-white tracking-wider">Notifications</h1>
+                    <h1 className="text-xl font-extrabold text-white tracking-wider">{t('notifications_title')}</h1>
                     {unreadCount > 0 && (
                       <span className="cmd-badge cmd-badge-live text-xs mt-1">
                         {unreadCount} UNREAD
@@ -419,6 +422,10 @@ export default function PlayerNotificationsPage() {
           </header>
 
           <main className="max-w-lg mx-auto px-4 py-4 space-y-4">
+            <div className="flex justify-end">
+              <PlayerLocaleSwitcher />
+            </div>
+
             {/* Cross-Hub Navigation Link */}
             <button
               type="button"

@@ -1,9 +1,13 @@
+import { isGroupPubliclyVisible } from './locationUtils.js';
+import { homeListingHidden } from './publicVenueProjection.mjs';
 import { isHomeGameSocialPage } from './socialPrivacyServer.mjs';
 
-export async function homeGameFollowContext(supabase, page, userId) {
+export async function homeGameFollowContext(supabase, page, userId, { venue = false } = {}) {
   if (!isHomeGameSocialPage(page)) return { homeGame: false };
   const { data: group, error } = await supabase.from('commander_home_groups')
-    .select('id, owner_id, is_active, is_private').eq('id', page.linked_entity_id).maybeSingle();
+    .select(venue
+      ? 'id, owner_id, is_active, is_private, city, state, latitude, longitude, timezone, default_game_type, default_stakes, settings, created_at, last_activity_at, visibility_override_until'
+      : 'id, owner_id, is_active, is_private').eq('id', page.linked_entity_id).maybeSingle();
   if (error) throw error;
   let member = null;
   if (group && userId && userId !== group.owner_id) {
@@ -17,7 +21,9 @@ export async function homeGameFollowContext(supabase, page, userId) {
   const approved = active && (owner || member?.status === 'approved');
   return { homeGame: true, active, approved,
     staff: approved && (owner || ['owner', 'admin', 'co_host'].includes(member?.role)),
-    public: active && page.is_public !== false && group?.is_private === false,
+    ...(venue ? { group } : {}),
+    public: active && !homeListingHidden(page) && group?.is_private === false
+      && (!venue || isGroupPubliclyVisible(group)),
     denied: ['banned', 'declined'].includes(member?.status),
   };
 }

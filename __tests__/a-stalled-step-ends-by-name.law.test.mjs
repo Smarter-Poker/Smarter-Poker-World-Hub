@@ -49,7 +49,7 @@ const SLOWEST = { 'Build production application': 485, 'Verify footer position c
     'Verify Phase 3 mobile World menu behavior': 278, 'Verify Home Games live seats': 256, 'Verify footer routes and geometry': 234, 'Verify World Hub order': 225, 'Verify premium World menu': 222,
     'Verify Personal Assistant': 194, 'Run every test the build command runs': 192, 'PokerAtlas Persistence': 190, 'OWASP ZAP': 189, 'Run PostgreSQL 17 Qualification Suites': 183, 'Verify Bankroll and Toke': 181,
     'Trivia Phase 11': 178, 'Install Chromium and WebKit': 137, 'Mobile performance budget (': 134, 'First sign-in order': 115, 'CHECK 28B:': 109, 'CHECK 24:': 103, 'Verify Stable Admin': 79, 'Verify Preflop Charts': 76,
-    'Verify Video Library personal': 73, 'Verify crash-log access': 65, 'Check for new undefined identifiers': 62, 'CHECK: TypeScript compilation': 54, 'Install PostgreSQL 17': 45 };
+    'Verify Video Library personal': 73, 'Verify crash-log access': 65, 'Check for new undefined identifiers': 62, 'CHECK: TypeScript has no errors': 54, 'Install PostgreSQL 17': 45 };
 
 test('no limit is close to a time these steps really take', () => {
     for (const [name, seconds] of Object.entries(SLOWEST)) {

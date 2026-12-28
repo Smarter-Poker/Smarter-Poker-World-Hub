@@ -3,6 +3,7 @@ import {supabase} from '../../lib/supabase';
 import {listenToLineup} from './HomeGameLineup';
 import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
+import {locationProblem} from '../../lib/home-games/hostSchedule.mjs';
 import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
 import {MAY_HAVE_CHANGED,isNoAnswer} from '../../lib/home-games/keepLastRead.mjs';
@@ -69,6 +70,29 @@ function GameNotes({row,save,game}) {
   </>;
 }
 
+function SetupChecklist() {
+  const [done,setDone]=useState([]);
+  const tasks=[
+    'Count Chairs, Check Access Routes And Leave Exits Clear',
+    'Check Decks, Chips, Dealer Buttons And A Spare Charger',
+    'Ask About Dietary And Accessibility Needs In Private',
+    'Review House Rules, Breaks And A Backup Plan With Players',
+    'After Play · Collect Equipment And Check For Lost Items',
+    'After Play · Close The Game And Review The Recap',
+  ];
+  return <details>
+    <summary>Setup And Cleanup · {done.length} Of {tasks.length}</summary>
+    <p>Private Checklist For This Visit. Use Food, Supplies And Dealer Rotation In Game Night To Share Tasks.</p>
+    {tasks.map(task=><label key={task}>
+      <input type="checkbox" checked={done.includes(task)} onChange={e=>{
+        const checked=e.target.checked;
+        setDone(current=>checked?[...current,task]:current.filter(item=>item!==task));
+      }}/>{task}
+    </label>)}
+    {done.length===tasks.length&&<p role="status">Checklist Complete</p>}
+  </details>;
+}
+
 function HostPlanning({row,save,invite,groupId}) {
   const stats=row.summary;
   return <>
@@ -100,7 +124,7 @@ function HostPlanning({row,save,invite,groupId}) {
       <ul>
         {!row.games.some(g=>['scheduled','confirmed','in_progress'].includes(g.status)) && <li>Schedule Your Next Game In Events Before Inviting Players.</li>}
         {!row.rules && <li>Add House Rules So New Players Know What To Expect.</li>}
-        {row.active && !row.setup?.address && <li>Set Private Arrival Details And Check Who Can See Them.</li>}
+        {row.owner && row.active && !row.setup?.address && <li>Keep Arrival Details Private. Players Contact You For The Address.</li>}
         {row.active && !row.setup?.helper && <li>Choose A Backup Host To Post Updates During Play.</li>}
         {stats.cancelled>0 && <li>Review Confirmations Before Opening A Second Table.</li>}
         <li>Check The Guest List And Waitlist Before Sending A Seat Alert.</li>
@@ -125,7 +149,8 @@ export default function HomePlanner({groupId,initialGame}) {
   const verified=useRef(null);
   const [stale,mark]=useState('');
   const [away,hide]=useState(false);
-  const read=useCallback(async()=>{
+  const read=useCallback(async(ticket)=>{
+    show('');
     const id=++generation.current;
     if (document.hidden) {show('');hide(true);return;}
     if (!navigator.onLine) {
@@ -139,19 +164,21 @@ export default function HomePlanner({groupId,initialGame}) {
       if (generation.current!==id) return;
       if (!game && result.games.length) { choose(result.games[0].id);return; }
       verified.current=game;
+      if (typeof ticket==='string' && result.owner && !document.hidden && navigator.onLine)
+        show(location.origin+'/hub/commander/home-games/join?pass=1#pass='+ticket);
       set(result);mark('');hide(false);
     } catch (failure) {
       if (generation.current!==id) return;
       hide(false);
       if (verified.current===game && isNoAnswer(failure)) {mark(MAY_HAVE_CHANGED);return;}
       verified.current=null;
-      set(null);mark('');show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');
+      set(null);setConfirmState(null);mark('');show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');
     }
   },[groupId,game]);
   useEffect(()=>{
     verified.current=null;
-    set(null);mark('');show('');tell('');
-    const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
+    set(null);mark('');show('');tell('');setConfirmState(null);
+    const update=()=>{tell('');read();};
     update();
     document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
     let pending;
@@ -163,27 +190,36 @@ export default function HomePlanner({groupId,initialGame}) {
     return ()=>{generation.current++;detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
   },[read,groupId]);
   async function save(action,data,form,confirmed=false) {
-    if (locked.current || !row) return;
+    if (locked.current || !row || document.hidden || away) return;
+    if (action==='rules' || (action==='say' && data.channel!=='hosts')) {
+      const privacy=locationProblem(data.welcome,data.rules,data.body);
+      if (privacy) {tell(privacy);return;}
+    }
     if (!navigator.onLine) {tell('You Are Offline. Nothing Was Saved. Your Text Is Still Here.');return;}
     if (['delete','revoke','forget_venue'].includes(action) && !confirmed) {
       setConfirmState({ message: 'Confirm This Removal?', action, data, form });
       return;
     }
     setConfirmState(null);
-    locked.current=true;setBusy(true);tell('');generation.current++;
+    locked.current=true;setBusy(true);tell('');show('');
+    const revision=++generation.current;
+    let ticket;
     try {
       const result=await planner(groupId,game,action,data);
-      if (action==='invite'&&!document.hidden) show(location.origin+'/hub/commander/home-games/join?pass=1#pass='+result.ticket);
-      if (action==='revoke') show('');
+      if (generation.current!==revision) return;
+      if (action==='invite') {
+        if (typeof result.ticket!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(result.ticket)) throw Error();
+        ticket=result.ticket;
+      }
       form?.reset();
       tell('Saved');
-    } catch {tell('Change Unconfirmed. Review The Latest Details Before Retrying.');}
-    finally {locked.current=false;setBusy(false);await read();}
+    } catch {if (generation.current===revision) tell('Change Unconfirmed. Review The Latest Details Before Retrying.');}
+    finally {locked.current=false;setBusy(false);if (generation.current===revision) await read(ticket);}
   }
   return <section className={styles.night} aria-label="Game Planner">
     <header><h2>Game Planner</h2><button type="button" disabled={busy} onClick={()=>{tell('');read();}}>Refresh Planner</button></header>
     {notice&&<p role="status">{notice}</p>}
-    {confirmState&&<div role="dialog" aria-modal="true" aria-label="Confirm Planner Removal" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+    {row&&!away&&confirmState&&<div role="dialog" aria-modal="true" aria-label="Confirm Planner Removal" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
       <p>{confirmState.message}</p>
       <div style={{display:'flex',gap:8,marginTop:8}}>
         <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
@@ -195,12 +231,13 @@ export default function HomePlanner({groupId,initialGame}) {
       {row.welcome && <p>{row.welcome}</p>}
       {row.rules && <details><summary>House Rules</summary><p>{row.rules}</p></details>}
       <p>Your Check-Ins · {row.visits}{row.visits>=100?' · Century Club':row.visits>=50?' · 50 Games':row.visits>=10?' · Regular':row.visits?' · First Game':''}</p>
-      {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{set(null);choose(e.target.value);}}>
-        {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
+      {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{setConfirmState(null);set(null);choose(e.target.value);}}>
+        {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date}{g.start_time ? ' · '+g.start_time.slice(0,5)+' Room Time' : ''} · {g.title} · {g.status}</option>)}
       </select></label>}
       {row.helper && <p>You Are The Backup For This Game. Use Announcements To Update Players.</p>}
       {!row.owner && row.active && <p>General Location Only. Contact The Host Directly For The Address.</p>}
       {row.owner && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
+      {row.staff && game && <SetupChecklist key={'setup:'+game}/>}
       {row.staff && <HostPlanning row={row} save={save} invite={invite} groupId={groupId}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));

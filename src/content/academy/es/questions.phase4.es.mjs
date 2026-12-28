@@ -158,7 +158,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: '50%',
       d: '25%',
     },
-    explanation: 'Punto de equilibrio del farol = apuesta / (bote + apuesta) = 10 / (30 + 10) = 25%. La BB falla A-8-3 arcoíris a menudo y tiene pocos proyectos, así que una c-bet pequeña debería conseguir más de un 25% de retiradas arriesgando poco cuando la BB sí tiene un as.',
+    explanation: 'Punto de equilibrio del farol = apuesta / (bote + apuesta) = 10 / (30 + 10) = 25%. Si la ciega grande se retira una vez de cada cuatro, ganas 30 una vez y pierdes 10 tres veces. Ese es el punto de equilibrio de este farol puro. La frecuencia real de retiradas depende del rango de la ciega grande y de cómo lo juegue.',
     caption: 'Retiradas para el equilibrio de una c-bet de 1/3 del bote = 25% (10 / 40)',
   },
   'c42-q4': {
@@ -358,7 +358,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
     caption: 'Proyecto de color más cartas altas: apostar te da dos formas de ganar',
   },
   'c44-q2': {
-    prompt: 'Tienes As 8s en un flop de Qs 7s 3d (9 outs limpios de color = 35% hasta el river, más el as como carta alta). El rival apuesta y decides hacer check-raise como semi-farol. ¿Qué lo convierte en un buen semi-farol?',
+    prompt: 'Tienes As 8s en un flop de Qs 7s 3d (las nueve picas que no ves te dan un 35% de probabilidad de completar el color de aquí al river y tu as es una carta superior a las del flop). Pasas, tu rival apuesta y subes de semi-farol. ¿Por qué es un buen semi-farol?',
     options: {
       a: 'Una igualada garantiza que el par mayor gane en el enfrentamiento final',
       b: 'El as impide que el rival tenga cualquier proyecto de color',

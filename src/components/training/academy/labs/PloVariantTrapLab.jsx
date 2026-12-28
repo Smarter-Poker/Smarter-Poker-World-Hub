@@ -128,7 +128,7 @@ export const PLO_TRAP_SPOTS = [
   },
   {
     id: 'plo-four-hearts-in-hand',
-    tag: '4-Suit Hand Trap',
+    tag: 'Four Cards Of One Suit',
     title: 'Four Hearts In Hand On A 2-Heart Board',
     hero: [
       { rank: 'A', suit: 'h' },
@@ -658,7 +658,7 @@ export default function PloVariantTrapLab({
                 PLO 2-Card Traps, Bomb Pots &amp; Straddles
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
-                Master The Exact 2-Card PLO Law And Club Arena Live Variants Before Stepping Into Action.
+                Learn The Two-Hole-Card Rule In Omaha And Club Arena Live Variants Before Stepping Into Action.
               </p>
             </div>
           </div>
@@ -975,10 +975,10 @@ export default function PloVariantTrapLab({
               {ploScore} / {PLO_TRAP_SPOTS.length} PLO Traps Spotted
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-              PLO 2-Card Rule Mastery Complete
+              PLO Hand Review
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              You Now Recognize The Classic 1-Card Flush, 3-Card Straight, Double-Paired Board, And Phantom Full House Traps. Next, Drill Bomb Pots &amp; Straddles Or Jump Into Live Play Inside Club Arena.
+              Use Exactly Two Hole Cards And Three Board Cards. Try The Hands Again And Identify All Five Cards Before Choosing An Answer.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
               <button
@@ -1177,7 +1177,7 @@ export default function PloVariantTrapLab({
                     <XCircle size={18} color="#F87171" />
                   )}
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
-                    {varChoice === varSpot.correctId ? 'Optimal Variant Adjustment!' : 'Review The Variant Edge:'}
+                    {varChoice === varSpot.correctId ? 'Correct Variant Read!' : 'Review The Variant Edge:'}
                   </strong>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
@@ -1227,13 +1227,13 @@ export default function PloVariantTrapLab({
           >
             <Award size={32} color="#4ADE80" />
             <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
-              {varScore} / {VARIANT_SCENARIOS.length} Live Variant Spots Mastered
+              {varScore} / {VARIANT_SCENARIOS.length} Correct Variant Decisions
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-              Bomb Pots, Straddles &amp; Run-It-Twice Ready
+              Live Variant Review
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              You Now Know How To Protect Your Stack In Double-Board Bomb Pots, Recalculate Effective BB Depth Under Live Straddles, And Use Run-It-Twice To Smooth Variance.
+              Read Each Board Separately In A Double-Board Bomb Pot. Count Stack Depth In Live Straddles. Running It Twice Can Reduce Variance Without Changing The Expected Share Of The Pot.
             </p>
             <button
               type="button"

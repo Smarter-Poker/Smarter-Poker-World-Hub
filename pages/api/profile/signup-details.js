@@ -9,7 +9,6 @@ const { isSafeRelativePath, claimInvite, autoJoinInvitedClub } = clubInviteLib;
 import { chosenIdentity, mayBeginSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
 
 import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
-import { settleReferralWithFraud } from '../../../src/lib/growth/settleReferralWithFraud.mjs';
 
 const PROFILE_COLUMNS = 'city,state,country,birth_year,username';
 
@@ -56,8 +55,7 @@ async function applySocialReferral(db, accountId, token, referral, admission) {
             }
         }
     }
-    const data = await settleReferralWithFraud(db, accountId);
-    const error = null;
+    const { data, error } = await db.rpc('fn_settle_signup_referral', { p_referee: accountId });
     if (error) throw new Error('Referral Could Not Be Recorded');
     if (data?.reason === 'self_referral') return 'You Cannot Apply Your Own Referral Code.';
     if (data?.reason === 'award_refused' && data.referrer_id) return 'Your Referral Was Recorded. The Full Referral Reward Has Not Been Granted.';
@@ -133,8 +131,7 @@ export default async function handler(req, res) {
             // finished: 6 of 46 Google and Facebook referrals were never on record.
             // It joins nobody and pays nobody before phone, email and club are true.
             if (referral && referral.kind !== 'arena') {
-                let recordError = null;
-                try { await settleReferralWithFraud(db, caller.id); } catch (err) { recordError = err; }
+                const { error: recordError } = await db.rpc('fn_settle_signup_referral', { p_referee: caller.id });
                 // The database records it again on the phone, the join and the next app open.
                 if (recordError) console.warn('[Referral] Not Recorded At Signup:', recordError.message || recordError);
             }

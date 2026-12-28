@@ -152,3 +152,33 @@ test('the five Academy aliases share an exact permanent redirect without catchin
   }
   assert.doesNotMatch(rule.destination, pattern);
 });
+
+test('the retired videos ship as a few rules and every address still answers the same', async () => {
+  const { pathToRegexp } = require('next/dist/compiled/path-to-regexp');
+  const { buildMergedPageRedirects } = require('../src/lib/seo/mergedPages.js');
+  const source = fs.readFileSync(path.join(ROOT, 'next.config.js'), 'utf8');
+  const start = source.indexOf('async redirects()');
+  const method = source.slice(start, source.indexOf('async rewrites()', start)).replace(/,\s*$/, '');
+  const written = await Function('buildMergedPageRedirects', `return ({${method}})`)(buildMergedPageRedirects).redirects();
+  const shipped = await loadNextConfig().redirects();
+  const isWatch = (rule) => rule.source.startsWith('/hub/video-library/watch/');
+  const answer = (rules) => {
+    const compiled = rules.filter(isWatch).map((rule) => [pathToRegexp(rule.source, [], { strict: true, sensitive: false }), rule]);
+    return (address) => compiled.find(([pattern]) => pattern.test(address))?.[1].destination;
+  };
+  const before = answer(written);
+  const after = answer(shipped);
+  const videos = [...new Set(written.filter(isWatch).map((rule) => rule.source.split('/')[4]))];
+  assert.ok(videos.length >= 70, `${videos.length} retired videos`);
+  for (const id of [...videos, 'dQw4w9WgXcQ', `${videos[0]}x`]) {
+    for (const tail of ['', '/any-slug', '/a/b']) {
+      const address = `/hub/video-library/watch/${id}${tail}`;
+      assert.equal(after(address), before(address), address);
+    }
+  }
+  for (const rule of written.filter((r) => isWatch(r) && !r.source.includes(':')))
+    assert.equal(after(rule.source), rule.destination, rule.source);
+  assert.ok(shipped.filter(isWatch).length <= 6, 'one rule per destination, not one per video');
+  assert.deepEqual(shipped.filter((r) => !isWatch(r)), written.filter((r) => !isWatch(r)));
+  for (const rule of shipped.filter(isWatch)) assert.ok(rule.source.length <= 4096);
+});

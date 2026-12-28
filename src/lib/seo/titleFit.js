@@ -74,3 +74,17 @@ export function fitMetaDescription(text, maxLen = 158) {
     .trim();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
+
+/**
+ * What a state or city page says about its rooms (2026-12-27). It used to be
+ * the count and the stakes alone, so a town with one room read "1 Poker Rooms
+ * In Ellensburg, WA. $1/$2." - 39 characters, too short to be shown as a
+ * snippet - and the live check failed on every deploy that sampled one.
+ */
+export function roomsDescription({ count, near = false, place, facts = [] }) {
+  const lead = `${count} Poker Room${count === 1 ? '' : 's'} ${near ? 'Near' : 'In'} ${place}.`;
+  const listed = facts.slice(0, 3).join(', ');
+  return fitMetaDescription(
+    `${lead}${listed ? ` ${listed}.` : ''} Open A Room Profile For Games, Hours And Directions.`
+  );
+}

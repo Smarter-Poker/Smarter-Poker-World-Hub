@@ -27,3 +27,38 @@ Every guard was run against the old behavior and failed there.
 - Paint the fill with `padding-box`, so it never shows outside the rim.
 - A class that styles `button` inside a container also styles every component
   put there later. Use `>`.
+
+## 2026-12-27 Saved places
+
+Room pins preferred profile photos over logos. The cache shortened names and
+the card clamped them to two lines. Pinning and refreshing now prefer local
+venue plates and logos, and the complete label wraps below the picture.
+The room pin test in hub-shortcuts.test.mjs covers refresh and long names.
+
+A 320px browser check showed that a fixed ratio still capped the card with a
+long name. HubPlaceCard now uses the rail width to set a minimum height so
+additional lines extend the frame. The same test guards this sizing rule.
+
+## 2026-12-27 Equal saved place cards
+
+The minimum height above let long names enlarge individual pins. A character
+count could not predict glyph widths, so Championship broke across two lines.
+The row now gives every item the same 2:3 box. Each saved place borrows only
+the steel and cyan edge of Social Media's approved artwork. A fitted heading
+uses whole words above the logo, with room below for a short detail or activity.
+The complete name remains on the link and in the editor. hub-shortcuts.test.mjs
+guards the frame and size. world-hub-recent-cards.test.mjs renders the actual
+place card for both reported venues, a long word, activity and removal.
+
+## 2026-12-28 Recently Visited frames
+
+Shrinking the printed highlights to thumbnail size left dark breaks in the
+edges. Saved places stretched the same highlights from a full-size illustration.
+The row now draws one fixed-width chrome frame over each button or link.
+The room pin test in hub-shortcuts.test.mjs checks the shared frame and
+rejects borders cut from card artwork.
+
+Production Matte Silver compiled the frame with a 10px corner while the
+picture clipped at 4px. Both now share the same radius and the frame keeps
+its inward stroke on focus. matte-silver.test.mjs compiles the real rail
+stylesheet and checks both curves.

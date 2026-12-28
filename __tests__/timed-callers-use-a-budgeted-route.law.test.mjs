@@ -81,7 +81,7 @@ const ALLOWED = {
     'pages/api/trivia/nightly/[action].js': { cap: READ, worst: 14, how: 'broadcast embed reads schedule, summary and bracket every 15 s with jitter (5 each, and each path has its own counter); the tournaments page bracket reload is already counted by NIGHTLY_BRACKET_AUTOMATIC_CEILING in src/lib/trivia/requestBudget.mjs' },
     'pages/api/trivia/session-review.js': { cap: READ, worst: 4, how: 'locked recap retried every 15 s, 40 tries at most' },
     'pages/api/video-library/study-list.js': { cap: WRITE, worst: 4, how: 'watch position saved every 15 s' },
-    'pages/api/training/academy/telemetry.js': { cap: WRITE, worst: 24, how: 'queue drained in batches at least 2.5 s apart (SEND_INTERVAL_MS), and it waits for the time the server names after a refusal' },
+    'pages/api/training/academy/telemetry.js': { cap: WRITE, worst: 21, how: 'single paced queue (including video_watched) drained at least 3 s apart (SEND_INTERVAL_MS, closed-window ceiling 21 < 80% near-miss threshold), waiting for Retry-After on 429' },
     'pages/api/pwa/prompt-status.js': { cap: WRITE, worst: 3, how: 'one record per prompt outcome (later, installed, standalone); the timer only decides when to show the prompt' },
     'pages/api/store/diamond-transactions.js': { cap: READ, worst: 20, how: 'one extra first-page read when a balance change lands during a read; bounded by balance changes, a purchase or gift every 3 s at the very most' },
     'pages/api/sandbox/[...path].js': { cap: READ, worst: 4, how: 'reads only: each panel (leaderboard, session stats twice, macro analysis) at most once a minute (useThrottledRefresh). The drill write, coach-result, has its own computed cap in src/lib/sandbox/quickDrillBudget.mjs' },
@@ -111,7 +111,7 @@ const ALLOWED = {
     'pages/api/live/end-stream.js': { cap: WRITE, worst: 2, how: 'one POST per stream the person owns that is still live' },
     'pages/api/messenger/get-conversations.js': { cap: READ, worst: 12, how: 'the dock re-reads each open chat window once on restore; the dock holds a handful of windows' },
     'pages/api/notifications/mark-read.js': { cap: WRITE, worst: 5, how: '200 ids per POST; 1,000 unread notifications is 5' },
-    'pages/api/poker/notifications.js': { cap: WRITE, worst: 30, dataBound: true, how: 'one PUT per poker notification marked read, 4 at a time; more than 30 poker notifications marked at once passes the cap' },
+    'pages/api/poker/notifications.js': { cap: WRITE, worst: 5, how: '200 poker notification ids per PUT; 1,000 unread poker notifications is 5' },
     'pages/api/poker/checkins/batch-counts.js': { cap: READ, worst: 10, how: 'venue ids in batches of CHECKIN_BATCH_SIZE (the server cap) as the lobby list grows' },
     'pages/api/public/home-games/discover.js': { cap: READ, worst: 120, dataBound: true, how: '100 games per page until the list ends (safety stop at 501 pages), plus 5 pages for a listing filter. Under the cap while a search matches fewer than about 11,000 games' },
     'pages/api/reels/saved-status.js': { cap: READ, worst: 3, how: '100 reel ids per POST for the reels on screen' },
@@ -122,7 +122,7 @@ const ALLOWED = {
     'pages/api/training/audit-hand-history.js': { cap: WRITE, worst: 30, dataBound: true, how: 'one POST per hand-history file dropped, one after another; more than 30 files in one drop passes the cap' },
     'pages/api/training/batch-preload.js': { cap: READ, worst: 12, how: 'one read per level of the chosen game, 12 levels at most' },
     'pages/api/training/get-sessions.js': { cap: READ, worst: 51, how: 'list, then one read per session with mistakes, 50 at most' },
-    'pages/api/trivia/achievements.js': { cap: WRITE, worst: 30, dataBound: true, how: 'Claim All sends one POST per eligible achievement, one after another; more than 30 eligible at once passes the cap' },
+    'pages/api/trivia/achievements.js': { cap: WRITE, worst: 5, how: '50 achievement ids per POST; 250 eligible achievements is 5' },
     'pages/api/video-library/catalog.js': { cap: READ, worst: 5, how: '60 videos per read; a playlist of 300 is 5' },
 };
 

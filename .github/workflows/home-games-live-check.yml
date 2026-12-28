@@ -57,7 +57,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       (github.event.deployment_status.state == 'success' &&
-       contains(github.event.deployment_status.environment, 'Production'))
+       contains(github.event.deployment_status.environment, 'Production') &&
+       contains(github.event.deployment_status.environment_url, '.vercel.app'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -74,6 +75,27 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit
         env:
           HUSKY: '0'
+
+      # Production can trail main by several merges. Keep fixture setup and
+      # session minting on trusted main. Only the unprivileged test follows
+      # the actual serving revision, verified against protected history.
+      - name: Select the signed-in test for the serving revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(curl -fsS --max-time 25 https://smarter.poker/api/health | jq -er '.commitSha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          ancestor=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq '.merge_base_commit.sha')
+          [[ "$ancestor" == "$sha" ]]
+          mkdir -p .served/qualification
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/scripts/qualification/homeGamesLive.mjs?ref=$sha" \
+            > .served/qualification/homeGamesLive.mjs
+          test -s .served/qualification/homeGamesLive.mjs
+          node --check .served/qualification/homeGamesLive.mjs
+          echo "Production Home Games test revision $sha"
 
       - name: Set up the isolated fixtures (manual only)
         if: github.event_name == 'workflow_dispatch' && inputs.identity_setup
@@ -95,7 +117,7 @@ jobs:
           HOME_GAMES_LIVE_REPORT: ${{ runner.temp }}/home-games-live/report.json
         run: |
           mkdir -p "$RUNNER_TEMP/home-games-live"
-          node scripts/qualification/homeGamesLive.mjs "$RUNNER_TEMP/home-games-sessions.json"
+          node .served/qualification/homeGamesLive.mjs "$RUNNER_TEMP/home-games-sessions.json"
 
       - name: Forget the sessions
         if: always()

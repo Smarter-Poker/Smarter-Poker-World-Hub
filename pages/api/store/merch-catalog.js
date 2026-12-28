@@ -29,6 +29,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import { approvedMerchById, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -151,11 +152,14 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: 'Failed to load catalog' });
         }
 
-        const items = Array.isArray(catalogRows.itemRows) ? catalogRows.itemRows : [];
-        if (strict && items.length > MAX_ITEMS) {
+        // Keep the two database reads bounded and parallel. Check the sentinel
+        // before projecting approved designs, so retired rows cannot hide truncation.
+        const activeRows = Array.isArray(catalogRows.itemRows) ? catalogRows.itemRows : [];
+        if (strict && activeRows.length > MAX_ITEMS) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(503).json({ success: false, error: 'The Active Merchandise Catalog Exceeds Its Verified Release Bound.' });
         }
+        const items = activeRows.filter((item) => isApprovedMerch(item.id));
         if (strict && items.length === 0) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(503).json({ success: false, error: 'Current Merchandise Catalog Is Empty.' });
@@ -179,6 +183,7 @@ export default async function handler(req, res) {
                     return res.status(503).json({ success: false, error: 'The Active Merchandise Variant Catalog Exceeds Its Verified Release Bound.' });
                 }
                 (variantRows || []).forEach(v => {
+                    if (!isApprovedMerch(v.item_id)) return;
                     if (!variantsByItem[v.item_id]) variantsByItem[v.item_id] = [];
                     variantsByItem[v.item_id].push(v);
                 });
@@ -265,7 +270,8 @@ export default async function handler(req, res) {
                 name: item.name,
                 description: item.description || null,
                 category: item.category || null,
-                image_url: item.image_url || null,
+                image_url: approvedMerchById(item.id).image,
+                right_sleeve_image_url: approvedMerchById(item.id).rightSleeveImage || null,
                 // display prices — authoritative pricing happens at checkout
                 price_usd: basePriceUsd,
                 price_diamonds: basePriceDiamonds,

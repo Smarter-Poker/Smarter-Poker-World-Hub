@@ -126,7 +126,7 @@ export default function AcademyPlacementTestPage() {
       <SEOHead title="Poker Academy Placement Test" description="Already Know The Rules? Ten Quick Questions Credit The Beginner Lessons You Already Know." canonical="/hub/poker-academy/placement-test" noindex />
       <HubPageShell className="training" maxWidth={820} header={<UniversalHeader />}>
         <main id="main" className="smarterdesign" data-academy-placement-page=""
-          style={{ display: 'grid', gap: 14, paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}>
+          style={{ display: 'grid', gap: 14, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
           <AcademyShellHeader activeTab="home" pageTitle="Placement Test"
             helpContent={<p>Ten Beginner Questions. Answer Every One, Then Submit. If You Score 8 Or More, The Chapter 1 Lessons You Proved Are Credited. The Test Pays No Diamonds, And You Can Take It Once.</p>} />
 

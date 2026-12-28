@@ -354,7 +354,7 @@ test('merch details and wishlist reuse exact reviewed art without a generic prod
   assert.match(art, /function resolveReviewedMerchArt/);
   assert.match(detail, /resolveReviewedMerchArt\(product\.id\)/);
   assert.match(detail, /resolveReviewedMerchArt\(item\.id\)/);
-  assert.match(detail, /STATIC_DETAIL_IMAGES\[item\.id\]/);
+  assert.match(detail, /\[alternateMerchPhoto\(art\)\?\.image\]/);
   assert.doesNotMatch(detail, /metadata\.gallery_images/);
   assert.match(detail, /encodeURIComponent\(String\(product\.id\)\)/);
   assert.match(detail, /imageCropGrid=\{product\.imageCropPosition \? '4x1' : '4x3'\}/);

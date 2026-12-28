@@ -1,7 +1,6 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { hubFirstScreen, owesSignupDetails } from '../../src/lib/firstStops.mjs';
-import { cityWelcomeDue, cityWelcomeSkipKey } from '../../src/lib/growth/cityWelcome.mjs';
-import { persistSignupAttribution } from '../../src/lib/growth/persistSignupAttribution.mjs';
+import { cityWelcomeAccount, cityWelcomeDue } from '../../src/lib/growth/cityWelcome.mjs';
 import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    MASTER HUB NODE — Re-exports WorldHub for /hub route
@@ -96,6 +95,7 @@ export default function HubPage() {
     // Unclubbed organic-user KINGS CLUB discovery nudge (Phase 69A): shown only
     // in the existing transient corner slot when the player has 0 club memberships.
     const [unclubbedKingsClubNudge, setUnclubbedKingsClubNudge] = useState(false);
+    const [cityNudge, setCityNudge] = useState(false);
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
@@ -198,37 +198,23 @@ export default function HubPage() {
         };
     }, [router, user?.id]);
 
-    // First-visit city welcome: skippable, and only after the opening and
-    // welcome cards have already had their turn. Never blocks the Hub.
+    // The city welcome is one more line in the corner reminder below, for a new
+    // player who has finished their first screens and given no city. It moves
+    // nobody: CLAUDE.md 10.73 owns what a new player is sent to. Asked only once
+    // the first-screen check has answered "verified, nothing owed", never in the
+    // visit that showed those screens, and only for accounts it can apply to.
     useEffect(() => {
         const authUser = getAuthUser();
-        if (!authUser?.id || redirectingToWelcome || sentToFirstScreen.current) return undefined;
+        if (phonePromptEligible !== false || !inviteSettled || redirectingToWelcome || sentToFirstScreen.current) return undefined;
+        if (!cityWelcomeAccount(authUser) || owesSignupDetails(authUser)) return undefined;
+        try { if (sessionStorage.getItem('phone_prompt_shown') === '1') return undefined; } catch (_e) { return undefined; }
         let cancelled = false;
-        (async () => {
-            try {
-                persistSignupAttribution().catch(() => {});
-                let skipped = false;
-                try { skipped = localStorage.getItem(cityWelcomeSkipKey(authUser.id)) === '1'; } catch { /* optional */ }
-                const token = getAccessToken();
-                const res = await fetch('/api/growth/home-city', {
-                    headers: token ? { Authorization: `Bearer ${token}` } : {},
-                });
-                const body = await res.json().catch(() => ({}));
-                if (cancelled) return;
-                if (cityWelcomeDue({
-                    user: authUser,
-                    city: body?.city,
-                    skipped: skipped || Boolean(body?.skipped),
-                    firstScreenPending: redirectingToWelcome,
-                })) {
-                    router.replace('/hub/near-you');
-                }
-            } catch {
-                /* never block the hub on city welcome */
-            }
-        })();
+        fetch('/api/growth/home-city', { headers: { Authorization: `Bearer ${getAccessToken()}` }, cache: 'no-store' })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((answer) => { if (!cancelled) setCityNudge(cityWelcomeDue({ user: authUser, answer })); })
+            .catch(() => { /* a reminder is never worth a broken Hub */ });
         return () => { cancelled = true; };
-    }, [router, user?.id, redirectingToWelcome]);
+    }, [user?.id, phonePromptEligible, inviteSettled, redirectingToWelcome]);
 
     // Special unlocked card IDs for this user (for the customizer panel)
     const [unlockedSpecialIds, setUnlockedSpecialIds] = useState([]);
@@ -383,12 +369,14 @@ export default function HubPage() {
                         || phonePromptEligible === true
                         || pendingVipChipsNudge === true
                         || unclubbedKingsClubNudge === true
+                        || cityNudge === true
                     )}
                     userId={user?.id}
                     isVip={pendingVipChipsNudge === true}
                     phoneUnverified={phonePromptEligible === true}
                     decemberChips={isDecemberSignup(user?.created_at)}
                     unclubbedKingsClub={unclubbedKingsClubNudge === true}
+                    cityMissing={cityNudge === true}
                     step2Pending={
                         (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
                         || placeholderAliasNudge === true

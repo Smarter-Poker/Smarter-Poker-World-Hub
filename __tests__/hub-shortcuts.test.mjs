@@ -279,3 +279,20 @@ test('reading the same pins again never moves the reader', () => {
 test('a long name in the second box can never take more than half of the strip', () => {
   assert.match(read('src/world/HubGames.module.css'), /grid-auto-columns: fit-content\(50%\)/);
 });
+
+test('room pins keep their complete name and refresh an old photo to the venue logo', () => {
+  const name = 'Rivers Casino and Poker Room at the Waterfront in the Entertainment District';
+  const room = roomPlace({ id: 42, name, logo_url: '/logo.webp', profile_photo_url: '/photo.webp' });
+  const old = withPlace(EMPTY_SHORTCUTS, { ...room, name: 'Rivers', image: '/photo.webp' });
+  const saved = cleanShortcuts(withAnswer(old, { found: { [room.id]: room } }));
+  assert.equal(saved.places[room.id].name, name);
+  assert.equal(saved.places[room.id].image, '/logo.webp');
+  assert.match(roomPlace({ id: 1823, name }).image, /plates\/1823\.webp$/);
+  const css = read('src/world/HubPlaceCard.module.css');
+  assert.doesNotMatch(css, /line-clamp|ellipsis|overflow-wrap: anywhere/);
+  assert.match(css, /\.card\s*\{[^}]*height: 100%/);
+  assert.doesNotMatch(css, /border-image:.*\/cards\//);
+  const rail = read('src/world/WorldHubLayout.module.css');
+  assert.match(rail, /\.recentCards > li > :is\(a, button\)::after\s*\{[^}]*inset: 0;[^}]*pointer-events: none;[^}]*border: 3px solid transparent;[^}]*border-image: url\('\/images\/smarterdesign\/chrome-row\.webp'\) 13 \/ 3px stretch/);
+  assert.match(read('src/world/WorldHubLayout.module.css'), /\.recentCards > li\s*\{[^}]*aspect-ratio: 2 \/ 3/);
+});

@@ -115,7 +115,8 @@ test('every venue card action stays wired and keyboard operable', () => {
   assert.match(card, /openNativeMaps\(\{ address: mapsAddress, mode: 'search' \}\)/);
   assert.match(card, /<button type="button" className="pnm-card-plate pnm-card-plate--secondary pnm-console-card__checkin-plate" onClick=\{handleCheckinOpen\}/);
   assert.match(card, /<button type="button" className="pnm-card-plate pnm-card-plate--primary pnm-console-card__details-plate" onClick=\{e => \{ e\.stopPropagation\(\); onNavigate && onNavigate\(detailUrl\); \}\}/);
-  assert.match(card, /onNavigate\('\/hub\/messenger\?to=' \+ venue\.host_id/);
+  assert.match(card, /onNavigate\('\/hub\/messenger\?recipientId=' \+ encodeURIComponent\(venue\.host_id\)\)/);
+  assert.doesNotMatch(card, /\/hub\/messenger\?to=/);
   assert.match(card, /onNavigate\(detailUrl \+ \(venue\.venue_type === 'home_game' \? '#upcoming-tournaments' : '\?tab=tournaments'\)\)/);
   assert.match(card, /onNavigate\(detailUrl \+ '#checkins'\)/);
   assert.match(card, /onNavigate\(detailUrl \+ '\?action=review'\)/);

@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import { seating } from '../scripts/academy-video/arenaCamera.mjs';
+import { direction } from '../scripts/academy-video/direction.mjs';
+import { exposure } from '../scripts/academy-video/exposure.mjs';
+import { CLUB_ARENA_SEAT_LAYOUTS } from '../src/lib/training/clubArenaTableGeometry.mjs';
+
+test('every directed seating cue uses an Arena layout with a single dealer and real positions',()=>{
+  let n=0;
+  for(const [topic,row] of Object.entries(exposure)){
+    for(let page=0;page<row.length;page++){
+      const shot=direction(topic,page);
+      if(!shot.table)continue;
+      n++;
+      for(let i=0;i<8;i++)for(const p of [0,.25,.5,.99]){
+        const cue=shot.table(i,p,8);
+        if(!cue)continue;
+        const {seats,active}=seating(cue);
+        assert.equal(new Set(seats).size,CLUB_ARENA_SEAT_LAYOUTS[seats.length]?.length,shot.name);
+        assert.equal(seats.filter(x=>x.startsWith('BTN')).length,1,shot.name);
+        assert.ok(active.every(x=>seats.includes(x)),shot.name);
+        assert.equal(seats.indexOf(cue.labels[0]),(Math.round(cue.turn)%seats.length+seats.length)%seats.length);
+      }
+    }
+  }
+  assert.ok(n>50);
+});
+
+test('seat-only shots use the actual Arena renderer without suggesting cards are already dealt',()=>{
+  const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+  const academy='src/components/training/academy/';
+  for(const file of [academy+'LessonCanvas.jsx',academy+'PageFilm.jsx','scripts/academy-video/arenaTake.jsx']){
+    assert.match(read(file),/<AcademySeatView\b/);
+  }
+  assert.match(read(academy+'AcademySeatView.jsx'),/<SandboxPokerTable readOnly diagramOnly positionsOnly/);
+  assert.match(read('src/components/sandbox/SandboxPokerTable.jsx'),/!positionsOnly && !seat.folded/);
+  assert.doesNotMatch(read('scripts/academy-video/lighting.mjs'),/shot\.table|const cloth=/);
+  assert.doesNotMatch(read(academy+'filmStudio.mjs'),/mesh\(pad,/);
+});
+
+test('gold highlights stay behind the deal and reverse seeks reproduce the same frame',async()=>{
+  const {bullion}=await import('../scripts/academy-video/filigree.mjs');
+  const resources=[];
+  const world=new T.Scene();
+  const animate=bullion({world,own:r=>{resources.push(r);return r},gold:new T.MeshBasicMaterial(),lights:null},
+    direction('meet-the-cards',0),{speed:.17});
+  const metal=world.children[0];
+  animate(3,1,0);
+  const snap=metal.instanceMatrix.array.slice();
+  for(let j=14;j<snap.length;j+=16)assert.ok(snap[j]<-.7);
+  animate(9,1,0);
+  assert.notDeepEqual(metal.instanceMatrix.array,snap);
+  animate(3,1,0);
+  assert.deepEqual(metal.instanceMatrix.array,snap);
+  metal.material.dispose();
+  resources.forEach(r=>r.dispose());
+});
+
+test('overlapping exports isolate their video tracks and publish receipts atomically',()=>{
+  const renderer=fs.readFileSync(new URL('../scripts/academy-video/renderMasters.mjs',import.meta.url),'utf8');
+  assert.match(renderer,/const scratch=base\+'\.'\+process\.pid/);
+  assert.match(renderer,/const video=scratch\+'\.h264'/);
+  assert.match(renderer,/const mp4=scratch\+'\.tmp\.mp4'/);
+  assert.match(renderer,/await fs\.rename\(mp4,[\s\S]+await fs\.rename\(scratch\+'\.receipt',result\)/);
+  assert.doesNotMatch(renderer,/writeFile\(result,/);
+});

@@ -374,13 +374,15 @@ test('START brings texts back and nothing else', () => {
     assert.match(source, /sms_enabled: !optingOut/);
 });
 
-test('the help answer is the signup rule, word for word, and the store says promo chips expire', async () => {
-    const terms = /const promoPlayThroughTerms =\s*'([^']+)'/.exec(read('pages/auth/signup.js'))[1];
+test('signup and help read the one copy of the promo rules, and nobody says promo chips expire', () => {
+    assert.match(read('pages/auth/signup.js'), /const promoPlayThroughTerms = PROMO_CHIP_RULES;/);
     const answer = read('src/lib/geevesKB/clubsAndFinancials.js');
-    assert.ok(terms.length > 300 && answer.includes(terms));
+    assert.match(answer, /\$\{PROMO_CHIP_RULES\}/);
     assert.match(answer, /There Is No Part Release/);
     assert.match(read('src/lib/geevesKB/clubArenaAdmin.js'), /four times the promo in fees, then twice the winnings, and cashouts open 14 days after signup/);
     const faq = read('pages/hub/diamond-store.js');
     assert.doesNotMatch(faq, /Promo Chips Credited On Every Paid Monthly And Yearly Renewal Stay/);
-    assert.match(faq, /20 Promo Chips Can Be Played Right Away And Expire After 30 Days/);
+    // This test required "Expire After 30 Days" until 2026-12-27, a day after that rule had ended.
+    assert.match(faq, /a: VIP_RENEWAL_BONUS_ANSWER,/);
+    assert.match(read('src/lib/promo/promoChipRules.mjs'), /Play A Hand Or Event Within 7 Days And They Do Not Expire/);
 });

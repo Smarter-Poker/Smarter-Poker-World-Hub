@@ -121,11 +121,13 @@ export function playerAlertWorthy(answer) {
 export function playerAlertText(row) {
     const n = Number(row.hour_refusals) || 0;
     const route = typeof row.top_route === 'string' && row.top_route ? row.top_route : 'a route';
+    const page = typeof row.top_page === 'string' && row.top_page && row.top_page !== 'unknown' ? row.top_page : '';
     return {
         subject: `A Signed-In Player Was Refused ${n} Times This Hour`,
-        text: `One signed-in player was refused ${n} times in the current hour, most often on ${route}.\n\n`
+        text: `One signed-in player was refused ${n} times in the current hour, most often on ${route}${page ? ` (from ${page})` : ''}.\n\n`
             + 'A page that stays inside its budget refuses a person at most a couple of times, so either a page is calling faster than its route allows or this account is running something in a loop.\n\n'
             + `Account: ${row.account.toLowerCase()}\n`
+            + (page ? `Top page: ${page}\n` : '')
             + `Their last 14 days of refusals: /api/admin/refusal-trail?account=${row.account.toLowerCase()} (admin sign-in required).`,
     };
 }

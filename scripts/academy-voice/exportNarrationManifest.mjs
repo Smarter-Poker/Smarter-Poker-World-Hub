@@ -33,6 +33,9 @@ import { PLAY_LIMITS_PAGES, playLimitsPageNarration } from '../../src/content/ac
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const VOICE_MANIFEST_DIR = path.join(ROOT, 'public/academy/voice');
 export const DEFAULT_TIMINGS_FILE = path.join(ROOT, 'scripts/academy-voice/voiceTimings.json');
+// measureLiveVoiceTimings owns the English index. Keep exact Spanish render
+// timings independent so a new English measurement cannot erase them.
+export const SPANISH_TIMINGS_FILE = path.join(ROOT, 'scripts/academy-voice/voiceTimings.es.json');
 
 async function spanishCourse1(course1) {
   const loader = createSpanishLoader();
@@ -178,7 +181,8 @@ export function loadTimingsMetadata(timingsPath) {
 
 function resolveTimingsOption(timings) {
   if (timings !== undefined) return timings;
-  return fs.existsSync(DEFAULT_TIMINGS_FILE) ? loadTimingsMetadata(DEFAULT_TIMINGS_FILE) : null;
+  if (!fs.existsSync(DEFAULT_TIMINGS_FILE) && !fs.existsSync(SPANISH_TIMINGS_FILE)) return null;
+  return { ...loadTimingsMetadata(DEFAULT_TIMINGS_FILE), ...loadTimingsMetadata(SPANISH_TIMINGS_FILE) };
 }
 
 /** Every manifest file (the six lesson groups and phrases.json) and every recording behind them. */

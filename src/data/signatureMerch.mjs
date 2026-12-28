@@ -1,6 +1,6 @@
 import { spadeDeskMats } from './spadeDeskMats.mjs';
 import { spadeTumblers } from './spadeTumblers.mjs';
-import { signatureApparel } from './signatureApparel.mjs';
+import { signatureApparel, premiumPolos } from './signatureApparel.mjs';
 import { facetedSnapbacks } from './facetedSnapbacks.mjs';
 
 export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [false, true].map((wordmark) => {
@@ -19,7 +19,174 @@ export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [
   };
 }));
 
+export const cuffedBeanies = [
+  ['Sapphire Black', 'Black knit with a blue faceted spade and white and blue lettering.'],
+  ['Platinum Navy', 'Navy knit with a faceted spade in white, grey and black and a white and grey wordmark.'],
+  ['Signature Charcoal', 'Dark grey knit with the white and blue wordmark low on the cuff.'],
+].map(([finish, detail]) => {
+  const key = 'beanie-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Cuffed Beanie · ' + finish,
+    category: 'headwear',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: detail + ' Smarter.Poker embroidered on one line across the front cuff. Yupoong 1501KC, one size. Illustrated preview. Thread colors and placement may vary.',
+    preview: true,
+    launchUsd: 35,
+  };
+});
+
+const fullZipHoodies = [
+  ['Sapphire Black', 'Black', 'blue', 'white and blue'],
+  ['Platinum Navy', 'Navy', 'silver-tone', 'white and grey'],
+  ['Sapphire Sandshell', 'Sandshell', 'blue', 'black and blue'],
+].map(([finish, fabric, spade, lettering]) => {
+  const key = 'zip-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Full-Zip Hoodie · ' + finish,
+    category: 'apparel',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: `${fabric} full-zip hoodie with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Left chest embroidery on the Lane Seven LS14003. Illustrated preview. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 79,
+  };
+});
+
+const premiumCrewnecks = [
+  ['Smoke', 'Sapphire', 'blue', 'white and blue'],
+  ['Sandshell', 'Onyx', 'black and grey', 'black'],
+  ['Cardinal', 'Platinum', 'silver-tone', 'white and grey'],
+].map(([fabric, finish, spade, lettering]) => {
+  const key = `crew-${fabric}-${finish}`.toLowerCase();
+  return {
+    key,
+    name: `Smarter.Poker Premium Crewneck · ${fabric} ${finish}`,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${fabric} crewneck with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Left chest embroidery on the Lane Seven LS14004. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 69,
+  };
+});
+
+const hustleBackpacks = [
+  ['Black', 'Sapphire', 'blue', 'white and blue'],
+  ['Castlerock', 'Onyx', 'black and white', 'black'],
+  ['Midnight Navy', 'Platinum', 'silver-tone', 'white and grey'],
+].map(([fabric, finish, spade, lettering]) => {
+  const key = `backpack-${fabric}-${finish}`.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: `Smarter.Poker Hustle Backpack · ${fabric} ${finish}`,
+    category: 'accessories',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${fabric} Under Armour Team Hustle Backpack 6.0 with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Front embroidery. The 27.4 L bag has a soft-lined pocket for a 16-inch laptop. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 99,
+  };
+});
+
+const warmupHoodies = [
+  ['01', 'Black Silver', 'King'],
+  ['02', 'Graphite Royal', 'King'],
+  ['03', 'Black Sapphire', 'Spade'],
+  ['04', 'White Onyx', 'Spade'],
+  ['05', 'Navy Platinum', 'Spade'],
+  ['06', 'Smoke Sapphire', 'Spade'],
+  ['07', 'Sand Onyx', 'Spade'],
+  ['08', 'Cardinal Platinum', 'Spade'],
+].map(([id, color, motif]) => {
+  const key = 'warmup-' + id;
+  return {
+    key,
+    name: `Smarter.Poker Warmup · ${color} ${motif}`,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${color} warmup hoodie with a ${motif.toLowerCase()} on the chest and Smarter.Poker printed on one line low on the wearer’s right sleeve. The panels are sublimation printed, then cut and sewn. Made from 100% moisture-wicking polyester with UPF 50+ protection. White inside the hood. US sizes XS–4XL. Printful mockup. Placement may vary.`,
+    preview: true,
+    launchUsd: 79,
+  };
+});
+
+const quarterZips = [
+  ['01', 'Iron Grey Silver King'],
+  ['02', 'True Royal King'],
+  ['03', 'Black Silver King'],
+].map(([id, finish]) => {
+  const key = 'quarter-zip-' + id;
+  return {
+    key,
+    name: 'Smarter.Poker Quarter-Zip · ' + finish,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    backImage: `/images/merch/printful/${key}-back.webp`,
+    description: 'A spade and one-line Smarter.Poker wordmark on the front, with a full king graphic on the back. Direct-to-film (DTF) printing on the Sport-Tek ST357 in moisture-wicking polyester. Sizes XS–4XL. Printful mockups. Placement may vary.',
+    preview: true,
+    launchUsd: 69,
+  };
+});
+
+const fleeceJoggers = [
+  ['01', 'Black Heather', 'Sapphire'],
+  ['02', 'J. Navy', 'Platinum'],
+  ['03', 'Black', 'Sapphire'],
+].map(([id, fabric, finish]) => {
+  const key = 'jogger-' + id;
+  return {
+    key,
+    name: `Smarter.Poker Joggers · ${fabric} ${finish}`,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-left.webp`,
+    description: `${fabric} joggers with a vertical Smarter.Poker wordmark printed on the wearer’s left leg only. The right leg is blank. Direct-to-garment (DTG) print on Jerzees 975MPR tapered fleece with side pockets and ribbed cuffs. 60% cotton, 40% polyester. Sizes S–2XL. Printful mockup. Placement may vary.`,
+    preview: true,
+    launchUsd: 59,
+  };
+});
+
+const fleeceShorts = [
+  ['01', 'Heather Grey Sapphire', 'black and blue'],
+  ['02', 'White Onyx', 'black'],
+  ['03', 'Black Sapphire', 'white and blue'],
+].map(([id, finish, thread]) => {
+  const key = 'shorts-' + id;
+  return {
+    key,
+    name: 'Smarter.Poker Fleece Shorts · ' + finish,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-left.webp`,
+    description: `A small, horizontal Smarter.Poker wordmark embroidered in ${thread} on one line at the wearer’s left hem. Independent Trading Co. IND20SRT men’s fleece shorts with a relaxed fit, a drawcord waist and three pockets. Sizes S–2XL. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 55,
+  };
+});
+
+// Use the same image and label in the tile, preview dialog and product viewer.
+export function alternateMerchPhoto(item) {
+  if (item?.backImage) return { image: item.backImage, label: 'Back' };
+  if (item?.rightSleeveImage) return { image: item.rightSleeveImage, label: 'Right Sleeve' };
+  return null;
+}
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...fleeceShorts, ...fleeceJoggers, ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
+  ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
+
+// Publication requires both design approval here and an active catalog row.
+// Historical orders resolve independently so retiring a design never erases a receipt.
+const approvedDesigns = new Map(signatureMerch.map((item) => [item.key, item]));
+export const isApprovedMerch = (id) => approvedDesigns.has(id);
+export const approvedMerchById = (id) => approvedDesigns.get(id);
+
+export const isApprovedMerchLine = (item) =>
+  item?.type !== 'diamonds' && item?.type !== 'vip' &&
+  isApprovedMerch(item?.catalogId || String(item?.id || '').split('::')[0]);
+
+export const isVisibleCartLine = (item) =>
+  item?.type === 'diamonds' || item?.type === 'vip' || isApprovedMerchLine(item);
+
+export const visibleCartCount = (state) =>
+  state.items.reduce((count, item) =>
+    isVisibleCartLine(item) ? count + (Number(item.quantity) || 1) : count, 0);

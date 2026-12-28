@@ -587,3 +587,22 @@ context switches or degraded resilience across World Hub and Club Arena:
   - `tests/unit/supportTrustWorkspace.test.tsx` (`sanitizeDiagnosticBreadcrumbText`
     hole-card/token scrubbing, `Breadcrumbs:` trailer, optional screenshot upload,
     and offline `localStorage` queue + reconnect idempotent flush).
+
+## 2026-12-27: Returning to a game covered Messenger controls
+
+**What people saw.** With a game open, tapping the message field or the mobile
+Report A Bug button could hit Return to Table instead. Scrolling the inbox did
+not move those controls.
+
+**Why it happened.** Messenger subtracted the header and footer from its fixed
+viewport. The independently mounted return card sat above the footer without
+reserving space. Its height changes with wrapped names, multiple seats and
+retry notices. The original return tests checked navigation and labels without
+checking what sat under the card.
+
+**Fix and guard.** The seat dock publishes its measured clearance on mount and
+resize and removes it when hidden or unmounted. Messenger uses the larger of
+that measurement and its existing bottom padding, so the inbox and conversation
+share the available space. The Build Safety Gate runs
+`__tests__/active-poker-seats.test.mjs`, which checks measurement, resizing,
+removal, remounting and the Messenger padding rule.

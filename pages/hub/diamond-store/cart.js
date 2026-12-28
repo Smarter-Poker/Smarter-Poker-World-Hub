@@ -5,6 +5,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { isApprovedMerchLine, isVisibleCartLine } from '../../../src/data/signatureMerch.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
@@ -571,7 +572,7 @@ export default function ShoppingCart() {
   const isScopeMember = (item, scope) =>
     scope === 'cart-diamonds'
       ? item?.type === 'diamonds'
-      : item?.type !== 'diamonds' && item?.type !== 'vip';
+      : isApprovedMerchLine(item);
 
   const scopeLineIdentity = (item, scope) => {
     if (scope === 'cart-diamonds') {
@@ -695,7 +696,9 @@ export default function ShoppingCart() {
   // replacement-account render. Project private cart state against that
   // source so account A cannot remain visible for a frame under account B.
   const expectedCartOwnerId = synchronousAccountId || 'guest';
-  const visibleCart = !authChecking && cartOwnerId === expectedCartOwnerId && hydrated ? cart : [];
+  const visibleCart = !authChecking && cartOwnerId === expectedCartOwnerId && hydrated
+    ? cart.filter(isVisibleCartLine)
+    : [];
   const projectedCartLoadError =
     cartLoadError?.ownerId === expectedCartOwnerId ? cartLoadError.message : null;
   const diamondItems = visibleCart.filter((item) => item?.type === 'diamonds');
@@ -902,7 +905,7 @@ export default function ShoppingCart() {
       const currentGroupItems =
         cardGroup === 'diamonds'
           ? currentCart.items.filter((item) => item?.type === 'diamonds')
-          : currentCart.items.filter((item) => item?.type !== 'diamonds' && item?.type !== 'vip');
+          : currentCart.items.filter(isApprovedMerchLine);
       const currentOffer = buildOfferForItems(currentGroupItems);
       if (
         !authorization ||
@@ -945,7 +948,7 @@ export default function ShoppingCart() {
       const latestGroupItems =
         cardGroup === 'diamonds'
           ? latestCart.items.filter((item) => item?.type === 'diamonds')
-          : latestCart.items.filter((item) => item?.type !== 'diamonds' && item?.type !== 'vip');
+          : latestCart.items.filter(isApprovedMerchLine);
       if (
         !confirmedAuthorization ||
         !attemptIsCurrent() ||
@@ -1677,7 +1680,7 @@ function CartItem({
 const styles = {
   container: {
     minHeight: '100vh',
-    paddingBottom: 70,
+    paddingBottom: 12,
     width: '100%',
     maxWidth: '100vw',
     overflowX: 'hidden',

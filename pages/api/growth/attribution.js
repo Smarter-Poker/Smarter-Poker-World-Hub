@@ -33,16 +33,13 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, skipped: 'existing_account' });
     }
 
-    const row = attributionRowFromMetadata(req.body?.attribution || req.body || {}, {
-        landing_path: req.body?.landing_path,
-        referrer_host: req.body?.referrer_host,
-        ref_code: req.body?.ref_code,
-    });
+    // What signup saved on the account wins; this browser only fills what is missing.
+    const sent = req.body?.attribution;
+    const row = attributionRowFromMetadata({ ...(sent && typeof sent === 'object' ? sent : {}), ...(user.user_metadata || {}) });
     if (!row) return res.status(200).json({ ok: true, skipped: 'empty' });
 
-    const captured = row.captured_at && Number.isFinite(Date.parse(row.captured_at))
-        ? row.captured_at
-        : new Date().toISOString();
+    const at = Date.parse(row.captured_at || '');
+    const captured = new Date(at <= Date.now() ? at : Date.now()).toISOString();
 
     const { data, error } = await supabase.rpc('fn_growth_record_signup_attribution', {
         p_user: user.id,
@@ -59,6 +56,6 @@ export default async function handler(req, res) {
         p_ref_code: row.ref_code,
         p_captured_at: captured,
     });
-    if (error) return res.status(503).json({ error: 'Attribution Could Not Be Saved. Please Try Again.' });
-    return res.status(200).json({ ok: data?.ok !== false });
+    if (error || data?.ok !== true) return res.status(503).json({ error: 'Attribution Could Not Be Saved. Please Try Again.' });
+    return res.status(200).json({ ok: true });
 }

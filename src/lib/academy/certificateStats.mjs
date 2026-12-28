@@ -50,7 +50,8 @@ export function summarizeAcademyMilestones(rows) {
 
 /** Only the public, numeric fields; anything else is dropped. */
 export function publicCertificateStats(certificate) {
-  const score = Number(certificate?.capstoneScorePct);
+  const raw = certificate?.capstoneScorePct;
+  const score = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
   return {
     capstoneScorePct: Number.isFinite(score) && score >= 0 && score <= 100 ? Math.round(score) : null,
     perfectExamCount: whole(certificate?.perfectExamCount),
@@ -66,7 +67,7 @@ export function certificateAchievementLine(certificate) {
   if (s.capstoneScorePct != null) parts.push(`${s.capstoneScorePct}% on the graduation capstone`);
   if (s.coursesPassedCount > 0) parts.push(`${s.coursesPassedCount} ${s.coursesPassedCount === 1 ? 'course' : 'courses'} passed`);
   if (s.perfectExamCount > 0) parts.push(`${s.perfectExamCount} perfect ${s.perfectExamCount === 1 ? 'exam' : 'exams'}`);
-  if (s.academyDiamondsEarned > 0) parts.push(`${s.academyDiamondsEarned} Academy Diamonds earned`);
+  if (s.academyDiamondsEarned > 0) parts.push(`${s.academyDiamondsEarned} Academy ${s.academyDiamondsEarned === 1 ? 'Diamond' : 'Diamonds'} earned`);
   return parts.join(', ');
 }
 

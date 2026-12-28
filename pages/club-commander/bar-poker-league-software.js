@@ -146,6 +146,12 @@ export default function BarPokerLeagueSoftwarePage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=LEAGUES&statValue=%241+FIRST+MO`}
       />
       <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Bar Poker League Software Updates - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -195,6 +201,13 @@ export default function BarPokerLeagueSoftwarePage() {
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
             >
               Free League Point &amp; Rule Templates
+            </Link>
+            <Link
+              href="/tools/home-game-director?players=18&buyin=40&levelMins=15"
+              data-testid="preset-18p-bar-clock"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+            >
+              Launch 18-Player Bar League Clock
             </Link>
           </div>
         </header>

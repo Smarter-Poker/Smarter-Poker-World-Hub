@@ -324,7 +324,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                     minHeight: '100vh',
                     background: '#05070a',
                     color: '#ffffff',
-                    padding: '44px 16px 120px 16px',
+                    padding: '44px 16px 16px 16px',
                     fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                 }}
             >

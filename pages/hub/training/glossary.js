@@ -10,7 +10,7 @@
  */
 
 // TRAIN-CSS-TOKENS-BATCH5-17 — hex sweep batch 5: literals routed to --sp-* tokens
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -22,6 +22,7 @@ import { eventBus, EventType } from '../../../src/engine/EventBus';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import { GLOSSARY_TERMS, GLOSSARY_CATEGORIES, glossaryTermPath } from '../../../src/content/glossary/terms';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { createToolRecordSnapshotSaver } from '../../../src/lib/training/toolRecordsClient.mjs';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import {
@@ -198,6 +199,29 @@ export default function GlossaryPage() {
     return unsub;
   }, []);
 
+  const favoritesSaverRef = useRef(null);
+  if (!favoritesSaverRef.current) {
+    favoritesSaverRef.current = createToolRecordSnapshotSaver({
+      fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+      getTokenFn: getAccessToken,
+    });
+  }
+
+  useEffect(() => {
+    const flushNow = () => { void favoritesSaverRef.current?.flush({ keepalive: true }); };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void favoritesSaverRef.current?.flush({ keepalive: true });
+      favoritesSaverRef.current?.dispose();
+    };
+  }, []);
+
   const toggleFavorite = (term) => {
     const next = new Set(favorites);
     next.has(term) ? next.delete(term) : next.add(term);
@@ -207,18 +231,14 @@ export default function GlossaryPage() {
       localStorage.setItem('glossary-favorites', JSON.stringify(list));
     } catch (e) { console.warn('[App] Handled exception:', e); }
     if (!getAccessToken()) return;
-    authedFetch('/api/training/tool-records', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tool_id: 'glossary',
-        record_key: 'favorites_snapshot',
-        record_type: 'favorites_snapshot',
-        title: `Glossary Favorites (${list.length})`,
-        summary: `Toggled ${term}`,
-        payload: { favorites: list },
-      }),
-    }).catch(() => {});
+    favoritesSaverRef.current?.update({
+      tool_id: 'glossary',
+      record_key: 'favorites_snapshot',
+      record_type: 'favorites_snapshot',
+      title: `Glossary Favorites (${list.length})`,
+      summary: `Toggled ${term}`,
+      payload: { favorites: list },
+    });
   };
 
   const filtered = TERMS.filter((t) => {

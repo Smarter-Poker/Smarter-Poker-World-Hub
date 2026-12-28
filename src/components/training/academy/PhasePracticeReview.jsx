@@ -60,6 +60,12 @@ export default function PhasePracticeReview({ packId, decisions, onPlayAgain }) 
 
   const mistakes = grading.results.filter((r) => !r.isCorrect);
   const phaseLabel = `Phase ${grading.phase}`;
+  if (!grading.totalCount) return (
+    <section className="sd-panel" aria-label={`${phaseLabel} Practice Review`}>
+      <p role="status">No Decisions Were Recorded For This Practice Session.</p>
+      <button type="button" className="sd-button" onClick={onPlayAgain}>Play Again</button>
+    </section>
+  );
 
   return (
     <section
@@ -73,10 +79,10 @@ export default function PhasePracticeReview({ packId, decisions, onPlayAgain }) 
       </h3>
       <p style={{ margin: 0, fontSize: 'var(--academy-copy, 1.125rem)' }} data-phase-practice-score="">
         <strong>{`${grading.correctCount} Of ${grading.totalCount}`}</strong>
-        {` Decisions Match What ${phaseLabel} Taught (${grading.scorePct}%) Across ${countLabel(grading.handsPlayed, 'Hand')}.`}
+        {` ${grading.totalCount === 1 ? 'Decision' : 'Decisions'} Matched The Lesson (${grading.scorePct}%) Across ${countLabel(grading.handsPlayed, 'Hand')}.`}
       </p>
 
-      {vaultStatus === 'guest' && (
+      {vaultStatus === 'guest' && mistakes.length > 0 && (
         <p role="status" style={{ margin: 0 }}>
           Sign In To Save These Mistakes To Your Mistake Vault And Leak Radar.
         </p>
@@ -94,7 +100,7 @@ export default function PhasePracticeReview({ packId, decisions, onPlayAgain }) 
       )}
 
       {mistakes.length === 0 ? (
-        <p style={{ margin: 0 }}>Every Decision Matched The Lesson. You Are Ready For The Next Phase.</p>
+        <p style={{ margin: 0 }}>Every Decision Matched The Lesson. Return To The Academy For Your Next Step.</p>
       ) : (
         <>
           <h4 style={{ margin: 0 }}>Lessons To Review</h4>
@@ -102,7 +108,7 @@ export default function PhasePracticeReview({ packId, decisions, onPlayAgain }) 
             {grading.mistakesByLesson.map((entry) => (
               <li key={entry.lessonId}>
                 <Link href={entry.lessonHref} className="sd-button" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
-                  {`Lesson ${entry.courseNumber ? `${entry.courseNumber}: ` : ''}${entry.lessonTitle}`}
+                  {`${entry.courseNumber ? `Course ${entry.courseNumber}: ` : ''}${entry.lessonTitle}`}
                 </Link>
                 <span>{` ${countLabel(entry.missCount, 'Mistake')}`}</span>
               </li>

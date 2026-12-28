@@ -10,8 +10,6 @@
 .strategy-trivia-page {
     min-height: 100vh;
     min-height: 100dvh;
-    /* Room for the fixed BottomNavBar, so the console foot is never under it. */
-    padding-bottom: 70px;
     background: var(--tc-black);
 }
 

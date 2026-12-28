@@ -112,7 +112,7 @@ export default function PlayWithinYourLimitsPage() {
         canonical="/hub/poker-academy/play-within-your-limits" noindex />
       <HubPageShell className="training" maxWidth={820} header={<UniversalHeader />}>
         <main id="main" className="smarterdesign" data-academy-play-limits=""
-          style={{ display: 'grid', gap: 14, paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}>
+          style={{ display: 'grid', gap: 14, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
           <AcademyShellHeader activeTab="home" pageTitle="Play Within Your Limits"
             helpContent={<p>Watch, Read Or Listen To Each Of The Five Pages. Then Save A Time Limit And A Loss Limit. Your First Seat Opens On The Academy Home Once They Are Saved.</p>} />
 

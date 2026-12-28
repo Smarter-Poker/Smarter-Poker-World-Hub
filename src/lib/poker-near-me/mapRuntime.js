@@ -86,14 +86,16 @@ export async function loadPokerMapRuntime() {
   return runtimePromise;
 }
 
-export function createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom = 9 } = {}) {
+// Keep city-scale logos separated until street-level detail is available.
+export const POKER_MAP_DETAIL_ZOOM = 13;
+
+export function createPokerClusterOptions({ iconCreateFunction, disableClusteringAtZoom = POKER_MAP_DETAIL_ZOOM } = {}) {
   return {
     // National views need a wider capture radius; city views stay precise.
     maxClusterRadius: (zoom) => {
       if (zoom <= 4) return 72;
-      if (zoom <= 6) return 54;
-      if (zoom <= 8) return 38;
-      return 28;
+      if (zoom <= 8) return 60;
+      return 52;
     },
     iconCreateFunction,
     spiderfyOnMaxZoom: true,
@@ -228,7 +230,7 @@ export function createPokerMarkerLayer({
   clusteringAvailable = false,
   disableClustering = false,
   iconCreateFunction,
-  disableClusteringAtZoom = 9,
+  disableClusteringAtZoom = POKER_MAP_DETAIL_ZOOM,
 } = {}) {
   if (!L || !map) throw new Error('Poker marker layer requires Leaflet and a map');
   const canCluster = clusteringAvailable && !disableClustering && typeof L.markerClusterGroup === 'function';

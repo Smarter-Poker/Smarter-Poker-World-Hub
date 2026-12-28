@@ -31,10 +31,10 @@ export default function handler(req, res) {
       'Verified Host Badge (The Host Confirmed A Phone Number; Not An Identity Check)',
       'Player Ratings After A Game',
       'Strict Rake-Free Policy Enforcement For Social Compliance',
-      'Private Geolocation Controls (Exact Address Only Revealed to Approved RSVPs)'
+      'Private Geolocation Controls (General Area Only. Contact The Host Directly For The Address)'
     ],
     host_operating_tools: [
-      'Integrated Digital Tournament Clock with Blind Announcements',
+      'Integrated Digital Tournament Clock With Blind Announcements',
       'Chip Denomination & Starting Stack Calculators',
       'Waitlist With App Notifications When A Seat Opens',
       'Custom Blind Structure Creator (Levels, Breaks, Antes)'
@@ -56,6 +56,12 @@ export default function handler(req, res) {
     charity_software_url: `${SITE_ORIGIN}/club-commander/charity-poker-tournament-software`,
     qr_poster_url: `${SITE_ORIGIN}/club-commander/home-game-qr-poster`,
     migration_guide_url: `${SITE_ORIGIN}/club-commander/migrate-home-game-to-club-commander`,
+    comparisons: {
+      vs_blind_valet: `${SITE_ORIGIN}/club-commander/vs-blind-valet`,
+      vs_pokernow: `${SITE_ORIGIN}/club-commander/vs-pokernow`,
+      vs_blinds_are_up: `${SITE_ORIGIN}/club-commander/vs-blinds-are-up`,
+      vs_pokerrrr_2: `${SITE_ORIGIN}/club-commander/vs-pokerrrr-2`,
+    },
     rss_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.xml`,
     international_urls: {
       es: `${SITE_ORIGIN}/es/juegos-poker-caseros`,

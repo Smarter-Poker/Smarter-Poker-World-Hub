@@ -29,7 +29,143 @@ import {
   saveAcademyPrefs,
   saveLastVisited,
 } from './academyPrefs.js';
-import { TOOL_RECORDS_SAVE, pacedTimeout } from '../requestPace/pacedRouteBudget.mjs';
+import { TOOL_RECORDS_SAVE, notePacedSend, pacedTimeout } from '../requestPace/pacedRouteBudget.mjs';
+
+// Reader-position bookmarking is a pure last-write-wins snapshot. Rapid page
+// turns (arrow keys, Next/Prev clicks, course skimming) used to POST
+// /api/training/tool-records immediately on every visibleReaderPlace change,
+// blowing past TOOL_RECORDS_SAVE (30 writes / 60 s) and dropping 429 refusals.
+// Coalesce rapid turns at or above TOOL_RECORDS_SAVE.minGapMs (2500 ms ->
+// 3000 ms, ceiling 21/min, below the 80% near-miss threshold) and flush with
+// keepalive on pagehide/visibilitychange so closing the tab never loses place.
+export const READER_POSITION_PAUSE_MS = 1_200;
+export const READER_POSITION_MAX_WAIT_MS = 3_000;
+export const READER_POSITION_MIN_INTERVAL_MS = 3_000;
+
+let _rpPending = null;
+let _rpOwner = null;
+let _rpFirstAt = 0;
+let _rpLastTimedAt = Number.NEGATIVE_INFINITY;
+let _rpWaitUntil = 0;
+let _rpFailures = 0;
+let _rpTimer = null;
+let _rpInFlight = 0;
+let _rpWindow = null;
+
+function clearRpTimer() {
+  if (_rpTimer !== null) { clearTimeout(_rpTimer); _rpTimer = null; }
+}
+
+export function resetReaderPositionCoalescer() {
+  clearRpTimer();
+  _rpPending = null;
+  _rpOwner = null;
+  _rpFirstAt = 0;
+  _rpLastTimedAt = Number.NEGATIVE_INFINITY;
+  _rpWaitUntil = 0;
+  _rpFailures = 0;
+}
+
+export function hasPendingReaderPosition(userId) {
+  return Boolean(_rpPending && (!userId || _rpOwner === userId));
+}
+
+function scheduleRp() {
+  clearRpTimer();
+  if (!_rpPending || _rpInFlight > 0) return;
+  const now = Date.now();
+  const at = Math.max(
+    Math.min(now + READER_POSITION_PAUSE_MS, _rpFirstAt + READER_POSITION_MAX_WAIT_MS),
+    _rpLastTimedAt + READER_POSITION_MIN_INTERVAL_MS,
+    _rpWaitUntil,
+  );
+  _rpTimer = setTimeout(() => { _rpTimer = null; void transmitRp({ keepalive: true, timed: true }); }, Math.max(0, at - now));
+}
+
+async function transmitRp({ keepalive, timed }) {
+  if (!_rpPending) return { ok: true, sent: false };
+  const snap = _rpPending;
+  _rpPending = null;
+  if (timed) _rpLastTimedAt = Date.now();
+  _rpInFlight += 1;
+  let ok = false;
+  let terminal = false;
+  let waitMs = 0;
+  try {
+    const currentOwner = readStoredStudyNotesOwner();
+    if (currentOwner && currentOwner !== snap.userId) {
+      terminal = true;
+    } else {
+      notePacedSend(TOOL_RECORDS_SAVE);
+      const res = await snap.authedFetchFn('/api/training/tool-records', {
+        method: 'POST',
+        keepalive: keepalive !== false,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: snap.userId,
+          tool_id: TOOL_ID,
+          record_key: 'reader-position',
+          record_type: 'reader-position',
+          payload: { lastVisited: snap.visit },
+        }),
+      });
+      if (res?.ok) {
+        ok = true;
+      } else {
+        const st = Number(res?.status) || 0;
+        if (st === 429) {
+          const ra = Number(res?.headers?.get?.('Retry-After'));
+          waitMs = Math.min(61_000, Math.max(1_000, Number.isFinite(ra) && ra > 0 ? ra * 1000 : READER_POSITION_MIN_INTERVAL_MS));
+        } else if (st >= 400 && st < 500 && st !== 408) {
+          terminal = true;
+        }
+      }
+    }
+  } catch {
+    ok = false;
+  }
+  _rpInFlight -= 1;
+  if (ok) {
+    _rpFailures = 0;
+  } else if (!terminal && _rpOwner === snap.userId) {
+    if (!_rpPending) { _rpPending = snap; _rpFirstAt = Date.now(); }
+    if (waitMs > 0) {
+      _rpWaitUntil = Math.max(_rpWaitUntil, Date.now() + waitMs);
+    } else {
+      _rpFailures += 1;
+      _rpWaitUntil = Math.max(_rpWaitUntil, Date.now() + Math.min(60_000, READER_POSITION_MIN_INTERVAL_MS * (2 ** _rpFailures)));
+    }
+  }
+  scheduleRp();
+  return { ok, sent: true };
+}
+
+export function flushPendingReaderPosition({ keepalive = true } = {}) {
+  if (!_rpPending || Date.now() < _rpWaitUntil) return Promise.resolve({ ok: !_rpPending, sent: false });
+  clearRpTimer();
+  return transmitRp({ keepalive, timed: false });
+}
+
+function enqueueReaderPosition(userId, visit, authedFetchFn) {
+  if (_rpOwner !== userId) resetReaderPositionCoalescer();
+  _rpOwner = userId;
+  if (!_rpPending) _rpFirstAt = Date.now();
+  _rpPending = { userId, visit, authedFetchFn };
+  if (typeof window !== 'undefined' && _rpWindow !== window) {
+    _rpWindow = window;
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', () => { void flushPendingReaderPosition({ keepalive: true }); });
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          void flushPendingReaderPosition({ keepalive: true });
+        }
+      });
+    }
+  }
+  scheduleRp();
+}
 
 export const ACADEMY_BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 export const ACADEMY_LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
@@ -105,6 +241,7 @@ function clearSixStudyNoteStorageKeys() {
 }
 
 export function clearUserScopedStudyNotesOnSignOut() {
+  resetReaderPositionCoalescer();
   const cleared = clearSixStudyNoteStorageKeys();
   safeRemoveItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
   return cleared;
@@ -151,6 +288,7 @@ function reconcileStudyNotesOwner(userId) {
   const cleanUserId = userId.trim();
   const storedOwner = readStoredStudyNotesOwner();
   if (storedOwner && storedOwner !== cleanUserId) {
+    resetReaderPositionCoalescer();
     clearSixStudyNoteStorageKeys();
   }
   if (storedOwner !== cleanUserId) {
@@ -186,17 +324,10 @@ export function saveLastVisitedForReader(entry, userId, authedFetchFn) {
     const visitedAt = entry.visitedAt || Math.max(Date.now(), priorTime + 1);
     const visit = saveLastVisited({ ...entry, visitedAt });
     // The visible page may move backwards without changing the earned checkpoint.
-    // Send it immediately, even when the next action is closing the tab.
+    // Coalesce rapid page turns under TOOL_RECORDS_SAVE and flush with keepalive
+    // on pagehide/visibilitychange so closing the tab never loses place.
     if (visit?.tab === 'lesson' && typeof authedFetchFn === 'function') {
-      authedFetchFn('/api/training/tool-records', {
-        method: 'POST',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          expectedUserId: userId, tool_id: TOOL_ID, record_key: 'reader-position',
-          record_type: 'reader-position', payload: { lastVisited: visit },
-        }),
-      }).catch(() => {}); // Study hydration reconciles an offline local bookmark on the next visit.
+      enqueueReaderPosition(userId, visit, authedFetchFn);
     }
     return visit;
   }
@@ -595,13 +726,16 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       saveAcademyPrefs(latest.payload.prefs);
     }
 
+    const readerPositionOwnsPendingVisit = Boolean(
+      localVisited?.tab === 'lesson' && hasPendingReaderPosition(remoteOwnerCandidate)
+    );
     const needsPushBack =
       hasPendingStudy ||
       mergedBookmarks.length < remoteBookmarks.length ||
       mergedNotes.length < remoteNotes.length ||
       hasLocalAdditionsOrUpdates(mergedBookmarks, remoteBookmarks) ||
       hasLocalAdditionsOrUpdates(mergedNotes, remoteNotes) ||
-      Boolean(localVisited && localTs > remoteTs) ||
+      Boolean(localVisited && localTs > remoteTs && !readerPositionOwnsPendingVisit) ||
       hasArrayAdditions(mergedLingoMastered, remoteLingoMastered) ||
       hasArrayAdditions(mergedGradBridge, remoteGradBridge) ||
       hasWalkthroughAdditions(mergedCasinoWalkthrough, remoteCasinoWalkthrough);
@@ -884,14 +1018,10 @@ export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
     _extendedSyncTimer = null;
   }
 
-  if (debounceMs === 0) {
+  _extendedSyncTimer = pacedTimeout(TOOL_RECORDS_SAVE, () => {
+    _extendedSyncTimer = null;
     void runCloudPush();
-  } else {
-    _extendedSyncTimer = pacedTimeout(TOOL_RECORDS_SAVE, () => {
-      _extendedSyncTimer = null;
-      void runCloudPush();
-    }, debounceMs);
-  }
+  }, debounceMs);
 
   return snapshot;
 }

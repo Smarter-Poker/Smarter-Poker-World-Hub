@@ -1,5 +1,6 @@
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
+import { cashPicks, upcomingPicks } from '../../../lib/poker-near-me/lobbyGames.mjs';
 import PokerIdentityMark from '../PokerIdentityMark';
 import { DiscoveryArt } from '../PokerNearMeFamilyNav';
 import { getVenueLogoUrl } from '../pnm-utils';
@@ -14,14 +15,6 @@ const TUTORIAL_TARGETS = {
   social: 'social',
 };
 
-// 12 clickable areas laid over the single dynamic image, in a 4x3 grid.
-// Each entry defines the pod ID that gets opened when the hotspot is tapped.
-//
-// `href` mirrors POD_ROUTES in pages/hub/poker-near-me/lobby.js. Rendering the
-// hotspots as real anchors (instead of bare <button>s) gives crawlers twelve
-// followable internal links out of the lobby and gives keyboard/screen-reader
-// users a real link target, without changing the visuals: the click handler
-// still preventDefaults and routes through the SPA router.
 const GRID_HOTSPOTS = [
   // Row 1
   { id: 'nearme', label: 'Poker Near Me', href: '/hub/poker-near-me/venues' },
@@ -42,31 +35,25 @@ const GRID_HOTSPOTS = [
 
 
 
-function eventTime(value) {
-  const time = /^(\d{1,2}):(\d{2})/.exec(value || '');
-  if (!time || /am|pm/i.test(value)) return value || 'Time TBA';
-  return (Number(time[1]) % 12 || 12) + ':' + time[2] + (Number(time[1]) >= 12 ? ' PM' : ' AM');
+function venueLink(room) {
+  if (room.detailUrl?.startsWith('/hub/')) return room.detailUrl;
+  if (room.is_home_game || room.venue_type === 'home_game') return '/hub/home-games';
+  return '/hub/venues/' + encodeURIComponent(room.slug || room.id);
 }
 
 export default function LobbyOverlay({
   onPodSelect, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
   onManualLocation, savedLocation, savedLocationCity, onUseSavedLocation,
-  onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status,
+  onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status, roomsLoading, roomsError, onRetry, onClearSearch,
 }) {
   const place = [locationCity, locationState].filter(Boolean).join(', ');
-  const events = center ? localRows(tournaments, center, radius) : [];
+  const events = React.useMemo(() => center ? localRows(tournaments, center, radius) : [], [tournaments, center, radius]);
   const nearby = center ? localRows(rooms, center, radius)
     .sort((a,b) => milesFrom(center,a) - milesFrom(center,b)) : [];
   const distance = row => milesFrom(center,row).toFixed(row.is_home_game || row.venue_type === 'home_game' ? 0 : 1) + ' Mi';
-  const picks = events.map(event => ({
-    id: event.id,
-    title: [Number(event.buy_in) > 0 ? '$' + event.buy_in : '', event.tournament_name || event.game_type || 'Tournament'].filter(Boolean).join(' '),
-    name: event.venue_name, time: eventTime(event.start_time), distance: distance(event),
-    logo: getVenueLogoUrl(event),
-    href: event.venue_id && /^\d+$/.test(event.venue_id) && !event.is_home_game
-      ? '/hub/venues/' + encodeURIComponent(event.venue_slug || event.venue_id) : '/hub/events-calendar',
-  }));
-  const [feature, ...next] = picks;
+  const cash = cashPicks(nearby, searchQuery);
+  const picks = React.useMemo(() => upcomingPicks(events, searchQuery), [events, searchQuery]);
+  const venues = nearby.filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
   return (
     <div className="pnm-nearby">
@@ -80,6 +67,37 @@ export default function LobbyOverlay({
       </div>
       {gpsError && <p role="alert">{gpsError}</p>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
+      {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
+      {!center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
+        <strong>{gpsLoading ? 'Finding Games…' : 'Find Nearby Poker'}</strong>
+        Use GPS Or Choose A City Above
+      </button> : <>
+        <h2>Cash Games <a href="/hub/poker-near-me/live-games">All Cash</a></h2>
+        {cash.slice(0,2).map(({room, labels, status: report}) =>
+          <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>
+            <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={44}/>
+            <span><strong>{labels.slice(0,2).join(' · ')}</strong>{room.name}</span>
+            <span className="pnm-facts"><b>{distance(room)}</b>{report}</span>
+          </a>)}
+        {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
+        <h2>Next Tournaments <a href="/hub/events-calendar">Calendar</a></h2>
+        {picks.slice(0,3).map(({row, date, time}) =>
+          <a key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')} className="pnm-pick pnm-game"
+            href={row.venue_id && !row.is_home_game ? '/hub/venues/'+encodeURIComponent(row.venue_slug || row.venue_id) : '/hub/events-calendar'}>
+            <PokerIdentityMark src={getVenueLogoUrl(row)} name={row.venue_name} size={44}/>
+            <span><strong>{Number(row.buy_in) > 0 && !String(row.tournament_name || '').includes('$'+row.buy_in) ? '$'+row.buy_in+' ' : ''}{row.tournament_name || row.game_type || 'Tournament'}</strong>
+              {row.venue_name} · {distance(row)}</span>
+            <span className="pnm-facts"><b>{time}</b>{date}</span>
+          </a>)}
+        {(!picks.length || status === 'error') && <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Upcoming Tournaments Within '+radius+' Mi'}</p>}
+        {(roomsError || status === 'error') && <button type="button" onClick={onRetry}>Retry Listings</button>}
+        <h2>Closest Venues <a href="/hub/poker-near-me/map" data-tutorial="map"><DiscoveryArt index={5}/> Map</a></h2>
+        {venues.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={venueLink(room)}>
+          <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={48}/>
+          <span><strong>{room.name}</strong>{room.city} · {distance(room)}</span>
+        </a>)}
+        {!venues.length && !roomsLoading && !roomsError && <p>No Matching Rooms Within {radius} Mi</p>}
+      </>}
       <nav className="pnm-shortcuts" aria-label="Poker Near Me Destinations" data-tutorial="nav">
         {shortcuts.map(([id,label,index]) => <a key={id} href={GRID_HOTSPOTS.find(item=>item.id===id).href}
           data-tutorial-id={'pod-'+id} data-tutorial={TUTORIAL_TARGETS[id]}
@@ -87,24 +105,7 @@ export default function LobbyOverlay({
           <DiscoveryArt index={index}/>{label}
         </a>)}
       </nav>
-      {!center ? <button className="pnm-feature" onClick={onGpsClick}><strong>Find Nearby Poker</strong>Use GPS Or Choose A City Above</button> :
-        feature ? <a className="pnm-feature" href={feature.href}><strong>{feature.title}</strong>
-          <span>{feature.name} · {feature.distance}</span><span>Today · {feature.time}</span></a> :
-        <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Tournaments Listed Today Within '+radius+' Mi'}</p>}
-      {center && <>
-        <h2>{next.length ? "Nearby Today" : "Nearby Venues"} <a href="/hub/poker-near-me/map"><DiscoveryArt index={5}/> Map</a></h2>
-        {next.slice(0,4).map((item,i) => <a key={item.id || i} className="pnm-pick" href={item.href}>
-          <PokerIdentityMark src={item.logo} name={item.name} size={48}/>
-          <span><strong>{item.title}</strong>{item.name} · {item.distance}</span><time>{item.time}</time>
-        </a>)}
-        {nearby.length > 0 && next.length > 0 && <h2>Closest Venues</h2>}
-        {!nearby.length && !next.length && <p>No Additional Listings Within {radius} Mi</p>}
-        {nearby.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={room.detailUrl?.startsWith('/hub/') ? room.detailUrl : '/hub/venues/'+encodeURIComponent(room.slug || room.id)}>
-          <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={48}/>
-          <span><strong>{room.name}</strong>{room.city} · {distance(room)}</span>
-        </a>)}
-      </>}
-      <a className="pnm-pick" href="/hub/events-calendar"><DiscoveryArt index={6}/>View Full Schedule</a>
+      <a className="pnm-pick" href="/hub/daily-tournaments"><DiscoveryArt index={6}/>View Full Schedule</a>
     </div>
   );
 }

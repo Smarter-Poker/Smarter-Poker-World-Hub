@@ -85,29 +85,32 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
   const code = formatCanonicalHand(rank1, rank2, suited);
   const isPair = rank1 === rank2;
 
-  if (facing === 'unopened') {
-    if (seat === 'BB') {
-      if (STRONG_OPEN_UTG.has(code)) {
-        return {
-          code,
-          verdict: 'RAISE / OPEN',
-          tone: 'cyan',
-          reason: `${code} Is Strong In The Big Blind: If Small Blind Limps, Isolate Raise To 3.5 BB For Value.`,
-        };
-      }
-      if (OPEN_BTN.has(code)) {
-        return {
-          code,
-          verdict: 'CALL',
-          tone: 'sky',
-          reason: `In The BB Unopened (Or Facing A Limp), Take Your Free Check With ${code} And Play Postflop In Position.`,
-        };
-      }
+  // No straddle or prior action by this player. UTG acts first, and a
+  // folded small blind gives the big blind a walk rather than a decision.
+  if (seat === 'UTG' || (facing === 'sb_limp' && seat !== 'BB')) facing = 'unopened';
+  if (seat === 'BB' && facing === 'sb_limp') {
+    if (STRONG_OPEN_UTG.has(code)) {
       return {
         code,
-        verdict: 'FOLD',
-        tone: 'red',
-        reason: `${code} Is Too Weak To Put Extra Chips In Voluntarily; Take A Free Check If Limped, Never Overplay Postflop.`,
+        verdict: 'RAISE',
+        tone: 'cyan',
+        reason: `The small blind completed to 1 BB. With ${code}, try raising to 3.5 BB in position. Checking is also legal.`,
+      };
+    }
+    return {
+      code,
+      verdict: 'CHECK',
+      tone: 'sky',
+      reason: `The small blind matched your big blind. Check with ${code} to see the flop for free and act last after the flop.`,
+    };
+  }
+  if (facing === 'unopened') {
+    if (seat === 'BB') {
+      return {
+        code,
+        verdict: 'WALK',
+        tone: 'green',
+        reason: 'Everyone folded, including the small blind. You win the pot without acting or showing your cards.',
       };
     }
 
@@ -136,7 +139,7 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
       code,
       verdict: 'FOLD',
       tone: 'red',
-      reason: `${code} Is Too Weak To Open Profitably From ${seat}. Save Your Chips For Stronger High-Card Or Suited Hands.`,
+      reason: `${code} falls outside this sample opening range for ${seat}. Consider a tighter or wider range depending on the players behind you.`,
     };
   }
 
@@ -146,7 +149,7 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
       code,
       verdict: '3-BET',
       tone: 'green',
-      reason: `${code} Crushes Standard Opening Ranges. Re-Raise (3-Bet) To Build The Pot And Isolate Heads-Up From ${seat}.`,
+      reason: `${code} is a value 3-bet in this example from ${seat}. A reraise builds the pot when weaker hands call.`,
     };
   }
 
@@ -155,7 +158,7 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
       code,
       verdict: '3-BET',
       tone: 'green',
-      reason: `${code} Plays Great As A Polarized Or Linear 3-Bet From ${seat} Against A Standard 2.5 BB Open.`,
+      reason: `${code} is a sample 3-bet from ${seat} against a 2.5 BB open. Consider how often the opener folds and which hands would call.`,
     };
   }
 
@@ -164,7 +167,7 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
       code,
       verdict: 'CALL',
       tone: 'sky',
-      reason: `Big Blind Already Has 1 BB Invested And Closes Action. Defend ${code} With A Disciplined Call.`,
+      reason: `You already posted 1 BB. Against this single raise to 2.5 BB, calling 1.5 BB more with ${code} closes the action.`,
     };
   }
 
@@ -173,7 +176,7 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
       code,
       verdict: 'CALL',
       tone: 'sky',
-      reason: `${code} Realizes Equity Cleanly In Position From ${seat} Against A 2.5 BB Open.`,
+      reason: `${code} can call in ${seat} with position on the opener. Players behind can still reraise.`,
     };
   }
 
@@ -182,7 +185,7 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
       code,
       verdict: 'FOLD',
       tone: 'red',
-      reason: `Small Blind Plays Out Of Position Every Street. Use A Tight 3-Bet Or Fold Strategy And Muck ${code}.`,
+      reason: `The small blind acts first after the flop. This example uses a 3-bet or fold strategy and folds ${code}.`,
     };
   }
 
@@ -191,8 +194,8 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
     verdict: 'FOLD',
     tone: 'red',
     reason: isPair
-      ? `Small Pair ${code} Faces Tough Reverse Implied Odds From ${seat} Against An Early Raise. Easy Fold.`
-      : `${code} Is Easily Dominated Facing A 2.5 BB Open From ${seat}. Disciplined Folds Save Big Blinds.`,
+      ? `With ${code} in ${seat}, check the effective stacks. You need enough chips behind to profit when you hit a set.`
+      : `${code} falls outside this sample defense range in ${seat} against a 2.5 BB open.`,
   };
 }
 
@@ -224,9 +227,9 @@ const RAKE_STAKES = Object.freeze([
 ]);
 
 const VPIP_PRESETS = Object.freeze([
-  { id: 'loose-45', vpip: 45, label: '45% Loose Limper' },
-  { id: 'splashy-32', vpip: 32, label: '32% Splashy Caller' },
-  { id: 'tag-22', vpip: 22, label: '22% Disciplined TAG' },
+  { id: 'loose-45', vpip: 45, label: '45% VPIP' },
+  { id: 'splashy-32', vpip: 32, label: '32% VPIP' },
+  { id: 'tag-22', vpip: 22, label: '22% VPIP' },
 ]);
 
 export function calculateLiveRakeReality({ stakesId = 'live-1-2', userVpip = 45, baselineVpip = 22 }) {
@@ -432,7 +435,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
             <Search size={16} color="#00D4FF" aria-hidden="true" />
             <h3 id="sp-preflop-lookup-h" style={{ margin: 0, fontSize: 15, color: '#00D4FF' }}>
-              Should I Play This Hand? (1-Second Preflop Lookup)
+              Should I Play This Hand? (6-Max Examples Without A Straddle)
             </h3>
           </div>
           <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
@@ -547,7 +550,10 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
                     key={s}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSeat(s)}
+                    onClick={() => {
+                      if (s === 'UTG' || (s !== 'BB' && facing === 'sb_limp')) setFacing('unopened');
+                      setSeat(s);
+                    }}
                     style={{
                       minHeight: 36,
                       borderRadius: 6,
@@ -568,8 +574,9 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
 
           <div role="group" aria-label="Preflop Action Facing" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             {[
-              { id: 'unopened', label: 'Unopened Pot' },
-              { id: 'facing_open', label: 'Facing 2.5BB Open' },
+              { id: 'unopened', label: seat === 'BB' ? 'Everyone Folds' : 'Unopened Pot' },
+              ...(seat === 'BB' ? [{ id: 'sb_limp', label: 'Small Blind Limps' }] : []),
+              ...(seat === 'UTG' ? [] : [{ id: 'facing_open', label: 'Facing 2.5BB Open' }]),
             ].map((opt) => {
               const active = facing === opt.id;
               return (
@@ -643,7 +650,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           </h3>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. Actual Fees And Results Vary.
+          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. VPIP Alone Does Not Tell You How Often A Player Raises. Actual Fees And Results Vary.
         </p>
 
         {/* Stakes Selector */}
@@ -681,8 +688,8 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         {/* VPIP Presets */}
         <div style={{ display: 'grid', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Compare Playing Style (VPIP):</span>
-            <strong style={{ fontSize: 12.5, color: '#00D4FF' }}>{userVpip}% VPIP Vs 22% TAG</strong>
+            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Hands Played Voluntarily (VPIP)</span>
+            <strong style={{ fontSize: 12.5, color: '#00D4FF' }}>{userVpip}% VPIP Vs 22% Baseline</strong>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
             {VPIP_PRESETS.map((preset) => {
@@ -715,19 +722,19 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         {/* Rake Outputs */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
-            <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>Est. Rake / Hr</div>
+            <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>Est. Cost / Hr</div>
             <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
               {rakeResult.userHourlyRake.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
             </strong>
           </div>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <div style={{ fontSize: 12, color: '#BAE6FD', fontWeight: 700 }}>100-Hr Drag</div>
+            <div style={{ fontSize: 12, color: '#BAE6FD', fontWeight: 700 }}>Est. Cost Over 100 Hours</div>
             <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
               {rakeResult.drag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}
             </strong>
           </div>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.4)' }}>
-            <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Saved By TAG</div>
+            <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Difference At 22% VPIP</div>
             <strong style={{ fontSize: 16, color: '#4ADE80' }}>
               {rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
             </strong>
@@ -739,7 +746,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
             <>
               Tightening From <strong>{userVpip}%</strong> To <strong>22%</strong> Reduces Estimated Costs By{' '}
               <strong style={{ color: '#4ADE80' }}>{rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> (
-              <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours) In Avoided Rake &amp; Drop.
+              <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours).
             </>
           ) : (
             <>

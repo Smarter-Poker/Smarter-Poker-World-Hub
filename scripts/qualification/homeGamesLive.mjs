@@ -99,6 +99,22 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
   };
   let gameId = null; let cancelled = false; let failure = null;
   try {
+    // A fixture can change after the sessions are minted. Refuse to schedule
+    // anything until both the community and the actual Commander view agree.
+    await step('private member view withholds address, invitations and owner history', async () => {
+      const member = await call(player, 'GET', '/api/commander/home-games/groups/' + encodeURIComponent(groupId));
+      const room = member.json?.group;
+      assert.ok(member.status === 200 && room?.id === groupId && room.is_private === true &&
+        member.json.my_membership?.status === 'approved', 'fixture is not private or membership changed');
+      assert.ok(!Object.hasOwn(member.json, 'settings_history') &&
+        ['invite_code','address','street_address','latitude','longitude','zip_code','arrival_instructions']
+          .every(key => !room[key]), 'owner data reached a player');
+      for (const [db, expectedOwner] of [[hostDb,true],[playerDb,false]]) {
+        const { data, error } = await db.rpc('hg_night', { p_group: groupId });
+        assert.ok(!error && data?.private === true && data.owner === expectedOwner &&
+          data.staff === expectedOwner && Array.isArray(data.posts), 'community permissions changed');
+      }
+    });
     gameId = await step('host schedules tomorrow', async () => {
       const r = await call(host, 'POST', '/api/commander/home-games/events', {
         group_id: groupId, scheduled_date: tomorrowInChicago(), start_time: '20:00',
@@ -207,6 +223,25 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
         catch (error) { failure = failure || error; }
       }
     }
+  }
+  if (!failure) {
+    try {
+      await step('host verifies membership and a player cannot verify', async () => {
+        const group = await call(player, 'GET', '/api/commander/home-games/groups/' + encodeURIComponent(groupId));
+        const membershipId = group.json?.my_membership?.id;
+        assert.ok(group.status === 200 && membershipId && group.json.my_membership.status === 'approved', 'no approved fixture membership');
+        const endpoint = '/api/home-games/membership-proof';
+        const issue = await call(player, 'POST', endpoint, { action: 'issue', groupId, membershipId });
+        assert.equal(issue.status, 200, 'membership issuance');
+        assert.ok(issue.json?.success && /^[A-F0-9]{32}$/.test(issue.json.code) && issue.json.validMs > 0, 'invalid proof');
+        const verify = { action: 'verify', groupId, membershipId, code: issue.json.code };
+        const match = await call(host, 'POST', endpoint, verify);
+        assert.equal(match.status, 200, 'host verification');
+        assert.ok(match.json?.success && match.json.membershipId === membershipId, 'membership mismatch');
+        const refused = await call(player, 'POST', endpoint, verify);
+        assert.equal(refused.status, 403, 'ordinary member must not verify');
+      });
+    } catch (error) { failure = error; }
   }
   return { ok: !failure, gameId, cancelled, steps, failure: failure ? String(failure.message || failure) : null };
 }

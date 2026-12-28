@@ -761,3 +761,59 @@ test('a map given no centre and no radius frames the rows it was handed', async 
   // A caller that owns its own view keeps it.
   assert.match(venueMap, /const center = centerLocation \|\| userLocation;/);
 });
+
+test('narrow map frames reserve a full title row above the radius toolbar', async () => {
+  const styles = await source('src/styles/worlds/poker-near-me-console-map.css');
+  const compact = styles.split('@container (max-width: 350px)')[1]?.split('@media')[0];
+  assert.ok(compact);
+  assert.match(compact, /\.pnm-map-surface__header:has\(\.pnm-map-radius-control\)\s*\{[^}]*flex-direction: column;/);
+  assert.match(compact, /\.pnm-map-surface__identity\s*\{[^}]*flex: none;[^}]*align-self: stretch;/);
+  assert.match(await source('src/components/poker-near-me/MapTabPanel.jsx'), /className="pnm-map-radius-control"/);
+});
+
+test('city views keep adjacent logo targets apart until the detail zoom', async () => {
+  const { createPokerMarkerLayer, POKER_MAP_DETAIL_ZOOM } = await import('../src/lib/poker-near-me/mapRuntime.js');
+  const L = { markerClusterGroup: options => ({ options, addTo() {} }) };
+  const { layer } = createPokerMarkerLayer({ L, map: {}, clusteringAvailable: true });
+  assert.ok(layer.options.disableClusteringAtZoom > 11);
+  assert.equal(layer.options.disableClusteringAtZoom, POKER_MAP_DETAIL_ZOOM);
+  for (let zoom = 4; zoom < POKER_MAP_DETAIL_ZOOM; zoom++) assert.ok(layer.options.maxClusterRadius(zoom) >= 48);
+  for (const file of ['VenueMap', 'VenueMapPanel', 'RoadTripPlanner']) {
+    const map = await source('src/components/poker-near-me/' + file + '.jsx');
+    assert.doesNotMatch(map, /disableClusteringAtZoom:\s*\d/);
+    assert.match(map, /(?:>=|<) POKER_MAP_DETAIL_ZOOM/);
+  }
+  assert.match(await source('src/styles/worlds/poker-near-me-smarterdesign.css'), /__machine:empty\) \.pnm-map-marker-label \{[^}]*display:flex!important/);
+});
+
+test('a phone popup leaves the full wrapped attribution visible on open and resize', () => {
+  const callbacks = {};
+  const prior = globalThis.window;
+  globalThis.window = {requestAnimationFrame(fn) { fn(); return 1; }, cancelAnimationFrame() {}, matchMedia: () => ({matches:true})};
+  let creditTop = 490;
+  const container = {
+    getBoundingClientRect: () => ({top:100,bottom:550,left:0,width:320,right:320,height:450}),
+    querySelector: selector => selector === '.leaflet-control-attribution' ? {getBoundingClientRect: () => ({top:creditTop,height:550-creditTop})} : null,
+  };
+  const element = {dataset:{},style:{},classList:{remove(){},toggle(){}},getBoundingClientRect() {
+    // CSS defaults to 20px unless an inline margin replaces it.
+    return {top:230 - parseFloat(this.style.marginBottom || '20px'),left:10,height:135,width:300};
+  }};
+  try {
+    const release = attachPokerPopupViewportGuard({getContainer:()=>container,on(name,fn){callbacks[name]=fn;},off(){}});
+    callbacks.popupopen({popup:{isOpen:()=>true,getElement:()=>element}});
+    assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6);
+    callbacks['moveend zoomend resize']();
+    assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6, 'no first-frame drift');
+    creditTop = 450;
+    callbacks['moveend zoomend resize']();
+    assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6);
+    release();
+  } finally {globalThis.window = prior;}
+});
+
+test('map coverage passes taps through to pins except on interactive actions', async () => {
+  const css = await source('src/styles/worlds/poker-near-me-machined.css');
+  assert.match(css, /\.pnm-map-coverage--overlay \{\s*pointer-events: none;/);
+  assert.match(css, /\.pnm-map-overlay-stack > :not\(\.pnm-map-coverage--overlay\),\s*[^{}]*\.pnm-map-coverage__actions button \{\s*pointer-events: auto;/);
+});

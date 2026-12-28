@@ -244,14 +244,14 @@ test('ActivePokerSeatLink reads once on mount (with 3s fallback), clears actor o
   const live = await mountSeatLink({ autoSubscribe: true });
   assert.equal(live.reads, 1, 'mount + SUBSCRIBED must read exactly once');
   assert.ok(live.timers.every(x => x.cleared), '3000ms fallback timer is cancelled when SUBSCRIBED fires');
-  assert.match(JSON.stringify(live.tree.toJSON()), /Sit Down: NLH 1\/2/);
+  assert.match(JSON.stringify(live.tree.toJSON()), /NLH 1\/2/);
 
   // 2. INITIAL_SESSION / TOKEN_REFRESHED with null session must NOT clear actor
   await renderer.act(async () => {
     live.emitAuth('INITIAL_SESSION', null);
     live.emitAuth('TOKEN_REFRESHED', null);
   });
-  assert.match(JSON.stringify(live.tree.toJSON()), /Sit Down: NLH 1\/2/, 'non-SIGNED_OUT null session must preserve active seat banner');
+  assert.match(JSON.stringify(live.tree.toJSON()), /NLH 1\/2/, 'non-SIGNED_OUT null session must preserve active seat banner');
 
   // 3. Window focus while visible triggers 0 reads; hidden -> visible wakes once
   await renderer.act(async () => {

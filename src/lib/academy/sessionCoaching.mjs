@@ -4,7 +4,8 @@
  * Reads a graduate's recent Club Arena No-Limit Hold'em hands (the slim rows
  * of public.academy_recent_holdem_hands: who acted, on which street, which
  * action, how many chips, and the winners) and names the most costly of
- * three common beginner mistakes, with the lesson that fixes it.
+ * three groups of losing hands, with a lesson to review. Without hole cards
+ * or the rest of the range this cannot grade a decision.
  *
  * Kept deliberately simple and explainable. Every losing hand is put in at
  * most one bucket, checked in this order:
@@ -42,12 +43,12 @@ export const COACHING_LEAKS = Object.freeze({
   limped: Object.freeze({
     title: 'Limping Into Pots',
     topic: 'be-first-to-raise',
-    advice: 'When everyone folds to you and your hand is worth playing, raise. Just calling the big blind invites everyone in and gives up the pot you could win now.',
+    advice: 'If everyone folds to you, consider opening with a raise. Completing from the small blind or calling behind other limpers can also make sense.',
   }),
   'loose-entry': Object.freeze({
-    title: 'Playing Too Many Starting Hands',
+    title: 'Choosing Starting Hands',
     topic: 'fold-and-wait',
-    advice: 'Weak starting hands lose chips over time. Fold more of them, especially from the early seats, and wait for a better spot.',
+    advice: 'Compare your starting hand with the range for your position and the action before you. Even pocket aces can lose.',
   }),
 });
 
@@ -185,26 +186,19 @@ function inferHeroPosition(actions, userId) {
     if (kind === 'sb' || kind === 'small_blind') return 'Small Blind';
     if (kind === 'bb' || kind === 'big_blind') return 'Big Blind';
   }
-  const voluntaryActors = [];
-  for (const a of preflop) {
-    if (isForced(a)) continue;
-    if (typeof a?.userId !== 'string' || !a.userId) continue;
-    if (!voluntaryActors.includes(a.userId)) voluntaryActors.push(a.userId);
-  }
-  const idx = voluntaryActors.indexOf(userId);
-  if (idx === 0) return 'Early Position';
-  if (idx > 0 && idx === voluntaryActors.length - 1) return 'Late Position';
-  return 'Middle Position';
+  // Action order alone does not identify a seat in a short or straddled game.
+  return null;
 }
 
 function mistakeSummaryForLeak(leakId, costBb) {
+  const loss = `Hero lost ${costBb} big ${costBb === 1 ? 'blind' : 'blinds'} over the whole hand.`;
   if (leakId === 'called-late') {
-    return `Hero Called A Late-Street Bet And Lost ${costBb} Big Blinds. Work Out The Pot Price Before Calling On The Turn Or River.`;
+    return `${loss} Review the turn or river call. How much equity did the price require?`;
   }
   if (leakId === 'limped') {
-    return `Hero Limped Before The Flop Instead Of Raising Or Folding And Lost ${costBb} Big Blinds.`;
+    return `${loss} Hero called before the flop with no raise ahead. Compare calling with raising or folding.`;
   }
-  return `Hero Put Chips In Before The Flop In A Losing Spot And Lost ${costBb} Big Blinds. Tighten Your Starting Hands.`;
+  return `${loss} Review the preflop decision in light of position, stack depth and earlier action.`;
 }
 
 /**

@@ -360,7 +360,8 @@ test('FORENSIC LAW 9: All 160 SEO quiz questions have balanced option slots (40/
     assert.ok(disabledPaths.includes('/hub/trivia/quiz'));
 
     // Hydration-safe hooks & components
-    assert.match(read('src/components/trivia/phase9/usePhase9ReducedMotion.js'), /useState\(false\)/);
+    assert.match(read('src/components/trivia/phase9/usePhase9ReducedMotion.js'), /hooks\/usePrefersReducedMotion/);
+    assert.match(read('src/hooks/usePrefersReducedMotion.js'), /useSyncExternalStore\(.*, \(\) => false\);/, 'the server and the first paint agree');
     assert.match(read('src/components/trivia/TriviaNetworkBanner.jsx'), /useState\(false\)/);
 
     // En-dash removed from recap model

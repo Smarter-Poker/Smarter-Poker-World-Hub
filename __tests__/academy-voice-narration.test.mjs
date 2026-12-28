@@ -269,3 +269,54 @@ test('the two-card draw formula speaks both divisors in either language', () => 
   assert.equal(speakable(formula, 'en').match(/divided by/g)?.length, 2);
   assert.equal(speakable(formula, 'es').match(/dividido entre/g)?.length, 2);
 });
+
+test('Spanish narration agrees with the noun without changing labels, stakes or decimals', () => {
+  assert.equal(speakable('1BB, 21BB, 91BB y 500BB', 'es'),
+    'una ciega grande, veintiuna ciegas grandes, noventa y una ciegas grandes y quinientas ciegas grandes');
+  assert.equal(speakable('21 años y 1,326 combinaciones', 'es'), 'veintiún años y mil trescientas veintiséis combinaciones');
+  assert.equal(speakable('200 fichas, 1,500 fichas y 300 jugadores', 'es'),
+    'doscientas fichas, mil quinientas fichas y trescientos jugadores');
+  assert.equal(speakable('Lección 1 y 1 ficha', 'es'), 'Lección uno y una ficha');
+  assert.equal(speakable('1.5BB y 2.5BB', 'es'), 'uno punto cinco ciegas grandes y dos punto cinco ciegas grandes');
+  assert.equal(speakable('1 out', 'es', { loanwords: false }), 'un out');
+  assert.equal(speakable('En 1/2, apuesta 1/3 del bote.', 'es'), 'En uno dos, apuesta un tercio del bote.');
+  assert.equal(speakable('21BB and 1,326 hands'), 'twenty-one big blinds and one thousand three hundred twenty-six hands');
+});
+
+test('the voice encoder checks decoded AAC true peaks before publishing each file', () => {
+  // Simulate AAC overshoot without requiring a model, ffmpeg or soundfile in CI.
+  execFileSync('python3', ['-B', '-c', String.raw`
+import sys
+from unittest.mock import Mock, patch
+sys.path.insert(0, 'scripts/academy-voice')
+import renderNarration as renderer
+
+def check(peaks, should_publish):
+    filters = []
+    def ffmpeg(args):
+        audio_filter = args[args.index('-af') + 1]
+        if 'ebur128' in audio_filter:
+            assert args[1] == 'demo.part.m4a' and 'peak=true' in audio_filter
+            return 'True peak:\n  Peak: %s dBFS' % next(peaks)
+        assert args[1].endswith('voice.wav')
+        if 'print_format=json' in audio_filter:
+            return '{"input_i":"-22","input_tp":"-2","input_lra":"5","input_thresh":"-31","target_offset":"0"}'
+        filters.append(audio_filter)
+        return ''
+    with patch.dict(sys.modules, {'soundfile': Mock()}), patch.object(renderer, 'run_ffmpeg', ffmpeg), \
+            patch.object(renderer.os, 'replace') as publish, patch.object(renderer.os, 'remove') as remove:
+        try:
+            renderer.encode([], 'demo')
+        except RuntimeError as error:
+            assert not should_publish and 'true peak limit' in str(error)
+        if should_publish:
+            publish.assert_called_once_with('demo.part.m4a', 'demo')
+            assert len(filters) == 2 and filters[0] != filters[1]
+        else:
+            publish.assert_not_called()
+            remove.assert_called_once_with('demo.part.m4a')
+
+check(iter([1.5, -0.5]), True)
+check(iter([0.2] * 8), False)
+`]);
+});

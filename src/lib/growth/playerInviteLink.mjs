@@ -13,7 +13,6 @@
 import { isReferralInput } from '../pendingSignupCodes.mjs';
 
 export const PLAYER_INVITE_ORIGIN = 'https://smarter.poker';
-export const REFERRAL_DAILY_PAID_CAP = 10;
 
 const PLAYER_NUMBER = /^[0-9]{1,9}$/;
 
@@ -42,15 +41,4 @@ export function playerInviteSignupHref(code) {
     return normalized
         ? `/auth/signup?ref=${encodeURIComponent(normalized)}`
         : '/auth/signup';
-}
-
-export function codeFromJoinPath(pathname) {
-    if (typeof pathname !== 'string') return null;
-    const match = /^\/join\/([^/?#]+)/.exec(pathname);
-    if (!match) return null;
-    try {
-        return normalizePlayerInviteCode(decodeURIComponent(match[1]));
-    } catch {
-        return null;
-    }
 }

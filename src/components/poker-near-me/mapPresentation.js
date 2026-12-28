@@ -441,22 +441,32 @@ export function attachPokerPopupViewportGuard(map) {
     const previousBelow = Number(element.dataset.pnmPopupBelow || 0);
     const previousSide = Number(element.dataset.pnmPopupSide || 0);
     const bounds = container.getBoundingClientRect();
+    // A phone has room for one bottom sheet. Reuse Leaflet's accessible
+    // popup so its focus, close control, directions and profile action survive.
+    const dock = bounds.width <= 580 && bounds.height >= 300 &&
+      window.matchMedia?.('(max-width: 580px)')?.matches === true;
+    element.classList.toggle('pnm-docked', dock);
+    // Leaflet starts with a 20px bottom margin. The dock writes absolute
+    // margins, so measure the first frame from the same zero as later frames.
+    if (!previousBelow) element.style.marginBottom = dock ? '0px' : '';
     const rect = element.getBoundingClientRect();
     if (!rect.height || !bounds.height) return;
     // Natural (unshifted) geometry, so repeated passes never accumulate.
     const naturalTop = rect.top - previousBelow;
     const naturalLeft = rect.left - previousSide;
 
-    // A phone has room for one bottom sheet. Reuse Leaflet's accessible
-    // popup so its focus, close control, directions and profile action survive.
-    const dock = bounds.width <= 580 && bounds.height >= 300 &&
-      window.matchMedia?.('(max-width: 580px)')?.matches === true;
-    element.classList.toggle('pnm-docked', dock);
     let below = 0;
     if (naturalTop < bounds.top + POPUP_EDGE_GAP) {
       below = Math.round(rect.height + POPUP_MARKER_CLEARANCE);
     }
-    if (dock) below = Math.round(bounds.bottom - POPUP_EDGE_GAP - rect.height - naturalTop);
+    if (dock) {
+      // Leaflet paints attribution above the popup. Its height changes as
+      // credit lines wrap and Safari expands or collapses the bottom bar.
+      const credit = container.querySelector?.('.leaflet-control-attribution')?.getBoundingClientRect();
+      const edge = credit?.height && credit.top > bounds.top ? Math.min(bounds.bottom, credit.top) : bounds.bottom;
+      const sheetTop = Math.max(bounds.top + POPUP_EDGE_GAP, edge - POPUP_EDGE_GAP - rect.height);
+      below = Math.round(sheetTop - naturalTop);
+    }
     const top = naturalTop + below;
     const bottom = top + rect.height;
 
@@ -481,7 +491,7 @@ export function attachPokerPopupViewportGuard(map) {
     if (dock) side = Math.round(bounds.left + (bounds.width - rect.width) / 2 - naturalLeft);
     if (below !== previousBelow) {
       element.dataset.pnmPopupBelow = String(below);
-      element.style.marginBottom = below ? `${-below}px` : '';
+      element.style.marginBottom = below || dock ? `${-below}px` : '';
       element.classList.toggle('pnm-popup--below', !dock && below > 0);
     }
     if (side !== previousSide) {
@@ -508,10 +518,15 @@ export function attachPokerPopupViewportGuard(map) {
     if (frame) window.cancelAnimationFrame(frame);
     frame = window.requestAnimationFrame(place);
   };
+  const sizes = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(schedule) : null;
   const handleOpen = (event) => {
+    sizes?.disconnect();
     current = event?.popup || null;
     const element = current?.getElement?.();
     if (element) {
+      sizes?.observe(element);
+      const credit = map.getContainer?.()?.querySelector?.('.leaflet-control-attribution');
+      if (credit) sizes?.observe(credit);
       element.dataset.pnmPopupBelow = '0';
       element.dataset.pnmPopupSide = '0';
       element.style.marginBottom = '';
@@ -522,6 +537,7 @@ export function attachPokerPopupViewportGuard(map) {
   };
   const handleClose = (event) => {
     if (!event?.popup || event.popup === current) {
+      sizes?.disconnect();
       current = null;
       clearCovering();
     }
@@ -532,6 +548,7 @@ export function attachPokerPopupViewportGuard(map) {
   map.on('moveend zoomend resize', schedule);
   return () => {
     if (frame) window.cancelAnimationFrame(frame);
+    sizes?.disconnect();
     map.off('popupopen', handleOpen);
     map.off('popupclose', handleClose);
     map.off('moveend zoomend resize', schedule);

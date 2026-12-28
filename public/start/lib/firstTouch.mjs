@@ -462,30 +462,23 @@ function referrerHost(referrer) {
   }
 }
 
+/** The first invite code and the first outside site, each kept once; a later link never replaces either. */
 function rememberFirstRef(win, now) {
-  const existing = (() => {
-    try {
-      const raw = win.localStorage.getItem(FIRST_REF_KEY);
-      if (raw) {
-        const rec = JSON.parse(raw);
-        if (cleanRefCode(rec?.ref_code)) return rec;
-      }
-    } catch (_) { /* ignore */ }
-    const cookie = readFirstPartyCookieJson(win, FIRST_REF_COOKIE);
-    return cookie && cleanRefCode(cookie.ref_code) ? cookie : null;
-  })();
-  if (existing) return existing;
-  const ref = refFromLocation(win);
-  const host = referrerHost(win.document?.referrer);
-  if (!ref && !host) return null;
-  const rec = {
-    ref_code: ref,
-    referrer_host: host,
-    captured_at: new Date(now).toISOString(),
+  const clean = (rec) => ({ ref_code: cleanRefCode(rec?.ref_code), referrer_host: rec?.referrer_host || null });
+  let kept = clean(null);
+  try { kept = clean(JSON.parse(win.localStorage.getItem(FIRST_REF_KEY))); } catch (_) { /* ignore */ }
+  if (!kept.ref_code && !kept.referrer_host) kept = clean(readFirstPartyCookieJson(win, FIRST_REF_COOKIE));
+  const next = {
+    ref_code: kept.ref_code || refFromLocation(win),
+    referrer_host: kept.referrer_host || referrerHost(win.document?.referrer),
   };
-  try { win.localStorage.setItem(FIRST_REF_KEY, JSON.stringify(rec)); } catch (_) { /* ignore */ }
-  writeFirstPartyCookie(win, FIRST_REF_COOKIE, rec);
-  return rec;
+  if (!next.ref_code && !next.referrer_host) return null;
+  if (next.ref_code !== kept.ref_code || next.referrer_host !== kept.referrer_host) {
+    const rec = { ...next, captured_at: new Date(now).toISOString() };
+    try { win.localStorage.setItem(FIRST_REF_KEY, JSON.stringify(rec)); } catch (_) { /* ignore */ }
+    writeFirstPartyCookie(win, FIRST_REF_COOKIE, rec);
+  }
+  return next;
 }
 
 /** Record the first tagged or organic/AI landing. Never overwrites an unexpired record. */

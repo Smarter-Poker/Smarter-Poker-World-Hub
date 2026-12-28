@@ -1,5 +1,5 @@
 /**
- * /admin/signup-attribution — owner report of signups by landing page and source.
+ * /admin/signup-attribution - owner report of signups by landing page and source.
  */
 import Head from 'next/head';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,7 +12,12 @@ export default function SignupAttributionAdminPage() {
 
     const load = useCallback(async () => {
         setError('');
-        const res = await adminFetch(`/api/admin/signup-attribution?days=${days}`);
+        const res = await adminFetch(`/api/admin/signup-attribution?days=${days}`).catch(() => null);
+        if (!res) {
+            setError('The Report Could Not Be Loaded.');
+            setReport(null);
+            return;
+        }
         if (res.status === 401 || res.status === 403) {
             window.location.href = buildAdminMfaHref('/admin/signup-attribution');
             return;
@@ -42,7 +47,7 @@ export default function SignupAttributionAdminPage() {
                 </select>
             </label>
             {error ? <p role="alert">{error}</p> : null}
-            <p>Total Recorded Signups: {report?.total ?? 'None'}</p>
+            <p>Total Recorded Signups: {report ? report.total : error ? 'Unknown' : 'Loading'}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
                 <ReportTable title="By Landing Page" rows={report?.byLanding} />
                 <ReportTable title="By Source" rows={report?.bySource} />
