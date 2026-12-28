@@ -16,14 +16,14 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
       {
         prompt: 'En una tabla de manos iniciales de 13 por 13, ¿dónde están los pares de mano?',
         options: ['Encima de la diagonal', 'En la diagonal, de AA a 22', 'Debajo de la diagonal'],
-        hint: 'Los pares usan el mismo valor dos veces, así que la fila y la columna tienen la misma letra.',
+        hint: 'En una pareja, la fila y la columna muestran el mismo número o la misma letra.',
         feedback: 'Los 13 pares de mano bajan por la diagonal, de AA arriba a la izquierda a 22 abajo a la derecha.',
       },
       {
         prompt: 'La fila A se cruza con la columna K encima de la diagonal. ¿Qué mano está en esa casilla?',
         options: ['AKo', 'AA', 'AKs'],
-        hint: 'Encima de la diagonal está el lado suited de la tabla.',
-        feedback: 'Encima de la diagonal es suited, así que fila A, columna K es AKs. Los mismos valores debajo de la diagonal son AKo.',
+        hint: 'Encima de la diagonal están las manos del mismo palo (suited).',
+        feedback: 'La fila A y la columna K indican AKs, as y rey del mismo palo. Debajo de la diagonal, la fila K y la columna A indican AKo, de palos distintos.',
       },
       {
         prompt: '¿De cuántas maneras puedes recibir una mano suited concreta, como AKs?',
@@ -34,7 +34,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
       {
         prompt: '¿De cuántas maneras puedes recibir una mano offsuit concreta, como AKo?',
         options: ['4', '6', '12', '16'],
-        hint: 'Hay 4 ases y 4 reyes, que se combinan de 16 maneras. Quita las suited.',
+        hint: 'Hay 4 ases y 4 reyes, que se combinan de 16 maneras. Resta las manos del mismo palo.',
         feedback: '16 combinaciones de as-rey menos las 4 suited dejan 12 combinaciones offsuit.',
       },
       {
@@ -79,7 +79,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: 'K5o es desconectada y offsuit, una retirada de Nivel 5. T9s es Nivel 3 y 55 es Nivel 4.',
       },
       {
-        prompt: '¿Cuántas veces más a menudo recibes AKo que AKs?',
+        prompt: '¿Con qué frecuencia recibes AKo en comparación con AKs?',
         options: ['El doble de veces', 'El triple de veces', 'Las mismas veces'],
         hint: 'Compara 12 combinaciones offsuit con 4 suited.',
         feedback: '12 combinaciones contra 4: recibes AKo el triple de veces que AKs.',
@@ -143,7 +143,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: 'K3s está por debajo de K5s, así que el cutoff la tira y el botón sube con ella. 77 y AQo son subidas desde ambos asientos.',
       },
       {
-        prompt: 'Subes 2.5 ciegas grandes en el botón para ganar las 1.5 ciegas grandes de las ciegas. ¿Con qué frecuencia deben retirarse ambas ciegas para que eso quede en equilibrio de inmediato?',
+        prompt: 'Desde el botón subes a 2.5 ciegas grandes para ganar un bote de 1.5 ciegas grandes. Si solo cuentas lo que ganas cuando ambas ciegas se retiran y pierdes toda tu apuesta en los demás casos, ¿con qué frecuencia deben retirarse las dos para quedar en equilibrio?',
         options: ['37.5%', '50%', '62.5%'],
         hint: 'Divide lo que arriesgas entre lo que arriesgas más lo que puedes ganar.',
         feedback: '2.5 dividido entre (2.5 + 1.5) es 62.5%. Cuando una ciega iguala, sigues hablando último después del flop.',
@@ -152,7 +152,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'Aproximadamente, ¿qué parte de las manos sube el botón cuando todos se retiran hasta él?',
         options: ['Cerca del 15%', 'Cerca del 28%', 'Cerca del 44%'],
         hint: 'Solo quedan por hablar las dos ciegas, así que el botón juega la lista más amplia.',
-        feedback: 'El botón sube cerca del 44% de las manos. El cutoff sube cerca del 28% y under the gun cerca del 15%.',
+        feedback: 'En la tabla de esta lección, el botón abre cerca del 44% de las manos. El cutoff sube cerca del 28% y under the gun cerca del 15%.',
       },
     ],
   },
@@ -163,13 +163,13 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'Online con ciegas de 1 y 2 fichas, usas la apertura estándar de 2.5 ciegas grandes. ¿A cuántas fichas subes?',
         options: ['4 fichas', '5 fichas', '6 fichas'],
         hint: 'Multiplica 2.5 por la ciega grande de 2.',
-        feedback: '2.5 ciegas grandes de 2 fichas cada una es una subida a 5 fichas.',
+        feedback: 'Con una ciega grande de 2 fichas, abrir a 2.5 ciegas grandes significa subir a 5 fichas.',
       },
       {
         prompt: 'En una partida en vivo de 1/3 todos se retiran hasta ti y abres a 3 ciegas grandes. ¿A cuánto subes?',
         options: ['9 fichas', '6 fichas', '12 fichas'],
         hint: 'La ciega grande es de 3 fichas. Multiplica por 3.',
-        feedback: 'Tres ciegas grandes de 3 fichas es una subida a 9. Anúncialo como subo a nueve.',
+        feedback: 'Tres ciegas grandes de 3 fichas suman 9. Di «subo a nueve».',
       },
       {
         prompt: 'Partida en vivo de 1/3, dos jugadores entraron de limp y tú hablarás después de ellos. Partes de una apertura de 3 ciegas grandes. ¿A cuánto subes?',
@@ -187,7 +187,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'Todos se retiran hasta ti y tienes dos ases. ¿Qué tan grande debería ser tu subida?',
         options: ['Más grande de lo normal, para proteger los ases', 'Del mismo tamaño que usas con todas las manos', 'Solo igualar la ciega grande'],
         hint: 'Un tamaño que cambia según tus cartas le dice a la mesa lo que tienes.',
-        feedback: 'Usa un solo tamaño para todas las manos desde el mismo asiento, así tu subida no revela nada.',
+        feedback: 'Desde el mismo asiento, usa el mismo tamaño de apertura para que el importe no delate la fuerza de tu mano.',
       },
       {
         prompt: 'Todos se retiran hasta ti en la ciega pequeña y decides jugar. ¿Qué tamaño usa la lección?',
@@ -228,7 +228,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: '¿Qué subida debería hacerte ajustar más tu rango?',
         options: ['Una subida desde under the gun', 'Una subida desde el botón'],
         hint: 'Pregúntate quién subió antes de mirar tus cartas.',
-        feedback: 'Una subida desde under the gun viene más o menos del 15% superior de las manos. Una subida desde el botón es mucho más amplia.',
+        feedback: 'En este ejemplo se abre cerca del 15% de las manos desde under the gun. El rango de apertura del botón es mucho más amplio.',
       },
     ],
   },
@@ -242,7 +242,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: 'Ya tienes 2 dentro, así que 4 más igualan la subida a 6.',
       },
       {
-        prompt: 'En la ciega grande enfrentas una subida de 2.5 ciegas grandes y el bote tiene 4 ciegas grandes. Igualas 1.5 más. ¿Con qué frecuencia debes ganar para quedar en equilibrio?',
+        prompt: 'En la ciega grande enfrentas una subida a 2.5 ciegas grandes y el bote tiene 4 ciegas grandes. Igualas 1.5 más. ¿Con qué frecuencia debes ganar para quedar en equilibrio?',
         options: ['38.5%', '27.3%', '33.3%'],
         hint: 'Divide 1.5 entre el bote después de tu call: 4 más 1.5.',
         feedback: '1.5 dividido entre 5.5 es 27.3% si no hay más apuestas ni comisión. La ciega que ya pusiste reduce el precio.',
@@ -254,7 +254,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: '2 dividido entre 6.5 es 30.8%. Dividir solo entre 4.5 olvida tu propio call.',
       },
       {
-        prompt: 'El botón sube 2.5 ciegas grandes y la ciega pequeña se retira. Tienes ocho-siete de picas en la ciega grande. ¿Te retiras o igualas?',
+        prompt: 'El botón sube a 2.5 ciegas grandes y la ciega pequeña se retira. Tienes ocho-siete de picas en la ciega grande. ¿Te retiras o igualas?',
         options: ['Me retiro', 'Igualo'],
         hint: 'Contra una subida amplia del botón, vale la pena defender con manos suited conectadas.',
         feedback: 'Iguala. 87s puede formar escaleras y colores, y el precio es bajo contra el rango amplio del botón.',
@@ -277,7 +277,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: '13 corazones menos los 4 que ves dejan 9 outs.',
       },
       {
-        prompt: 'Tienes ocho-siete y el flop es 9 6 2 sin color posible. ¿Cuántas cartas completan tu escalera?',
+        prompt: 'Tienes ocho-siete y el flop es 9 6 2 de tres palos distintos. ¿Cuántas cartas completan tu escalera en el turn?',
         options: ['4', '8', '6'],
         hint: 'Un cinco por abajo o un diez por arriba terminan la escalera.',
         feedback: 'Cuatro cincos y cuatro dieces: 8 outs para un proyecto de escalera abierta.',
@@ -309,25 +309,25 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         prompt: 'En el flop tienes un proyecto de color con 9 outs y estás all-in, así que ves ambas cartas. ¿Qué estima la regla del 4?',
         options: ['18%', '36%', '27%'],
         hint: 'Con dos cartas por salir, multiplica tus outs por 4.',
-        feedback: '9 por 4 es cerca del 36%. La probabilidad exacta es del 35%.',
+        feedback: 'Multiplicar 9 por 4 da una estimación del 36%. Al calcular la probabilidad de completar el color en el turn o en el river, obtenemos aproximadamente el 35%.',
       },
       {
         prompt: 'En el turn tienes un proyecto de escalera abierta con 8 outs. ¿Qué estima la regla del 2 para el river?',
         options: ['16%', '32%', '8%'],
         hint: 'Con una carta por salir, multiplica tus outs por 2.',
-        feedback: '8 por 2 es cerca del 16%. La probabilidad exacta es 8 de 46, 17.4%.',
+        feedback: '8 por 2 da una estimación del 16%. La probabilidad es de 8 entre 46, aproximadamente el 17.4%.',
       },
       {
         prompt: 'En el turn tienes un gutshot con 4 outs. ¿Qué estima la regla del 2?',
         options: ['4%', '16%', '8%'],
         hint: 'Una carta por salir: outs por 2.',
-        feedback: '4 por 2 es cerca del 8%. La probabilidad exacta es 4 de 46, 8.7%.',
+        feedback: '4 por 2 da una estimación del 8%. La probabilidad es de 4 entre 46, aproximadamente el 8.7%.',
       },
       {
-        prompt: 'La regla del 2 dice cerca del 18% para 9 outs en el turn. ¿Cuál es la probabilidad exacta, 9 de 46?',
+        prompt: 'La regla del 2 dice cerca del 18% para 9 outs en el turn. ¿A qué porcentaje equivale 9 de 46, redondeado a un decimal?',
         options: ['17.0%', '19.6%', '35.0%'],
         hint: 'Divide 9 entre 46.',
-        feedback: '9 dividido entre 46 es 19.6%. La regla del 2 se queda un poco corta en el turn.',
+        feedback: '9 dividido entre 46 da aproximadamente un 19.6%. La regla del 2 se queda un poco corta en el turn.',
       },
       {
         prompt: 'Enfrentas una apuesta en el flop y esperas otra apuesta grande en el turn si no ligas. ¿Qué estimación corresponde a tu call?',
@@ -336,10 +336,10 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: 'Usa outs por 2. La regla del 4 es para cuando tienes asegurado ver ambas cartas.',
       },
       {
-        prompt: 'All-in en el flop con un proyecto combinado de 15 outs, la regla del 4 dice 60%. ¿Cuál es la probabilidad exacta de ligar antes del river?',
+        prompt: 'Estás all-in en el flop con un proyecto combinado de 15 outs. La regla del 4 estima un 60%. ¿Cuál es la probabilidad de ligar en el turn o en el river, redondeada a un decimal?',
         options: ['60.0%', '54.1%', '45.0%'],
-        hint: 'Con muchos outs, la regla del 4 cuenta dos veces algunos desarrollos y se pasa.',
-        feedback: 'La probabilidad exacta es del 54.1%. Por encima de unos 9 outs, recorta la estimación de la regla del 4.',
+        hint: 'La regla del 4 puede sobreestimar el resultado. Calcula la probabilidad de fallar en ambas cartas y réstala del total.',
+        feedback: 'La probabilidad redondeada es del 54.1%. Con más de 9 outs, la regla del 4 sobreestima cada vez más la probabilidad de completar el proyecto.',
       },
     ],
   },
@@ -377,7 +377,7 @@ export const PRACTICE_ES_PHASE_3 = Object.freeze({
         feedback: '15 dividido entre 60 es 25%, una vez de cada cuatro.',
       },
       {
-        prompt: 'En el turn el bote es de 100 y tu rival apuesta 100. Tu proyecto de color liga en el river el 19.6% de las veces. Sin más apuestas por venir, ¿igualas o te retiras?',
+        prompt: 'En el turn el bote es de 100 y tu rival apuesta 100. Tu proyecto de color liga en el river el 19.6% de las veces. Si solo ganas al completar el color y no habrá más apuestas, ¿igualas o te retiras?',
         options: ['Igualo', 'Me retiro'],
         hint: 'Compara el precio de una apuesta del tamaño del bote con tu probabilidad de ligar.',
         feedback: 'Retírate. Una apuesta del tamaño del bote necesita 33.3%, más que tu 19.6% de probabilidad.',

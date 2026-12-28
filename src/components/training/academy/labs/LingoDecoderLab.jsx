@@ -37,7 +37,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'co-3bet-rainbow',
         sentence:
-            'Action folds to the CO who opens 3x, BTN 3-bets with AQs, BB cold-calls, CO folds. The flop is a dry K-high rainbow flop.',
+            'The CO opens to 3 BB, BTN 3-bets with AQs, BB cold-calls and CO folds. The flop is a dry K-high rainbow flop.',
         questions: [
             {
                 token: 'BTN 3-bets',
@@ -56,14 +56,14 @@ const LINGO_SCENARIOS = [
                 token: 'rainbow flop',
                 prompt: 'What does a "dry K-high rainbow flop" look like?',
                 options: [
-                    'Three different suits with few straight/flush draws (e.g., K♠ 7♦ 2♣)',
+                    'Three different suits with few immediate draws (e.g., K♠ 7♦ 2♣)',
                     'All three flop cards are the same suit',
                     'Three connected middle cards like 9-8-7',
                     'A flop with two Kings on the board',
                 ],
-                answer: 'Three different suits with few straight/flush draws (e.g., K♠ 7♦ 2♣)',
+                answer: 'Three different suits with few immediate draws (e.g., K♠ 7♦ 2♣)',
                 explanation:
-                    '"Rainbow" means three different suits (zero flush draws possible on the flop), and "dry" means disconnected cards with few straight draws.',
+                    'A rainbow flop has three suits. In Hold’em you can still make a backdoor flush if both remaining cards help. A dry flop offers few immediate draws.',
             },
         ],
     },
@@ -103,7 +103,7 @@ const LINGO_SCENARIOS = [
     {
         id: 'shove-iso-flip',
         sentence:
-            'Short stack shoves 14bb from UTG, MP isolates, everyone else folds - classic flip: AKo vs QQ.',
+            'The short stack shoves 14 BB from UTG, MP isolates, everyone else folds - classic flip: AKo vs QQ.',
         questions: [
             {
                 token: 'MP isolates',
@@ -268,18 +268,18 @@ const LINGO_SCENARIOS = [
     {
         id: 'deep-minclick-semibluff',
         sentence:
-            'Table is 200bb deep; Hero defends BB vs BTN min-click, check-raises the flop as a semi-bluff.',
+            'The table is 200 BB deep; Hero defends BB vs BTN min-click, check-raises the flop as a semi-bluff.',
         questions: [
             {
                 token: 'min-click',
                 prompt: 'What is a "min-click" (min-raise)?',
                 options: [
-                    'Raising to the smallest legal raise amount (e.g., 2bb preflop)',
+                    'Raising to the smallest legal raise amount (e.g., 2 BB in an unopened pot)',
                     'Folding immediately with one mouse click',
                     'Calling an all-in with pocket Deuces',
                     'Checking back on the river',
                 ],
-                answer: 'Raising to the smallest legal raise amount (e.g., 2bb preflop)',
+                answer: 'Raising to the smallest legal raise amount (e.g., 2 BB in an unopened pot)',
                 explanation:
                     'A "min-click" is a minimum legal raise (such as opening to 2x the Big Blind).',
             },

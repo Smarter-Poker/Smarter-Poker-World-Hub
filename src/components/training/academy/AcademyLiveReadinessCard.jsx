@@ -37,7 +37,7 @@ const BANKROLL_FORMATS = Object.freeze([
     singleBuyIn: '200 Credits (100BB)',
     stopLossCap: '600 Credits (3 Buy-Ins)',
     cushionTarget: '6,000 Credits (30 Buy-Ins)',
-    guidance: 'Standard Entry-Level Cardroom Cash Table - Cap Any Single Session At 3 Buy-Ins.',
+    guidance: 'This example uses three buy-ins. Set a personal loss limit before play and stop when you reach it.',
   },
   {
     id: 'cash-1-3',
@@ -45,12 +45,12 @@ const BANKROLL_FORMATS = Object.freeze([
     singleBuyIn: '300 Credits (100BB)',
     stopLossCap: '900 Credits (3 Buy-Ins)',
     cushionTarget: '9,000 Credits (30 Buy-Ins)',
-    guidance: 'Deeper Cardroom Cash Format - Step Away Immediately If Fatigue Or Tilt Appears.',
+    guidance: 'The blinds are higher here. Stop if you feel tired or upset, even if you are still within your limit.',
   },
   {
     id: 'daily-mtt',
-    label: 'Daily Tournament 60-150',
-    singleBuyIn: '100 Credits (Avg Entry)',
+    label: 'Tournament Example',
+    singleBuyIn: '100 Credits Per Entry',
     stopLossCap: '300 Credits (3 Entries Max)',
     cushionTarget: '3,000 Credits (30 Buy-Ins)',
     guidance: 'Higher-Variance Multi-Table Play - Set Your Re-Entry Limit Before Level 1 Starts.',
@@ -61,7 +61,7 @@ function resolveVerdictTier(scorePct, isGraduated) {
   if (isGraduated || scorePct >= 90) {
     return {
       title: 'Zero-To-Hero Graduate Ready',
-      subtitle: 'All 5 Pillars, Felt Lab Mechanics, And Live Discipline Verified',
+      subtitle: 'Use Your Practice Results To Choose What To Review',
       accent: '#4ADE80',
       badgeBg: 'rgba(74, 222, 128, 0.14)',
       badgeBorder: 'rgba(74, 222, 128, 0.42)',
@@ -70,8 +70,8 @@ function resolveVerdictTier(scorePct, isGraduated) {
   }
   if (scorePct >= 65) {
     return {
-      title: 'Live 1/2 Cardroom Ready',
-      subtitle: 'Ready For Your First Casino Session!',
+      title: 'Live Table Practice',
+      subtitle: 'Rehearse The First-Session Checklist With Play Credits',
       accent: '#00D4FF',
       badgeBg: 'rgba(0, 212, 255, 0.14)',
       badgeBorder: 'rgba(0, 212, 255, 0.42)',
@@ -81,7 +81,7 @@ function resolveVerdictTier(scorePct, isGraduated) {
   if (scorePct >= 35) {
     return {
       title: 'Home Game Ready',
-      subtitle: 'Confident For Friendly Low-Stakes Play',
+      subtitle: 'Try Hosting A Play-Credit Practice Game',
       accent: '#38BDF8',
       badgeBg: 'rgba(56, 189, 248, 0.14)',
       badgeBorder: 'rgba(56, 189, 248, 0.4)',
@@ -412,7 +412,7 @@ export default function AcademyLiveReadinessCard({
             }}
           >
             <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-              100BB Single Buy-In
+              {selectedFormat.id === 'daily-mtt' ? 'One Tournament Entry' : '100 BB Buy-In'}
             </div>
             <strong style={{ fontSize: 14.5, color: '#00D4FF', display: 'block', marginTop: 2 }}>
               {selectedFormat.singleBuyIn}
@@ -428,7 +428,7 @@ export default function AcademyLiveReadinessCard({
             }}
           >
             <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-              3-Buy-In Session Stop-Loss Cap
+              {selectedFormat.id === 'daily-mtt' ? 'Example Entry Limit' : 'Example Loss Limit'}
             </div>
             <strong style={{ fontSize: 14.5, color: '#FCA5A5', display: 'block', marginTop: 2 }}>
               {selectedFormat.stopLossCap}
@@ -444,7 +444,7 @@ export default function AcademyLiveReadinessCard({
             }}
           >
             <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-              30-Buy-In Cushion Target
+              Example Reserve
             </div>
             <strong style={{ fontSize: 14.5, color: '#86EFAC', display: 'block', marginTop: 2 }}>
               {selectedFormat.cushionTarget}

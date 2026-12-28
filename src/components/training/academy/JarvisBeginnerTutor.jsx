@@ -101,14 +101,14 @@ const DEFAULT_PROMPTS_BY_PHASE = {
     'What should I do if someone tries an angle-shoot?',
   ],
   3: [
-    'Why is open-limping bad before the flop?',
+    'When can open-limping cost me chips?',
     'Explain pot odds and Rule of 4 and 2 simply',
     'What makes a hand dominated?',
   ],
   4: [
     'When should I C-bet small vs. large?',
-    'What are the only two reasons to bet?',
-    'Why should I believe low-stakes turn raises?',
+    'How do value bets, bluffs and equity denial work?',
+    'How can I evaluate a turn raise at low stakes?',
   ],
   5: [
     'How do I exploit a Calling Station vs. a Nit?',
@@ -161,7 +161,7 @@ const QUICK_TOPIC_DOMAINS = Object.freeze([
   {
     id: 'plo-2-card',
     label: 'PLO 2-Card Rule',
-    prompt: 'Explain the mandatory two hole cards rule of PLO Omaha',
+    prompt: 'Why must I use exactly two hole cards and three board cards in pot-limit Omaha?',
   },
   {
     id: 'lesson-trap',

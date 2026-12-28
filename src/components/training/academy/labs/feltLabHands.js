@@ -8,6 +8,7 @@
  * ===========================================================================
  */
 
+import { feltDraw } from './feltLabDraws.mjs';
 import {
   RANKS,
   SUITS,
@@ -26,7 +27,7 @@ export const AI_PERSONAS = {
     accent: '#4ADE80',
     note: 'Calls too much with weak pairs; rarely bluffs.',
     topLeak: 'Refuses to fold any pair or weak draw, calling down far too wide across flop, turn, and river.',
-    counterPlay: 'Value bet relentlessly for three streets with Top Pair or better, and stop running multi-street pure bluffs.',
+    counterPlay: 'Bet for value when weaker hands can call. Reassess top pair as the board changes and bluff less often.',
   },
   tina: {
     id: 'tina',
@@ -36,9 +37,9 @@ export const AI_PERSONAS = {
     archetypeTag: 'Tight-Passive Nit',
     vpipPfr: '14% / 10%',
     accent: '#38BDF8',
-    note: 'Folds wide; big raises almost always mean monsters.',
-    topLeak: 'Over-folds blinds and dry flops, and only puts heavy chips in postflop with two pair, sets, or better.',
-    counterPlay: 'Steal her blinds aggressively, C-bet dry flops small, and make disciplined folds when she raises big.',
+    note: 'Folds often. Large raises usually signal strength.',
+    topLeak: 'Folds too often in the blinds and on dry flops. Rarely raises big after the flop without two pair or better.',
+    counterPlay: 'Look for chances to steal the blinds. Consider a small continuation bet on dry flops and respect large raises.',
   },
   mike: {
     id: 'mike',
@@ -50,7 +51,7 @@ export const AI_PERSONAS = {
     accent: '#F87171',
     note: 'Over-bluffs relentlessly across all streets.',
     topLeak: 'Over-bluffs relentlessly with air and weak draws, firing far too high a frequency across all three streets.',
-    counterPlay: 'Call down wider with strong Top Pair bluff-catchers, let him fire into your value hands, and avoid hero-bluffing him.',
+    counterPlay: 'Consider calling more often with strong top pairs. Let him keep bluffing when you have a strong hand.',
   },
   sam: {
     id: 'sam',
@@ -61,8 +62,8 @@ export const AI_PERSONAS = {
     vpipPfr: '22% / 18%',
     accent: '#00D4FF',
     note: 'Balanced regular who respects odds and position.',
-    topLeak: 'Plays tight, disciplined ranges and respects balanced pressure while punishing loose, -EV draw chases.',
-    counterPlay: 'Respect his early-position opens, call draws strictly when equity beats pot odds, and value bet thick when you beat Top Pair.',
+    topLeak: 'Plays a narrow range from early position and often charges draws a high price.',
+    counterPlay: 'Respect early opens. Compare the price with your equity and consider what you could win or lose on later streets.',
   },
 };
 
@@ -211,7 +212,7 @@ export const CURATED_HANDS = [
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: "A raise builds the pot with two high cards of the same suit.",
-        feedbackBad: "Your ace and queen can win a strong pair or a flush. Try a raise.",
+        feedbackBad: "Your ace and queen can make a strong pair or a flush. Try a raise.",
       },
       flop: {
         facingBet: 0,
@@ -225,7 +226,7 @@ export const CURATED_HANDS = [
       },
       turn: {
         facingBet: 28,
-        villainActionText: "A four arrives. Tina bets 28 chips. She usually bets this much only with a strong hand.",
+        villainActionText: "A four arrives. You check. Tina bets 28 chips. She usually bets this much only with a strong hand.",
         raiseSize: 65,
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
@@ -234,7 +235,7 @@ export const CURATED_HANDS = [
       },
       river: {
         facingBet: 45,
-        villainActionText: "The river brings a nine. Tina bets another 45 chips.",
+        villainActionText: "The river brings a nine. You check. Tina bets another 45 chips.",
         raiseSize: 95,
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
@@ -425,7 +426,7 @@ export const CURATED_HANDS = [
         raiseSize: 70,
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
-        feedbackGood: "Your draw missed. Queen-high is a weak hand to call with here.",
+        feedbackGood: "Your draw missed. You have king-high with a queen kicker, a weak hand to call with here.",
         feedbackBad: "There are no more cards to come. A fold keeps the remaining chips in your stack.",
       },
     },
@@ -530,7 +531,7 @@ export const CURATED_HANDS = [
       },
       flop: {
         facingBet: 0,
-        villainActionText: "The flop brings two spades, a seven and a six. Mike checks.",
+        villainActionText: "The flop brings the seven and six of spades and the two of clubs. Mike checks.",
         betSize: 9,
         goodActions: ['bet'],
         goodIntent: 'bluff',
@@ -610,8 +611,8 @@ export const CURATED_HANDS = [
         goodActions: ['bet', 'check'],
         goodIntent: 'bluff',
         villainResponseOnAggro: 'fold',
-        feedbackGood: "A small bet may win now. Checking keeps the pot small with king-high.",
-        feedbackBad: "You can check for free or bet to give Tina the chance to fold.",
+        feedbackGood: "A small bet may win now. Checking keeps the pot small with ace-high.",
+        feedbackBad: "Checking costs nothing. A bluff aims to make a better hand fold.",
       },
       river: {
         facingBet: 0,
@@ -620,7 +621,7 @@ export const CURATED_HANDS = [
         goodActions: ['check', 'bet'],
         goodIntent: 'bluff',
         villainResponseOnAggro: 'fold',
-        feedbackGood: "Checking lets you show king-high for free. A bluff aims to make a better hand fold.",
+        feedbackGood: "Checking lets you show ace-high with a king kicker for free. A bluff aims to make a better hand fold.",
         feedbackBad: "You can check for free here. There is no bet to match.",
       },
     },
@@ -675,7 +676,7 @@ export const CURATED_HANDS = [
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
         feedbackGood: "The turn did little for your hand. You can check and see the river.",
-        feedbackBad: "There is no bet to call. Checking saves chips with queen-high.",
+        feedbackBad: "There is no bet to call. Checking saves chips with king-high.",
       },
       river: {
         facingBet: 0,
@@ -684,7 +685,7 @@ export const CURATED_HANDS = [
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
         feedbackGood: "Checking lets you reach the comparison without risking more chips.",
-        feedbackBad: "With queen-high against a frequent caller, a bluff is unlikely to make a pair fold.",
+        feedbackBad: "With king-high against a frequent caller, a bluff is unlikely to make a pair fold.",
       },
     },
   },
@@ -828,35 +829,6 @@ function classifyPreflopStrength(hero) {
   return { tier: 'marginal', label: 'Speculative Hand' };
 }
 
-function countQuickDrawOuts(hero, board) {
-  if (board.length < 3 || board.length >= 5) return 0;
-  const all = [...hero, ...board];
-  const suitCounts = {};
-  for (const c of all) {
-    suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1;
-  }
-  let outs = 0;
-  for (const [s, cnt] of Object.entries(suitCounts)) {
-    if (cnt === 4 && hero.some((c) => c.suit === s)) {
-      outs += 9;
-      break;
-    }
-  }
-  const uniq = Array.from(new Set(all.map((c) => RANK_VAL_MAP[c.rank]))).sort((a, b) => a - b);
-  let maxRun = 1;
-  let run = 1;
-  for (let i = 1; i < uniq.length; i += 1) {
-    if (uniq[i] - uniq[i - 1] === 1) {
-      run += 1;
-      if (run > maxRun) maxRun = run;
-    } else {
-      run = 1;
-    }
-  }
-  if (maxRun >= 4) outs += 8;
-  return Math.min(15, outs);
-}
-
 function isTopPairOrOverpair(hero, board, evalObj) {
   if (!evalObj || evalObj.category !== 1) return false;
   const boardVals = board.map((c) => RANK_VAL_MAP[c.rank]).sort((a, b) => b - a);
@@ -900,7 +872,7 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
     sb: 1,
     bb: 2,
     heroBlind,
-    label: 'SB 1 chips / BB 2 chips',
+    label: 'SB 1 chip / BB 2 chips',
   };
 
   const preStrength = classifyPreflopStrength(hero);
@@ -910,8 +882,8 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
   const turnEvalVillain = evaluateBestHand([...villainCodes, ...boardCodes.slice(0, 4)]);
   const showdown = resolveShowdown(heroCodes, villainCodes, boardCodes);
 
-  const flopOuts = countQuickDrawOuts(hero, board.slice(0, 3));
-  const turnOuts = countQuickDrawOuts(hero, board.slice(0, 4));
+  const flopOuts = feltDraw(hero, board.slice(0, 3), flopEvalHero.category).outs;
+  const turnOuts = feltDraw(hero, board.slice(0, 4), turnEvalHero.category).outs;
   const heroFlopTop = isTopPairOrOverpair(hero, board.slice(0, 3), flopEvalHero);
   const heroTurnTop = isTopPairOrOverpair(hero, board.slice(0, 4), turnEvalHero);
   const heroRiverTop = isTopPairOrOverpair(hero, board, showdown.playerA);
@@ -926,12 +898,13 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
     const goodPre =
       preStrength.tier === 'premium' || preStrength.tier === 'playable'
         ? ['raise']
-        : ['fold', 'raise'];
-    const preflopText = isOrbit
-      ? matchup.heroPos === 'SB'
-        ? `Orbit Hand ${overrides.orbitIndex}/6 (SB). Action folds to you after posting 1 chips SB against ${persona.name} (${persona.style}) in BB (2 chips).`
-        : `Orbit Hand ${overrides.orbitIndex}/6 (${matchup.heroPos}). Blinds (1 chips/2 chips) posted - action folds to you against ${persona.name} (${persona.style}) in ${matchup.villainPos}.`
-      : `Action folds to you in ${matchup.heroPos}. ${persona.name} (${persona.style}) defends ${matchup.villainPos}.`;
+        : ['fold'];
+    const action = matchup.heroPos === 'UTG'
+      ? 'You are first to act.'
+      : matchup.heroPos === 'SB'
+      ? 'Everyone folded to you. You posted 1 chip and need 1 more to call.'
+      : 'Everyone before you folded.';
+    const preflopText = `${isOrbit ? `Orbit Hand ${overrides.orbitIndex}/6. ` : ''}You are in the ${matchup.heroPos}. ${action} ${persona.name} (${persona.style}) is in the ${matchup.villainPos}.`;
     preflop = {
       pot: 3,
       facingBet: openFacingBet,
@@ -941,12 +914,12 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
       villainResponseOnAggro: 'call',
       feedbackGood:
         goodPre.includes('raise') && !goodPre.includes('fold')
-          ? `Clean ${matchup.heroPos} open-raise with ${formatCards(hero)} (${preStrength.label}) in position against ${persona.name}.`
-          : `Disciplined ${matchup.heroPos} decision with speculative ${formatCards(hero)} against ${persona.name}.`,
+          ? `You raised with ${formatCards(hero)}. If ${persona.name} calls, you act ${matchup.heroInPositionPost ? "last" : "first"} after the flop.`
+          : `Folding ${formatCards(hero)} from the ${matchup.heroPos} avoids committing more chips with a speculative hand.`,
       feedbackBad:
         goodPre[0] === 'raise'
-          ? `Open-raise ${formatCards(hero)} from ${matchup.heroPos} to take the initiative and play in position.`
-          : `Tighten up with weak offsuit holdings or raise selectively from late position.`,
+          ? `Open-raise ${formatCards(hero)} from ${matchup.heroPos} to give the players behind you a choice between paying more and folding.`
+          : `This exercise folds speculative hands here. Consider the players behind you and the risk of making a second-best pair.`,
     };
     estPot = 13;
   } else {
@@ -958,10 +931,7 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
         : preStrength.tier === 'playable'
         ? ['call', 'raise']
         : ['fold'];
-    const preflopText =
-      isOrbit && matchup.heroPos === 'BB'
-        ? `Orbit Hand ${overrides.orbitIndex}/6 (BB). ${persona.name} (${persona.style}) opens 6 chips from ${matchup.villainPos}. You posted the 2 chips BB and need 4 chips more to call.`
-        : `${persona.name} (${persona.style}) opens 6 chips from ${matchup.villainPos}. Action is on you in ${matchup.heroPos}.`;
+    const preflopText = `${isOrbit ? `Orbit Hand ${overrides.orbitIndex}/6. ` : ''}${persona.name} (${persona.style}) opens to 6 chips from the ${matchup.villainPos}. ${matchup.heroPos === 'BB' ? 'You posted the 2-chip big blind and need 4 more to call.' : `You are in the ${matchup.heroPos}.`}`;
     preflop = {
       pot: 9,
       facingBet: facingPre,
@@ -971,17 +941,19 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
       villainResponseOnAggro: 'call',
       feedbackGood:
         goodPre[0] === 'fold'
-          ? `Disciplined preflop fold with ${formatCards(hero)} facing a 6 chips raise from ${persona.name}.`
-          : `Profitable preflop continue with ${formatCards(hero)} (${preStrength.label}) against ${persona.name} (${persona.vpipPfr}).`,
+          ? `Disciplined preflop fold with ${formatCards(hero)} facing a raise to 6 chips from ${persona.name}.`
+          : `This exercise continues with ${formatCards(hero)} against ${persona.name}. Consider the opening range and the price offered.`,
       feedbackBad:
         goodPre[0] === 'fold'
-          ? `Folding weak dominated hands like ${formatCards(hero)} facing a raise saves big blinds over thousands of hands.`
-          : `${formatCards(hero)} is too strong to fold against ${persona.name} opening range.`,
+          ? `This exercise folds ${formatCards(hero)} to the raise. A weak pair may cost more chips later.`
+          : `Consider calling or reraising with ${formatCards(hero)} against this opening range.`,
     };
     estPot = 15;
   }
 
-  // ---------------- FLOP ----------------
+  // Out of position, a decision facing a bet starts after a scripted check.
+  const betText = chips => `${matchup.heroInPositionPost ? '' : 'You check. '}${persona.name} bets ${chips} chips.`;
+  const firstAction = matchup.heroInPositionPost ? `${persona.name} checks to you.` : 'You act first.';
   const flopBoardText = formatCards(board.slice(0, 3));
   const villainBetsFlop =
     !matchup.heroInPositionPost ||
@@ -1002,16 +974,16 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
     flop = {
       facingBet: flopBetAmt,
       raiseSize: roundEven(flopBetAmt * 2.8, 12),
-      villainActionText: `Flop ${flopBoardText}. ${persona.name} fires ${flopBetAmt} chips into the pot.`,
+      villainActionText: `Flop ${flopBoardText}. ${betText(flopBetAmt)}`,
       goodActions: goodFlop,
       villainResponseOnAggro: persona.id === 'tina' && flopEvalVillain.category < 2 ? 'fold' : 'call',
       feedbackGood: heroStrongFlop
-        ? `Strong continue with ${flopEvalHero.description} on ${flopBoardText} against ${persona.name}.`
+        ? `You continue with ${flopEvalHero.description} on ${flopBoardText} against ${persona.name}.`
         : heroMediumFlop
-        ? `Solid flop call with ${flopEvalHero.description}${flopOuts >= 8 ? ` and ${flopOuts} draw outs` : ''}.`
-        : `Disciplined flop fold with ${flopEvalHero.description} facing ${flopBetAmt} chips pressure.`,
+        ? `Solid flop call with ${flopEvalHero.description}${flopOuts >= 8 ? ` and ${flopOuts} possible improvements` : ''}.`
+        : `Disciplined flop fold with ${flopEvalHero.description} facing a bet.`,
       feedbackBad: heroStrongFlop
-        ? `Never fold ${flopEvalHero.description} on ${flopBoardText} - continue for value.`
+        ? `With ${flopEvalHero.description} on ${flopBoardText}, consider which weaker hands might bet.`
         : heroMediumFlop
         ? `Your ${flopEvalHero.description}${flopOuts >= 8 ? ` (${flopOuts} outs)` : ''} has enough equity to continue on ${flopBoardText}.`
         : `With ${flopEvalHero.description} and no strong draw, folding saves chips against ${persona.name}.`,
@@ -1031,18 +1003,18 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
       facingBet: 0,
       betSize: heroFlopBet,
       goodIntent: heroValueFlop ? 'value' : 'bluff',
-      villainActionText: `Flop ${flopBoardText}. ${persona.name} checks to you.`,
+      villainActionText: `Flop ${flopBoardText}. ${firstAction}`,
       goodActions: goodFlop,
       villainResponseOnAggro:
         persona.id === 'tina' && flopEvalVillain.category === 0 ? 'fold' : 'call',
       feedbackGood: heroValueFlop
         ? `Clean flop value bet with ${flopEvalHero.description} on ${flopBoardText}.`
         : heroDrawFlop
-        ? `Strong semi-bluff or pot-control play with ${flopOuts} draw outs on ${flopBoardText}.`
+        ? `Strong semi-bluff or pot-control play with ${flopOuts} possible improvements on ${flopBoardText}.`
         : `Smart flop line with ${flopEvalHero.description} against ${persona.name}.`,
       feedbackBad: heroValueFlop
-        ? `Bet ${flopEvalHero.description} for value on ${flopBoardText} instead of missing thin streets.`
-        : `Checking back missed hands against ${persona.name} (${persona.style}) protects your stack.`,
+        ? `Bet ${flopEvalHero.description} for value on ${flopBoardText} if weaker hands can call.`
+        : `Checking here against ${persona.name} (${persona.style}) protects your stack.`,
     };
     estPot += heroValueFlop ? heroFlopBet * 2 : 0;
   }
@@ -1071,17 +1043,17 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
     turn = {
       facingBet: turnBetAmt,
       raiseSize: roundEven(turnBetAmt * 2.5, 20),
-      villainActionText: `Turn ${turnCardText}. ${persona.name} barrels ${turnBetAmt} chips.`,
+      villainActionText: `Turn ${turnCardText}. ${betText(turnBetAmt)}`,
       goodActions: goodTurn,
       villainResponseOnAggro: 'call',
       feedbackGood:
         goodTurn[0] === 'fold'
           ? `Disciplined turn fold with ${turnEvalHero.description} against heavy pressure from ${persona.name}.`
-          : `Composed turn continue with ${turnEvalHero.description}${turnOuts >= 8 ? ` (${turnOuts} outs)` : ''}.`,
+          : `You continue with ${turnEvalHero.description}${turnOuts >= 8 ? ` (${turnOuts} outs)` : ''}.`,
       feedbackBad:
         goodTurn[0] === 'fold'
-          ? `Calling ${turnBetAmt} chips with ${turnEvalHero.description} is -EV when ${persona.name} polarizes the turn.`
-          : `${turnEvalHero.description} is strong enough to continue against ${persona.name} turn barrel.`,
+          ? `This exercise prefers folding ${turnEvalHero.description}. Consider the price and how often ${persona.name} bluffs.`
+          : `${turnEvalHero.description} is strong enough to continue against this turn bet in the exercise.`,
     };
     estPot += turnBetAmt * 2;
   } else {
@@ -1097,13 +1069,13 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
       facingBet: 0,
       betSize: heroTurnBet,
       goodIntent: heroValueTurn ? 'value' : 'bluff',
-      villainActionText: `Turn ${turnCardText}. ${persona.name} checks over to you.`,
+      villainActionText: `Turn ${turnCardText}. ${firstAction}`,
       goodActions: goodTurn,
       villainResponseOnAggro:
         persona.id === 'tina' && turnEvalVillain.category === 0 ? 'fold' : 'call',
       feedbackGood: heroValueTurn
-        ? `Strong turn value barrel with ${turnEvalHero.description} on ${turnCardText}.`
-        : `Disciplined turn check back with ${turnEvalHero.description} to control the pot.`,
+        ? `Turn value bet with ${turnEvalHero.description} on ${turnCardText}.`
+        : `With ${turnEvalHero.description}, checking keeps the pot smaller.${heroSemiBluffTurn ? " Betting can also win a fold." : ""}`,
       feedbackBad: heroValueTurn
         ? `Keep building value on the turn with ${turnEvalHero.description}!`
         : `Do not over-bluff ${turnEvalHero.description} into ${persona.name} (${persona.style}).`,
@@ -1124,33 +1096,32 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
 
   if (villainBetsRiver) {
     const heroValueRaise = showdown.playerA.category >= 3 && heroWinsRiver;
-    const heroClearCall =
-      heroWinsRiver && (showdown.playerA.category >= 2 || heroRiverTop || persona.id === 'mike');
-    const heroThinCall = isSplitRiver && showdown.playerA.category >= 2;
     const goodRiver = heroValueRaise
       ? ['raise', 'call']
-      : heroClearCall || heroThinCall
+      : heroWinsRiver || isSplitRiver
       ? ['call']
       : ['fold'];
     river = {
       facingBet: riverBetAmt,
       raiseSize: roundEven(riverBetAmt * 2.4, 24),
-      villainActionText: `River ${riverCardText}. ${persona.name} fires ${riverBetAmt} chips on the final street.`,
+      villainActionText: `River ${riverCardText}. ${betText(riverBetAmt)}`,
       goodActions: goodRiver,
       villainResponseOnAggro: 'call',
-      feedbackGood:
-        goodRiver[0] === 'fold'
-          ? `Sharp river fold with ${showdown.playerA.description} - ${persona.name} held ${showdown.playerB.description}.`
-          : `Mathematically sound river ${goodRiver[0]} with ${showdown.playerA.description} against ${persona.name} (${showdown.playerB.description}).`,
-      feedbackBad:
-        goodRiver[0] === 'fold'
-          ? `Paying off ${riverBetAmt} chips with ${showdown.playerA.description} loses to ${persona.name} ${showdown.playerB.description}.`
-          : `With ${showdown.playerA.description}, you have the best hand against ${persona.name} ${showdown.playerB.description} - do not fold!`,
+      feedbackGood: isSplitRiver
+        ? `Calling splits the pot. Both hands make ${showdown.playerA.description}.`
+        : heroWinsRiver
+        ? `Your ${showdown.playerA.description} beats ${persona.name}’s ${showdown.playerB.description} in this deal.`
+        : `You folded. In this deal, ${persona.name} had ${showdown.playerB.description}.`,
+      feedbackBad: isSplitRiver
+        ? 'The best five cards tie. Calling keeps your share of the pot.'
+        : heroWinsRiver
+        ? `Your ${showdown.playerA.description} wins at showdown here. Consider which weaker hands might bet.`
+        : `Your ${showdown.playerA.description} loses to ${persona.name}’s ${showdown.playerB.description} here. Consider the price and possible bluffs.`,
     };
   } else {
-    const heroStrongValue = showdown.playerA.category >= 2 || (heroRiverTop && heroWinsRiver);
+    const heroStrongValue = heroWinsRiver && (showdown.playerA.category >= 2 || heroRiverTop);
     const heroThinValue = showdown.playerA.category === 1 && heroWinsRiver;
-    const bluffNitRiver = persona.id === 'tina' && showdown.playerA.category === 0;
+    const bluffNitRiver = persona.id === 'tina' && showdown.playerA.category === 0 && !heroWinsRiver && !isSplitRiver;
     const goodRiver = heroStrongValue
       ? ['bet']
       : heroThinValue
@@ -1163,18 +1134,22 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
       facingBet: 0,
       betSize: heroRiverBet,
       goodIntent: heroStrongValue || heroThinValue ? 'value' : 'bluff',
-      villainActionText: `River ${riverCardText}. ${persona.name} checks to you on the river.`,
+      villainActionText: `River ${riverCardText}. ${firstAction}`,
       goodActions: goodRiver,
       villainResponseOnAggro:
         persona.id === 'tina' && showdown.playerB.category === 0 ? 'fold' : 'call',
-      feedbackGood: heroStrongValue
-        ? `Textbook river value bet with ${showdown.playerA.description} beating ${showdown.playerB.description}.`
+      feedbackGood: isSplitRiver
+        ? 'The best five cards tie. Checking leads to a split pot.'
+        : heroStrongValue
+        ? `A bet targets weaker hands with ${showdown.playerA.description}.`
         : heroThinValue
-        ? `Solid river line with ${showdown.playerA.description} for thin value or showdown control.`
-        : `Disciplined river check back with ${showdown.playerA.description} instead of donating chips.`,
+        ? 'You can check for a showdown or make a small value bet if weaker hands call.'
+        : bluffNitRiver
+        ? 'A bluff can work against a frequent folder. Checking is also reasonable.'
+        : `Checking keeps you from risking more chips with ${showdown.playerA.description}.`,
       feedbackBad: heroStrongValue
-        ? `Value bet ${showdown.playerA.description} when checked to on the river!`
-        : `Checking back ${showdown.playerA.description} saves chips against ${persona.name} (${persona.style}).`,
+        ? `Consider betting ${showdown.playerA.description} for value against weaker hands.`
+        : `Checking ${showdown.playerA.description} avoids risking more chips.`,
     };
   }
 

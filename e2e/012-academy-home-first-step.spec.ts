@@ -98,12 +98,12 @@ test('a fresh phone opens each Academy destination without starting a lesson', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('a reader jumps by page number and returns to their actual last lesson', async ({ page }) => {
+test('a reader jumps by lesson number and returns to their actual last lesson', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/hub/poker-academy');
   await expect(page.getByRole('heading', { name: 'Course Overview' })).toBeVisible();
-  const jump = page.getByRole('region', { name: 'Jump To Page' });
-  const input = jump.getByLabel('Page Number');
+  const jump = page.getByRole('region', { name: 'Jump To Lesson' });
+  const input = jump.getByLabel('Lesson Number');
   for (const value of ['0', '1.5', '101', 'abc']) {
     await input.fill(value);
     await input.press('Enter');
@@ -111,7 +111,7 @@ test('a reader jumps by page number and returns to their actual last lesson', as
     await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   }
   await input.fill('100');
-  await expect(jump).toContainText('Page 100');
+  await expect(jump).toContainText('Lesson 100');
   await expect(jump).toContainText('Chapter 5');
   await input.fill('2');
   await expect(jump).toContainText('How A Hand Is Won');
@@ -171,7 +171,7 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').readerPage)).toBe(2);
   await page.goto('/hub/poker-academy');
   await expect(page.getByRole('heading', { name: /^How A Hand Is Won$/i })).toBeVisible();
-  await expect(page.getByText(/Page 2 Of 100/i).first()).toBeVisible();
+  await expect(page.getByText(/Lesson 2 Of 100/i).first()).toBeVisible();
   const resume = page.getByRole('link', { name: 'Continue Learning' });
   await expect(resume).toHaveAttribute('href', /lesson=lesson-1-1-2&step=2$/);
   await resume.click();
@@ -197,11 +197,11 @@ test('an open Academy follows account changes and discards a delayed progress re
   const first = page.getByRole('link', { name: 'Start My First Lesson', exact: true });
   await expect(first).toBeVisible();
   // Home renders the guest link on the server. Wait for its interactive page preview before sending a storage event.
-  const jump = page.getByRole('region', { name: 'Jump To Page' });
-  const pageNumber = jump.getByLabel('Page Number');
+  const jump = page.getByRole('region', { name: 'Jump To Lesson' });
+  const lessonNumber = jump.getByLabel('Lesson Number');
   await expect(async () => {
-    await pageNumber.fill('');
-    await pageNumber.fill('2');
+    await lessonNumber.fill('');
+    await lessonNumber.fill('2');
     await expect(jump).toContainText('How A Hand Is Won', { timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await page.evaluate(id => {

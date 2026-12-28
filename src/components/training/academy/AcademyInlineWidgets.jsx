@@ -127,11 +127,11 @@ export function SvgOvalPokerTable({
  * 2. Interactive Pot Odds & Rule Of 4 And 2 Sandbox
  */
 const DRAW_PRESETS = [
-  { label: 'Set (2)', outs: 2 },
-  { label: 'Gutshot (4)', outs: 4 },
-  { label: 'OESD (8)', outs: 8 },
-  { label: 'Flush (9)', outs: 9 },
-  { label: 'Combo (15)', outs: 15 },
+  { label: 'Set draw (2)', outs: 2 },
+  { label: 'Gutshot draw (4)', outs: 4 },
+  { label: 'Open-ended draw (8)', outs: 8 },
+  { label: 'Flush draw (9)', outs: 9 },
+  { label: 'Combo draw (15)', outs: 15 },
 ];
 
 export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
@@ -143,7 +143,8 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
   const breakEven = requiredEquity(facingBet, potSize);
   const exactEquity = street === 'flop' ? hitByRiver(outs) : hitOnRiver(outs);
   const shortcutEquity = street === 'flop' ? ruleOfFour(outs) : ruleOfTwo(outs);
-  const isPlusEv = exactEquity >= breakEven;
+  const isBreakEven = Math.abs(exactEquity - breakEven) < Number.EPSILON;
+  const isPlusEv = exactEquity > breakEven;
   const edgePct = (exactEquity - breakEven) * 100;
   const oddsRatio = ((potSize + facingBet) / Math.max(facingBet, 1)).toFixed(2);
 
@@ -393,15 +394,17 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         style={{
           padding: '12px 14px',
           borderRadius: 6,
-          background: isPlusEv ? 'rgba(74, 222, 128, 0.14)' : 'rgba(248, 113, 113, 0.14)',
-          border: isPlusEv ? '1px solid #4ADE80' : '1px solid #F87171',
-          color: isPlusEv ? '#86EFAC' : '#FCA5A5',
+          background: isBreakEven ? 'rgba(56, 189, 248, 0.14)' : isPlusEv ? 'rgba(74, 222, 128, 0.14)' : 'rgba(248, 113, 113, 0.14)',
+          border: isBreakEven ? '1px solid #38BDF8' : isPlusEv ? '1px solid #4ADE80' : '1px solid #F87171',
+          color: isBreakEven ? '#BAE6FD' : isPlusEv ? '#86EFAC' : '#FCA5A5',
           fontSize: 13.5,
           fontWeight: 800,
           lineHeight: 1.5,
         }}
       >
-        {isPlusEv
+        {isBreakEven
+          ? 'BREAK EVEN (0 EV). Calling and folding have the same expected value under these assumptions.'
+          : isPlusEv
           ? `CALL (+EV) - Your ${pct(exactEquity, 1)} Exact Equity Beats The ${pct(breakEven, 1)} Break-Even Threshold By ${edgePct.toFixed(1)} Percentage Points.`
           : `FOLD (Call Is -EV) - Your ${pct(exactEquity, 1)} Exact Equity Falls Short Of The ${pct(breakEven, 1)} Break-Even Threshold By ${Math.abs(edgePct).toFixed(1)} Percentage Points.`}
       </div>
@@ -880,7 +883,6 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
     [winRate, sim.sdBb100, bankrollBuyIns],
   );
 
-  const inSafetyZone = bankrollBuyIns >= 30;
   const survivedBankroll = sim.lowestPoint > -bankrollBuyIns;
 
   // Build SVG path coordinates
@@ -1001,7 +1003,7 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
             <label htmlFor="sp-var-bankroll" style={{ color: '#CBD5E1', fontWeight: 700 }}>
               Session Bankroll
             </label>
-            <strong style={{ color: inSafetyZone ? '#00D4FF' : '#FCA5A5' }}>
+            <strong style={{ color: survivedBankroll ? '#00D4FF' : '#FCA5A5' }}>
               {countLabel(bankrollBuyIns, 'Buy-In')}
             </strong>
           </div>
@@ -1121,24 +1123,24 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
         </div>
       </div>
 
-      {/* 30-Buy-In Safety Zone Explanation */}
+      {/* Compare the opening bankroll with the lowest cumulative result, not the peak-to-trough drawdown. */}
       <div
         style={{
           padding: 12,
           borderRadius: 6,
-          background: inSafetyZone && survivedBankroll ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)',
-          border: inSafetyZone && survivedBankroll ? '1px solid rgba(74, 222, 128, 0.35)' : '1px solid rgba(248, 113, 113, 0.35)',
+          background: survivedBankroll ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+          border: survivedBankroll ? '1px solid rgba(74, 222, 128, 0.35)' : '1px solid rgba(248, 113, 113, 0.35)',
           fontSize: 13,
           color: '#E2E8F0',
           lineHeight: 1.55,
         }}
       >
-        <strong style={{ color: inSafetyZone ? '#86EFAC' : '#FCA5A5' }}>
-          30-Buy-In Safety Zone ({countLabel(bankrollBuyIns, 'Buy-In')} Selected):
+        <strong style={{ color: survivedBankroll ? '#86EFAC' : '#FCA5A5' }}>
+          Simulated Bankroll ({countLabel(bankrollBuyIns, 'Buy-In')} Selected):
         </strong>{' '}
-        {inSafetyZone
-          ? `Your ${countLabel(bankrollBuyIns, 'Buy-In')} cushion sits inside the educational 30+ buy-in safety zone, absorbing a -${sim.maxDownswing.toFixed(1)} buy-in swing without forcing you out of the game.`
-          : `At ${countLabel(bankrollBuyIns, 'Buy-In')}, normal short-term variance (like a -${sim.maxDownswing.toFixed(1)} buy-in swing) puts severe pressure on a winning player. Aim for at least 30 buy-ins in play-credit practice simulations.`}
+        {survivedBankroll
+          ? `The starting ${countLabel(bankrollBuyIns, 'Buy-In')} lasted through this simulation. The largest drop from a peak was ${sim.maxDownswing.toFixed(1)} buy-ins. A different run could exhaust your chips.`
+          : `The starting ${countLabel(bankrollBuyIns, 'Buy-In')} ran out in this simulation. The largest drop from a peak was ${sim.maxDownswing.toFixed(1)} buy-ins. The graph continues to show the model only.`}
       </div>
     </section></PracticeLanguage>
   );
@@ -1162,7 +1164,7 @@ const HAND_RANKINGS_LADDER = [
     ],
     beats: 'Every Other Hand In Poker (Straight Flush And Below)',
     losesTo: 'Nothing - Unbeatable (Can Only Split With Another Royal Flush)',
-    note: 'Ten Through Ace Of The Exact Same Suit. All Four Suits Are Strictly Equal In Holdem.',
+    note: 'Ten through ace of one suit. In Hold’em, suits have equal rank.',
   },
   {
     rank: 2,
@@ -1193,7 +1195,7 @@ const HAND_RANKINGS_LADDER = [
       { rank: '9', suit: 's' },
     ],
     beats: 'Full House, Flush, Straight, And Below',
-    losesTo: 'Higher Four Of A Kind Or Straight Flush',
+    losesTo: 'Higher quads, the same quads with a better kicker, or a straight flush',
     note: 'All Four Suits Of The Same Rank Plus One Kicker. If Four Of A Kind Is On The Board, The Highest Fifth Card Wins.',
   },
   {
@@ -1209,7 +1211,7 @@ const HAND_RANKINGS_LADDER = [
       { rank: '7', suit: 'h' },
     ],
     beats: 'Flush, Straight, Three Of A Kind, And Below',
-    losesTo: 'Higher Trips In A Full House Or Four Of A Kind',
+    losesTo: 'A higher full house, four of a kind or a straight flush',
     note: 'Three Of One Rank Plus Two Of Another. Ranked First By The Three-Of-A-Kind Rank, Then By The Pair Rank.',
   },
   {
@@ -1225,8 +1227,8 @@ const HAND_RANKINGS_LADDER = [
       { rank: '3', suit: 'd' },
     ],
     beats: 'Straight, Three Of A Kind, Two Pair, And Below',
-    losesTo: 'Higher-Ranked Flush Or Full House',
-    note: 'Any Five Cards Of The Same Suit In Any Order. Compare The Highest Card First, Then Second Highest Down To The Fifth.',
+    losesTo: 'A higher flush, full house or better',
+    note: 'Five cards of one suit that do not form a straight flush. Compare ranks from highest to lowest.',
   },
   {
     rank: 6,
@@ -1257,8 +1259,8 @@ const HAND_RANKINGS_LADDER = [
       { rank: '5', suit: 's' },
     ],
     beats: 'Two Pair, One Pair, And High Card',
-    losesTo: 'Higher Trips, Straight, Flush, Or Better',
-    note: 'Three Matching Ranks Plus Two Kickers. A Pocket Pair Hitting One Board Card Is A Disguised Set; Two Board Cards Make Trips.',
+    losesTo: 'Higher trips, the same trips with better kickers, or a straight or better',
+    note: 'Three cards of one rank and two different kickers. A pocket pair plus one matching board card makes a set. One hole card plus a matching board pair makes trips.',
   },
   {
     rank: 8,
@@ -1273,7 +1275,7 @@ const HAND_RANKINGS_LADDER = [
       { rank: 'K', suit: 'h' },
     ],
     beats: 'Lower Two Pair, One Pair, And High Card',
-    losesTo: 'Higher Top Pair, Higher Second Pair, Or Three Of A Kind',
+    losesTo: 'Higher two pair, the same two pair with a better kicker, or three of a kind or better',
     note: 'Two Distinct Pairs Plus One Deciding Kicker. Compare Highest Pair First, Then Lower Pair, Then The Fifth-Card Kicker.',
   },
   {
@@ -1289,8 +1291,8 @@ const HAND_RANKINGS_LADDER = [
       { rank: '4', suit: 's' },
     ],
     beats: 'Lower One Pair And High Card',
-    losesTo: 'Higher One Pair, Two Pair, Or Better',
-    note: 'Two Matching Ranks Plus Three Kickers. Most Showdowns In No-Limit Holdem Are Decided By One Pair And Kicker Strength.',
+    losesTo: 'A higher pair, the same pair with better kickers, or two pair or better',
+    note: 'Two cards of one rank and three different kickers. If the pairs tie, compare kickers in descending order.',
   },
   {
     rank: 10,
@@ -1305,7 +1307,7 @@ const HAND_RANKINGS_LADDER = [
       { rank: '2', suit: 'c' },
     ],
     beats: 'Lower High-Card Hands',
-    losesTo: 'Any One Pair Or Stronger',
+    losesTo: 'A stronger high-card hand or any pair or better',
     note: 'No Pair, Straight, Or Flush. The Highest Single Card Wins, Followed By Each Remaining Kicker In Descending Order.',
   },
 ];
@@ -2077,7 +2079,7 @@ const CASINO_WALKTHROUGH_STEPS = [
     title: 'Brush Desk & Waitlist',
     subtitle: 'Check In At The Poker Room Podium First',
     summary:
-      'Walk Straight To The Front Desk (The Brush Podium), Ask For The Stake You Want (Such As 1/2 Or 1/3 No-Limit Holdem), And Give Your First Name Or Players Card.',
+      'Ask the floor staff for your preferred game and stakes, such as 1/2 no-limit Hold’em. Give your name or show your player card.',
     dialogue: [
       { speaker: 'You', line: '"Hi, can I get on the 1/2 No-Limit list under Alex?"' },
       { speaker: 'Brush Desk', line: '"You are third on the board, Alex. Have a seat nearby and listen for your name."' },
@@ -2090,13 +2092,13 @@ const CASINO_WALKTHROUGH_STEPS = [
     title: 'Cage Buy-In & Chip Rack',
     subtitle: 'Pick Up Your Table Chip Rack Before Sitting',
     summary:
-      'Ask The Brush Whether To Pick Up Chips At The Main Cage Or From A Table Chip Runner. A Standard First Buy-In Is 100 Big Blinds (200 Chips At 1/2 Blinds) Carried In A Clear Plastic Rack.',
+      'Ask where to buy chips and check the buy-in limits. At 1/2, a buy-in of 200 is 100 big blinds. Forty chips worth 5 each cover it.',
     dialogue: [
-      { speaker: 'You', line: '"200 Chips in red 5-value chips for 1/2 Holdem, please."' },
+      { speaker: 'You', line: '"Can I get 200 in red fives for 1/2 Hold’em, please?"' },
       { speaker: 'Cashier', line: '"Forty reds in a rack - good luck at the table."' },
     ],
     rookieMistake:
-      'Buying In For The Table Minimum (20-30 Big Blinds) Where A Single Flop Bet Commits Your Stack, Or Interrupting A Dealer Mid-Hand.',
+      'Buying in before checking the minimum, maximum and your own loss limit.',
   },
   {
     step: 3,
@@ -2109,14 +2111,14 @@ const CASINO_WALKTHROUGH_STEPS = [
       { speaker: 'You', line: '"I will wait for the Big Blind, thank you."' },
     ],
     rookieMistake:
-      'Posting A Dead Blind From Early Position Just To Get Dealt Two Hands Earlier - Waiting For The Big Blind Saves Free Chips Every Session.',
+      'Assuming you must post immediately. Ask whether you can wait for the big blind and whether a posted blind is live.',
   },
   {
     step: 4,
     title: 'Tipping Dealers & Protecting Cards',
     subtitle: 'Protect Your Hole Cards And Tip Smoothly After Winning Pots',
     summary:
-      'Keep A Single Chip Or Card Guard On Top Of Your Two Cards Whenever You Are In A Hand. Slide A 1-Value White Chip (Or 2-5 Chips On Big Pots) Toward The Dealer When You Drag A Pot.',
+      'Keep your cards visible and protected. Where tips are allowed, you can slide a chip toward the dealer after receiving the pot.',
     dialogue: [
       { speaker: 'Dealer', line: '"Two pair holds - pot pushes to Seat 4."' },
       { speaker: 'You', line: '(Slide a 1-value white chip forward) "Thank you, dealer."' },
@@ -2327,9 +2329,9 @@ const CANONICAL_FLOP_TEXTURES = [
     cbetFreq: '75% - 85% (High Frequency)',
     sizing: '25% - 33% Pot (Small Range Bet)',
     multiway:
-      'Cut C-Bet Frequency Nearly In Half Multiway. Check Back Weak Middle Pairs And Ace-High With Zero Backdoor Equity.',
+      'Against several players, check back more often with weak middle pairs and ace-high hands with little chance to improve.',
     insight:
-      'Preflop Raiser Holds Huge Nut And Range Advantage With Virtually No Draws Present, Making Small Range C-Bets Highly Profitable.',
+      'Few draws are available. If your opening range contains more strong kings than the caller’s range, a small continuation bet can work well.',
   },
   {
     id: 'wet-connected',
@@ -2391,7 +2393,7 @@ const CANONICAL_FLOP_TEXTURES = [
     cbetFreq: '70% - 80% (High Frequency)',
     sizing: '25% - 33% Pot (Small Range C-Bet)',
     multiway:
-      'Trim Pure Bluffs Multiway; Value-Bet Strong Top Pair (AT+) Confidently And Check Back Weak A4-A7 For Pot Control.',
+      'With several callers, bluff less. A7 makes top pair with a weak kicker here, but A6 makes two pair.',
     insight:
       'The Preflop Raiser Holds Far More Strong Aces (AK, AQ, AJ) Than A Cold-Caller, Making Small C-Bets Very Tough To Defend Against.',
   },
@@ -2413,12 +2415,12 @@ export function InlineBoardTextureClassifier({ lang = 'en' } = {}) {
   const sprZone =
     spr < 4
       ? {
-          label: 'Low SPR (< 4) - Committed Zone',
+          label: 'Low SPR (< 4)',
           color: '#4ADE80',
           bg: 'rgba(74, 222, 128, 0.12)',
           border: 'rgba(74, 222, 128, 0.38)',
           guidance:
-            'Top Pair Good Kicker And Overpairs Are Stack-Off Hands. Favor Clean Two-Street Value Bets And Do Not Fold Strong One-Pair Hands.',
+            'A small stack relative to the pot can make top pair worth playing for stacks. Check the board and likely opposing hands before committing.',
         }
       : spr <= 9
         ? {
@@ -2427,7 +2429,7 @@ export function InlineBoardTextureClassifier({ lang = 'en' } = {}) {
             bg: 'rgba(0, 212, 255, 0.12)',
             border: 'rgba(0, 212, 255, 0.38)',
             guidance:
-              'Play Two Streets For Value With Strong One-Pair Hands And Save Full-Stack Commitment For Two Pair, Sets, Or Nutted Combo Draws.',
+              'With a strong pair, consider which weaker hands can call another bet. On a dangerous board, checking may keep the pot manageable.',
           }
         : {
             label: 'High SPR (> 9) - Deep-Stack Zone',
@@ -2598,11 +2600,11 @@ export function InlineBoardTextureClassifier({ lang = 'en' } = {}) {
       {/* Live Strategy Output Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
         <div style={{ padding: 12, borderRadius: 6, background: '#040D18', border: '1px solid rgba(0, 212, 255, 0.25)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>C-Bet Frequency</div>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Example C-Bet Frequency</div>
           <div style={{ fontSize: 14, fontWeight: 800, color: '#00D4FF', marginTop: 4 }}>{active.cbetFreq}</div>
         </div>
         <div style={{ padding: 12, borderRadius: 6, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Recommended Sizing</div>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Example Sizing</div>
           <div style={{ fontSize: 14, fontWeight: 800, color: '#BAE6FD', marginTop: 4 }}>{active.sizing}</div>
         </div>
         <div style={{ padding: 12, borderRadius: 6, background: sprZone.bg, border: `1px solid ${sprZone.border}` }}>
@@ -2655,11 +2657,11 @@ const EXPLOIT_ARCHETYPES = [
     stats: 'VPIP 52% / PFR 6%',
     tag: 'Never Folds',
     preflop:
-      'Isolate Relentlessly In Position With Broadways, Suited Aces, And Medium Pairs Using Larger Sizing (4x - 5x BB) To Play Heads-Up.',
+      'In position, try raising over a limp with strong high cards, suited aces or medium pairs. Adjust the size to the callers.',
     flopTurn:
-      'Value-Bet Thinner And Larger (75% - 100% Pot) With Top Pair And Strong Second Pair. Check Back Missed Draws That Have Zero Fold Equity.',
-    bluffFreq: 'Near Zero (0% - 10%) - Never Bluff Someone Who Refuses To Fold.',
-    profitLever: 'Relentless Thin Value Betting - Charge Maximum Price For Every Pair And Gutshot They Call Down.',
+      'Bet for value more often if weaker pairs will call. Increase the size only if those hands will still pay.',
+    bluffFreq: 'Bluff less against a player who rarely folds.',
+    profitLever: 'Choose a bet size that weaker hands will call.',
   },
   {
     id: 'nit',
@@ -2667,11 +2669,11 @@ const EXPLOIT_ARCHETYPES = [
     stats: 'VPIP 12% / PFR 9%',
     tag: 'Over-Folds',
     preflop:
-      'Steal Their Blinds Relentlessly From Cutoff, Button, And Small Blind. Respect Their 3-Bets Immediately (Heavy QQ+ And AK Weighting).',
+      'Open more often in late position against tight blinds. If a player rarely reraises, give their reraise more credit.',
     flopTurn:
-      'Fire High-Frequency Small C-Bets (33% Pot) On Dry Flops To Collect Dead Pots. Fold One-Pair Hands Quickly Facing Their Check-Raises.',
+      'Try a small continuation bet on dry flops. Before calling a check-raise, consider how often this opponent bluffs.',
     bluffFreq: 'High Frequency On Dry Boards And Blind Steals Until They Push Back.',
-    profitLever: 'Steal Small Pots & Over-Fold To Their Aggression - Never Pay Off A Nit Raising The River.',
+    profitLever: 'If this player seldom bluffs the river, fold more bluff-catchers to raises.',
   },
   {
     id: 'maniac',
@@ -2679,11 +2681,11 @@ const EXPLOIT_ARCHETYPES = [
     stats: 'VPIP 65% / PFR 42%',
     tag: 'Over-Bluffs',
     preflop:
-      'Tighten Calling Ranges Out Of Position And 3-Bet Linear Value Hands (TT+, AQ+, KQs) Happily Ready To Play For Stacks.',
+      'Reraise for value more often against loose opens. Check the stack depth before committing hands like tens or ace-queen.',
     flopTurn:
       'Check-Call Strong Top Pairs And Overpairs To Let Them Blast Off With Air Across Multiple Streets Instead Of Raising Them Out.',
-    bluffFreq: 'Very Low (10% - 15%) - Trap With Made Hands And Call Down Lighter.',
-    profitLever: 'Disciplined Bluff-Catching - Give Maniacs Rope To Hang Themselves Rather Than Out-Bluffing Them.',
+    bluffFreq: 'Bluff less and let a frequent bluffer keep betting into strong hands.',
+    profitLever: 'Consider bluff-catching when the price is right and enough missed draws can bet.',
   },
   {
     id: 'balanced-reg',
@@ -2694,7 +2696,7 @@ const EXPLOIT_ARCHETYPES = [
       'Respect Position Strictly, Defend Your Big Blind At Sound Frequencies, And Balance 3-Bets With Premiums Plus Suited Wheel Aces.',
     flopTurn:
       'Protect Your Checking Range So They Cannot Auto-Barrel You Off Equity. Attack Capped Check-Back Lines On Favorable Turn Cards.',
-    bluffFreq: 'Balanced GTO Baseline - Match Bluff Ratios Directly To Your Chosen Bet Size.',
+    bluffFreq: 'For a polarized pot-sized river bet with no raises or fees, one bluff per two value bets makes a bluff-catcher indifferent.',
     profitLever: 'Position & Table Selection - Avoid Marginal OOP Wars And Concentrate Volume Against Softer Seats.',
   },
 ];
@@ -3123,13 +3125,13 @@ const SEAT_RANGE_PROFILES = [
   },
   {
     seat: 'BB',
-    fullName: 'Big Blind (Closing Action Defender)',
+    fullName: 'Big Blind (Defending)',
     openFreq: 'Defend vs Open',
     heatBg: 'rgba(96, 165, 250, 0.16)',
     heatBorder: 'rgba(96, 165, 250, 0.48)',
     sampleHands: ['3-Bet Value: QQ+, AKs, AQs, AKo', 'Defend Call Vs BTN: Most Suited Hands, Pairs & Broadways', 'Tighten Strictly Vs UTG Opens'],
     advantageRating: 2,
-    advantageSummary: 'Already Has 1BB Invested And Closes Preflop Action, Offering Strong Pot Odds Despite Acting Early Postflop.',
+    advantageSummary: 'Your big blind counts toward a call. Calling a single open closes the action if everyone else folded.',
     beginnerMistake:
       'Over-Folding To Small Late-Position Opens (Ignoring Your 1BB Discount) Or Calling Huge UTG Raises With Dominated Offsuit Hands.',
   },
@@ -3231,11 +3233,11 @@ export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
             {activeProfile.fullName}
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Opening Frequency:</span>
+            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Sample Range:</span>
             <strong style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80' }}>{activeProfile.openFreq}</strong>
           </div>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', marginTop: 4 }}>
-            Sample Opening Hands
+            Sample Hands
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {activeProfile.sampleHands.map((handGroup) => (
@@ -3342,16 +3344,16 @@ const LATE_STREET_HAND_CLASSES = [
     tag: 'Top Of Range',
     plans: {
       33: {
-        turn: 'Fast-Play Raise For Value (3x-3.5x). Small Turn Bets Usually Represent Thin Value Or Draws - Build The Pot Now Before Action-Killing Rivers.',
-        river: 'Raise For Clear Value. Opponents Betting 33% Pot On The River Often Hold Medium One-Pair Hands That Will Pay Off A Sized Raise.',
+        turn: 'Consider raising before a scare card slows the action. A small bet can still hide a strong hand.',
+        river: 'Raise if enough weaker hands will call. If only stronger hands will continue, consider calling instead.',
       },
       66: {
         turn: 'Raise On Wet Dynamic Boards To Charge Flush And Straight Draws; Mix Calls In Position On Bone-Dry Boards To Keep Bluffs In.',
-        river: 'Raise Top Two Pair And Sets For Value; Call Vulnerable Bottom Two Pair When The Board Completes Straight Or Flush Draws.',
+        river: 'Before raising two pair or a set, check which straights or flushes are possible and which weaker hands could pay.',
       },
       100: {
         turn: 'Calling Can Keep Bluffs In. Before Raising, Ask Which Worse Hands Can Call And Which Draws Just Got There.',
-        river: 'Call Pure Against Polarized Full-Pot Bets With Medium Two Pair; Raise Only Nutted Sets, Flushes, And Full Houses.',
+        river: 'Calling a pot-sized bet requires one-third equity before fees. Even two pair can fold if the range is too strong.',
       },
     },
   },
@@ -3366,7 +3368,7 @@ const LATE_STREET_HAND_CLASSES = [
       },
       66: {
         turn: 'A Strong Kicker Or A Draw Alongside Top Pair Can Help. Be More Cautious If Several Players Remain Or A Draw Just Completed.',
-        river: 'Check Blockers First: Call Top Pair When You Unblock Missed Flush And Straight Draws; Fold If You Hold The Missed-Draw Suits.',
+        river: 'Holding cards from missed draws can remove possible bluffs. Compare your equity against the entire betting range with the price to call.',
       },
       100: {
         turn: 'Defend Selectively Near The Top Of Your One-Pair Range. Keep Strong Kickers That Beat Thin Value And Unblock Opponent Bluffs.',
@@ -3381,15 +3383,15 @@ const LATE_STREET_HAND_CLASSES = [
     plans: {
       33: {
         turn: 'Calling 33 Into A Final Pot Of 166 Needs 19.9%. Nine Clean Outs Give 19.6% And Eight Give 17.4%. Both Need Something Extra, Such As A River Payoff.',
-        river: 'If Hit: Raise For Thick Value. If Missed: Fold Almost Always Unless You Hold Nut-Blocker Cards Against A Capped Weak Range.',
+        river: 'If you hit, ask which worse hands could call a raise. If you miss and have no showdown value, usually fold.',
       },
       66: {
         turn: 'Call Flush Draws (9+ Outs) With Implied Odds Or Semi-Bluff Raise Combo Draws (12+ Outs); Fold Bare 8-Out Draws Without Implied Odds.',
-        river: 'If Hit: Raise Or Value-Jam Cleanly. If Missed: Snap Fold - Calling With High Card Facing A 66% River Barrel Burns Chips.',
+        river: 'Check whether your completed draw can lose to a better hand. If you miss, high card rarely justifies calling this bet.',
       },
       100: {
-        turn: 'Only Continue Combo Draws (12+ Outs) Or Nut Flush Draws With Overcards And Implied Odds; Fold Marginal Single Draws To Full-Pot Pressure.',
-        river: 'If Hit: Call Or Raise Nuts Depending On Board Texture. If Missed: Pure Fold Immediately - Never Hero-Call A Busted Draw.',
+        turn: 'Even 15 clean outs give only 32.6% with one card to come. To call a pot-sized bet, you need more, such as a likely river payoff.',
+        river: 'With the nuts, consider raising for value. With a missed draw, fold unless you can beat enough bluffs or have a credible bluff of your own.',
       },
     },
   },
@@ -3404,11 +3406,11 @@ const LATE_STREET_HAND_CLASSES = [
       },
       66: {
         turn: 'Fold Almost All Pure Air Facing A 66% Turn Barrel. Save Blocker Bluffs For Nodes Where Villain Checks And Caps Their Range.',
-        river: 'Pure Fold Facing A 66% River Bet. Use Blocker Air To Fire Your Own Polarized River Bluff Only When Checked To.',
+        river: 'Usually fold with no showdown value. A bluff-raise needs a credible story and an opponent willing to fold.',
       },
       100: {
-        turn: 'Snap Fold Immediately. Large Full-Pot Sizing Destroys Floating EV And Leaves No Room For Light Bluff-Raises.',
-        river: 'Pure Fold Facing Polarized Full-Pot Bets. Keep Your Chips For High-Leverage Spots Where Fold Equity Actually Exists.',
+        turn: 'Avoid calling a pot-sized turn bet with no made hand or draw unless you have a strong reason to expect a profitable river bluff.',
+        river: 'Fold by default. Blocking a strong hand alone does not mean your opponent will fold to a raise.',
       },
     },
   },
@@ -3780,7 +3782,7 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
             </div>
             <div style={{ fontSize: 13, color: '#CBD5E1', marginTop: 2 }}>
               {secondsLeft === 0
-                ? 'Heart Rate Calmed. Complete The 3-Point Honest Tilt Check Below Before Playing Another Hand.'
+                ? 'Notice how you feel, then check the three statements below. Stop if you feel unsettled.'
                 : activePhase.cue}
             </div>
           </div>
@@ -3940,13 +3942,13 @@ export function InlineTiltResetTimer({ lang = 'en' } = {}) {
           <span>
             {isTiltDetected
               ? 'Rose: Tilt Risk Detected - Lock Up Session & Log 2 Hands'
-              : 'Green: Clear Head - Play Your A-Game'}
+              : 'No warning signs selected'}
           </span>
         </div>
         <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>
           {isTiltDetected
             ? `${countLabel(riskCount, 'Tilt Trigger')} Checked. Protect Your Bankroll Today - Close The Table, Run The 60-Second Reset, And Review 2 Key Hands Calmly.`
-            : 'Zero Tilt Triggers Active. Stick To Your Pre-Session Ranges, Position Discipline, And Planned Stop-Loss.'}
+            : 'Check your time and loss limits before continuing. Stop if you reach either limit or feel unwell.'}
         </div>
       </div>
     </section></PracticeLanguage>
@@ -4273,8 +4275,8 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
             style={{ width: '100%', accentColor: '#00D4FF', cursor: 'pointer' }}
           />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
-            <span>5 BB (Urgent Shove)</span>
-            <span>12 BB (Push/Fold Cap)</span>
+            <span>5 BB (Short Stack)</span>
+            <span>12 BB (Example Transition)</span>
             <span>20 BB (Re-Shove)</span>
             <span>25 BB (Standard Open)</span>
           </div>

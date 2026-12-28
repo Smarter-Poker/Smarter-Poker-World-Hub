@@ -53,11 +53,11 @@ const RULINGS = [
         rationale:
             'Under TDA Rule 46, facing a bet and putting in one oversized chip silently means a call. Seat 4 calls 15 and receives 85 in change.',
         etiquette:
-            'Always verbalize "Raise to 100" BEFORE dropping a single large chip so there is zero ambiguity.',
+            'If you intend to raise to 100, say “raise to 100” before putting out the chip.',
     },
     {
         id: 'string-bet',
-        ruleRef: 'TDA Rule 44 · Forward Motion',
+        ruleRef: 'TDA Rules 44 and 58 · String Raises',
         venue: '2/5 Chips Live Table',
         title: 'The String Raise',
         incident:
@@ -137,7 +137,7 @@ const RULINGS = [
         venue: '2/5 Chips Live Table',
         title: 'Who Shows First at Showdown?',
         incident:
-            'On the river, Seat 7 (Button) bets 60 Chips and Seat 2 (Big Blind) calls. Both players stare at each other waiting for the other to table their cards first.',
+            'On the river, Seat 7 (button) bets 60 chips and Seat 2 (big blind) calls. Both have chips left. Both players stare at each other waiting for the other to table their cards first.',
         options: [
             'Seat 7 must show first - the last aggressor on the final betting street shows first',
             'Seat 2 must show first because Big Blind is first left of the Button',
@@ -146,7 +146,7 @@ const RULINGS = [
         ],
         answerIndex: 0,
         rationale:
-            'The player who made the LAST aggressive action (bet or raise) on the final betting street (the river) must show first. Only when the river checks through completely does action revert to first active seat left of the Button.',
+            'In a non-all-in showdown under TDA rules, the last river bettor or raiser shows first if nobody volunteers. If everyone checked, start with the first remaining player clockwise from the button.',
         etiquette:
             'If you made the river bet and got called, table both cards promptly face-up - stalling slows the entire table down.',
     },
@@ -209,7 +209,7 @@ const RULINGS = [
     },
     {
         id: 'angle-pump-check',
-        ruleRef: 'TDA Rule 73 · Ethical Play / Angle Shooting',
+        ruleRef: 'TDA Rule 73 · Deceptive Motion',
         venue: '2/5 Chips Live Table',
         title: 'The Forward-Motion Pump Fake',
         incident:
@@ -243,7 +243,7 @@ const RULINGS = [
         rationale:
             'At 10% without a cap, a pot of 350 costs the table 35 chips. With a five-chip cap, the same pot would cost five. Compare fees before joining.',
         etiquette:
-            'Always ask the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
+            'Always ask about the rake structure (percentage AND cap) before buying chips at any unfamiliar game.',
     },
     {
         id: 'one-player-hand',
@@ -303,7 +303,7 @@ const VERBAL_REHEARSAL_SPOTS = [
         rationale:
             'Announcing "Call" cleanly before moving a single 100-Chip black chip removes all doubt so the dealer immediately pulls 25 Chips and returns 75 Chips change without pausing the table.',
         etiquette:
-            'Never say "I see your bet" (Hollywood phrasing confuses dealers) and never drop two oversized chips when intending to call.',
+            'Say “call” in turn. Several oversized chips put in silently may be ruled a raise.',
     },
     {
         id: 'verbal-3',
@@ -431,7 +431,7 @@ const ETIQUETTE_SPOTS = [
             'Seat 6 shoves on the river. Seat 2 calls with the nut flush. After Seat 6 shows a king-high flush, Seat 2 pretends to have lost for 20 seconds before showing the winner.',
         options: [
             'Slowrolling. Seat 2 should show the winning hand promptly.',
-            'Illegal fold: saying "you got me" automatically kills Seat 2 cards even though they never mucked',
+            'Illegal fold: saying "you got me" automatically kills Seat 2’s cards even though they never mucked',
             'Standard Hollywooding: players are encouraged to pretend they lost before tabling winning hands',
             'Automatic pot chop because Seat 2 delayed showdown beyond 10 seconds',
         ],
@@ -439,7 +439,7 @@ const ETIQUETTE_SPOTS = [
         rationale:
             'Deliberately delaying the reveal of a clear winner is slowrolling. The winning hand still wins, but the floor may penalize stalling or deception.',
         etiquette:
-            'When facing an all-in with the nuts or tabling a clear winner at showdown, turn your hand face-up smoothly and respectfully right away.',
+            'Wait until all betting is finished. In a TDA all-in showdown, all live hands must then be tabled without delay.',
     },
     {
         id: 'forward-motion-pump-fake',
@@ -458,7 +458,7 @@ const ETIQUETTE_SPOTS = [
         rationale:
             'A fake bet can induce a premature fold or call. Ask the floor whether the motion counts as a bet under this room’s rules.',
         etiquette:
-            'Never react, flinch, or toss your cards until the dealer clearly confirms your opponent action is complete.',
+            'Never react, flinch, or toss your cards until the dealer clearly confirms your opponent’s action is complete.',
     },
     {
         id: 'splashing-the-pot',
@@ -482,7 +482,7 @@ const ETIQUETTE_SPOTS = [
     {
         id: 'folded-cards-multiway-talk',
         ruleRef: 'TDA Rule 69 · One Player To A Hand',
-        venue: '1/3 Chips Live · 3-Way Turn',
+        venue: '1/3 Chips Live · Heads-Up Turn',
         title: 'Talking About Folded Cards Multiway',
         incident:
             'Two players are still in on the turn with 9-8-7-6 on the board. A player who folded preflop says “I folded a ten. I would have made a straight!” What is wrong?',
@@ -504,7 +504,7 @@ const ETIQUETTE_SPOTS = [
         venue: '2/5 Chips Live · River Value Spot',
         title: 'String-Bet Angling For A Reaction',
         incident:
-            'Facing a 40-Chip river bet, Seat 1 silently sets 40 Chips forward, studies Seat 7 face for two seconds, then reaches back to their stack for 120 Chips more to "raise" after seeing Seat 7 look uncomfortable.',
+            'Facing a 40-Chip river bet, Seat 1 silently sets 40 Chips forward, studies Seat 7’s face for two seconds, then reaches back to their stack for 120 Chips more to "raise" after seeing Seat 7 look uncomfortable.',
         options: [
             'Only the call of 40 stands. The extra chips came in a separate motion.',
             'Legal raise to 160 Chips because Seat 1 still had chips in their hand',
@@ -1372,7 +1372,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                         ? `Verbal Action Rehearsal Complete! You Scored ${verbalScore}/${VERBAL_REHEARSAL_SPOTS.length} With ${timerSec}s On The Clock.`
                         : isEtiquette
                         ? `Etiquette & Angle-Shoot Judge Complete! You Scored ${etiquetteScore}/${ETIQUETTE_SPOTS.length} Across All Live Table Scenarios.`
-                        : `Floor Certification Earned! Complete All ${countLabel(RULINGS.length, 'Dispute')} To Cover Every Major Casino Rule.`}
+                        : `Practice Goal Reached! Try All ${countLabel(RULINGS.length, 'Dispute')} And Check The Rules In Your Room.`}
                 </div>
             )}
 
@@ -1502,7 +1502,7 @@ export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabl
                                     : 'Risky Phrasing - Review The Exact Verbal Rule'
                                 : isCorrect
                                 ? 'Correct Floor Ruling!'
-                                : 'Official Ruling Overruled Your Call'}
+                                : 'Review The Ruling'}
                         </span>
                         <span
                             style={{

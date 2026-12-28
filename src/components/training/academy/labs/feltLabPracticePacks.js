@@ -40,7 +40,7 @@ export const PRACTICE_PACKS = [
       'A full table has nine seats. More players means more strong hands, so you play fewer hands from the early seats.',
     terms: [
       { term: 'Full ring', meaning: 'A table with nine seats.' },
-      { term: 'Under the gun', meaning: 'The first seat to act before the flop. It is the hardest seat to play from.' },
+      { term: 'Under the gun', meaning: 'The first seat to act before the flop at this table, just left of the big blind.' },
       { term: 'Button', meaning: 'The dealer seat. It acts last after the flop, which is the best spot at the table.' },
     ],
   },
@@ -54,7 +54,7 @@ export const PRACTICE_PACKS = [
     terms: [
       { term: 'Multiway', meaning: 'A pot with three or more players still in the hand.' },
       { term: 'Limp', meaning: 'To just call the big blind before the flop instead of raising.' },
-      { term: 'Straddle', meaning: 'An extra blind bet of 4 chips, twice the big blind, posted before the cards are dealt. It makes every pot bigger.' },
+      { term: 'Straddle', meaning: 'An extra blind posted before the deal. Here it is 4 chips, twice the big blind.' },
     ],
   },
   {
@@ -67,7 +67,7 @@ export const PRACTICE_PACKS = [
     terms: [
       { term: 'PLO', meaning: 'Pot Limit Omaha. Each player gets four private cards.' },
       { term: 'Two card rule', meaning: 'Your final hand uses exactly two of your four cards and exactly three shared cards.' },
-      { term: 'Pot limit', meaning: 'The most you can bet is the size of the pot.' },
+      { term: 'Pot limit', meaning: 'An opening bet can be as large as the pot. To raise, count the pot after calling and add up to that much.' },
     ],
   },
   {
@@ -76,7 +76,7 @@ export const PRACTICE_PACKS = [
     title: 'Tournament Bubble',
     tableLabel: '6-Seat Tournament Table',
     summary:
-      'One more player must go out before everyone left wins a prize. With a short stack the choice is simple: push all your chips in, or fold.',
+      'One more player must go out before everyone left wins a prize. These drills limit you to pushing or folding, or calling or folding against an all-in.',
     terms: [
       { term: 'Bubble', meaning: 'The moment just before the prizes start. The next player out wins nothing.' },
       { term: 'Ante', meaning: 'A small forced bet that goes into the pot before the cards are dealt. Here the big blind pays one ante of 200 chips for the whole table.' },
@@ -93,9 +93,9 @@ export const PRACTICE_PACKS = [
       'In a live cardroom, spoken words and chip motions follow official rules. Practice announcing raises, acting in turn, protecting your cards and showing both cards at showdown.',
     terms: [
       { term: 'One chip rule', meaning: 'Silently putting out one large chip when facing a bet counts as a call unless you announce raise first.' },
-      { term: 'String bet', meaning: 'Reaching back for a second stack of chips without saying raise first. Only your first motion counts.' },
+      { term: 'String bet', meaning: 'Adding chips in a second motion without declaring the full total first. State the total before moving chips.' },
       { term: 'Acting in turn', meaning: 'Waiting until every player ahead of you has completed their action before you speak or move chips.' },
-      { term: 'Cards speak', meaning: 'At showdown, turning both private cards face up lets the dealer award the true best five card hand.' },
+      { term: 'Cards speak', meaning: 'At showdown, turning both private cards face up lets the dealer award the pot to the best five-card hand.' },
     ],
   },
 ];
@@ -344,8 +344,8 @@ export function packOpening(hand) {
   const startStreet = packStartStreet(hand);
   if (startStreet !== 'preflop') {
     // A hand dealt on a later street (end-of-phase practice sessions): each player
-    // already put in heroInvested / villainInvested, the pot is the pot at the start
-    // of that street, and the opponent's bet on it is already on the table.
+    // already put in heroInvested / villainInvested. These and the pot include any
+    // matched portion of a raise. Only the outstanding amount remains to add.
     const cfg = hand.streets[startStreet];
     const startingStack = hand.startingStack || 200;
     const villainStartingStack = hand.villainStack || startingStack;
@@ -383,13 +383,14 @@ export function packWagerLimits({ hand, heroStack, villainStack, posted = 0, opp
   const blind = hand?.blinds?.straddle?.amount || hand?.bigBlind || 2;
   const owed = Math.max(0, opponentBet - posted);
   const call = Math.min(heroStack, owed);
-  let maximum = Math.min(posted + heroStack, opponentBet + villainStack);
+  const villainPosted = preflop ? hand?.streets?.preflop?.villainPosted ?? opponentBet : opponentBet;
+  let maximum = Math.min(posted + heroStack, villainPosted + villainStack);
   let potLimitMax = null;
   if (hand?.variant === 'plo') {
     potLimitMax = computePloPotLimitMax(pot, opponentBet, posted);
     maximum = Math.min(maximum, potLimitMax);
   }
-  const increment = preflop ? Math.max(blind, opponentBet - blind) : Math.max(blind, opponentBet);
+  const increment = preflop ? Math.max(blind, opponentBet - blind) : Math.max(blind, owed);
   const minimum = Math.min(maximum, opponentBet + increment);
   return { call, minimum, maximum, canRaise: maximum > opponentBet, potLimitMax };
 }
@@ -465,7 +466,7 @@ const NINE_MAX_HANDS = [
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood:
-          'Good fold. With eight players still to act, someone often holds a stronger ace. From the first seat you only play your best hands.',
+          'Good fold. With eight players still to act, someone often holds a stronger ace. A tight opening range helps when many players can still raise.',
         feedbackBad:
           'An ace and a ten look good, but eight players act after you. One of them often has a better ace. Fold this hand from the first seat.',
       },
@@ -476,7 +477,7 @@ const NINE_MAX_HANDS = [
         goodActions: ['fold', 'call'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'You have a pair of aces, but your ten is a weak side card. Staying careful here is right.',
-        feedbackBad: 'Sam plays strong hands from his seat. A raise only gets called by aces that beat yours.',
+        feedbackBad: 'Sam plays strong hands from his seat. A raise can make weaker hands fold while stronger aces call.',
       },
       turn: {
         facingBet: 24,
@@ -525,7 +526,7 @@ const NINE_MAX_HANDS = [
       flop: {
         facingBet: 0,
         betSize: 12,
-        villainActionText: 'Pete calls your raise. The flop is jack, six, two. You act first.',
+        villainActionText: 'You and Pete see the flop. It is jack, six, two. You act first.',
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
@@ -539,8 +540,8 @@ const NINE_MAX_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'The four changes nothing. Your queens are still ahead, so keep betting.',
-        feedbackBad: 'The four changes nothing. Pete calls with weaker pairs, so a bet earns chips.',
+        feedbackGood: 'The four can help a hand like five-three, but Pete often calls with one pair. Bet for value.',
+        feedbackBad: 'Pete often calls with weaker pairs, so a bet can earn chips.',
       },
       river: {
         facingBet: 0,
@@ -585,7 +586,7 @@ const NINE_MAX_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'bluff',
         villainResponseOnAggro: 'fold',
-        feedbackGood: 'You raised before the flop, so an ace fits your story. Tina folds unless she has a strong hand.',
+        feedbackGood: 'You raised before the flop, so an ace fits your story. Tina often folds when she misses.',
         feedbackBad: 'Tina folds often. A small bet here wins the pot most of the time, even without a pair.',
       },
       turn: {
@@ -697,17 +698,17 @@ const NINE_MAX_HANDS = [
           'The flop is king of hearts, nine of hearts, three of clubs. You have four hearts. One more heart makes a flush. You check. Sam bets 6 chips.',
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Nine hearts are left that complete your flush. A bet of 6 chips into this pot is a fair price.',
-        feedbackBad: 'Nine cards complete your flush and the bet is small. This is a good price to continue.',
+        feedbackGood: 'Nine hearts complete your flush. With a chance to win more chips later, calling can be reasonable.',
+        feedbackBad: 'Nine hearts can help. Compare the call with the pot and consider how often Sam might pay off a flush.',
       },
       turn: {
         facingBet: 30,
         raiseSize: 80,
-        villainActionText: 'The turn is the two of spades. No help. You check. Sam bets 30 chips, more than the whole pot.',
+        villainActionText: 'The turn is the two of spades. No help. You check. Sam bets 30 chips.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. With one card to come you hit your flush about 1 time in 5. This bet is too big for that.',
-        feedbackBad: 'One card is left, and you hit about 1 time in 5. Paying 30 chips for that chance loses chips over time.',
+        feedbackBad: 'With one card left, a heart comes about once in five tries. Compare that chance with the cost of calling.',
       },
       river: {
         facingBet: 50,
@@ -809,7 +810,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good raise. When players limp, raise bigger than usual. Each limper has to pay more to stay.',
-        feedbackBad: 'An ace and a queen is much stronger than a limping hand. Raise bigger than usual so each limper has to pay.',
+        feedbackBad: 'Ace-queen is ahead of many hands these opponents limp. Raise bigger than usual so each limper has to pay.',
       },
       flop: {
         facingBet: 0,
@@ -829,7 +830,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'The two changes nothing. Pete calls with weaker queens, so keep betting.',
+        feedbackGood: 'The two leaves top pair intact. Pete can call with weaker queens, so keep betting.',
         feedbackBad: 'Pete calls too often. Your queens with an ace are still ahead, so a bet earns chips.',
       },
       river: {
@@ -866,7 +867,7 @@ const MULTIWAY_HANDS = [
         facingBet: 0,
         betSize: 10,
         villainActionText:
-          'Pete, Mike and Tina all limp for 2 chips. You are the big blind, so your 2 chips are already in. You hold a king and a ten. You can check and see the flop for free.',
+          'Pete and Mike limp for 2 chips. Tina adds 1 chip in the small blind to match them. You are the big blind, so your 2 chips are already in. You hold a king and a ten. You can check and see the flop for free.',
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good check. You see the flop for free against three players.',
@@ -947,7 +948,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Nothing changed. Straddle pots grow fast, so strong pairs win more.',
+        feedbackGood: 'The three could complete a straight for five-four. Mike can still call with a weaker pair.',
         feedbackBad: 'Your jacks are still ahead. Keep betting while Mike keeps calling.',
       },
       river: {
@@ -957,8 +958,8 @@ const MULTIWAY_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Mike calls with a pair of nines. Your jacks win a big straddle pot.',
-        feedbackBad: 'Mike calls with a pair of nines. One more bet with your jacks earns chips.',
+        feedbackGood: 'Mike has nines and twos. Your jacks and twos beat his two pair.',
+        feedbackBad: 'Mike can call with nines and twos. Your jacks and twos win.',
       },
     },
   }),
@@ -983,7 +984,7 @@ const MULTIWAY_HANDS = [
         villainActionText: 'Pete limps for 2 chips. You are on the button with an ace and a queen.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good raise. An ace and a queen is stronger than a limping hand.',
+        feedbackGood: 'Good raise. Ace-queen is ahead of many hands Pete limps.',
         feedbackBad: 'An ace and a queen on the button is worth a raise after one limp.',
       },
       flop: {
@@ -1003,7 +1004,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. You have only ace high and Sam is betting into two players.',
-        feedbackBad: 'You still have no pair. Sam is betting into two players, so he has something. Fold.',
+        feedbackBad: 'You still have no pair. A bet into two players often shows strength. Fold ace-high here.',
       },
       river: {
         facingBet: 30,
@@ -1012,7 +1013,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. Sam held a pair of tens.',
-        feedbackBad: 'Ace high cannot beat a bet here. Sam held a pair of tens.',
+        feedbackBad: 'Ace-high beats a bluff but loses to any pair. Sam held a pair of tens.',
       },
     },
   }),
@@ -1100,7 +1101,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good raise. Two kings is the second best starting hand. Make both limpers pay.',
-        feedbackBad: 'Never just call with two kings. Raise bigger than usual because two players already limped.',
+        feedbackBad: 'Raise for value with kings here. Raise bigger than usual because two players already limped.',
       },
       flop: {
         facingBet: 0,
@@ -1119,7 +1120,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'The four helps nobody. Both players are calling with weaker pairs.',
+        feedbackGood: 'The four can complete a straight for six-five. Both opponents can still call with weaker pairs.',
         feedbackBad: 'Your kings are still ahead of two players who keep calling. Bet again.',
       },
       river: {
@@ -1129,7 +1130,7 @@ const MULTIWAY_HANDS = [
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Both players call with a pair of jacks. Your kings win a three player pot.',
+        feedbackGood: 'Both players call with a pair of jacks. Your kings win a three-player pot.',
         feedbackBad: 'Two players have called every bet with weaker pairs. One more bet earns chips from both.',
       },
     },
@@ -1166,7 +1167,7 @@ const PLO_HANDS = [
           'This game is Pot Limit Omaha, or PLO. You get four cards, not two. Your final hand must use exactly two of your cards and exactly three shared cards. Pot limit means the most you can bet is the size of the pot. Everyone folds to you on the button.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Four high cards that work together is a good Omaha starting hand.',
+        feedbackGood: 'Four high cards that work together can make a good Omaha starting hand.',
         feedbackBad: 'Ace, king, jack, ten is a strong Omaha hand on the button. Raise to 7 chips.',
       },
       flop: {
@@ -1332,8 +1333,8 @@ const PLO_HANDS = [
         villainActionText: 'Two players fold. You hold king, ace, queen, jack. Four high cards that work together.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Four high cards is a good hand to play.',
-        feedbackBad: 'Four high cards that work together is a strong Omaha hand in the cutoff. Raise to 7 chips.',
+        feedbackGood: 'Four high cards can work together to make straights.',
+        feedbackBad: 'These four high cards can work together in the cutoff. Raise to 7 chips.',
       },
       flop: {
         facingBet: 0,
@@ -1360,7 +1361,7 @@ const PLO_HANDS = [
         facingBet: 17,
         raiseSize: 68,
         villainActionText:
-          'The river is the seven of hearts. The board shows king, king, seven, two, seven. It looks like a full house, but you would need a king and a seven in your hand. You have only the king. You check. Tina bets 17 chips.',
+          'The river is the seven of hearts. The board shows king, king, seven, two, seven. For kings full of sevens you would need a king and a seven in your hand. You have only the king. You check. Tina bets 17 chips.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. You must use two of your cards, so your best hand is three kings. Tina held a king and a seven for a full house.',
@@ -1390,7 +1391,7 @@ const PLO_HANDS = [
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. In Omaha you want four cards that work together. One king with three unrelated cards is a weak hand.',
-        feedbackBad: 'One good card is not enough in Omaha. Your four cards share no suit and cannot make a straight together. Fold.',
+        feedbackBad: 'One good card is not enough in Omaha. Your cards share no suit, and few pairs of them work together to make a straight. Fold.',
       },
       flop: {
         facingBet: 12,
@@ -1407,8 +1408,8 @@ const PLO_HANDS = [
         villainActionText: 'The turn is the six of clubs. Sam bets 30 chips.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good fold. One pair with no draw is not enough against two bets.',
-        feedbackBad: 'Sam has bet twice. One pair with nothing else to hope for should fold.',
+        feedbackGood: 'Good fold. Your pair of kings is vulnerable. A five would let you use four-two with six-five-three, but another player could make a higher straight.',
+        feedbackBad: 'Sam has bet twice. Even making the low end of a straight with four-two may leave you behind. Fold here.',
       },
       river: {
         facingBet: 70,
@@ -1441,17 +1442,17 @@ const PLO_HANDS = [
         villainActionText: 'Two players fold. You hold two aces, with a seven and a two.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good raise. Two aces is the best pair to start with.',
-        feedbackBad: 'Two aces is worth a raise before the flop. The most you can raise to is 7 chips.',
+        feedbackGood: 'Good raise. Aces are the highest starting pair.',
+        feedbackBad: 'Two aces are worth a raise before the flop. The most you can raise to is 7 chips.',
       },
       flop: {
         facingBet: 15,
         raiseSize: 60,
         villainActionText:
-          'Mike calls. The flop is jack of hearts, ten of hearts, eight of spades. These cards are close together and two are hearts. Mike bets 15 chips, the full pot.',
+          'Mike calls. The flop is jack of hearts, ten of hearts, eight of spades. These cards are close together and two are hearts. Mike bets 15 chips.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good fold. With four cards each, straights and two pairs are common on a board like this. One pair of aces is not enough.',
+        feedbackGood: 'Good fold. With four cards each, opponents can have straights or two pair on this board. One pair of aces is not enough.',
         feedbackBad: 'In Hold\'em two aces is strong here. In Omaha every player has four cards, so a board like this has usually made someone a straight or two pair.',
       },
       turn: {
@@ -1521,10 +1522,10 @@ const BUBBLE_HANDS = [
         raiseSize: 2000,
         pushOrFold: true,
         villainActionText:
-          'This is a tournament. 13 players are left and 12 win a prize. That is called the bubble. The next player out wins nothing. Stacks are counted in big blinds, and you have 10. The big blind also pays an ante, a forced bet of 200 chips that goes into the pot. Everyone folds to you. You hold an ace and a seven of spades. With a short stack you have two choices: push all your chips in, or fold.',
+          'This is a tournament. 13 players are left and 12 win a prize. That is called the bubble. The next player out wins nothing. Stacks are counted in big blinds, and you have 10. The big blind also pays an ante, a forced bet of 200 chips that goes into the pot. Everyone folds to you. You hold an ace and a seven of spades. In this drill, choose between pushing all your chips in and folding.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good push. The blinds and the ante are worth 2 and a half big blinds. Most of the time both blinds fold and you win them. Even when called, an ace is often ahead.',
+        feedbackGood: 'Good push. The blinds and the ante are worth 2 and a half big blinds. If both blinds fold, you win them. If called, a suited ace still has several ways to win.',
         feedbackBad: 'With 10 big blinds on the button, an ace is strong enough to push. The blinds and ante in the middle are worth winning, and waiting lets your stack shrink.',
       },
     },
@@ -1554,8 +1555,8 @@ const BUBBLE_HANDS = [
           '13 players are left and 12 win a prize. Tina pushes all-in from the first seat. She has more chips than you, so a call risks all 12 of your big blinds. Another player at your table has only 2 big blinds left. You hold an ace and a jack.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good fold. Tina plays few hands, so her push means a very strong hand. A player with 2 big blinds will likely go out soon. Fold and let the bubble end.',
-        feedbackBad: 'On the bubble, going out now wins nothing. Tina only pushes from the first seat with very strong hands, and a shorter stack is about to go out. Fold and wait.',
+        feedbackGood: 'Good fold. Tina pushes a tight range. The shorter stack may be eliminated first, though a prize is never guaranteed.',
+        feedbackBad: 'On the bubble, going out now wins nothing. Tina only pushes from the first seat with very strong hands, and a shorter stack is at greater risk of elimination. Fold and wait.',
       },
     },
   }),
@@ -1585,8 +1586,8 @@ const BUBBLE_HANDS = [
           '13 players are left and 12 win a prize. Everyone folds to you in the small blind. You have 9 big blinds. Only Sam in the big blind is left. You hold a king and an eight.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'fold',
-        feedbackGood: 'Good push. Only one player can call, and he does not want to risk his tournament on the bubble. Sam folds and you win the blinds and the ante.',
-        feedbackBad: 'Only one player is left to beat. A king is ahead of most random hands, and Sam needs a strong hand to call on the bubble. Push.',
+        feedbackGood: 'Good push. Only one player can call. Sam covers you, but a loss would cost him half his starting stack. Sam folds and you win the blinds and the ante.',
+        feedbackBad: 'Only one player is left to beat. A king is ahead of most random hands, and Sam has been folding often to shoves. Push.',
       },
     },
   }),
@@ -1677,8 +1678,8 @@ const BUBBLE_HANDS = [
           '13 players are left and 12 win a prize. You have the most chips at the table: 40 big blinds. Everyone folds to you on the button. Both blinds have short stacks. If they call and lose, they go out with nothing. You hold a jack and an eight of hearts.',
         goodActions: ['raise'],
         villainResponseOnAggro: 'fold',
-        feedbackGood: 'Good push. You only risk as many chips as the short stack has. The blinds cannot call without a very strong hand, so you win the pot most of the time.',
-        feedbackBad: 'A big stack can push here with many hands. The short stacks fear going out before the prizes, so they fold almost everything.',
+        feedbackGood: 'Good raise. You can cover both blinds without putting your whole stack at risk. The blinds face elimination, which can make them fold more often.',
+        feedbackBad: 'With a big stack you can raise enough to put the blinds all-in with many hands. This works best when the shorter stacks fold often to avoid elimination.',
       },
     },
   }),
@@ -1733,7 +1734,7 @@ const LIVE_RULES_HANDS = [
         facingBet: 0,
         betSize: 16,
         villainActionText:
-          'Pete calls your declared raise. The flop is ace of diamonds, nine of clubs, four of hearts. You have top pair with the best side card. Pete checks to you.',
+          'You and Pete see the flop. The flop is ace of diamonds, nine of clubs, four of hearts. You have top pair with the best side card. Pete checks to you.',
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
@@ -1745,7 +1746,7 @@ const LIVE_RULES_HANDS = [
       turn: {
         facingBet: 0,
         betSize: 34,
-        villainActionText: 'Pete calls. The turn is the seven of spades. Pete checks again.',
+        villainActionText: 'The turn is the seven of spades. Pete checks again.',
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
@@ -1757,14 +1758,14 @@ const LIVE_RULES_HANDS = [
       river: {
         facingBet: 0,
         betSize: 56,
-        villainActionText: 'Pete calls. The river is the two of diamonds. Pete checks to you one last time.',
+        villainActionText: 'The river is the two of diamonds. Pete checks to you one last time.',
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood:
           'Pete calls with ace and queen. Your king kicker wins a big pot built by a clear spoken raise.',
         feedbackBad:
-          'Pete calls too often with weaker aces. One clear final value bet earns 56 more chips.',
+          'Pete calls too often with weaker aces. A final value bet can earn more chips.',
       },
     },
   }),
@@ -1808,7 +1809,7 @@ const LIVE_RULES_HANDS = [
       turn: {
         facingBet: 0,
         betSize: 40,
-        villainActionText: 'Mike calls your flop raise. The turn is the three of hearts. Mike checks to you.',
+        villainActionText: 'The turn is the three of hearts. Mike checks to you.',
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
@@ -1820,12 +1821,12 @@ const LIVE_RULES_HANDS = [
       river: {
         facingBet: 0,
         betSize: 60,
-        villainActionText: 'Mike calls again. The river is the nine of diamonds. Mike checks.',
+        villainActionText: 'The river is the nine of diamonds. Mike checks.',
         goodActions: ['bet'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood:
-          'Mike calls with ace and jack. Announcing your flop raise properly won a much larger pot than a string bet call.',
+          'Mike calls with ace-jack. Your two pair beats his pair of aces.',
         feedbackBad:
           'Mike holds a weaker ace and will pay off one last clear bet. Bet 60 chips for value.',
       },
@@ -1852,13 +1853,13 @@ const LIVE_RULES_HANDS = [
         pushOrFold: true,
         facingAllIn: true,
         villainActionText:
-          'You raised to 8 chips, an increase of 6 over the big blind of 2. Sam pushes all-in on the button for his last 11 chips, only 3 more. Pete calls 11 in the big blind. Under live Rule 47, a short all-in smaller than the full minimum raise of 6 does not reopen raising for a player who already acted. You may only call 3 more chips or fold with your two jacks.',
+          'You raised to 8 chips, an increase of 6 over the big blind of 2. Sam pushes all-in on the button for his last 11 chips, only 3 more. Pete calls 11 in the big blind. Under TDA Rule 49, a short all-in smaller than the full minimum raise of 6 does not reopen raising for a player who already acted. You may only call 3 more chips or fold with your two jacks.',
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
         feedbackGood:
           'Good call. Because Sam pushed for less than a full raise of 6, betting is not reopened to you, and paying 3 chips into a 31 chip pot with two jacks is an easy call.',
         feedbackBad:
-          'Two jacks only owes 3 more chips into a 31 chip pot. Even though Rule 47 stops you from re-raising Pete before the flop, never fold two jacks for 3 chips.',
+          'You owe only 3 chips into a 31-chip pot. Under TDA Rule 49 the short raise did not reopen betting. Call here with jacks.',
       },
     },
   }),
@@ -1947,7 +1948,7 @@ const LIVE_RULES_HANDS = [
         facingBet: 4,
         raiseSize: 20,
         villainActionText:
-          'You sit in the big blind right beside the dealer muck pile, with 2 chips already posted. Always place a chip on top of your private cards so the dealer never mistakes them for a fold. Mike raises to 6 chips on the button. You hold ace of clubs and jack of spades. It costs 4 more chips to call.',
+          'You posted 2 chips in the big blind. Keep your cards visible and protected, for example with a chip, to reduce the risk of an accidental muck. Mike raises to 6 chips on the button. You hold ace of clubs and jack of spades. It costs 4 more chips to call.',
         goodActions: ['call', 'raise'],
         villainResponseOnAggro: 'call',
         feedbackGood:
@@ -1984,11 +1985,11 @@ const LIVE_RULES_HANDS = [
         facingBet: 44,
         raiseSize: 110,
         villainActionText:
-          'The river is the five of hearts. Every straight draw missed. You check. Mike bets 44 chips, then says he made a straight before you act. Keep your cards protected, ignore table talk, and ask the dealer to confirm the 44 chip bet if anything is unclear.',
+          'The river is the five of hearts. An ace and a three or a six and a three would now make a straight. You check. Mike bets 44 chips, then says he made a straight before you act. Keep your cards protected, ignore table talk, and ask the dealer to confirm the 44 chip bet if anything is unclear.',
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
         feedbackGood:
-          'Good call. Never fold or muck because of an opponent speech. Keep your cards protected until the dealer pushes you the pot: Mike missed his straight draw with queen high.',
+          'Good call. Base your decision on the hand and the price, not just what an opponent says. Keep your cards protected until the dealer pushes you the pot: Mike missed his straight draw and has queen-high.',
         feedbackBad:
           'Never let table talk push you off a strong bluff catcher, and never release your cards until you see a winning hand tabled. Call 44 chips.',
       },
@@ -2028,7 +2029,7 @@ const LIVE_RULES_HANDS = [
         feedbackGood:
           'Good continue. Nine hearts complete your flush, and acting last lets you realize your draw cleanly.',
         feedbackBad:
-          'Four hearts with king and queen high is too strong a flush draw to fold for 8 chips.',
+          'With the ace of hearts on board, your king and queen of hearts draw to the highest flush.',
       },
       turn: {
         facingBet: 16,
@@ -2040,18 +2041,18 @@ const LIVE_RULES_HANDS = [
         feedbackGood:
           'Good call. Twelve cards on the river give you a straight or a flush, and 16 chips is a fair price.',
         feedbackBad:
-          'With twelve river cards making a straight or flush, calling 16 chips in position is profitable.',
+          'Twelve river cards complete a straight or flush. Compare that chance with the call price and remember that a paired board could give an opponent a full house.',
       },
       river: {
         facingBet: 30,
         raiseSize: 90,
         villainActionText:
-          'The river is the ten of hearts. You have both a straight and an ace high flush, the best possible flush because the ace of hearts is on the board. Sam bets 30 chips. At showdown, always turn both private cards face up so cards speak and the dealer awards your true five card hand.',
+          'The river is the ten of hearts. You can make Broadway, but your ace-high flush is stronger. The king and queen of hearts in your hand give you the best possible flush. Sam bets 30 chips. At showdown, always turn both private cards face up so cards speak and the dealer awards your true five card hand.',
         goodActions: ['raise', 'call'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
         feedbackGood:
-          'Great finish. Sam calls and claims two pair, aces and eights. Turning both of your hearts face up promptly lets the dealer read your ace high flush and push you the pot.',
+          'Great finish. Sam shows two pair, aces and eights. Turning both of your hearts face up promptly lets the dealer read your ace high flush and push you the pot.',
         feedbackBad:
           'You hold the best possible flush. Never fold, and always table both hole cards promptly at showdown so cards speak.',
       },

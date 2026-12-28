@@ -48,7 +48,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     ],
     correctId: 'player-a',
     verdict:
-      'Poker always evaluates the best 5 cards and suits never break ties. Both players have a pair of Kings, so Player A wins with K-K-A-9-6 over K-K-Q-J-9.',
+      'At a Hold’em showdown, compare the best five-card hands. Suits never break a tie. Both players have a pair of Kings, so Player A wins with K-K-A-9-6 over K-K-Q-J-9.',
     ctaHref: '/hub/training/academy/phase-1/course-1-2?tab=lab',
     ctaLabel: 'Launch Showdown Judge Lab',
   },
@@ -71,7 +71,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
   rules: {
     eyebrow: 'Live TDA One-Chip Rule',
     prompt:
-      'An opponent bets 25 Chips in a live game. Without speaking, you toss a single 100-Chip disc across the betting line. What is the official TDA ruling?',
+      'In a no-limit tournament, your opponent opens the flop betting for 25. Without speaking, you toss a single 100-Chip disc across the betting line. What is the official TDA ruling?',
     options: [
       { id: 'raise-100', label: 'Binding Raise To 100 Chips' },
       { id: 'call-25', label: 'Call Of 25 Chips And The Dealer Gives You 75 Chips In Change' },
@@ -89,13 +89,13 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     prompt: 'At a poker table, what does it mean when a player makes a "C-Bet" (Continuation Bet)?',
     options: [
       { id: 'river-call', label: 'Calling a river all-in with ace-high' },
-      { id: 'flop-bet', label: 'Betting the flop after being the preflop aggressor' },
+      { id: 'flop-bet', label: 'Making the first bet on the flop after making the last preflop raise' },
       { id: 'check-dark', label: 'Checking blind before the dealer turns the flop' },
       { id: 'rebuy', label: 'Buying back into the table after busting' },
     ],
     correctId: 'flop-bet',
     verdict:
-      'A Continuation Bet (C-Bet) is when the player who raised preflop follows up with a bet on the flop to maintain betting initiative.',
+      'A flop continuation bet is the first bet on the flop by the player who made the final preflop raise.',
     ctaHref: '/hub/training/academy/phase-2/course-2-1?tab=lab',
     ctaLabel: `Decode ${academyCounts.glossary} Lingo Terms Free`,
   },
