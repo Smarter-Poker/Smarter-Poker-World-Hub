@@ -45,7 +45,7 @@ function HostAcademy({userId}) {
       }
     } catch { setSaved(false); }
     if (!localLoaded && typeof getSafeUser === 'function') {
-      getSafeUser(supabase).then((user) => {
+      Promise.resolve(getSafeUser(supabase)).then((user) => {
         if (!active) return;
         const remote = user?.user_metadata?.hg_host_academy_v2;
         if (!remote || !Number.isInteger(remote.step) || remote.step<1 || remote.step>lessons.length ||

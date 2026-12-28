@@ -34,27 +34,40 @@ const replaying = new Map();
 // tab must acknowledge the same entry before trying to send anything again.
 const acknowledged = new WeakMap();
 const QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
+const storeCache = new WeakMap();
 function persistentStore() {
   try {
     const local = globalThis.localStorage;
     const session = globalThis.sessionStorage;
     if (!local) return session || null;
-    return {
+    if (!session) return local;
+    let cached = storeCache.get(session);
+    if (cached && cached._local === local) return cached;
+    cached = {
+      _local: local,
       getItem(k) {
-        const val = local.getItem(k);
-        if (val != null) return val;
-        const legacy = session?.getItem(k) ?? null;
-        if (legacy != null) {
-          try { local.setItem(k, legacy); session.removeItem(k); } catch { /* ignore */ }
+        const sessVal = session.getItem(k);
+        const locVal = local.getItem(k);
+        if (sessVal != null) {
+          if (locVal == null) { try { local.setItem(k, sessVal); } catch { /* ignore */ } }
+          return sessVal;
         }
-        return legacy;
+        if (locVal != null) {
+          try { session.setItem(k, locVal); } catch { /* ignore */ }
+        }
+        return locVal;
       },
-      setItem(k, v) { local.setItem(k, v); },
+      setItem(k, v) {
+        session.setItem(k, v);
+        try { local.setItem(k, v); } catch { /* ignore */ }
+      },
       removeItem(k) {
+        try { session.removeItem(k); } catch { /* ignore */ }
         try { local.removeItem(k); } catch { /* ignore */ }
-        try { session?.removeItem(k); } catch { /* ignore */ }
       },
     };
+    storeCache.set(session, cached);
+    return cached;
   } catch {
     try { return globalThis.sessionStorage; } catch { return null; }
   }

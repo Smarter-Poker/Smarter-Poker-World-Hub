@@ -141,11 +141,11 @@ test('migrates legacy sessionStorage entries into durable storage and prunes ent
       makeKey,
     });
     assert.equal(q.size(), 1, 'expired 25-hour entry is pruned while fresh entry migrates');
-    assert.equal(legacy.getItem(legacyKey), null, 'legacy sessionStorage entry is cleared after migration');
-    assert.ok(primary.getItem(legacyKey), 'durable localStorage now holds migrated queue');
+    assert.ok(primary.getItem(legacyKey), 'durable localStorage now mirrors migrated queue');
     const replayed = [];
     await q.replay(async (entry) => { replayed.push(entry.id); });
     assert.deepEqual(replayed, ['fresh-1']);
+    assert.equal(legacy.getItem(legacyKey), '[]', 'sessionStorage reflects emptied queue after replay');
   } finally {
     globalThis.localStorage = prevLocal;
     globalThis.sessionStorage = prevSession;
