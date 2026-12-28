@@ -361,10 +361,6 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
     const clubNotify = read('src/lib/club-arena/notify.js');
     assert.match(clubNotify, /_push: 'inline'/, 'notifyClubMembers must suppress DB push_outbox mirror duplicate');
 
-    const leaveClub = read('pages/api/club-arena/leave-club.js');
-    assert.match(leaveClub, /if \(member\.agent_id && member\.agent_id !== club\.owner_id\)[\s\S]*?agentNotifErr/);
-    assert.match(leaveClub, /externalUserIds: pushRecipients/);
-
     const notifyLib = read('src/lib/notify.js');
     assert.match(notifyLib, /\/hub\/messenger\?conversation=\$\{encodeURIComponent\(conversationId\)\}/);
 

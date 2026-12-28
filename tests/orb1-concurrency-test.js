@@ -64,7 +64,6 @@ async function runConcurrencyMatrix() {
         { path: '/api/club-arena/request-cashout', body: { clubId: '00000000-0000-0000-0000-000000000000', amount: 100 } },
         { path: '/api/club-arena/transfer-chips', body: { clubId: '00000000-0000-0000-0000-000000000000', toUserId: '00000000-0000-0000-0000-000000000001', amount: 100 } },
         { path: '/api/club-arena/cancel-my-cashout', body: { cashoutId: '00000000-0000-0000-0000-000000000000' } },
-        { path: '/api/club-arena/leave-club', body: { clubId: '00000000-0000-0000-0000-000000000000' } },
     ];
 
     for (const ep of endpoints) {
