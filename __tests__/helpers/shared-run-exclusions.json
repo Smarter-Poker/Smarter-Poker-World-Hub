@@ -512,6 +512,7 @@
     "no-api-route-uses-the-browser-gate.law.test.mjs": "run by npm script prebuild",
     "no-public-page-is-nameless.law.test.mjs": "run by its own step in build-safety-gate.yml",
     "no-route-names-a-model-that-does-not-exist.law.test.mjs": "run by npm script prebuild",
+    "notice-board-membership-and-payouts-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "notice-sms-backup.test.mjs": "run by its own step in build-safety-gate.yml",
     "notification-center-postgres.test.mjs": "run by its own step in build-safety-gate.yml",
     "notification-center.test.mjs": "run by its own step in build-safety-gate.yml",

@@ -9,7 +9,7 @@ import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 const require=createRequire(import.meta.url),React=require('react'),{act,create}=require('react-test-renderer'),{transformSync}=require('esbuild');
 
 test('rendered board hydrates socket events, removes pins/tombstones and isolates an unmounted identity',async()=>{
- const handlers={},listeners={},mutations=[];let subscribed,allow=true,wait=false,pending;
+ const handlers={},listeners={},mutations=[];let subscribed,allow=true,wait=false,pending,manage=true;
  const club={id:'10000000-0000-4000-8000-000000000001',name:'Fixture Club'};
  const row={id:'20000000-0000-4000-8000-000000000001',club_id:club.id,content:'Initial Payout',status:'pending_payout',is_pinned:true,version:1,created_at:'2026-10-15T10:00:00.123456Z'};
  let records=[row];
@@ -26,7 +26,7 @@ test('rendered board hydrates socket events, removes pins/tombstones and isolate
   }
   const snapshot=records;
   if(wait)await new Promise(resolve=>{pending=resolve;});
-  return {status:allow?200:403,ok:allow,json:async()=>allow?{success:true,entries:snapshot,pinned:snapshot.filter(r=>r.is_pinned),canManage:true,hasMore:false,cursor:null}:{success:false,error:'Active Club Membership Required'}};
+  return {status:allow?200:403,ok:allow,json:async()=>allow?{success:true,entries:snapshot,pinned:snapshot.filter(r=>r.is_pinned),canManage:manage,hasMore:false,cursor:null}:{success:false,error:'Active Club Membership Required'}};
  }}),'../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),'../../lib/clubNoticeBoard.mjs':synthetic(board),'../../lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget), './CashoutRequestActions':synthetic({default:()=>null})};
  const source=transformSync(readFileSync('src/components/messenger/NoticeBoard.jsx','utf8'),{loader:'jsx',format:'esm'}).code;
  const module=new vm.SourceTextModule(source,{context});await module.link(name=>modules[name]);await module.evaluate();
@@ -64,6 +64,12 @@ test('rendered board hydrates socket events, removes pins/tombstones and isolate
  assert.match(text(),/Saved While Reconnecting/);
  await act(async()=>{pending();await Promise.resolve();});wait=false;
  assert.match(text(),/Saved While Reconnecting/,'an older read cannot erase an acknowledged local mutation');
+ // An agent is a member of the board, not of its payouts or staff tools.
+ assert.match(text(),/Payouts \(/);assert.match(text(),/Ops & SLA/);
+ manage=false;await act(async()=>{handlers.club_notice_access_events({new:{club_id:club.id,user_id:'actor',can_access:true}});});
+ assert.match(text(),/Notices \(/);assert.doesNotMatch(text(),/Payouts \(/);assert.doesNotMatch(text(),/Ops & SLA/);
+ manage=true;await act(async()=>{handlers.club_notice_access_events({new:{club_id:club.id,user_id:'actor',can_access:true}});});
+ assert.match(text(),/Payouts \(/);
  allow=false;await act(async()=>{handlers.club_notice_access_events({new:{club_id:club.id,user_id:'actor',can_access:false}});});
  assert.doesNotMatch(text(),/Saved While Reconnecting/,'role revocation clears saved history immediately without waiting for focus');
  await act(async()=>{await listeners.focus();});assert.doesNotMatch(text(),/Notice Actions/);assert.doesNotMatch(text(),/Reconnect Snapshot/);
