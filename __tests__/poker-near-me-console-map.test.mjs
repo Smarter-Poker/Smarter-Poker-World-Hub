@@ -796,15 +796,24 @@ test('a phone popup leaves the full wrapped attribution visible on open and resi
     querySelector: selector => selector === '.leaflet-control-attribution' ? {getBoundingClientRect: () => ({top:creditTop,height:550-creditTop})} : null,
   };
   const element = {dataset:{},style:{},classList:{remove(){},toggle(){}},getBoundingClientRect() {
-    return {top:230 + Number(this.dataset.pnmPopupBelow || 0),left:10,height:135,width:300};
+    // CSS defaults to 20px unless an inline margin replaces it.
+    return {top:230 - parseFloat(this.style.marginBottom || '20px'),left:10,height:135,width:300};
   }};
   try {
     const release = attachPokerPopupViewportGuard({getContainer:()=>container,on(name,fn){callbacks[name]=fn;},off(){}});
     callbacks.popupopen({popup:{isOpen:()=>true,getElement:()=>element}});
     assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6);
+    callbacks['moveend zoomend resize']();
+    assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6, 'no first-frame drift');
     creditTop = 450;
     callbacks['moveend zoomend resize']();
     assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6);
     release();
   } finally {globalThis.window = prior;}
+});
+
+test('map coverage passes taps through to pins except on interactive actions', async () => {
+  const css = await source('src/styles/worlds/poker-near-me-machined.css');
+  assert.match(css, /\.pnm-map-coverage--overlay \{\s*pointer-events: none;/);
+  assert.match(css, /\.pnm-map-overlay-stack > :not\(\.pnm-map-coverage--overlay\),\s*[^{}]*\.pnm-map-coverage__actions button \{\s*pointer-events: auto;/);
 });
