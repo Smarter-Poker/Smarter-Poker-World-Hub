@@ -939,7 +939,7 @@
   font-weight: 700;
 }
 
-.previewTile:focus-visible, .faq summary:focus-visible {
+.faq summary:focus-visible {
   outline: 2px solid var(--sd-ice) !important;
   outline-offset: 2px;
 }
@@ -1090,14 +1090,16 @@
 }
 
 .storefront .categoryGroup {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0,1fr));
-  gap: clamp(8px,1.3vw,18px);
+  --category-gap: clamp(8px,1.3vw,18px);
+  --category-columns: 5;
+  justify-content: center;
+  gap: var(--category-gap);
   padding: 0;
   margin: 16px 0 3px;
 }
 
 .storefront .categoryGroup .categoryControl {
+  flex: 0 0 calc((100% + var(--category-gap)) / var(--category-columns) - var(--category-gap));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1297,7 +1299,7 @@
 @media (max-width: 700px) {
   .storefront .discoveryControls { gap: 8px; }
   .storefront .categoryGroup {
-    grid-template-columns: repeat(3,minmax(0,1fr));
+    --category-columns: 3;
     row-gap: 23px;
   }
   .categoryArt { width: min(73%, 88px); }
@@ -1319,4 +1321,57 @@
   .storefront .discoveryControls { grid-template-columns: 45px minmax(0, 1fr) 93px; }
   .storefront .categoryControl { min-width: 44px; }
   .storefront .categoryGroup .categoryControl { font-size: 12px; }
+}
+
+.previewOpen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  text-align: center;
+  cursor: zoom-in;
+}
+
+.previewOpen:focus-visible {
+  outline: 2px solid var(--sd-ice) !important;
+  outline-offset: -3px;
+}
+
+.mediaBay[data-multiple='true'] {
+  flex-direction: column;
+  aspect-ratio: auto;
+}
+
+.mediaBay[data-multiple='true'] .productImage {
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.photoPicker {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  margin: 8px auto 0;
+  padding: 0 5px;
+}
+
+.storefront .photoPicker .categoryControl {
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 1px;
+  font-size: clamp(12px, 1.5vw, 15px);
+  line-height: 1.12;
+  white-space: normal;
 }

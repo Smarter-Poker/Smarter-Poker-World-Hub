@@ -3,16 +3,10 @@ import Link from 'next/link';
 
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
 import MerchStore from '../../../src/components/store/MerchStore';
-import { MERCHANDISE } from '../../../src/data/diamondStoreData';
+import { approvedMerchById, signatureMerch } from '../../../src/data/signatureMerch.mjs';
 import { useAuthUser } from '../../../src/lib/authUtils';
 import { resolveReviewedMerchArt } from '../../../src/lib/store/merchProductArt';
 import { createClient as createServerClient } from '../../../src/lib/supabaseServerClient';
-
-const STATIC_DETAIL_IMAGES = {
-  'hoodie-neural': ['/images/merch/neural-steel/print/diamond-altitude.webp'],
-  'tshirt-gto': ['/images/merch/neural-steel/print/royal-circuit.webp'],
-  'hat-diamond': ['/images/merch/neural-steel/print/brain-spade-embroidery.webp'],
-};
 
 function publicImage(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -47,7 +41,7 @@ function staticProduct(product) {
     imageCropPosition: art.atlasPosition,
     galleryImages: publicGallery(
       art.atlasPosition ? null : art.image,
-      STATIC_DETAIL_IMAGES[product.id]
+      [art.rightSleeveImage]
     ),
     mediaApproved: art.reviewed,
     priceDiamonds: Math.round(Number(product.price || 0) * 100),
@@ -129,7 +123,7 @@ async function catalogProduct(productId, signal) {
     // catalog id may enter the product viewer, Open Graph, or JSON-LD.
     galleryImages: publicGallery(
       art.atlasPosition ? null : art.image,
-      STATIC_DETAIL_IMAGES[item.id]
+      [art.rightSleeveImage]
     ),
     mediaApproved: art.reviewed,
     catalogVerified: true,
@@ -294,13 +288,14 @@ export default function MerchProductDetail({ product }) {
       canonical={canonical}
       title={product.name}
       description={product.description}
-      eyebrow={`${product.category} / neural steel collection`}
+      eyebrow={`${product.category} / signature collection`}
       image={image}
       imageCropPosition={product.imageCropPosition || null}
       imageCropGrid={product.imageCropPosition ? '4x1' : '4x3'}
       imageCropShape={product.imageCropPosition ? 'portrait' : 'square'}
       galleryImages={galleryImages}
-      imageAlt={`${product.name} in the Smarter.Poker neural steel collection`}
+      galleryLabels={galleryImages.length === 2 ? ['Front', 'Right Sleeve'] : undefined}
+      imageAlt={`${product.name} in the Smarter.Poker signature collection`}
       breadcrumbs={[
         { label: 'Marketplace', href: '/hub/diamond-store' },
         { label: 'Merch Store', href: '/hub/merch-store' },
@@ -345,16 +340,15 @@ export default function MerchProductDetail({ product }) {
 
 export function getStaticPaths() {
   return {
-    paths: MERCHANDISE.map((product) => ({ params: { productId: product.id } })),
-    // Stable Admin can publish a catalog row without a code deployment. The
-    // first request builds that item's full detail page and ISR keeps it fresh.
+    paths: signatureMerch.map(({ key }) => ({ params: { productId: key } })),
     fallback: 'blocking',
   };
 }
 
 export async function getStaticProps({ params }) {
   const productId = typeof params?.productId === 'string' ? params.productId.trim() : '';
-  if (!/^[a-z0-9][a-z0-9_-]{0,159}$/i.test(productId)) {
+  const approved = approvedMerchById(productId);
+  if (!approved) {
     return { notFound: true, revalidate: 60 };
   }
 
@@ -364,6 +358,6 @@ export async function getStaticProps({ params }) {
   } catch (error) {
     console.warn('[merch-product-detail] Live catalog lookup failed:', error?.message || error);
   }
-  product ||= staticProduct(MERCHANDISE.find((item) => item.id === productId));
+  product ||= staticProduct({ ...approved, id: productId, price: approved.launchUsd });
   return product ? { props: { product }, revalidate: 300 } : { notFound: true, revalidate: 60 };
 }

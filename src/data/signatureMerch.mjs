@@ -57,3 +57,20 @@ const fullZipHoodies = [
 export const signatureMerch = [
   ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
+
+// Publication requires both design approval here and an active catalog row.
+// Historical orders resolve independently so retiring a design never erases a receipt.
+const approvedDesigns = new Map(signatureMerch.map((item) => [item.key, item]));
+export const isApprovedMerch = (id) => approvedDesigns.has(id);
+export const approvedMerchById = (id) => approvedDesigns.get(id);
+
+export const isApprovedMerchLine = (item) =>
+  item?.type !== 'diamonds' && item?.type !== 'vip' &&
+  isApprovedMerch(item?.catalogId || String(item?.id || '').split('::')[0]);
+
+export const isVisibleCartLine = (item) =>
+  item?.type === 'diamonds' || item?.type === 'vip' || isApprovedMerchLine(item);
+
+export const visibleCartCount = (state) =>
+  state.items.reduce((count, item) =>
+    isVisibleCartLine(item) ? count + (Number(item.quantity) || 1) : count, 0);

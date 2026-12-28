@@ -17,7 +17,7 @@ export const ROUTES = [
   ['cart', '/hub/diamond-store/cart'],
   ['orders', '/hub/diamond-store/orders'],
   ['wishlist', '/hub/diamond-store/wishlist'],
-  ['merch-detail', '/hub/merch-store/hoodie-neural'],
+  ['merch-detail', '/hub/merch-store/signature-tee-black-white'],
   ['reward-detail', '/hub/smarter-rewards/daily_login'],
 ];
 
