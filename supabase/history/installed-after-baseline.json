@@ -3343,6 +3343,12 @@
       "sha256": "d1d9a804bd35509d38727d2654a3c6d7db52bb559215c46653e16b77597bc18d",
       "installedVersion": "20261228024207",
       "installedName": "merch_reservation_isolated_fixtures"
+    },
+    {
+      "path": "supabase/migrations/20261228051459_micro_task_diamonds_to_chips_one_door.sql",
+      "sha256": "6729bf442c8475e75fdc1abb1c695a840748c69f34eb3e34ddcaedca185d62f5",
+      "installedVersion": "20261228051459",
+      "installedName": "micro_task_diamonds_to_chips_one_door"
     }
   ]
 }

@@ -5,11 +5,12 @@
  * Problem With This Offer on every card.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildWeeklyLeaderboard, chicagoWeekStart } from '../src/lib/offerwall/weeklyEarnLeaderboard.mjs';
 import { pickFeaturedOfferOfTheDay, FEATURED_DAY_BONUS_DIAMONDS } from '../src/lib/offerwall/featuredOfferOfTheDay.mjs';
 import { CHIP_MILESTONES, CHIP_PACKS, chipsForDiamonds, milestoneState } from '../src/lib/offerwall/chipMilestones.mjs';
+import { convertDiamondsToPromoChips } from '../src/lib/offerwall/convertChips.mjs';
 import { chipPackOptions, tournamentEntryOption } from '../src/lib/offerwall/diamondSpendOptions.mjs';
 import { readFeedCache, writeFeedCache } from '../src/lib/offerwall/feedClientCache.mjs';
 import { reminderWords } from '../src/lib/offerwall/taskReminders.mjs';
@@ -103,11 +104,6 @@ test('comeback words reuse the reminder line and SMS stays behind consent', () =
     read('supabase/migrations/20261227183000_earn_diamonds_player_experience.sql').replace(/--.*$/gm, ''),
     /club_members/,
   );
-  assert.match(read('src/lib/offerwall/convertChips.mjs'), /deduct_diamonds/);
-  assert.match(read('src/lib/offerwall/convertChips.mjs'), /validateDiamondSpendReceipt/);
-  assert.match(read('src/lib/offerwall/convertChips.mjs'), /\.eq\('promo_balance'/);
-  assert.doesNotMatch(read('src/lib/offerwall/convertChips.mjs'), /chip_balance\s*[:=]/);
-  assert.doesNotMatch(read('src/lib/offerwall/convertChips.mjs'), /rpc\(\s*['"]fn_purchase_chips/);
   const passLaw = read('__tests__/a-pass-is-bought-on-the-server.law.test.mjs');
   assert.match(passLaw, /src\/lib\/offerwall\/convertChips\.mjs/);
   assert.match(passLaw, /src\/lib\/offerwall\/featuredOfferOfTheDay\.mjs/);
@@ -140,4 +136,46 @@ test('the installed player-experience migration is recorded under the version pr
   assert.equal(found.installedVersion, '20261227173739');
   assert.equal(found.installedName, 'earn_diamonds_player_experience');
   assert.equal(found.sha256, 'ef5190d2d1aaee29747313ed0083a91c03236989748cc00d4de85fcd713f0329');
+});
+
+const DOOR = 'supabase/migrations/20261228051459_micro_task_diamonds_to_chips_one_door.sql';
+
+// 2026-12-28: the route wrote club_members.promo_balance itself, so the chips skipped the
+// registered chip functions and two requests could both be credited.
+test('Diamonds become chips through one database function, and the website writes no balance', async () => {
+  for (const name of readdirSync('src/lib/offerwall').filter((file) => file.endsWith('.mjs'))) {
+    const code = read(`src/lib/offerwall/${name}`).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    assert.doesNotMatch(code, /promo_balance|chip_balance|promo_received_total/, name);
+  }
+  const code = read('src/lib/offerwall/convertChips.mjs').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual(code.match(/\.(?:from|rpc)\([^,)]+/g), [".rpc('fn_micro_task_convert_diamonds'"]);
+
+  const calls = [];
+  const db = (answer) => ({ rpc: async (name, args) => { calls.push([name, args]); return answer; } });
+  const ask = { userId: 'u', optionId: 'chips_500', requestId: '4f0e1c1e-7f0a-4d5c-9b8e-0a1b2c3d4e5f' };
+  assert.deepEqual(
+    await convertDiamondsToPromoChips(db({ data: { success: true, replayed: false, diamonds: 500, chips: 5, rate: 100 } }), ask),
+    { success: true, replayed: false, diamonds: 500, chips: 5, rate: 100 },
+  );
+  assert.deepEqual(calls[0], ['fn_micro_task_convert_diamonds', { p_user_id: 'u', p_option_id: 'chips_500', p_request_id: ask.requestId }]);
+  assert.equal((await convertDiamondsToPromoChips(db({ data: { success: false, error: 'Insufficient diamonds' } }), ask)).error, 'Insufficient diamonds');
+  const failed = await convertDiamondsToPromoChips(db({ data: null, error: { code: '55P03', message: 'busy' } }), ask);
+  assert.equal(failed.success, false);
+  assert.match(failed.error, /Diamonds Were Not Taken/);
+  assert.equal((await convertDiamondsToPromoChips(db({}), { ...ask, requestId: 'x' })).success, false);
+  assert.equal(calls.length, 3, 'a bad request id never reaches the database');
+});
+
+test('the database prices match the page, and the debit, the chips and the receipt are one piece of work', () => {
+  const sql = read(DOOR);
+  for (const row of CHIP_PACKS) assert.ok(sql.includes(`('${row.id}', 'pack', ${row.diamonds})`), row.id);
+  for (const row of CHIP_MILESTONES) {
+    assert.ok(sql.includes(`('${row.id}', 'milestone', ${row.diamonds})`), row.id);
+    assert.equal(row.earned, row.diamonds, 'the function unlocks a milestone at its own Diamonds');
+  }
+  const order = ['pg_advisory_xact_lock', 'public.deduct_diamonds(', 'public.fn_promo_disburse(', 'INSERT INTO public.micro_task_chip_conversions'];
+  const at = order.map((words) => sql.indexOf(words, sql.indexOf('CREATE FUNCTION')));
+  assert.ok(at.every((place, i) => place > 0 && (i === 0 || place > at[i - 1])), order.join(' then '));
+  assert.match(sql, /INSERT INTO public\.ca_money_rpc_registry[\s\S]*?CREATE FUNCTION/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_micro_task_convert_diamonds\(uuid, text, uuid\) FROM PUBLIC, anon, authenticated;/);
 });

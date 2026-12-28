@@ -2,7 +2,7 @@
  * Diamonds-to-chips conversion. Live rate is public.fn_ca_bridge_rate(),
  * 100 Diamonds per chip on 2026-12-27 (1 Diamond = $0.01, 1 chip = $1.00).
  *
- * Packs (item 9), any Kings Club member, once per pack id:
+ * Packs (item 9), any Kings Club member:
  *   chips_100  = 100 Diamonds -> 1 chip
  *   chips_500  = 500 Diamonds -> 5 chips
  *   chips_1000 = 1,000 Diamonds -> 10 chips
@@ -14,7 +14,7 @@
  *   milestone_5000  at 5,000 earned -> convert 5,000 Diamonds (50 chips)
  *   milestone_10000 at 10,000 earned -> convert 10,000 Diamonds (100 chips)
  *
- * fn_purchase_chips stays revoked. Conversion uses convertDiamondsToPromoChips.
+ * fn_purchase_chips stays revoked. Conversion is fn_micro_task_convert_diamonds.
  */
 export const KINGS_CLUB_ID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export const DOCUMENTED_BRIDGE_RATE = 100;
