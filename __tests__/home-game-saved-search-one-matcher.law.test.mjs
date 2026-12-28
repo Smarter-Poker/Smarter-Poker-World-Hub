@@ -18,7 +18,13 @@ import test from 'node:test';
 import * as matcher from '../src/lib/home-games/savedSearchMatch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+// Eight independent assertions scan the same product. Read each file once
+// per invocation, without carrying results across test runs or revisions.
+const sourcesByPath = new Map();
+function read(p) {
+  if (!sourcesByPath.has(p)) sourcesByPath.set(p, readFileSync(join(root, p), 'utf8'));
+  return sourcesByPath.get(p);
+}
 const MATCHER = 'src/lib/home-games/savedSearchMatch.mjs';
 const PAGE = 'pages/hub/home-games.js';
 const DIRECTORY = 'src/components/home-games/NightDirectory.jsx';
