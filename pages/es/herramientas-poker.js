@@ -167,7 +167,7 @@ export default function EsHerramientasPokerPage() {
         <link key="hreflang-x-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/tools" />
       </SEOHead>
       <UniversalHeader pageDepth={2} />
-      <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '28px 18px 64px' }}>
+      <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '28px 18px 16px' }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16 }}>
           <Link href={`/${SRC_TAG}`} style={{ color: '#38bdf8' }}>Smarter.Poker</Link>
           {' / '}

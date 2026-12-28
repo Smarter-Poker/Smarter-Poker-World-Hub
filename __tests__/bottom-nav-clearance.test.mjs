@@ -316,3 +316,15 @@ test('detail pages leave the dock reserve to the app shell', () => {
     );
   }
 });
+
+test('nested Assistant surfaces inherit the outer scroll range when docked', () => {
+  for (const [surface, root] of [['Review', 'page'], ['Tools', 'toolPage']]) {
+    const css = fs.readFileSync(
+      path.join(ROOT, 'src/styles/worlds', 'PersonalAssistant' + surface + '.module.css'),
+      'utf8'
+    );
+    const selector = ':global([data-sp-scroll-shell="docked"]) .' + root;
+    assert.ok(css.includes(selector), surface);
+    assert.match(css.split(selector)[1].split('}')[0], /min-height:\s*0;/);
+  }
+});
