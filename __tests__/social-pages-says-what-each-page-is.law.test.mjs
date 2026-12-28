@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { inCategory, pageTypeLabel, typeFilterFor, typeFiltersFor } from '../src/lib/social/pageTypes.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -24,7 +25,7 @@ async function card() {
         const C = {}; const motion = { div: ({ initial, animate, ...rest }) => <div {...rest} /> }; const Link = (props) => <a {...props} />;
         export ${page.slice(start, page.indexOf('\n}\n', start) + 3)}`;
     const { outputFiles } = await build({
-        stdin: { contents: source, loader: 'jsx', resolveDir: new URL('..', import.meta.url).pathname },
+        stdin: { contents: source, loader: 'jsx', resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
         bundle: true, write: false, format: 'cjs', platform: 'node', external: ['react'], logLevel: 'silent',
     });
     const module = { exports: {} };
