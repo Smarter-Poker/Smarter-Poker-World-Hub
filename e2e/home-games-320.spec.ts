@@ -1049,7 +1049,7 @@ test('host actions: a fresh roster check cannot retain a previous match on refus
   });
   await page.goto(managePath+'?tab=members');
   await page.getByText('Check A Membership Card',{exact:true}).click();
-  await page.getByLabel('Approved Member',{exact:true}).selectOption(memberId);
+  await page.getByRole('combobox',{name:'Approved Member',exact:true}).selectOption(memberId);
   const check=async()=>{
     await page.getByLabel('Member Code',{exact:true}).fill('A'.repeat(32));
     await page.getByRole('button',{name:'Verify Membership'}).click();
@@ -1061,4 +1061,29 @@ test('host actions: a fresh roster check cannot retain a previous match on refus
   await check();
   await expect(page.getByText(/Membership Not Confirmed/)).toBeVisible();
   await expect(page.getByText(/Roster Match ·/)).toHaveCount(0);
+});
+
+test('a player picking a seat can show a private membership QR and hide it by closing the card',async({browser,baseURL})=>{
+  context=await browser.newContext({viewport:{width:WIDTH,height:720},serviceWorkers:'block',reducedMotion:'reduce',timezoneId:'America/Chicago'});
+  const page=await room.attach(context,ANA,baseURL!);
+  const member={id:memberId,user_id:ANA.id,role:'member',status:'approved',profiles:{display_name:ANA.name}};
+  await page.route('**'+groupApi,route=>route.fulfill({json:{success:true,group:room.group(),my_membership:member}}));
+  await page.route('**'+groupApi+'/members',route=>route.fulfill({json:{success:true,members:[member]}}));
+  await page.route('**/api/home-games/membership-proof',route=>{
+    expect(route.request().postDataJSON()).toEqual({action:'issue',groupId:GROUP_ID,membershipId:memberId});
+    return route.fulfill({json:{success:true,code:'B'.repeat(32),validMs:90000}});
+  });
+  await page.goto('/hub/commander/home-games/'+GROUP_ID);
+  const card=page.getByText('My Membership Card',{exact:true});
+  await expect(card).toBeVisible();
+  await card.click();
+  await page.getByRole('button',{name:'Show Membership Code'}).click();
+  const qr=page.getByAltText('Temporary Membership QR Code');
+  await expect(qr).toBeVisible();
+  await noSidewaysScroll(page,'member QR');
+  await card.click();
+  await expect(qr).toHaveCount(0);
+  await card.click();
+  await expect(page.getByRole('button',{name:'Show Membership Code'})).toBeVisible();
+  await expect(qr).toHaveCount(0);
 });

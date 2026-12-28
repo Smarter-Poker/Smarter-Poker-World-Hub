@@ -114,7 +114,10 @@ test('a full night passes and cancels the game', async () => {
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.equal(report.cancelled, true);
   assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-1'));
-  assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
+  assert.deepEqual(h.calls.slice(-5), [
+    'hg_remove_saved_search', 'GET /api/commander/home-games/groups/group-1',
+    ...Array(3).fill('POST /api/home-games/membership-proof'),
+  ]);
   assert.ok(!JSON.stringify(report).includes("A".repeat(32)));
   assert.ok(report.steps.some((s) => s.name === 'the player\'s Seat Reserved alert arrives' && s.ok));
   assert.ok(h.calls.includes('POST /api/live/room-camera'));
