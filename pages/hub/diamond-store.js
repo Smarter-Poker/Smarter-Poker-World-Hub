@@ -3856,7 +3856,7 @@ export default function DiamondStorePage({
                       {selectedVipIntro && <small>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</small>}
                       <nav aria-label="Explore VIP Benefits">
                         {[[ 'training', 'Training', 'training-achievements' ],[ 'table', 'Table Tools', 'bankroll' ],[ 'rewards', 'Daily Rewards', 'store-rewards' ]].map(([id,label,art]) =>
-                          <a key={id} href={'#vip-perks-' + id} style={{backgroundImage:'linear-gradient(transparent 20%,#021022 97%),url(/images/smarterdesign/headers/'+art+'-scene.webp)'}}>{label}</a>
+                          <a key={id} href={'#vip-perks-' + id} style={{backgroundImage:'url(/images/smarterdesign/headers/'+art+'-scene.webp)'}}>{label}</a>
                         )}
                       </nav>
                       <Link href="/hub/vip-membership">All VIP Options</Link>
