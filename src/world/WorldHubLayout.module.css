@@ -75,12 +75,14 @@
 .recentCards > li {
     flex: 0 0 var(--hub-recent-card-width);
     width: var(--hub-recent-card-width);
+    aspect-ratio: 2 / 3;
+    min-height: 0;
 }
 
 .recentCard {
     display: block;
     width: 100%;
-    aspect-ratio: 2 / 3;
+    height: 100%;
     padding: 0;
     border: 0;
     border-radius: 0;

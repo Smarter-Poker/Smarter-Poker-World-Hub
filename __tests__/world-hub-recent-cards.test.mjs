@@ -15,14 +15,29 @@ const compiled = ts.transpileModule(source, {
 const tonightCard = await import('../src/lib/home-games/tonightCard.mjs');
 const module = { exports: {} };
 const nodeRequire = createRequire(file);
+const cssModule = new Proxy({}, { get: (_, key) => key === '__esModule' ? false : key });
+const counts = await import('../src/lib/hub/navigationCounts.mjs');
+const shortcuts = await import('../src/lib/hub/shortcuts.mjs');
+const placeModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL('./HubPlaceCard.jsx', file), 'utf8'), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+}).outputText, {
+    module: placeModule, exports: placeModule.exports,
+    require: path => path.endsWith('.module.css') ? cssModule
+        : path.endsWith('/navigationCounts.mjs') ? counts
+        : path.endsWith('/shortcuts.mjs') ? shortcuts
+        : path === 'next/link' ? 'a'
+        : path === './components/FeatureIcon' ? 'i'
+        : nodeRequire(path),
+});
 vm.runInNewContext(compiled, {
     module, exports: module.exports,
     // The card's wording lives in an ES module; hand it over already loaded so
     // this CommonJS sandbox does not depend on require() of an ES module.
-    require: (path) => path.endsWith('.module.css') ? new Proxy({}, { get: (_, key) => key })
+    require: (path) => path.endsWith('.module.css') ? cssModule
         : path.endsWith('/tonightCard.mjs') ? tonightCard
         : path.endsWith('/cardImage.mjs') ? { cardImage: src => ({ src }) }
-        : path === './HubPlaceCard' ? { HubPlaceCard: ({ place }) => React.createElement('a', { 'data-hub-place': place.id, href: place.href }, place.label) }
+        : path === './HubPlaceCard' ? placeModule.exports
         : path === './HubGames' ? { HubGames: ({ strip }) => (strip ? React.createElement('section', { 'data-hub-games': strip.kind }) : null) } : nodeRequire(path),
 });
 const { RecentWorldCards } = module.exports;
@@ -94,5 +109,42 @@ test('a pinned page sits in the row beside the card art, and Edit shows only whe
     assert.equal(opened,1);
     renderer.update(React.createElement(RecentWorldCards,{cards}));
     assert.equal(renderer.root.findAllByProps({'data-hub-customize':true}).length,0);
+    renderer.unmount();
+});
+
+test('saved venues keep a single fitted title, their logo and the full destination name', () => {
+    for (const [id, label, title, subtitle] of [
+        [1868, 'Rivers Casino Des Plaines', 'Rivers Casino', 'Des Plaines'],
+        [2803, 'Windy City Poker Championship', 'Windy City Poker', 'Championship'],
+        [42, 'LongUnbrokenLocationName', 'LongUnbrokenLocationName', ''],
+    ]) {
+        const card = { id: 'room:' + id, kind: 'room', label, href: '/hub/venues/' + id, image: '/images/venues/plates/' + id + '.webp' };
+        const renderer = TestRenderer.create(React.createElement(RecentWorldCards, { cards: [card] }));
+        const link = renderer.root.findByType('a');
+        assert.equal(link.props.href, card.href);
+        assert.equal(link.props['aria-label'], 'Open ' + label);
+        assert.equal(link.findByType('img').props.src, card.image);
+        const lines = link.findAllByType('text');
+        assert.deepEqual(lines.map(line => line.children.join('')), [title, subtitle].filter(Boolean));
+        for (const line of lines) {
+            assert.equal(line.props.lengthAdjust, 'spacingAndGlyphs');
+            assert.ok(line.props.textLength <= 100);
+        }
+        renderer.unmount();
+    }
+});
+
+test('activity occupies the caption slot and a gone shortcut opens Edit instead of a dead link', () => {
+    const card = { id: 'room:1868', kind: 'room', label: 'Rivers Casino Des Plaines', href: '/hub/venues/1868', activity: { short: '3 Live', long: '3 Tables Live' } };
+    let edits = 0;
+    const row = gone => React.createElement(RecentWorldCards, { cards: [{ ...card, gone }], onCustomize: () => edits++ });
+    const renderer = TestRenderer.create(row(false));
+    const link = renderer.root.findByType('a');
+    assert.equal(link.findAllByType('text').length, 1);
+    assert.equal(link.findByProps({ className: 'activity' }).children.join(''), '3 Live');
+    renderer.update(row(true));
+    assert.equal(renderer.root.findAllByType('a').length, 0);
+    renderer.root.findByProps({ 'data-hub-place': card.id }).props.onClick();
+    assert.equal(edits, 1);
     renderer.unmount();
 });
