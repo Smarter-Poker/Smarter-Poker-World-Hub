@@ -34,7 +34,7 @@ const compiled = ts.transpileModule(readFileSync('src/components/ui/ActivePokerS
 });
 const chair = (table = 'old', event = 'event') => ({id:'occupancy',table_id:table,left_at:null,tables:{name:'Tournament',lifecycle:'running',tournament_id:event}});
 const deferred = () => { let resolve; const promise = new Promise(r => {resolve=r;}); return {promise,resolve}; };
-async function setup(t) {
+async function setup(t, { createNodeMock, style, ResizeObserver } = {}) {
   let rows=[chair()], error=null, nextRead=null, auth, status, tree, reads=0;
   const navigations=[];
   const listeners=new Map();
@@ -49,13 +49,13 @@ async function setup(t) {
     async removeChannel(){},
   };
   const browser={location:{assign:href=>navigations.push(href)},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener(){}};
-  const doc={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+  const doc={documentElement:{style},visibilityState:'visible',addEventListener(){},removeEventListener(){}};
   const module={exports:{}};
   vm.runInNewContext(compiled.outputText, {
     require:name=>name==='react'?React:name.endsWith('/supabase')?{supabase:client}:name.endsWith('/authUtils')?{getAuthUser:()=>Promise.resolve({id:'viewer'})}:name.endsWith('activePokerSeats.mjs')?seatsModule:name.endsWith('.css')?{default:{dock:'dock'}}:require(name),
-    module,exports:module.exports,window:browser,document:doc,console:{error(){}},Promise,
+    module,exports:module.exports,window:browser,document:doc,ResizeObserver,console:{error(){}},Promise,
   });
-  await renderer.act(async()=>{tree=renderer.create(React.createElement(module.exports.default));});
+  await renderer.act(async()=>{tree=renderer.create(React.createElement(module.exports.default), { createNodeMock });});
   t.after(()=>renderer.act(()=>tree.unmount()));
   return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>{status('CLOSED');status('SUBSCRIBED');},link:()=>tree.root.findAllByType('button').find(b=>b.props['aria-busy'] !== undefined),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
 }
@@ -132,4 +132,39 @@ test('the return card separates a numbered table and preserves other game names'
   const cards = app.tree.root.findAllByType('button');
   assert.deepEqual(cards.map(card => card.findByType('strong').children.join('')), ['Midday Free Buy (NLH)', 'PLO - High']);
   assert.ok(cards[0].findAllByType('span').some(label => label.children.join('') === 'Table 2'));
+});
+
+test('Messenger clears the measured seat dock as it resizes, disappears and unmounts', async t => {
+  const property = '--sp-active-seat-clearance';
+  const values = new Map();
+  let height = 141.5, resize, disconnects = 0;
+  const dock = { getBoundingClientRect: () => ({ height }) };
+  const app = await setup(t, {
+    createNodeMock: node => node.type === 'aside' ? dock : null,
+    style: {
+      setProperty: (key, value) => values.set(key, value),
+      removeProperty: key => values.delete(key),
+    },
+    ResizeObserver: class {
+      constructor(callback) { resize = callback; }
+      observe(element) { assert.equal(element, dock); }
+      disconnect() { disconnects++; }
+    },
+  });
+  assert.equal(values.get(property), '158px');
+  height = 255.6;
+  resize();
+  assert.equal(values.get(property), '272px');
+  app.setRows([]);
+  await renderer.act(async () => { app.reconnect(); });
+  assert.equal(values.has(property), false);
+  assert.equal(disconnects, 1);
+  app.setRows([seat]);
+  await renderer.act(async () => { app.reconnect(); });
+  assert.equal(values.get(property), '272px');
+  app.unmount();
+  assert.equal(values.has(property), false);
+  assert.equal(disconnects, 2);
+  const messenger = readFileSync('pages/hub/messenger.js', 'utf8');
+  assert.match(messenger, /\.messenger-page\s*\{[\s\S]*?padding-bottom: max\(.*bottomPad.*var\(--sp-active-seat-clearance, 0px\)\)/);
 });
