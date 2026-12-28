@@ -1174,6 +1174,7 @@ test('Home Games sends only general locations to maps, discovery, storage and th
     await fixture.mount();
     assert.equal(fixture.location().lat,41.88);
     assert.equal(fixture.label(),'General Location');
+    await fixture.click('Clear Location');
     await fixture.click('Enable GPS');
     await fixture.position(0,30.26735,-97.74312);
     assert.equal(fixture.location().lat,30.27);

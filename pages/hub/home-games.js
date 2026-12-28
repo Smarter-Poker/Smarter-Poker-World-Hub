@@ -354,7 +354,6 @@ export default function HomeGamesPage() {
         if (changed) {
             router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlHydrated, filters.selectedState, filters.gameType, filters.format, filters.radius, sortBy, searchQuery]);
 
     // Load home games from the unified public discovery API. This hits

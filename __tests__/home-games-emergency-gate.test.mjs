@@ -170,7 +170,10 @@ test('seat-request notification dispatch is atomically idempotent across serverl
 test('public Home Games seat UI recognizes RPC owner and event-host exemptions', async () => {
   const source = await readFile(publicHomeGamePagePath, 'utf8');
   assert.match(source, /\['active', 'approved', 'owner', 'host'\]\.includes\(memberStatus\)/);
-  assert.match(source, /json\.data\?\.membership\?\.status/);
+  assert.match(source, /const outcome = json\?\.data;/);
+  assert.match(source, /const membership = outcome\?\.membership\?\.status/);
+  assert.match(source, /const receipt = seatReceipt\(json,seatEvent\.id\)/);
+  assert.match(source, /setMemberStatus\(membership\)/);
 });
 
 test('member-visible Commander share modal uses only the share-safe club code', async () => {
