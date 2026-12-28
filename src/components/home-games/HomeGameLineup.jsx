@@ -585,7 +585,7 @@ function HostTools({game, groupId, targets, act, confirm, showTV, gameNight}) {
   const options=running.concat(targets);
   return <details className={styles.host}>
     <summary>Host Seat Controls</summary>
-    {advice&&<p>Table {advice.from} Has {advice.gap} More Players Than Table {advice.to}. Review One Move Below After This Hand. Check Accessibility Needs First.</p>
+    {advice&&<p>Table {advice.from} Has {advice.gap} More Players Than Table {advice.to}. Review One Move Below After This Hand. Check Accessibility Needs First.</p>}
     <HostCommand game={game} groupId={groupId} act={act} confirm={confirm} showTV={showTV}/>
     {pending.length>0 && <details>
       <summary>Expected Players Without Seats · {pending.length}</summary>

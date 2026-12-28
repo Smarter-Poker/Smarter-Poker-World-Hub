@@ -334,7 +334,7 @@ export default function SettingsTab({
         {copySuccess && (
           <p className="text-sm text-[#86DAFF] mt-2 font-medium">Invite Code Copied To Clipboard</p>
         )}
-        <p className="text-sm text-[#9FB3C8] mt-2">Share This Code With Players You Want To Invite</p></>
+        <p className="text-sm text-[#9FB3C8] mt-2">Share This Code With Players You Want To Invite</p></>}
       </div>
       {status === 'Listed' && pageSlug && !draft && !stale && !previewBlocked && (
         <div className="cmd-panel p-6">

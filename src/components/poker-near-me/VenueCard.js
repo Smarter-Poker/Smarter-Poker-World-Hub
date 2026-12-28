@@ -1263,7 +1263,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
 
                 {/* Message Host button for home games replaces Review */}
                 {venue.venue_type === 'home_game' && venue.host_id ? (
-                    <button type="button" className="vc3-pill-message pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate('/hub/messenger?to=' + venue.host_id + '&game=' + venue.id + '&gameName=' + encodeURIComponent(venue.name || '')); }} title="Message Host">
+                    <button type="button" className="vc3-pill-message pnm-console-card__text-action" onClick={e => { e.stopPropagation(); onNavigate && onNavigate('/hub/messenger?recipientId=' + encodeURIComponent(venue.host_id)); }} title="Message Host">
                         Message Host
                     </button>
                 ) : (
