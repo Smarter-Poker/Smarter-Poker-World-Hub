@@ -2506,10 +2506,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   ); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [gpsError, setGpsError] = useState('');
-  const [travel, liveGps] = useTravelGps({
-    onPending() {
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
+    onPending(_explicit, precise) {
       gpsGeneration.current++;
-      setGpsError('');
+      setGpsError(precise ? '' : 'Still Locating. Trying Standard Accuracy…');
       setGpsLoading(true);
       setShowLocationModal(false);
     },
@@ -4029,8 +4029,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                   below; the explanation lives behind the header's "?". */}
               <PnmImageHeader route={canonicalSlug} />
               <div className="pnm-sd-status">
-              {gpsError && <p role="alert" className="pnm-gps-status">{gpsError}</p>}
-              {gpsLoading && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
+              {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
+              {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
                   <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
@@ -4491,6 +4491,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
         {/* ═══ SMART LOCATION ENABLE MODAL ═══ */}
         <LocationEnableModal
+          gpsBlocked={gpsBlocked}
           isOpen={showLocationModal}
           gpsError={gpsError}
           onClose={() => setShowLocationModal(false)}

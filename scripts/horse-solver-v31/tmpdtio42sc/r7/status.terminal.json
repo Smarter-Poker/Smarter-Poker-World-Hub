@@ -1,0 +1,1 @@
+{"observed_at":"2026-12-28T14:41:48.467027+00:00","receipt":{"datasets":[{"dataset_checksum":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","dataset_id":"187815b1-3701-46c8-8514-93db3cdb6d07","ingested_source_artifacts":1,"runtime_cells":107,"source_receipt_rows":1,"state":"evaluating"}]},"status":"acknowledged_exact_receipt"}

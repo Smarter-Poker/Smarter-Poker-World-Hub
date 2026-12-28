@@ -43,6 +43,9 @@
     "pages/api/admin/micro-task-funnel.js": {
       "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time the page opens or the 7 or 30 day view is chosen"
     },
+    "pages/api/admin/signup-attribution.js": {
+      "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time /admin/signup-attribution opens"
+    },
     "pages/api/admin/welcome-flow.js": {
       "LIMITS.read": "Sized for one staff member on an admin page reading by hand; generic LIMITS.read 120 a minute; one request each time /admin/signup-health opens"
     },
@@ -449,9 +452,6 @@
     "pages/api/club-arena/player-notes.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/club-arena/rakeback.js": {
-      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
     "pages/api/club-arena/refund-purchase.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -578,6 +578,12 @@
     },
     "pages/api/growth/arena-referral.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/growth/attribution.js": {
+      "LIMITS.write": "Sized for one signed-in new player saving where they came from, once per device; generic LIMITS.write 30 a minute; the app root sends it on a page load until it is saved and never for an account older than 30 days"
+    },
+    "pages/api/growth/home-city.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving a home city by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; the hub sends one read a visit for a new verified account and none for anybody else"
     },
     "pages/api/growth/reddit-welcome.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -1359,6 +1365,15 @@
     },
     "pages/api/reels/saved.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: 100 saved reels per page, MAX_SAVED_REELS_PAGES (100) pages at most (worst 100 a minute)"
+    },
+    "pages/api/retention/weekly-games-confirm.js": {
+      "LIMITS.write": "Sized for one person opening the confirm link in the Weekly Games email and pressing Confirm; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/retention/weekly-games-subscribe.js": {
+      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) asking for a Weekly Games confirmation; generic LIMITS.write 30 a minute; a durable hourly cap of 20 also counts the same caller across servers; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/retention/weekly-games-unsubscribe.js": {
+      "LIMITS.write": "Sized for one person opening or posting a one-click unsubscribe from the Weekly Games email; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/reviews/index.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) opening product pages or saving one review by hand; generic 120 reads and 30 writes a minute; no timer or keystroke caller",

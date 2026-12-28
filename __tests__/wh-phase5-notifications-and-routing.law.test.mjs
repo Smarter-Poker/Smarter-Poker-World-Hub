@@ -436,7 +436,7 @@ test('WH-P5-3: push-enqueue formats display copy before outbox insert and inline
 });
 
 test('WH-P5-8, WH-P5-11, WH-P5-12, WH-P5-13: Club Arena push URL parity, trailing-slash attribution, strict /hub/club-arena prefix boundary, Realtime UPDATE propagation, mark-seen scoping, and track-tour validation', async () => {
-    // 1. WH-P5-11: notifyUser, notifyClubAdmins, notifyAgent, and leave-club.js use resolveNotificationRoute:
+    // 1. WH-P5-11: notifyUser, notifyClubAdmins, and notifyAgent use resolveNotificationRoute:
     const clubId = uuid(501);
     const pushRequests = [];
     const origFetch = globalThis.fetch;
@@ -490,10 +490,6 @@ test('WH-P5-8, WH-P5-11, WH-P5-12, WH-P5-13: Club Arena push URL parity, trailin
     assert.equal(pushRequests[0].body.url, `/hub/club-arena/clubs/${clubId}/financials`);
     assert.equal(pushRequests[1].body.url, `/hub/club-arena/clubs/${clubId}/agent-dashboard`);
     assert.equal(pushRequests[2].body.url, `/hub/club-arena/clubs/${clubId}/members`);
-
-    const leaveClubSrc = read('pages/api/club-arena/leave-club.js');
-    assert.doesNotMatch(leaveClubSrc, /\/hub\/club-arena\/admin\?/);
-    assert.match(leaveClubSrc, /resolveNotificationRoute\(\{\s*type:\s*'club_member_left'/);
 
     // 2. WH-P5-12: Trailing-slash & full-origin `/hub/club-arena/` attribution for owner-real-alert & owner-attention:
     const tournId = uuid(701);

@@ -10,7 +10,7 @@ export default function SignupWelcome({ playerNumber, alias, city, state, onCont
     async function handleInviteFriend() {
         const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://smarter.poker';
         const inviteUrl = playerNumber
-            ? `${origin}/auth/signup?ref=${encodeURIComponent(String(playerNumber))}`
+            ? `${origin}/join/${encodeURIComponent(String(playerNumber))}`
             : `${origin}/auth/signup`;
         const shareData = {
             title: 'Join Me On Smarter.Poker',

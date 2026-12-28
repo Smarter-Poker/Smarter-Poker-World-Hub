@@ -36,7 +36,9 @@ const SENDERS = {
     leads: ['pages/api/internal/lead-prefill-link.js', 'pages/api/webhooks/meta-leads.js'],
     // Subscriptions with their own list and their own unsubscribe.
     newsletters: ['pages/api/news/digest.js', 'pages/api/news/magazine.js', 'pages/api/news/magazine-rooms.js', 'pages/api/news/magazine-room-invites.js', 'pages/api/news/subscribe.js',
-        'pages/api/retention/weekly-hand-breakdown.js', 'src/lib/retention/weeklyHandBreakdown.mjs'],
+        'pages/api/retention/weekly-hand-breakdown.js', 'src/lib/retention/weeklyHandBreakdown.mjs',
+        'pages/api/retention/weekly-games-digest.js', 'pages/api/retention/weekly-games-subscribe.js',
+        'src/lib/retention/weeklyGamesDigest.mjs'],
     // Codes, receipts, security, support, and what the player's own action started.
     transactional: ['src/lib/mfaSmsCode.js', 'src/lib/phoneVerification.mjs', 'src/lib/email/sendEmailVerification.mjs', 'src/lib/security/recordSignInDevice.mjs', 'pages/api/auth/delete-account.js',
         'pages/api/auth/password-changed-notice.js', 'pages/api/store/webhooks/stripe.js', 'src/lib/store/vipLifecycleNotices.mjs', 'src/lib/push/sms-backup.mjs', 'src/config/smsBackupNotices.mjs',
@@ -71,7 +73,7 @@ const BELLS = {
     // The two bell writers every event uses, and events somebody caused or asked to hear about.
     events: ['src/lib/notify.js', 'src/lib/club-arena/notify.js', 'src/lib/store/vipLifecycleNotices.mjs',
         'pages/api/admin/venue-contributions.js', 'pages/api/social/share-to-feed.js', 'pages/api/public/home-games/[slug]/follow.js', 'pages/api/public/home-games/[slug]/events/[eventId]/request-seat.js',
-        'pages/api/notifications/follow.js', 'pages/api/club-arena/leave-club.js', 'pages/api/live/schedule.js', 'pages/api/notifications/live-notify.js', 'pages/api/cron/live-reminders.js'],
+        'pages/api/notifications/follow.js', 'pages/api/live/schedule.js', 'pages/api/notifications/live-notify.js', 'pages/api/cron/live-reminders.js'],
     // Subscriptions: bell only, or a release push with its own once-an-issue claim.
     newsletters: ['pages/api/news/digest.js', 'pages/api/news/magazine.js'],
     staff: ['src/lib/magazine/releasePreflight.mjs'],

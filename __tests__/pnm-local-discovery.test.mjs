@@ -362,6 +362,13 @@ test('missing API, denied permission, invalid reading and no callback all produc
       const [[expire,ms]]=timers;
       assert.equal(ms,20000);
       expire();
+      assert.equal(errors.length,0);
+      assert.equal(calls.length,2);
+      assert.equal(timers.size,1);
+      const [[finalTimeout,secondMs]]=timers;
+      assert.equal(secondMs,20000);
+      finalTimeout();
+      assert.equal(calls.length,2);
     }
     calls[0]?.ok(position(42));
     assert.equal(errors.length,1);
@@ -385,5 +392,56 @@ test('sensor fallback is bounded and the previous watch cannot override a denial
   assert.equal(fixes.length,0);
   assert.equal(errors.length,1);
   assert.equal(errors[0][1],true);
+  controller.dispose();
+});
+
+test('a stalled precision watch recovers a fresh standard fix and never reuses the stalled sensor',()=>{
+  const {controller,calls,errors,fixes,cleared,timers}=gpsFixture();
+  controller.start();
+  const [[expire]]=timers;
+  expire();
+  assert.deepEqual(cleared,[0]);
+  assert.equal(calls[1].options.enableHighAccuracy,false);
+  assert.equal(calls[1].options.maximumAge,0);
+  calls[0].ok(position(44));
+  calls[1].ok(position(41));
+  calls[1].ok(position(42));
+  assert.deepEqual(fixes.map(f=>[f.lat,f.explicit]),[[41,true],[42,false]]);
+  assert.equal(timers.size,0);
+  assert.deepEqual(errors,[]);
+  controller.dispose();
+});
+
+test('a granted session resumes after hidden mount and a second interruption during acquisition',()=>{
+  const {target,controller,calls,errors,fixes}=gpsFixture();
+  target.document.hidden=true;
+  controller.start(false);
+  assert.equal(calls.length,0);
+  for(const hidden of [false,true,false]){
+    target.document.hidden=hidden;
+    target.document.dispatchEvent(new Event('visibilitychange'));
+  }
+  assert.equal(calls.length,2);
+  calls[0].ok(position(43));
+  calls[1].ok(position(41));
+  assert.deepEqual(fixes.map(f=>[f.lat,f.explicit]),[[41,false]]);
+  assert.deepEqual(errors,[]);
+  controller.dispose();
+});
+
+test('immediate repeated denials have distinct visible receipts, and policy blocks are identified without raw browser text',()=>{
+  const {controller,calls,errors}=gpsFixture();
+  controller.start();
+  calls[0].fail({code:1,message:'User denied Geolocation'});
+  controller.start();
+  calls[1].fail({code:1,message:'User denied Geolocation'});
+  assert.match(errors[0][0],/GPS Attempt 1 .*Location Access Blocked/);
+  assert.match(errors[1][0],/GPS Attempt 2 .*Location Access Blocked/);
+  controller.start();
+  calls[2].fail({code:2});
+  calls[3].fail({code:1,message:'Origin does not have permission to use Geolocation service: private text'});
+  assert.match(errors[2][0],/GPS Attempt 3 .*Page Policy/);
+  assert.doesNotMatch(errors[2][0],/private text/);
+  assert.equal(calls.length,4);
   controller.dispose();
 });

@@ -120,3 +120,28 @@ export function missingCreditClaimLimit({ userId = null } = {}) {
         windowSeconds: MISSING_CREDIT_CLAIM_WINDOW_SECONDS,
     };
 }
+
+/**
+ * POST /api/retention/weekly-games-subscribe
+ * One person asks for a confirmation email. An address can be a whole card
+ * room on one connection, so the signed-out allowance is sized for a room.
+ */
+export const WEEKLY_GAMES_SIGNUPS_PER_WINDOW = 20;
+export const WEEKLY_GAMES_SIGNUP_WINDOW_SECONDS = 3600;
+
+export function weeklyGamesSignupLimit({ ownerId = null, callerKey = null } = {}) {
+    const who = ownerId ? `u:${ownerId}` : callerKey;
+    return {
+        key: who ? `weekly-games-signup:${who}` : null,
+        max: WEEKLY_GAMES_SIGNUPS_PER_WINDOW,
+        windowSeconds: WEEKLY_GAMES_SIGNUP_WINDOW_SECONDS,
+    };
+}
+
+/**
+ * The same route mails an address its caller has not proved is theirs, so the
+ * address has its own count whoever asks: three in a day, then nothing.
+ */
+export function weeklyGamesAddressLimit(addressHash) {
+    return { key: addressHash ? `weekly-games-to:${addressHash}` : null, max: 3, windowSeconds: 86400 };
+}
