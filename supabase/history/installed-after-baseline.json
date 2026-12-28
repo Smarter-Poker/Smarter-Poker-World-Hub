@@ -3415,6 +3415,12 @@
       "sha256": "427a7b8cfdf07dbc570297500fcbfe1f2dc690b6ee91ae88cd07ada08a80ca44",
       "installedVersion": "20261228143356",
       "installedName": "agent_statement_paid_and_remaining"
+    },
+    {
+      "path": "supabase/migrations/20261228164804_poker_growth_lead_engine.sql",
+      "sha256": "961c155369d6cf5cd17a58b6576aed2a5827ed8ca980161f02894f42c43ada78",
+      "installedVersion": "20261228164804",
+      "installedName": "poker_growth_lead_engine"
     }
   ]
 }
