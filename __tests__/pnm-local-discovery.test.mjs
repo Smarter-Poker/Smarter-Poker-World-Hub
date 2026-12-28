@@ -274,6 +274,9 @@ test('Safari export and installed import require explicit actions, keep radius, 
     assert.equal(reads,0);
     await act(async()=>tree.root.findByType('button').props.onClick());
     assert.equal(code,undefined);
+    assert.equal(tree.root.findAllByType('p').length,0,'replace the introduction with the transfer controls');
+    const css = readFileSync(new URL('../src/styles/worlds/poker-near-me-console-dialogs.css',import.meta.url),'utf8');
+    assert.match(css,/\.pnm-console-dialog-overlay--location \.pnm-console-dialog \.pnc__body\s*\{\s*max-height: none;\s*overflow: visible;/);
     await act(async()=>tree.root.findAllByType('button').at(-1).props.onClick());
     assert.ok(code);
     assert.equal(data.has('sp-user-gps'),false);
