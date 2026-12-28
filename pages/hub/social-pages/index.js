@@ -20,6 +20,7 @@ import { swrFallback, catalogueCacheHeaders } from '../../../src/lib/seo/swrFall
 import { originFrom } from '../../../src/lib/poker-near-me/seriesSeo.mjs';
 import { supabase } from '../../../src/lib/supabase';
 import dynamic from 'next/dynamic';
+import { inCategory, pageTypeLabel, typeFilterFor, typeFiltersFor } from '../../../src/lib/social/pageTypes.mjs';
 const ClubWaitlistModal = dynamic(() => import('../../../src/components/social/ClubWaitlistModal'), { ssr: false });
 
 const C = SOCIAL_COLORS;
@@ -28,14 +29,6 @@ const TABS = [
     { key: 'discover', label: 'Discover' },
     { key: 'following', label: 'Your Pages' },
     { key: 'managed', label: 'Managed' },
-];
-
-const TYPE_FILTERS = [
-    { key: 'all', label: 'All' },
-    { key: 'venue', label: 'Venues' },
-    { key: 'group', label: 'Groups' },
-    { key: 'community', label: 'Communities' },
-    { key: 'brand', label: 'Brands' },
 ];
 
 // #2: Category filter chips
@@ -53,8 +46,8 @@ const CATEGORIES = [
 
 
 function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followBusy }) {
-    const typeLabel = { venue: 'Venue', group: 'Group', community: 'Community', brand: 'Brand', club: 'Club' };
-    const typeColor = { venue: C.blue, group: C.green, community: '#0EA5E9', brand: '#EA580C', club: '#0284C7' };
+    const typeColor = { venue: C.blue, group: C.green, community: '#0EA5E9', brand: '#EA580C', club: '#0284C7', home_game: '#0F766E' };
+    const isOwn = page.viewer_is_owner === true;
     // #3: Featured detection
     const isFeatured = page.metadata?.featured || page.is_verified;
     const live = page.live_summary || null;
@@ -102,7 +95,7 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
                     background: 'rgba(0,0,0,0.6)', color: '#fff',
                     textTransform: 'uppercase', letterSpacing: 0.5,
                 }}>
-                    {typeLabel[page.page_type] || page.page_type}
+                    {pageTypeLabel(page.page_type)}
                 </span>
                 {tablesRunning > 0 && (
                     <span style={{
@@ -193,6 +186,16 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
 
                 {/* Actions */}
                 <div style={{ display: 'flex', gap: 6 }}>
+                    {/* Nobody is asked to follow their own page. The server says whose it is. */}
+                    {isOwn ? (
+                        <span style={{
+                            flex: 1, padding: '8px 10px', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                            background: '#E4E6EB', color: C.text,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                            Your Page
+                        </span>
+                    ) : (
                     <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onFollow(); }}
@@ -211,6 +214,7 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
                             <div style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent', animation: 'spin 0.6s linear infinite' }} />
                         ) : isFollowing ? 'Following' : 'Follow'}
                     </button>
+                    )}
                     {hasLiveFloor && onJoinWaitlist && (
                         <button
                             type="button"
@@ -295,7 +299,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
     });
 
     const tab = filters.tab;
-    const typeFilter = filters.typeFilter;
+    const typeFilter = typeFilterFor(tab, filters.typeFilter);
     const setTab = (val) => setFilter('tab', val);
     const setTypeFilter = (val) => setFilter('typeFilter', val);
 
@@ -351,6 +355,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
     const [offset, setOffset] = useState(initialPages.length);
     const sentinelRef = useRef(null);
     const fetchIdRef = useRef(0); // Prevent stale fetches
+
+    const shownPages = pages.filter((page) => inCategory(page, categoryFilter));
 
     // Build query params (without offset — that's handled per-fetch)
     const buildParams = useCallback((off = 0) => {
@@ -501,8 +507,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
                     setPages(batch);
                     setFollowingIds(followSet);
                 }
-                setHasMore(batch.length >= PAGE_SIZE);
-                setOffset(off + batch.length);
+                setHasMore(json.next_offset != null);
+                setOffset(json.next_offset ?? off + batch.length);
             }
         } catch (e) { console.warn('[App] Handled exception:', e); }
         if (!append) setLoading(false);
@@ -578,7 +584,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                 const res = await fetch(`/api/social/pages?${p}`, { headers: suggestedToken ? { Authorization: `Bearer ${suggestedToken}` } : {} });
                 const json = await res.json();
                 if (json.success) {
-                    const notFollowed = (json.data || []).filter(pg => !followingIds.has(pg.id));
+                    const notFollowed = (json.data || []).filter(pg => !followingIds.has(pg.id) && pg.viewer_is_owner !== true);
                     setSuggestedPages(notFollowed.slice(0, 4));
                 }
             } catch (e) { console.warn('[App] Handled exception:', e); }
@@ -726,7 +732,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                         maxWidth: 960, margin: '0 auto', padding: '8px 16px',
                         display: 'flex', gap: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch',
                     }}>
-                        {TYPE_FILTERS.map(f => (
+                        {typeFiltersFor(tab).map(f => (
                             <button key={f.key} onClick={() => setTypeFilter(f.key)} aria-label={`Filter by ${f.label}`} style={{
                                 padding: '6px 14px', borderRadius: 20, fontSize: 13, fontWeight: 600,
                                 cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
@@ -841,7 +847,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                 </div>
                             ))}
                         </div>
-                    ) : pages.length === 0 ? (
+                    ) : pages.length === 0 || (shownPages.length === 0 && !hasMore) ? (
                         <div style={{
                             textAlign: 'center', padding: '60px 20px', background: C.card,
                             borderRadius: 12, border: `1px solid ${C.border}`,
@@ -850,10 +856,10 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                 <rect x="2" y="3" width="20" height="18" rx="2" /><line x1="2" y1="9" x2="22" y2="9" />
                             </svg>
                             <h3 style={{ fontSize: 17, fontWeight: 700, color: C.text, margin: '16px 0 4px' }}>
-                                {tab === 'following' ? 'No followed pages yet' : tab === 'managed' ? 'No pages created yet' : search ? `No results for "${search}"` : 'No pages found'}
+                                {pages.length > 0 || typeFilter !== 'all' ? 'No pages found' : tab === 'following' ? 'No followed pages yet' : tab === 'managed' ? 'No pages created yet' : search ? `No results for "${search}"` : 'No pages found'}
                             </h3>
                             <p style={{ fontSize: 14, color: C.textSec, margin: 0 }}>
-                                {tab === 'managed' ? 'Create your first page to get started.' : search ? 'Try a different search term or clear your filters.' : 'Try a different search or filter.'}
+                                {tab === 'managed' && pages.length === 0 && typeFilter === 'all' ? 'Create your first page to get started.' : search ? 'Try a different search term or clear your filters.' : 'Try a different search or filter.'}
                             </p>
                             {tab === 'managed' && (
                                 <button onClick={() => router.push('/hub/social-pages/create')} style={{
@@ -874,9 +880,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
                             {/* initial={false}: cards present on first render (the
                                 server-rendered batch) are not served at opacity 0. */}
                             <AnimatePresence initial={false}>
-                                {pages
-                                    .filter(pg => categoryFilter === 'all' || (pg.category || '').toLowerCase() === categoryFilter)
-                                    .map(page => (
+                                {shownPages.map(page => (
                                     <PageCard
                                         key={page.id}
                                         page={page}
