@@ -7,6 +7,7 @@ offline_test_network.install()
 
 import json
 import sys
+import types
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,6 +23,16 @@ DERIVED_IDENTITY_MIGRATION = (
     / '20260907032000_pokeratlas_derived_venue_identity_contract.sql'
 )
 sys.path.insert(0, str(SCRIPTS_DIR))
+
+try:
+    import scrapling.fetchers  # noqa: F401
+except ModuleNotFoundError:
+    # The browser is replaced by a page in every case here, so a machine without
+    # it can still prove what is written.
+    _fetchers = types.ModuleType('scrapling.fetchers')
+    _fetchers.StealthyFetcher = _fetchers.AsyncStealthySession = types.SimpleNamespace(fetch=None)
+    sys.modules['scrapling'] = types.ModuleType('scrapling')
+    sys.modules['scrapling.fetchers'] = _fetchers
 
 import discover_pokeratlas_slugs as discovery
 import ingest_missing_pa_venues as ingest

@@ -1,4 +1,9 @@
-import importlib.util, pathlib, unittest
+import importlib.util, pathlib, sys, types, unittest
+
+try:
+    import requests  # noqa: F401
+except ModuleNotFoundError:  # no case here sends a request
+    sys.modules['requests']=types.ModuleType('requests')
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('studio',ROOT/'scripts/video_native_studio_worker.py')
