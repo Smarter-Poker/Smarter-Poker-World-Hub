@@ -657,17 +657,17 @@ body :is(.hgs-seat-modal,.hgd-main,.home-game-code-page) :is(input,select,textar
   background-size:400% 400%;
   filter:drop-shadow(0 4px 4px #0009);
 }
-body.world-poker-near-me {
+body:is(.world-poker-near-me,:has(.pnm-explore)) {
   --discovery-glass:linear-gradient(170deg,#24486d 0%,#0c203d 32%,#061124 75%,#12294a);
   --discovery-edge:inset 0 1px #cfeeff70,inset 0 -2px 4px #061126,0 4px 9px #0007;
   --discovery-blue:linear-gradient(#3287f6,#0758c9 48%,#03328a);
 }
-body.world-poker-near-me :is(.pnm-explore,.pnm-directory,.pnm-nearby) {
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-directory,.pnm-nearby) {
   font-family:var(--font-rajdhani,system-ui),sans-serif;
   color:#f4f9ff;
   box-sizing:border-box;
 }
-body.world-poker-near-me nav.pnm-explore {
+body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore {
   display:flex!important;
   align-items:center;
   justify-content:space-between;
@@ -678,7 +678,7 @@ body.world-poker-near-me nav.pnm-explore {
   border:0!important;
   height:auto;
 }
-body.world-poker-near-me :is(.pnm-explore,.pnm-nearby) :is(a,button,select),
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby) :is(a,button,select),
 body.world-poker-near-me :is(.pnm-section,.pnm-map-surface__controls,.pnm-map-filter-options,.pnm-sd-panel-page,.pnc,.pnm-map-dossier,.pnm-section__body) :is(button:not([class*="close"],[class*="icon"],[class*="leaflet"],[class*="avatar"],[class*="help"]),select,input[type="search"]) {
   min-height:44px;
   min-width:0;
@@ -693,7 +693,7 @@ body.world-poker-near-me :is(.pnm-section,.pnm-map-surface__controls,.pnm-map-fi
   cursor:pointer;
   transition:transform .14s ease-out, filter .14s ease-out;
 }
-body.world-poker-near-me :is(.pnm-explore,.pnm-nearby) :is(a,button,select) {
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby) :is(a,button,select) {
   display:flex;
   align-items:center;
   justify-content:center;
@@ -703,12 +703,12 @@ body.world-poker-near-me :is(.pnm-explore,.pnm-nearby) :is(a,button,select) {
   font-size:clamp(15px,3.9vw,18px);
   line-height:1.2;
 }
-body.world-poker-near-me :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is(a,button,select):focus-visible {
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is(a,button,select):focus-visible {
   outline:3px solid #94deff!important;
   outline-offset:2px;
 }
-body.world-poker-near-me :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is([aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
-body.world-poker-near-me nav.pnm-explore > button {
+body:is(.world-poker-near-me,:has(.pnm-explore)) :is(.pnm-explore,.pnm-nearby,.pnm-section,.pnc,.pnm-sd-panel-page) :is([aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.active,button:active,a:active),
+body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > button {
   background:var(--discovery-blue)!important;
   border-color:#7bcfff!important;
 }
@@ -717,7 +717,7 @@ body.world-poker-near-me nav.pnm-explore > button {
   :is(.pnm-explore,.pnm-nearby) :is(a,button):hover {filter:brightness(1.14)}
 }
 body:has(dialog.pnm-directory[open]) {overflow:hidden}
-body.world-poker-near-me dialog.pnm-directory {
+body:is(.world-poker-near-me,:has(.pnm-explore)) dialog.pnm-directory {
   width:min(100%,490px);
   max-width:100vw;
   max-height:88dvh;
@@ -740,7 +740,7 @@ body.world-poker-near-me dialog.pnm-directory {
 }
 .pnm-directory header {position:sticky;top:0;z-index:2;background:#07152a;padding:10px 0;padding-top:calc(10px + env(safe-area-inset-top, 0px));box-sizing:border-box}
 .pnm-directory h2 {font-size:21px;margin:16px 0 8px}
-body.world-poker-near-me .pnm-directory section a,
+body:is(.world-poker-near-me,:has(.pnm-explore)) .pnm-directory section a,
 body.world-poker-near-me .pnm-nearby a.pnm-pick {
   justify-content:flex-start;
   width:100%;
@@ -762,13 +762,13 @@ body.world-poker-near-me .pnm-lobby-page #pnm-lobby-main {
 .pnm-shortcuts {display:grid;grid-template-columns:1fr 1.55fr 1fr;gap:5px;margin:8px 0}
 body.world-poker-near-me .pnm-shortcuts a {padding:2px;gap:2px;font-size:clamp(13px,3.6vw,18px)}
 .pnm-shortcuts .pnm-art {width:clamp(24px,8vw,40px)}
-body.world-poker-near-me nav.pnm-explore {gap:4px;padding-inline:8px}
-body.world-poker-near-me nav.pnm-explore > :is(a,button) {
+body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore {gap:4px;padding-inline:8px}
+body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {
   flex:1 1 auto;padding:2px;gap:3px;font-size:clamp(13px,3.65vw,18px);
 }
 .pnm-explore > :is(a,button) .pnm-art {width:clamp(23px,7vw,38px)}
 @media(max-width:370px) {
-  body.world-poker-near-me nav.pnm-explore > :is(a,button) {flex-direction:column;gap:0}
+  body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore > :is(a,button) {flex-direction:column;gap:0}
 }
 body.world-poker-near-me .pnm-nearby a.pnm-game {
   background:radial-gradient(ellipse at 0 0,#28538677,transparent 65%),var(--discovery-glass)!important;
@@ -1090,6 +1090,8 @@ body.world-poker-near-me .game-schedule-entry .game-schedule-notes {
     border:1px solid transparent!important;border-image:none!important;border-radius:18px!important;
     box-shadow:var(--pnm-lift)!important;padding:16px!important;min-width:0;box-sizing:border-box;
   }
+  body.world-poker-near-me .pnm-content > .sd-alert-bar {padding:0!important;margin:0 0 8px;display:block}
+  body.world-poker-near-me .pnm-content > .sd-alert-bar button {width:100%;margin:0}
   body.world-poker-near-me :is(.sd-alert-bar,[data-smarter-unlock-gate]) {--pnm-face:linear-gradient(110deg,#0b213dfc,#061527eb 64%,#07172cb3),url('/images/smarterdesign/headers/pnm-alerts-scene.webp') right center/cover}
   body.world-poker-near-me :is([data-smarter-unlock-gate],.sd-alert-bar,.sd-conv-cta) :is(a,button) {
     background:var(--pnm-key) padding-box,var(--pnm-rim) border-box!important;
