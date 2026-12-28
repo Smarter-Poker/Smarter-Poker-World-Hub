@@ -39,7 +39,7 @@ test('only the marked probe fixtures pass, each in its own role', () => {
 test('the workflow keeps the service credential out of the live step and sets up only by hand', () => {
   const wf = readFileSync(new URL('../.github/workflows/home-games-live-check.yml', import.meta.url), 'utf8');
   const steps = wf.split(/\n      - /);
-  const live = steps.find((s) => s.includes('homeGamesLive.mjs'));
+  const live = steps.find((s) => s.includes('Play the game night on production'));
   assert.ok(live && !live.includes('SUPABASE_SERVICE_ROLE_KEY'), 'the live step must not hold the service credential');
   const setup = steps.find((s) => s.includes('home-games-qa-identity.mjs setup'));
   assert.match(setup, /if: github\.event_name == 'workflow_dispatch' && inputs\.identity_setup/);
@@ -156,4 +156,22 @@ test('a sweep that never checks the search fails, and the search is still remove
   assert.equal(report.ok, false);
   assert.match(report.failure, /did not finish a check/);
   assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
+});
+
+test('the deployed Home Games test must be on protected main and runs without privileged credentials',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/home-games-live-check.yml',import.meta.url),'utf8');
+  const steps=wf.split(/\n      - /);
+  const select=steps.find(s=>s.includes('Select the signed-in test'));
+  const live=steps.find(s=>s.includes('Play the game night on production'));
+  assert.ok(select && live && steps.indexOf(select)<steps.findIndex(s=>s.includes('Mint sessions')));
+  assert.ok(!select.includes('SUPABASE_SERVICE_ROLE_KEY'));
+  let position=-1;
+  for(const part of ['https://smarter.poker/api/health','.commitSha','^[0-9a-f]{40}$','compare/$sha...main',
+    '.merge_base_commit.sha','[[ "$ancestor" == "$sha" ]]','homeGamesLive.mjs?ref=$sha','node --check .served/qualification/homeGamesLive.mjs']) {
+    const index=select.indexOf(part);
+    assert.ok(index>position,part);
+    position=index;
+  }
+  assert.ok(live.includes('node .served/qualification/homeGamesLive.mjs'));
+  assert.doesNotMatch(live,/GH_TOKEN|SUPABASE_SERVICE_ROLE_KEY|github\.token/);
 });
