@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2]
-        variant: [css, waapi]
+        n: [1, 2, 3]
+        variant: [reduce, new]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -25,6 +25,8 @@ jobs:
           node-version: '24.12.0'
           cache: npm
       - run: npm ci --ignore-scripts
+      - if: matrix.variant == 'new'
+        run: npm install --no-save --ignore-scripts @playwright/test@1.66.1 playwright@1.66.1 playwright-core@1.66.1 && npx playwright --version
       - name: Browser
         run: |
           node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
