@@ -33,7 +33,7 @@ const ALWAYS_FULL = [
     [SCRAPERS, 'the venue and tournament scrapers'],
     [/^(?:\.github(?!\/workflows)|\.husky|config|patches|vendor|e2e(?!\/(?:hub-live|first-sign-in-live))|scripts\/(?:ci|hooks|qualification|security))\/|^scripts\/(?:vercel|patch|copy|run|build|prebuild|postbuild|deploy|install|push|git|agent|guard|openclaw|yt-transcode-worker)/, 'how the site is built and checked'],
     [/^[^/]+\.(?:[cm]?[jt]s|json)$|^\.(?:vercelignore|npmrc|nvmrc|gitattributes)$/, 'how the site is built'],
-    [/^public\/(?:sw|service-worker|OneSignal|workbox)[^/]*$/, 'the service worker'],
+    [/^public\/(?:.+\/)?(?:sw|service-worker|OneSignal|workbox)[^/]*$/, 'a service worker, which stays on the device'],
     [/^pages\/_/, 'part of every page'],
     [/^src\/components\/ui\/(?:UniversalHeader|ApprovedHeader|BottomNavBar|HamburgerMenu|WorldCommandDock|GlobalPageOverlay|PageErrorBoundary)/, 'part of every page'],
     [/^(?:pages\/api|src\/lib)\/(?:gates|admin|security|internal|emergency|session|webhooks|club-arena|poker-engine)\/|^src\/lib\/(?:server|probe|relay|admin|claim|mfa)[A-Z]|^pages\/api\/cron\/signup|geo-block|^migrations\//, 'who may do what'],

@@ -33,7 +33,7 @@ test('money, sign-in, the database, every page and the checks themselves are ful
         'pages/api/store/checkout.js', 'pages/hub/vip-membership.js', 'src/lib/diamonds/config.js', 'src/lib/promo/x.mjs', 'pages/api/offerwall/feed.js', 'src/components/store/Cart.jsx',
         'src/components/hub/WalletCard.jsx', 'pages/auth/login.js', 'src/lib/authUtils.js', 'pages/hub/verify-phone.js', 'pages/api/admin/x.js', 'src/lib/gates/livesAccess.js', 'src/lib/security/x.mjs',
         'supabase/migrations/1_a.sql', 'pages/_app.js', 'src/components/ui/BottomNavBar.jsx', 'src/lib/supabaseServerClient.js', 'src/stores/x.js', 'middleware.ts', 'next.config.js', 'package-lock.json',
-        'vercel.json', 'public/sw.js', 'scripts/ci/x.mjs', '.github/workflows/build-safety-gate.yml', '.husky/pre-push', 'vendor/commander-shared/a.js', 'e2e/a.spec.ts', 'scripts/pokeratlas_scraper.py',
+        'vercel.json', 'public/sw.js', 'public/push/sw.js', 'scripts/ci/x.mjs', '.github/workflows/build-safety-gate.yml', '.husky/pre-push', 'vendor/commander-shared/a.js', 'e2e/a.spec.ts', 'scripts/pokeratlas_scraper.py',
     ]) assert.equal(tierOf(['docs/x.md', file], () => '+  const a = 1;').tier, 'full', file);
     for (const unread of [[], undefined, null]) assert.equal(tierOf(unread).tier, 'full', 'could not tell runs everything');
 });
