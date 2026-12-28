@@ -282,7 +282,9 @@ export default function SeasonalCalendar({ series = [], tours = [], onEventClick
                                                         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDay(); }
                                                     } : undefined}
                                                 >
+                                                    <span className="sc-agenda-label">{DAY_HEADERS[(mo.firstDay + di) % 7]}</span>
                                                     <span className="sc-day-num">{dayNum}</span>
+                                                    {hasEvents && <span className="sc-agenda-label">{dayEvents.length} {dayEvents.length === 1 ? 'Event' : 'Events'}</span>}
                                                     {dayEvents.length > 0 && (
                                                         <div className="sc-day-dots">
                                                             {dayEvents.slice(0, 3).map((ev, ei) => {

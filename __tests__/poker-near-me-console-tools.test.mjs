@@ -134,3 +134,24 @@ test('global cascade wires the tools layer after the base painted console', () =
   assert.ok(baseAt >= 0, 'base painted console stylesheet must be global');
   assert.ok(toolsAt > baseAt, 'secondary tools layer must load after the base painted console');
 });
+
+test('calendar fits seven weekdays or switches to labelled, tappable event rows', () => {
+  const css = read('src/styles/worlds/poker-near-me-console-tools.css');
+  assert.match(css, /\.sc-month-body\s*\{[^}]*container-type: inline-size/);
+  assert.match(css, /\.sc-day-grid\)\s*\{[^}]*repeat\(7, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@container \(width < 320px\)[\s\S]*?\.sc-day-grid:has\(\.has-events\)\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.ok(sources['SeasonalCalendar.jsx'].includes('DAY_HEADERS[(mo.firstDay + di) % 7]'));
+});
+
+test('Home Games uses the selected radius for the first search and each replacement request', async () => {
+  const { homeGameRadius } = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  assert.equal(homeGameRadius(null, {radius:10}), 10);
+  assert.equal(homeGameRadius('150', {radius:10}), 150);
+  assert.equal(homeGameRadius('501', {radius:10}), 10);
+  assert.equal(homeGameRadius('500', null), 500);
+  assert.equal(homeGameRadius(null, null), 50);
+  assert.ok(read('pages/hub/home-games.js').includes('/hub/home-games/near-me?radius='));
+  const src = read('pages/hub/home-games/near-me.js');
+  assert.ok(src.includes('setRadius(initialRadius)') && src.includes('radiusMiles: initialRadius'));
+  assert.match(src, /setRadius\(miles\);\s*search\(\{[^}]+radiusMiles: miles/);
+});

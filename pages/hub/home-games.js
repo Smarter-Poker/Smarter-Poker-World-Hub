@@ -686,7 +686,7 @@ export default function HomeGamesPage() {
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
                     <nav className="hgd-quick" aria-label="Home Game Shortcuts">
-                        <Link href="/hub/home-games/near-me"><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
+                        <Link href={Number(filters.radius) > 0 ? `/hub/home-games/near-me?radius=${Number(filters.radius)}` : '/hub/home-games/near-me'}><img alt="" src="/images/smarterdesign/pnm/tile-nearme.webp"/>Near Me</Link>
                         <Link href="/hub/home-games/in"><img alt="" src="/images/smarterdesign/pnm/tile-mapview.webp"/>By State</Link>
                         <Link href={userId ? '/hub/my-poker-nights' : '/hub/home-games/host-guide'}><img alt="" src={userId ? '/images/smarterdesign/pnm/tile-calendar.webp' : '/images/smarterdesign/pnm/tile-homegames.webp'}/>{userId ? 'My Nights' : 'Host Guide'}</Link>
                     </nav>
