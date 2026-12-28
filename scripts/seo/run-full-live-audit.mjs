@@ -185,6 +185,22 @@ async function main() {
     process.exit(1);
   }
   console.log('[full-live-audit] /api/mcp get_club_commander_info: OK');
+  const hgMcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'get_home_game_host_kit', arguments: { state: 'TX' } },
+    }),
+  });
+  const hgMcpJson = await hgMcpRes.json();
+  if (!hgMcpRes.ok || hgMcpJson?.error || !hgMcpJson?.result) {
+    console.error('[full-live-audit] FAIL /api/mcp get_home_game_host_kit:', JSON.stringify(hgMcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp get_home_game_host_kit: OK');
   const rssRes = await fetch(`${BASE_URL}/api/feeds/home-games.xml`);
   const rssBody = await rssRes.text();
   const rssItems = (rssBody.match(/<item>/g) || []).length;

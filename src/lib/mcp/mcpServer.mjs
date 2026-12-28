@@ -89,6 +89,7 @@ import { tripBudget, TRIP_METHOD_LINE, TRIP_RAKE_LABEL } from '../poker/tools/po
 
 // calculator-audit F2
 import { CHIP_SET_SIZES as HOME_KIT_CHIP_SET_SIZES, chipTubeFormula as homeKitChipTubeFormula, computeHomeGameKit } from '../poker/tools/home-game-kit.mjs';
+import { computeHomeGameDirector, HOME_GAME_DIRECTOR_BLIND_LEVELS, HOME_GAME_DIRECTOR_MODEL_LINE } from '../poker/tools/home-game-director.mjs';
 
 // calculator-audit A2
 import { ICM_METHOD_LINE, solveIcm } from '../poker/tools/icm-calculator.mjs';
@@ -2710,6 +2711,45 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Optional first-year cost of the system the room uses now, from its own bill or quote, to set beside Club Commander.',
         },
+      },
+    },
+  },
+  {
+    name: 'plan_home_game_tournament',
+    description: 'Plans a live poker home game tournament using Smarter.Poker Home Game Tournament Director math: calculates exact prize pool, total chips in play, average stack in big blinds and M-ratio, blind levels, and largest-remainder payout splits.',
+    annotations: {
+      title: 'Plan Poker Home Game Tournament (Blind Clock & Payout Splitter)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        players: { type: 'number', description: 'Number of initial players (2-200, default 9).' },
+        buyin: { type: 'number', description: 'Buy-in amount in USD (default 50).' },
+        rebuys: { type: 'number', description: 'Expected rebuys (default 0).' },
+        addons: { type: 'number', description: 'Expected add-ons (default 0).' },
+        stack: { type: 'number', description: 'Starting chip stack per entry (default 20000).' },
+        level_mins: { type: 'number', description: 'Minutes per blind level (5-90, default 20).' },
+      },
+    },
+  },
+  {
+    name: 'get_home_game_host_kit',
+    description: 'Returns the complete Smarter.Poker Home Games & Club Commander Home Game Software host kit: directory URLs, printable rules/bank templates, 1-page QR poster & .ICS calendar builder, partner badges/iframes, RSS 2.0 feed, competitor comparisons, and published pricing.',
+    annotations: {
+      title: 'Get Home Game Host Kit & Club Commander Home Game Specs',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        state: { type: 'string', description: 'Optional two-letter US state code (e.g. "TX", "NV").' },
       },
     },
   },
@@ -8697,6 +8737,80 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           })),
           currentSystemFirstYearUsd: currentFirstYear || null,
           note: 'We publish no cost for another system. Pass current_first_year_cost_usd from your own quote to compare.',
+        },
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'plan_home_game_tournament': {
+      const result = computeHomeGameDirector({
+        players: args.players,
+        buyin: args.buyin,
+        rebuys: args.rebuys ?? 0,
+        addons: args.addons ?? 0,
+        stack: args.stack,
+        levelMins: args.level_mins,
+      });
+      const payload = {
+        tool: 'Smarter.Poker Home Game Tournament Director',
+        url: `${base}/tools/home-game-director?players=${result.inputs.players}&buyin=${result.inputs.buyin}&levelMins=${result.inputs.levelMins}`,
+        embedUrl: `${base}/tools/home-game-director?embed=1&players=${result.inputs.players}&buyin=${result.inputs.buyin}&levelMins=${result.inputs.levelMins}`,
+        inputs: result.inputs,
+        prizePoolUsd: result.prizePool,
+        totalEntryUnits: result.totalEntryUnits,
+        totalChipsInPlay: result.totalChipsInPlay,
+        avgStackChips: result.avgStackChips,
+        avgStackBb: Number(result.avgStackBb.toFixed(1)),
+        avgMRatio: Number(result.avgMRatio.toFixed(1)),
+        placesPaid: result.placesPaid,
+        payoutRule: result.payoutRule,
+        payouts: result.payouts,
+        blindLevels: HOME_GAME_DIRECTOR_BLIND_LEVELS,
+        method: HOME_GAME_DIRECTOR_MODEL_LINE,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'get_home_game_host_kit': {
+      const stateCode = String(args.state || '').trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 2);
+      const payload = {
+        product: 'Smarter.Poker Home Games & Club Commander Home Game Software',
+        pricing: {
+          directoryListing: 'Free For Hosts And Players (Zero Rake, Zero Money Handling)',
+          clubCommanderPlans: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',
+        },
+        urls: {
+          directory: `${base}/hub/home-games`,
+          byState: stateCode ? `${base}/hub/home-games/in/${stateCode}` : `${base}/hub/home-games/in`,
+          nearMe: `${base}/hub/home-games/near-me`,
+          hostGuide: `${base}/hub/home-games/host-guide`,
+          blindClockTool: `${base}/tools/home-game-director`,
+          chipCalculatorTool: `${base}/tools/home-game-kit`,
+          printableTemplates: `${base}/club-commander/home-game-templates`,
+          qrPosterAndIcsBuilder: `${base}/club-commander/home-game-qr-poster`,
+          partnerBadgesAndIframes: `${base}/club-commander/home-game-partners`,
+          barLeagueSoftware: `${base}/club-commander/bar-poker-league-software`,
+          charitySoftware: `${base}/club-commander/charity-poker-tournament-software`,
+          migrationGuide: `${base}/club-commander/migrate-home-game-to-club-commander`,
+          rssFeed: `${base}/api/feeds/home-games.xml`,
+          aiJsonApi: `${base}/api/ai/home-games`,
+        },
+        comparisons: {
+          vsBlindValet: `${base}/club-commander/vs-blind-valet`,
+          vsPokerNow: `${base}/club-commander/vs-pokernow`,
+          vsBlindsAreUp: `${base}/club-commander/vs-blinds-are-up`,
+          vsPokerrrr2: `${base}/club-commander/vs-pokerrrr-2`,
+          vsPokerBros: `${base}/club-commander/vs-pokerbros`,
+          vsClubGG: `${base}/club-commander/vs-clubgg`,
+          vsPPPoker: `${base}/club-commander/vs-pppoker`,
+        },
+        international: {
+          es: `${base}/es/juegos-poker-caseros`,
+          pt: `${base}/pt/jogos-poker-caseiros`,
         },
       };
       return {

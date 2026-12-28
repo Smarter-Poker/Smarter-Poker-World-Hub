@@ -7,6 +7,7 @@ import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -668,6 +669,14 @@ export default function HomeGamesPage() {
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
             />
+            <Head>
+                <link
+                    rel="alternate"
+                    type="application/rss+xml"
+                    title="Smarter.Poker Home Games Directory Hub RSS Feed"
+                    href="https://smarter.poker/api/feeds/home-games.xml"
+                />
+            </Head>
 
             <div className="hgd-backdrop" aria-hidden="true" />
 

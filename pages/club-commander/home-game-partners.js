@@ -130,6 +130,9 @@ export default function HomeGamesPartnersPage() {
   const [selectedId, setSelectedId] = useState('powered-commander-hg');
   const [gameName, setGameName] = useState('Friday Night Poker League');
   const [theme, setTheme] = useState('dark');
+  const [customPlayers, setCustomPlayers] = useState(18);
+  const [customBuyin, setCustomBuyin] = useState(40);
+  const [customLevelMins, setCustomLevelMins] = useState(15);
   const [copiedMode, setCopiedMode] = useState('');
   const copyTimerRef = useRef(null);
 
@@ -142,6 +145,11 @@ export default function HomeGamesPartnersPage() {
   const fg = theme === 'dark' ? '#f8fafc' : '#0f172a';
   const accent = theme === 'dark' ? '#00d4ff' : '#0284c7';
   const safeName = (gameName || 'Friday Night Poker League').replace(/[<>"]/g, '');
+  const safeCustomPlayers = Math.max(2, Math.min(200, Number(customPlayers) || 18));
+  const safeCustomBuyin = Math.max(1, Math.min(10000, Number(customBuyin) || 40));
+  const safeCustomMins = Math.max(5, Math.min(90, Number(customLevelMins) || 15));
+  const customClockUrl = `https://smarter.poker/tools/home-game-director?players=${safeCustomPlayers}&buyin=${safeCustomBuyin}&levelMins=${safeCustomMins}`;
+  const customClockIframe = `<iframe src="https://smarter.poker/tools/home-game-director?embed=1&players=${safeCustomPlayers}&buyin=${safeCustomBuyin}&levelMins=${safeCustomMins}" title="${safeName} Blind Clock - Smarter.Poker" width="100%" height="680" style="border:1px solid #1e3a5f;border-radius:8px;" loading="lazy"></iframe>\n<p style="font-size:12px;">Live Blind Clock Powered By <a href="${customClockUrl}" rel="noopener">Smarter.Poker Home Game Director</a></p>`;
 
   const htmlSnippet = `<a href="${badge.targetUrl}" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;background:${bg};color:${fg};border:1px solid ${accent};font-family:system-ui,sans-serif;text-decoration:none;font-size:13px;font-weight:700;"><span style="color:${accent};display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;">${safeName}</span>${badge.label}</a>`;
   const markdownSnippet = `[${safeName} - ${badge.label}](${badge.targetUrl})`;
@@ -465,6 +473,36 @@ export default function HomeGamesPartnersPage() {
                 </button>
               </div>
             ))}
+          </div>
+          <div data-testid="custom-clock-embed-builder" style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid rgba(148,184,224,0.2)' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+              Custom Shareable Blind Clock Link &amp; Iframe Builder
+            </h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
+                Players
+                <input type="number" min={2} max={200} value={customPlayers} onChange={(e) => setCustomPlayers(e.target.value)} style={{ width: 96, minHeight: 38, padding: '6px 8px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 13 }} />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
+                Buy-In ($)
+                <input type="number" min={1} max={10000} value={customBuyin} onChange={(e) => setCustomBuyin(e.target.value)} style={{ width: 96, minHeight: 38, padding: '6px 8px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 13 }} />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
+                Level Minutes
+                <input type="number" min={5} max={90} value={customLevelMins} onChange={(e) => setCustomLevelMins(e.target.value)} style={{ width: 108, minHeight: 38, padding: '6px 8px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 13 }} />
+              </label>
+            </div>
+            <pre style={{ margin: '0 0 10px', padding: 10, background: '#040812', border: '1px solid rgba(148,184,224,0.2)', overflowX: 'auto', fontSize: 11, color: '#93c5fd', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+              {customClockIframe}
+            </pre>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <button type="button" onClick={() => copyText(customClockIframe, 'custom-iframe')} style={{ minHeight: 38, padding: '0 14px', background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+                {copiedMode === 'custom-iframe' ? 'Copied Custom Iframe!' : 'Copy Custom Iframe'}
+              </button>
+              <button type="button" onClick={() => copyText(customClockUrl, 'custom-url')} style={{ minHeight: 38, padding: '0 14px', background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+                {copiedMode === 'custom-url' ? 'Copied Direct Link!' : 'Copy Direct Clock Link'}
+              </button>
+            </div>
           </div>
         </section>
 
