@@ -14,6 +14,8 @@ Detection is server-side and is an OR of:
 
 A query, body, or cookie cannot turn store-safe mode off. Adding a native signal on the website only hides more.
 
+Country and device targeting uses provider geo and device lists. The website hides a stated country or device the player cannot use. In store-safe mode, unknown country or device hides every partner offer. First-party tasks stay.
+
 ### Policy citations (read 2026-12-27)
 
 - Apple App Review Guidelines, last updated October 16, 2026: https://developer.apple.com/app-store/review/guidelines/

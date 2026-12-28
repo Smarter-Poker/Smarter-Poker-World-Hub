@@ -6,7 +6,8 @@ import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { absoluteShareImage } from '../../../src/lib/seo/shareImageMetadata.mjs';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
+import { capturePageReader, createPageFeed, mergePagePosts, subscribePagePosts } from '../../../src/lib/socialPageFeed.mjs';
 import { useActiveIdentity } from '../../../src/contexts/ActiveIdentityContext';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -102,7 +103,8 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
     const [confirmDelete, setConfirmDelete] = useState(false);
     const menuRef = useRef(null);
     // #2 Image carousel
-    const [carouselIdx, setCarouselIdx] = useState(0);
+    const [selectedPhoto, setSelectedPhoto] = useState(post.media_urls?.[0]);
+    const carouselIdx = Math.max(0, post.media_urls?.indexOf(selectedPhoto) ?? -1);
     // #14 Like animation
     const [likeAnim, setLikeAnim] = useState(false);
     // P9-4: Double-tap like
@@ -264,7 +266,7 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
     const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/hub/social-pages/${page?.slug || page?.id}` : '';
 
     return (
-        <div style={{ background: C.card, borderRadius: 12, border: (post.post_type === 'announcement') ? '2px solid #F5A623' : post.is_pinned ? '2px solid #1877F2' : `1px solid ${C.border}`, marginBottom: 12, overflow: 'hidden', position: 'relative' }}>
+        <div id={`post-${post.id}`} data-page-post={post.id} style={{ background: C.card, borderRadius: 12, border: (post.post_type === 'announcement') ? '2px solid #F5A623' : post.is_pinned ? '2px solid #1877F2' : `1px solid ${C.border}`, marginBottom: 12, overflow: 'hidden', position: 'relative' }}>
             {/* Announcement badge */}
             {post.post_type === 'announcement' && (
                 <div style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #FFF3E0, #FFE0B2)', fontSize: 12, fontWeight: 700, color: '#E65100', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -431,14 +433,14 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
                     {post.media_urls.length > 1 && !isYouTubeUrl(post.media_urls[0]) && (
                         <>
                             {carouselIdx > 0 && (
-                                <button onClick={() => setCarouselIdx(i => i - 1)} style={{
+                                <button onClick={() => setSelectedPhoto(post.media_urls[carouselIdx - 1])} style={{
                                     position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)',
                                     width: 32, height: 32, borderRadius: '50%', background: 'rgba(0,0,0,0.5)', color: '#fff',
                                     border: 'none', cursor: 'pointer', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 }}>‹</button>
                             )}
                             {carouselIdx < post.media_urls.length - 1 && (
-                                <button onClick={() => setCarouselIdx(i => i + 1)} style={{
+                                <button onClick={() => setSelectedPhoto(post.media_urls[carouselIdx + 1])} style={{
                                     position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
                                     width: 32, height: 32, borderRadius: '50%', background: 'rgba(0,0,0,0.5)', color: '#fff',
                                     border: 'none', cursor: 'pointer', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -449,7 +451,7 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
                                     <div
                                       role="button"
                                       tabIndex={0}
-                                      onKeyDown={spKeyActivate} key={di} onClick={() => setCarouselIdx(di)} style={{
+                                      onKeyDown={spKeyActivate} key={di} onClick={() => setSelectedPhoto(post.media_urls[di])} style={{
                                         width: 8, height: 8, borderRadius: '50%', cursor: 'pointer',
                                         background: di === carouselIdx ? '#fff' : 'rgba(255,255,255,0.5)',
                                         border: '1px solid rgba(0,0,0,0.2)',
@@ -1131,7 +1133,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 
     // #1: Infinite scroll sentinel ref 
     const loadMoreSentinelRef = useRef(null);
-    const loadMoreFetchRef = useRef(false); // debounce guard for #4
+    const feedRef = useRef(null);
+    const restoreReader = useRef(null);
+    const [postsError, setPostsError] = useState(false);
+    useLayoutEffect(() => {
+        restoreReader.current?.();
+        restoreReader.current = null;
+    }, [posts]);
 
     // Media lightbox
     const [lightboxMedia, setLightboxMedia] = useState(null); // { list, index }
@@ -1242,18 +1250,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         setLoading(false);
     }, [pageId, user]);
 
-    const fetchPosts = useCallback(async (signal) => {
-        if (!page?.id) return;
-        try {
-            const params = new URLSearchParams({ page_id: page.id, limit: '30' });
-            const token = getAccessToken();
-            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-            const res = await fetch(`/api/social/pages/posts?${params}`, { signal, headers });
-            if (!res.ok) throw new Error(`Request failed (${res.status})`);
-            const json = await res.json();
-            if (json.success) setPosts(json.data || []);
-        } catch (e) { if (e.name !== 'AbortError') console.warn("[[pageId].js]", e); }
-    }, [page?.id, user?.id]);
+    const fetchPosts = useCallback(() => feedRef.current?.load(), []);
 
     const fetchFollowers = useCallback(async () => {
         if (!page?.id) return;
@@ -1275,11 +1272,43 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         return () => controller.abort();
     }, [fetchPage]);
     useEffect(() => {
-        if (!page) return;
-        const controller = new AbortController();
-        fetchPosts(controller.signal);
-        return () => controller.abort();
-    }, [fetchPosts, page?.id]);
+        if (!page?.id) return;
+        setPosts([]);
+        setPostsError(false);
+        setLoadingMore(false);
+        setHasMorePosts(false);
+        const feed = createPageFeed({
+            pageId: page.id,
+            async read(query, signal) {
+                const token = getAccessToken();
+                const headers = token ? { Authorization: `Bearer ${token}` } : {};
+                const params = new URLSearchParams(query);
+                const res = await fetch(`/api/social/pages/posts?${params}`, { signal, headers, cache: 'no-store' });
+                if (!res.ok) throw new Error(`Request failed (${res.status})`);
+                const json = await res.json();
+                if (!json.success) throw new Error('Page posts unavailable');
+                return json.data;
+            },
+            publish(rows, append, more) {
+                if (!append) restoreReader.current = capturePageReader(document, window);
+                setPosts(prev => mergePagePosts(prev, rows, append));
+                setPostsError(false);
+                setHasMorePosts(more);
+                setLoadingMore(false);
+            },
+            fail(error) {
+                console.warn('[Page feed]', error);
+                setPostsError(true);
+                setLoadingMore(false);
+            },
+        });
+        feedRef.current = feed;
+        feed.load();
+        return () => {
+            feedRef.current = null;
+            feed.dispose();
+        };
+    }, [page?.id, user?.id]);
     useEffect(() => { if (page?.id && activeTab === 'members') fetchFollowers(); }, [fetchFollowers, page?.id, activeTab]);
 
     // Fetch Reviews (#1) — MUST be declared before cross-tab sync effect
@@ -1705,7 +1734,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         dirtyPosts = true;
         return;
       }
-      if (postsTimer) clearTimeout(postsTimer);
+      if (postsTimer) return;
       postsTimer = setTimeout(() => {
         postsTimer = null;
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -1750,9 +1779,11 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         fetchPage(undefined, { silent: true });
       }
     };
+    // An unavailable interaction table must not fail the feed subscription.
+    const stopPosts = subscribePagePosts(supabase, resolvedId, schedulePosts);
+    window.addEventListener('online', schedulePosts);
     const _ch = supabase
       .channel(`social-page:${resolvedId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_posts', filter: `page_id=eq.${resolvedId}` }, schedulePosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_likes' }, schedulePosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_comment_likes' }, schedulePosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'social_page_post_comments' }, schedulePosts)
@@ -1780,6 +1811,8 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
       window.addEventListener('pageshow', onPageShow);
     }
     return () => {
+      stopPosts();
+      window.removeEventListener('online', schedulePosts);
       if (postsTimer) clearTimeout(postsTimer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -1812,32 +1845,20 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 
     // #1: Infinite scroll observer
     useEffect(() => {
-        if (!hasMorePosts || loadingMore || activeTab !== 'posts' || posts.length < 10) return;
+        if (!hasMorePosts || loadingMore || postsError || activeTab !== 'posts') return;
+        const feed = feedRef.current;
         const sentinel = loadMoreSentinelRef.current;
-        if (!sentinel) return;
+        if (!sentinel || !feed) return;
         const observer = new IntersectionObserver((entries) => {
-            if (entries[0].isIntersecting && !loadMoreFetchRef.current && hasMorePosts) {
-                loadMoreFetchRef.current = true;
+            if (entries[0].isIntersecting && feed === feedRef.current) {
+                observer.disconnect();
                 setLoadingMore(true);
-                fetch(`/api/social/pages/posts?page_id=${page.id}&offset=${posts.length}&limit=10`, {
-                    headers: (() => { const t = getAccessToken(); return t ? { 'Authorization': `Bearer ${t}` } : {}; })()
-                })
-                    .then(r => r.json())
-                    .then(json => {
-                        if (json.success && json.data?.length > 0) {
-                            setPosts(prev => [...prev, ...json.data]);
-                            if (json.data.length < 10) setHasMorePosts(false);
-                        } else {
-                            setHasMorePosts(false);
-                        }
-                    })
-                    .catch(e => console.warn(e))
-                    .finally(() => { setLoadingMore(false); loadMoreFetchRef.current = false; });
+                feed.load(true);
             }
         }, { rootMargin: '200px' });
         observer.observe(sentinel);
         return () => observer.disconnect();
-    }, [hasMorePosts, loadingMore, activeTab, posts.length, page?.id, user?.id]);
+    }, [hasMorePosts, loadingMore, postsError, activeTab, posts.length, page?.id, user?.id]);
 
     // P10-7: Scroll listener for scroll-to-top button
     useEffect(() => {
@@ -2808,7 +2829,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     )}
 
                                     {/* Posts Feed */}
-                                    {posts.length === 0 ? (
+                                    {!postsError && posts.length === 0 ? (
                                         <div style={{
                                             textAlign: 'center', padding: '40px 20px', background: C.card,
                                             borderRadius: 12, border: `1px solid ${C.border}`,
@@ -2846,6 +2867,11 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                 onOpenArticle={setArticleReader}
                                             />
                                         ))
+                                    )}
+                                    {postsError && (
+                                        <div role="status" style={{ textAlign: 'center', padding: 12 }}>
+                                            Could Not Refresh Posts. <button type="button" onClick={fetchPosts}>Try Again</button>
+                                        </div>
                                     )}
                                     {/* #1 Infinite Scroll Sentinel */}
                                     {hasMorePosts && posts.length >= 10 && (

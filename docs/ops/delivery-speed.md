@@ -134,7 +134,7 @@ is an estimate. On three merges replayed as they were it refused none.
 `--learn` reads the lately refused from GitHub and `--time` measures the tests; both write
 `scripts/ci/first-try-record.json`. A push asks GitHub nothing. An old record only catches less.
 
-**Guard.** `__tests__/what-ci-refuses-is-refused-before-the-push.law.test.mjs`.
+**Withdrawn on the evening of December 27.** No test runs before a push any more; section 14 says what runs where.
 
 ## 10. The security review was asked for by GitHub, ten minutes late
 
@@ -167,3 +167,34 @@ ruleset and names a check that stands on one side alone. It writes nothing there
 **Why.** The hooks are named by the `prepare` script, and `npm ci --ignore-scripts` skips it. Git then
 pushes without a word. **Fix.** `scripts/agent-push.sh` wires them in, and refuses a tree in which git
 would still run none. A plain `git push` from such a clone is not covered. **Guard.** The law of section 9.
+
+## 14. Every change was treated the same (2026-12-27, owner order)
+
+**What happened.** A change of three files that let a picture frame grow ran 34 checks and 131 machine
+minutes. Before that, the hook ran up to 400 test files, a scan of every page, and for a `.ts` file a
+second checkout of the whole site with two runs of the compiler, all from one external drive that every
+agent on the Mac shares.
+
+**Why.** Every fault that reached main was given a check, each check ran for every change, and nobody
+weighed what a change waits for. This page itself made it worse that morning by moving tests in front of
+the push.
+
+**What runs now.** `scripts/ci/change-tier.mjs` decides, and says why in the check called "What this
+change touches".
+
+| | runs |
+| --- | --- |
+| Before a push | the branch is still open, the pushed commit is the one on disk, the changed files parse. No tests |
+| Every merge | TypeScript with no errors, no conflict marker, no undefined name, every changed code file parses, every changed picture and data file opens |
+| Simple: nothing about money, sign-in, the database, every page or the checks | one build, and one job with the secret scan, the live database's tables and functions, the wording rules and the tests that read what changed |
+| Full: the rest | the parts it can break. The scrapers only for scrapers, PostgreSQL only for server code and migrations, the browser groups only when a page can look different |
+
+A change that cannot be read is full. Every path in `.github/CODEOWNERS` is full.
+
+**No merge has zero checks** (owner, the same evening). The TypeScript check only listed errors until then; the
+push hook was what stopped a new one. The three errors main had are fixed and any error now stops the merge.
+
+**What was given up.** A simple
+change is built but not opened in a browser before it merges.
+
+**Guard.** `__tests__/not-every-change-is-the-same.law.test.mjs`.

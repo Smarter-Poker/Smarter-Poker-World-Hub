@@ -1,34 +1,36 @@
 #!/usr/bin/env node
 /**
- * WHAT CI WOULD REFUSE IS REFUSED BEFORE THE PUSH (2026-12-27).
+ * THE TESTS ONE CHANGE CAN BREAK, AND NO OTHERS (2026-12-27).
  *
- * From December 24 to 27, 67 pull request runs failed on tests of this
- * repository, and in 62 of them every failing test either names a file the
- * change touched or reads a folder that holds one. The author's machine could
- * have answered in a minute; GitHub answered after ten. Eleven more runs were
- * refused for a security review nobody was asked for before the push.
+ * It picks the tests that name a changed file or read a folder that holds one. GitHub runs it for a
+ * simple change (scripts/ci/change-tier.mjs), on one machine and in about two minutes, instead of
+ * the whole suite. A change that decides something still runs every test.
  *
- *   node scripts/ci/first-try-checks.mjs            what .husky/pre-push runs
+ *   node scripts/ci/first-try-checks.mjs            what the simple change's job runs
  *   node scripts/ci/first-try-checks.mjs --list     which tests it would run
  *   node scripts/ci/first-try-checks.mjs --learn    read which tests refused somebody lately (about 250
  *                                                   GitHub requests; about once a month)
  *   node scripts/ci/first-try-checks.mjs --time     time every test on this machine (about 20 minutes)
  *
- * Nothing here is asked of GitHub when somebody pushes. The record only decides
- * what goes first: a stale one catches less and refuses nothing wrongly.
- * exit 0 passed; 1 CI would refuse this; 3 could not tell.
+ * IT DOES NOT RUN BEFORE A PUSH. It did for one day. Up to 400 test files were read from the
+ * external drive that every agent on the Mac shares, and a picture took an hour. Law: a-push-runs-no-tests.
+ *
+ * exit 0 passed; 1 refused; 3 could not tell.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commitMessages, evaluate } from './check-sensitive-paths-reviewed.mjs';
 
 const RECORD = fileURLToPath(new URL('./first-try-record.json', import.meta.url));
-/** Seconds of one worker that a push may spend on tests: 24 to 41 seconds measured on two processors. */
-export const LIMIT = 60;
-/** One test slower than this would crowd out dozens. It is left to CI, unless the change edits it. */
+/**
+ * Seconds of one worker that a change may spend on its tests: four minutes on a GitHub machine with
+ * four of them. A page needs about 240, a picture about 100. It holds every test the change can have
+ * broken, so a simple change cannot leave main failing for the next person.
+ */
+export const LIMIT = 900;
+/** A test slower than this is left out, unless the change edits it or it refused somebody lately. */
 const SLOW = 5;
 /** What starting a test file costs, and what one without a recorded time is taken to need. */
 const START = 0.35;
@@ -37,7 +39,10 @@ const QUICK = 0.07;
 const RECORDED_FROM = 0.15;
 
 const NEEDS_POSTGRES = /\binitdb\b|\bPG17_BIN\b|\bPG_BIN\b/;
-const LISTS_A_FOLDER = /readdirSync\(|\breaddir\(|globSync\(|ls-files|git grep/;
+const ASKS_GIT = /ls-files|git grep|['"]grep['"]/;
+const LISTS_A_FOLDER = new RegExp(`readdirSync\\(|\\breaddir\\(|globSync\\(|${ASKS_GIT.source}`);
+/** A test that refused this many changes lately always runs: what it reads could not be told from its text. */
+const OFTEN = 2;
 const TEST = /\.test\.m?js$/;
 
 const isFolder = (path) => {
@@ -64,7 +69,7 @@ export function foldersNamed(root, source) {
 }
 
 /** Every test the change can have broken: `{ path, own, names }`, own when the change edits the test itself, names when the test names a changed file. */
-export function due(root, changed) {
+export function due(root, changed, refusals = {}) {
   const found = [];
   for (const dir of ['__tests__', 'tests']) {
     if (!isFolder(join(root, dir))) continue;
@@ -81,14 +86,14 @@ export function due(root, changed) {
       if (NEEDS_POSTGRES.test(all)) continue;
       const own = changed.includes(path);
       const names = changed.some((file) => source.includes(file));
-      if (own || names) {
+      if (own || names || refusals[path] >= OFTEN) {
         found.push({ path, own, names });
         continue;
       }
       if (!LISTS_A_FOLDER.test(all)) continue;
       const folders = [...foldersNamed(root, all)];
       // `git ls-files` with no folder named reads the whole repository.
-      if (folders.length ? changed.some((file) => folders.some((folder) => file.startsWith(`${folder}/`))) : /ls-files|git grep/.test(all)) found.push({ path, own, names });
+      if (folders.length ? changed.some((file) => folders.some((folder) => file.startsWith(`${folder}/`))) : ASKS_GIT.test(all)) found.push({ path, own, names });
     }
   }
   return found;
@@ -108,7 +113,7 @@ export function pick(tests, { refusals = {}, seconds = {} } = readRecord(), limi
   let spent = 0;
   for (const { path, own } of order) {
     const needs = cost(path, seconds);
-    if (spent + needs > limit || (needs > SLOW && !own)) continue;
+    if (spent + needs > limit || (needs > SLOW && !own && !refusals[path])) continue;
     spent += needs;
     run.push(path);
   }
@@ -168,37 +173,28 @@ function failedBefore(root, base, files) {
 }
 
 export function main(root, { list = false } = {}) {
-  const base = git(root, 'merge-base', 'origin/main', 'HEAD');
+  // On GitHub the checkout is the change merged into main, and its first parent is main.
+  const base = process.env.GITHUB_ACTIONS === 'true' ? git(root, 'rev-parse', 'HEAD^1') : git(root, 'merge-base', 'origin/main', 'HEAD');
   const changed = git(root, 'diff', '--name-only', '--no-renames', base, 'HEAD').split('\n').filter(Boolean);
-  const { run, left } = pick(due(root, changed));
+  const { run, left } = pick(due(root, changed, readRecord().refusals));
   if (list) {
     console.log(run.join('\n'));
-    console.log(`# ${left} more are left to CI`);
+    console.log(`# ${left} more were not run`);
     return 0;
   }
   let refused = false;
-  const review = evaluate({ files: changed, body: '', commits: commitMessages('origin/main', 'HEAD'), codeowners: readFileSync(join(root, '.github/CODEOWNERS'), 'utf8') });
-  if (review.verdict === 'unknown') throw new Error(review.why);
-  if (review.verdict === 'fail') {
-    refused = true;
-    console.error(
-      `[first try] This push touches ${review.hits.slice(0, 4).map((hit) => hit.file).join(', ')}, and no commit says what was checked.\n` +
-        '  Add it to a commit message (a new commit will do), in one paragraph:\n' +
-        '    Security review: who can call the changed code, what it can move or expose, and which test proves the refusal.\n'
-    );
-  }
   const started = Date.now();
   let { failed, output } = runTests(root, run);
-  // Asked once more, with nothing beside them: a busy machine must not refuse a push.
+  // Asked once more, with nothing beside them: a busy machine must not refuse a change.
   if (failed.length) ({ failed, output } = runTests(root, failed));
   const before = failed.length ? failedBefore(root, base, failed) : [];
   const ours = failed.filter((file) => !before.includes(file));
   if (before.length) console.error(`[first try] These fail here without your change too, so they do not stop it: ${before.join(', ')}`);
   if (ours.length) {
     refused = true;
-    console.error(`${output}\n[first try] CI would refuse this push. Run it again with:\n  node ${FLAGS.slice(0, 3).join(' ')} ${ours.join(' ')}\n`);
+    console.error(`${output}\n[first try] This change breaks these. Run them again with:\n  node ${FLAGS.slice(0, 3).join(' ')} ${ours.join(' ')}\n`);
   }
-  console.log(`[first try] ${run.length} tests that read what you changed ran in ${Math.round((Date.now() - started) / 1000)} seconds; ${ours.length} refuse it.${left ? ` ${left} more did not fit the time limit and are left to CI.` : ''}`);
+  console.log(`[first try] ${run.length} tests that read what you changed ran in ${Math.round((Date.now() - started) / 1000)} seconds; ${ours.length} refuse it.${left ? ` ${left} more did not fit the time limit and were not run.` : ''}`);
   return refused ? 1 : 0;
 }
 

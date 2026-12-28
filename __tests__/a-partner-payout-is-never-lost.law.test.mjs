@@ -263,7 +263,7 @@ test('due rewards are released for one player on their feed load, and for everyo
   assert.deepEqual(reports.at(-1), [LINKED, 'db_error'], 'a release that failed is an alert');
 
   const sync = read('src/lib/offerwall/engine/sync.mjs');
-  assert.ok(sync.indexOf('await releaseDueHolds(supabase)') < sync.indexOf('await pullPartners({ env, fetchImpl })'));
+  assert.ok(sync.indexOf('await releaseDueHolds(supabase)') < sync.indexOf('await pullPartners({ env, fetchImpl, killedProviders:'));
 });
 
 test('a one-time task pays one person once, and our own failure never stops a player', async () => {

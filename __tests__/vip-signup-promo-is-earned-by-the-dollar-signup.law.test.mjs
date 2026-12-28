@@ -89,7 +89,8 @@ test('a paid monthly renewal earns the 20 promo chip award, once per invoice id'
 test('a paid yearly renewal earns the same 20 promo chips the store promises', async () => {
   const award = vipPromoAwardFor(outcome({ tier: 'yearly', subscription: intro({ items: { data: [vipItem(20000)] } }) }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
   assert.equal(award.rpc, 'fn_sp_settle_vip_paid_invoice');
-  assert.match(await read('pages/hub/diamond-store.js'), /20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
+  assert.match(await read('pages/hub/diamond-store.js'), /a: VIP_RENEWAL_BONUS_ANSWER,/);
+  assert.match(await read('src/lib/promo/promoChipRules.mjs'), /20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
 
 test('nothing is earned by a failed, open, retrying, free or unprojected invoice', () => {

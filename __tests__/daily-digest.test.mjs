@@ -1839,7 +1839,8 @@ test('VIP & revenue hardening suite renders Weekly/Monthly VIP rollups, MRR, Ren
     assert.match(daily['VIP Signups / Renewals'][2], /20 card \(\$380\.00\/mo MRR\), 19 lifetime, 57 diamond\/comp/);
     assert.match(daily['VIP Signups / Renewals'][2], /1 test excluded/);
     assert.ok(daily['VIP Renewal Watch']);
-    assert.match(daily['VIP Renewal Watch'][1], /5 Due 7d \(\$100\.00\) · 1 Past-Due \/ 2 Failed/);
+    assert.equal(daily['VIP Renewal Watch'][1], '5 Due 7d ($100.00)');
+    assert.doesNotMatch(daily['VIP Renewal Watch'][1], /Past-Due|Failed/);
     assert.match(daily['VIP Renewal Watch'][2], /7 of 10 renewed \(70%\)/);
 
     const promo = Object.fromEntries(promoChipsRows(rich, { email: true }).map((r) => [r[0], r]));
@@ -1862,7 +1863,6 @@ test('VIP & revenue hardening suite renders Weekly/Monthly VIP rollups, MRR, Ren
         'Estimated Active VIP MRR',
         'Upcoming 7d VIP Renewals',
         '$1 Promo To $20 Renewal Rate',
-        'VIP Past-Due / Payment Failed',
         'VIP Renewal Rewards Pending / Failed',
         '- Real Players / Horses',
     ]) {
@@ -1870,8 +1870,39 @@ test('VIP & revenue hardening suite renders Weekly/Monthly VIP rollups, MRR, Ren
         assert.ok(onlineHtml.includes(token), `online HTML missing ${token}`);
         assert.ok(plain.includes(token), `plain text missing ${token}`);
     }
+    for (const forbidden of ['VIP Past-Due / Payment Failed', 'Past-Due / 2 Failed']) {
+        assert.ok(!emailHtml.includes(forbidden), `email HTML must not contain ${forbidden}`);
+        assert.ok(!onlineHtml.includes(forbidden), `online HTML must not contain ${forbidden}`);
+        assert.ok(!plain.includes(forbidden), `plain text must not contain ${forbidden}`);
+    }
     assert.ok(!emailHtml.includes('—'), 'no em dashes in email HTML');
     assert.ok(Buffer.byteLength(emailHtml) < 102000, `email bytes ${Buffer.byteLength(emailHtml)} must stay under Gmail 102KB clip limit`);
+});
+
+test('declined cards and past-due counts never trigger VIP Renewal Watch or appear in the daily digest', async () => {
+    const { dailyUpdateRows, vipRenewalWatchRow } = await import('../src/lib/dailyDigest/render.mjs');
+    const declineOnly = fixture({
+        metrics: {
+            ...fixture().metrics,
+            sales: {
+                ...fixture().metrics.sales,
+                vip_past_due: 2,
+                vip_payment_failed_events: 4,
+                vip_upcoming_7d: { renewing_count: 0, renewing_usd: 0, canceling_count: 0 },
+                vip_renewal_rewards_open: { pending: 0, failed: 0 },
+                vip_promo_conversion: { matured: 0, converted: 0, canceled: 0, rate: null },
+            },
+        },
+    });
+    assert.equal(vipRenewalWatchRow(declineOnly.metrics), null);
+    const daily = Object.fromEntries(dailyUpdateRows(declineOnly, { email: true }).map((r) => [r[0], r]));
+    assert.equal(daily['VIP Renewal Watch'], undefined);
+    for (const out of [buildHtml(declineOnly, { email: true }), buildHtml(declineOnly, { email: false }), buildText(declineOnly)]) {
+        assert.ok(!out.includes('VIP Renewal Watch'), 'declined cards must not render VIP Renewal Watch');
+        assert.ok(!out.includes('VIP Past-Due'), 'declined cards must not render VIP Past-Due');
+        assert.ok(!out.includes('Past-Due'), 'declined cards must not render Past-Due');
+        assert.ok(!out.includes('4 Failed'), 'declined cards must not render Failed count');
+    }
 });
 
 // 2026-12-24. On 2026-12-23 the webhook refused one 1.00 VIP payment (the member

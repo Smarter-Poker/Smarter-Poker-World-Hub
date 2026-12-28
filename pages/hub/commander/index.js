@@ -10,6 +10,7 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import Link from 'next/link';
 import { MapPin, Search, RefreshCw, AlertCircle, Trophy, FileText, Shield, Zap, Radio, Users, Clock, CreditCard, Globe, Utensils, Gift, Receipt, Home } from 'lucide-react';
 import VenueCard from '../../../src/components/commander/player/VenueCard';
+import VenueLiveSnapshotBadges from '../../../src/components/commander/player/VenueLiveSnapshotBadges';
 import WaitlistCard from '../../../src/components/commander/player/WaitlistCard';
 import FreerollQualificationCard from '../../../src/components/commander/player/FreerollQualificationCard';
 import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -569,7 +570,10 @@ export default function CommanderHub() {
                     if (g.waitlist_count) waitlistCounts[key] = g.waitlist_count;
                   });
                   return (
-                    <VenueCard key={venue.id} venue={venue} games={venueGames} waitlistCounts={waitlistCounts} />
+                    <div key={venue.id} className="space-y-2">
+                      <VenueCard venue={venue} games={venueGames} waitlistCounts={waitlistCounts} />
+                      <VenueLiveSnapshotBadges venueId={venue.id} compact />
+                    </div>
                   );
                 })}
               </div>

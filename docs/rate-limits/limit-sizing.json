@@ -70,6 +70,9 @@
     "pages/api/admin/micro-task-fraud-review.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health releasing or rejecting one held credit by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
     },
+    "pages/api/admin/micro-task-device-test.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-device-test reading real-phone evidence by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/admin/micro-task-health.js": {
       "LIMITS.read": "Sized for one staff member on /admin/micro-task-health viewing provider health, catalog counts, P&L scorecard, and open Missing Diamonds claims by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
@@ -81,6 +84,18 @@
     },
     "pages/api/admin/micro-task-revenue.js": {
       "LIMITS.read": "Sized for one staff member on /admin/micro-task-revenue viewing partner and offer revenue by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-kill-switch.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops viewing or saving a partner kill switch by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-weekly-match.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops viewing the weekly payout match or entering a weekly partner report by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-weekly-summary.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops viewing the Monday owner summary by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
+    },
+    "pages/api/admin/micro-task-books-export.js": {
+      "LIMITS.read": "Sized for one staff member on /admin/micro-task-owner-ops downloading a books CSV by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
     "pages/api/admin/micro-task-sync.js": {
       "LIMITS.write": "Sized for one staff member on /admin/micro-task-health triggering an on-demand catalog sync by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
@@ -940,6 +955,9 @@
     "pages/api/account/export-data.js": {
       "LIMITS.read": "Sized for one signed-in player downloading their own data export by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/device-test.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for the designated Micro Tasks device-test account reading the checklist or saving one real-phone result by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository"
+    },
     "pages/api/offerwall/earn-consent.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving Earn Diamonds consent by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -1604,6 +1622,9 @@
     },
     "pages/api/store/purchase-with-diamonds.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/store/signature-shop.js": {
+      "write ? LIMITS.write : LIMITS.read": "Sized for one signed-in buyer opening the catalog, previewing initials and downloading owned avatars by hand (120 reads per minute), with one explicit checkout per cart (30 writes per minute)."
     },
     "pages/api/store/switch-vip-plan.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

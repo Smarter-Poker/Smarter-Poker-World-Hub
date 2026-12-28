@@ -16,6 +16,8 @@ import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import { getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import {
   parseScoringConfig,
   getScoringLabel,
@@ -396,6 +398,7 @@ function MyLeagueCard({ league, onView }) {
 
 export default function LeaguesPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCareerVenueId, setSelectedCareerVenueId] = useState('');
@@ -509,7 +512,7 @@ export default function LeaguesPage() {
               </div>
               <div>
                 <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">
-                  POKER LEAGUES
+                  {t('leagues_title')}
                 </h1>
               </div>
               {/* Rivets */}
@@ -523,6 +526,10 @@ export default function LeaguesPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* My Leagues */}
           {myLeagues.length > 0 && (
             <section>

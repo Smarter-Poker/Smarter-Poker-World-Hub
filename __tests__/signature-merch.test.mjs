@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { signatureMerch, spadeDecks } from '../src/data/signatureMerch.mjs';
+import { signatureMerch, spadeDecks, cuffedBeanies } from '../src/data/signatureMerch.mjs';
+import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 45);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 45);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 45);
+  assert.equal(signatureMerch.length, 54);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 54);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 54);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -35,4 +36,72 @@ test('sort by displayed prices within sections, leaving unpriced concepts last',
     assert.deepEqual(sorted.filter(i => spadeDecks.includes(i)), spadeDecks);
   }
   assert.equal(rows[0], concept);
+});
+
+test('approved beanies retain their distinct artwork, price and one-line brand', () => {
+  assert.deepEqual(cuffedBeanies.map(i => i.key), ['beanie-sapphire-black', 'beanie-platinum-navy', 'beanie-signature-charcoal']);
+  const images = new Set();
+  for (const item of cuffedBeanies) {
+    assert.ok(signatureMerch.includes(item));
+    assert.equal(item.category, 'headwear');
+    assert.equal(item.launchUsd, 35);
+    assert.match(item.name, /^Smarter[.]Poker Cuffed Beanie/);
+    assert.ok(item.image.endsWith('/' + item.key + '.webp'));
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
+});
+
+test('full-zip previews pair each approved fabric with its own $79 left chest design', () => {
+  const items = signatureMerch.filter(i => i.key.startsWith('zip-'));
+  assert.deepEqual(items.map(i => i.key), ['zip-sapphire-black', 'zip-platinum-navy', 'zip-sapphire-sandshell']);
+  assert.deepEqual(items.map(i => i.name), ['Sapphire Black', 'Platinum Navy', 'Sapphire Sandshell'].map(
+    finish => 'Smarter.Poker Full-Zip Hoodie · ' + finish
+  ));
+  const images = new Set();
+  for (const item of items) {
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 79);
+    assert.match(item.description, /Smarter[.]Poker .* on one line[.] Left chest embroidery .* LS14003/);
+    assert.ok(item.image.endsWith('/' + item.key + '.webp'));
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
+});
+
+test('all premium polos show the approved one-line chest and sleeve designs at $59', () => {
+  assert.deepEqual(premiumPolos.map(i => i.key), ['polo-sapphire-black', 'polo-onyx-white', 'polo-platinum-navy']);
+  assert.deepEqual(premiumPolos.map(i => i.name), ['Sapphire Black', 'Onyx White', 'Platinum Navy'].map(
+    finish => 'Smarter.Poker Premium Polo · ' + finish
+  ));
+  const art = new Set();
+  for (const item of premiumPolos) {
+    assert.ok(signatureMerch.includes(item));
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 59);
+    assert.match(item.description, /Smarter[.]Poker .* on one line[.] Left chest embroidery on the Port Authority K500[.]/);
+    assert.ok(item.image.endsWith('/' + item.key + '.webp'));
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    art.add(bytes.toString('base64'));
+  }
+  assert.equal(art.size, 3);
+});
+
+test('the low right sleeve wordmark applies only to all ten tees and all three polos', () => {
+  const tops = signatureMerch.filter(i => /^(signature-tee-|polo-)/.test(i.key));
+  assert.equal(tops.length, 13);
+  for (const item of signatureMerch) {
+    assert.equal(item.description.includes('One-line Smarter.Poker embroidery low on the wearer’s right sleeve.'), tops.includes(item), item.key);
+  }
+});
+
+test('the printed Royal Circuit tee identifies the low right sleeve print', () => {
+  const seed = readFileSync(new URL('../src/data/diamondStoreData.js', import.meta.url), 'utf8');
+  const item = seed.split("id: 'tshirt-gto'")[1].split('},')[0];
+  assert.ok(item.includes("Black tee with the Royal Circuit poker graphic and Smarter.Poker printed on one line low on the wearer’s right sleeve."));
 });

@@ -31,7 +31,38 @@ function ClubCommanderFeaturePage() {
       title: 'Seat Players And Run Tournaments',
       description: 'Text Players When A Seat Opens And Run The Clock From A Tablet.',
     },
+    {
+      step: '4',
+      title: 'Switch Over And Run Enterprise Floor Operations',
+      description:
+        'Use The 10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer, 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk With Apple/Google Wallet Live Push & 250m Geofence Passes, 4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue, Signed 1920x1080 RFID OBS Stream Overlay With 15-Minute Security Embargo, And FinCEN CTR XML & IRS FIRE Pub. 1220 E-Filing With Confidential 30-Day SAR Vault & OFAC Gate.',
+    },
   ];
+
+  const enterpriseHighlights = (
+    <section
+      aria-label="Enterprise Cardroom Capabilities"
+      style={{
+        maxWidth: 1080,
+        margin: '0 auto 32px',
+        padding: '22px 20px',
+        background: '#0B1426',
+        border: '1px solid #1054AE',
+        color: '#F2F7FF',
+      }}
+    >
+      <h2 style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800, color: '#F2F7FF' }}>
+        Enterprise Cardroom Compliance, Broadcast And Continuity
+      </h2>
+      <ul style={{ margin: 0, paddingLeft: 20, color: '#DCE8F5', lineHeight: 1.65, fontSize: 14 }}>
+        <li>FinCEN CTR XML &amp; IRS FIRE Pub. 1220 E-Filing + Confidential 30-Day SAR Vault &amp; OFAC Gate</li>
+        <li>4-Hour LAN Offline Relay &amp; IndexedDB Cryptographic Queue</li>
+        <li>Signed 1920x1080 RFID OBS Stream Overlay &amp; 15-Minute Security Embargo</li>
+        <li>5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk + Apple/Google Wallet Live Push &amp; 250m Geofence Passes</li>
+        <li>10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer</li>
+      </ul>
+    </section>
+  );
 
   return (
     <FeatureLanderLayout
@@ -52,6 +83,7 @@ function ClubCommanderFeaturePage() {
       howItWorks={howItWorks}
       faqs={CLUB_COMMANDER_FAQS}
       relatedLinks={CLUB_COMMANDER_RELATED}
+      afterContent={enterpriseHighlights}
     />
   );
 }

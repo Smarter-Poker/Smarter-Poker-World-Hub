@@ -86,3 +86,35 @@ test('applyAlertRecurrenceEscalation raises a critical Needs Your Attention item
     assert.match(rendered, /Escalated: 4 unverified self-recoveries in 7d/);
   }
 });
+
+test('mirror alerts (financial_alerts:* and drift_incident:*) are deduplicated when canonical base exists, and drills/tests are excluded', () => {
+  const rows = [
+    // Canonical lightning_alerts (3x) plus its financial_alerts: and drift_incident: mirrors
+    ...[1, 2, 3].flatMap((n) => ([
+      { id: n * 10 + 1, source: 's', alertname: 'lightning_alerts', event_key: `l${n}:resolved`, status: 'resolved', investigation_status: 'new', received_at: isoAgo(n), payload: { resolves: `l${n}` } },
+      { id: n * 10 + 2, source: 's', alertname: 'financial_alerts:lightning_alerts', event_key: `fl${n}:resolved`, status: 'resolved', investigation_status: 'new', received_at: isoAgo(n), payload: { resolves: `fl${n}` } },
+      { id: n * 10 + 3, source: 's', alertname: 'drift_incident:financial_alerts:lightning_alerts', event_key: `dl${n}:resolved`, status: 'resolved', investigation_status: 'new', received_at: isoAgo(n), payload: { resolves: `dl${n}` } },
+    ])),
+    // Standalone mirror with no base row must NOT be dropped
+    ...[1, 2, 3].map((n) => ({
+      id: 100 + n, source: 's', alertname: 'financial_alerts:OrphanMirrorAlert', event_key: `om${n}:resolved`, status: 'resolved', investigation_status: 'new', received_at: isoAgo(n), payload: { resolves: `om${n}` },
+    })),
+    // Drill, test, and informational rows must NEVER count
+    ...[1, 2, 3].map((n) => ({
+      id: 200 + n, source: 's', alertname: 'DrillOnlyAlert', event_key: `dr${n}:resolved`, status: 'resolved', investigation_status: 'new', received_at: isoAgo(n), payload: { resolves: `dr${n}`, drill: true },
+    })),
+    ...[1, 2, 3].map((n) => ({
+      id: 300 + n, source: 's', alertname: 'InformationalOnlyAlert', event_key: `in${n}:resolved`, status: 'resolved', investigation_status: 'informational', received_at: isoAgo(n), payload: { resolves: `in${n}` },
+    })),
+    ...[1, 2, 3].map((n) => ({
+      id: 400 + n, source: 's', alertname: 'TestOnlyAlert', event_key: `ts${n}:resolved`, status: 'resolved', investigation_status: 'test', received_at: isoAgo(n), payload: { resolves: `ts${n}` },
+    })),
+  ];
+
+  const rollup = computeAlertRecurrenceRollup(rows, { nowMs: NOW });
+  assert.deepEqual(rollup.by_alert_type.map((r) => [r.alertname, r.recurrence_count_7d, r.escalated]), [
+    ['financial_alerts:OrphanMirrorAlert', 3, true],
+    ['lightning_alerts', 3, true],
+  ]);
+  assert.equal(rollup.escalated.length, 2);
+});

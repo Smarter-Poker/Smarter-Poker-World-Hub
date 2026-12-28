@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion.js';
 import RoundQuestionRecap from './RoundQuestionRecap';
 import {
     buildLiveDeckModel,
@@ -20,19 +21,6 @@ import {
  * cards (`TriviaCardText`) and `<DeterministicPotOddsBar />` lives in
  * `TournamentSections.jsx` so there is only one authoritative live question deck.
  */
-
-function usePrefersReducedMotion() {
-    const [reduced, setReduced] = useState(false);
-    useEffect(() => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
-        const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const update = () => setReduced(Boolean(query.matches));
-        update();
-        query.addEventListener?.('change', update);
-        return () => query.removeEventListener?.('change', update);
-    }, []);
-    return reduced;
-}
 
 /** Counts from zero up to `value` once, for recap figures. */
 function useCountUp(value, { durationMs = 700, enabled = true } = {}) {

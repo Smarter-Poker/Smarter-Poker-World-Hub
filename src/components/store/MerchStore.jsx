@@ -339,8 +339,8 @@ const STATIC_PRODUCTS = MERCHANDISE.map((row, index) =>
 // commerce or use a seed price. A live listing always replaces its mockup.
 const previewOrder = [
   'ice-orbit-snapback', 'circuit-breaker-playing-cards', 'tournament-wire-tumbler',
-  'range-grid-desk-mat', 'stack-pressure-zip-hoodie', 'final-table-mirror-sunglasses',
-  'midnight-circuit-beanie', 'all-in-after-dark-tee', 'neural-steel-card-protector',
+  'range-grid-desk-mat', 'final-table-mirror-sunglasses',
+  'all-in-after-dark-tee', 'neural-steel-card-protector',
   'cold-four-bet-hoodie', 'hat-diamond', 'vault-cut-poker-towel',
   'range-architect-tee', 'river-signal-trucker-hat', 'no-free-cards-tee',
   'river-read-polarized-sunglasses', 'final-table-voltage-hoodie', 'dead-money-detector-tee',

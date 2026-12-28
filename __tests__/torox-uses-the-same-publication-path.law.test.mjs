@@ -151,3 +151,32 @@ test('Torox stays off the live pull until its flag and keys are set', async () =
   assert.equal(torox.rawCount, 0);
   assert.equal(typeof toroxAdapter.fetchOffers, 'function');
 });
+
+test('reviewed Torox games retain their exact free goals and the signed launch survives reading the instructions', async () => {
+  const { toroxClickUrl } = await import('../src/lib/offerwall/adapters/torox.mjs');
+  const { stampCatalogRowClickUrl } = await import('../src/lib/offerwall/feed/aggregate.mjs');
+  const { publishedReviewedOffer } = await import('../src/lib/offerwall/reviewedTasks.mjs');
+  const games = JSON.parse(read('__tests__/fixtures/reviewed-torox-games.json'));
+  for (const game of games) {
+    const [phone] = game.devices;
+    const headers = { 'x-vercel-ip-country': 'US', 'user-agent': phone === 'ios' ? 'iPhone' : 'Android' };
+    const row = { ...game, tracking_url: 'https://api.wall.torox.io/click/r' };
+    assert.equal(publishableTask(row), true, row.id);
+    assert.equal(publishableTask({ ...row, requirements: 'Make a purchase' }), false);
+    assert.equal(publishableTask({ ...row, payout_diamonds: 99999 }), false);
+    const visible = publishedReviewedOffer(row);
+    assert.equal(visible.milestones.length, 1);
+    assert.equal(visible.payout_diamonds, row.id === 'torox:19660417' ? 35 : 1);
+    clearOfferFeedCache();
+    const feed = await buildOfferFeed({ reviewedOnly: true, req: { headers }, userId: USER, env: { ...ENV, TOROX_ENABLED: '0' }, catalogRows: [row] });
+    const offer = feed.offers.find((o) => o.id === row.id);
+    assert.equal(offer?.payoutDiamonds, visible.payout_diamonds, row.id);
+    const issuedUrl = toroxClickUrl({ env: ENV, userId: USER, campaignId: row.offer_id, now: Date.now() - 60000 });
+    const rebuild = (url) => stampCatalogRowClickUrl(row, { userId: USER, env: ENV, issuedUrl: url });
+    assert.ok(issuedUrl);
+    assert.equal(rebuild(issuedUrl), issuedUrl);
+    assert.notEqual(rebuild(issuedUrl + '&extra=1'), issuedUrl + '&extra=1');
+    const old = toroxClickUrl({ env: ENV, userId: USER, campaignId: row.offer_id, now: Date.now() - 3600000 });
+    assert.equal(rebuild(old), '');
+  }
+});

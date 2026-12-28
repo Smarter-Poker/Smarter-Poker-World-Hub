@@ -119,17 +119,22 @@ test('each restricted game publishes only the reachable milestones and records w
 });
 
 test('hidden milestones stay off the full feed, and Find Hidden Objects is unchanged', async () => {
-  const feed = await playerFeed(CATALOG);
-  const listed = new Map(feed.offers.map((offer) => [offer.id, offer]));
+  const android = await playerFeed(CATALOG);
+  const iphone = await playerFeed(CATALOG, {
+    req: { headers: { 'x-vercel-ip-country': 'US', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' } },
+  });
+  const listed = new Map([...android.offers, ...iphone.offers].map((offer) => [offer.id, offer]));
   assert.equal(listed.has('offerwallgg:296429'), false);
   for (const [id, keep] of Object.entries(KEEP)) {
-    const offer = listed.get(id);
+    const devices = (byId.get(id)?.devices || []).map((device) => String(device).toLowerCase());
+    const offer = (devices.includes('ios') && !devices.includes('android') ? iphone : android).offers.find((row) => row.id === id);
     assert.ok(offer, id);
     const titles = titlesOf(offer);
     for (const title of keep) assert.ok(titles.includes(title), `${id} keeps ${title}`);
     for (const title of HIDE[id]) assert.equal(titles.includes(title), false, `${id} hides ${title}`);
   }
-  const spot = listed.get('offerwallgg:97');
+  const spot = iphone.offers.find((offer) => offer.id === 'offerwallgg:97')
+    || android.offers.find((offer) => offer.id === 'offerwallgg:97');
   assert.ok(spot);
   assert.deepEqual(titlesOf(spot), titlesOf(byId.get('offerwallgg:97')));
   assert.equal(spot.payoutDiamonds, byId.get('offerwallgg:97').payout_diamonds);
@@ -178,7 +183,7 @@ test('launch and start refuse the uncertain OneShot Pool iOS listing and still o
     provider: 'offerwallgg', offerId: '296429', review: () => true,
   }, { env: {}, fetchImpl: async () => ({ ok: false }) }), 'ended');
   assert.equal(await taskStanding(memoryStandingDb(roller), {
-    provider: 'offerwallgg', offerId: '122', review: 'start',
+    provider: 'offerwallgg', offerId: '122', country: 'US', review: 'start',
   }, { env: {}, fetchImpl: async () => ({ ok: false }) }), 'open');
 });
 
@@ -215,4 +220,25 @@ test('a player already mid-offer keeps credit already earned, including a hidden
   assert.equal(DEFAULT_SCREENOUT_CONSOLATION_CAP, 500);
   assert.equal(HOLD_THRESHOLD_DIAMONDS, 5000);
   assert.equal(HOLD_DAYS, 7);
+});
+
+test('desktop can inspect only open reviewed phone goals, without a launch or a second survey', async () => {
+  const desktop = { 'x-vercel-ip-country': 'US', 'user-agent': 'Mozilla/5.0 (Macintosh)' };
+  const read = (headers) => playerFeed(CATALOG, { req: { headers }, surveyCompleted: true });
+  const feed = await read(desktop);
+  const preview = feed.phonePreviews?.find((row) => row.id === 'offerwallgg:122');
+  assert.ok(preview);
+  assert.equal(preview.deviceMatch, false);
+  assert.equal(preview.clickUrl, undefined);
+  assert.equal(preview.startUrl, undefined);
+  assert.deepEqual(titlesOf(preview), KEEP[preview.id]);
+  assert.ok(!feed.phonePreviews.some((row) => row.id === 'offerwallgg:296429'));
+  assert.ok(!feed.offers.some((row) => row.id === preview.id));
+  assert.equal(feed.featured, null);
+  for (const headers of [
+    { ...desktop, 'x-smarter-native-app': '1' },
+    { ...desktop, 'x-vercel-ip-country': 'FR' },
+    { ...desktop, 'x-vercel-ip-country': '' },
+    { ...desktop, 'user-agent': 'Android' },
+  ]) assert.deepEqual((await read(headers)).phonePreviews, []);
 });

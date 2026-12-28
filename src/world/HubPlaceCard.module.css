@@ -2,13 +2,13 @@
 .card {
     display: grid;
     box-sizing: border-box;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(28px, 1fr) auto;
     gap: 4px;
     width: 100%;
-    aspect-ratio: 2 / 3;
+    /* The art sets a floor. A ratio on this grid caps long labels on narrow phones. */
+    min-height: calc(var(--hub-recent-card-width) * 1.5);
     padding: 5px 1px 6px;
     container-type: inline-size;
-    overflow: hidden;
     border: 3px solid transparent;
     border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
     background: linear-gradient(180deg, #123c74, #0a2145 45%, #040d1c) padding-box;
@@ -26,13 +26,12 @@
 .picture img[hidden] { display: none; }
 
 .name {
-    display: -webkit-box;
-    overflow: hidden;
+    display: block;
+    white-space: normal;
     font: 700 12px/1.15 Inter, system-ui, sans-serif;
     font-size: clamp(9px, calc(160cqi / var(--longest, 9)), 12px);
     overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    text-wrap: balance;
 }
 
 button.card { cursor: pointer; font: inherit; }

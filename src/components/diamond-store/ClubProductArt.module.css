@@ -1,0 +1,5 @@
+/* Crop inside a single square of the product sheet. Only transparency
+   changes here. The surrounding card supplies the Marketplace material. */
+.cutout {
+  mask-image: radial-gradient(ellipse closest-side, black 70%, transparent 99%);
+}

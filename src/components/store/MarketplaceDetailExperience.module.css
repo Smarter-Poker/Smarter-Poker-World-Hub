@@ -561,3 +561,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Exclude the painted dividers from every Club Shop atlas view. */
+.clubCrop {
+  composes: cutout from '../diamond-store/ClubProductArt.module.css';
+}

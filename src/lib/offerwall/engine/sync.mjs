@@ -40,6 +40,7 @@ import { evaluateCatalogQuality } from './quality.mjs';
 import { CATALOG_COUNTRY, getMicroTaskProvider, providerEnabled } from './registry.mjs';
 import { catalogHideReason } from '../campaignScreen.mjs';
 import { runBigOfferAlerts } from '../bigOfferAlerts.mjs';
+import { killedProviderSet, loadPartnerKillState } from '../partnerKillSwitch.mjs';
 
 export const LOW_PLAYER_RATING_MIN_COUNT = 10;
 export const LOW_PLAYER_RATING_MAX_AVG = 3.0;
@@ -208,7 +209,7 @@ async function withRetry(work, attempts = 3) {
 }
 
 /** Ask every shared-catalog partner for its list. One partner's failure never stops another. */
-export async function pullPartners({ env = process.env, fetchImpl = fetch } = {}) {
+export async function pullPartners({ env = process.env, fetchImpl = fetch, killedProviders = new Set() } = {}) {
   const adapters = await loadRegisteredAdapters();
   const providerReports = [];
   const pulled = [];
@@ -228,6 +229,11 @@ export async function pullPartners({ env = process.env, fetchImpl = fetch } = {}
     providerReports.push(report);
     if (!report.enabled) {
       report.health = provider.id === 'rapidoreach' ? 'disabled' : 'missing_credentials';
+      continue;
+    }
+    if (killedProviders.has(provider.id)) {
+      report.health = 'killed';
+      report.keptLastGood = true;
       continue;
     }
     if (provider.perPlayer) {
@@ -353,8 +359,10 @@ export function rowsToExpire({ stored, keptIds, providerReports, now }) {
     }
   }
   const failed = new Set(providerReports.filter((report) => report.ok === false).map((report) => report.id));
+  const killed = new Set(providerReports.filter((report) => report.health === 'killed').map((report) => report.id));
   return stored.filter((row) => row.status !== 'expired' && !keptIds.has(row.id) && !isSurveyProvider(row.provider)
     && !failed.has(row.provider)
+    && !killed.has(row.provider)
     && !(doubted.has(row.provider) && now.getTime() - Date.parse(row.last_seen_at || '') < KEEP_UNSEEN_MS));
 }
 
@@ -406,7 +414,8 @@ export async function runMicroTaskSync({
   const startedAt = now.toISOString();
   // First, so a partner catalog that fails cannot keep a due reward waiting.
   const holds = await releaseDueHolds(supabase);
-  const { providerReports, pulled } = await pullPartners({ env, fetchImpl });
+  const killState = await loadPartnerKillState(supabase);
+  const { providerReports, pulled } = await pullPartners({ env, fetchImpl, killedProviders: killedProviderSet(killState) });
   const beforeGate = pulled.length;
   const { offers: deduped, dropped: gateDropped } = gateOffers(pulled);
 

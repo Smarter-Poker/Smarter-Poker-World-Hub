@@ -101,6 +101,13 @@ export async function taskStanding(supabase, { provider: rawProvider, offerId: r
   // listed" there says nothing about another country's list.
   const refreshed = !/^[A-Z]{2}$/.test(country) || country === CATALOG_COUNTRY;
   if (refreshed && listed === null && row?.status === 'expired' && row.hidden_reason === PARTNER_ENDED_REASON) return 'ended';
-  if (row && /^[A-Z]{2}$/.test(country) && !offerOpenIn(row, country)) return 'closed_here';
+  if (row && statedGeoClosed(row, country)) return 'closed_here';
   return 'open';
+}
+
+function statedGeoClosed(row, country) {
+  const geo = Array.isArray(row?.geo) ? row.geo : [];
+  if (!geo.length) return false;
+  if (!/^[A-Z]{2}$/.test(String(country || '').trim().toUpperCase())) return true;
+  return !offerOpenIn(row, country);
 }

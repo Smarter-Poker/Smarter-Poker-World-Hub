@@ -443,6 +443,62 @@ export const COMMANDER_PAGES = [
       },
     ],
   },
+  {
+    slug: 'vs-blind-valet',
+    category: 'Compare',
+    title: 'Club Commander Vs. Blind Valet',
+    heading: 'Club Commander Vs. Blind Valet (2027 Home Game & League Comparison)',
+    description:
+      'Compare Club Commander By Smarter.Poker Vs. Blind Valet For Home Poker Games And Bar Leagues: Smart TV Clocks, Public Local Discovery, Mobile Waitlists, And Printable Host Tools.',
+    lead:
+      'Club Commander Pairs Browser Smart TV Blind Clocks With Public Local Player Discovery On Smarter.Poker, Mobile Seat Requests, Waitlists, Printable QR Posters, And Season Standings. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Broadcast Synchronized Smart TV Blind Clocks With Zero Proprietary Hardware.',
+      'Built-In Public Local Home Game Directory By City And State On Smarter.Poker.',
+      'Privacy-First Mobile Seat Requests And Automated Waitlists (Exact Address Hidden Until Approval).',
+      'Includes Free Browser Blind Clock (/tools/home-game-director), Chip Calculator (/tools/home-game-kit), Printable Templates, And QR Posters.',
+    ],
+    faqs: [
+      {
+        q: 'Why Do Home Game Hosts And Bar Leagues Switch From Blind Valet To Club Commander?',
+        a: 'Club Commander Combines Smart TV Blind Clocks With Public Local Player Discovery On Smarter.Poker, Mobile Seat Requests, Waitlists, Printable Host Templates, And Season Standings In One Platform.',
+      },
+      {
+        q: 'Can I Test Smarter.Poker Blind Clocks Before Paying?',
+        a: 'Yes. Anyone Can Use Our Free Browser Home Game Tournament Director (/tools/home-game-director) And Chip Set Calculator (/tools/home-game-kit) Free, Or Start Club Commander Home Games For $1 For The First Month ($49 A Month After; Free For Players).',
+      },
+      {
+        q: 'Does Smarter.Poker Take Any Rake Or Fee From League Players?',
+        a: 'Never. Smarter.Poker Takes No Rake And Handles No Money. Joining As A Player Is Free.',
+      },
+    ],
+  },
+  {
+    slug: 'vs-pokernow',
+    category: 'Compare',
+    title: 'Club Commander Vs. PokerNow',
+    heading: 'Club Commander Vs. PokerNow (Live Home Games Vs. Browser Tables)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. PokerNow: Purpose-Built Live In-Person Home Game Rosters, Smart TV Blind Clocks, Waitlists, And Local Discovery.',
+    lead:
+      'While PokerNow Focuses On Virtual Browser Tables, Club Commander & Smarter.Poker Home Games Are Built For Live In-Person Home Games And Bar Leagues With Smart TV Blind Clocks, Mobile Waitlists, Privacy-First RSVPs, And Local Discovery. Home Game Plan Is $49 A Month After A $1 First Month.',
+    bullets: [
+      'Purpose-Built For Live In-Person Felt Home Games, Bar Poker Leagues, And Cardrooms.',
+      'Public Local Discovery By City And State On Smarter.Poker With Exact Street Addresses Hidden Until Host Approval.',
+      'Free Printable Rules Sheets, Cash Bank Sheets, And 1-Page QR Table Posters.',
+      'Includes Access To Smarter.Poker Poker Arena For Online Private Clubs Between Live Nights.',
+    ],
+    faqs: [
+      {
+        q: 'What Is The Main Difference Between Club Commander And PokerNow?',
+        a: 'Club Commander & Smarter.Poker Home Games Are Built Specifically For Live In-Person Home Games, Bar Poker Leagues, And Cardrooms With Smart TV Blind Clocks, Mobile Waitlists, Privacy-First RSVPs, And Local Discovery.',
+      },
+      {
+        q: 'How Much Does Listing A Live Home Game Cost?',
+        a: 'Listing A Live Home Game In The Smarter.Poker Directory And Requesting A Seat Are Free For Hosts And Players With Zero Rake. Club Commander Home Game Software Starts At $49 A Month After A $1 First Month.',
+      },
+    ],
+  },
 ];
 
 export function findCommanderPage(slug) {

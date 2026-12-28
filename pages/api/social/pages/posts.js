@@ -96,10 +96,12 @@ export default async function handler(req, res) {
 
 
       if (req.method === 'GET') {
-          // Page post feeds are public — safe to cache 30s at the CDN edge
-          res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
           const safeP = (v) => Array.isArray(v) ? v[0] : v;
           const page_id = safeP(req.query.page_id);
+          // An edit can be the final tournament result. Never satisfy its
+          // invalidation from a stale CDN snapshot, even when signed out.
+          res.setHeader('Cache-Control', page_id || req.headers.authorization
+              ? 'private, no-store' : 'public, s-maxage=30, stale-while-revalidate=120');
           const author_id = safeP(req.query.author_id);
           const user_id = safeP(req.query.user_id);
           const pinned_only = safeP(req.query.pinned_only);
@@ -128,6 +130,7 @@ export default async function handler(req, res) {
           query = query
               .order('is_pinned', { ascending: false })
               .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
               .range(offset, offset + limit - 1);
 
           const { data: rawData, error } = await query;

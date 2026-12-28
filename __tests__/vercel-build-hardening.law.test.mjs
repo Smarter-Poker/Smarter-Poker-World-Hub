@@ -224,9 +224,4 @@ test('wiring proof: vercel-json deployability, shared-game-links, and this fortr
     /DEPLOY_CONFIG_FILES/,
     'pre-push-js-safety.sh must validate deploy/config JSON changes even when no JS/TS files changed',
   );
-  assert.match(
-    prePush,
-    /vercel-json-is-deployable\.law\.test\.mjs/,
-    'pre-push-js-safety.sh must run vercel-json-is-deployable.law.test.mjs on config changes',
-  );
 });

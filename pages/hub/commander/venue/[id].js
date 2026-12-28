@@ -22,6 +22,9 @@ import { supabase } from '../../../../src/lib/supabase';
 // 2026-07-25 audit fix: needed for the authenticated public-join call.
 import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import VenueLiveSnapshotBadges from '../../../../src/components/commander/player/VenueLiveSnapshotBadges';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 
 /**
@@ -48,6 +51,7 @@ export async function getServerSideProps({ params, query }) {
 export default function VenueDetail() {
   const router = useRouter();
   const { id } = router.query;
+  const { t } = usePlayerLocale();
 
   const [venue, setVenue] = useState(null);
   const [games, setGames] = useState([]);
@@ -280,9 +284,15 @@ export default function VenueDetail() {
         </header>
 
         <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
+          <VenueLiveSnapshotBadges venueId={venue.id || id} />
+
           {/* Live Games */}
           <section>
-            <h2 className="text-lg font-semibold text-white mb-3">Live Games</h2>
+            <h2 className="text-lg font-semibold text-white mb-3">{t('hub_venues')}</h2>
 
             {games.length === 0 ? (
               <div className="cmd-panel p-6 text-center relative">

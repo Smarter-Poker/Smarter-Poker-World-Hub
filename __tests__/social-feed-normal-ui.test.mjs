@@ -447,3 +447,111 @@ test('Reel artwork fills the aspect-ratio frame without intrinsic grid sizing', 
   assert.match(reels, /\.vlc-feed-console-shell \.vlc-reel-card \.vlc-reel-card__media video \{\s*position: absolute;\s*inset: 0;/);
   assert.match(reels, /\.vlc-feed-console-shell \.vlc-reel-card \.vlc-reel-card__media img,/);
 });
+
+import { createPageFeed, mergePagePosts, subscribePagePosts, capturePageReader } from '../src/lib/socialPageFeed.mjs';
+
+test('club posts have a separate published channel and catch up on every join', () => {
+  const page = read('pages/hub/social-pages/[pageId].js');
+  const api = read('pages/api/social/pages/posts.js');
+  assert.match(read('supabase/migrations/20261227192608_club_page_posts_realtime.sql'), /ALTER PUBLICATION supabase_realtime\s+ADD TABLE public.social_page_posts \(id, page_id, updated_at\)/);
+  assert.match(page, /subscribePagePosts\(supabase, resolvedId, schedulePosts\)/);
+  assert.match(page, /window.addEventListener\('online', schedulePosts\)/);
+  assert.match(page, /window.removeEventListener\('online', schedulePosts\)/);
+  assert.match(page, /stopPosts\(\)/);
+  assert.match(api, /'Cache-Control', page_id \|\| req.headers.authorization\s+\? 'private, no-store'/);
+  let notify, status, removed;
+  const client = {
+    channel(name) { assert.equal(name, 'social-page-posts:club'); return this; },
+    on(kind, options, fn) {
+      assert.equal(kind, 'postgres_changes');
+      assert.deepEqual(options, { event: '*', schema: 'public', table: 'social_page_posts', filter: 'page_id=eq.club' });
+      notify = fn;
+      return this;
+    },
+    subscribe(fn) { status = fn; return this; },
+    removeChannel(channel) { removed = channel; },
+  };
+  const calls = [];
+  const dispose = subscribePagePosts(client, 'club', (...args) => calls.push(args));
+  status('SUBSCRIBED');
+  notify({ new: { content: 'Not a trusted display payload' } });
+  status('CHANNEL_ERROR');
+  status('SUBSCRIBED');
+  dispose();
+  notify({});
+  status('SUBSCRIBED');
+  assert.equal(removed, client);
+  assert.deepEqual(calls, [[], [], []]);
+});
+
+test('same club report updates once, preserves loaded history and discards stale or removed rows', async () => {
+  const row = id => ({ id, page_id: 'club', content: 'Live', updated_at: '2026-12-01' });
+  const data = Array.from({ length: 140 }, (_, i) => row(String(i)));
+  let display = [];
+  const feed = createPageFeed({
+    pageId: 'club',
+    read: async ({ offset, limit }) => data.slice(offset, offset + limit),
+    publish: (rows, append) => { display = mergePagePosts(display, rows, append); },
+    fail: assert.fail,
+  });
+  await feed.load();
+  for (let i = 0; i < 8; i++) await feed.load(true);
+  assert.equal(display.length, 110);
+  data[96] = { ...data[96], content: 'Official Results', updated_at: '2026-12-02' };
+  data.unshift(row('new'));
+  await feed.load();
+  const count = display.length;
+  await feed.load();
+  assert.equal(display.length, count);
+  assert.ok(display.some(post => post.id === '109'));
+  assert.deepEqual(display.filter(post => post.id === '96'), [data[97]]);
+  const older = row('96');
+  assert.deepEqual(mergePagePosts(display, [older, older], false), [data[97]]);
+  assert.equal(mergePagePosts(display, [older], true).length, display.length);
+  data.splice(97, 1);
+  await feed.load();
+  assert.ok(!display.some(post => post.id === '96'));
+  feed.dispose();
+});
+
+test('an in-flight refresh coalesces duplicate invalidations and cannot publish into another page', async () => {
+  const reads = [], received = [], errors = [];
+  const feed = createPageFeed({
+    pageId: 'club',
+    read: (_, signal) => new Promise(resolve => reads.push({ resolve, signal })),
+    publish: rows => received.push(rows),
+    fail: err => errors.push(err),
+  });
+  const first = feed.load();
+  feed.load();
+  feed.load();
+  assert.equal(reads.length, 1);
+  reads[0].resolve([{ id: 'p', page_id: 'club' }]);
+  await first;
+  assert.equal(reads.length, 2);
+  reads[1].resolve([{ id: 'p', page_id: 'another' }]);
+  await Promise.resolve();
+  assert.equal(errors.length, 1);
+  const late = feed.load();
+  feed.dispose();
+  assert.equal(reads[2].signal.aborted, true);
+  reads[2].resolve([]);
+  await late;
+  assert.equal(received.length, 1);
+});
+
+test('feed edits preserve the visible card and never force a removed anchor or a reader at the top', () => {
+  let top = -90;
+  const card = { isConnected: true, getBoundingClientRect: () => ({ top, bottom: top + 450 }) };
+  const doc = { querySelectorAll: () => [card] };
+  const calls = [];
+  const view = { scrollY: 850, innerHeight: 720, scrollBy: options => calls.push(options.top) };
+  const restore = capturePageReader(doc, view);
+  top += 210;
+  restore();
+  card.isConnected = false;
+  restore();
+  assert.deepEqual(calls, [210]);
+  view.scrollY = 0;
+  assert.equal(capturePageReader(doc, view), null);
+});

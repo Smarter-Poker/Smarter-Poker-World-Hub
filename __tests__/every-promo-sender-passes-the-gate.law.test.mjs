@@ -44,7 +44,8 @@ const SENDERS = {
     // Mail to ourselves, and probes that send nothing.
     staff: ['pages/api/admin/sms-diagnostics.js', 'pages/api/cron/auth-integrity-audit.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js', 'pages/api/cron/email-deliverability-check.js',
         'pages/api/cron/login-probe.js', 'pages/api/cron/meta-oauth-canary.js', 'pages/api/cron/table-socket-probe.js', 'pages/api/cron/trigger-audit.js', 'pages/api/live-help/report-bug.js',
-        'src/lib/acquisition/ownerNewUserAlert.mjs', 'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs'],
+        'src/lib/acquisition/ownerNewUserAlert.mjs', 'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
+        'src/lib/offerwall/runWeeklyOwnerSummary.mjs'],
 };
 const CAN_SEND = /api\.resend\.com\/emails|api\.twilio\.com|\bsendSms(?:Fn)?\b|\bsendBulkEmail\b|\bsendTransactionalEmail\b|\.(?:emails|batch)\.send\(|\bsendEmail(?:Fn)?\(|\bnew Resend\(|messages\.create\(/;
 
@@ -373,13 +374,15 @@ test('START brings texts back and nothing else', () => {
     assert.match(source, /sms_enabled: !optingOut/);
 });
 
-test('the help answer is the signup rule, word for word, and the store says promo chips expire', async () => {
-    const terms = /const promoPlayThroughTerms =\s*'([^']+)'/.exec(read('pages/auth/signup.js'))[1];
+test('signup and help read the one copy of the promo rules, and nobody says promo chips expire', () => {
+    assert.match(read('pages/auth/signup.js'), /const promoPlayThroughTerms = PROMO_CHIP_RULES;/);
     const answer = read('src/lib/geevesKB/clubsAndFinancials.js');
-    assert.ok(terms.length > 300 && answer.includes(terms));
+    assert.match(answer, /\$\{PROMO_CHIP_RULES\}/);
     assert.match(answer, /There Is No Part Release/);
     assert.match(read('src/lib/geevesKB/clubArenaAdmin.js'), /four times the promo in fees, then twice the winnings, and cashouts open 14 days after signup/);
     const faq = read('pages/hub/diamond-store.js');
     assert.doesNotMatch(faq, /Promo Chips Credited On Every Paid Monthly And Yearly Renewal Stay/);
-    assert.match(faq, /20 Promo Chips Can Be Played Right Away And Expire After 30 Days/);
+    // This test required "Expire After 30 Days" until 2026-12-27, a day after that rule had ended.
+    assert.match(faq, /a: VIP_RENEWAL_BONUS_ANSWER,/);
+    assert.match(read('src/lib/promo/promoChipRules.mjs'), /Play A Hand Or Event Within 7 Days And They Do Not Expire/);
 });

@@ -34,7 +34,7 @@ const compiled = ts.transpileModule(readFileSync('src/components/ui/ActivePokerS
 });
 const chair = (table = 'old', event = 'event') => ({id:'occupancy',table_id:table,left_at:null,tables:{name:'Tournament',lifecycle:'running',tournament_id:event}});
 const deferred = () => { let resolve; const promise = new Promise(r => {resolve=r;}); return {promise,resolve}; };
-async function setup(t) {
+async function setup(t, { createNodeMock, style, ResizeObserver } = {}) {
   let rows=[chair()], error=null, nextRead=null, auth, status, tree, reads=0;
   const navigations=[];
   const listeners=new Map();
@@ -49,21 +49,21 @@ async function setup(t) {
     async removeChannel(){},
   };
   const browser={location:{assign:href=>navigations.push(href)},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener(){}};
-  const doc={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+  const doc={documentElement:{style},visibilityState:'visible',addEventListener(){},removeEventListener(){}};
   const module={exports:{}};
   vm.runInNewContext(compiled.outputText, {
     require:name=>name==='react'?React:name.endsWith('/supabase')?{supabase:client}:name.endsWith('/authUtils')?{getAuthUser:()=>Promise.resolve({id:'viewer'})}:name.endsWith('activePokerSeats.mjs')?seatsModule:name.endsWith('.css')?{default:{dock:'dock'}}:require(name),
-    module,exports:module.exports,window:browser,document:doc,console:{error(){}},Promise,
+    module,exports:module.exports,window:browser,document:doc,ResizeObserver,console:{error(){}},Promise,
   });
-  await renderer.act(async()=>{tree=renderer.create(React.createElement(module.exports.default));});
+  await renderer.act(async()=>{tree=renderer.create(React.createElement(module.exports.default), { createNodeMock });});
   t.after(()=>renderer.act(()=>tree.unmount()));
-  return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>{status('CLOSED');status('SUBSCRIBED');},link:()=>tree.root.findAllByType('button').find(b=>/^Sit Down:|^Checking Seat/.test(b.children.join(''))),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
+  return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>{status('CLOSED');status('SUBSCRIBED');},link:()=>tree.root.findAllByType('button').find(b=>b.props['aria-busy'] !== undefined),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
 }
 
 test('a cached link is revalidated at the press and never navigates to a departed seat',async t=>{
-  const app=await setup(t);assert.match(app.link().children.join(''),/Sit Down:/);
+  const app=await setup(t);assert.match(JSON.stringify(app.tree.toJSON()),/Return to Table/);
   app.setRows([]);await app.click();
-  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test(b.children.join(''))).length,0);
+  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>b.props['aria-busy'] !== undefined).length,0);
   assert.match(JSON.stringify(app.tree.toJSON()),/Your Previous Seat Is No Longer Active/);
 });
 test('a moved tournament seat opens its current table through the same explicit press',async t=>{
@@ -82,7 +82,7 @@ test('a read failure is visible and a retry does not navigate on cached authorit
 });
 test('a reconnected subscription refreshes events missed while the page slept',async t=>{
   const app=await setup(t);app.setRows([]);await renderer.act(async()=>{app.reconnect();});
-  assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test(b.children.join(''))).length,0);
+  assert.equal(app.tree.root.findAllByType('button').filter(b=>b.props['aria-busy'] !== undefined).length,0);
 });
 test('repeated presses share the original pending return instead of duplicating navigation',async t=>{
   const app=await setup(t);const blocked=app.block();const before=app.reads;let first;
@@ -97,7 +97,7 @@ test('an account change fences an earlier return response',async t=>{
   await renderer.act(async()=>{pending=app.link().props.onClick();});
   app.setRows([]);await renderer.act(async()=>{app.auth('another-viewer');});
   await renderer.act(async()=>{blocked.resolve({data:[chair()],error:null});await pending;});
-  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test(b.children.join(''))).length,0);
+  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>b.props['aria-busy'] !== undefined).length,0);
 });
 
 test('a newer seat refresh prevents an earlier return snapshot from navigating',async t=>{
@@ -121,4 +121,50 @@ test('closed status is excluded even when an older table lacks lifecycle',()=>{
 test('a cluster keeps one return identity across its physical and Lightning rooms',()=>{
   const anchor={...seat,tables:{...seat.tables,cluster_id:'cluster'}};
   assert.equal(activePokerSeats([anchor],[])[0].gameId,activePokerSeats([], [{pool_session_id:'room',cluster_id:'cluster'}])[0].gameId);
+});
+
+test('the return card separates a numbered table and preserves other game names', async t => {
+  const app = await setup(t);
+  const row = chair();
+  row.tables.name = 'Midday Free Buy (NLH) - Table 2';
+  app.setRows([row, {...seat, tables: {...seat.tables, name: 'PLO - High'}}]);
+  await renderer.act(async () => { app.reconnect(); });
+  const cards = app.tree.root.findAllByType('button');
+  assert.deepEqual(cards.map(card => card.findByType('strong').children.join('')), ['Midday Free Buy (NLH)', 'PLO - High']);
+  assert.ok(cards[0].findAllByType('span').some(label => label.children.join('') === 'Table 2'));
+});
+
+test('Messenger clears the measured seat dock as it resizes, disappears and unmounts', async t => {
+  const property = '--sp-active-seat-clearance';
+  const values = new Map();
+  let height = 141.5, resize, disconnects = 0;
+  const dock = { getBoundingClientRect: () => ({ height }) };
+  const app = await setup(t, {
+    createNodeMock: node => node.type === 'aside' ? dock : null,
+    style: {
+      setProperty: (key, value) => values.set(key, value),
+      removeProperty: key => values.delete(key),
+    },
+    ResizeObserver: class {
+      constructor(callback) { resize = callback; }
+      observe(element) { assert.equal(element, dock); }
+      disconnect() { disconnects++; }
+    },
+  });
+  assert.equal(values.get(property), '158px');
+  height = 255.6;
+  resize();
+  assert.equal(values.get(property), '272px');
+  app.setRows([]);
+  await renderer.act(async () => { app.reconnect(); });
+  assert.equal(values.has(property), false);
+  assert.equal(disconnects, 1);
+  app.setRows([seat]);
+  await renderer.act(async () => { app.reconnect(); });
+  assert.equal(values.get(property), '272px');
+  app.unmount();
+  assert.equal(values.has(property), false);
+  assert.equal(disconnects, 2);
+  const messenger = readFileSync('pages/hub/messenger.js', 'utf8');
+  assert.match(messenger, /\.messenger-page\s*\{[\s\S]*?padding-bottom: max\(.*bottomPad.*var\(--sp-active-seat-clearance, 0px\)\)/);
 });

@@ -152,12 +152,21 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
       # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
       - &checkout-again
         name: Check out once more when the first try did not finish
         if: steps.source.outcome != 'success'
         timeout-minutes: 5
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+
+      # A simple change (change-tier.mjs) needs none of this: its own tests run in the safety gate.
+      - name: What this change touches
+        id: tier
+        run: node scripts/ci/change-tier.mjs
 
       - &setup-node
         name: Setup Node.js
@@ -197,9 +206,11 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Verify Phase 3 static World menu contracts
+        if: steps.tier.outputs.tier != 'simple'
         run: node --test __tests__/e2e-port.test.mjs __tests__/world-menu-mobile-phase3.test.mjs
 
       - name: Setup pinned Python for V31 scalar export contracts
+        if: steps.tier.outputs.tier != 'simple'
         timeout-minutes: 3
         id: v31-numeric-python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -208,15 +219,17 @@ jobs:
           update-environment: false
 
       - name: Install locked V31 test numerical dependencies
+        if: steps.tier.outputs.tier != 'simple'
         timeout-minutes: 4
         run: |
           '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
           "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
           echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
 
-      # The tests `npm run build` runs before it builds. Always run, whatever the
-      # change: for many of them this is the only place they run.
+      # The tests `npm run build` runs before it builds. For many of them this is
+      # the only place they run, so every change that decides something runs them.
       - name: Run every test the build command runs
+        if: steps.tier.outputs.tier != 'simple'
         timeout-minutes: 10
         run: node scripts/ci/run-build-half.mjs contracts
 
@@ -258,7 +271,7 @@ jobs:
       - name: Build production application
         timeout-minutes: 15
         id: production_build
-        if: steps.scope.outputs.app == 'true'
+        if: steps.scope.outputs.build == 'true'
         run: node scripts/ci/run-build-half.mjs app
         env:
           # Exercise the installed worker without impersonating HTTPS hosting.

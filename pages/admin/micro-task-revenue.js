@@ -48,6 +48,8 @@ export default function MicroTaskRevenuePage() {
           <a href="/admin/micro-task-postback-health">Postback Health</a>
           {' · '}
           <a href="/admin/micro-task-reconciliation">Monthly Reconciliation</a>
+          {' · '}
+          <a href="/admin/micro-task-owner-ops">Owner Operations</a>
         </p>
         <label>
           Month YYYY-MM, Or Blank For All Time

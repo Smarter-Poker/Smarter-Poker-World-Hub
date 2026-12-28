@@ -3313,6 +3313,30 @@
       "sha256": "ef5190d2d1aaee29747313ed0083a91c03236989748cc00d4de85fcd713f0329",
       "installedVersion": "20261227173739",
       "installedName": "earn_diamonds_player_experience"
+    },
+    {
+      "path": "supabase/migrations/20261227173917_micro_task_device_test_evidence.sql",
+      "sha256": "579686f005dbe754b44aab288a0763b22485a3428f3eec0bc5d2e7084bae5953",
+      "installedVersion": "20261227173917",
+      "installedName": "micro_task_device_test_evidence"
+    },
+    {
+      "path": "supabase/migrations/20261227184500_micro_task_owner_ops_kill_weekly_books.sql",
+      "sha256": "7b54278c017a33baed5f2be46910581542832927c1a01c7477305fad95bd02c7",
+      "installedVersion": "20261227180350",
+      "installedName": "micro_task_owner_ops_kill_weekly_books"
+    },
+    {
+      "path": "supabase/migrations/20261227184501_micro_task_set_partner_kill.sql",
+      "sha256": "0145a0eee238d2676b996d8a906b469c48a77689f7b729eb93c7693e4fcee4e9",
+      "installedVersion": "20261227180357",
+      "installedName": "micro_task_set_partner_kill"
+    },
+    {
+      "path": "supabase/migrations/20261227192608_club_page_posts_realtime.sql",
+      "sha256": "e9cf65f9e6adf76cd258b27b16212ca676f7d2cf093f16767749464b3d03d159",
+      "installedVersion": "20261227192608",
+      "installedName": "club_page_posts_realtime"
     }
   ]
 }

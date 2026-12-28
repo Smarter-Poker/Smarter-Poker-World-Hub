@@ -61,6 +61,7 @@ async function route({
         waitUntil: promise => { state.task = promise; },
         setTimeout: (resolve, ms) => { state.delay = ms; state.release = resolve; },
         Date: FixedDate,
+        randomUUID: () => "aaaaaaaa-0000-4000-8000-000000000123",
         createClient: () => supabase,
         getServerUserWithFallback: async () => ({ user: user ? { id: user } : null }),
         applyRateLimit: (_req, res) => { if (limited) res.status(429); return !limited; },
@@ -340,6 +341,9 @@ test('lock-screen test acknowledges first and then sends once to this enrollment
     assert.equal(state.sends[0].event, 'self_test');
     assert.equal(state.sends[0].userId, USER);
     assert.equal(state.sends[0].testEndpoint, ENDPOINT);
+    assert.equal(state.body.testTag, 'lock-test-aaaaaaaa-0000-4000-8000-000000000123');
+    assert.equal(state.sends[0].tag, state.body.testTag);
+    assert.equal(state.body.testId, '000291');
     assert.equal(state.sends[0].body, 'Lock Screen Test ' + state.body.testId);
     for (const request of [{ rows: [] }, { user: null }, { limited: true }, { queryError: {} },
         { body: { lockScreen: true } }, { role: 'admin', body: { ...body, user_id: OTHER } }]) {
@@ -368,4 +372,38 @@ test('lock test client requests just the active endpoint and never reenrolls an 
     context.isOptedOut = () => true;
     assert.equal(await context.run(), null);
     assert.deepEqual(requests, [['/api/push/test', {endpoint:ENDPOINT, lockScreen:true}]]);
+});
+
+test('the lock test handles a double tap once and ignores a response after an account switch', async () => {
+    const start = TOGGLE.indexOf('const handleLockTest = async () => {');
+    const end = TOGGLE.indexOf('\n    };', start) + 7;
+    let release, calls = 0, current = USER;
+    const remembered = [];
+    const context = {
+        testing: false, lockRequest: { current: false }, muteAll: false,
+        mounted: { current: true }, account: USER, getAuthUserId: () => current,
+        setTesting() {}, checkVersion: { current: 0 }, setLockTest() {},
+        requestLockScreenTest() {
+            calls++;
+            return new Promise(resolve => { release = resolve; });
+        },
+        rememberLockTest(account, result) { remembered.push(account); return result; },
+        toast() { assert.fail('no late or duplicate notification'); },
+    };
+    vm.runInNewContext(TOGGLE.slice(start, end) + '\nglobalThis.run = handleLockTest;', context);
+    const first = context.run();
+    await context.run();
+    assert.equal(calls, 1);
+    current = OTHER;
+    release({ testId: '000291' });
+    await first;
+    assert.deepEqual(remembered, []);
+    assert.equal(context.lockRequest.current, false);
+    current = USER;
+    const next = context.run();
+    release({ testId: '000292' });
+    await next;
+    assert.deepEqual(remembered, [USER]);
+    assert.match(TOGGLE, /document\.addEventListener\('visibilitychange', refresh\)/);
+    assert.match(TOGGLE, /Only You Can Confirm Where It Appeared/);
 });

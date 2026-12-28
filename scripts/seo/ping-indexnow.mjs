@@ -135,6 +135,8 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/club-commander/charity-poker-tournament-software',
   '/club-commander/home-game-qr-poster',
   '/club-commander/migrate-home-game-to-club-commander',
+  '/club-commander/vs-blind-valet',
+  '/club-commander/vs-pokernow',
   '/es/juegos-poker-caseros',
   '/pt/jogos-poker-caseiros',
   '/features/home-poker-games',

@@ -14,6 +14,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion.js';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -318,7 +319,7 @@ function HamburgerMenuContent({
   const [recents, setRecents] = useState([]);
   const [collapseOverrides, setCollapseOverrides] = useState({});
   const [online, setOnline] = useState(true);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = usePrefersReducedMotion();
   // Latch: only mount the heavy in-drawer widgets once the menu has been opened.
   const [everOpened, setEverOpened] = useState(false);
   const [pendingHref, setPendingHref] = useState('');
@@ -387,20 +388,6 @@ function HamburgerMenuContent({
     return () => {
       window.removeEventListener('online', goOn);
       window.removeEventListener('offline', goOff);
-    };
-  }, []);
-
-  // ── Reduced motion ────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const m = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const on = () => setReduceMotion(m.matches);
-    on();
-    if (m.addEventListener) m.addEventListener('change', on);
-    else if (m.addListener) m.addListener(on);
-    return () => {
-      if (m.removeEventListener) m.removeEventListener('change', on);
-      else if (m.removeListener) m.removeListener(on);
     };
   }, []);
 

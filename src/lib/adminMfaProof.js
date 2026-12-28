@@ -316,6 +316,8 @@ export const TOTP_PROOF_TTL_MS = MFA_SESSION_TTL_MS;
  * unverified claims to let the request reach the handler; the handler calls
  * it on claims whose signature it verified.
  *
+ * @param {any} claims
+ * @param {{ expectedUserId?: string, now?: number, ttlMs?: number, notBefore?: number }} [options]
  * @returns {{ ok: true, verifiedAt: number } | { ok: false, code: string }}
  */
 export function totpProofFromClaims(claims, { expectedUserId, now = Date.now(), ttlMs = TOTP_PROOF_TTL_MS, notBefore } = {}) {

@@ -33,6 +33,7 @@ export {
 // react-hot-toast matches the <Toaster> host the sandbox page mounts. The old
 // `../../stores/toastStore` import rendered nowhere on this page.
 import toast from 'react-hot-toast';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion.js';
 import { claimReward } from '../../lib/claimReward';
 import { BottomSheet as CommandBottomSheet } from './paKit';
 import {
@@ -58,18 +59,7 @@ export {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** prefers-reduced-motion, live-updating. Use on EVERY framer-motion component. */
-export function usePrefersReducedMotion() {
-    const [r, setR] = useState(false);
-    useEffect(() => {
-        if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-        const m = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const on = () => setR(!!m.matches);
-        on();
-        if (m.addEventListener) m.addEventListener('change', on); else m.addListener(on);
-        return () => { if (m.removeEventListener) m.removeEventListener('change', on); else m.removeListener(on); };
-    }, []);
-    return r;
-}
+export { usePrefersReducedMotion };
 
 /** Locks body scroll while `active` · restores the previous value on unmount. */
 export function useBodyScrollLock(active) {
@@ -180,7 +170,7 @@ export function FrequencyBar({ action, isOptimal, ghostFrequency = null }) {
     const delta = ghost == null ? null : Math.round(freq - ghost);
     return (
         <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, x: -20 }}
+            initial={reduce ? false : { opacity: 0, x: -20 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, x: 0 }}
             transition={reduce ? { duration: 0 } : undefined}
             style={{ marginBottom: S.md }}
@@ -1071,7 +1061,7 @@ export function OnboardingTour({ isVisible, onClose, onNext, step = 0 }) {
                 <motion.div
                     key="sandbox-tour"
                     role="dialog" aria-modal="true" aria-label={`Tour step ${step + 1}: ${current.title}`}
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     transition={reduce ? { duration: 0 } : undefined}
                     style={{
                         position: 'fixed', inset: 0, zIndex: Z.popover,
@@ -1096,7 +1086,7 @@ export function OnboardingTour({ isVisible, onClose, onNext, step = 0 }) {
                         />
                     )}
                     <motion.div
-                        initial={reduce ? { opacity: 0 } : { scale: 0.95, y: 20 }}
+                        initial={reduce ? false : { scale: 0.95, y: 20 }}
                         animate={reduce ? { opacity: 1 } : { scale: 1, y: 0 }}
                         exit={reduce ? { opacity: 0 } : { scale: 0.95, opacity: 0 }}
                         transition={reduce ? { duration: 0 } : undefined}
@@ -2022,7 +2012,7 @@ export function CoachVerdict({ userPick, gtoAction, evDelta, evDeltaEstimated = 
     const showNumber = !evDeltaEstimated && evDelta != null && Number.isFinite(Number(evDelta));
     return (
         <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            initial={reduce ? false : { opacity: 0, y: 10 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={reduce ? { duration: 0 } : undefined}
             style={{
