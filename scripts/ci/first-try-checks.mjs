@@ -18,10 +18,11 @@
  * exit 0 passed; 1 refused; 3 could not tell.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { besideCode, testFiles } from './test-files.mjs';
 
 const RECORD = fileURLToPath(new URL('./first-try-record.json', import.meta.url));
 /**
@@ -30,7 +31,11 @@ const RECORD = fileURLToPath(new URL('./first-try-record.json', import.meta.url)
  * broken, so a simple change cannot leave main failing for the next person.
  */
 export const LIMIT = 900;
-/** A test slower than this is left out, unless the change edits it or it refused somebody lately. */
+/**
+ * A test slower than this is left out, unless the change edits it, it names a changed file or it
+ * refused somebody lately. Until 2026-12-28 naming the file was not enough: #5071 changed the events
+ * calendar, its own ten-second test was left out, and every full pull request after it failed.
+ */
 const SLOW = 5;
 /** What starting a test file costs, and what one without a recorded time is taken to need. */
 const START = 0.35;
@@ -43,7 +48,6 @@ const ASKS_GIT = /ls-files|git grep|['"]grep['"]/;
 const LISTS_A_FOLDER = new RegExp(`readdirSync\\(|\\breaddir\\(|globSync\\(|${ASKS_GIT.source}`);
 /** A test that refused this many changes lately always runs: what it reads could not be told from its text. */
 const OFTEN = 2;
-const TEST = /\.test\.m?js$/;
 
 const isFolder = (path) => {
   try {
@@ -71,30 +75,26 @@ export function foldersNamed(root, source) {
 /** Every test the change can have broken: `{ path, own, names }`, own when the change edits the test itself, names when the test names a changed file. */
 export function due(root, changed, refusals = {}) {
   const found = [];
-  for (const dir of ['__tests__', 'tests']) {
-    if (!isFolder(join(root, dir))) continue;
-    for (const name of readdirSync(join(root, dir)).sort()) {
-      const path = `${dir}/${name}`;
-      if (!TEST.test(name) || name.startsWith('_test-guards-exist')) continue;
-      const source = readFileSync(join(root, path), 'utf8');
-      // A test often lists its folder, or starts its database, through a helper or a script it names.
-      let all = source;
-      for (const [, folder, file] of source.matchAll(/(helpers|scripts(?:\/ci)?)\/([\w-]+\.[mc]?js)/g)) {
-        const helper = join(root, folder === 'helpers' ? '__tests__/helpers' : folder, file);
-        if (existsSync(helper)) all += `\n${readFileSync(helper, 'utf8')}`;
-      }
-      if (NEEDS_POSTGRES.test(all)) continue;
-      const own = changed.includes(path);
-      const names = changed.some((file) => source.includes(file));
-      if (own || names || refusals[path] >= OFTEN) {
-        found.push({ path, own, names });
-        continue;
-      }
-      if (!LISTS_A_FOLDER.test(all)) continue;
-      const folders = [...foldersNamed(root, all)];
-      // `git ls-files` with no folder named reads the whole repository.
-      if (folders.length ? changed.some((file) => folders.some((folder) => file.startsWith(`${folder}/`))) : ASKS_GIT.test(all)) found.push({ path, own, names });
+  for (const path of testFiles(root)) {
+    const source = readFileSync(join(root, path), 'utf8');
+    // A test often lists its folder, or starts its database, through a helper or a script it names.
+    let all = source;
+    for (const [, folder, file] of source.matchAll(/(helpers|scripts(?:\/ci)?)\/([\w-]+\.[mc]?js)/g)) {
+      const helper = join(root, folder === 'helpers' ? '__tests__/helpers' : folder, file);
+      if (existsSync(helper)) all += `\n${readFileSync(helper, 'utf8')}`;
     }
+    if (NEEDS_POSTGRES.test(all)) continue;
+    const own = changed.includes(path);
+    const beside = besideCode(path);
+    const names = changed.some((file) => source.includes(file) || (beside && file.startsWith(`${beside}/`)));
+    if (own || names || refusals[path] >= OFTEN) {
+      found.push({ path, own, names });
+      continue;
+    }
+    if (!LISTS_A_FOLDER.test(all)) continue;
+    const folders = [...foldersNamed(root, all)];
+    // `git ls-files` with no folder named reads the whole repository.
+    if (folders.length ? changed.some((file) => folders.some((folder) => file.startsWith(`${folder}/`))) : ASKS_GIT.test(all)) found.push({ path, own, names });
   }
   return found;
 }
@@ -111,9 +111,9 @@ export function pick(tests, { refusals = {}, seconds = {} } = readRecord(), limi
   );
   const run = [];
   let spent = 0;
-  for (const { path, own } of order) {
+  for (const { path, own, names } of order) {
     const needs = cost(path, seconds);
-    if (spent + needs > limit || (needs > SLOW && !own && !refusals[path])) continue;
+    if (spent + needs > limit || (needs > SLOW && !own && !names && !refusals[path])) continue;
     spent += needs;
     run.push(path);
   }
@@ -223,7 +223,7 @@ function learn() {
 }
 
 function time(root) {
-  const all = ['__tests__', 'tests'].flatMap((dir) => readdirSync(join(root, dir)).filter((name) => TEST.test(name) && !name.startsWith('_test-guards-exist')).map((name) => `${dir}/${name}`));
+  const all = testFiles(root);
   const seconds = {};
   for (const [path, taken] of Object.entries(runTests(root, all).times)) if (taken >= RECORDED_FROM) seconds[path] = Math.round(taken * 10) / 10;
   write({ seconds });

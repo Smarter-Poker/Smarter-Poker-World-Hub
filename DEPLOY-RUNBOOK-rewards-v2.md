@@ -124,5 +124,5 @@ minting.
 - **`sp-vip-status` in localStorage is a free VIP switch.** `premiumFeatureGate.js` returns
   `hasAccess: true` for any feature when that key is `'true'`, with no server call. It lives in the
   `commander-shared` repo, outside this one.
-- **`DiamondWalletUtils.test.js` is not wired into CI** — jest is not installed and there is no `test`
-  script, so those tests are documentation.
+- `DiamondWalletUtils.test.js` (jest, never run) was replaced on 2026-12-28 by
+  `__tests__/the-wallet-reads-its-refusals.test.mjs`, which runs the real functions.
