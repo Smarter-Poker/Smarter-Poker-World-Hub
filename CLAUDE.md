@@ -127,8 +127,8 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    the file's exact text. Pushed is enough; it need not be merged. Once Club Arena's
    `a_direct_install_names_its_saved_file` migration is installed the database reads that
    file from GitHub first and refuses the install when it is missing or different.
-   On December 27 twelve changes reached production with no saved file, seven of
-   them trials: a trial uses temporary objects or a copy, never production. An
+   On December 27 twelve changes reached production with no saved file, six of
+   them named as probes: a trial uses temporary objects or a copy, never production. An
    outage uses `SET LOCAL ca.break_window_migration_override = '<why>';` (recorded).
 
 **A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
