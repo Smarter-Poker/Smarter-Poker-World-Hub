@@ -133,6 +133,11 @@ test('new weekly invoices retain the same issue-time arithmetic in message and l
         'ECO Charge To Club (Excluded From Amount Due)': 65,
     });
     assert.equal(asAmounts(display.weeklyInvoiceCalculation({ ...live, owed: 0 }))['Credits Applied After Issue'], 10);
+    const sponsored = { ...collection, union_promo_credit: 350, promo_credit_carried: 10, net_before_advances: -35, net_after_advances: -370 };
+    const offset = asAmounts(display.weeklyInvoiceCalculation(row({ calculation: { weekly_collection: sponsored } })));
+    assert.equal(offset['Union Promo Credit'], 350);
+    assert.equal(offset['Prior Promo Credit'], 10);
+    assert.equal(offset['Due To Club Before Advances'], 35);
     assert.equal(display.weeklyInvoiceCalculation(row()), null);
     const credit = display.invoiceRowFromMeta({ source_credit_invoice_id: 'credit', amount: 125, lines: {
         weekly_credit_basis: { version: 1, credit_line: 200, agent_wallet_before_rakeback: 75 },
