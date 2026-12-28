@@ -214,18 +214,20 @@ export async function loadOwnerEodSignupSummary(supabase, day) {
   const kingsUserIds = new Set();
   if (humans.length > 0) {
     const humanIds = humans.map((h) => h.id);
-    const { data: memberships, error: memErr } = await supabase
-      .from('club_members')
-      .select('user_id, club_id, status, is_active, departed_at')
-      .eq('club_id', KINGS_CLUB_ID)
-      .in('user_id', humanIds);
+    for (let i = 0; i < humanIds.length; i += 100) {
+      const { data: memberships, error: memErr } = await supabase
+        .from('club_members')
+        .select('user_id, club_id, status, is_active, departed_at')
+        .eq('club_id', KINGS_CLUB_ID)
+        .in('user_id', humanIds.slice(i, i + 100));
 
-    if (memErr) {
-      return { ok: false, error: `club_members query failed: ${memErr.message}` };
-    }
-    for (const row of Array.isArray(memberships) ? memberships : []) {
-      if (isActiveKingsMembership(row)) {
-        kingsUserIds.add(row.user_id);
+      if (memErr) {
+        return { ok: false, error: `club_members query failed: ${memErr.message}` };
+      }
+      for (const row of Array.isArray(memberships) ? memberships : []) {
+        if (isActiveKingsMembership(row)) {
+          kingsUserIds.add(row.user_id);
+        }
       }
     }
   }
