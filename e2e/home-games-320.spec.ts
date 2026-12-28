@@ -284,6 +284,7 @@ async function hostPhone(browser: import('@playwright/test').Browser, baseURL: s
 test('host actions: settings save, member approval, removal, message and group deletion', async ({ browser, baseURL }) => {
   const page = await hostPhone(browser, baseURL!);
   const writes: unknown[] = [];
+  let saved: object | null = null;
   let status = 'pending';
   const member = () => ({ id: memberId, user_id: ANA.id, profiles: { display_name: ANA.name }, role: 'member', status, joined_at: room.date });
   await page.route(`**${groupApi}**`, async route => {
@@ -291,6 +292,8 @@ test('host actions: settings save, member approval, removal, message and group d
     const path = new URL(request.url()).pathname.slice(groupApi.length);
     const method = request.method();
     if (method === 'GET') {
+      // The console reads the group again after a save: hand back what was saved.
+      if (path === '' && saved) return route.fulfill({ json: { success: true, group: saved } });
       if (path !== '/members') return route.fallback();
       return route.fulfill({ json: { members: status === 'removed' ? [] : [member()] } });
     }
@@ -304,7 +307,10 @@ test('host actions: settings save, member approval, removal, message and group d
       // A rejection must leave the host on the same screen even with a URL.
       return route.fulfill({ status: 403, json: { success: true, dm_url: '/hub/messenger?conversation=blocked', error: 'Message Refused' } });
     }
-    if (method === 'PATCH') return route.fulfill({ json: { success: true, group: { id: GROUP_ID, name: 'Friday Club' } } });
+    if (method === 'PATCH') {
+      saved = { ...room.group(), name: 'Friday Club', updated_at: '2026-12-27T00:01:00Z' };
+      return route.fulfill({ json: { success: true, group: saved } });
+    }
     return route.fulfill({ json: { success: true } });
   });
   await page.goto(managePath + '?tab=members');
@@ -321,8 +327,13 @@ test('host actions: settings save, member approval, removal, message and group d
   await button('Settings').click();
   const name = page.getByLabel('Group Name', { exact: true });
   await name.fill('Friday Club ');
+  // Nothing is sent until the host saves, and what is sent names the version it was read at.
   await name.blur();
+  expect(writes).toHaveLength(3);
+  await usable(button('Save Settings'), 'save the settings');
+  await button('Save Settings').click();
   await expect(name).toHaveValue('Friday Club');
+  await expect(page.getByText('Settings Saved.', { exact: true })).toBeVisible();
   await noSidewaysScroll(page, 'host settings');
   await button('Delete Group').click();
   expect(writes).toHaveLength(4);
@@ -332,7 +343,7 @@ test('host actions: settings save, member approval, removal, message and group d
     ['PUT', '/members', { member_id: memberId, action: 'approve' }],
     ['POST', '/dm-player', { target_user_id: ANA.id }],
     ['DELETE', '/members', { member_id: memberId }],
-    ['PATCH', '', { name: 'Friday Club ' }],
+    ['PATCH', '', { name: 'Friday Club', expected_updated_at: '2026-12-27T00:00:00Z' }],
     ['DELETE', '', null],
   ]);
 });
@@ -374,7 +385,8 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Game Name').fill(game.title);
   await dialog.getByLabel('Date', { exact: true }).fill(room.date);
-  await usable(dialog.getByLabel(/^Time /), 'room time');
+  await usable(dialog.getByLabel('Time', { exact: true }), 'room time');
+  await expect(dialog.getByText(/^Room Time Zone/)).toBeVisible();
   await dialog.getByRole('button', { name: called('Schedule Game') }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: called('Manage RSVPs') }).click();
