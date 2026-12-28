@@ -451,7 +451,12 @@ test('every limits chapter pairs a unique film and poster with its current narra
     const url = masterUrl(films, i, 'en', voice);
     assert.match(url, /academy-films\/b\d+\/[a-f0-9]{64}\.mp4$/);
     urls.add(url);
-    assert.equal(read('public/academy/limits/limit' + i + '.webp').slice(8, 12), 'WEBP');
+    // RIFF length is binary. UTF-8 decoding can collapse two length
+    // bytes into one character and shift the WEBP signature.
+    const poster = fs.readFileSync(path.join(ROOT, 'public/academy/limits/limit' + i + '.webp'));
+    assert.equal(poster.toString('latin1', 0, 4), 'RIFF');
+    assert.equal(poster.readUInt32LE(4), poster.length - 8);
+    assert.equal(poster.toString('latin1', 8, 12), 'WEBP');
   });
   assert.equal(urls.size, 5);
   const page = read('pages/hub/poker-academy/play-within-your-limits.js');

@@ -38,6 +38,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { missingTests } from './ci/lib/merch-reservation-tests.mjs';
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -104,18 +106,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * A FALSE ASSERTION IS NEVER RETRIED - that is the signal, and retrying it
  * would be hiding it.
  */
-async function rpcWithRetry(label, target) {
+async function rpcWithRetry(label, target, method = 'POST') {
     let lastProblem = '';
     for (let attempt = 1; attempt <= TRANSIENT_ATTEMPTS; attempt++) {
         try {
             const res = await fetch(target, {
-                method: 'POST',
+                method,
                 headers: {
                     apikey: key,
                     Authorization: `Bearer ${key}`,
                     'Content-Type': 'application/json',
                 },
-                body: '{}',
+                ...(method === 'POST' ? { body: '{}' } : {}),
             });
             if (res.ok) return await res.json();
             const body = await res.text();
@@ -193,11 +195,19 @@ const tests = await rpcWithRetry(
     `${url.replace(/\/+$/, '')}/rest/v1/rpc/test_merch_reservation`
 );
 
-if (!Array.isArray(tests) || tests.length < 7) {
-    console.error(`[merch-tests] expected at least 7 tests, got ${Array.isArray(tests) ? tests.length : 'none'}.`);
+// The two size tests need a size on sale (scripts/ci/lib/merch-reservation-tests.mjs).
+const sizedOnSale = await rpcWithRetry(
+    'merch-on-sale',
+    `${url.replace(/\/+$/, '')}/rest/v1/merchandise_items?select=id&is_active=eq.true&has_variants=eq.true&limit=1`,
+    'GET'
+);
+const missing = missingTests(tests, sizedOnSale);
+if (missing.length) {
+    console.error(`[merch-tests] did not come back: ${missing.join(', ')}.`);
     console.error('[merch-tests] A shrinking test set is itself the regression.');
     process.exit(1);
 }
+if (tests.length < 7) console.log('[merch-tests] No size is on sale, so the two size tests had nothing to test.');
 
 const failedTests = tests.filter((t) => t.ok !== true);
 for (const t of tests) {

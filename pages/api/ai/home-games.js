@@ -59,6 +59,8 @@ export default function handler(req, res) {
     comparisons: {
       vs_blind_valet: `${SITE_ORIGIN}/club-commander/vs-blind-valet`,
       vs_pokernow: `${SITE_ORIGIN}/club-commander/vs-pokernow`,
+      vs_blinds_are_up: `${SITE_ORIGIN}/club-commander/vs-blinds-are-up`,
+      vs_pokerrrr_2: `${SITE_ORIGIN}/club-commander/vs-pokerrrr-2`,
     },
     rss_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.xml`,
     international_urls: {

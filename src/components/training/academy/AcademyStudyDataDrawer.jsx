@@ -737,7 +737,7 @@ export default function AcademyStudyDataDrawer({
               </h3>
             </div>
             <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-              Download A Clean, Portable JSON Snapshot Of Your Completed Lessons, 5-Pillar Scores, Lab Summary, Bookmarks, Personal Notes, Lingo Mastery, And Preferences With Zero Tokens Or Personal Info.
+              Download A Clean, Portable JSON Snapshot Of Your Completed Lessons, 5-Pillar Scores, Lab Summary, Bookmarks, Personal Notes, Lingo Mastery, And Preferences Without Account Tokens. Check Your Personal Notes Before Sharing The File.
             </p>
             <div style={{ display: 'grid', gap: 8 }}>
               <button

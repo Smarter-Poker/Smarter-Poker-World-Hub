@@ -114,6 +114,12 @@ export default function HomeGameQrPosterPage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=POSTER&statValue=PRINT+FREE`}
       />
       <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Home Game QR Poster & Printables Updates - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}

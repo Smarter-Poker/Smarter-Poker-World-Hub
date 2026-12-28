@@ -63,13 +63,13 @@ const DECK_RANKS = [
   { code: 'J', label: 'Jack', detail: 'Fourth Highest Card - Connects Smoothly With Both High & Mid Straights' },
   { code: 'T', label: 'Ten', detail: 'Lowest Broadway Rank - Crucial For Making The Highest Straight (A-K-Q-J-T)' },
   { code: '9', label: 'Nine', detail: 'Upper Middle Card - Classic Suited Connector Anchor' },
-  { code: '8', label: 'Eight', detail: 'Middle Card - Connects With 5-6-7-9-T Straight Runs' },
+  { code: '8', label: 'Eight', detail: 'An eight completes the straight 5-6-7-8-9.' },
   { code: '7', label: 'Seven', detail: 'Middle Card - Strong Connector Value When Paired Or Suited' },
-  { code: '6', label: 'Six', detail: 'Lower Middle Card - Bridges Low Wheels And Mid Straights' },
+  { code: '6', label: 'Six', detail: 'A six makes the straight 2-3-4-5-6 one rank higher than a wheel.' },
   { code: '5', label: 'Five', detail: 'Every Straight In Poker Must Contain Either A Five Or A Ten' },
   { code: '4', label: 'Four', detail: 'Low Card - Plays Inside A-2-3-4-5 Through 4-5-6-7-8 Straights' },
   { code: '3', label: 'Three', detail: 'Low Card - Valuable Mainly As A Pocket Pair Or Suited Ace Wheel Card' },
-  { code: '2', label: 'Deuce', detail: 'Lowest Individual Rank - Still Beats Any Unpaired Ace When Paired' },
+  { code: '2', label: 'Deuce', detail: 'A pair of twos beats ace-high.' },
 ];
 
 const CASINO_CHIPS = [
@@ -91,7 +91,7 @@ const CASINO_CHIPS = [
     border: 'rgba(248, 113, 113, 0.45)',
     bg: 'rgba(248, 113, 113, 0.12)',
     barrelTotal: '100',
-    role: 'Primary Workhorse Chip Of Every Live 1/2 And 1/3 No-Limit Table',
+    role: 'Often used at 1/2 and 1/3 tables. Chip colors vary by room.',
     stack12: '2 Full Red Barrels (40 Red) = 200 Standard 100 BB Buy-In',
     stack13: '3 Full Red Barrels (60 Red) = 300 Standard 100 BB Buy-In',
   },
@@ -289,7 +289,7 @@ export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
             </div>
             <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{activeRank.detail}</div>
             <div style={{ fontSize: 12.5, color: '#86EFAC', fontWeight: 700 }}>
-              {es ? "El as de picas y el as de corazones valen lo mismo. En Hold’em, el palo no deshace un empate." : "Equal Suit Law: An Ace Of Spades And An Ace Of Hearts Have The Exact Same Value - Suits Never Break Ties In Hold'Em."}
+              {es ? "El as de picas y el as de corazones valen lo mismo. En Hold’em, el palo no deshace un empate." : "The ace of spades and ace of hearts have the same rank. Suits never break a Hold’em showdown tie."}
             </div>
           </div>
         </div>
@@ -309,7 +309,7 @@ export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             <Coins size={14} aria-hidden="true" />
-            <span>{es ? "Colores y pilas de 20 fichas" : "Part 2: Standard Casino Chip Color & Barrel-Of-20 Reference"}</span>
+            <span>{es ? "Colores y pilas de 20 fichas" : "Example Chip Colors And Stacks Of 20"}</span>
           </div>
 
           <div role="group" aria-label={es ? "Ciegas del ejemplo de entrada" : "Buy-In Stakes Toggle"} style={{ display: 'inline-flex', gap: 6 }}>
@@ -729,7 +729,7 @@ const ETIQUETTE_SCENARIOS = [
     title: 'Protecting Your Hole Cards',
     proMove: 'Place A Chip Or Card Protector Directly On Your Cards Every Single Hand.',
     violationMove: 'Leave Unprotected Cards Near The Betting Line Where The Dealer Can Accidentally Sweep Them.',
-    proVerdict: 'Pro Approval - Bulletproof Hand Security At Busy Live Tables',
+    proVerdict: 'Good Practice - Easier To Identify Your Live Hand',
     violationVerdict: 'Preventable Disaster - Mucked Unprotected Hand Is Usually Dead',
     explanation:
       'Protect your hand. If the dealer sweeps it away, speak up immediately. The floor must be able to identify the cards with certainty to return them.',
@@ -737,12 +737,12 @@ const ETIQUETTE_SCENARIOS = [
   {
     id: 'out-of-turn',
     title: 'Acting Out Of Turn',
-    proMove: 'Track Where The Action Button Is And Wait Until The Player On Your Right Finishes.',
+    proMove: 'Follow the action clockwise and wait until it is your turn. Ask the dealer if you are unsure.',
     violationMove: 'Toss In A Call Or Fold Early While Two Seats Ahead Of You Are Still Thinking.',
     proVerdict: 'Pro Approval - Clean Table Flow & Zero Free Info Leaked',
     violationVerdict: 'Floor Warning - Binding Action Rule & Unfair Information Leak',
     explanation:
-      'Acting out of turn gives unfair information to skipped players and can become binding if action checks around to you.',
+      'Acting out of turn gives other players information. Under TDA Rule 55 it is binding if the action to you does not change. A check, call or fold does not change the action.',
   },
   {
     id: 'rabbit-hunting',
@@ -757,12 +757,12 @@ const ETIQUETTE_SCENARIOS = [
   {
     id: 'tipping-dealer',
     title: 'Tipping The Dealer',
-    proMove: 'Toss A 1 White Chip On Standard Won Pots (And 2-5 On Big Pots) With A Quick Thank You.',
+    proMove: 'Thank the dealer. Where tips are allowed, you can offer one after receiving the pot.',
     violationMove: 'Berate The Dealer For Bad River Cards Or Never Acknowledge Good Pace And Clean Pots.',
     proVerdict: 'Pro Approval - Smooth Room Energy & Great Table Karma',
     violationVerdict: 'Table Friction - Dealers Control Zero Cards And Keep The Game Fair',
     explanation:
-      'Dealers do not control deck order. Polite players who tip a modest 1 chip on won pots help create a relaxed table everyone wants to sit at.',
+      'Treat the dealer respectfully regardless of the result. Tipping customs vary by room.',
   },
 ];
 
@@ -982,7 +982,7 @@ function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq, es 
     return {
       verdict: es ? 'Resubir por valor' : '3-Bet For Value',
       tone: 'cyan',
-      rationale: es ? `Con una probabilidad de ganar del ${pct(rawEq, 1)}, este grupo de manos va por delante de ambos rangos. Resube para que te paguen manos peores.` : `Monster Equity (${pct(rawEq, 1)}) Crushes Both UTG And BTN Ranges. Build The Pot Immediately And Deny Free Flops To Speculative Hands.`,
+      rationale: es ? `Con una equidad estimada del ${pct(rawEq, 1)}, este grupo de manos va por delante de ambos rangos. Resube para que te paguen manos peores.` : `At ${pct(rawEq, 1)} illustrative equity against this range, these pairs are ahead. A reraise can build the pot against weaker hands.`,
     };
   }
   if (handId === 'big-broadway') {
@@ -1004,7 +1004,7 @@ function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq, es 
       return {
         verdict: es ? 'Resubir por valor' : '3-Bet For Value',
         tone: 'cyan',
-        rationale: es ? `Cuando el botón abre a 2,5 ciegas con muchas manos, AJs y KQs superan a varios de sus ases y reyes. La resubida puede cobrar a esas manos.` : `Against A Wide 2.5x Button Steal, AJs/KQs Dominates Many Worse Aces And Kings - 3-Betting For Value Punishes Loose Opens.`,
+        rationale: es ? `Cuando el botón abre a 2,5 ciegas con muchas manos, AJs y KQs superan a varios de sus ases y reyes. La resubida puede cobrar a esas manos.` : `Against a wide 2.5 BB button open, AJs can dominate weaker aces and KQs can dominate weaker kings. A reraise can earn value from those hands.`,
       };
     }
     if (openerId === 'UTG' && raiseId === '4x') {
@@ -1017,7 +1017,7 @@ function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq, es 
     return {
       verdict: es ? 'Defender igualando' : 'Defend Call',
       tone: 'emerald',
-      rationale: es ? `Estas cartas altas del mismo palo pueden ligar pareja alta o proyecto de color. El precio de igualar exige un ${pct(reqEq, 1)}.` : `Suited Broadways Realize Equity Well At ${pct(reqEq, 1)} Pot Odds And Flop Strong Top Pairs Plus Nut Flush Draws.`,
+      rationale: es ? `Estas cartas altas del mismo palo pueden ligar pareja alta o proyecto de color. El precio de igualar exige un ${pct(reqEq, 1)}.` : `Calling needs ${pct(reqEq, 1)} equity before future betting or fees. These suited hands can flop top pair or a flush draw.`,
     };
   }
   if (handId === 'mid-spec') {
@@ -1125,7 +1125,7 @@ export function InlineFacingRaiseMatrix({ lang = 'en' } = {}) {
             fontWeight: 800,
           }}
         >
-          {es ? "Precio de igualar" : "Live PokerMath Pot Odds"}
+          {es ? "Precio de igualar" : "Pot Odds Before Future Bets Or Fees"}
         </span>
       </div>
 
@@ -1234,15 +1234,15 @@ export function InlineFacingRaiseMatrix({ lang = 'en' } = {}) {
       {/* Live Math Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10 }}>
         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? "Probabilidad necesaria para igualar" : "Required Equity To Call"}</div>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? "Equidad necesaria para igualar" : "Required Equity To Call"}</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 2 }}>{pct(reqEq, 1)}</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-            {es ? `Igualas ${callBB.toLocaleString('es')} BB para un bote final de ${Number(totalPotAfterCall).toLocaleString('es')} BB` : `Call ${callBB.toFixed(1)} BB Into ${totalPotAfterCall} BB Final Pot`}
+            {es ? `Igualas ${callBB.toLocaleString('es')} BB para un bote tras igualar de ${Number(totalPotAfterCall).toLocaleString('es')} BB` : `Call ${callBB.toFixed(1)} BB Into ${totalPotAfterCall} BB Pot After Calling`}
           </div>
         </div>
 
         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? 'Probabilidad de ganar frente a' : 'Raw Equity Vs'} {openerId}</div>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? 'Equidad ilustrativa frente a' : 'Illustrative Equity Vs'} {openerId}</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8', marginTop: 2 }}>{pct(rawEq, 1)}</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>{es ? `Frente al rango de ${activeOpener.id}` : `${activeOpener.id} Range Matchup`}</div>
         </div>

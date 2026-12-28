@@ -20,7 +20,7 @@ import scenes from '../../src/content/academy/openerScenes.json' with {type:'jso
 
 // Invalidate cached shots when a cut, material or caption treatment changes.
 const edition=createHash('sha256');
-for(const name of ['instrument.mjs','direction.mjs','lighting.mjs','encodeMaster.mjs','../../src/components/training/academy/filmStudio.mjs','../../src/components/training/academy/filmPlan.mjs']){
+for(const name of ['exposure.mjs','filigree.mjs','instrument.mjs','direction.mjs','lighting.mjs','encodeMaster.mjs','../../src/components/training/academy/filmStudio.mjs','../../src/components/training/academy/filmPlan.mjs']){
   edition.update(await fs.readFile(new URL(name,import.meta.url)));
 }
 const renderEdition=edition.digest('hex');

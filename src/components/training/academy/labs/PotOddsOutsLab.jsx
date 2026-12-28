@@ -1,5 +1,6 @@
 import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
 import { getAuthUser } from '../../../../lib/authUtils';
+import { exerciseDrawChance } from './feltLabDraws.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
@@ -202,10 +203,10 @@ const SCENARIOS = [
     cleanOuts: 6,
     outsOptions: [4, 6, 8, 10],
     outsExplanation:
-      'Assume the opponent holds exactly one spade and a straight wins on a non-spade river. Four queens and four sevens complete your straight. Q♠ and 7♠ give the opponent a flush, leaving six winning cards.',
+      'Four queens and four sevens complete your straight. In this model, Q♠ and 7♠ lose to a flush, leaving six winning cards.',
     pot: 100,
     bet: 50,
-    situation: 'An opponent with exactly one spade bets 50 into 100. Count only non-spade straight outs.',
+    situation: 'An opponent bets 50 into 100. Assume only non-spade straight cards win because another spade could complete a flush.',
     decisionTip:
       'Six of 46 unseen cards is about 13%. Calling 50 to make a final pot of 200 requires 25%. Fold under these assumptions.',
   },
@@ -257,7 +258,7 @@ const SCENARIOS = [
     bet: 50,
     situation: 'Villain bets half-pot (50 Chips into 100 Chips) on the turn.',
     decisionTip:
-      'Those 3 extra gutshot outs push your exact river equity just past the 25% break-even line! With no further payment, the draw narrowly meets the price.',
+      'Twelve of 46 cards win in this exercise, about 26.1%. That narrowly clears the 25% price.',
   },
   {
     id: 'short-stack-shove',
@@ -282,7 +283,7 @@ const SCENARIOS = [
     bet: 25,
     situation: 'A short-stacked opponent shoves their final 25 Chips all-in into a 110-Chip pot on the turn.',
     decisionTip:
-      'Calling 25 Chips to win 135 Chips gives you incredible pot odds (requiring only about 15.6% equity). Your 9-out flush draw beats the price effortlessly!',
+      'Calling 25 makes a final pot of 160. You need 15.6% equity. With nine winning cards out of 46, your chance is about 19.6%.',
   },
 ];
 
@@ -290,7 +291,7 @@ function computeScenarioMath(scenario) {
   const isFlop = scenario.street === 'flop';
   const reqEq = requiredEquity(scenario.bet, scenario.pot);
   const callPrice = priceOfCall(scenario.bet, scenario.pot + scenario.bet);
-  const exactEq = isFlop ? hitByRiver(scenario.cleanOuts) : hitOnRiver(scenario.cleanOuts);
+  const exactEq = exerciseDrawChance(scenario);
   const nextCardEq = isFlop ? hitOnTurn(scenario.cleanOuts) : hitOnRiver(scenario.cleanOuts);
   const approxEq = isFlop ? ruleOfFour(scenario.cleanOuts) : ruleOfTwo(scenario.cleanOuts);
   const correctAction = exactEq >= reqEq ? 'call' : 'fold';
@@ -458,7 +459,7 @@ function generateProceduralPotOddsHand(handNum) {
         drawType: 'Two Clean Overcards',
         title: `Two Overcards On The ${isFlop ? 'Flop' : 'Turn'}`,
         cleanOuts: 6,
-        outsNote: 'Against villain top pair, 3 unseen cards for each overcard give 3 + 3 = 6 clean outs.',
+        outsNote: 'This exercise assumes pairing either overcard wins. Three cards of each rank remain, giving six outs.',
         hero,
         board,
       };
@@ -482,11 +483,12 @@ function generateProceduralPotOddsHand(handNum) {
       ];
       const outs = isFlop ? 7 : 10;
       return {
-        drawType: `Set-To-Full-House (${outs} Outs)`,
+        drawType: 'Set To Full House Or Quads',
+        riverOutsAfterMiss: 10,
         title: `Set Hunting A Full House On The ${isFlop ? 'Flop' : 'Turn'}`,
         cleanOuts: outs,
         outsNote: isFlop
-          ? 'Facing a made flush/straight, 1 case card makes Quads and 6 cards pair the other two board ranks (1 + 6 = 7 outs).'
+          ? 'One card makes quads. Six cards pair the other two board ranks. After a miss, the new turn rank adds three more ways to pair the board, so you have 7 outs on the turn and 10 on the river.'
           : 'On the turn with 3 other unpaired board cards, 1 case card makes Quads and 9 cards pair the board (1 + 9 = 10 outs).',
         hero,
         board,
@@ -495,7 +497,7 @@ function generateProceduralPotOddsHand(handNum) {
   ];
 
   const base = pickRandom(archetypes)();
-  const exactEq = isFlop ? hitByRiver(base.cleanOuts) : hitOnRiver(base.cleanOuts);
+  const exactEq = exerciseDrawChance({ ...base, street });
 
   // Pick realistic pot (20-180 Chips, step 10) and bet (10-150 Chips, step 5) with balanced +EV/-EV decisions
   const pot = (Math.floor(Math.random() * 17) + 2) * 10;
@@ -578,7 +580,7 @@ const ICM_SPOTS = [
       'You have 12 BB in the small blind. The big blind has 7 BB and tends to fold to shoves. Another player has 6 BB, with a steep pay jump coming.',
     correct: 'push',
     explanation:
-      'Only 7 BB is effective between you. The big blind risks elimination before the shorter stack and may fold more often. Q-8 suited can benefit from that pressure. A wider calling range reduces the appeal of shoving.',
+      'The effective stack is 7 BB. The big blind risks elimination before the shorter stack and may fold more often. Q-8 suited can benefit from that pressure. A wider calling range reduces the appeal of shoving.',
   },
   {
     id: 'icm-co-a9s-14bb',
@@ -1377,7 +1379,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     color: '#00D4FF',
                   }}
                 >
-                  Stack: {icmSpot.stackBb} BB Effective
+                  Your Stack: {icmSpot.stackBb} BB
                 </span>
                 <span
                   style={{
@@ -1827,7 +1829,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   }}
                 >
                   <TrendingDown size={18} />
-                  <span>-EV Fold</span>
+                  <span>Fold (Call Loses Value)</span>
                 </button>
               </div>
 
@@ -1845,7 +1847,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     fontWeight: 700,
                   }}
                 >
-                  Keys: C / 1 +EV Call · F / 2 -EV Fold · Enter / Right Arrow Next
+                  Keys: C / 1 +EV Call · F / 2 Fold (Call Loses Value) · Enter / Right Arrow Next
                 </span>
               </div>
 
@@ -1874,7 +1876,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     )}
                     <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                       {procAction === procMath.correctAction ? 'Exact Math Verified - ' : 'Check The Price - '}
-                      {procMath.correctAction === 'call' ? '+EV Call' : '-EV Fold'}
+                      {procMath.correctAction === 'call' ? '+EV Call' : 'Fold (Call Loses Value)'}
                     </span>
                   </div>
 
@@ -1905,8 +1907,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   </div>
 
                   <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#E2E8F0' }}>
-                    {procScenario.outsNote} Calling {procScenario.bet} Chips Into A {procScenario.pot}-Chip Pot requires{' '}
-                    <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> Equity, While Your Draw delivers{' '}
+                    {procScenario.outsNote} Calling {procScenario.bet} Into The {procScenario.pot + procScenario.bet} Chips Now In The Pot Requires{' '}
+                    <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> Equity. Your Chance Of Hitting Is{' '}
                     <strong style={{ color: '#00D4FF' }}>{pct(procMath.exactEq)}</strong> ({procMath.exactEq >= procMath.reqEq ? 'profitable +EV call' : 'fold because the call loses value'}).
                   </p>
 
@@ -2317,7 +2319,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       fontWeight: 700,
                     }}
                   >
-                    Keys: C / 1 Call (+EV) · F / 2 Fold (-EV) · Enter / Right Arrow Next
+                    Keys: C / 1 Call (+EV) · F / 2 Fold (Call Loses Value) · Enter / Right Arrow Next
                   </span>
                 </div>
 
@@ -2393,7 +2395,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               All 10 Pot Odds Scenarios Completed
             </div>
             <p style={{ margin: 0, maxWidth: 500, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
-              Whenever Your Clean Draw Equity Beats The Break-Even Pot Odds Price, Calling Prints Money In The Long Run.
+              Here The Call Buys Every Remaining Card And Each Listed Out Wins. In A Live Hand, Allow For Later Bets, Ties And Draws That Can Still Lose.
               Experiment With Any Bet Size In The Sandbox Tab Or Replay The 10-Hand Gauntlet.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 6 }}>
@@ -2446,6 +2448,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               </button>
             </div>
 
+            <p>{DRAW_ASSUMPTIONS}</p>
             {/* Sliders */}
             <div
               style={{
@@ -2576,7 +2579,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                       color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171',
                     }}
                   >
-                    {sandboxMath.isProfitable ? 'PROFITABLE CALL (+EV)' : 'DISCIPLINED FOLD (-EV)'}
+                    {Math.abs(sandboxMath.edgePct) < 1e-10 ? 'BREAK-EVEN CALL' : sandboxMath.isProfitable ? 'PROFITABLE CALL (+EV)' : 'FOLD (CALL LOSES VALUE)'}
                   </span>
                 </div>
                 <span
@@ -2589,8 +2592,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     color: sandboxMath.isProfitable ? '#4ADE80' : '#F87171',
                   }}
                 >
-                  Edge: {sandboxMath.edgePct >= 0 ? '+' : ''}
-                  {sandboxMath.edgePct.toFixed(1)}%
+                  Equity Margin: {sandboxMath.edgePct >= 0 ? '+' : ''}
+                  {sandboxMath.edgePct.toFixed(1)} Percentage Points
                 </span>
               </div>
 

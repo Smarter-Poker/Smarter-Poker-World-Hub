@@ -52,15 +52,18 @@ export default function AcademyCourseDesk({
   onGuestCarryoverClaimed = null,
 }) {
   const router = useRouter();
+  const spanish = lang === 'es';
+  const jumpLabel = spanish ? 'Ir a la lección' : 'Jump To Lesson';
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const pageNumber = /^\d+$/.test(input.trim()) ? Number(input.trim()) : 0;
-  const target = ALL_LESSONS[pageNumber - 1];
+  const lessonNumber = /^\d+$/.test(input.trim()) ? Number(input.trim()) : 0;
+  const target = ALL_LESSONS[lessonNumber - 1];
   const mayJump = target && courseOrder.canReadLesson(target.id) && (signedIn || target.previewFree);
   const showError = !target && (submitted || input !== '');
   const { lesson, isFirstLesson } = continuation;
   const unknownProgress = signedIn && (courseTransferPending || (isFirstLesson && (!hasProgress || loading || readingPlacePending)));
-  const page = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
+  const currentLessonNumber = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
+  const lessonLocation = spanish ? `Lección ${currentLessonNumber} de ${ALL_LESSONS.length}` : `Lesson ${currentLessonNumber} Of ${ALL_LESSONS.length}`;
   const currentPhase = lesson?.phaseId || `phase-${highestUnlockedPhase}`;
   // First-screen A/B test for a visitor with no lesson progress yet
   // (src/lib/academy/entryExperiment.mjs). Sticky per visitor; both headline
@@ -92,7 +95,7 @@ export default function AcademyCourseDesk({
     void audienceRef.current.then((audience) => recordEntryStep(ENTRY_START_EVENT, { record: recordAcademyFunnelEvent, audience }));
   };
 
-  function openPage(event) {
+  function openLesson(event) {
     event.preventDefault();
     setSubmitted(true);
     if (mayJump) router.push(lessonPath(target));
@@ -112,9 +115,9 @@ export default function AcademyCourseDesk({
         {enrolled ? <div className={styles.entryStack} data-academy-entry={entry?.variant || 'pending'}>
           <div className={styles.entryVariant} data-entry-variant="a" data-entry-active={entry?.variant === 'a' ? 'true' : 'false'} aria-hidden={entry?.variant === 'a' ? undefined : 'true'}>
             <div className={styles.kicker}>Your First Lesson</div>
-            <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>
+            <div className={styles.chapterLabel}>{spanish ? 'Capítulo' : 'Chapter'} {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>
             <h2 id={entry?.variant === 'b' ? undefined : 'academy-start'}>{academyNavigationTitle(lang, lesson.id, lesson.title)}</h2>
-            <p className={styles.location}>Page {page} Of {ALL_LESSONS.length} · {facts.firstLessonMinutes} Min</p>
+            <p className={styles.location}>{lessonLocation} · {facts.firstLessonMinutes} Min</p>
           </div>
           <div className={styles.entryVariant} data-entry-variant="b" data-entry-active={entry?.variant === 'b' ? 'true' : 'false'} aria-hidden={entry?.variant === 'b' ? undefined : 'true'}>
             <div className={styles.kicker}>Free Poker Academy</div>
@@ -123,10 +126,10 @@ export default function AcademyCourseDesk({
           </div>
         </div> : <>
         <div className={styles.kicker}>{isFirstLesson ? 'Your First Lesson' : 'Your Place In The Course'}</div>
-        {lesson && <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>}
+        {lesson && <div className={styles.chapterLabel}>{spanish ? 'Capítulo' : 'Chapter'} {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>}
         <h2 id="academy-start">{lesson ? academyNavigationTitle(lang, lesson.id, lesson.title) : academyAssessmentTitle(lang, courseOrder.next.kind, courseOrder.next.id, continuation.title)}</h2>
-        {page > 0
-          ? <p className={styles.location}>Page {page} Of {ALL_LESSONS.length}{isFirstLesson && ` · ${lesson.durationMin || 4} Min`}</p>
+        {currentLessonNumber > 0
+          ? <p className={styles.location}>{lessonLocation}{isFirstLesson && ` · ${lesson.durationMin || 4} Min`}</p>
           : <p className={styles.location}>{continuation.copy}</p>}
         </>}
         <Link href={continuation.href} prefetch={false} onClick={startPressed} className={`sd-button sd-primary ${styles.start}`}>
@@ -154,20 +157,22 @@ export default function AcademyCourseDesk({
       />
 
       <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">
-        <h2 id="academy-overview"><BookOpen size={22} aria-hidden="true" />Course Overview</h2>
-        <section id="academy-jump" className={styles.jump} aria-label="Jump To Page">
-          <form onSubmit={openPage} noValidate>
-            <label htmlFor="academy-page-input">Jump To Page</label>
-            <input id="academy-page-input" aria-label="Page Number" value={input}
+        <h2 id="academy-overview"><BookOpen size={22} aria-hidden="true" />{spanish ? 'Resumen del curso' : 'Course Overview'}</h2>
+        <section id="academy-jump" className={styles.jump} aria-label={jumpLabel}>
+          <form onSubmit={openLesson} noValidate>
+            <label htmlFor="academy-page-input">{jumpLabel}</label>
+            <input id="academy-page-input" aria-label={spanish ? 'Número de lección' : 'Lesson Number'} value={input}
               onChange={event => { setInput(event.target.value); setSubmitted(false); }}
               type="text" inputMode="numeric" autoComplete="off" placeholder={`1-${ALL_LESSONS.length}`}
               aria-describedby="academy-page-hint" aria-invalid={showError} />
-            <button type="submit" className="sd-button" disabled={Boolean(target && !mayJump)}>Go</button>
+            <button type="submit" className="sd-button" disabled={Boolean(target && !mayJump)}>{spanish ? 'Ir' : 'Go'}</button>
           </form>
           <div id="academy-page-hint" className={styles.hint} aria-live="polite" data-invalid={showError || undefined}>
-            {target ? <><strong>Page {pageNumber} · {academyNavigationTitle(lang, target.id, target.title)}</strong><span>Chapter {target.phaseNumber} · {academyNavigationTitle(lang, target.courseId, target.courseTitle)}</span>
-              {!mayJump && <span>{courseOrder.canReadLesson(target.id) ? 'Sign In To Continue.' : `Complete ${courseOrder.next.title} First.`}</span>}</>
-              : showError ? `Enter A Whole Page Number From 1 To ${ALL_LESSONS.length}.` : null}
+            {target ? <><strong>{spanish ? 'Lección' : 'Lesson'} {lessonNumber} · {academyNavigationTitle(lang, target.id, target.title)}</strong><span>{spanish ? 'Capítulo' : 'Chapter'} {target.phaseNumber} · {academyNavigationTitle(lang, target.courseId, target.courseTitle)}</span>
+              {!mayJump && <span>{courseOrder.canReadLesson(target.id)
+                ? (spanish ? 'Inicia sesión para continuar.' : 'Sign In To Continue.')
+                : (spanish ? 'Completa la actividad anterior para continuar.' : `Complete ${courseOrder.next.title} First.`)}</span>}</>
+              : showError ? (spanish ? `Escribe un número entero del 1 al ${ALL_LESSONS.length}.` : `Enter A Whole Lesson Number From 1 To ${ALL_LESSONS.length}.`) : null}
           </div>
         </section>
         <ol className={styles.chapters}>
@@ -176,7 +181,7 @@ export default function AcademyCourseDesk({
               <button type="button" onClick={() => onChooseChapter(phase.id)}
                 aria-current={phase.id === currentPhase ? 'step' : undefined}>
                 <strong>{academyNavigationTitle(lang, phase.id, CHAPTER_NAMES[index])}</strong>
-                <span>Pages {phase.start}-{phase.end}</span>
+                <span>{spanish ? 'Lecciones' : 'Lessons'} {phase.start}-{phase.end}</span>
                 <small className={styles.goal}>{goals[lang === 'es' ? 'es' : 'en'][index]}</small>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>

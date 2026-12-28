@@ -93,7 +93,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'If one player limps and nobody raises, tap the seat that acts LAST preflop ("has the option").',
         explanation:
-            'The limpers matched the big blind. The big blind can check to close the round or raise and give the others another decision.',
+            'The limper matched the big blind. The big blind can check to close the round or raise and give the others another decision.',
     },
     {
         id: 'hijack',
@@ -309,7 +309,7 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
                 targetRole: 'BB',
                 prompt: `Dealer Button Is At ${seatLabel(btnSeat)}. After One Limp And No Raise, Who Has The Option?`,
                 explanation: (ansSeat) =>
-                    `${ansSeat} (Big Blind) already posted a live forced bet, so preflop action closes on the Big Blind when everyone limps.`,
+                    `${ansSeat} (Big Blind) already posted the full amount. With one caller and no raise, the big blind can check to see the flop or raise.`,
             },
             {
                 key: 'next-button',
@@ -372,7 +372,7 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
         options,
         answer,
         explanation: askInPosition
-            ? `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${ROLE_FULL_NAMES[targetRole]}) acts LAST with full information.`
+            ? `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${ROLE_FULL_NAMES[targetRole]}) acts last after seeing the other players’ initial actions.`
             : `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${ROLE_FULL_NAMES[targetRole]}) sits earliest clockwise from D and must act FIRST.`,
     };
 }

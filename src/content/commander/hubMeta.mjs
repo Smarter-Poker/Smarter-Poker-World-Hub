@@ -169,4 +169,18 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Compare Club Commander And PokerNow: Purpose-Built Live In-Person Home Game Waitlists, Smart TV Blind Clocks, Privacy-First RSVPs, And Local Discovery.',
   },
+  {
+    slug: 'vs-blinds-are-up',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. Blinds Are Up',
+    summary:
+      'Compare Browser Smart TV Blind Clocks, Mobile Waitlists, QR Check-In, And Local Player Discovery Against Standalone Mobile Timer Apps.',
+  },
+  {
+    slug: 'vs-pokerrrr-2',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. Pokerrrr 2 (Live Felt Games)',
+    summary:
+      'Compare Purpose-Built Live In-Person Felt Home Game Software, Smart TV Clocks, And Physical Chip Calculators Against Virtual Phone Poker Apps.',
+  },
 ];

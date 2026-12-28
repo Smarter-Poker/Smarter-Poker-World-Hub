@@ -193,7 +193,7 @@ const PUZZLES = [
     {
         id: 'counterfeited-two-pair',
         category: 'edge',
-        tag: 'Counterfeited Two Pair (A2 on KK772)',
+        tag: 'Counterfeited Two Pair (Q2 on KK772)',
         pot: 85,
         buttonPlayer: 'B',
         playerA: { label: 'Player A', seat: 'SB', cards: ['Qc', '2d'], handName: 'Two Pair (Kings & Sevens, Q Kicker)' },
@@ -314,7 +314,7 @@ const PUZZLES = [
     {
         id: 'high-card-fifth-kicker',
         category: 'rankings',
-        tag: 'High Card - 5th Card Decides It',
+        tag: 'High Card - Fourth Card Decides It',
         pot: 40,
         buttonPlayer: 'A',
         playerA: { label: 'Player A', seat: 'BTN', cards: ['Ah', '9c'], handName: 'Ace-High (A-K-J-9-8)' },
@@ -1619,7 +1619,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <Award size={18} />
                         {isEndless
-                            ? `5-Hand Live Deck Milestone Complete! Every 5 Hands Auto-Saves Your Endless Run.`
+                            ? `5-Hand Live Deck Milestone Complete! A Run Is Recorded Every Five Hands When Signed In And Connected.`
                             : `5-Hand Showdown Round Complete! Keep Judging All ${countLabel(PUZZLES.length, 'Hand')} To Sharpen Your Eye.`}
                     </span>
                 </div>
@@ -1822,7 +1822,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                                 Odd-Chip Bonus! The Pot Is {puzzle.pot} Chips - Who Gets The Extra 1 Chip?
                             </p>
                             <p className="sj-feedback-body" style={{ fontSize: '0.8rem' }}>
-                                Rule: First Active Seat Clockwise (To The Left) Of The Dealer Button (D).
+                                Among The Tied Winners, The First Seat Clockwise From The Button Gets The Odd Chip.
                             </p>
                             <div className="sj-oddchip-btns">
                                 {(['A', 'B']).map((key) => {

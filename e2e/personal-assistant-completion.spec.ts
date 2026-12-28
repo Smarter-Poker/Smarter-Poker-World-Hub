@@ -20,6 +20,8 @@ async function activate(control: Locator) {
 async function openLanding(page: Page) {
   const response = await page.goto('/hub/personal-assistant', { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
+  // The runner asks for no motion; a setting in the wrong place is ignored in silence.
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   // A server-confirmed local VIP fixture also proves the signed-in layout;
   // the concurrent guest conversion bar must not cover the approved design.
   await expect(page.getByRole('button', { name: 'VIP Membership Active', exact: true })).toBeVisible();

@@ -276,7 +276,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
           </span>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-          Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. Best 5-Card Holdem Hand Wins.
+          Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. The Best Five-Card Hold’em Hand Wins.
         </p>
 
         {/* 4 Iconic Beginner Presets */}
@@ -720,14 +720,11 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
   }
 
   const activeEquityPreset = EQUITY_PRESETS.find((p) => p.id === equityPresetId) || null;
-  const equityMethodBadge =
-    equityBoardCount === 3
-      ? `Exact (${equityResult?.totalBoards || 990} Runouts)`
-      : equityBoardCount === 4
-        ? `Exact (${equityResult?.totalBoards || 44} Runouts)`
-        : equityBoardCount === 5
-          ? 'Exact (1 Runout)'
-          : '1,000-Runout Estimate';
+  const equityMethodBadge = equityResult?.error
+    ? 'Check Cards'
+    : equityResult.exact
+      ? `Exact (${countLabel(equityResult.totalBoards, 'Runout')})`
+      : `${equityResult.totalBoards.toLocaleString('en-US')}-Runout Estimate`;
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -745,7 +742,7 @@ export function ExactEquityCalculatorPanel({ fourColorDeck = false, colorBlindDe
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
             <BarChart3 size={16} color="#00D4FF" aria-hidden="true" />
             <h3 style={{ margin: 0, fontSize: 15, color: '#00D4FF' }}>
-              Instant Exact 2-Hand Equity Calculator
+              Heads-Up Hold’em Equity Calculator
             </h3>
           </div>
           <span

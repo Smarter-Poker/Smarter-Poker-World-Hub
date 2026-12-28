@@ -100,7 +100,7 @@ has a limit of about three times its slowest normal run.
 answer, how many pushes failed a required check, and which checks failed most. Of 24 merges on December
 26, 17 passed first time (71%).
 
-## 8. Found on the way, not fixed: the test browser itself sometimes crashes
+## 8. The test browser itself sometimes crashed
 
 "Browser: Personal Assistant" failed twice on December 27, on two branches, with "Target crashed" while
 opening Hand Replay in WebKit. Repeating that one test about 140 times against saved builds crashed 3
@@ -110,6 +110,12 @@ an iPhone, so this is no evidence that a player's phone crashes. The two hosted 
 the same crash; their machines kept no such log. A build from before the Matte Silver
 frames (#4863) did not crash in 36 tries, a later one crashed 3 times in about 61: too few to blame the
 design. If it fails a third time, look at Playwright's WebKit version first.
+
+**Settled on December 27.** The check always meant to run with motion off, and said so where Playwright does not
+read it: `reducedMotion` counts only inside `contextOptions`, and beside them it is dropped in silence. With motion on,
+8 of 360 openings crashed; with it off, 0 of 360. The setting moved, and the check now asks the page itself whether
+motion is off. The change of that morning (one reduced-motion hook, #4996) was right for players who ask for no motion
+and did not cause or cure this.
 
 ## 9. First tries failed on something the author's machine could have said
 

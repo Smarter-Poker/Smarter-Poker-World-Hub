@@ -159,7 +159,7 @@ const DEFAULT_HOME_GAME_PRINT_CONFIG = Object.freeze({
     { level: 'Level 7', blinds: '300 / 600', duration: '15 Min' },
     { level: 'Level 8', blinds: '500 / 1,000', duration: '15 Min' },
   ],
-  colorUpNote: 'Color up 25 chips after Level 4 during a 10-minute break.',
+  colorUpNote: 'Color up 25-value chips after Level 5 (150 / 300) during a 10-minute break.',
 });
 
 function SuitAwareHand({ text, fourColor, colorBlind = false }) {
@@ -1303,7 +1303,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 }}
               >
                 <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', flex: '1 1 240px' }}>
-                  Best 5-Card Hand Wins Using Any Mix Of Your 2 Hole Cards And 5 Board Cards. Suits Never Break Ties.
+                  In Hold’em, Make Your Best Five-Card Hand Using Zero, One Or Both Hole Cards And The Board. Suits Never Break Ties.
                 </p>
                 <button
                   type="button"
@@ -2149,7 +2149,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   <li><strong>Button &amp; Blinds:</strong> With Three Or More Players And No Seat Changes, Move The Button One Seat Clockwise. The Next Two Seats Post The Small Blind And Big Blind In Order.</li>
                   <li><strong>Deal One Card At A Time:</strong> Start Left Of The Button And Deal Clockwise Until Every Active Player Holds Two Face-Down Hole Cards.</li>
                   <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Set Aside One Burn Card Face Down. Keep Burn Cards Separate From Folded Hands.</li>
-                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> With Three Players All-In, Each Contributes The Shortest Stack To The Main Pot. The Other Two Match Chips Above That Level In A Side Pot. Return Any Unmatched Excess.</li>
+                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> With Three Players All-In, Each Contributes The Shortest Stack To The Main Pot. Any Additional Chips Matched By Two Players Form A Side Pot. Return Unmatched Chips.</li>
                 </ol>
               </div>
 
@@ -2226,7 +2226,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                       Tournament Home Game (10,000 Starting Stack)
                     </strong>
                     <span>
-                      Starting Blinds 25 / 50 (15-Min Levels): Give Each Seat 12x Green (25), 12x Black (100), 7x Blue (500), And 5x Slate-Cyan (1,000) For 10,000 Total Starting Chips. Color Up 25s After Level 4.
+                      Starting Blinds 25 / 50 (15-Min Levels): Give Each Seat 12x Green (25), 12x Black (100), 7x Blue (500), And 5x Slate-Cyan (1,000) For 10,000 Total Starting Chips. Color Up 25s After Level 5 (150 / 300).
                     </span>
                   </div>
                 </div>
