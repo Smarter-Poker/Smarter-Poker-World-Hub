@@ -717,10 +717,10 @@ export default function MyVenuesPage() {
         body { margin: 0; }
       ` }} />
 
-            <div style={{ minHeight: '100vh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif', color: C.text }}>
+            <div style={{ minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif', color: C.text }}>
                 <UniversalHeader pageDepth={1} />
 
-                <div style={{ maxWidth: 700, margin: '0 auto', padding: '20px 16px 80px' }}>
+                <div style={{ maxWidth: 700, margin: '0 auto', padding: '20px 16px 12px' }}>
                     {loading ? (
                         <SkeletonLight variant="list" rows={4} />
                     ) : (

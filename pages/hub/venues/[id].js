@@ -5434,6 +5434,19 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           }
         }
 
+        /* Let wrapped action rows contribute their actual height at the end
+           of the page. The shared spacer already clears the world footer. */
+        @media (max-width: 768px) {
+          [data-sp-scroll-shell="docked"] .venue-page .venue-mobile-sticky-bar {
+            position: sticky;
+            bottom: var(--sp-footer-dock-height);
+            padding-bottom: 8px;
+          }
+          [data-sp-scroll-shell="docked"]:has(> [data-sp-signup-dock]) .venue-page .venue-mobile-sticky-bar {
+            bottom: calc(var(--sp-footer-dock-height) + 72px);
+          }
+        }
+
         /* Loading State */
         .loading-state {
           display: flex;

@@ -49,7 +49,7 @@ export default function PageTransition({ children, className = '', disableInitia
             exit="exit"
             variants={variants}
             className={className}
-            style={{ width: '100%', minHeight: '100dvh' }}
+            data-sp-page-transition="true" style={{ width: '100%', minHeight: '100dvh' }}
         >
             {children}
         </motion.div>

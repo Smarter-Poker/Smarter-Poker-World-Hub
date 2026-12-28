@@ -1728,7 +1728,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
           </aside>
         </div>
 
-        <div style={{ maxWidth: 1060, margin: '0 auto', padding: '0 16px 40px' }}>
+        <div style={{ maxWidth: 1060, margin: '0 auto', padding: '0 16px' }}>
           <HomeGameSeoFooterKit
             canonicalPath={`/hub/home-games/${page.slug || ''}`}
             title={`${page.name || 'Local Poker Home Game'} On Smarter.Poker`}
@@ -2011,7 +2011,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 }
 
 const pageStyles = `
-.hgs-page{min-height:100vh;background:linear-gradient(180deg,#0a0f1c 0%,#050810 100%);color:#fff;font-family:"Inter",-apple-system,sans-serif;padding-bottom:80px}
+.hgs-page{min-height:100vh;background:linear-gradient(180deg,#0a0f1c 0%,#050810 100%);color:#fff;font-family:"Inter",-apple-system,sans-serif;padding-bottom:12px}
 .hgs-notfound{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px}
 .hgs-notfound h1{font-size:24px;margin:0 0 8px}
 .hgs-notfound p{color:rgba(255,255,255,.6);margin-bottom:20px;max-width:420px}

@@ -23,6 +23,9 @@
   border-width: 4px;
   box-shadow: 0 10px 26px #000c, 0 0 18px #2d9dff33;
 }
+[data-sp-scroll-shell="docked"] > .bar.bar {
+  bottom: calc(var(--sp-footer-dock-height) + 8px);
+}
 .action.action,
 .dismiss.dismiss {
   display: inline-flex;
