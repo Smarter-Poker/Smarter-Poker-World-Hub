@@ -46,7 +46,7 @@ const SENDERS = {
     // Mail to ourselves, and probes that send nothing.
     staff: ['pages/api/admin/sms-diagnostics.js', 'pages/api/cron/auth-integrity-audit.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js', 'pages/api/cron/email-deliverability-check.js',
         'pages/api/cron/login-probe.js', 'pages/api/cron/meta-oauth-canary.js', 'pages/api/cron/table-socket-probe.js', 'pages/api/cron/trigger-audit.js', 'pages/api/live-help/report-bug.js',
-        'src/lib/acquisition/ownerNewUserAlert.mjs', 'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
+        'src/lib/acquisition/ownerEndOfDaySignupSummary.mjs', 'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
         'src/lib/offerwall/runWeeklyOwnerSummary.mjs'],
 };
 const CAN_SEND = /api\.resend\.com\/emails|api\.twilio\.com|\bsendSms(?:Fn)?\b|\bsendBulkEmail\b|\bsendTransactionalEmail\b|\.(?:emails|batch)\.send\(|\bsendEmail(?:Fn)?\(|\bnew Resend\(|messages\.create\(/;

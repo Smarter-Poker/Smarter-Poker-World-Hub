@@ -121,19 +121,12 @@ test('Phase 23: ownerNewUserAlert filters probes/horses/owner-link/club-members 
       return { ok: true };
     },
   });
-  assert.equal(res.alerted, true);
-  assert.equal(pushedTo, OWNER_USER_ID);
-  assert.ok(emailedTo);
-  assert.ok(stampedMeta?.owner_organic_alert_sent_at);
-
-  // Second call with stamped metadata -> idempotent no-op
-  const res2 = await notifyOwnerOfIndependentSignup(
-    fakeSb,
-    { ...organicUser, user_metadata: stampedMeta },
-    { inClub: false }
-  );
-  assert.equal(res2.alerted, false);
-  assert.equal(res2.reason, 'already_alerted');
+  // 2026-12-28 owner policy: per-signup Smarter.Poker alerts are deferred to the single EOD summary
+  assert.equal(res.alerted, false);
+  assert.equal(res.reason, 'deferred_to_end_of_day_summary');
+  assert.equal(pushedTo, null);
+  assert.equal(emailedTo, null);
+  assert.equal(stampedMeta, null);
 });
 
 test('Phase 23: GOAT Spot Quiz, Schedule Alert Bars, Google One Tap on / and Academy, and Owner Alert wiring exist', () => {
@@ -186,11 +179,9 @@ test('Owner signup alert fires on existingProfile branch, covers organic club au
     },
     sendEmail: async () => ({ ok: true }),
   });
-  assert.equal(res.alerted, true);
-  assert.equal(pushed.length, 1);
-  assert.equal(pushed[0].userId, OWNER_USER_ID);
-  assert.equal(pushed[0].withPush, true);
-  assert.match(pushed[0].title, /^New Signup: Legend/);
+  assert.equal(res.alerted, false);
+  assert.equal(res.reason, 'deferred_to_end_of_day_summary');
+  assert.equal(pushed.length, 0);
 
   // ensure-profile must run the alert in the existingProfile branch (DB trigger handle_new_user
   // already inserts public.profiles synchronously before ensure-profile is called).
@@ -252,7 +243,7 @@ test('Hardening: stripped JWT authUser is hydrated via auth.admin.getUserById, d
     }),
   };
 
-  // First call with stripped user succeeds by hydrating Facebook provider & metadata
+  // 2026-12-28 owner policy: per-signup Smarter.Poker alerts are deferred to the EOD summary
   const first = await notifyOwnerOfIndependentSignup(sb, strippedUser, {
     includeAllOrganicSignups: true,
     notifyFn: async (_sb, args) => {
@@ -262,37 +253,15 @@ test('Hardening: stripped JWT authUser is hydrated via auth.admin.getUserById, d
     },
     sendEmail: async () => ({ ok: true }),
   });
-  assert.equal(first.alerted, true);
-  assert.equal(first.pushSent, true);
-  assert.equal(pushed.length, 1);
-  assert.match(pushed[0].title, /^New Signup: LegendHydrated/);
-  assert.match(pushed[0].body, /Auth: facebook/);
+  assert.equal(first.alerted, false);
+  assert.equal(first.pushSent, false);
+  assert.equal(first.reason, 'deferred_to_end_of_day_summary');
+  assert.equal(pushed.length, 0);
 
-  // Second call with the SAME stripped user is blocked by hydrated owner_organic_alert_sent_at
-  const second = await notifyOwnerOfIndependentSignup(sb, strippedUser, {
-    includeAllOrganicSignups: true,
-    notifyFn: async (_sb, args) => { pushed.push(args); return { ok: true }; },
-    sendEmail: async () => ({ ok: true }),
-  });
-  assert.equal(second.alerted, false);
-  assert.equal(second.reason, 'already_alerted');
-  assert.equal(pushed.length, 1);
-
-  // Even if updateUserById had failed/raced (metadata cleared), durable push_outbox tag blocks duplicate
-  delete metadataState.owner_organic_alert_sent_at;
-  const third = await notifyOwnerOfIndependentSignup(sb, strippedUser, {
-    includeAllOrganicSignups: true,
-    notifyFn: async (_sb, args) => { pushed.push(args); return { ok: true }; },
-    sendEmail: async () => ({ ok: true }),
-  });
-  assert.equal(third.alerted, false);
-  assert.equal(third.reason, 'already_alerted');
-  assert.equal(pushed.length, 1);
-
-  // 2. ownerNewUserAlert uses Pro Resend helper, never raw RESEND_API_KEY
-  const alertSrc = read('src/lib/acquisition/ownerNewUserAlert.mjs');
-  assert.ok(alertSrc.includes("from '../email/resendAccount.mjs'"));
-  assert.ok(!alertSrc.includes('process.env.RESEND_API_KEY'));
+  // 2. ownerEndOfDaySignupSummary uses shared delivery sendEmail (Pro Resend helper), never raw RESEND_API_KEY
+  const eodSrc = read('src/lib/acquisition/ownerEndOfDaySignupSummary.mjs');
+  assert.ok(eodSrc.includes("from '../dailyDigest/delivery.mjs'"));
+  assert.ok(!eodSrc.includes('process.env.RESEND_API_KEY'));
 
   // 3. Service workers read nested details.expiresAt, details.event, and honor actionUrls.decline
   const pushSw = read('public/push/sw.js');
