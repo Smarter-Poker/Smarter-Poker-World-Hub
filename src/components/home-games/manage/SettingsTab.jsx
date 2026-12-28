@@ -104,12 +104,18 @@ export default function SettingsTab({
     setNotice('');
     try {
       const token = getAccessToken();
+      if (!token) { setNotice('Sign In Again To Save Your Changes.'); return; }
       const res = await fetch(`/api/commander/home-games/groups/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ ...changes, expected_updated_at: base.updated_at })
       });
       const data = await res.json();
+      if (token!==getAccessToken()) {
+        setNotice('Session Changed. Refresh Before Reviewing The Save.');
+        void fetchData();
+        return;
+      }
       if (!res.ok || !confirmedGroup(data, id, changes) || data.group.updated_at===base.updated_at) {
         if (res.status === 409 || res.status === 401 || res.status === 403 || res.ok) void fetchData();
         setNotice(res.status === 409 ? 'Settings Changed Elsewhere. Review The Latest Version.' :
@@ -134,7 +140,7 @@ export default function SettingsTab({
     <div className={styles.editor + ' space-y-4'}>
       {recovered && !draft && editable && <div className={styles.save}>
         <p>Unsaved Defaults · {Object.keys(recovered).map(k=>fields[k]).join(', ')}</p>
-        <button type="button" onClick={()=>{const saved=recover();forget();if(saved)restore(saved);}}>Review Unsaved Defaults</button>
+        <button type="button" onClick={()=>{const saved=recover();if(saved){forget();restore(saved);}else setNotice('Device Copy Changed Or Expired. Review The Latest Copy.');}}>Review Unsaved Defaults</button>
         <button type="button" onClick={forget}>Dismiss</button>
       </div>}
       {prior && !draft && editable && <div className={styles.save}>
