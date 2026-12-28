@@ -49,7 +49,7 @@ function MemberRow({ member, isHost, isOwnerViewing, onApprove, onRemove, onTogg
       )}
       {isCoHost && (
         <span className="px-2 py-1 bg-[#86DAFF]/15 text-[#86DAFF] text-xs font-medium rounded mr-2">
-          Co-Host
+          Backup Host
         </span>
       )}
 

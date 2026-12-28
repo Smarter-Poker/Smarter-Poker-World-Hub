@@ -129,7 +129,6 @@ export async function getServerSideProps({ req, res, query }) {
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
-    if (visibleTotal === 0) res.setHeader('X-Robots-Tag', 'noindex, follow');
     res.write(md);
     res.end();
     return { props: {} };
