@@ -381,20 +381,7 @@ export default async function handler(req, res) {
         }
         const updatedAt = new Date(visit.visitedAt).toISOString();
         const bookmark = { data: { lastVisited: visit }, updated_at: updatedAt };
-        const client = getSupabase();
-        if (typeof client.rpc === 'function') {
-          const { error: rpcErr } = await client.rpc('fn_upsert_academy_reader_position', {
-            p_user_id: user.id,
-            p_data: { lastVisited: visit },
-            p_updated_at: updatedAt,
-          });
-          if (!rpcErr) {
-            return res.status(200).json({ success: true });
-          }
-          // Fall through to 2-query path only if the function is absent in a local/test env.
-          if (rpcErr.code !== 'PGRST202' && rpcErr.code !== '42883') throw rpcErr;
-        }
-        const table = client.from('training_tool_records');
+        const table = getSupabase().from('training_tool_records');
         const row = { user_id: user.id, tool_id: toolId, record_key: recordKey, record_type: recordKey, ...bookmark };
         const inserted = await table.upsert(row, {
           onConflict: 'user_id,tool_id,record_key', ignoreDuplicates: true,
