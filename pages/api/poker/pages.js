@@ -162,7 +162,7 @@ async function buildSocialPages(pageType) {
             const { data: groups } = await getSupabase()
                 .from('commander_home_groups')
                 .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
-                .in('id', homeGroupIds);
+                .in('id', homeGroupIds.slice(0, 100));
             const visibleGroupIds = new Set(
                 (groups || []).filter((g) => isGroupPubliclyVisible(g)).map((g) => String(g.id))
             );
