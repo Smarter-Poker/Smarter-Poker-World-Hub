@@ -10,7 +10,7 @@
 
 // TRAIN-CSS-TOKENS-BATCH5-18 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-13 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useSWR from 'swr';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -19,6 +19,12 @@ import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { TOOL_RECORDS_SAVE, notePacedSend } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
+import {
+  KEEPALIVE_BODY_LIMIT_BYTES,
+  classifySnapshotSaveResponse,
+  createSnapshotSaveCoalescer,
+} from '../../../src/lib/training/snapshotSaveCoalescer.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
 // TRAIN-WIRE-EMPTY-3d — adoption: shared empty-state primitive
@@ -367,23 +373,55 @@ export default function GtoNewsPage() {
       .catch(() => {});
   }, []);
 
+  const newsSaverRef = useRef(null);
+  if (!newsSaverRef.current) {
+    newsSaverRef.current = createSnapshotSaveCoalescer({
+      pauseMs: 1_200,
+      maxWaitMs: 3_000,
+      minIntervalMs: 3_000,
+      send: async (record, { keepalive }) => {
+        if (!getAccessToken()) return { ok: false, terminal: true };
+        notePacedSend(TOOL_RECORDS_SAVE);
+        const body = JSON.stringify(record);
+        const response = await authedFetch('/api/training/tool-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          ...(keepalive && body.length <= KEEPALIVE_BODY_LIMIT_BYTES ? { keepalive: true } : {}),
+        });
+        return classifySnapshotSaveResponse(response);
+      },
+    });
+  }
+
+  useEffect(() => {
+    const flushNow = () => { void newsSaverRef.current?.flush({ keepalive: true }); };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void newsSaverRef.current?.flush({ keepalive: true });
+      newsSaverRef.current?.dispose();
+    };
+  }, []);
+
   const persistNewsProgress = (bmList, readList, summaryText) => {
     if (!getAccessToken()) return;
-    authedFetch('/api/training/tool-records', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tool_id: 'gto-news',
-        record_key: 'news_progress',
-        record_type: 'news_progress',
-        title: `GTO News (${bmList.length} Bookmarked, ${readList.length} Read)`,
-        summary: summaryText,
-        payload: {
-          bookmarks: bmList,
-          readArticles: readList,
-        },
-      }),
-    }).catch(() => {});
+    newsSaverRef.current?.update({
+      tool_id: 'gto-news',
+      record_key: 'news_progress',
+      record_type: 'news_progress',
+      title: `GTO News (${bmList.length} Bookmarked, ${readList.length} Read)`,
+      summary: summaryText,
+      payload: {
+        bookmarks: bmList,
+        readArticles: readList,
+      },
+    });
   };
 
   const toggleBookmark = (id) => {

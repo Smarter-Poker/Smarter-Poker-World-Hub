@@ -164,14 +164,23 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             if (!automaticPlayerWrites || !user) return;
             const ensureKey = `sp_ensure_profile_ok:${user.id}`;
             const ENSURE_PROFILE_TTL_MS = 10 * 60 * 1000;
+            const nowMs = Date.now();
             try {
-                if (typeof sessionStorage !== 'undefined') {
-                    const lastOk = Number(sessionStorage.getItem(ensureKey) || 0);
-                    if (Number.isFinite(lastOk) && lastOk > 0 && (Date.now() - lastOk) < ENSURE_PROFILE_TTL_MS) {
-                        return;
-                    }
+                // Check both per-tab sessionStorage and cross-tab localStorage so
+                // multi-tab sessions (e.g. Commander operators) share the 10-min TTL
+                // instead of firing /api/auth/ensure-profile once per open tab.
+                const readFresh = (store) => {
+                    if (typeof store === 'undefined') return false;
+                    const lastOk = Number(store.getItem(ensureKey) || 0);
+                    return Number.isFinite(lastOk) && lastOk > 0 && (nowMs - lastOk) < ENSURE_PROFILE_TTL_MS;
+                };
+                if (readFresh(typeof sessionStorage !== 'undefined' ? sessionStorage : undefined) ||
+                    readFresh(typeof localStorage !== 'undefined' ? localStorage : undefined)) {
+                    return;
                 }
             } catch (_) { /* SSR / private-mode Safari */ }
+            if (ensureInFlightUserId === user.id) return;
+            ensureInFlightUserId = user.id;
             const generation = identityRef.current.generation;
             try {
                 // Use the session passed in directly (avoids race condition where
@@ -205,9 +214,15 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 });
                 if (!data || identityRef.current.id !== user.id ||
                     identityRef.current.generation !== generation || !playerWritesAllowedRef.current) return;
+                const stampedAt = String(Date.now());
                 try {
                     if (typeof sessionStorage !== 'undefined') {
-                        sessionStorage.setItem(ensureKey, String(Date.now()));
+                        sessionStorage.setItem(ensureKey, stampedAt);
+                    }
+                } catch (_) { /* SSR / private-mode Safari */ }
+                try {
+                    if (typeof localStorage !== 'undefined') {
+                        localStorage.setItem(ensureKey, stampedAt);
                     }
                 } catch (_) { /* SSR / private-mode Safari */ }
                 // THE WELCOME POPUP NO LONGER OPENS (2026-12-17). Its art
@@ -225,8 +240,12 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 } else {
                     console.warn('[ANTIGRAVITY] ensure-profile failed:', err);
                 }
+            } finally {
+                if (ensureInFlightUserId === user.id) ensureInFlightUserId = null;
             }
         }
+
+        let ensureInFlightUserId = null;
 
         // Listen for auth changes - this includes INITIAL_SESSION event
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -311,6 +330,9 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                         }
                         sessionStorage.removeItem('sp_vip_force_refresh');
                     }
+                    if (typeof localStorage !== 'undefined' && prevUserId) {
+                        localStorage.removeItem(`sp_ensure_profile_ok:${prevUserId}`);
+                    }
                 } catch (_) { /* SSR / private-mode Safari */ }
                 // Same reason, different cache: getHeaderStats memoises the
                 // payload (diamonds, avatar, is_admin, unread counts) and its
@@ -324,11 +346,20 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             setUser(session?.user ?? null);
             if (session?.user) {
                 if (event === 'SIGNED_IN') {
-                    try {
-                        if (typeof sessionStorage !== 'undefined') {
-                            sessionStorage.removeItem(`sp_ensure_profile_ok:${session.user.id}`);
-                        }
-                    } catch (_) { /* SSR / private-mode Safari */ }
+                    // Supabase JS v2 re-emits SIGNED_IN on tab focus/token recovery
+                    // across every open tab. Only clear the 10-min gate when the
+                    // signed-in account actually changed (fresh sign-in or switch),
+                    // so multi-tab focus storms cannot hammer /api/auth/ensure-profile.
+                    if (prevUserId !== session.user.id) {
+                        try {
+                            if (typeof sessionStorage !== 'undefined') {
+                                sessionStorage.removeItem(`sp_ensure_profile_ok:${session.user.id}`);
+                            }
+                            if (typeof localStorage !== 'undefined') {
+                                localStorage.removeItem(`sp_ensure_profile_ok:${session.user.id}`);
+                            }
+                        } catch (_) { /* SSR / private-mode Safari */ }
+                    }
                     void ensureUserProfile(session.user, session);
                 }
                 void fetchVipStatus(session.user.id);

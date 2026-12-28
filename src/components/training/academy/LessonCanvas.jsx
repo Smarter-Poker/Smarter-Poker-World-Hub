@@ -1030,22 +1030,20 @@ export default function LessonCanvas({
   function handleToggleFourColorDeck() {
     const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck, colorBlindDeck: false });
     loadStudyNotesSync()
-      .then((mod) => mod?.persistAcademyStudyNotes({
-        prefs: nextPrefs,
-        authedFetchFn: authedFetch,
-        getAccessTokenFn: getAccessToken,
-      }))
+      .then((mod) => mod?.syncAcademyExtendedState(
+        { prefs: nextPrefs },
+        { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+      ))
       .catch(() => {});
   }
 
   function handleSelectFontSize(nextSize) {
     const nextPrefs = updatePrefs({ fontSize: nextSize });
     loadStudyNotesSync()
-      .then((mod) => mod?.persistAcademyStudyNotes({
-        prefs: nextPrefs,
-        authedFetchFn: authedFetch,
-        getAccessTokenFn: getAccessToken,
-      }))
+      .then((mod) => mod?.syncAcademyExtendedState(
+        { prefs: nextPrefs },
+        { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+      ))
       .catch(() => {});
   }
 
