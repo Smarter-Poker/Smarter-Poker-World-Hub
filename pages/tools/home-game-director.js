@@ -10,6 +10,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -292,6 +293,14 @@ export default function HomeGameDirectorPage({
         canonical={canonicalUrl}
         jsonLd={schema}
       />
+      <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Home Game Tournament Director RSS - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
+      </Head>
 
       <ToolPageShell
         slug="home-game-director"
@@ -431,6 +440,36 @@ export default function HomeGameDirectorPage({
           <p className="sd-tool-note">
             {HOME_GAME_DIRECTOR_MODEL_LINE} Split Rule By Field Size: {HOME_GAME_PAYOUT_RULES.map((r) => r.rule).join('; ')}.
           </p>
+          {!isEmbed && (
+            <div className="sd-tool-links">
+              <button
+                type="button"
+                data-testid="print-blind-payout-sheet"
+                className="sd-button sd-primary"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                    window.print();
+                  }
+                }}
+              >
+                Print 1-Page Blind &amp; Payout Sheet
+              </button>
+              <span className="sd-tool-note">
+                Prints Clean Table Sheet With Blind Levels, Prize Pool &amp; Payout Ladder (Powered By Smarter.Poker)
+              </span>
+            </div>
+          )}
+          <style jsx global>{`
+            @media print {
+              header, nav, footer, .sd-tool-related, [data-testid="home-games-seo-footer-kit"] {
+                display: none !important;
+              }
+              body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+              }
+            }
+          `}</style>
         </section>
 
         {!isEmbed && (
@@ -481,9 +520,9 @@ export default function HomeGameDirectorPage({
               title="Save Home Game Structures & Track League Standings Free"
               description="Bookmark Blind Clocks And Payout Templates, Track Home Game Results, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
-              primaryHref="/auth/signup?redirect=/tools/home-game-director&src=home-game-director"
+              primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/tools/home-game-director?players=${metrics.safePlayers}&buyin=${metrics.safeBuyin}&levelMins=${metrics.safeLevelMins}`)}&source=home-games&src=home-game-director`}
               secondaryLabel="Sign In"
-              secondaryHref="/auth/login?redirect=/tools/home-game-director"
+              secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/tools/home-game-director?players=${metrics.safePlayers}&buyin=${metrics.safeBuyin}&levelMins=${metrics.safeLevelMins}`)}`}
             />
 
             <FaqSection faqs={DIRECTOR_FAQS} />

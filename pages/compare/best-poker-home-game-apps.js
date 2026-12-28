@@ -1,4 +1,5 @@
 import React from 'react';
+import Head from 'next/head';
 import AiFanOutGuidePage, { buildAiFanOutGuideSsr } from '../../src/components/seo/AiFanOutGuidePage';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
@@ -11,6 +12,14 @@ export async function getServerSideProps(ctx) {
 export default function BestPokerHomeGameAppsPage(props) {
   return (
     <>
+      <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Best Poker Home Game Apps Comparison RSS - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
+      </Head>
       <AiFanOutGuidePage {...props} unlockGateSlot={<SmarterAccountUnlockGate surface="ai-fanout-best-poker-home-game-apps" />} />
       <div style={{ maxWidth: 1020, margin: '0 auto', padding: '0 18px 48px' }}>
         <HomeGameSeoFooterKit
