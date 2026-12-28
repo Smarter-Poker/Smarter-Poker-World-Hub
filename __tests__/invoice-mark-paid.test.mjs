@@ -133,6 +133,11 @@ test('new weekly invoices retain the same issue-time arithmetic in message and l
         'ECO Charge To Club (Excluded From Amount Due)': 65,
     });
     assert.equal(asAmounts(display.weeklyInvoiceCalculation({ ...live, owed: 0 }))['Credits Applied After Issue'], 10);
+    const sponsored = { ...collection, union_promo_credit: 350, promo_credit_carried: 10, net_before_advances: -35, net_after_advances: -370 };
+    const offset = asAmounts(display.weeklyInvoiceCalculation(row({ calculation: { weekly_collection: sponsored } })));
+    assert.equal(offset['Union Promo Credit'], 350);
+    assert.equal(offset['Prior Balance Carried'], 10);
+    assert.equal(offset['Due To Club Before Advances'], 35);
     assert.equal(display.weeklyInvoiceCalculation(row()), null);
     const credit = display.invoiceRowFromMeta({ source_credit_invoice_id: 'credit', amount: 125, lines: {
         weekly_credit_basis: { version: 1, credit_line: 200, agent_wallet_before_rakeback: 75 },
@@ -441,4 +446,26 @@ test('historical payments without an itemized receipt preserve the paid record w
     const legacy = render(mock.createElement(Details, {row: row({paid: 1200, receipts: [{amount:1200, by_name:'KingFish', can_correct:false, cannot_correct_reason:'Historical Receipt Is Read Only'}]})}));
     assert.match(text(legacy), /Historical Receipt Is Read Only/);
     assert.equal(buttons(legacy).length, 0);
+});
+
+test('small receivable can be carried only by explicit confirmation, never as a payment', async () => {
+    const { mock, render } = host();
+    const requests = [];
+    let current = row({ remaining: 50, can_carry: true });
+    const receivablesRequest = async body => {
+        requests.push(body);
+        if (body.action === 'carry_balance') current = row({ carried: 50, remaining: 0, can_carry: false, can_mark_paid: false });
+        return { ok: true, data: { success: true, payable: true, invoice: current } };
+    };
+    const cards = cardModule(mock);
+    const { default: Live } = compile('../src/components/messenger/InvoicePaymentStatus.js', name => name === 'react' ? mock
+        : name === './AccountingInvoiceCard' ? cards : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : require(name));
+    const element = () => mock.createElement(Live, { invoiceId: row().id, theme });
+    render(element()); await settle();
+    const tree = render(element());
+    assert.equal(requests.length, 1);
+    await press(tree, 'Confirm Carry Over');
+    render(element()); await settle();
+    assert.match(text(render(element())), /50.00 Chips Carried/);
+    assert.deepEqual(requests.filter(x => x.action !== 'status'), [{ action: 'carry_balance', invoiceId: row().id, expectedRemaining: 50 }]);
 });

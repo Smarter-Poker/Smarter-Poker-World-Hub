@@ -312,6 +312,7 @@ export function parseWeeklyClubDetails(value) {
     const basis = settled && settlement.weekly_collection;
     const collection = basis?.version === 1 && basis.basis === 'player_result_plus_rakeback' ? {
         version: 1, basis: basis.basis, player_win_loss: money(basis.player_win_loss),
+        union_promo_credit: nonnegative(basis.union_promo_credit), promo_credit_carried: nonnegative(basis.promo_credit_carried),
         rakeback_credit: money(basis.rakeback_credit), net_before_advances: money(basis.net_before_advances),
     } : null;
     return {
@@ -340,13 +341,15 @@ export function weeklyClubStatementRows(value, fallbackRake) {
     const invoice = details?.settlement;
     const balanceLabel = !invoice ? 'Invoice Balance' : invoice.remaining === 0 ? 'No Balance Due'
         : invoice.direction === 'union owes club' ? 'Invoice Balance · Union To Club' : 'Invoice Balance · Club To Union';
-    const netLabel = basis ? 'After Rakeback, Before Advances' : 'Full Weekly Net';
+    const netLabel = basis?.union_promo_credit > 0 || basis?.promo_credit_carried > 0 ? 'After Credits, Before Advances' : basis ? 'After Rakeback, Before Advances' : 'Full Weekly Net';
     const known = n => typeof n === 'number' && Number.isFinite(n);
     return [
         [known(result) ? result > 0 ? 'Players Lost' : result < 0 ? 'Players Won' : 'Players Net Result' : 'Players Won / Lost', known(result) ? Math.abs(result) : null],
         ['Cash Rake', details?.cash_rake], ['Tournament Rake', details?.tournament_rake],
         ['Total Rake', details?.total_rake ?? fallbackRake],
         ...(basis ? [['Club Rakeback Credit', basis.rakeback_credit]] : []),
+        ...(basis?.union_promo_credit > 0 ? [['Union Promo Credit', basis.union_promo_credit]] : []),
+        ...(basis?.promo_credit_carried > 0 ? [['Prior Balance Carried', basis.promo_credit_carried]] : []),
         [known(net) ? netLabel + (net > 0 ? ' · Club To Union' : net < 0 ? ' · Union To Club' : ' · Even') : netLabel, known(net) ? Math.abs(net) : null],
         [balanceLabel, invoice?.remaining],
     ];

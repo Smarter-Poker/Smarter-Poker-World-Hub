@@ -22,6 +22,12 @@ export default async function handler(req, res) {
         } else if (action === 'status') {
             if (!UUID.test(invoiceId || '')) return res.status(400).json({ success: false, error: 'Invalid invoice' });
             rpc = 'fn_messenger_invoice_payment_status'; args = { p_user: user.id, p_invoice: invoiceId };
+        } else if (action === 'carry_balance') {
+            const expected = req.body.expectedRemaining;
+            if (!UUID.test(invoiceId || '') || !cents(expected) || expected > 100)
+                return res.status(400).json({ success: false, error: 'Select a positive balance up to 100 chips.' });
+            rpc = 'fn_messenger_carry_union_balance';
+            args = { p_user: user.id, p_invoice: invoiceId, p_expected: expected };
         } else if (action === 'record') {
             if (!Array.isArray(payments) || !payments.length || payments.length > 200 || payments.some(p => !p || !UUID.test(p.invoice_id || '') || !UUID.test(p.operation_id || '') || !cents(p.amount) || !cents(p.expected_remaining) || typeof p.reference !== 'string' || !p.reference.trim() || p.reference.length > 256))
                 return res.status(400).json({ success: false, error: 'Enter a valid payment amount and reference' });

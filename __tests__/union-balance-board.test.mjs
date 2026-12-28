@@ -310,7 +310,10 @@ test('the receivables route validates and forwards balance_board and paid_histor
     assert.deepEqual(calls.at(-1), { fn: 'fn_messenger_paid_history', args: { p_user: 'user-1', p_club: KINGS, p_limit: 25, p_before_at: null, p_before_key: null } });
     await call({ action: 'paid_history', clubId: KINGS, limit: 10, before: { before_at: '2026-12-01T00:00:00Z', before_key: 'r:b' } });
     assert.deepEqual(calls.at(-1).args, { p_user: 'user-1', p_club: KINGS, p_limit: 10, p_before_at: '2026-12-01T00:00:00Z', p_before_key: 'r:b' });
+    assert.equal((await call({ action: 'carry_balance', invoiceId: KINGS, expectedRemaining: 100, user: 'forged' })).code, 200);
+    assert.deepEqual(calls.at(-1), { fn: 'fn_messenger_carry_union_balance', args: { p_user: 'user-1', p_invoice: KINGS, p_expected: 100 } });
     const n = calls.length;
+    for (const amount of [0, -1, 100.01, 0.001, '50']) assert.equal((await call({ action: 'carry_balance', invoiceId: KINGS, expectedRemaining: amount })).code, 400);
     for (const bad of [{ clubId: 'x' }, { clubId: KINGS, limit: 0 }, { clubId: KINGS, limit: 101 }, { clubId: KINGS, limit: 2.5 },
         { clubId: KINGS, before: { before_at: 'soon', before_key: 'k' } }, { clubId: KINGS, before: { before_at: '2026-12-01T00:00:00Z' } }])
         assert.equal((await call({ action: 'paid_history', ...bad })).code, 400, JSON.stringify(bad));
