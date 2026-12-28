@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -17,12 +18,12 @@ const LANG_OPTIONS = [
 
 const CLUB_FAQS = [
   {
-    q: 'How Are Local Poker Room Player Demand Signals Counted?',
-    a: 'Smarter.Poker Aggregates Opted-In Local Player Searches, Waitlist Requests, And Nearby Tournament Schedule Checks In Your Metro Area.',
+    question: 'How Are Local Poker Room Player Demand Signals Counted?',
+    answer: 'Smarter.Poker Aggregates Opted-In Local Player Searches, Waitlist Requests, And Nearby Tournament Schedule Checks In Your Metro Area.',
   },
   {
-    q: 'What Does Claiming My Poker Room Listing Unlock?',
-    a: 'Claiming Connects Your Floor Manager Contact To Your Listed Directory Profile, Printable Floor QR Table-Tents, And A Guided Club Commander iPad Demo.',
+    question: 'What Does Claiming My Poker Room Listing Unlock?',
+    answer: 'Claiming Connects Your Floor Manager Contact To Your Listed Directory Profile, Printable Floor QR Table-Tents, And A Guided Club Commander iPad Demo.',
   },
 ];
 
@@ -149,7 +150,7 @@ export default function StartPokerClubPage() {
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
     const qs = params.toString();
-    return qs ? `/start?${qs}` : '/start';
+    return qs ? `/start/hub?${qs}` : '/start/hub';
   }, [router.isReady, router.query, lang]);
 
   const selectLanguage = (nextCode) => {
@@ -1297,6 +1298,8 @@ export default function StartPokerClubPage() {
               )}
             </section>
           </div>
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={CLUB_FAQS} /></div>
         </div>
       </div>
     </>

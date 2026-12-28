@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
@@ -24,12 +25,12 @@ const LANG_OPTIONS = [
 
 const CHARITY_FAQS = [
   {
-    q: 'What Is The Difference Between Cash Prize Split Mode And Non-Cash Donated Prize Mode?',
-    a: 'In Non-Cash Donated Prize & Raffle Mode, 100% Of Entry Donations Plus Table Sponsorships Stay With The Nonprofit While Winners Receive Donated Merchandise Or Trophies.',
+    question: 'What Is The Difference Between Cash Prize Split Mode And Non-Cash Donated Prize Mode?',
+    answer: 'In Non-Cash Donated Prize & Raffle Mode, 100% Of Entry Donations Plus Table Sponsorships Stay With The Nonprofit While Winners Receive Donated Merchandise Or Trophies.',
   },
   {
-    q: 'How Do We Keep A Charity Poker Fundraiser Under 3.5 Hours On A Weeknight Or Gala Evening?',
-    a: 'Our 3.5-Hour Schedule Uses 20-Minute Blind Levels With Big Blind Antes Starting At Level 4 So Casual Donors Enjoy Deep Early Play While Finishing On Time.',
+    question: 'How Do We Keep A Charity Poker Fundraiser Under 3.5 Hours On A Weeknight Or Gala Evening?',
+    answer: 'Our 3.5-Hour Schedule Uses 20-Minute Blind Levels With Big Blind Antes Starting At Level 4 So Casual Donors Enjoy Deep Early Play While Finishing On Time.',
   },
 ];
 
@@ -193,7 +194,7 @@ export default function StartCharityPokerPage() {
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
     const qs = params.toString();
-    return qs ? `/start?${qs}` : '/start';
+    return qs ? `/start/hub?${qs}` : '/start/hub';
   }, [router.isReady, router.query, lang]);
 
   const selectLanguage = (nextCode) => {
@@ -1776,6 +1777,8 @@ export default function StartCharityPokerPage() {
               )}
             </section>
           </div>
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={CHARITY_FAQS} /></div>
         </div>
       </div>
     </>

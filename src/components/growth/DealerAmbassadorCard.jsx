@@ -6,7 +6,7 @@
  * `DEALER-XXXXXX` Ambassador Card via `/api/growth/dealer-ambassador`, renders
  * an inline ISO/IEC 18004 QR SVG (`renderQrSvgString`), displays live referral
  * counters (`referred_hosts_count`, `referred_players_count`,
- * `referred_clubs_count`), and copies `/start?dealer=DEALER-XXXXXX` in 1 tap.
+ * `referred_clubs_count`), and copies `/start/hub?dealer=DEALER-XXXXXX` in 1 tap.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -168,13 +168,13 @@ export default function DealerAmbassadorCard() {
   }, [fetchAmbassadorCard]);
 
   const dealerCode = card?.dealerCode || '';
-  const referralPath = dealerCode ? `/start?dealer=${dealerCode}` : '/start';
-  const referralFullUrl = dealerCode ? `https://smarter.poker/start?dealer=${dealerCode}` : 'https://smarter.poker/start';
+  const referralPath = dealerCode ? `/start/hub?dealer=${dealerCode}` : '/start/hub';
+  const referralFullUrl = dealerCode ? `https://smarter.poker/start/hub?dealer=${dealerCode}` : 'https://smarter.poker/start';
 
   const qrSvgMarkup = useMemo(() => {
     if (!dealerCode || !SAFE_DEALER_CODE_RE.test(dealerCode)) return '';
     try {
-      return renderQrSvgString(`https://smarter.poker/start?dealer=${dealerCode}`, {
+      return renderQrSvgString(`https://smarter.poker/start/hub?dealer=${dealerCode}`, {
         pixelSize: 156,
         darkColor: '#06101f',
         lightColor: '#ffffff',

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
@@ -39,12 +40,12 @@ const WEEKDAY_OPTIONS = [
 
 const HOME_GAME_FAQS = [
   {
-    q: 'Does The Smarter.Poker Home Game Blind Clock Work Offline In Basements?',
-    a: 'Yes. Offline Basement Mode Automatically Saves Your Active Blind Level, Countdown Seconds, And Chip Structure Locally So Refreshing Or Losing Wi-Fi Never Resets Your Clock.',
+    question: 'Does The Smarter.Poker Home Game Blind Clock Work Offline In Basements?',
+    answer: 'Yes. Offline Basement Mode Automatically Saves Your Active Blind Level, Countdown Seconds, And Chip Structure Locally So Refreshing Or Losing Wi-Fi Never Resets Your Clock.',
   },
   {
-    q: 'How Do Seated Players View The Synchronized Pocket Blind Clock On Their Phones?',
-    a: 'Players Scan Your TV Or Printable Table-Tent QR Code To Open A Live Synchronized Pocket Blind Clock And Confirm Their Seat In Seconds.',
+    question: 'How Do Seated Players View The Synchronized Pocket Blind Clock On Their Phones?',
+    answer: 'Players Scan Your TV Or Printable Table-Tent QR Code To Open A Live Synchronized Pocket Blind Clock And Confirm Their Seat In Seconds.',
   },
 ];
 
@@ -438,7 +439,7 @@ export default function StartHomeGamePage() {
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
     const qs = params.toString();
-    return qs ? `/start?${qs}` : '/start';
+    return qs ? `/start/hub?${qs}` : '/start/hub';
   }, [router.isReady, router.query, lang]);
 
   const selectLanguage = (nextCode) => {
@@ -2442,6 +2443,8 @@ export default function StartHomeGamePage() {
               </section>
             </div>
           )}
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={HOME_GAME_FAQS} /></div>
         </div>
       </div>
     </>

@@ -30,7 +30,7 @@ const CORE_HUB_LINKS = [
   { href: '/hub/poker-series', label: 'Live Poker Series Schedules' },
   { href: '/hub/poker-tours', label: 'Major Poker Tours (WSOP, WPT, RGPS, MSPT)' },
   { href: '/freerolls', label: 'Daily Free Poker Freerolls' },
-  { href: '/start', label: 'Poker Organizer, Host, Charity & Club Setup Hub' },
+  { href: '/start/hub', label: 'Poker Organizer, Host, Charity & Club Setup Hub' },
   { href: '/start/home-game', label: 'Home Game Chip Calculator, TV Clock & QR Table-Tent Kit' },
   { href: '/start/poker-club', label: 'Poker Room Live Demand & Directory Claim Setup' },
   { href: '/start/charity-poker', label: 'Charity Poker Fundraiser Planner & Sponsor Page Builder' },

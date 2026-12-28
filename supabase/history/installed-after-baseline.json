@@ -3442,7 +3442,7 @@
     },
     {
       "path": "supabase/migrations/20261228211835_poker_growth_lead_engine_phase2.sql",
-      "sha256": "d1e95e6f92898dc82d0d5ea15a749b74cf3daf8d2fda260e97acdb9123738ed5",
+      "sha256": "f352488cba814d1da6b7ebbbe692690f248a0681ed1aa4a98acbeab8cdf6e167",
       "installedVersion": "20261228211835",
       "installedName": "poker_growth_lead_engine_phase2"
     }

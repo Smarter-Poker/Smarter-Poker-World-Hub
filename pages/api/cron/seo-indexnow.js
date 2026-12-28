@@ -54,7 +54,7 @@ export const PRIORITY_WAVE_PATHS = Object.freeze([
   '/tools/plo-matchups/aakk-ds-vs-jt98-ds',
   '/tools/push-fold/10bb-btn-push-fold',
   '/hub/personal-assistant',
-  '/start',
+  '/start/hub',
   '/start/home-game',
   '/start/poker-club',
   '/start/charity-poker',

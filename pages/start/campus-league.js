@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
@@ -18,12 +19,12 @@ const LANG_OPTIONS = [
 
 const CAMPUS_FAQS = [
   {
-    q: 'How Does The Semester Points Leaderboard Formula Work?',
-    a: 'Points Follow 100 * Sqrt(Field / Finish), Rewarding Deep Runs In Large Student Or Corporate Turnouts Without Allowing One Huge Night To Lock Out Consistency.',
+    question: 'How Does The Semester Points Leaderboard Formula Work?',
+    answer: 'Points Follow 100 * Sqrt(Field / Finish), Rewarding Deep Runs In Large Student Or Corporate Turnouts Without Allowing One Huge Night To Lock Out Consistency.',
   },
   {
-    q: 'Why Does The Weeknight Turbo Schedule Target 2.5 Hours?',
-    a: 'A 2.5-Hour Structure With 15-Minute Levels Wraps Up Cleanly Before 10:30 PM For Weeknight Campus Meetings And After-Work Team Events.',
+    question: 'Why Does The Weeknight Turbo Schedule Target 2.5 Hours?',
+    answer: 'A 2.5-Hour Structure With 15-Minute Levels Wraps Up Cleanly Before 10:30 PM For Weeknight Campus Meetings And After-Work Team Events.',
   },
 ];
 
@@ -113,7 +114,7 @@ export default function StartCampusLeaguePage() {
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
     const qs = params.toString();
-    return qs ? `/start?${qs}` : '/start';
+    return qs ? `/start/hub?${qs}` : '/start/hub';
   }, [router.isReady, router.query, lang]);
 
   const selectLanguage = (nextCode) => {
@@ -936,6 +937,8 @@ export default function StartCampusLeaguePage() {
               )}
             </section>
           </div>
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={CAMPUS_FAQS} /></div>
         </div>
       </div>
     </>

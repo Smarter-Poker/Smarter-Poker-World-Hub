@@ -75,7 +75,7 @@ https://smarter.poker/about is the page that states it.
 
 ## Organizer Start Kits, Charity Fundraiser Planners & Zero-Cookie Embeds
 
-- Poker Organizer, Host, Club & Charity Start Hub: https://smarter.poker/start
+- Poker Organizer, Host, Club & Charity Start Hub: https://smarter.poker/start/hub
 - Home Game Chip Calculator, TV Blind Clock & Printable QR Table-Tent Kit: https://smarter.poker/start/home-game
 - Poker Club Live Player Demand & Room Listing Claim Setup: https://smarter.poker/start/poker-club
 - Charity Poker Fundraiser Planner, Table Sponsor Calculator & Public RSVP Builder: https://smarter.poker/start/charity-poker

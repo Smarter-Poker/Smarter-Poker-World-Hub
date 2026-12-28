@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -17,12 +18,12 @@ const LANG_OPTIONS = [
 
 const VENDOR_FAQS = [
   {
-    q: 'Can Casino Party Rental Companies And Bar Poker Leagues Co-Brand QR Table-Tents?',
-    a: 'Yes. Enter Your Company Or League Name To Print High-Contrast Folded QR Table-Tents Displaying Powered By Your Company x Smarter.Poker Across Every Rental Table.',
+    question: 'Can Casino Party Rental Companies And Bar Poker Leagues Co-Brand QR Table-Tents?',
+    answer: 'Yes. Enter Your Company Or League Name To Print High-Contrast Folded QR Table-Tents Displaying Powered By Your Company x Smarter.Poker Across Every Rental Table.',
   },
   {
-    q: 'How Many Dealers And 500-Chip Cases Are Recommended For Multi-Table Events?',
-    a: 'Our Fleet Calculator Budgets 1 Active Dealer Per Table Plus 1 Relief Breaker Every 4 Tables, Along With 1 Standard 500-Chip Case For Every 14 Seated Players.',
+    question: 'How Many Dealers And 500-Chip Cases Are Recommended For Multi-Table Events?',
+    answer: 'Our Fleet Calculator Budgets 1 Active Dealer Per Table Plus 1 Relief Breaker Every 4 Tables, Along With 1 Standard 500-Chip Case For Every 14 Seated Players.',
   },
 ];
 
@@ -129,7 +130,7 @@ export default function StartCasinoVendorPage() {
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
     const qs = params.toString();
-    return qs ? `/start?${qs}` : '/start';
+    return qs ? `/start/hub?${qs}` : '/start/hub';
   }, [router.isReady, router.query, lang]);
 
   const selectLanguage = (nextCode) => {
@@ -1045,6 +1046,8 @@ export default function StartCasinoVendorPage() {
               )}
             </section>
           </div>
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={VENDOR_FAQS} /></div>
         </div>
       </div>
     </>

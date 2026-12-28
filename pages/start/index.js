@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -170,12 +171,12 @@ const LANG_OPTIONS = [
 
 const START_HUB_FAQS = [
   {
-    q: 'Are Smarter.Poker Tournament Clocks And QR Table-Tents Free For Hosts And Nonprofits?',
-    a: 'Yes. Home Game Hosts, Charity Fundraiser Chairs, Bar Leagues, And Campus Organizers Can Run Live TV Blind Clocks And Print QR Table-Tents At No Cost.',
+    question: 'Are Smarter.Poker Tournament Clocks And QR Table-Tents Free For Hosts And Nonprofits?',
+    answer: 'Yes. Home Game Hosts, Charity Fundraiser Chairs, Bar Leagues, And Campus Organizers Can Run Live TV Blind Clocks And Print QR Table-Tents At No Cost.',
   },
   {
-    q: 'Do Players Need To Download An App To Scan A Table QR Code?',
-    a: 'No App Download Is Needed. Scanning Opens The Synchronized Mobile Pocket Blind Clock And Seat Check-In Directly In Any Smartphone Browser Or SMS App.',
+    question: 'Do Players Need To Download An App To Scan A Table QR Code?',
+    answer: 'No App Download Is Needed. Scanning Opens The Synchronized Mobile Pocket Blind Clock And Seat Check-In Directly In Any Smartphone Browser Or SMS App.',
   },
 ];
 
@@ -625,6 +626,8 @@ export default function StartHubPage() {
             </div>
           </section>
 
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={START_HUB_FAQS} /></div>
           <footer
             style={{
               marginTop: '32px',

@@ -495,6 +495,28 @@ test('Phase 2 MCP tools (plan_charity_poker_fundraiser & get_charity_poker_state
   }
 });
 
+test('Phase 2 routing & postal-address hardening: /start/hub and all 6 vertical routes bypass redditStart edge middleware, and receipt emails import canonical POSTAL_ADDRESS', async () => {
+  const { isStartDocumentPath } = await import('../src/lib/redditStart/paths.mjs');
+  const growthRoutes = [
+    '/start/hub',
+    '/start/home-game',
+    '/start/poker-club',
+    '/start/charity-poker',
+    '/start/play-online',
+    '/start/casino-vendor',
+    '/start/campus-league',
+  ];
+  assert.equal(growthRoutes.length, 7);
+  for (const r of growthRoutes) {
+    assert.equal(isStartDocumentPath(r), false, `${r} must not be intercepted by redditStart edge middleware`);
+  }
+  const dealerCardSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/DealerAmbassadorCard.jsx'), 'utf8');
+  assert.ok(dealerCardSrc.includes('/start/hub'), 'DealerAmbassadorCard must route referrals to /start/hub');
+
+  const receiptSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/growthReceiptDelivery.server.mjs'), 'utf8');
+  assert.ok(receiptSrc.includes("../email/postalAddress.mjs"), 'growthReceiptDelivery must import canonical POSTAL_ADDRESS');
+});
+
 test('poker-club room search uses shared VENUE_SEARCH paced budget instead of raw setTimeout', () => {
   assert.ok(VENUE_SEARCH.minGapMs >= 600);
   assert.equal(VENUE_SEARCH.limit.max, VENUE_SEARCH.ceiling + VENUE_SEARCH.direct);

@@ -17,13 +17,14 @@
  */
 
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
+import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { durableCallerKey } from '../apiRateLimit.js';
 import { VERTICAL_CONFIG } from './pokerLeadEngine.mjs';
 import { issueGrowthUnsubscribeToken } from './pokerLeadTokens.server.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
-const POSTAL_ADDRESS = 'Smarter.Poker, 9624 Cicero Ave, Oak Lawn, IL 60453';
+const POSTAL_ADDRESS = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
 
 function escapeHtml(raw) {
   return String(raw ?? '')

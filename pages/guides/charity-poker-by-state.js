@@ -11,6 +11,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import {
   CHARITY_COMPLIANCE_DISCLAIMER,
@@ -61,12 +62,12 @@ export async function getServerSideProps({ req, res, query }) {
 
 const GUIDE_FAQS = [
   {
-    q: 'Should A Nonprofit Charity Poker Night Use Cash Prizes Or Donated Non-Cash Prizes?',
-    a: 'Prize Rules Vary By State. Many Jurisdictions Favor Donated Non-Cash Merchandise And Raffle Formats, While Licensed Millionaire Party Or Charitable Gaming States Allow Regulated Cash Splits. Always Confirm Directly With Your State Agency.',
+    question: 'Should A Nonprofit Charity Poker Night Use Cash Prizes Or Donated Non-Cash Prizes?',
+    answer: 'Prize Rules Vary By State. Many Jurisdictions Favor Donated Non-Cash Merchandise And Raffle Formats, While Licensed Millionaire Party Or Charitable Gaming States Allow Regulated Cash Splits. Always Confirm Directly With Your State Agency.',
   },
   {
-    q: 'How Can Table Sponsorships Cover Event Overhead Before Cards Are In The Air?',
-    a: 'Selling $250 To $500 Branded Table Sponsorships With Custom Printed QR Table-Tents Covers Equipment And Refreshment Costs Up Front So Donor Proceeds Go To Your Cause.',
+    question: 'How Can Table Sponsorships Cover Event Overhead Before Cards Are In The Air?',
+    answer: 'Selling $250 To $500 Branded Table Sponsorships With Custom Printed QR Table-Tents Covers Equipment And Refreshment Costs Up Front So Donor Proceeds Go To Your Cause.',
   },
 ];
 
@@ -463,6 +464,8 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
               No State Matched Your Search Filter. Press Escape Or Clear To View All 51 Jurisdictions.
             </div>
           )}
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={GUIDE_FAQS} /></div>
         </div>
       </div>
     </>

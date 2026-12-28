@@ -139,7 +139,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.growth_live_clocks TO servi
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.growth_dealer_ambassadors TO service_role;
 
 -- 5. Atomic Counter & Account-Conversion RPCs (service_role only)
-CREATE OR REPLACE FUNCTION public.fn_growth_increment_venue_demand(
+CREATE FUNCTION public.fn_growth_increment_venue_demand(
     p_venue_key text,
     p_venue_slug text,
     p_venue_name text,
@@ -195,7 +195,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.fn_growth_increment_event_counters(
+CREATE FUNCTION public.fn_growth_increment_event_counters(
     p_table_code text,
     p_invite_delta integer DEFAULT 0,
     p_rsvp_delta integer DEFAULT 0,
@@ -247,7 +247,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.fn_growth_link_user_conversion(
+CREATE FUNCTION public.fn_growth_link_user_conversion(
     p_user_id uuid,
     p_email text DEFAULT NULL,
     p_phone_e164 text DEFAULT NULL,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
+import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
@@ -165,12 +166,12 @@ const FORMAT_OPTIONS = ['NLH', 'PLO4', 'PLO5', 'MTT Freerolls'];
 
 const PLAY_ONLINE_FAQS = [
   {
-    q: 'How Does The 3-Hand NLH And PLO EV Spot Quiz Work?',
-    a: 'Each Hand Presents A Real Preflop Or Postflop Tournament And Cash Game Decision With Instant Solver-Backed EV Explanations.',
+    question: 'How Does The 3-Hand NLH And PLO EV Spot Quiz Work?',
+    answer: 'Each Hand Presents A Real Preflop Or Postflop Tournament And Cash Game Decision With Instant Solver-Backed EV Explanations.',
   },
   {
-    q: 'How Do Daily Freeroll Passes Work On Smarter.Poker?',
-    a: 'Completing Step 1 Unlocks Free-Entry Daily Freeroll Schedules And Play-Credit Online Table Invites With Friends.',
+    question: 'How Do Daily Freeroll Passes Work On Smarter.Poker?',
+    answer: 'Completing Step 1 Unlocks Free-Entry Daily Freeroll Schedules And Play-Credit Online Table Invites With Friends.',
   },
 ];
 
@@ -235,7 +236,7 @@ export default function StartPlayOnlinePage() {
     }
     if (lang === 'es' || lang === 'pt') params.set('lang', lang);
     const qs = params.toString();
-    return qs ? `/start?${qs}` : '/start';
+    return qs ? `/start/hub?${qs}` : '/start/hub';
   }, [router.isReady, router.query, lang]);
 
   const selectLanguage = (nextCode) => {
@@ -1309,6 +1310,8 @@ export default function StartPlayOnlinePage() {
               </div>
             )}
           </section>
+
+          <div style={{ marginTop: '28px' }}><FaqSection faqs={PLAY_ONLINE_FAQS} /></div>
         </div>
       </div>
     </>

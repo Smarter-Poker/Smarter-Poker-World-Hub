@@ -62,7 +62,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - Preflop Range Matrix: https://smarter.poker/tools/preflop-ranges
 - Tournament ICM Calculator: https://smarter.poker/tools/icm-calculator
 - Webmaster & Poker Site Embeds: https://smarter.poker/tools/embeds (Raw Markdown: https://smarter.poker/tools/embeds.md)
-- Organizer Start Hub (Home Games, Clubs, Charities, Online Tables, Vendors & Campus Leagues): https://smarter.poker/start | https://smarter.poker/start/home-game | https://smarter.poker/start/poker-club | https://smarter.poker/start/charity-poker | https://smarter.poker/start/play-online | https://smarter.poker/start/casino-vendor | https://smarter.poker/start/campus-league
+- Organizer Start Hub (Home Games, Clubs, Charities, Online Tables, Vendors & Campus Leagues): https://smarter.poker/start/hub | https://smarter.poker/start/home-game | https://smarter.poker/start/poker-club | https://smarter.poker/start/charity-poker | https://smarter.poker/start/play-online | https://smarter.poker/start/casino-vendor | https://smarter.poker/start/campus-league
 - Charity Poker Fundraiser 50-State & DC Organizer Guides & Blind Structure: https://smarter.poker/guides/charity-poker-by-state | https://smarter.poker/templates/charity-poker-blind-structure | https://smarter.poker/embed/home-game-clock | https://smarter.poker/embed/charity-calculator | https://smarter.poker/compare/smarter-poker-vs-meetup | https://smarter.poker/compare/club-commander-vs-pokeratlas
 
 ## High-Intent Public Feature Guides
