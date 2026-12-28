@@ -112,13 +112,13 @@ export const SHOP_PURCHASES = {
 };
 
 export const CART_ITEMS = [
-  { id: 'hoodie-neural-l', productId: 'hoodie-neural', catalogId: 'hoodie-neural', variantId: 'hoodie-neural-l', name: 'Diamond Altitude Hoodie', variantLabel: 'Black / L', price: 60, priceDiamonds: 6000, quantity: 1, size: 'L', type: 'merch', image: '/images/merch/neural-steel/mockups/diamond-altitude-hoodie.webp' },
-  { id: 'hat-diamond', productId: 'hat-diamond', catalogId: 'hat-diamond', name: 'Neural Steel Diamond Hat', price: 30, priceDiamonds: 3000, quantity: 2, type: 'merch', image: '/images/merch/neural-steel/mockups/diamond-dad-hat.webp' },
+  { id: 'signature-hoodie-black-white-l', productId: 'signature-hoodie-black-white', catalogId: 'signature-hoodie-black-white', variantId: 'signature-hoodie-black-white-l', name: 'Signature Hoodie · Black / White', variantLabel: 'Black / L', price: 79, priceDiamonds: 7900, quantity: 1, size: 'L', type: 'merch', image: '/images/merch/neural-steel/mockups/signature-hoodie-black-white.webp' },
+  { id: 'spade-black-sapphire', productId: 'spade-black-sapphire', catalogId: 'spade-black-sapphire', name: 'Sapphire Spade Snapback · Black', price: 49, priceDiamonds: 4900, quantity: 2, type: 'merch', image: '/images/merch/neural-steel/mockups/spade-black-sapphire.webp' },
 ];
 
 const v = (id, size, price, stock = 25) => ({ id, size, color: 'Black', price_usd: price, price_diamonds: Math.ceil(price * 100), stock, in_stock: stock > 0, fulfillment_ready: true });
 const merch = (id, name, category, price, variants = null, extra = {}) => ({
-  id, name, description: `${name} From The Smarter.Poker Neural Steel Collection.`, category,
+  id, name, description: `${name} From The Smarter.Poker Signature Collection.`, category,
   price_usd: price, price_diamonds: Math.ceil(price * 100), in_stock: true, stock: 40,
   has_variants: Boolean(variants), variants: variants || [], fulfillment_ready: true,
   fulfillment_provider: 'printful', made_to_order: true, requires_shipping: true, ...extra,
@@ -128,21 +128,21 @@ export const MERCH_CATALOG = {
   data: {
     currency: 'usd', catalog_available: true,
     items: [
-      merch('hoodie-neural', 'Diamond Altitude Hoodie', 'apparel', 60, [v('hoodie-neural-s', 'S', 60), v('hoodie-neural-m', 'M', 60), v('hoodie-neural-l', 'L', 60), v('hoodie-neural-xl', 'XL', 64, 0)]),
-      merch('tshirt-gto', 'Royal Circuit Tee', 'apparel', 32, [v('tshirt-gto-m', 'M', 32), v('tshirt-gto-l', 'L', 32)]),
-      merch('hat-diamond', 'Neural Steel Diamond Hat', 'headwear', 30),
-      merch('card-protector-gold', 'Gold Card Protector', 'tabletop', 25, null, { fulfillment_provider: 'inhouse', made_to_order: false }),
-      merch('deck-premium', 'Premium Playing Cards', 'tabletop', 15, null, { fulfillment_provider: 'inhouse', made_to_order: false }),
-      merch('chip-set-500', '500 Piece Chip Set', 'tabletop', 199.99, null, { fulfillment_provider: 'inhouse', made_to_order: false }),
+      merch('signature-hoodie-black-white', 'Signature Hoodie · Black / White', 'apparel', 79, [v('signature-hoodie-black-white-s', 'S', 79), v('signature-hoodie-black-white-m', 'M', 79), v('signature-hoodie-black-white-l', 'L', 79), v('signature-hoodie-black-white-xl', 'XL', 79, 0)]),
+      merch('signature-tee-black-white', 'Signature Tee · Black / White', 'apparel', 39, [v('signature-tee-black-white-m', 'M', 39), v('signature-tee-black-white-l', 'L', 39)]),
+      merch('spade-black-sapphire', 'Sapphire Spade Snapback · Black', 'headwear', 49),
+      merch('tumbler-arctic-silver', 'Arctic Silver Tumbler · 20 oz', 'lifestyle', 29, null, { fulfillment_provider: 'inhouse', made_to_order: false }),
+      merch('poker-deck-sapphire', 'Sapphire Two-Way Spade Poker Playing Cards', 'tabletop', 25, null, { fulfillment_provider: 'inhouse', made_to_order: false }),
+      merch('desk-mat-sapphire-black', 'Sapphire Black Desk Mat · 32 × 16 in', 'accessories', 25, null, { fulfillment_provider: 'inhouse', made_to_order: false }),
     ],
   },
 };
 MERCH_CATALOG.data.count = MERCH_CATALOG.data.items.length;
 
 export const WISHLIST = [
-  { id: uuid(401), product_id: 'hoodie-neural', product_type: 'merch', product_name: 'Diamond Altitude Hoodie', product_price: 60, created_at: ago(3) },
-  { id: uuid(402), product_id: 'chip-set-500', product_type: 'merch', product_name: '500 Piece Chip Set', product_price: 199.99, created_at: ago(50) },
-  { id: uuid(403), product_id: 'deck-premium', product_type: 'merch', product_name: 'Premium Playing Cards', product_price: 15, created_at: ago(200) },
+  { id: uuid(401), product_id: 'signature-hoodie-black-white', product_type: 'merch', product_name: 'Signature Hoodie · Black / White', product_price: 79, created_at: ago(3) },
+  { id: uuid(402), product_id: 'desk-mat-sapphire-black', product_type: 'merch', product_name: 'Sapphire Black Desk Mat · 32 × 16 in', product_price: 25, created_at: ago(50) },
+  { id: uuid(403), product_id: 'poker-deck-sapphire', product_type: 'merch', product_name: 'Sapphire Two-Way Spade Poker Playing Cards', product_price: 25, created_at: ago(200) },
 ];
 
 export const ORDER_ID = 'b7f3c2d1-5e4a-4b6c-9d8e-0f1a2b3c4d5e';

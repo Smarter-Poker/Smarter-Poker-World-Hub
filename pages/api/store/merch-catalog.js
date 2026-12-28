@@ -29,6 +29,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import { approvedMerchById, isApprovedMerch, signatureMerch } from '../../../src/data/signatureMerch.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -51,6 +52,7 @@ function getSupabase() {
 }
 
 const DIAMONDS_PER_DOLLAR = 100;
+const approvedIds = signatureMerch.map((item) => item.key);
 const MAX_ITEMS = 200;
 const MAX_VARIANTS = 1_000;
 
@@ -106,6 +108,7 @@ export default async function handler(req, res) {
                     .from('merchandise_items')
                     .select('id, name, description, category, image_url, price_usd, price_diamonds, sort_order, stock, has_variants, metadata')
                     .eq('is_active', true)
+                    .in('id', approvedIds)
                     .order('sort_order', { ascending: true })
                     .order('name', { ascending: true })
                     // Strict reads include one sentinel row so a bounded query
@@ -123,6 +126,7 @@ export default async function handler(req, res) {
                         .from('merchandise_item_variants')
                         .select('id, item_id, sku, size, color, price_usd, price_diamonds, stock, sort_order, metadata')
                         .eq('is_active', true)
+                        .in('item_id', approvedIds)
                         .order('sort_order', { ascending: true })
                         .order('sku', { ascending: true })
                         .limit(MAX_VARIANTS + (strict ? 1 : 0)),
@@ -151,7 +155,8 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: 'Failed to load catalog' });
         }
 
-        const items = Array.isArray(catalogRows.itemRows) ? catalogRows.itemRows : [];
+        const items = Array.isArray(catalogRows.itemRows)
+            ? catalogRows.itemRows.filter((item) => isApprovedMerch(item.id)) : [];
         if (strict && items.length > MAX_ITEMS) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(503).json({ success: false, error: 'The Active Merchandise Catalog Exceeds Its Verified Release Bound.' });
@@ -265,7 +270,8 @@ export default async function handler(req, res) {
                 name: item.name,
                 description: item.description || null,
                 category: item.category || null,
-                image_url: item.image_url || null,
+                image_url: approvedMerchById(item.id).image,
+                right_sleeve_image_url: approvedMerchById(item.id).rightSleeveImage || null,
                 // display prices — authoritative pricing happens at checkout
                 price_usd: basePriceUsd,
                 price_diamonds: basePriceDiamonds,

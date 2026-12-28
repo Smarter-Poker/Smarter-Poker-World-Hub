@@ -1,4 +1,4 @@
-import { signatureMerch } from '../../data/signatureMerch.mjs';
+import { approvedMerchById, signatureMerch } from '../../data/signatureMerch.mjs';
 import { MERCHANDISE } from '../../data/diamondStoreData';
 
 const UNSHIPPED_MERCH_IMAGES = new Set([
@@ -41,6 +41,7 @@ export function resolveReviewedMerchArt(productId) {
   const atlasPosition = LEGACY_MERCH_ATLAS_POSITIONS.get(id) || null;
   return {
     image: image || (atlasPosition ? LEGACY_MERCH_ATLAS : null),
+    rightSleeveImage: approvedMerchById(id)?.rightSleeveImage || null,
     atlasPosition,
     reviewed: Boolean(image || atlasPosition),
   };

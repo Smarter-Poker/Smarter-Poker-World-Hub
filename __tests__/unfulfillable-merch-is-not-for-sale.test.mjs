@@ -1,4 +1,6 @@
+import * as signatureMerch from '../src/data/signatureMerch.mjs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fakeSupabase, response } from './helpers/api-route-vm.mjs';
@@ -37,14 +39,62 @@ test('every sale path filters inactive merchandise, so an off-sale row cannot be
   }
 });
 
+test('only approved identities reach new sales even if retired rows are reactivated', async () => {
+  const { isApprovedMerch, approvedMerchById, signatureMerch: designs } = signatureMerch;
+  assert.equal(designs.length, 54);
+  for (const item of designs) {
+    assert.equal(isApprovedMerch(item.key), true);
+    assert.equal(approvedMerchById(item.key), item);
+  }
+  for (const id of ['tshirt-gto', 'hoodie-neural', 'hat-diamond', 'unreviewed', '__proto__', null]) {
+    assert.equal(isApprovedMerch(id), false);
+    assert.equal(approvedMerchById(id), undefined);
+  }
+  const route = (name) => readFile(new URL('../pages/api/store/' + name + '.js', import.meta.url), 'utf8');
+  assert.match(await route('create-checkout-session'), /if \(!isApprovedMerch\(item\?\.id\)\) \{\s*throw new CheckoutInputError\('ITEM_NOT_FOUND'/);
+  assert.match(await route('purchase-with-diamonds'), /!requestedIds\.every\(isApprovedMerch\)\) \{\s*return res.status\(400\)/);
+});
+
+test('a mixed Stripe cart with a retired product is refused before reservation or billing', async () => {
+  const source = await readFile(new URL('../pages/api/store/create-checkout-session.js', import.meta.url), 'utf8');
+  const checkout = source.slice(source.indexOf('async function prepareCheckout('), source.indexOf('function isMissingStripeCheckout('));
+  const inputError = source.slice(source.indexOf('class CheckoutInputError '), source.indexOf('function isConcurrentStripeReplay('));
+  const prepare = runInNewContext([inputError, checkout, 'prepareCheckout'].join('\n'), {
+    isApprovedMerch: signatureMerch.isApprovedMerch,
+    getSupabase() { assert.fail('unapproved line reached the database'); },
+  });
+  const approved = { id: 'polo-onyx-white', name: 'Polo', quantity: 1 };
+  for (const id of ['tshirt-gto', 'hoodie-neural', 'hat-diamond', 'unreviewed']) {
+    await assert.rejects(prepare('merchandise', [approved, { ...approved, id }]), { code: 'ITEM_NOT_FOUND' });
+  }
+});
+
+test('cart contents and badge agree after retirement without modifying order records', () => {
+  const { isVisibleCartLine, visibleCartCount } = signatureMerch;
+  const items = [
+    { id: 'hoodie-neural::large', quantity: 3 },
+    { id: 'legacy', catalogId: 'tshirt-gto', quantity: 1 },
+    { id: 'signature-tee-black-white::small', quantity: 2 },
+    { id: 'opaque', catalogId: 'polo-onyx-white', quantity: 2 },
+    { type: 'diamonds', quantity: 1 },
+    { type: 'vip', quantity: 1 },
+  ];
+  assert.deepEqual(items.filter(isVisibleCartLine), items.slice(2));
+  assert.equal(visibleCartCount({ items }), 6);
+  assert.equal(items.length, 6);
+});
+
 test('a required option cannot disappear and leave the parent item for sale', async () => {
   const failures = {};
-  const size = { id: 'size-m', item_id: 'tee', stock: 7, is_active: false };
+  const size = { id: 'size-m', item_id: 'signature-tee-black-white', stock: 7, is_active: false };
   const client = fakeSupabase({
     tables: {
       merchandise_items: [
-        { id: 'tee', is_active: true, has_variants: true, stock: null, price_usd: 39 },
-        { id: 'hat', is_active: true, has_variants: false, stock: null, price_usd: 49 },
+        ...['hoodie-neural', 'tshirt-gto', 'unreviewed'].map((id) => ({
+          id, is_active: true, has_variants: false, stock: 5, price_usd: 29,
+        })),
+        { id: 'signature-tee-black-white', is_active: true, has_variants: true, stock: null, price_usd: 39 },
+        { id: 'spade-black-sapphire', is_active: true, has_variants: false, stock: null, price_usd: 49 },
       ],
       merchandise_item_variants: [size],
     },
@@ -52,6 +102,7 @@ test('a required option cannot disappear and leave the parent item for sale', as
   });
   const { default: handler } = await loadRoute('pages/api/store/merch-catalog.js', {
     imports: {
+      signatureMerch,
       supabaseServerClient: { createClient: () => client },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
       apiErrorHandler: { reportApiError() {} },
@@ -67,15 +118,16 @@ test('a required option cannot disappear and leave the parent item for sale', as
     if (outage) failures.merchandise_item_variants = 'read failed';
     const res = await catalog();
     assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.items.length, 2);
     assert.equal(res.body.data.variants_available, !outage);
     if (outage) assert.match(res.headers['Cache-Control'], /no-store/);
-    const tee = res.body.data.items.find((item) => item.id === 'tee');
+    const tee = res.body.data.items.find((item) => item.id === 'signature-tee-black-white');
     assert.equal(tee.has_variants, true);
     assert.deepEqual(tee.variants, []);
     assert.equal(tee.stock, 0);
     assert.equal(tee.in_stock, false);
     const available = await catalog({ in_stock_only: '1' });
-    assert.deepEqual(available.body.data.items.map((item) => item.id), ['hat']);
+    assert.deepEqual(available.body.data.items.map((item) => item.id), ['spade-black-sapphire']);
     assert.equal((await catalog({ strict: '1' })).statusCode, 503);
   }
 
@@ -83,7 +135,7 @@ test('a required option cannot disappear and leave the parent item for sale', as
   size.is_active = true;
   const restored = await catalog({ strict: '1', in_stock_only: '1' });
   assert.equal(restored.statusCode, 200);
-  const tee = restored.body.data.items.find((item) => item.id === 'tee');
+  const tee = restored.body.data.items.find((item) => item.id === 'signature-tee-black-white');
   assert.equal(tee.stock, 7);
   assert.equal(tee.variants[0].id, size.id);
 });

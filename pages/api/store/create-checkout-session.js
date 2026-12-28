@@ -1,4 +1,5 @@
 import { hasUsedIntroCard, vipAcquisitionMetadata } from '../../../src/lib/store/vipCheckoutPreflight.mjs';
+import { approvedMerchById, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import { refundedIntroSession, releaseRefundedIntro } from '../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -1179,7 +1180,7 @@ async function prepareCheckout(type, items, { requireCurrentDiamondCatalog = fal
 
   const MAX_ORDER_TOTAL_CENTS = 200000;
   for (const item of items) {
-    if (!item?.id || typeof item.id !== 'string' || item.id.length > 160) {
+    if (!isApprovedMerch(item?.id)) {
       throw new CheckoutInputError('ITEM_NOT_FOUND', 'That item is no longer available');
     }
     if (!item.name || typeof item.name !== 'string' || item.name.length > 200) {
@@ -1319,7 +1320,7 @@ async function prepareCheckout(type, items, { requireCurrentDiamondCatalog = fal
       // keeps compatibility with an older RPC response shape.
       price: priceCents / 100,
       priceCents,
-      image: catalog.image_url || item.image || null,
+      image: approvedMerchById(item.id).image,
       description: item.description ? String(item.description).slice(0, 500) : undefined,
       quantity: Number(item.quantity ?? 1),
       fulfillmentProvider: provider || 'manual',

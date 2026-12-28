@@ -26,13 +26,9 @@ const FULFILLMENT_CSS = read('pages/hub/merch-store/fulfillment.module.css');
 const DIALOG_CSS = read('src/components/store/MerchPurchaseDialog.module.css');
 
 test('merch keeps its existing catalog layout, photography, and purchase wiring', () => {
-  for (const productImage of [
-    '/images/merch/neural-steel/mockups/diamond-altitude-hoodie.webp',
-    '/images/merch/neural-steel/mockups/royal-circuit-tee.webp',
-    '/images/merch/neural-steel/mockups/diamond-dad-hat.webp',
-  ]) {
-    assert.match(MERCH, new RegExp(productImage.replaceAll('/', '\\/').replace('.', '\\.')));
-  }
+  assert.doesNotMatch(MERCH + DETAIL, /diamond-altitude-hoodie|royal-circuit-tee|diamond-dad-hat/);
+  assert.match(DETAIL, /const approved = approvedMerchById\(productId\);\s*if \(!approved\) \{\s*return \{ notFound: true/);
+  assert.match(MERCH, /const approvedImage = reviewedArt.image/);
   assert.match(
     MERCH,
     /className=\{`merch-discovery-controls \$\{merchStyles\.discoveryControls\}`\}/
