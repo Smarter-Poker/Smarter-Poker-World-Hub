@@ -28,6 +28,8 @@ async function calendarHarness() {
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': await import('../src/lib/poker-near-me/constants.mjs'),
     '../../src/lib/poker-near-me/localDiscovery.mjs': require('../src/lib/poker-near-me/localDiscovery.mjs'),
+    '../../src/lib/poker-near-me/manualOrigin.mjs': await import('../src/lib/poker-near-me/manualOrigin.mjs'),
+    '../../src/components/poker-near-me/useOriginPicker': () => ({ manual: false, open() {}, picker: null }),
     '../../src/lib/poker-near-me/mapPoint.mjs': await import('../src/lib/poker-near-me/mapPoint.mjs'),
     '../../src/hooks/useAccessibleDialog': () => ({ dialogRef: { current: null }, initialFocusRef: { current: null } }),
     '../../src/components/poker-near-me/PokerNearMeConsole': { PokerNearMePanelShell: passthrough, PokerNearMeConsoleIcon: () => null },
