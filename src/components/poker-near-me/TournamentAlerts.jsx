@@ -374,14 +374,13 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
                     disabled={!loaded || requesting}
                     onClick={() => digest ? saveDigest(false) : setPrefs(p => ({ ...p, enabled: !p.enabled }))}
                 >
-                    {account && !digest
-                        ? (prefs.enabled ? 'Hide' : 'Preview')
-                        : <>{prefs.enabled ? 'On' : 'Off'}</>}
+                    {prefs.enabled ? 'On' : 'Off'}
                 </button>
             </div>
 
             <p className="ta-empty" role="status">
                 {digest ? `Automatic Alerts On · ${digest.distance_mi} Mi From Your Saved Location`
+                    : account && prefs.enabled ? 'Match Preview On · Automatic Push Off'
                     : 'Get One Daily Push When Nearby Tournaments Start In The Next 24 Hours, Even With The App Closed.'}
             </p>
             {account && loaded && (

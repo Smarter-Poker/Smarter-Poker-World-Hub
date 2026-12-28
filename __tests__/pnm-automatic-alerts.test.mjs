@@ -91,6 +91,9 @@ test('signed-in Alerts waits for enrollment and confirmed save, restores without
     }));});
     const click=label=>renderer.act(async()=>{await tree.root.findAllByType('button').find(b=>b.children.includes(label)).props.onClick();});
     await mount();
+    const toggle = tree.root.findByProps({className:'ta-toggle'});
+    assert.deepEqual(toggle.children,['Off']);
+    assert.equal(toggle.props['aria-pressed'],false);
     await click('Enable Automatic Push');
     assert.equal(calls.length,0);
     registered=true;
