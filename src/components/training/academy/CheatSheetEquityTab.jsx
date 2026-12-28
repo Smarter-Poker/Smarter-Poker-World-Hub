@@ -276,7 +276,7 @@ export function ShowdownResolverPanel({ fourColorDeck = false, colorBlindDeck = 
           </span>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-          Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. The best five-card Hold’em hand wins.
+          Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. The Best Five-Card Hold’em Hand Wins.
         </p>
 
         {/* 4 Iconic Beginner Presets */}

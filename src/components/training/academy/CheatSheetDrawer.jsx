@@ -1303,7 +1303,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 }}
               >
                 <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', flex: '1 1 240px' }}>
-                  In Hold’em, make your best five-card hand using zero, one or both hole cards and the board. Suits never break ties.
+                  In Hold’em, Make Your Best Five-Card Hand Using Zero, One Or Both Hole Cards And The Board. Suits Never Break Ties.
                 </p>
                 <button
                   type="button"
@@ -2149,7 +2149,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   <li><strong>Button &amp; Blinds:</strong> With Three Or More Players And No Seat Changes, Move The Button One Seat Clockwise. The Next Two Seats Post The Small Blind And Big Blind In Order.</li>
                   <li><strong>Deal One Card At A Time:</strong> Start Left Of The Button And Deal Clockwise Until Every Active Player Holds Two Face-Down Hole Cards.</li>
                   <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Set Aside One Burn Card Face Down. Keep Burn Cards Separate From Folded Hands.</li>
-                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> With three players all-in, each contributes the shortest stack to the main pot. Any additional chips matched by two players form a side pot. Return unmatched chips.</li>
+                  <li><strong>Clean Side Pots (Main Pot, Side Pot 1 &amp; Uncalled Chips Returned):</strong> With Three Players All-In, Each Contributes The Shortest Stack To The Main Pot. Any Additional Chips Matched By Two Players Form A Side Pot. Return Unmatched Chips.</li>
                 </ol>
               </div>
 

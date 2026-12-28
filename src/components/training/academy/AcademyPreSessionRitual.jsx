@@ -487,7 +487,7 @@ export default function AcademyPreSessionRitual({ defaultExpanded = true }) {
                   {activeStake.stopLossCap} Example Limit
                 </strong>
                 <span style={{ fontSize: 12, color: '#CBD5E1' }}>{activeStake.note}</span>
-                <span>This reminder does not enforce a table limit. Stop sooner if you reach your own limit.</span>
+                <span>This Reminder Does Not Enforce A Table Limit. Stop Sooner If You Reach Your Own Limit.</span>
               </div>
 
               <button

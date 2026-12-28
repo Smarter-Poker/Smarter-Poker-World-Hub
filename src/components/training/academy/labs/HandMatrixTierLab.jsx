@@ -329,7 +329,7 @@ const QUIZ_HANDS = [
     ],
     context: '6-Max Cash · Folded to you - classify pocket sevens.',
     correct: 'open',
-    dominatedBy: ['Higher pocket pairs (88–AA)'],
+    dominatedBy: ['Higher pocket pairs (88 through AA)'],
     headline: 'Reliable Open & Set-Mining Powerhouse',
     explanation:
       'This chart opens sevens from every listed seat. Flopping a set can pay well against a strong pair, though most flops miss your set.',

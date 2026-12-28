@@ -1907,8 +1907,8 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   </div>
 
                   <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.5, color: '#E2E8F0' }}>
-                    {procScenario.outsNote} Calling {procScenario.bet} into the {procScenario.pot + procScenario.bet} chips now in the pot requires{' '}
-                    <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> equity. Your chance of hitting is{' '}
+                    {procScenario.outsNote} Calling {procScenario.bet} Into The {procScenario.pot + procScenario.bet} Chips Now In The Pot Requires{' '}
+                    <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> Equity. Your Chance Of Hitting Is{' '}
                     <strong style={{ color: '#00D4FF' }}>{pct(procMath.exactEq)}</strong> ({procMath.exactEq >= procMath.reqEq ? 'profitable +EV call' : 'fold because the call loses value'}).
                   </p>
 
@@ -2395,7 +2395,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               All 10 Pot Odds Scenarios Completed
             </div>
             <p style={{ margin: 0, maxWidth: 500, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
-              Here the call buys every remaining card and each listed out wins. In a live hand, allow for later bets, ties and draws that can still lose.
+              Here The Call Buys Every Remaining Card And Each Listed Out Wins. In A Live Hand, Allow For Later Bets, Ties And Draws That Can Still Lose.
               Experiment With Any Bet Size In The Sandbox Tab Or Replay The 10-Hand Gauntlet.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 6 }}>
@@ -2593,7 +2593,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   }}
                 >
                   Equity Margin: {sandboxMath.edgePct >= 0 ? '+' : ''}
-                  {sandboxMath.edgePct.toFixed(1)} percentage points
+                  {sandboxMath.edgePct.toFixed(1)} Percentage Points
                 </span>
               </div>
 

@@ -131,3 +131,13 @@ test('reviewed unused exports stay removed instead of being allowlisted', () => 
     );
   }
 });
+
+test('Spanish copy is classified before the inventory shortens long translations', () => {
+  const file = 'src/content/academy/es/inlinePractice.es.mjs';
+  const lines = readFileSync(join(ROOT, file), 'utf8').split('\n');
+  const marker = inventory.classifications.markers.find((entry) =>
+    entry.file === file && entry.kind === 'TODO' && lines[entry.line - 1].includes('todo el rango') && !/\btodo\b/i.test(entry.excerpt));
+  assert.ok(marker);
+  assert.equal(marker.disposition, 'spanish-learner-copy');
+  assert.equal(marker.excerpt.length, 240);
+});

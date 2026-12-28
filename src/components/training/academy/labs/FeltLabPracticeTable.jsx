@@ -676,12 +676,12 @@ export default function FeltLabPracticeTable({
           : 'You can check for free.'}
       </span>
       {guide.call > 0 && (
-        <span>The price is the call divided by the pot after calling. Later bets can change your total cost.</span>
+        <span>The Price Is The Call Divided By The Pot After Calling. Later Bets Can Change Your Total Cost.</span>
       )}
       {guide.hit !== null && (
         <span>
-          {outsInfo.label} · {outsInfo.outs} possible improvements · {pct(guide.hit)} on the next card.
-          {' '}Hitting one can still leave you behind.
+          {outsInfo.label} · {outsInfo.outs} Possible Improvements · {pct(guide.hit)} On The Next Card.
+          {' '}Hitting One Can Still Leave You Behind.
         </span>
       )}
     </div>
@@ -2596,7 +2596,7 @@ export default function FeltLabPracticeTable({
                 <RefreshCw size={15} color="#00D4FF" aria-hidden="true" />
                 <strong style={{ color: '#F8FAFC' }}>
                   Orbit Hand {Math.min((hand.orbitIndex || handIdx + 1), 6)}/6 · Your Seat:{' '}
-                  {hand.heroPos} · Blinds Posted (1 and 2 chips) · Carryover Stack: {heroStack} Chips
+                  {hand.heroPos} · Blinds Posted (1 And 2 Chips) · Carryover Stack: {heroStack} Chips
                 </strong>
               </div>
               {orbitAutoRebuyNote && (
@@ -3279,7 +3279,7 @@ export default function FeltLabPracticeTable({
                   }}
                 >
                   <span style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#94A3B8' }}>
-                    {wager.call ? 'Raise by a share of the pot after calling' : 'Bet a share of the pot'} (within legal limits)
+                    {wager.call ? 'Raise by a share of the pot after calling' : 'Bet a share of the pot'} (Within Legal Limits)
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {potFractionPresets.map((preset) => {
@@ -4357,7 +4357,7 @@ export default function FeltLabPracticeTable({
               <Scale size={20} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <div>
                 <strong style={{ color: '#4ADE80' }}>Process Over Results Grade: </strong>
-                Compare each choice with the information you had at the time. This score counts actions that match the exercise. A single result cannot tell you the expected value of a decision.
+                Compare Each Choice With The Information You Had At The Time. This Score Counts Actions That Match The Exercise. A Single Result Cannot Tell You The Expected Value Of A Decision.
               </div>
             </div>
 

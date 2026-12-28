@@ -4275,8 +4275,8 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
             style={{ width: '100%', accentColor: '#00D4FF', cursor: 'pointer' }}
           />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
-            <span>5 BB (Short stack)</span>
-            <span>12 BB (Example transition)</span>
+            <span>5 BB (Short Stack)</span>
+            <span>12 BB (Example Transition)</span>
             <span>20 BB (Re-Shove)</span>
             <span>25 BB (Standard Open)</span>
           </div>
