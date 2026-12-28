@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -246,11 +247,21 @@ test('extractSocialCommentEvents: extracts IG comments and FB feed comment addit
   assert.equal(events[1].commentId, 'fb_202');
 });
 
-test('migration 20261228164804_poker_growth_lead_engine.sql enforces explicit RLS and service_role boundary', () => {
-  const migPath = join(REPO_ROOT, 'supabase/migrations/20261228164804_poker_growth_lead_engine.sql');
+test('migration 20261228164804_poker_growth_lead_engine.sql enforces explicit RLS, service_role boundary, and installed lineage receipt', () => {
+  const rel = 'supabase/migrations/20261228164804_poker_growth_lead_engine.sql';
+  const migPath = join(REPO_ROOT, rel);
   assert.equal(existsSync(migPath), true);
-  const issues = auditMigration(readFileSync(migPath, 'utf8'));
+  const raw = readFileSync(migPath, 'utf8');
+  const issues = auditMigration(raw);
   assert.deepEqual(issues, []);
+
+  const sha = createHash('sha256').update(raw, 'utf8').digest('hex');
+  const lineage = JSON.parse(readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8'));
+  const entries = Array.isArray(lineage) ? lineage : lineage.migrations || lineage.installed || Object.values(lineage).find(Array.isArray) || [];
+  const rec = entries.find((e) => e.path === rel);
+  assert.ok(rec, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+  assert.equal(rec.installedVersion, '20261228164804');
+  assert.equal(rec.sha256, sha);
 });
 
 test('browser-imported growth modules stay 100% pure isomorphic JS (no node: imports or server env secrets)', () => {
