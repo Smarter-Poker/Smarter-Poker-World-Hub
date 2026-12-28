@@ -770,3 +770,18 @@ test('narrow map frames reserve a full title row above the radius toolbar', asyn
   assert.match(compact, /\.pnm-map-surface__identity\s*\{[^}]*flex: none;[^}]*align-self: stretch;/);
   assert.match(await source('src/components/poker-near-me/MapTabPanel.jsx'), /className="pnm-map-radius-control"/);
 });
+
+test('city views keep adjacent logo targets apart until the detail zoom', async () => {
+  const { createPokerMarkerLayer, POKER_MAP_DETAIL_ZOOM } = await import('../src/lib/poker-near-me/mapRuntime.js');
+  const L = { markerClusterGroup: options => ({ options, addTo() {} }) };
+  const { layer } = createPokerMarkerLayer({ L, map: {}, clusteringAvailable: true });
+  assert.ok(layer.options.disableClusteringAtZoom > 11);
+  assert.equal(layer.options.disableClusteringAtZoom, POKER_MAP_DETAIL_ZOOM);
+  for (let zoom = 4; zoom < POKER_MAP_DETAIL_ZOOM; zoom++) assert.ok(layer.options.maxClusterRadius(zoom) >= 48);
+  for (const file of ['VenueMap', 'VenueMapPanel', 'RoadTripPlanner']) {
+    const map = await source('src/components/poker-near-me/' + file + '.jsx');
+    assert.doesNotMatch(map, /disableClusteringAtZoom:\s*\d/);
+    assert.match(map, /(?:>=|<) POKER_MAP_DETAIL_ZOOM/);
+  }
+  assert.match(await source('src/styles/worlds/poker-near-me-smarterdesign.css'), /__machine:empty\) \.pnm-map-marker-label \{[^}]*display:flex!important/);
+});

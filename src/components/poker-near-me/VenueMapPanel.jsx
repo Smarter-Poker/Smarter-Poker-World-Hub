@@ -6,6 +6,7 @@ import {
   addPokerMapLayers,
   createPokerMapSession,
   createPokerMarkerLayer,
+  POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
   resetPokerMapRuntime,
 } from '../../lib/poker-near-me/mapRuntime';
@@ -36,7 +37,7 @@ import {
  * 
  * NOW uses logo-based venue pins (Google Maps-style) matching VenueMap.jsx.
  * Each venue shows its logo in a circular pin with the name underneath.
- * Labels only appear at zoom >= 9 to prevent clutter with many venues.
+ * Logo labels appear at street level to prevent clutter with many venues.
  */
 
 // ─── Custom CSS for logo pins ───
@@ -218,7 +219,6 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         map,
         clusteringAvailable: runtime.clusteringAvailable,
         iconCreateFunction: (cluster) => createPokerClusterIcon(L, cluster, { variant: 'compact' }),
-        disableClusteringAtZoom: 9,
       }).layer;
 
       // ═══ LABEL VISIBILITY BASED ON ZOOM ═══
@@ -226,7 +226,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         const zoom = map.getZoom();
         const container = mapRef.current;
         if (!container) return;
-        if (zoom >= 9) {
+        if (zoom >= POKER_MAP_DETAIL_ZOOM) {
           container.classList.remove('vmp-labels-hidden');
         } else {
           container.classList.add('vmp-labels-hidden');
