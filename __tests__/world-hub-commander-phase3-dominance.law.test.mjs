@@ -149,6 +149,12 @@ function loadTranspiledReactModule(relPath, customMocks = {}) {
       if (spec.endsWith('/UniversalHeader')) {
         return { __esModule: true, default: () => React.createElement('div', { 'data-testid': 'universal-header' }) };
       }
+      if (spec.endsWith('/usePrefersReducedMotion') || spec.endsWith('/usePrefersReducedMotion.js')) {
+        return {
+          usePrefersReducedMotion: () =>
+            Boolean(customMocks.window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+        };
+      }
       if (spec.endsWith('/authUtils')) {
         return {
           getAccessToken: customMocks.getAccessToken || (() => 'jwt-phase3-player'),

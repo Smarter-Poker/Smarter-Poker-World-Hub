@@ -2043,6 +2043,12 @@
     "pages/api/video-library/study-list.js": {
       "limit": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap limit; route's timed caller, settled in the timed-callers law: watch position saved every 15 s (worst 4 a minute)"
     },
+    "pages/api/commander-express-register.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one signed-in player (counted by account) opening the Express Pre-Register modal or reserving a 30-minute Cage Fast-Lane QR seat hold by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/og/club/[slug].js": {
+      "LIMITS.read": "Sized for social preview crawlers and players sharing a public /clubs/[slug] microsite card; generic LIMITS.read 120 a minute behind CDN s-maxage=60 edge cache; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/video-library/study-status.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

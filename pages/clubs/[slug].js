@@ -11,8 +11,10 @@
  * - Renders live cash tables, calibrated P50-P80 wait-time bands, live tournament clocks,
  *   venue location/hours metadata, and a 1-tap `"Join Live Waitlist"` CTA.
  */
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import {
   MapPin,
   Clock,
@@ -23,8 +25,16 @@ import {
   ChevronRight,
   Activity,
   ShieldCheck,
+  QrCode,
+  Sparkles,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
+  X,
 } from 'lucide-react';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
+import { usePrefersReducedMotion } from '../../src/hooks/usePrefersReducedMotion';
 import { createClient } from '../../src/lib/supabaseServerClient.js';
 import { serviceRoleKeyOrNull } from '../../src/lib/server/serviceRoleKey.js';
 import { safeExternalHttpUrl } from '../../src/lib/commander/safeExternalHttpUrl.mjs';
@@ -153,7 +163,187 @@ function formatTournamentTime(isoString, timeZone = 'America/Chicago') {
   }
 }
 
+function buildMicrositeQrPath(value) {
+  const clean = String(value || '').trim();
+  if (!clean) return null;
+  try {
+    const api = QRCode?.create ? QRCode : QRCode?.default;
+    if (!api || typeof api.create !== 'function') return null;
+    const qr = api.create(clean, { errorCorrectionLevel: 'M' });
+    const count = qr?.modules?.size || 0;
+    if (count <= 0) return null;
+    const pad = 3;
+    const parts = [];
+    for (let r = 0; r < count; r += 1) {
+      for (let c = 0; c < count; c += 1) {
+        if (qr.modules.get(r, c)) {
+          parts.push(`M${c + pad},${r + pad}h1v1h-1z`);
+        }
+      }
+    }
+    return { size: count + pad * 2, pathD: parts.join('') };
+  } catch {
+    return null;
+  }
+}
+
+function isClubMysteryBountyEvent(tourn) {
+  if (!tourn || typeof tourn !== 'object') return false;
+  if (tourn.is_mystery_bounty === true || tourn.has_mystery_bounty === true) return true;
+  const typeText = String(tourn.tournament_type || tourn.bounty_type || '').toLowerCase();
+  if (typeText.includes('mystery')) return true;
+  const nameText = String(tourn.name || '').toLowerCase();
+  if (nameText.includes('mystery bounty') || nameText.includes('mystery-bounty')) return true;
+  if (Number(tourn.mystery_bounty_top_prize ?? 0) > 0) return true;
+  if (Array.isArray(tourn.mystery_bounty_reveals) && tourn.mystery_bounty_reveals.length > 0) return true;
+  return false;
+}
+
+function collectMicrositeMysteryReveals(tournaments = [], rootReveals = []) {
+  const items = [];
+  const seen = new Set();
+  const add = (raw, tourn = null, idx = 0) => {
+    if (!raw || typeof raw !== 'object') return;
+    const id = String(raw.id || raw.envelope_id || `${tourn?.id || 'mb'}-${idx}`);
+    if (seen.has(id)) return;
+    seen.add(id);
+    const amountDollars = raw.amount_cents != null && Number.isFinite(Number(raw.amount_cents))
+      ? Number(raw.amount_cents) / 100
+      : (Number(raw.prize_amount ?? raw.bounty_amount ?? raw.amount ?? 0) || 0);
+    const tier = String(raw.tier || raw.envelope_tier || '').toLowerCase();
+    const isTop = Boolean(raw.is_top_prize || raw.is_grand_bounty || tier === 'top' || tier === 'grand');
+    items.push({
+      id,
+      tournament_name: String(raw.tournament_name || tourn?.name || 'Mystery Bounty Event'),
+      player_name: String(raw.player_name || raw.winner_name || 'Verified Finalist'),
+      envelope_label: String(
+        raw.envelope_label
+        || (raw.envelope_number != null ? `Envelope #${raw.envelope_number}` : '')
+        || (isTop ? 'Top Mystery Envelope' : 'Mystery Envelope')
+      ),
+      amount_dollars: Math.max(0, amountDollars),
+      is_top: isTop,
+    });
+  };
+  if (Array.isArray(rootReveals)) {
+    rootReveals.forEach((r, idx) => add(r, null, idx));
+  }
+  for (const t of Array.isArray(tournaments) ? tournaments : []) {
+    if (Array.isArray(t?.mystery_bounty_reveals)) {
+      t.mystery_bounty_reveals.forEach((r, idx) => add(r, t, idx));
+    }
+  }
+  return items;
+}
+
 export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
+  const [expressModalTournament, setExpressModalTournament] = useState(null);
+  const [expressEntryType, setExpressEntryType] = useState('initial');
+  const [expressLoading, setExpressLoading] = useState(false);
+  const [expressSubmitting, setExpressSubmitting] = useState(false);
+  const [expressReservation, setExpressReservation] = useState(null);
+  const [expressToken, setExpressToken] = useState('');
+  const [expressError, setExpressError] = useState('');
+  const [expressClockMs, setExpressClockMs] = useState(() => Date.now());
+  const reducedMotion = usePrefersReducedMotion();
+
+  const resolveBearer = useCallback(async () => {
+    try {
+      const fresh = await getFreshAccessToken();
+      if (fresh) return fresh;
+    } catch {
+      /* fallback */
+    }
+    return typeof getAccessToken === 'function' ? getAccessToken() : null;
+  }, []);
+
+  useEffect(() => {
+    if (!expressModalTournament?.id) return undefined;
+    let active = true;
+    setExpressReservation(null);
+    setExpressToken('');
+    setExpressError('');
+    setExpressLoading(true);
+    (async () => {
+      try {
+        const token = await resolveBearer();
+        if (!token) return;
+        const res = await fetch(
+          `/api/commander-express-register?tournament_id=${encodeURIComponent(String(expressModalTournament.id))}`,
+          { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }
+        );
+        const json = await res.json().catch(() => ({}));
+        if (active && res.ok && json?.data?.reservation && json?.data?.express_qr_token) {
+          setExpressReservation(json.data.reservation);
+          setExpressToken(json.data.express_qr_token);
+          setExpressClockMs(Date.now());
+        }
+      } catch {
+        /* manual submit remains available */
+      } finally {
+        if (active) setExpressLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [expressModalTournament?.id, resolveBearer]);
+
+  useEffect(() => {
+    if (!expressReservation?.expires_at) return undefined;
+    const id = setInterval(() => {
+      setExpressClockMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [expressReservation?.expires_at]);
+
+  const handleMintExpressQr = async (e) => {
+    e.preventDefault();
+    if (!expressModalTournament?.id || expressSubmitting) return;
+    setExpressSubmitting(true);
+    setExpressError('');
+    try {
+      const token = await resolveBearer();
+      if (!token) {
+        setExpressError('Sign In To Smarter.Poker To Generate Your 30-Minute Cage Fast-Lane QR.');
+        return;
+      }
+      const res = await fetch('/api/commander-express-register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          tournament_id: expressModalTournament.id,
+          entry_type: expressEntryType,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 409 && json?.data?.reservation && json?.data?.express_qr_token) {
+        setExpressReservation(json.data.reservation);
+        setExpressToken(json.data.express_qr_token);
+        setExpressClockMs(Date.now());
+        return;
+      }
+      if (!res.ok || json?.success === false) {
+        setExpressError(
+          json?.error?.message
+          || (typeof json?.error === 'string' ? json.error : '')
+          || 'Could Not Reserve Cage Fast-Lane QR.'
+        );
+        return;
+      }
+      setExpressReservation(json?.data?.reservation || null);
+      setExpressToken(json?.data?.express_qr_token || '');
+      setExpressClockMs(Date.now());
+    } catch {
+      setExpressError('Network Error Creating Express Reservation. Please Try Again.');
+    } finally {
+      setExpressSubmitting(false);
+    }
+  };
+
   const locationLabel = [venue.city, venue.state].filter(Boolean).join(', ');
   const pageTitle = locationLabel
     ? `${venue.name} Live Poker Games, Waitlist & Tournaments In ${locationLabel} | Smarter.Poker`
@@ -162,7 +352,9 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
     ? `Live Cash Tables, Calibrated Wait-Time Bands, And Real-Time Tournament Clocks At ${venue.name} In ${locationLabel}. Join The Live Club Commander Waitlist Online.`
     : `Live Cash Tables, Calibrated Wait-Time Bands, And Real-Time Tournament Clocks At ${venue.name}. Join The Live Club Commander Waitlist Online.`;
 
-  const canonicalUrl = `${SITE_ORIGIN}/clubs/${encodeURIComponent(venue.slug || String(venue.id))}`;
+  const canonicalSlug = venue.slug || String(venue.id);
+  const canonicalUrl = `${SITE_ORIGIN}/clubs/${encodeURIComponent(canonicalSlug)}`;
+  const ogImageUrl = `${SITE_ORIGIN}/api/og/club/${encodeURIComponent(canonicalSlug)}`;
   const waitlistHref = `/hub/commander/venues/${encodeURIComponent(String(venue.id))}`;
   const safeWebsite = safeExternalHttpUrl(venue.website);
 
@@ -177,9 +369,18 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
   const cashTables = Array.isArray(snapshot?.cash_tables) ? snapshot.cash_tables : [];
   const waitBands = Array.isArray(snapshot?.wait_bands) ? snapshot.wait_bands : [];
   const tournaments = Array.isArray(snapshot?.tournaments) ? snapshot.tournaments : [];
+  const mysteryTournaments = useMemo(
+    () => tournaments.filter(isClubMysteryBountyEvent),
+    [tournaments]
+  );
+  const mysteryReveals = useMemo(
+    () => collectMicrositeMysteryReveals(tournaments, snapshot?.mystery_bounty_reveals),
+    [tournaments, snapshot?.mystery_bounty_reveals]
+  );
+  const expressQrSvg = useMemo(() => buildMicrositeQrPath(expressToken), [expressToken]);
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-[#F8FAFC]">
+    <div className="min-h-screen bg-[#040D18] text-[#F2F7FF]">
       <Head>
         <title>{pageTitle}</title>
         <meta name="description" content={metaDescription} />
@@ -189,6 +390,13 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={metaDescription} />
         <meta property="og:url" content={canonicalUrl} />
+        <meta property="og:image" content={ogImageUrl} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={pageTitle} />
+        <meta name="twitter:description" content={metaDescription} />
+        <meta name="twitter:image" content={ogImageUrl} />
         <script
           id="club-live-microsite-jsonld"
           type="application/ld+json"
@@ -468,23 +676,37 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2.5 flex-wrap shrink-0">
                     {(tourn.current_level || tourn.clock_display) && (
-                      <div className="px-3 py-1.5 rounded-lg bg-[#0B1120] border border-[#1E293B] text-right">
-                        <span className="block text-[10px] font-bold text-[#94A3B8]">
+                      <div className="px-3 py-1.5 rounded-lg bg-[#040D18] border border-[#1E3A5F] text-right">
+                        <span className="block text-[10px] font-bold text-[#9FB3C8]">
                           {tourn.current_level ? `Level ${tourn.current_level}` : 'Tournament Clock'}
                           {tourn.blinds_label ? ` : ${tourn.blinds_label}` : ''}
                         </span>
                         {tourn.clock_display && (
-                          <span className="text-sm font-extrabold text-[#F8FAFC] tabular-nums">
+                          <span className="text-sm font-extrabold text-[#F2F7FF] tabular-nums">
                             {tourn.clock_display}
                           </span>
                         )}
                       </div>
                     )}
+                    {['registering', 'running'].includes(String(tourn.status || '').toLowerCase()) && (
+                      <button
+                        type="button"
+                        data-testid={`microsite-express-preregister-btn-${tourn.id}`}
+                        onClick={() => {
+                          setExpressEntryType('initial');
+                          setExpressModalTournament(tourn);
+                        }}
+                        className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0C55C0] hover:bg-[#1054AE] text-xs font-extrabold text-[#F2F7FF] inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Express Pre-Register (Cage Fast-Lane QR)</span>
+                      </button>
+                    )}
                     <Link
                       href={`/hub/commander/tournament/${encodeURIComponent(tourn.id)}/clock`}
-                      className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E293B] hover:bg-[#2563EB] border border-[#334155] text-xs font-bold text-[#F8FAFC] inline-flex items-center transition-colors"
+                      className="min-h-[40px] px-4 py-2 rounded-lg bg-[#132A42] hover:bg-[#0C55C0] border border-[#1E3A5F] text-xs font-bold text-[#F2F7FF] inline-flex items-center transition-colors"
                     >
                       Open Clock
                     </Link>
@@ -494,6 +716,68 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
             </div>
           )}
         </section>
+
+        {/* Live Mystery-Bounty Envelope Reveal Feed (P4-26) */}
+        {(mysteryTournaments.length > 0 || mysteryReveals.length > 0) && (
+          <section
+            data-testid="live-mystery-bounty-reveal-feed"
+            data-reduced-motion={reducedMotion ? 'true' : 'false'}
+            className="rounded-2xl bg-[#0A1829] border border-[#1E3A5F] overflow-hidden"
+          >
+            <div className="p-5 bg-[#132A42] border-b border-[#1E3A5F] flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
+                <div>
+                  <h2 className="text-lg font-extrabold text-[#F2F7FF]">
+                    Live Mystery-Bounty Envelope Reveal Feed
+                  </h2>
+                  <p className="text-xs text-[#BDD0E2]">
+                    Verified Drum Draws And Revealed Mystery Bounty Prizes
+                  </p>
+                </div>
+              </div>
+            </div>
+            {mysteryReveals.length === 0 ? (
+              <div className="p-6 text-center">
+                <p className="text-sm font-bold text-[#F2F7FF]">
+                  Mystery-Bounty Drum Armed - Awaiting Next Envelope Pull
+                </p>
+                <p className="text-xs text-[#9FB3C8] mt-1">
+                  {`${mysteryTournaments[0]?.name || 'Mystery Bounty Event'} Envelope Reveals Stream Live Once Bounty Play Begins.`}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#1E3A5F]">
+                {mysteryReveals.slice(0, 8).map((rev) => (
+                  <div
+                    key={rev.id}
+                    data-testid={`mystery-bounty-reveal-row-${rev.id}`}
+                    className={`p-4 flex items-center justify-between gap-3 flex-wrap ${
+                      reducedMotion
+                        ? 'motion-reduce:transition-none motion-reduce:animate-none'
+                        : 'transition-colors duration-300'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-extrabold text-[#F2F7FF]">
+                          {rev.player_name}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#040D18] border border-[#1E3A5F] text-[#BDD0E2]">
+                          {rev.envelope_label}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#9FB3C8] mt-0.5">{rev.tournament_name}</p>
+                    </div>
+                    <span className="text-lg font-extrabold text-[#10B981] tabular-nums">
+                      {`$${rev.amount_dollars.toLocaleString('en-US')}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Venue Location, Hours & Room Details */}
         <section
@@ -563,6 +847,125 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
           </div>
         </section>
       </main>
+
+      {/* Express Pre-Register (Cage Fast-Lane QR) Modal */}
+      {expressModalTournament && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="express-preregister-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040D18]/85"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-[#0A1829] border border-[#1E3A5F] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-[#132A42] border-b border-[#1E3A5F] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-[#F2F7FF] truncate">
+                  Express Pre-Register (Cage Fast-Lane QR)
+                </h3>
+                <p className="text-xs text-[#BDD0E2] truncate">{expressModalTournament.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpressModalTournament(null)}
+                aria-label="Close Express Pre-Register Modal"
+                className="w-8 h-8 rounded-lg bg-[#040D18] border border-[#1E3A5F] text-[#BDD0E2] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {expressLoading ? (
+                <div className="py-8 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#3B82F6]" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-[#BDD0E2]">
+                    Checking Active Cage Fast-Lane Hold...
+                  </span>
+                </div>
+              ) : expressReservation && expressQrSvg && Date.parse(String(expressReservation.expires_at)) > expressClockMs ? (
+                <div className="space-y-4 text-center" data-testid="express-qr-active-hold">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold">
+                    <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>30-Minute Cage Fast-Lane Hold Active</span>
+                  </div>
+                  <div className="flex justify-center">
+                    <div className="inline-block rounded-xl bg-[#FFFFFF] p-3 border border-[#CBD5E1]">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox={`0 0 ${expressQrSvg.size} ${expressQrSvg.size}`}
+                        width={196}
+                        height={196}
+                        role="img"
+                        aria-label="Cage Express Pay QR Code"
+                        shapeRendering="crispEdges"
+                      >
+                        <rect width={expressQrSvg.size} height={expressQrSvg.size} fill="#FFFFFF" />
+                        <path d={expressQrSvg.pathD} fill="#040D18" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[#040D18] border border-[#1E3A5F] p-3 text-center">
+                    <span className="block text-[11px] font-bold text-[#9FB3C8]">Hold Countdown</span>
+                    <span data-testid="express-qr-countdown" className="text-lg font-extrabold text-[#F2F7FF] tabular-nums">
+                      {(() => {
+                        const sec = Math.max(
+                          0,
+                          Math.floor((Date.parse(String(expressReservation.expires_at)) - expressClockMs) / 1000)
+                        );
+                        return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+                      })()}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleMintExpressQr} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { key: 'initial', label: 'Initial Entry' },
+                      { key: 'reentry', label: 'Re-Entry' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setExpressEntryType(opt.key)}
+                        className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border ${
+                          expressEntryType === opt.key
+                            ? 'bg-[#0C55C0] border-[#3B82F6] text-[#F2F7FF]'
+                            : 'bg-[#040D18] border-[#1E3A5F] text-[#BDD0E2]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {expressError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl p-3 bg-[#EF4444]/15 border border-[#EF4444]/50 text-xs font-bold text-[#EF4444] flex items-start gap-2"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{expressError}</span>
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={expressSubmitting}
+                    data-testid="mint-express-qr-submit-btn"
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0C55C0] hover:bg-[#1054AE] text-[#F2F7FF] text-xs font-extrabold flex items-center justify-center gap-2"
+                  >
+                    {expressSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <QrCode className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>Generate 30-Minute Cage Fast-Lane QR</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
