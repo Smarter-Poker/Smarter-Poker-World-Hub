@@ -13,6 +13,8 @@ const BLANK = { title: 'Invoice', details: [], receipts: [], payer_name: null, p
 export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '' }) {
     const [live, setLive] = useState(null);
     const [state, setState] = useState('loading');
+    const [carrying, setCarrying] = useState(false);
+    const [carryError, setCarryError] = useState('');
     const [reload, setReload] = useState(0);
     const pending = useRef(new Map());
     const quiet = useRef(false);
@@ -25,6 +27,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
             .then(({ ok, data }) => {
                 if (!ok || !data?.success) throw new Error('Unavailable');
                 if (!active) return;
+                if (data.superseded) { setLive(null); setState('superseded'); return; }
                 if (!data.payable) { setLive(null); setState('not_payable'); return; }
                 setLive(data.invoice && typeof data.invoice === 'object' ? data.invoice
                     : { ...BLANK, ...(fallback || {}), owed: data.owed ?? fallback?.owed ?? null, paid: data.paid ?? null, remaining: data.remaining ?? null, status: data.status ?? null });
@@ -33,6 +36,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
             .catch(() => { if (active) setState('error'); });
         return () => { active = false; };
     }, [invoiceId, reload]);
+    if (state === 'superseded') return <div role="status">Replaced by a corrected weekly invoice. Nothing is due on this copy.</div>;
     if (!invoiceId) return fallback ? <PayableInvoiceView row={fallback} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content} /> : null;
     const row = live || fallback || (state === 'loading' || state === 'error' ? BLANK : null);
     if (!row) return null;
@@ -52,8 +56,31 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
         });
         quiet.current = true; refresh();
     };
-    return <PayableInvoiceView row={row} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content}
+    const carry = async () => {
+        if (carrying || !live?.can_carry || live.id !== invoiceId) return;
+        setCarrying(true);
+        setCarryError('');
+        try {
+            const result = await receivablesRequest({ action: 'carry_balance', invoiceId, expectedRemaining: live.remaining });
+            if (!result.ok || !result.data?.success) throw new Error();
+        } catch {
+            setCarryError('Could not confirm carry-over. Check the refreshed balance.');
+        } finally {
+            setCarrying(false);
+            refresh();
+        }
+    };
+    if (live?.carried > 0 && live.id === invoiceId) return <div role="status">{live.number} · {live.carried.toFixed(2)} chips carried to the next settlement. No payment due here.</div>;
+    return <><PayableInvoiceView row={row} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content}
         live={state === 'loading' || state === 'error' ? { state, retry: refresh } : null}
         renderReceipts={current => <InvoiceReceiptDetails key={current.id} row={current} request={receivablesRequest} onChanged={state === 'ready' && live ? refresh : null} />}
-        onMarkPaid={state === 'ready' && live ? markPaid : null} />;
+        onMarkPaid={state === 'ready' && live && !carrying ? markPaid : null} />
+        {state === 'ready' && live?.id === invoiceId && live.can_carry === true && live.remaining > 0 && live.remaining <= 100 &&
+            <details style={{ padding: 12, color: C.text, background: C.card }}>
+                <summary style={{ cursor: 'pointer' }}>Carry Over Balance</summary>
+                <p>Apply {live.remaining.toFixed(2)} chips to the next weekly settlement instead of collecting this week. No chips move. This choice is final.</p>
+                <button type="button" disabled={carrying} onClick={carry}>Confirm Carry Over</button>
+            </details>}
+        {carryError && <div role="alert">{carryError}</div>}
+    </>;
 }

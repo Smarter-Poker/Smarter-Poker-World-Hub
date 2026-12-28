@@ -183,7 +183,7 @@ export function weeklyInvoiceCalculation(row) {
             signed(collection.player_win_loss, 'Players Won', 'Players Lost', 'Player Result'),
             line('Club Rakeback Credit', collection.rakeback_credit),
             ...(collection.union_promo_credit > 0 ? [line('Union Promo Credit', collection.union_promo_credit)] : []),
-            ...(collection.promo_credit_carried > 0 ? [line('Prior Promo Credit', collection.promo_credit_carried)] : []),
+            ...(collection.promo_credit_carried > 0 ? [line('Prior Balance Carried', collection.promo_credit_carried)] : []),
             signed(collection.net_before_advances, 'Due To Union Before Advances', 'Due To Club Before Advances', 'Due Before Advances'),
             signed(collection.prior_advance_to_union, 'Advance Paid To Union', 'Advance Paid To Club', 'Advance Payment'),
             signed(collection.net_after_advances, 'Invoice At Issue To Union', 'Invoice At Issue To Club', 'Invoice At Issue'),

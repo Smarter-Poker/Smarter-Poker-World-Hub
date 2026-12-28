@@ -349,7 +349,7 @@ export function weeklyClubStatementRows(value, fallbackRake) {
         ['Total Rake', details?.total_rake ?? fallbackRake],
         ...(basis ? [['Club Rakeback Credit', basis.rakeback_credit]] : []),
         ...(basis?.union_promo_credit > 0 ? [['Union Promo Credit', basis.union_promo_credit]] : []),
-        ...(basis?.promo_credit_carried > 0 ? [['Prior Promo Credit', basis.promo_credit_carried]] : []),
+        ...(basis?.promo_credit_carried > 0 ? [['Prior Balance Carried', basis.promo_credit_carried]] : []),
         [known(net) ? netLabel + (net > 0 ? ' · Club To Union' : net < 0 ? ' · Union To Club' : ' · Even') : netLabel, known(net) ? Math.abs(net) : null],
         [balanceLabel, invoice?.remaining],
     ];
