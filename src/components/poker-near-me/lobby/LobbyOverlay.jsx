@@ -42,7 +42,7 @@ function venueLink(room) {
 }
 
 export default function LobbyOverlay({
-  onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
+  manual, onPin, onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
   onManualLocation, savedLocation, savedLocationCity, onUseSavedLocation,
   onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status, roomsLoading, roomsError, onRetry, onClearSearch,
 }) {
@@ -58,8 +58,8 @@ export default function LobbyOverlay({
   return (
     <div className="pnm-nearby">
       <div className="pnm-location-bar">
-        <button type="button" onClick={onGpsClick} disabled={gpsLoading} aria-label="Use GPS location"><DiscoveryArt index={15}/></button>
-        <button type="button" onClick={onManualLocation}>{gpsLoading ? 'Locating…' : center ? place || 'Current Location' : 'Choose Location'}</button>
+        <button type="button" onClick={manual ? onPin : onGpsClick} disabled={gpsLoading} aria-label={manual ? "Drop a pin" : "Use GPS location"}><DiscoveryArt index={15}/></button>
+        <button type="button" onClick={onManualLocation}>{gpsLoading ? 'Locating…' : center ? place || 'Current Location' : manual ? 'Enter ZIP Code' : 'Choose Location'}</button>
         <select aria-label="Search radius" value={radius} onChange={e => onRadiusChange(Number(e.target.value))}>
           {[...new Set([10,25,50,100,150,radius])].sort((a,b) => a-b).map(r => <option key={r} value={r}>{r} Mi</option>)}
         </select>
@@ -69,12 +69,16 @@ export default function LobbyOverlay({
       {center && !gpsLoading && <p className="pnm-gps-status" role="status">
         {liveGps ? 'Live GPS · Updates While Open' : 'Fixed Location'}{' '}
         <button type="button" onClick={() => onGpsClick({disable:liveGps})}>
-          {liveGps ? 'Stop GPS' : 'Use Live GPS'}
+          {manual ? 'Change Area' : liveGps ? 'Stop GPS' : 'Use Live GPS'}
         </button>
       </p>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
-      {!center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
+      {!center && manual ? <div className="pnm-feature">
+        <strong>Find Nearby Poker</strong>
+        <button type="button" onClick={onManualLocation}>Enter ZIP Code</button>
+        <button type="button" onClick={onPin}>Drop a Pin</button>
+      </div> : !center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
         <strong>{gpsLoading ? 'Finding Games…' : 'Find Nearby Poker'}</strong>
         Use GPS Or Choose A City Above
       </button> : <>

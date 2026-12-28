@@ -34,13 +34,13 @@ export const POKER_NEAR_ME_TUTORIAL = {
     {
       id: 'welcome',
       title: 'Welcome To Poker Near Me',
-      body: 'This Is Your Guide To Live Poker Around You: Casinos And Card Rooms, Cash Games Running Right Now, Home Games, Tournaments And Travelling Tours. Enable Your Location Or Search A City And Everything On The Page Sorts By Distance From You.',
+      body: 'This Is Your Guide To Live Poker Around You: Casinos And Card Rooms, Cash Games Running Right Now, Home Games, Tournaments And Travelling Tours. Choose A Search Area And Everything On The Page Sorts By Distance From You.',
       target: null,
     },
     {
       id: 'map',
       title: 'The Map',
-      body: 'Every Pin Is A Poker Room. Your Location Shows As A Pulsing Dot Once GPS Is On, And The Radius Badge Sets How Far The Search Reaches. Tap A Pin To See The Room, Its Games And Its Hours. The Map Keeps Its Own Pinch And Drag Gestures; The Page Scrolls Around It.',
+      body: 'Every Pin Is A Poker Room. The Radius Badge Sets How Far The Search Reaches. Tap A Pin To See The Room, Its Games And Its Hours. The Map Keeps Its Own Pinch And Drag Gestures; The Page Scrolls Around It.',
       target: 'map',
     },
     {

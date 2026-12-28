@@ -1,3 +1,6 @@
+import useOriginPicker from '../../components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../lib/poker-near-me/manualOrigin.mjs';
+import { savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { discoverPages } from '../../lib/home-games/savedSearchMatch.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOCATION_KEY, nearbyDiscoverUrl, nearbyOpenSeats, savedLocation } from '../../lib/home-games/openSeatsNearby.mjs';
@@ -49,13 +52,15 @@ function OpenSeatsNearbyList({ exclude = [] }) {
 
   useEffect(() => {
     let fix = null;
-    try { fix = savedLocation(localStorage.getItem(LOCATION_KEY)); } catch { /* Storage Blocked. */ }
+    try { fix = manualOnly() ? savedDiscovery() : savedLocation(localStorage.getItem(LOCATION_KEY)); } catch { /* Storage Blocked. */ }
     if (fix) load(fix);
-    else if (typeof navigator === 'undefined' || !('geolocation' in navigator)) setStatus('unavailable');
+    else if (!manualOnly() && (typeof navigator === 'undefined' || !('geolocation' in navigator))) setStatus('unavailable');
     return () => { request.current++; abort.current?.abort(); };
   }, [load]);
 
+  const origin = useOriginPicker(null, load);
   function locate() {
+    if (manualOnly()) return origin.open();
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) { setStatus('unavailable'); return; }
     const seq = ++request.current;
     setStatus('loading');
@@ -85,7 +90,8 @@ function OpenSeatsNearbyList({ exclude = [] }) {
       <div className={styles.groups}><a href={g.href} aria-label={'View ' + g.name}>View Game</a></div>
     </article>)}
     <div className={styles.groups}>
-      {status === 'idle' && <button type="button" onClick={locate}>Use My Location</button>}
+      {origin.picker}
+      {status === 'idle' && <button type="button" onClick={locate}>{origin.manual ? 'ZIP or Pin' : 'Use My Location'}</button>}
       <a href="/hub/home-games/near-me">Find More Games</a>
     </div>
   </section>;

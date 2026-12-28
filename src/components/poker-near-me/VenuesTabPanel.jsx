@@ -46,7 +46,7 @@ export default function VenuesTabPanel({
     checkinCounts,
     onMapVenueClick,
     hasSearched,
-    requestGpsLocation,
+    manual, requestGpsLocation,
 }) {
     // Defensive guard — venues may be null/undefined during initial load or after a crash
     const safeVenues = Array.isArray(venues) ? venues : [];
@@ -103,13 +103,13 @@ export default function VenuesTabPanel({
             <div className="search-landing">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="1.5"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
                 <p style={{ fontSize: 16, fontWeight: 700, color: '#fff', marginTop: 12 }}>Find Poker Near You</p>
-                <p style={{ fontSize: 13, opacity: 0.6, marginTop: 4, maxWidth: 340, lineHeight: 1.5 }}>Search A City Above To See Card Rooms, Casinos, Charity Rooms And Home Games - Or Use Your Location For The Closest Games First.</p>
+                <p style={{ fontSize: 13, opacity: 0.6, marginTop: 4, maxWidth: 340, lineHeight: 1.5 }}>Search A City Above To See Card Rooms, Casinos, Charity Rooms And Home Games - Or Choose An Area For The Closest Games First.</p>
                 {requestGpsLocation && (
                     <button
                         onClick={requestGpsLocation}
                         style={{ marginTop: 16, padding: '12px 24px', background: 'linear-gradient(180deg, rgba(255,255,255,0.15) 0%, rgba(200,214,229,0.1) 100%)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 8, color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
                     >
-                        Use My Location
+                        {manual ? 'Enter ZIP or Drop a Pin' : 'Use My Location'}
                     </button>
                 )}
             </div>

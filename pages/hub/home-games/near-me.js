@@ -1,3 +1,5 @@
+import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
@@ -278,7 +280,13 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     }
   }, []);
 
+  const origin = useOriginPicker(coords, ({lat,lng}) => {
+    setCoords({lat,lng});
+    setMode('nearby');
+    search({lat,lng,radiusMiles:radius});
+  });
   const requestGeolocation = useCallback(() => {
+    if (manualOnly()) return origin.open();
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setStatus('denied');
       setError('Your Browser Does Not Support Location. Use Manual Search Below.');
@@ -306,7 +314,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       },
       { timeout: 10000, enableHighAccuracy: false, maximumAge: 5 * 60 * 1000 }
     );
-  }, [search, radius]);
+  }, [search, radius, origin.open]);
 
   // Retry the last query the user actually ran. Falls back to re-requesting
   // geolocation only when no search has been issued yet — a manual searcher
@@ -326,7 +334,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     try {
       const initialRadius = homeGameRadius(new URLSearchParams(window.location.search).get('radius'), savedDiscovery());
       setRadius(initialRadius);
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
+      const saved = (!manualOnly() || savedDiscovery()) && typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
         if (
@@ -403,6 +411,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
       />
+      {origin.picker}
       <Head>
         <link
           rel="alternate"
@@ -537,7 +546,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                   className={`${homeGameStyles.paintedAction} ${homeGameStyles.locationAction}`}
                 >
                   <PokerNearMeConsoleIcon name="location" />
-                  Use My Location
+                  {origin.manual ? 'Enter ZIP or Drop a Pin' : 'Use My Location'}
                 </button>
               </div>
             )}

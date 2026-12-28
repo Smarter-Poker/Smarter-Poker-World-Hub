@@ -1,3 +1,5 @@
+import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * DAILY TOURNAMENTS - Find poker tournaments happening today
@@ -76,7 +78,7 @@ const DAILY_TOURNAMENTS_FAQS = [
     },
     {
         question: 'Can I Filter Daily Poker Tournaments By Day Of Week And Buy-In?',
-        answer: 'Yes. You Can Filter Daily Tournaments By Day Of The Week, State, GPS Distance, Buy-In Range, Game Variant (NLH, PLO, Mixed), And Guaranteed Prize Pool.',
+        answer: 'Yes. You Can Filter Daily Tournaments By Day Of The Week, State, Distance, Buy-In Range, Game Variant (NLH, PLO, Mixed), And Guaranteed Prize Pool.',
     },
     {
         question: 'Does Smarter.Poker Also Offer Free Online Daily Tournaments?',
@@ -873,10 +875,15 @@ export default function DailyTournaments() {
     };
 
     // Request GPS — triggered when user picks a distance
+    const origin = useOriginPicker(userLocation, point => {
+        setUserLocation(point);
+        if (distanceFilter === 'all') setDistanceFilter(String(savedDiscovery()?.radius || 50));
+    });
     const handleDistanceChange = (val) => {
         setDistanceFilter(val);
         if (val === 'all' || userLocation) return;
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        if (manualOnly()) { origin.open(); return; }
+        if (!manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
             setGpsStatus('requesting');
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
@@ -896,6 +903,7 @@ export default function DailyTournaments() {
     // Auto-request GPS on mount (silent — just pre-fetches for when user picks a distance)
     useEffect(() => {
         const scope = savedDiscovery();
+        if (!scope && manualOnly()) return;
         if (scope) {
             setUserLocation(scope);
             setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
@@ -1421,8 +1429,12 @@ export default function DailyTournaments() {
                             <option value="100">Within {formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
                             <option value="250">Within {formatRadiusOption(250, distanceUnit) || '250 Mi'}</option>
                         </select>
+                        {origin.picker}
+                        {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
+                            {userLocation ? 'Change Area' : 'Enter ZIP or Drop a Pin'}
+                        </button>}
                         {distanceFilter !== 'all' && !userLocation && (
-                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
+                            <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>
                         )}
 
                         <a

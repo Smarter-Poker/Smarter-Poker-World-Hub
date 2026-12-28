@@ -790,6 +790,11 @@ body.world-poker-near-me .pnm-nearby .pnm-feature {
   text-shadow:0 2px 4px #000;
   overflow-wrap:anywhere;
 }
+body.world-poker-near-me .pnm-nearby div.pnm-feature {
+  display:flex;gap:10px;border-radius:18px;margin-top:8px;
+  box-shadow:inset 0 1px 0 #93cfff66,0 8px 18px #0005;
+}
+.pnm-nearby .pnm-feature button {min-width:156px;min-height:44px}
 .pnm-feature strong {font-size:clamp(24px,6vw,38px);line-height:1.04;max-width:78%}
 .pnm-nearby h2 {margin:10px 0 4px;gap:4px}
 body.world-poker-near-me .pnm-nearby h2 a {font-size:15px;color:#bdeaff!important}

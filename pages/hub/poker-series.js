@@ -1,3 +1,5 @@
+import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery, hostPoint } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Series — Live Tournament Series Directory
@@ -57,7 +59,7 @@ const POKER_SERIES_FAQS = [
     },
     {
         question: 'How Can I Filter Upcoming Poker Series?',
-        answer: 'Players Can Filter Poker Series By Tour Affiliation (WSOP, WPT, MSPT, RGPS, Independent), State, Date Window, Status (Live Now Or Upcoming), And GPS Distance.',
+        answer: 'Players Can Filter Poker Series By Tour Affiliation (WSOP, WPT, MSPT, RGPS, Independent), State, Date Window, Status (Live Now Or Upcoming), And Distance.',
     },
     {
         question: 'Does Each Series Include Its Full Event-By-Event Schedule?',
@@ -389,10 +391,15 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
 
     // Haversine distance imported from geoUtils.js
     // ─── Distance filter: auto-request geolocation ───
+    const origin = useOriginPicker(userLocation, point => {
+        setUserLocation(point);
+        if (distanceFilter === 'all') setDistanceFilter(String(savedDiscovery()?.radius || 50));
+    });
     const handleDistanceChange = useCallback((val) => {
         setDistanceFilter(val);
         if (val === 'all' || userLocation) return;
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        if (manualOnly()) { origin.open(); return; }
+        if (!manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
@@ -406,18 +413,19 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         } else {
             console.warn('[Geo] Geolocation not supported');
         }
-    }, [userLocation]);
+    }, [userLocation, origin.open]);
 
     // ─── Initial GPS for map centering ONLY ───
     useEffect(() => {
         const scope = savedDiscovery();
+        if (!scope && manualOnly()) return;
         if (scope) {
             setUserLocation(scope);
             setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
             return;
         }
 
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        if (!manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
@@ -907,6 +915,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     </form>
                 </div>
 
+                {origin.picker}
+                {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
+                    {userLocation ? 'Change Area' : 'Enter ZIP or Drop a Pin'}
+                </button>}
                 <details className="pnm-map-directory-filters">
                     <summary>Filters And Sorting{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}</summary>
                 {/* ═══ TOP FILTERS BAR — outside title bar, full-width row ═══ */}
@@ -972,7 +984,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             <option value="1000">Within 1,000 Miles</option>
                         </select>
                         {distanceFilter !== 'all' && !userLocation && (
-                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
+                            <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>
                         )}
 
                         <select className="pnm-filter-select" value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort by">

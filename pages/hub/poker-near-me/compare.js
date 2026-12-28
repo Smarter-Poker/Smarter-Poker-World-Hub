@@ -19,6 +19,8 @@ import {
   findNextStartingTournament,
   gradeTournamentStructure,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { comparisonRooms, savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
@@ -380,10 +382,12 @@ export default function PokerRoomComparePage({
       setGpsStatus('unavailable');
     },
   });
-  const handleRequestGps = () => travel.start(true);
+  const {manual, open, picker} = useOriginPicker(userCoords, () => setUserCoords(savedDiscovery()));
+  const handleRequestGps = () => manualOnly() ? open() : travel.start(true);
   useEffect(() => {
     let cancelled = false;
     async function resume() {
+      if (manualOnly()) return;
       try {
         if (localStorage.getItem('pnm_location_mode') !== 'gps' || !savedDiscovery()) return;
         const grant = await navigator.permissions?.query({name:'geolocation'});
@@ -540,10 +544,11 @@ export default function PokerRoomComparePage({
                 {shareCopied ? 'Link Copied' : 'Copy Share Link'}
               </button>
               {gpsError && <p role={gpsStatus === "loading" ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
+              {picker}
               {gpsBlocked && <button type="button" className="pnm-cmp-tool-btn" onClick={() => window.location.reload()}>Reload After Permission Change</button>}
               {!liveGps && (
                 <button type="button" disabled={gpsStatus === 'loading'} onClick={handleRequestGps} className="pnm-cmp-tool-btn">
-                  {gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}
+                  {manual ? 'Enter ZIP or Drop a Pin' : gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}
                 </button>
               )}
               {liveGps && <button type="button" className="pnm-cmp-tool-btn" onClick={() => {
@@ -704,7 +709,7 @@ export default function PokerRoomComparePage({
 
           {selectedVenues.length === 0 ? (
             <div className="pnm-cmp-empty">
-              <p>No Rooms Selected. Search Above Or Use Your Location To Find Nearby Rooms.</p>
+              <p>No Rooms Selected. Search Above Or Choose An Area To Find Nearby Rooms.</p>
               <button type="button" onClick={handleRestoreDefaults} disabled={!!userCoords && !nearest.length} className="pnm-cmp-primary-btn">
                 {userCoords ? 'Restore Nearby Rooms' : 'Restore Featured Rooms'}
               </button>

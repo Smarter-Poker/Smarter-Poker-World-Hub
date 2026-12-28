@@ -1,5 +1,7 @@
+import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
-import { localRows, localEvents, localTours, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import { localRows, localEvents, localTours, discardDeniedGps, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  POKER NEAR ME - Live Venue & Cash Games Finder v4.2
  * Find poker rooms, venues, and live cash games near you
@@ -1669,10 +1671,23 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       }
     },
   });
+  const {manual, open, picker} = useOriginPicker(discoveryCenter, point => {
+    travel.stop();
+    setSelectedCity(null);
+    gpsStateRef.current = point.state || '';
+    setGpsError(null);
+    setUserLocation(point);
+    setGpsLocationLabel(point.label);
+    setHasSearched(true);
+  });
   const gpsAutoRequestedRef = useRef(false);
   useEffect(() => {
     if (gpsAutoRequestedRef.current) return;
 
+    if (manualOnly() && !savedDiscovery()) {
+      gpsAutoRequestedRef.current = true;
+      return;
+    }
     const deepSearch = new URLSearchParams(window.location.search).has('q');
     gpsAutoRequestedRef.current = true;
 
@@ -1756,7 +1771,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     const initialGeneration = gpsGeneration.current;
     // Request fresh GPS — silent refresh if we already have saved GPS location
     // SKIP entirely if a saved city was restored (user chose a city, not GPS)
-    if (hasSavedLocation && !hasSavedCity && typeof navigator !== 'undefined' && navigator.geolocation) {
+    if (hasSavedLocation && !hasSavedCity && !manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
       // LEAK FIX: this timer (up to 2s) and the geolocation callback it schedules
       // used to survive unmount — navigating away inside the window still fired
       // requestGpsLocation()/getCurrentPosition, whose success handler called
@@ -2537,6 +2552,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const requestGpsLocation = () => {
     haptic('light');
+    if (manualOnly()) return open();
     if (!gpsLoading) travel.start(true);
   };
 
@@ -2604,7 +2620,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     [userId, requireOnline]
   );
 
-  const menuConfig = getMenuConfig('poker-near-me', null, {...preferences, locationEnabled:liveGps}, {
+  const menuConfig = getMenuConfig('poker-near-me', null, {...preferences, manualOnly:manual, locationEnabled:liveGps}, {
     setGeofenceAlerts: (val) => updatePreference('geofenceAlerts', val),
     setLocationEnabled: (val) => {
       setMenuOpen(false);
@@ -3483,7 +3499,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       <div className={leadingPrimary === 'map' ? 'pnm-route-announcer' : undefined}>
         <header className="pnm-section__head">
           <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
-          <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
+          <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Choose A Search Area To Centre The Map.</p>
         </header>
       </div>
       <LazyPanel eager={leadingPrimary === 'map'} minHeight={360}>
@@ -3497,7 +3513,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             userLocation={discoveryCenter}
             mapCenter={discoveryCenter || mapCenter}
             onMapVenueClick={onMapVenueClick}
-            requestGpsLocation={requestGpsLocation}
+            manual={manual} requestGpsLocation={requestGpsLocation}
             openVenueModal={openVenueModal}
             setIframeModal={setIframeModal}
           />
@@ -3730,7 +3746,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           requestPushPermission={requestPushPermission}
           setPushPermission={setPushPermission}
           guardAction={guardAction}
-          requestGpsLocation={requestGpsLocation}
+          manual={manual} requestGpsLocation={requestGpsLocation}
           setActiveTab={navigateActiveTab}
           router={router}
           openVenueModal={openVenueModal}
@@ -4036,12 +4052,15 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <div className="pnm-sd-status">
               {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
               {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
+              {manual && <button type="button" className="pnm-local-summary" onClick={open}>
+                {discoveryCenter ? 'Change Area' : 'Enter ZIP or Drop a Pin'} · {filters.radius} Mi
+              </button>}
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
                   <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
                   <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + (venueCardList.length === 1 ? ' Area Venue' : ' Area Venues')}</span>
                 </div>
-              ) : filters.radius !== 'any' ? (
+              ) : manual ? null : filters.radius !== 'any' ? (
                 <button type="button" className="pnm-local-summary" onClick={requestGpsLocation}>
                   Use My Location Within {filters.radius} Mi
                 </button>
@@ -4200,7 +4219,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       <circle cx="12" cy="12" r="3" />
                       <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
                     </svg>
-                    {gpsLoading ? 'Locating...' : 'Enable GPS'}
+                    {manual ? 'ZIP or Pin' : gpsLoading ? 'Locating...' : 'Enable GPS'}
                   </button>
                 )}
               </div>
@@ -4495,9 +4514,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         {UpgradePopup}
 
         {/* ═══ SMART LOCATION ENABLE MODAL ═══ */}
+        {picker}
         <LocationEnableModal
           gpsBlocked={gpsBlocked}
-          isOpen={showLocationModal}
+          isOpen={!manual && showLocationModal}
           gpsError={gpsError}
           onClose={() => setShowLocationModal(false)}
           onRetry={() => {
