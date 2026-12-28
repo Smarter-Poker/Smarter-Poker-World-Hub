@@ -18,21 +18,6 @@ function MemberRow({ member, isHost, isOwnerViewing, reliability, onApprove, onR
   const [roleBusy, setRoleBusy] = useState(false);
   const memberName = member.profiles?.display_name || 'Member';
 
-  const [reliabilityByUser, setReliabilityByUser] = useState({});
-  const [visibleCount, setVisibleCount] = useState(50);
-
-  useEffect(() => {
-    if (!isGroupStaff || !id) return undefined;
-    let active = true;
-    supabase.rpc('hg_member_reliability', { p_group: id }).then(({ data, error }) => {
-      if (!active || error || !data?.ok || !Array.isArray(data.members)) return;
-      const map = {};
-      for (const row of data.members) if (row?.user_id) map[row.user_id] = row;
-      setReliabilityByUser(map);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [id, isGroupStaff]);
-
   return (
     <div className="hg-member flex flex-wrap items-center gap-2 p-3 border-b border-[#445E77] last:border-b-0">
       <div className="w-10 h-10 shrink-0 rounded-full bg-[#22D3EE]/10 flex items-center justify-center overflow-hidden">

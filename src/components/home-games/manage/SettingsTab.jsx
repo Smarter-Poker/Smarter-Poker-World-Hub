@@ -402,14 +402,7 @@ export default function SettingsTab({
       )}
       {editable && current && (
         <div className="cmd-panel p-6">
-          <HouseRulesEditor disabled={saving} value={current.settings?.house_rules} onChange={async (house_rules) => {
-            const token = getAccessToken();
-            if (!token) return;
-            const res = await fetch(`/api/commander/home-games/groups/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ settings: { ...(current.settings || {}), house_rules }, expected_updated_at: current.updated_at }) });
-            const data = await res.json().catch(() => ({}));
-            if (res.ok && data?.group) { onGroupSaved(data.group); toast.success('House Rules Saved'); }
-            else toast.error('Could Not Save House Rules.');
-          }} />
+          <HouseRulesEditor groupId={id} currentSettings={current.settings} disabled={saving} value={current.settings?.house_rules} onSaved={(settings) => { onGroupSaved({ ...current, settings }); toast.success('House Rules Saved'); }} />
         </div>
       )}
       {ownerActions && (

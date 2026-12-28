@@ -3,6 +3,8 @@
  * Renders both the editable host form (in SettingsTab) and the read-only summary card
  * (on public profiles, TV Companion, and printable table tents).
  */
+import { useState } from 'react';
+import { supabase } from '../../lib/supabase';
 import { HOUSE_RULE_OPTIONS, PAYOUT_PRESETS, normalizeHouseRules, formatHouseRulesLines } from '../../lib/home-games/powerPack.mjs';
 
 export function HouseRulesSummary({ houseRules, title = 'House Rules And Payouts' }) {
@@ -18,13 +20,36 @@ export function HouseRulesSummary({ houseRules, title = 'House Rules And Payouts
   );
 }
 
-export default function HouseRulesEditor({ value, onChange, disabled = false }) {
-  const rules = normalizeHouseRules(value);
-  const update = (patch) => onChange?.(normalizeHouseRules({ ...rules, ...patch }));
+export default function HouseRulesEditor({ groupId, currentSettings, value, onChange, onSaved, disabled = false }) {
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState('');
+  const [localRules, setLocalRules] = useState(() => normalizeHouseRules(value));
+  const rules = onChange ? normalizeHouseRules(value) : localRules;
+
+  const update = async (patch) => {
+    const next = normalizeHouseRules({ ...rules, ...patch });
+    if (onChange) { onChange(next); return; }
+    setLocalRules(next);
+    if (!groupId) return;
+    setSaving(true);
+    setNote('');
+    try {
+      const nextSettings = { ...(currentSettings || {}), house_rules: next };
+      const { error } = await supabase.from('commander_home_groups').update({ settings: nextSettings }).eq('id', groupId);
+      if (error) throw error;
+      setNote('House Rules Saved.');
+      onSaved?.(nextSettings);
+    } catch {
+      setNote('Could Not Save House Rules. Refresh And Try Again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <fieldset disabled={disabled} className="space-y-3 p-3 rounded-lg border border-[#456582] bg-[#08172b]">
+    <fieldset disabled={disabled || saving} className="space-y-3 p-3 rounded-lg border border-[#456582] bg-[#08172b]">
       <legend className="text-sm font-bold text-white px-1">House Rules, Payouts And Roll Call</legend>
+      {note && <p role="status" className="text-xs text-[#86DAFF]">{note}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
         {HOUSE_RULE_OPTIONS.map((opt) => (
           <label key={opt.key} className="flex items-center gap-2 min-h-[44px] text-sm text-[#e1f1ff] cursor-pointer">
