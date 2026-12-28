@@ -175,6 +175,15 @@ export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0,
             <Link href="/club-commander/room-audit" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.45)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
               Free Room Audit Score
             </Link>
+            {market.stateCode && (
+              <Link
+                href={`/hub/home-games/in/${String(market.stateCode).toLowerCase()}`}
+                data-testid="commander-city-home-games-crosslink"
+                style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#7dd3fc', border: '1px solid rgba(56, 189, 248, 0.35)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}
+              >
+                Home Games &amp; Bar Leagues In {market.city}
+              </Link>
+            )}
           </div>
         </header>
 

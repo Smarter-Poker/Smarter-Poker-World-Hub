@@ -157,6 +157,9 @@ export default function HomeGameQrPosterPage() {
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
+      '@id': `${PAGE_URL}#software`,
+      isPartOf: { '@id': 'https://smarter.poker/club-commander#software' },
+      provider: { '@type': 'Organization', '@id': 'https://smarter.poker/#organization', name: 'Smarter.Poker', url: 'https://smarter.poker' },
       name: 'Smarter.Poker Home Game Printable Table Tent & Poster Builder',
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',

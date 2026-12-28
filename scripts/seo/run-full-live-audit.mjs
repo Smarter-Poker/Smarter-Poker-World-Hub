@@ -94,6 +94,12 @@ const PHASE59_PROBES = [
   { path: '/club-commander/vs-clubgg.md', type: 'text/markdown' },
   { path: '/club-commander/corporate-and-office-poker-nights', type: 'text/html' },
   { path: '/club-commander/corporate-and-office-poker-nights.md', type: 'text/markdown' },
+  { path: '/club-commander/vs-pppoker', type: 'text/html' },
+  { path: '/club-commander/vs-pppoker.md', type: 'text/markdown' },
+  { path: '/club-commander/college-and-fraternity-poker-nights', type: 'text/html' },
+  { path: '/club-commander/college-and-fraternity-poker-nights.md', type: 'text/markdown' },
+  { path: '/club-commander/bachelor-party-and-private-event-poker', type: 'text/html' },
+  { path: '/club-commander/bachelor-party-and-private-event-poker.md', type: 'text/markdown' },
   { path: '/es/juegos-poker-caseros.md', type: 'text/markdown' },
   { path: '/pt/jogos-poker-caseiros.md', type: 'text/markdown' },
   { path: '/api/feeds/home-games.xml', type: 'application/rss+xml' },
@@ -179,6 +185,26 @@ async function main() {
     process.exit(1);
   }
   console.log('[full-live-audit] /api/mcp get_club_commander_info: OK');
+  const rssRes = await fetch(`${BASE_URL}/api/feeds/home-games.xml`);
+  const rssBody = await rssRes.text();
+  const rssItems = (rssBody.match(/<item>/g) || []).length;
+  if (!rssRes.ok || !rssBody.includes('<rss version="2.0"') || rssItems < 20) {
+    console.error(`[full-live-audit] FAIL /api/feeds/home-games.xml: status=${rssRes.status} items=${rssItems}`);
+    process.exit(1);
+  }
+  const aiHgRes = await fetch(`${BASE_URL}/api/ai/home-games`);
+  const aiHgJson = await aiHgRes.json();
+  if (!aiHgRes.ok || !aiHgJson?.success || !aiHgJson?.rss_feed_url) {
+    console.error(`[full-live-audit] FAIL /api/ai/home-games: status=${aiHgRes.status}`);
+    process.exit(1);
+  }
+  const mcpRegRes = await fetch(`${BASE_URL}/.well-known/mcp-registry.json`);
+  const mcpRegJson = await mcpRegRes.json();
+  if (!mcpRegRes.ok || !mcpRegJson?.home_games_rss_url) {
+    console.error(`[full-live-audit] FAIL /.well-known/mcp-registry.json: status=${mcpRegRes.status}`);
+    process.exit(1);
+  }
+  console.log(`[full-live-audit] Home Games RSS (${rssItems} items), /api/ai/home-games & mcp-registry.json: OK`);
   console.log('[full-live-audit] ALL CHECKS PASSED (100%)');
 }
 

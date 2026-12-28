@@ -602,6 +602,9 @@ export const STATIC_PAGES = [
   { path: '/club-commander/vs-pokerbros', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/vs-clubgg', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/corporate-and-office-poker-nights', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/vs-pppoker', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/college-and-fraternity-poker-nights', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/bachelor-party-and-private-event-poker', priority: '0.85', changefreq: 'weekly' },
   { path: '/es/juegos-poker-caseros', priority: '0.75', changefreq: 'weekly' },
   { path: '/pt/jogos-poker-caseiros', priority: '0.75', changefreq: 'weekly' },
 ];

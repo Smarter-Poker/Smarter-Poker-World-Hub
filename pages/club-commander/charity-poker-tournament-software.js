@@ -92,6 +92,9 @@ export default function CharityPokerTournamentSoftwarePage() {
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
+      '@id': `${PAGE_URL}#software`,
+      isPartOf: { '@id': 'https://smarter.poker/club-commander#software' },
+      provider: { '@type': 'Organization', '@id': 'https://smarter.poker/#organization', name: 'Smarter.Poker', url: 'https://smarter.poker' },
       name: 'Club Commander Charity Poker Tournament Software',
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',
