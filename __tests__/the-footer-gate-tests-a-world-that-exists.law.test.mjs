@@ -72,10 +72,14 @@ test('the reason my-clubs is skipped is still true', () => {
 test('my-clubs really is a redirect, and its own route really is gated', () => {
     // Stated separately from the evidence list so that a wrong evidence
     // string cannot make both this and the check above vacuously pass.
-    const retired = read('pages/hub/my-clubs.js');
-    assert.match(retired, /export async function getServerSideProps/);
-    assert.match(retired, /redirect:\s*\{/);
-    assert.match(retired, /MY_CLUBS_DESTINATION\s*=\s*'\/hub\/social-pages\?tab=managed'/);
+    assert.ok(!existsSync(new URL('../pages/hub/my-clubs.js', import.meta.url)), 'one line in next.config.js is the redirect');
+    assert.match(read('next.config.js'), /\{ source: '\/hub\/my-clubs', destination: '\/hub\/social-pages\?tab=managed', permanent: false \}/);
+    // Nothing of ours sends a player through the retired address (issue 1587).
+    for (const file of ['src/config/world-footer-navigation.json', 'src/config/hamburgerMenus.js', 'src/config/bottom-nav-routes.json', 'pages/hub/home-games/[slug]/dashboard.js']) {
+        assert.ok(!read(file).includes('/hub/my-clubs'), `${file} links to the retired address`);
+    }
+    // Two menu rows called My Clubs opened two different places.
+    assert.equal(read('src/config/hamburgerMenus.js').match(/navigation\('My Clubs'/g).length, 1);
 
     const world = readRegistry().worlds.find((w) => w.id === 'my-clubs');
     assert.equal(canonicalPath(world), '/hub/my-venues', 'the world itself points at my-venues');

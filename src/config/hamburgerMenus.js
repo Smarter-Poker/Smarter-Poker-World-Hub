@@ -597,7 +597,7 @@ export const MENU_CONFIGS = {
     'my-clubs': () => ({
         menuItems: [
             createMenuItem.section('Club Workspace'),
-            createMenuItem.navigation('My Clubs', '/hub/my-clubs', MenuIcons.club),
+            createMenuItem.navigation('My Clubs', '/hub/social-pages?tab=managed', MenuIcons.club),
             createMenuItem.navigation('My Venues', '/hub/my-venues', MenuIcons.mapPin),
             createMenuItem.navigation('Home Games', '/hub/home-games', MenuIcons.spade),
             createMenuItem.navigation('Club Social Pages', '/hub/social-pages', MenuIcons.grid),
@@ -1289,7 +1289,7 @@ export const MENU_CONFIGS = {
             // Club Arena is a getServerSideProps SPA: EVERY href below needs a
             // full document load, not a client-side Next.js transition.
             createMenuItem.section('Club Navigation'),
-            createMenuItem.navigation('My Clubs', '/hub/club-arena', MenuIcons.grid, null, null, { hardNav: true }),
+            createMenuItem.navigation('Poker Arena Lobby', '/hub/club-arena', MenuIcons.grid, null, null, { hardNav: true }),
             createMenuItem.navigation('Find Clubs', '/hub/club-arena#find', MenuIcons.users, null, null, { hardNav: true }),
             createMenuItem.navigation('Create Club', '/hub/club-arena#create', MenuIcons.userPlus, null, null, { hardNav: true }),
             createMenuItem.divider(),

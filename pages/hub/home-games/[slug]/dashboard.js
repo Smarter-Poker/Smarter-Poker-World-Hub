@@ -571,7 +571,7 @@ export default function HomeGameDashboard() {
             secondary: {
               label: 'My Clubs',
               ink: 'silver',
-              onClick: () => router.push('/hub/my-clubs'),
+              onClick: () => router.push('/hub/social-pages?tab=managed'),
               'aria-label': 'Go To My Clubs',
             },
             primary: {
