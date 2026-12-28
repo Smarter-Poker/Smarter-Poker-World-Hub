@@ -3,10 +3,10 @@
  * Custom notification preferences for tournament matching.
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { getRegistration } from '../../lib/push-client';
+import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
 import { normalizeGameName } from './normalize-game';
-import { getAccessToken } from '../../lib/authUtils';
+import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 import { TOURNAMENT_ALERTS_SAVE, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
@@ -17,39 +17,43 @@ const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
 const EMPTY_LIST = Object.freeze([]);
 
-function loadPrefs() {
+function storageKey(account) {
+    return account ? STORAGE_KEY + ':' + account : STORAGE_KEY;
+}
+
+function loadPrefs(account) {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(storageKey(account));
         return raw ? JSON.parse(raw) : null;
     } catch { return null; }
 }
 
-function writePrefsLocal(prefs) {
+function writePrefsLocal(prefs, account) {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        localStorage.setItem(storageKey(account), JSON.stringify(prefs));
     } catch { /* ignore */ }
 }
 
-// Sync to Supabase if authed (fire-and-forget). The API requires a Bearer
-// token, only accepts POST for writes, and expects snake_case pref fields.
-function syncPrefsToServer(prefs, authToken) {
-    if (!authToken) return;
-    fetch('/api/poker/tournament-alerts', {
+async function syncPrefsToServer(prefs, authToken, account, action) {
+    const token = await getFreshAccessToken() || authToken;
+    if (!token) throw new Error('Sign In To Save Automatic Alerts.');
+    const response = await fetch('/api/poker/tournament-alerts', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${authToken}`,
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-            game_types: prefs.gameTypes || [],
-            min_buyin: prefs.minBuyin || null,
-            max_buyin: prefs.maxBuyin || null,
-            distance_mi: prefs.distanceMi || 50,
-            days: prefs.days || [],
+            game_types: prefs.gameTypes,
+            min_buyin: prefs.minBuyin === '' ? null : prefs.minBuyin,
+            max_buyin: prefs.maxBuyin === '' ? null : prefs.maxBuyin,
+            distance_mi: prefs.distanceMi,
+            days: prefs.days,
             push_enabled: !!prefs.pushEnabled,
             enabled: !!prefs.enabled,
+            account, ...action,
         }),
-    }).catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
+    });
+    const json = await response.json();
+    if (!response.ok || !json.synced || !json.prefs) throw new Error(json.error || 'Could Not Save Alerts. Please Retry.');
+    return json.prefs;
 }
 
 /**
@@ -99,9 +103,9 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
     }
     // Buy-in range
     const buyIn = tournament.buy_in ?? tournament.buyin;
-    if ((prefs.minBuyin || prefs.maxBuyin) && (buyIn == null || !String(buyIn).trim() || !Number.isFinite(Number(buyIn)))) return false;
-    if (prefs.minBuyin && Number(buyIn) < Number(prefs.minBuyin)) return false;
-    if (prefs.maxBuyin && Number(buyIn) > Number(prefs.maxBuyin)) return false;
+    if ((prefs.minBuyin !== '' || prefs.maxBuyin !== '') && (buyIn == null || !String(buyIn).trim() || !Number.isFinite(Number(buyIn)))) return false;
+    if (prefs.minBuyin !== '' && Number(buyIn) < Number(prefs.minBuyin)) return false;
+    if (prefs.maxBuyin !== '' && Number(buyIn) > Number(prefs.maxBuyin)) return false;
     // Day filter — normalize both sides ('saturday'/'MONDAY'/'Daily'/date strings
     // vs the 'Sun'..'Sat' chips). 'Daily' events always match.
     if ((prefs.days || []).length > 0 && prefs.days.length < 7) {
@@ -123,42 +127,67 @@ const DEFAULT_ALERT_PREFS = {
     pushEnabled: false,
 };
 
-export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
+export default function TournamentAlerts(props) {
+    return <AccountAlerts key={props.userId || 'guest'} {...props} />;
+}
+
+function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
     // Initialize identically on server and client to avoid SSR hydration mismatches,
     // then load saved device preferences and sync from the server after mount.
     const [prefs, setPrefs] = useState(DEFAULT_ALERT_PREFS);
-    const hydratedPrefsRef = useRef(false);
-
+    const [digest, setDigest] = useState(null);
+    const [loaded, setLoaded] = useState(false);
+    const [refresh, setRefresh] = useState(0);
+    const version = useRef(null);
+    const inFlight = useRef(null);
+    const account = userId || null;
     useEffect(() => {
-        const saved = loadPrefs();
-        if (saved) setPrefs(prev => ({ ...prev, ...saved }));
-        hydratedPrefsRef.current = true;
-
-        // Hydrate cross-device server preferences when signed in (was write-only)
-        let token = authToken;
-        if (!token) {
-            try { token = getAccessToken(); } catch { token = null; }
-        }
-        if (!token) return;
         let cancelled = false;
-        fetch('/api/poker/tournament-alerts', {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((json) => {
-                const sp = json?.prefs || json?.preferences;
-                if (cancelled || !sp) return;
-                setPrefs((prev) => ({
-                    ...prev,
-                    gameTypes: Array.isArray(sp.preferred_formats) && sp.preferred_formats.length > 0 ? sp.preferred_formats : prev.gameTypes,
-                    minBuyin: sp.min_buyin != null ? sp.min_buyin : prev.minBuyin,
-                    maxBuyin: sp.max_buyin != null ? sp.max_buyin : prev.maxBuyin,
-                    pushEnabled: typeof sp.notify_via_push === 'boolean' ? sp.notify_via_push : prev.pushEnabled,
-                }));
+        const local = { ...DEFAULT_ALERT_PREFS, ...loadPrefs(account) };
+        const token = authToken || getAccessToken();
+        setDigest(null);
+        setLoaded(false);
+        version.current = null;
+        lastSyncedRef.current = null;
+        setNotificationError('');
+        const restore = (next) => {
+            lastSyncedRef.current = JSON.stringify(next);
+            setPrefs(next);
+            setLoaded(true);
+        };
+        if (!account) {
+            restore(local);
+            return;
+        }
+        getFreshAccessToken().then(fresh => fetch('/api/poker/tournament-alerts', {
+            headers: { Authorization: `Bearer ${fresh || token || ''}` }
+        }))
+            .then(r => {
+                if (!r.ok) throw new Error();
+                return r.json();
             })
-            .catch(() => { /* keep local device prefs cleanly */ });
+            .then(json => {
+                if (cancelled) return;
+                const sp = json?.prefs || json?.preferences;
+                if (!sp) return restore(local);
+                if (String(sp.user_id) !== String(account)) throw new Error();
+                version.current = sp.updated_at;
+                const active = sp.enabled === true && sp.notify_via_push === true;
+                if (active) setDigest(sp);
+                restore({
+                    ...local,
+                    enabled: active || local.enabled,
+                    pushEnabled: !active && local.pushEnabled,
+                    distanceMi: sp.distance_mi ?? local.distanceMi,
+                    days: active ? sp.days : local.days,
+                    gameTypes: sp.preferred_formats || [],
+                    minBuyin: sp.min_buyin ?? '',
+                    maxBuyin: sp.max_buyin ?? '',
+                });
+            })
+            .catch(() => { if (!cancelled) setNotificationError('Could Not Load Saved Alerts. Reload To Retry.'); });
         return () => { cancelled = true; };
-    }, [authToken]);
+    }, [authToken, account, refresh]);
 
     const [matches, setMatches] = useState([]);
     const [showSetup, setShowSetup] = useState(false);
@@ -186,58 +215,36 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
 
     // Sync prefs to localStorage immediately; debounce the authenticated POST.
     useEffect(() => {
-        // BUG FIX: the second arg is the Supabase bearer token, not the user id.
-        // Passing userId here made every sync 401 (auth.getUser(<uuid>) is invalid).
-        // FOLLOW-UP FIX: no call site passes `authToken` (lobby.js renders
-        // <TournamentAlerts dailyTournaments userId userLocation />), so requiring
-        // the prop alone would have left the sync permanently dead. Fall back to the
-        // same session helper VenueCard/ReportGameModal use in this directory.
-        if (typeof window === 'undefined') return;
-        writePrefsLocal(prefs);
-
-        let serialized;
-        try { serialized = JSON.stringify(prefs); } catch { return; }
-        // First run = the loaded/default prefs. Do not create a row for every
-        // visitor who merely opens the pod.
-        if (lastSyncedRef.current === null) { lastSyncedRef.current = serialized; return; }
-        if (serialized === lastSyncedRef.current) return;
-
-        // Debounce so typing "250" into Min $ is one upsert, not three.
+        if (!loaded || digest || requesting) return;
+        writePrefsLocal(prefs, account);
+        const serialized = JSON.stringify(prefs);
+        if (serialized === lastSyncedRef.current || !account) return;
         const timer = pacedTimeout(TOURNAMENT_ALERTS_SAVE, () => {
-            // Offline: keep the local prefs, explain, and retry on the next change
-            // (mobile phase 3 online guard; the page supplies requireOnline).
             if (typeof requireOnline === 'function' && !requireOnline()) return;
-            lastSyncedRef.current = serialized;
-            let token = authToken;
-            if (!token) {
-                try { token = getAccessToken(); } catch { token = null; }
-            }
-            syncPrefsToServer(prefs, token);
+            const save = syncPrefsToServer(prefs, authToken || getAccessToken(), account);
+            inFlight.current = save;
+            save.then(row => {
+                if (inFlight.current !== save) return;
+                version.current = row.updated_at;
+                lastSyncedRef.current = serialized;
+            }).catch(() => {
+                if (inFlight.current === save) setNotificationError('Saved On This Device Only. Reload Before Enabling Push.');
+            });
         }, SYNC_DEBOUNCE_MS);
         return () => clearTimeout(timer);
-    }, [prefs, authToken, userId, requireOnline]);
+    }, [prefs, authToken, account, requireOnline, loaded, digest, requesting]);
 
-    // Cross-tab sync — CustomEvents never leave the document that dispatched
-    // them; only `storage` fires in other tabs, so listen for that instead.
     useEffect(() => {
-        const handler = (e) => {
-            if (e.key !== STORAGE_KEY || !e.newValue) return;
-            let next;
-            try { next = JSON.parse(e.newValue); } catch { return; }
-            if (!next || typeof next !== 'object') return;
-            // Another tab already persisted this; do not echo it back to the API.
-            lastSyncedRef.current = e.newValue;
-            setPrefs(prev => {
-                try {
-                    if (JSON.stringify(prev) === e.newValue) return prev;
-                } catch { /* fallthrough */ }
-                return next;
-            });
+        const handler = e => {
+            if (e.key !== storageKey(account) || !e.newValue) return;
+            if (account) { setRefresh(n => n + 1); return; }
+            try { setPrefs({ ...DEFAULT_ALERT_PREFS, ...JSON.parse(e.newValue) }); } catch { /* invalid device data */ }
         };
         window.addEventListener('storage', handler);
         return () => window.removeEventListener('storage', handler);
-    }, []);
+    }, [account]);
 
+    const center = useMemo(() => digest ? {lat:digest.center_lat, lng:digest.center_lng} : userLocation, [digest, userLocation]);
     // Match tournaments against prefs
     useEffect(() => {
         if (!prefs.enabled || dailyTournaments.length === 0) {
@@ -246,13 +253,13 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
         }
         // BUG FIX: userLocation was never threaded through, so the distanceMi
         // preference (25/50/100/250 chips) had no effect on matching.
-        const matched = dailyTournaments.filter(t => matchesTournament(prefs, t, userLocation, venueCoords));
+        const matched = dailyTournaments.filter(t => matchesTournament(prefs, t, center, venueCoords));
         setMatches(previous => (
             previous.length === matched.length
             && previous.every((item, index) => item === matched[index])
         ) ? previous : matched);
 
-        if (!matched.length || !prefs.pushEnabled || displayClaimed.current) return;
+        if (account || !loaded || digest || requesting || !matched.length || !prefs.pushEnabled || displayClaimed.current) return;
         if (window.Notification?.permission !== 'granted') {
             setNotificationError('Allow Notifications On This Device To Receive Tournament Alerts.');
             return;
@@ -269,7 +276,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
             if (!cancelled) setNotificationError('Could Not Show This Alert. Check Device Notifications And Try Again.');
         });
         return () => { cancelled = true; };
-    }, [prefs, dailyTournaments, userLocation, venueCoords]);
+    }, [prefs, dailyTournaments, center, venueCoords, digest, loaded, requesting, account]);
 
     const toggleGameType = (type) => {
         setPrefs(p => ({
@@ -287,6 +294,38 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                 ? p.days.filter(d => d !== day)
                 : [...p.days, day],
         }));
+    };
+
+    const saveDigest = async (on, point = center) => {
+        if (!loaded || requesting || !account) return;
+        if (on && !point) { setNotificationError('Select A Location In Nearby First.'); return; }
+        if (typeof requireOnline === 'function' && !requireOnline()) return;
+        setRequesting(true);
+        setNotificationError('');
+        try {
+            if (on && ([prefs.minBuyin, prefs.maxBuyin].some(v => v !== '' && (!Number.isSafeInteger(v) || v < 0))
+                || (prefs.minBuyin !== '' && prefs.maxBuyin !== '' && prefs.minBuyin > prefs.maxBuyin))) {
+                throw new Error('Check Your Buy-In Range.');
+            }
+            if (on && !digest) {
+                const enrollment = await enrollDevice();
+                if (!enrollment.ok) throw new Error(enrollment.error || 'Could Not Register This Device.');
+            }
+            if (inFlight.current) await inFlight.current.catch(() => {});
+            const next = {...prefs, enabled:on, pushEnabled:false};
+            const row = await syncPrefsToServer({...next, pushEnabled:on}, authToken, account, {
+                background_enabled:on, version:version.current,
+                center_lat:on ? point.lat : null, center_lng:on ? point.lng : null,
+            });
+            if (row.enabled !== on || row.notify_via_push !== on) throw new Error('Check Your Alert Settings.');
+            version.current = row.updated_at;
+            lastSyncedRef.current = JSON.stringify(next);
+            setDigest(on ? row : null);
+            setPrefs(next);
+            writePrefsLocal({...next, enabled:false}, account);
+        } catch (error) {
+            setNotificationError(error.message || 'Could Not Save Alerts. Retry Or Reload.');
+        } finally { setRequesting(false); }
     };
 
     const enablePush = async () => {
@@ -331,16 +370,38 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                     type="button"
                     className={'ta-toggle' + (prefs.enabled ? ' active' : '')}
                     aria-pressed={!!prefs.enabled}
-                    aria-label="Tournament Alerts"
-                    onClick={() => setPrefs(p => ({ ...p, enabled: !p.enabled }))}
+                    aria-label={account && !digest ? 'Preview Matches' : 'Tournament Alerts'}
+                    disabled={!loaded || requesting}
+                    onClick={() => digest ? saveDigest(false) : setPrefs(p => ({ ...p, enabled: !p.enabled }))}
                 >
-                    {prefs.enabled ? 'On' : 'Off'}
+                    {account && !digest
+                        ? (prefs.enabled ? 'Hide' : 'Preview')
+                        : <>{prefs.enabled ? 'On' : 'Off'}</>}
                 </button>
             </div>
 
-            <p className="ta-empty" role="status">Tournament Match Notifications Run While This Page Is Open And Browser Permission Is Granted. Saved Preferences Do Not Guarantee Background Tournament Delivery.</p>
-
-            {prefs.enabled && notificationError && <p className="ta-empty" role="alert">{notificationError}</p>}
+            <p className="ta-empty" role="status">
+                {digest ? `Automatic Alerts On · ${digest.distance_mi} Mi From Your Saved Location`
+                    : 'Get One Daily Push When Nearby Tournaments Start In The Next 24 Hours, Even With The App Closed.'}
+            </p>
+            {account && loaded && (
+                <div className="ta-pref-group">
+                    <p className="ta-no-matches__hint">
+                        {digest ? 'Save Changes To Apply New Filters. Turn Off Above To Remove Your Saved Location.'
+                            : `Save This Search Location And Your ${prefs.distanceMi} Mi Radius For Alerts. No Background GPS Tracking.`}
+                    </p>
+                    {center ? <button type="button" className="ta-setup-toggle" disabled={requesting}
+                        onClick={() => saveDigest(true)}>
+                        <PokerNearMeConsoleIcon name="calendar" />
+                        {requesting ? 'Saving…' : digest ? 'Save Changes' : 'Enable Automatic Push'}
+                    </button> : <a className="pnm-console-cta" href="/hub/poker-near-me/lobby">Choose Location</a>}
+                    {digest && userLocation && <button type="button" className="ta-setup-toggle" disabled={requesting}
+                        onClick={() => saveDigest(true, userLocation)}>Update To Current Search Location</button>}
+                </div>
+            )}
+            {!account && <p className="ta-no-matches__hint">Sign In To Enable Automatic Push. Guest Alerts Only Work While This Page Is Open.</p>}
+            {notificationError && <p className="ta-empty" role="alert">{notificationError}</p>}
+            {notificationError && account && <button type="button" className="ta-setup-toggle" onClick={() => setRefresh(n => n + 1)}>Reload Alerts</button>}
 
             {/* Alert matches banner */}
             {prefs.enabled && matches.length > 0 && (
@@ -375,9 +436,9 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                     <div className="ta-pref-group">
                         <label>Buy-In Range</label>
                         <div className="ta-range-row">
-                            <input type="number" aria-label="Minimum buy-in" placeholder="Min $" value={prefs.minBuyin} onChange={e => setPrefs(p => ({ ...p, minBuyin: e.target.value ? parseInt(e.target.value) : '' }))} className="ta-range-input" />
+                            <input type="number" min="0" step="1" aria-label="Minimum buy-in" placeholder="Min $" value={prefs.minBuyin} onChange={e => setPrefs(p => ({ ...p, minBuyin: e.target.value ? Number(e.target.value) : '' }))} className="ta-range-input" />
                             <span className="ta-range-sep">-</span>
-                            <input type="number" aria-label="Maximum buy-in" placeholder="Max $" value={prefs.maxBuyin} onChange={e => setPrefs(p => ({ ...p, maxBuyin: e.target.value ? parseInt(e.target.value) : '' }))} className="ta-range-input" />
+                            <input type="number" min="0" step="1" aria-label="Maximum buy-in" placeholder="Max $" value={prefs.maxBuyin} onChange={e => setPrefs(p => ({ ...p, maxBuyin: e.target.value ? Number(e.target.value) : '' }))} className="ta-range-input" />
                         </div>
                     </div>
 
@@ -388,7 +449,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                                 <button type="button" key={d} className={'ta-chip' + (prefs.distanceMi === d ? ' active' : '')} aria-pressed={prefs.distanceMi === d} onClick={() => setPrefs(p => ({ ...p, distanceMi: d }))}>{d} Mi</button>
                             ))}
                         </div>
-                        {!userLocation && (
+                        {!center && (
                             <p className="ta-no-matches__hint">
                                 Enable Location To Filter Alert Matches By Distance.
                             </p>
@@ -404,12 +465,12 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                         </div>
                     </div>
 
-                    <div className="ta-pref-group push-row">
+                    {!account && <div className="ta-pref-group push-row">
                         <label>Push Notifications</label>
                         <button type="button" className="ta-push-btn" onClick={enablePush} disabled={requesting}>
                             {requesting ? 'Waiting' : notificationError ? 'Try Again' : prefs.pushEnabled ? '✓ Enabled' : 'Enable Push'}
                         </button>
-                    </div>
+                    </div>}
                 </div>
             )}
 

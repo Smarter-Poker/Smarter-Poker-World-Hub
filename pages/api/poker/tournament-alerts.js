@@ -22,24 +22,26 @@ function getSupabase() {
     return _supabase;
 }
 
-/**
- * COLUMN MAP — `tournament_alert_preferences` really is:
- *   id, user_id, min_buyin, max_buyin, preferred_formats(text[]),
- *   venues_filter(text[]), notify_via_email, notify_via_push,
- *   created_at, updated_at
- *
- * This route used to read/write `game_types`, `days`, `distance_mi`,
- * `push_enabled` and `enabled`. None of those columns exist, so every POST was
- * rejected by PostgREST and every GET matcher read `undefined` (making the
- * game-type / day / distance filters silent no-ops).
- *
- * game_types -> preferred_formats and push_enabled -> notify_via_push are now
- * mapped onto the real columns. `days`, `distance_mi` and `enabled` have no
- * column and are NOT persisted — they stay client-side (localStorage is the
- * primary store) and the POST response lists them in `unsynced_fields` so the
- * failure is visible instead of silent. Adding them would need a migration.
- */
-const UNSYNCED_PREF_FIELDS = ['days', 'distance_mi', 'enabled'];
+// Only explicit background actions may store a fixed search center. Do not
+// interpret an older client's foreground permission as a subscription.
+export function backgroundPreferences(body) {
+    if (body.background_enabled === false) {
+        return { enabled: false, notify_via_push: false, center_lat: null, center_lng: null };
+    }
+    const { center_lat: lat, center_lng: lng, distance_mi: radius, days, game_types: games,
+        min_buyin: min, max_buyin: max } = body;
+    const validPrice = v => v === null || (Number.isSafeInteger(v) && v >= 0 && v <= 10000000);
+    const allowed = (list, options) => Array.isArray(list) && list.length <= options.length
+        && list.every(item => options.includes(item));
+    if (body.background_enabled !== true || body.push_enabled !== true || body.enabled !== true
+        || !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180
+        || (lat === 0 && lng === 0) || !Number.isInteger(radius) || radius < 1 || radius > 150
+        || !allowed(days, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+        || !allowed(games, ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'])
+        || !validPrice(min) || !validPrice(max) || (min !== null && max !== null && max < min)) return null;
+    return { enabled: true, notify_via_push: true, center_lat: lat, center_lng: lng,
+        distance_mi: radius, days, preferred_formats: games, min_buyin: min, max_buyin: max };
+}
 
 /** Present a DB row using the field names the client already speaks. */
 function toClientPrefs(row) {
@@ -47,7 +49,7 @@ function toClientPrefs(row) {
     return {
         ...row,
         game_types: Array.isArray(row.preferred_formats) ? row.preferred_formats : [],
-        push_enabled: row.notify_via_push !== false,
+        push_enabled: row.notify_via_push === true,
     };
 }
 
@@ -174,10 +176,7 @@ try {
                       return eventDate >= venueTodayIso(listedVenue);
                   });
 
-                  // `days` has no column on tournament_alert_preferences (it lives
-                  // in the client's localStorage), so the caller may pass it as a
-                  // comma-separated ?days= query param instead.
-                  const safeDaysQ = req.query.days;
+                  const safeDaysQ = req.query.days ?? prefs.days;
                   const rawDays = Array.isArray(safeDaysQ) ? safeDaysQ.join(',') : (safeDaysQ || '');
                   const wantedDays = String(rawDays)
                       .split(',')
@@ -207,25 +206,28 @@ try {
                       // Day of week ('Daily' rows always qualify)
                       if (wantedDays.length > 0) {
                           const tDay = String(t.day_of_week || '').toLowerCase().trim();
-                          if (tDay !== 'daily' && !wantedDays.includes(tDay)) return false;
+                          if (tDay !== 'daily' && !wantedDays.some(day => day.slice(0, 3) === tDay.slice(0, 3))) return false;
                       }
                       return true;
                   });
 
-                  // Distance: only applicable when the caller supplies their
-                  // position. `distance_mi` has no column either, so the radius
-                  // comes from the request (?radius=) rather than the stored row.
-                  const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
-                  const userLat = parseFloat(safeQ(req.query.lat));
-                  const userLng = parseFloat(safeQ(req.query.lng));
-                  const radiusQ = parseFloat(safeQ(req.query.radius));
-                  const maxMiles = Number.isFinite(radiusQ) && radiusQ > 0 ? Math.min(radiusQ, 3000) : null;
+                  const lat = req.query.lat ?? prefs.center_lat;
+                  const lng = req.query.lng ?? prefs.center_lng;
+                  const radius = req.query.radius ?? prefs.distance_mi;
+                  const userLat = Number(lat);
+                  const userLng = Number(lng);
+                  const maxMiles = Number(radius);
+                  if ((lat != null || lng != null || radius != null) && ([lat, lng, radius].some(v => v == null || Array.isArray(v) || !String(v).trim() || !Number.isFinite(Number(v)))
+                      || (userLat === 0 && userLng === 0) || Math.abs(userLat) > 90 || Math.abs(userLng) > 180 || maxMiles <= 0 || maxMiles > 150)) {
+                      return res.status(400).json({success:false, error:'Choose a location and radius.'});
+                  }
                   let distanceApplied = false;
 
                   if (Number.isFinite(userLat) && Number.isFinite(userLng) && maxMiles) {
                       const venueIds = [...new Set(
                           matches.map(t => Number(t.venue_id)).filter(n => Number.isFinite(n) && n > 0)
                       )];
+                      if (!venueIds.length) matches = [];
                       if (venueIds.length > 0) {
                           const coordsById = new Map();
                           for (let i = 0; i < venueIds.length; i += 300) {
@@ -239,7 +241,7 @@ try {
                               const v = coordsById.get(Number(t.venue_id));
                               const vLat = v ? parseFloat(v.latitude) : NaN;
                               const vLng = v ? parseFloat(v.longitude) : NaN;
-                              if (!Number.isFinite(vLat) || !Number.isFinite(vLng)) return false;
+                              if (!Number.isFinite(vLat) || !Number.isFinite(vLng) || Math.abs(vLat) > 90 || Math.abs(vLng) > 180 || (!vLat && !vLng)) return false;
                               return haversineMiles(userLat, userLng, vLat, vLng) <= maxMiles;
                           });
                           distanceApplied = true;
@@ -268,7 +270,19 @@ try {
 
           // POST: Save/update alert preferences
           if (req.method === 'POST') {
+              if (!req.body || typeof req.body !== 'object') return res.status(400).json({success:false});
               const { game_types, min_buyin, max_buyin, push_enabled, notify_via_email, venues_filter } = req.body;
+              if (req.body.account != null && String(req.body.account) !== String(userId)) {
+                  return res.status(403).json({success:false, error:'Account changed. Reload alerts.'});
+              }
+              const explicit = Object.hasOwn(req.body, 'background_enabled');
+              const settings = explicit ? backgroundPreferences(req.body) : null;
+              if (explicit && (!settings || req.body.account !== userId)) return res.status(400).json({success:false, error:'Check location, distance and alert filters.'});
+              if (settings?.enabled) {
+                  const {data: enrolled, error} = await getSupabase().from('push_subscriptions')
+                      .select('id').eq('user_id', userId).eq('is_active', true).limit(1).maybeSingle();
+                  if (error || !enrolled) return res.status(409).json({success:false, error:'Enable device notifications first.'});
+              }
 
               const toNum = (v) => {
                   const n = typeof v === 'number' ? v : parseFloat(v);
@@ -290,35 +304,29 @@ try {
               if (notify_via_email !== undefined) prefsData.notify_via_email = !!notify_via_email;
               if (venues_filter !== undefined) prefsData.venues_filter = toTextArray(venues_filter);
 
-              // Upsert — tournament_alert_preferences carries UNIQUE(user_id).
-              const { data, error } = await getSupabase()
-                  .from('tournament_alert_preferences')
-                  .upsert(prefsData, { onConflict: 'user_id' })
-                  .select()
-                  .maybeSingle();
-
-              if (error) {
-                  // If the table/column is genuinely absent, say so explicitly
-                  // (localStorage is the primary store) instead of a bare 500.
-                  if (isSchemaMissing(error)) {
-                      console.warn('[tournament-alerts] schema drift on save:', error.code, error.message);
-                      return res.status(200).json({
-                          success: true,
-                          prefs: toClientPrefs(prefsData),
-                          synced: false,
-                          note: 'Saved locally only (server table not available)',
-                      });
-                  }
-                  console.warn('Error saving alert prefs:', error);
-                  return res.status(500).json({ success: false, error: 'Internal server error' });
+              // Never allow a stale foreground save to change an active digest.
+              const db = getSupabase();
+              const {data: existing, error: readError} = await db.from('tournament_alert_preferences')
+                  .select('id,enabled,updated_at').eq('user_id', userId).maybeSingle();
+              if (readError) return res.status(503).json({success:false, error:'Alert storage unavailable.'});
+              const conflict = () => res.status(409).json({success:false, error:'Alerts changed elsewhere. Reload before saving.'});
+              if (existing?.enabled && !explicit) return conflict();
+              if (explicit && settings.enabled && (req.body.version ?? null) !== (existing?.updated_at ?? null)) return conflict();
+              const next = explicit ? {...settings, user_id:userId, updated_at:prefsData.updated_at} : prefsData;
+              const table = db.from('tournament_alert_preferences');
+              let query;
+              if (existing) {
+                  query = table.update(next).eq('user_id', userId);
+                  if (existing.updated_at == null) query = query.is('updated_at', null);
+                  else query = query.eq('updated_at', existing.updated_at);
+              } else {
+                  query = table.insert(next);
               }
-
-              return res.status(200).json({
-                  success: true,
-                  prefs: toClientPrefs(data),
-                  synced: true,
-                  unsynced_fields: UNSYNCED_PREF_FIELDS,
-              });
+              const {data, error} = await query.select().maybeSingle();
+              if (error?.code === '23505' || (!error && !data)) return conflict();
+              if (error) return res.status(503).json({success:false, error:'Alert preferences were not saved.'});
+              return res.status(200).json({success:true, prefs:toClientPrefs(data), synced:true,
+                  unsynced_fields: explicit ? [] : ['days','distance_mi','enabled']});
           }
 
           // DELETE: Remove alert preferences
