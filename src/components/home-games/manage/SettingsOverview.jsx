@@ -347,10 +347,14 @@ export function useRoomRecovery({current,currentUserId:user,canEdit,isGroupOwner
   function recover() {
     // A different tab can replace the device copy between the offer and click.
     // Never substitute that tab's unseen values, even at the same revision.
-    const tab=interruptedChoices(recovery,user,current);
+    // Compare the replacement against the clock of this read. The last
+    // minute tick can predate a legitimate write in a second tab.
+    const at=Date.now();
+    tick(at);
+    const tab=interruptedChoices(recovery,user,current,at);
     if (tab) return tab;
     const latest=owner && read('localStorage',backup);
-    if (JSON.stringify(latest)===JSON.stringify(device)) return readSnapshot(latest,user,current);
+    if (JSON.stringify(latest)===JSON.stringify(device)) return readSnapshot(latest,user,current,at);
     setDevice(latest);
     return null;
   }
