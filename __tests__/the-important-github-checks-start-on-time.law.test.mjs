@@ -5,24 +5,26 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { afterEach, beforeEach, test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import handler, { CHECKS } from '../pages/api/internal/scheduled-github-check.js';
 
 const dispatcher = fs.readFileSync(new URL('../scripts/openclaw-cron-dispatcher.py', import.meta.url), 'utf8');
 const route = '/api/internal/scheduled-github-check';
-const saved = { CRON_SECRET: process.env.CRON_SECRET, GH_PAT: process.env.GH_PAT };
-const realFetch = globalThis.fetch;
 let sent;
 
-beforeEach(() => {
-  process.env.CRON_SECRET = 'fixture-cron';
-  process.env.GH_PAT = 'fixture-pat';
+/** Each case gets its own fake GitHub and fixture settings, and puts back what it found. */
+const test = (name, run) => nodeTest(name, async () => {
+  const realFetch = globalThis.fetch;
+  const saved = { CRON_SECRET: process.env.CRON_SECRET, GH_PAT: process.env.GH_PAT };
+  Object.assign(process.env, { CRON_SECRET: 'fixture-cron', GH_PAT: 'fixture-pat' });
   sent = [];
   globalThis.fetch = async (url, init) => (sent.push({ url, init }), { status: 204 });
-});
-afterEach(() => {
-  globalThis.fetch = realFetch;
-  for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
 });
 
 async function call({ check = 'production-integrity', secret = 'fixture-cron', method = 'GET' } = {}) {
