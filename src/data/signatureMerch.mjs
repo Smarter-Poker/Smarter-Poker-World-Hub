@@ -144,6 +144,23 @@ const fleeceJoggers = [
   };
 });
 
+const fleeceShorts = [
+  ['01', 'Heather Grey Sapphire', 'black and blue'],
+  ['02', 'White Onyx', 'black'],
+  ['03', 'Black Sapphire', 'white and blue'],
+].map(([id, finish, thread]) => {
+  const key = 'shorts-' + id;
+  return {
+    key,
+    name: 'Smarter.Poker Fleece Shorts · ' + finish,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-left.webp`,
+    description: `A small, horizontal Smarter.Poker wordmark embroidered in ${thread} on one line at the wearer’s left hem. Independent Trading Co. IND20SRT men’s fleece shorts with a relaxed fit, a drawcord waist and three pockets. Sizes S–2XL. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 55,
+  };
+});
+
 // Use the same image and label in the tile, preview dialog and product viewer.
 export function alternateMerchPhoto(item) {
   if (item?.backImage) return { image: item.backImage, label: 'Back' };
@@ -153,7 +170,7 @@ export function alternateMerchPhoto(item) {
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...fleeceJoggers, ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
+  ...fleeceShorts, ...fleeceJoggers, ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 
