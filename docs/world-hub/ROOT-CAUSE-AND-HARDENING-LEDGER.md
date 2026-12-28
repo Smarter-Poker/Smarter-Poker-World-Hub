@@ -62,3 +62,16 @@ Production Matte Silver compiled the frame with a 10px corner while the
 picture clipped at 4px. Both now share the same radius and the frame keeps
 its inward stroke on focus. matte-silver.test.mjs compiles the real rail
 stylesheet and checks both curves.
+
+## 2026-12-28 One opening per sign-in
+
+A login could play the spade film twice. The Hub deleted the login button's
+playback flag during render, leaving no account record for the welcome screen.
+When the Hub played the film itself, a redirect could also interrupt it and
+start it over. Continuing a valid session could signal a new login.
+
+The Hub now saves the account marker before consuming a completed sign-in.
+The welcome redirect waits for active playback, and a Hub that mounts after
+the redirect has started leaves playback to the welcome screen. Continuing an
+existing session only navigates. The spade boom law, cinematic intro playback
+and login painted auth state tests cover these paths.

@@ -1,4 +1,5 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { waitForHubOpening } from '../../src/lib/firstSignInOpening.mjs';
 import { hubFirstScreen, owesSignupDetails } from '../../src/lib/firstStops.mjs';
 import { cityWelcomeAccount, cityWelcomeDue } from '../../src/lib/growth/cityWelcome.mjs';
 import { readWelcomeSteps } from '../../src/lib/welcomeProgress.mjs';
@@ -86,6 +87,7 @@ export default function HubPage() {
     const [user, setUser] = useState(null);
     const [cardCustomizerOpen, setCardCustomizerOpen] = useState(false);
     const [inviteSettled, setInviteSettled] = useState(false);
+    const [vipTourArrival, setVipTourArrival] = useState(false);
     // null = unknown yet, true/false once the profile row has been read.
     const [phonePromptEligible, setPhonePromptEligible] = useState(null);
     const [pendingVipChipsNudge, setPendingVipChipsNudge] = useState(false);
@@ -167,6 +169,7 @@ export default function HubPage() {
                         storage: window.localStorage,
                         readSteps: () => readWelcomeSteps({ token: getAccessToken() }),
                     });
+                    if (firstScreen) await waitForHubOpening(authUser.id);
                     // A newer check has taken over (the profile settled while the
                     // account answered): it decides. Nothing may be marked as
                     // shown before this line, or the newer check reads "already
@@ -223,6 +226,11 @@ export default function HubPage() {
         // getAuthUser is synchronous, returns user or null
         const authUser = getAuthUser();
         setUser(authUser);
+        // Hold this decision for the entire visit. Geeves clears the marker on
+        // opening, and a later render must not redirect during the tutorial.
+        try {
+            if (authUser?.id) setVipTourArrival(sessionStorage.getItem('vip-tour:' + authUser.id) === '1');
+        } catch (_e) { /* Without a marker, keep the usual invite flow. */ }
 
         // Warm cache — prefetch profile/friends/stats (once per session, fire-and-forget)
         warmCache(authUser);
@@ -385,7 +393,7 @@ export default function HubPage() {
                 />
                 {/* A pending club invite continues to its join page, once a
                     session, but never on top of the welcome-screen redirect. */}
-                <PendingInviteForward enabled={phonePromptEligible !== null && !redirectingToWelcome} onSettled={setInviteSettled} />
+                <PendingInviteForward enabled={phonePromptEligible !== null && !redirectingToWelcome && !vipTourArrival} onSettled={setInviteSettled} />
             </HubErrorBoundary>
 
             {/* NO FLOATING TOP-BAND BARS ON THE HUB HOME (Dan, 2026-12-15):
@@ -397,7 +405,7 @@ export default function HubPage() {
 
             {/* WorldHub 3D carousel — isolated so a bad orb/import NEVER crashes the page */}
             <HubErrorBoundary name="World Hub">
-                <WorldHub tutorialReady={inviteSettled && !redirectingToWelcome} onOpenCardCustomizer={() => setCardCustomizerOpen(true)} />
+                <WorldHub tutorialReady={(vipTourArrival || inviteSettled) && !redirectingToWelcome} onOpenCardCustomizer={() => setCardCustomizerOpen(true)} sentToFirstScreen={sentToFirstScreen} />
             </HubErrorBoundary>
         </>
     );

@@ -187,7 +187,8 @@ test('the actual OAuth handler waits for gesture opening before its existing pro
 
 test('hub consumes a completed gesture opening instead of repeating it',()=>{
   const source=readFileSync(new URL('../src/world/WorldHub.tsx',import.meta.url),'utf8');
-  assert.match(source,/getItem\('signin_opening_played'\) === 'true'[\s\S]*?removeItem\('signin_opening_played'\)[\s\S]*?return false/);
+  assert.match(source,/getItem\('signin_opening_played'\) !== 'true'/);
+  assert.match(source,/getItem\('signin_opening_played'\) === 'true'[\s\S]*?browserRecordFirstSignInOpening\(userId\)[\s\S]*?removeItem\('signin_opening_played'\)/);
   const intro=readFileSync(new URL('../src/world/components/CinematicIntro.tsx',import.meta.url),'utf8');
   assert.doesNotMatch(intro,/Start Opening|Skip Opening|Retry Opening/);
 });

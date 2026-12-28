@@ -62,7 +62,7 @@ export function firstSignInOpeningDue({
 } = {}) {
     const key = firstOpeningMarkerKey(userId);
     if (!key) return false;
-    if (read(local, key) === '1') return false;
+    if (read(local, key) === '1' || read(session, key) === '1') return false;
     if (honorSignInFlag && read(session, SIGN_IN_OPENING_FLAG) === 'true') return false;
     if (Number.isFinite(lastOpeningAt) && lastOpeningAt > 0 && now - lastOpeningAt >= 0 && now - lastOpeningAt < SAME_DOCUMENT_OPENING_MS) {
         return false;
@@ -73,6 +73,7 @@ export function firstSignInOpeningDue({
 /** Record that the opening has been shown for this account's sign-in. */
 export function recordFirstSignInOpening({ userId, local = null, session = null } = {}) {
     write(local, firstOpeningMarkerKey(userId), '1');
+    write(session, firstOpeningMarkerKey(userId), '1');
     // The World Hub skips its own opening when this is set, so a player who
     // goes boom -> gift -> hub is not shown the opening a second time.
     write(session, SIGN_IN_OPENING_FLAG, 'true');
@@ -102,4 +103,23 @@ export function browserRecordFirstSignInOpening(userId) {
         local: browserStorage('localStorage'),
         session: browserStorage('sessionStorage'),
     });
+}
+
+// A cold Hub can be checking where to send this player while the fallback
+// movie is on screen. Let that one movie finish before replacing its page.
+// No timer here: the movie owns its deadline and unmount also releases it.
+let hubOpening = null;
+
+export function beginHubOpening(userId) {
+    let release;
+    const finished = new Promise(resolve => { release = resolve; });
+    hubOpening = { userId, finished };
+    return () => {
+        if (hubOpening?.finished === finished) hubOpening = null;
+        release();
+    };
+}
+
+export async function waitForHubOpening(userId) {
+    while (hubOpening && hubOpening.userId === userId) await hubOpening.finished;
 }

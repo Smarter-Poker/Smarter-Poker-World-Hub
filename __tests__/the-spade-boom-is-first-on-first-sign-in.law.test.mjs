@@ -183,3 +183,49 @@ test('every opening that finishes stamps the document clock the gate reads', () 
     assert.match(intro, /done = true;\s*openingFinishedAt = Date\.now\(\);/);
     assert.match(intro, /if \(reduced\(\)\) \{\s*openingFinishedAt = Date\.now\(\);\s*complete\.current\(\);/);
 });
+
+test('the Hub consumes a login gesture without losing its proof before a welcome remount', async (t) => {
+    const local = store(), session = store({ just_authenticated: 'true', signin_opening_played: 'true' });
+    globalThis.window = { localStorage: local, sessionStorage: session };
+    t.after(() => { delete globalThis.window; });
+    const hub = read('../src/world/WorldHub.tsx');
+    const gate = hub.slice(hub.indexOf('const [shouldShowCinematic]'), hub.indexOf('// Return burst'));
+    const sentToFirstScreen = { current: false };
+    const renderHub = () => {
+        const { useState, useLayoutEffect } = React;
+        const useCinematicIntro = enabled => ({ introComplete: !enabled });
+        return vm.runInNewContext('(() => { ' + gate + ';return shouldShowCinematic; })()', {
+            ...opening, window, sessionStorage: session, getAuthUserId: () => USER, sentToFirstScreen,
+            useState, useLayoutEffect, useCinematicIntro,
+        }) ? React.createElement('boom') : null;
+    };
+    for (let i = 0; i < 2; i++) {
+        let tree;
+        await renderer.act(async () => { tree = renderer.create(React.createElement(renderHub)); });
+        assert.equal(tree.toJSON(), null);
+        await renderer.act(async () => tree.unmount());
+    }
+    assert.equal(session.getItem('just_authenticated'), null);
+    assert.equal(session.getItem(opening.SIGN_IN_OPENING_FLAG), null);
+    session.setItem('just_authenticated', 'true');
+    sentToFirstScreen.current = true;
+    let late;
+    await renderer.act(async () => { late = renderer.create(React.createElement(renderHub)); });
+    assert.equal(late.toJSON(), null, 'a late Hub mount cannot restart the film during navigation');
+    await renderer.act(async () => late.unmount());
+    const welcome = mountGate(t, { local, session });
+    assert.deepEqual(await welcome.render({ enabled: true, userId: USER }), ['gift']);
+});
+
+test('a welcome redirect waits for its own Hub film, including cleanup, and never blocks another player', async () => {
+    const finish = opening.beginHubOpening(USER);
+    let moved = false;
+    const redirect = opening.waitForHubOpening(USER).then(() => { moved = true; });
+    await opening.waitForHubOpening('other');
+    assert.equal(moved, false);
+    finish();
+    await redirect;
+    assert.equal(moved, true);
+    const page = read('../pages/hub/index.js');
+    assert.match(page, /await waitForHubOpening\(authUser.id\);[\s\S]{0,500}if \(cancelled \|\| request !== generation\) return;/);
+});
