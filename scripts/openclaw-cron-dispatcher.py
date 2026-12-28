@@ -154,6 +154,7 @@ JOB_TIMEOUTS = {
     '/api/news/digest':                300,
     '/api/news/digest?days=7':         300,
     '/api/retention/weekly-hand-breakdown': 300,
+    '/api/retention/weekly-games-digest': 300,
     '/api/news/magazine-vault':        300,
     '/api/cron/image-health-sweep':    300,   # 240s internal budget over news and magazine pictures and links
     '/api/news/magazine':              300,
@@ -1167,6 +1168,15 @@ ALL_CRONS = [
     # handler returns 200 and sends nothing until a Resend key is set.
     ('/api/retention/weekly-hand-breakdown',      dict(day_of_week='tue', hour=16, minute=0)),
     ('/api/retention/weekly-hand-breakdown',      dict(day_of_week='tue', hour=17, minute=0)),
+
+    # Weekly Games digest (2026-12-27). Wednesday 15:10 UTC is a weekday
+    # morning that avoids the :50 to :03 UTC break window. The route is not a
+    # vercel.json cron and not a file in pages/api/cron/: CHECK 6 caps both.
+    # The 16:10 UTC fire finishes anyone the first pass did not reach.
+    # weekly_games_sends makes that second fire a no-op for anyone already
+    # sent that ISO week. Only confirmed subscriptions are mailed.
+    ('/api/retention/weekly-games-digest',        dict(day_of_week='wed', hour=15, minute=10)),
+    ('/api/retention/weekly-games-digest',        dict(day_of_week='wed', hour=16, minute=10)),
 
     # ══ Monthly Smarter.Poker Magazine — continuous vault harvester & 1st-of-month publisher ══
     ('/api/news/magazine-vault',                  dict(hour='*/6', minute=45)),

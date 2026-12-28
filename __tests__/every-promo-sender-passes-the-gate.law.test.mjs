@@ -36,7 +36,9 @@ const SENDERS = {
     leads: ['pages/api/internal/lead-prefill-link.js', 'pages/api/webhooks/meta-leads.js'],
     // Subscriptions with their own list and their own unsubscribe.
     newsletters: ['pages/api/news/digest.js', 'pages/api/news/magazine.js', 'pages/api/news/magazine-rooms.js', 'pages/api/news/magazine-room-invites.js', 'pages/api/news/subscribe.js',
-        'pages/api/retention/weekly-hand-breakdown.js', 'src/lib/retention/weeklyHandBreakdown.mjs'],
+        'pages/api/retention/weekly-hand-breakdown.js', 'src/lib/retention/weeklyHandBreakdown.mjs',
+        'pages/api/retention/weekly-games-digest.js', 'pages/api/retention/weekly-games-subscribe.js',
+        'src/lib/retention/weeklyGamesDigest.mjs'],
     // Codes, receipts, security, support, and what the player's own action started.
     transactional: ['src/lib/mfaSmsCode.js', 'src/lib/phoneVerification.mjs', 'src/lib/email/sendEmailVerification.mjs', 'src/lib/security/recordSignInDevice.mjs', 'pages/api/auth/delete-account.js',
         'pages/api/auth/password-changed-notice.js', 'pages/api/store/webhooks/stripe.js', 'src/lib/store/vipLifecycleNotices.mjs', 'src/lib/push/sms-backup.mjs', 'src/config/smsBackupNotices.mjs',
