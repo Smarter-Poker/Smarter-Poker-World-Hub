@@ -1661,8 +1661,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (saved) {
         const parsed = JSON.parse(saved);
         // Use saved location if less than 24 hours old
-        if (parsed.lat && parsed.lng && parsed.time && parsed.time <= Date.now() && Date.now() - parsed.time < 86400000) {
-          setUserLocation({ lat: parsed.lat, lng: parsed.lng });
+        if (Number.isFinite(parsed.lat) && Math.abs(parsed.lat) <= 90 && Number.isFinite(parsed.lng) && Math.abs(parsed.lng) <= 180 && (parsed.lat || parsed.lng) && parsed.time && parsed.time <= Date.now() && Date.now() - parsed.time < 86400000) {
+          setUserLocation({ lat: parsed.lat, lng: parsed.lng, ...(parsed.source === 'safari' ? {source:'safari'} : {}) });
           setGpsLocationLabel(parsed.label || `${parsed.lat.toFixed(3)}, ${parsed.lng.toFixed(3)}`);
           setHasSearched(true);
           hasSavedLocation = true;
@@ -1834,7 +1834,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!userLocation) return;
+    if (!userLocation || userLocation.source === 'safari') return;
     if (allVenuesForMap.length === 0) return;
     // STUB FIX: honour the "Geofence Alerts" hamburger toggle. Turning it off used
     // to leave the GPS watcher running, still fire showVenueAlert, still render the
