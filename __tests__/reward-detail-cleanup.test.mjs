@@ -37,14 +37,16 @@ test('real Merch atlas cards keep image margins unpainted and copy faces readabl
   const shellCss = readFileSync('src/components/diamond-store/DiamondStoreShell.module.css', 'utf8');
   const names = [...merchCss.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => match[1]);
   const helpers = source.slice(source.indexOf('const fmt ='), source.indexOf('function firstString'));
+  const picker = source.slice(source.indexOf('function PhotoPicker('), source.indexOf('function PreviewTile('));
   const card = source.slice(source.indexOf('function MerchProductCard('), source.indexOf('export default function MerchStore'));
   const compiled = await build({
     stdin: {
       contents: `import React,{useState,useId} from 'react';
         import { formatStoreUsd } from './src/lib/store/wholeDollarPrice.mjs';
+        import { alternateMerchPhoto } from './src/data/signatureMerch.mjs';
         const merchStyles=${JSON.stringify(Object.fromEntries(names.map((name) => [name, name])))};
         const Link=({href,children,...props})=><a href={href} {...props}>{children}</a>;
-        ${source.match(/const MAX_QTY = [^;]+;/)[0]} ${helpers} ${card}
+        ${source.match(/const MAX_QTY = [^;]+;/)[0]} ${helpers} ${picker} ${card}
         export default MerchProductCard;`,
       loader: 'jsx', resolveDir: process.cwd(),
     },
@@ -58,10 +60,18 @@ test('real Merch atlas cards keep image margins unpainted and copy faces readabl
     atlasPosition: '0 0', variants: [], source: 'catalog', inStock: true,
     fulfillmentReady: true, mediaApproved: true, priceUsd: 20, priceDiamonds: 2000,
   };
-  const html = renderToStaticMarkup(React.createElement(isolated.exports.default, {
-    product, balance: 0, hasUser: false, cartReady: false, busyKey: null,
+  const renderCard = (item) => renderToStaticMarkup(React.createElement(isolated.exports.default, {
+    product: item, balance: 0, hasUser: false, cartReady: false, busyKey: null,
     wishlistBusyKey: null, isWishlisted: false,
   }));
+  const html = renderCard(product);
+  assert.doesNotMatch(html, /class="photoPicker"/);
+  for (const [field, label] of [['backImage', 'Back'], ['rightSleeveImage', 'Right Sleeve']]) {
+    const cardHtml = renderCard({ ...product, atlasPosition: null, image: '/front.webp', [field]: '/alternate.webp' });
+    assert.match(cardHtml, /class="photoPicker"/);
+    assert.match(cardHtml, /aria-pressed="true"[^>]*>Front<\/button>/);
+    assert.ok(cardHtml.includes('>' + label + '</button>'));
+  }
   assert.match(html, /<article[^>]*><div class="mediaBay"><div[^>]*class="productImage atlasProductImage"/);
   assert.match(html, /<div class="cardBody">/);
   assert.match(html, /legacy-tabletop-atlas\.webp/);

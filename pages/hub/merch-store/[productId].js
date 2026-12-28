@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
 import MerchStore from '../../../src/components/store/MerchStore';
-import { approvedMerchById, signatureMerch } from '../../../src/data/signatureMerch.mjs';
+import { alternateMerchPhoto, approvedMerchById, signatureMerch } from '../../../src/data/signatureMerch.mjs';
 import { useAuthUser } from '../../../src/lib/authUtils';
 import { resolveReviewedMerchArt } from '../../../src/lib/store/merchProductArt';
 import { createClient as createServerClient } from '../../../src/lib/supabaseServerClient';
@@ -41,7 +41,7 @@ function staticProduct(product) {
     imageCropPosition: art.atlasPosition,
     galleryImages: publicGallery(
       art.atlasPosition ? null : art.image,
-      [art.rightSleeveImage]
+      [alternateMerchPhoto(art)?.image]
     ),
     mediaApproved: art.reviewed,
     priceDiamonds: Math.round(Number(product.price || 0) * 100),
@@ -123,7 +123,7 @@ async function catalogProduct(productId, signal) {
     // catalog id may enter the product viewer, Open Graph, or JSON-LD.
     galleryImages: publicGallery(
       art.atlasPosition ? null : art.image,
-      [art.rightSleeveImage]
+      [alternateMerchPhoto(art)?.image]
     ),
     mediaApproved: art.reviewed,
     catalogVerified: true,
@@ -185,6 +185,7 @@ export default function MerchProductDetail({ product }) {
     product.imageCropPosition ? null : image,
     product.galleryImages
   );
+  const alternate = alternateMerchPhoto(approvedMerchById(product.id));
   const available =
     product.catalogVerified === true &&
     product.mediaApproved === true &&
@@ -294,7 +295,7 @@ export default function MerchProductDetail({ product }) {
       imageCropGrid={product.imageCropPosition ? '4x1' : '4x3'}
       imageCropShape={product.imageCropPosition ? 'portrait' : 'square'}
       galleryImages={galleryImages}
-      galleryLabels={galleryImages.length === 2 ? ['Front', 'Right Sleeve'] : undefined}
+      galleryLabels={galleryImages.length === 2 && alternate ? ['Front', alternate.label] : undefined}
       imageAlt={`${product.name} in the Smarter.Poker signature collection`}
       breadcrumbs={[
         { label: 'Marketplace', href: '/hub/diamond-store' },

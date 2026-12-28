@@ -1,5 +1,5 @@
 import { sortMerch } from '../../lib/store/sortMerch.mjs';
-import { isApprovedMerch, signatureMerch } from '../../data/signatureMerch.mjs';
+import { alternateMerchPhoto, isApprovedMerch, signatureMerch } from '../../data/signatureMerch.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -262,6 +262,7 @@ function normalizeProduct(raw, index, source) {
     ),
     image: approvedImage || null,
     rightSleeveImage: reviewedArt.rightSleeveImage,
+    backImage: reviewedArt.backImage,
     atlasPosition,
     mediaApproved: Boolean(approvedImage || atlasPosition),
     category: (
@@ -311,13 +312,13 @@ const categoryArt = ['apparel', 'headwear', 'tabletop', 'lifestyle', 'eyewear', 
 const categoryLabel = (key) => CATEGORY_LABELS[key] || marketplaceCopy(key);
 const previews = signatureMerch;
 
-function PhotoPicker({ item, sleeve, select }) {
-  if (!item.rightSleeveImage) return null;
+function PhotoPicker({ item, alternate, showAlternate, select }) {
+  if (!alternate) return null;
   return (
     <div className={merchStyles.photoPicker} role="group" aria-label={`${item.name} views`}>
-      {['Front', 'Right Sleeve'].map((label, i) => (
-        <button key={label} type="button" aria-pressed={sleeve === Boolean(i)}
-          className={`${merchStyles.categoryControl} ${sleeve === Boolean(i) ? merchStyles.categoryControlSelected : ''}`}
+      {['Front', alternate.label].map((label, i) => (
+        <button key={label} type="button" aria-pressed={showAlternate === Boolean(i)}
+          className={`${merchStyles.categoryControl} ${showAlternate === Boolean(i) ? merchStyles.categoryControlSelected : ''}`}
           onClick={() => select(Boolean(i))}>{label}</button>
       ))}
     </div>
@@ -325,34 +326,36 @@ function PhotoPicker({ item, sleeve, select }) {
 }
 
 function PreviewTile({ item, open }) {
-  const [sleeve, select] = useState(false);
+  const alternate = alternateMerchPhoto(item);
+  const [showAlternate, select] = useState(false);
   return (
     <div className={merchStyles.previewTile}>
       <button type="button" className={merchStyles.previewOpen}
         aria-haspopup="dialog" aria-label={`Preview ${item.name}`}
-        onClick={() => open(sleeve)}>
-        <img alt="" src={sleeve ? item.rightSleeveImage : item.image} loading="lazy" decoding="async" />
+        onClick={() => open(showAlternate)}>
+        <img alt="" src={showAlternate && alternate ? alternate.image : item.image} loading="lazy" decoding="async" />
         <span>{usd(item.launchUsd)} · Coming Soon</span>
         <strong>{item.name}</strong>
       </button>
-      <PhotoPicker item={item} sleeve={sleeve} select={select} />
+      <PhotoPicker item={item} alternate={alternate} showAlternate={showAlternate} select={select} />
     </div>
   );
 }
 
 function PreviewCollection({ items }) {
-  const [sleeve, select] = useState(false);
+  const [showAlternate, select] = useState(false);
   const dialog = useRef(null);
   const [index, setIndex] = useState(0);
   const current = items[index] || items[0];
+  const alternate = alternateMerchPhoto(current);
   const heading = useId();
   return (
     <>
       <div className={merchStyles.previewGrid}>
         {items.map((item, position) => (
-          <PreviewTile key={item.key} item={item} open={(showSleeve) => {
+          <PreviewTile key={item.key} item={item} open={(selectedAlternate) => {
             setIndex(position);
-            select(showSleeve);
+            select(selectedAlternate);
             dialog.current.showModal();
           }} />
         ))}
@@ -364,9 +367,9 @@ function PreviewCollection({ items }) {
             onClick={() => dialog.current.close()}>Close</button>
         </div>
         <div aria-live="polite">
-          <img src={sleeve && current.rightSleeveImage ? current.rightSleeveImage : current.image}
-            loading="lazy" alt={`${current.name}${sleeve && current.rightSleeveImage ? ' · Right sleeve' : ''}`} />
-          <PhotoPicker item={current} sleeve={sleeve} select={select} />
+          <img src={showAlternate && alternate ? alternate.image : current.image}
+            loading="lazy" alt={`${current.name}${showAlternate && alternate ? ' · ' + alternate.label : ''}`} />
+          <PhotoPicker item={current} alternate={alternate} showAlternate={showAlternate} select={select} />
           <h4 id={heading}>{current.name}</h4>
           <p>{current.description}</p>
           <strong>{usd(current.launchUsd)} · Coming Soon · Not For Sale</strong>
@@ -451,7 +454,8 @@ function MerchProductCard({
     return first ? first.key : null;
   });
   const [qty, setQty] = useState(1);
-  const [sleeve, selectView] = useState(false);
+  const [showAlternate, selectView] = useState(false);
+  const alternate = alternateMerchPhoto(product);
   const [imageFailed, setImageFailed] = useState(false);
 
   // Cards are keyed by product id, so their local selection survives the
@@ -512,7 +516,7 @@ function MerchProductCard({
       className={`${merchStyles.productCard} ${soldOut ? merchStyles.productCardUnavailable : ''}`}
     >
       {/* Only reviewed product photography may represent a sellable item. */}
-      <div className={merchStyles.mediaBay} data-multiple={product.rightSleeveImage ? true : undefined}>
+      <div className={merchStyles.mediaBay} data-multiple={alternate ? true : undefined}>
         {product.atlasPosition && !imageFailed ? (
           <div
             role="img"
@@ -529,18 +533,18 @@ function MerchProductCard({
         ) : product.image && !imageFailed ? (
           <img
             className={merchStyles.productImage}
-            src={sleeve ? product.rightSleeveImage : product.image}
-            alt={sleeve ? product.name + ' · Right sleeve' : product.name}
+            src={showAlternate && alternate ? alternate.image : product.image}
+            alt={showAlternate && alternate ? product.name + ' · ' + alternate.label : product.name}
             loading={mediaPriority ? 'eager' : 'lazy'}
             decoding="async"
-            onError={() => sleeve ? selectView(false) : setImageFailed(true)}
+            onError={() => showAlternate ? selectView(false) : setImageFailed(true)}
           />
         ) : (
           <div className={merchStyles.mediaUnavailable} role="status">
             Product Artwork Requires Review
           </div>
         )}
-        {!detailMode && product.rightSleeveImage && <PhotoPicker item={product} sleeve={sleeve} select={selectView} />}
+        {!detailMode && alternate && <PhotoPicker item={product} alternate={alternate} showAlternate={showAlternate} select={selectView} />}
         {soldOut && (
           <div className={`${merchStyles.mediaBadge} ${merchStyles.mediaBadgeUnavailable}`}>
             {availabilityReason}

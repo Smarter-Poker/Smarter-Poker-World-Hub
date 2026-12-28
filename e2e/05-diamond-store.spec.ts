@@ -557,6 +557,30 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', /signature-tee-black-white-right.webp$/);
   });
 
+  test('quarter-zip front and back stay paired across the tile, dialog and detail', async ({ page }) => {
+    await page.route('**/api/store/merch-catalog*', route => route.fulfill({
+      json: { success: true, data: { items: [], catalog_available: true } },
+    }));
+    await page.goto('/hub/merch-store', { waitUntil: 'domcontentloaded' });
+    const title = 'Smarter.Poker Quarter-Zip · Iron Grey Silver King';
+    const tile = page.getByRole('button', { name: 'Preview ' + title });
+    const picker = page.getByRole('group', { name: title + ' views' });
+    await expect(tile.locator('img')).toHaveAttribute('src', /quarter-zip-01-front\.webp$/);
+    await expect(picker.getByRole('button', { name: 'Right Sleeve' })).toHaveCount(0);
+    await picker.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(tile.locator('img')).toHaveAttribute('src', /quarter-zip-01-back\.webp$/);
+    await tile.click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog.locator('img')).toHaveAttribute('src', /quarter-zip-01-back\.webp$/);
+    await dialog.getByRole('button', { name: 'Front' }).click();
+    await expect(dialog.locator('img')).toHaveAttribute('src', /quarter-zip-01-front\.webp$/);
+    await page.keyboard.press('Escape');
+    await page.goto('/hub/merch-store/quarter-zip-01');
+    await page.getByRole('button', { name: /Show .* Back$/ }).click();
+    await page.getByRole('button', { name: /Inspect .* Image Full Screen/ }).click();
+    await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', /quarter-zip-01-back\.webp$/);
+  });
+
   test('marketplace product inspection stays in-page and supports keyboard dismissal', async ({ page }) => {
     await page.goto('/hub/merch-store/signature-hoodie-black-white', { waitUntil: 'domcontentloaded' });
     const inspect = page.getByRole('button', { name: /Inspect Signature Hoodie · Black \/ White image full screen/i });
