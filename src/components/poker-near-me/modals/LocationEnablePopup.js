@@ -14,7 +14,7 @@ const INSTRUCTIONS = {
   installed: [
     'Open Settings, Privacy & Security, Location Services.',
     'Allow Smarter.Poker While Using If Listed. Check Safari Websites Separately.',
-    'Tap Try Location Here. Safari Access Does Not Give The App Permission.',
+    'If You Are Mirroring, Try Directly On The Unlocked iPhone. Then Tap Try Location.',
   ],
   android: [
     'Open Settings and confirm Location is on',
@@ -30,6 +30,7 @@ const INSTRUCTIONS = {
 };
 
 export default function LocationEnablePopup({
+  gpsError,
   showEnablePopup,
   setShowEnablePopup,
   handleGpsClick,
@@ -138,6 +139,7 @@ export default function LocationEnablePopup({
           }}
         >
           <div className="pnm-console-dialog__body">
+            {gpsError && <p role="alert" className="pnm-console-dialog__error">{gpsError}</p>}
             <p id="pnm-location-permission-description" className="pnm-console-dialog__copy">
               Use Your Position For Nearby Rooms And Distance-Aware Results.
             </p>

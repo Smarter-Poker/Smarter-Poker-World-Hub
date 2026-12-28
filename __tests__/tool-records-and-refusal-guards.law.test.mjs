@@ -37,7 +37,7 @@ import {
   saveLastVisitedForReader,
 } from '../src/lib/academy/studyNotesSync.js';
 import { saveToolRecordPaced } from '../src/lib/training/toolRecordsClient.mjs';
-import { playerAlertText } from '../src/lib/rateLimitRefusalAlert.mjs';
+import { alertOnPlayerRefusals, playerAlertText, resetAlertCooldownForTest } from '../src/lib/rateLimitRefusalAlert.mjs';
 import { limiterRefusalRows } from '../src/lib/dailyDigest/render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -254,9 +254,10 @@ test('Law 6: saveToolRecordPaced honors 429 Retry-After before retrying once', a
   assert.ok(waits.some((ms) => ms >= 4000), `expected >=4000ms Retry-After wait, got ${JSON.stringify(waits)}`);
 });
 
-test('Law 7: server tool-records scopes writes per toolId', () => {
+test('Law 7: server tool-records scopes writes per toolId and uses atomic 1-query reader-position RPC', () => {
   const src = read('pages/api/training/tool-records.js');
   assert.match(src, /scope:\s*`tool-records:\$\{writeToolScope\.toLowerCase\(\)\}`/, 'writes must be scoped per toolId');
+  assert.match(src, /fn_upsert_academy_reader_position/, 'reader-position must invoke atomic 1-query RPC');
 });
 
 test('Law 8: poker notifications and trivia achievements Claim All batch writes to eliminate dataBound 429 cliffs', () => {
@@ -285,6 +286,82 @@ test('Law 10: studyNotesSync attaches visibilitychange to document (not window),
 
   const telemetrySrc = read('pages/api/training/academy/telemetry.js');
   assert.match(telemetrySrc, /eventType === 'video_watched' \? 64 : 32/, 'video_watched slugs up to 64 chars must not be truncated to 32');
+});
+
+test('Law 11: offline lesson-complete flush is capped <=25/pass, hand-history drops pace >20 files + honor 429, and player refusal alerts suppress UTC-hour-boundary duplicates within 60 minutes', async (t) => {
+  t.after(() => resetAlertCooldownForTest());
+  assert.match(read('src/lib/academy/offlineCache.js'), /MAX_OFFLINE_FLUSH_PER_PASS\s*=\s*25/);
+  const hhSrc = read('pages/hub/training/hand-history-upload.js');
+  assert.match(hhSrc, /fileList\.length > 20/);
+  assert.match(hhSrc, /response\.status === 429/);
+
+  resetAlertCooldownForTest();
+  let mails = 0;
+  let clock = Date.UTC(2026, 11, 28, 5, 57, 0);
+  const send = async (url) => {
+    if (url.includes('check_rate_limit_strict')) return { ok: true, json: async () => true };
+    if (url.includes('resend.com')) { mails += 1; return { ok: true }; }
+    return { ok: false };
+  };
+  const env = { DAILY_DIGEST_TO: 'ops@smarter.poker', RESEND_API_KEY: 're_test' };
+  const row = [{ account: '89e1281a-fc02-44a7-842b-4dbfe8ef92dd', hour_refusals: 22, top_route: '/api/training/tool-records' }];
+  assert.equal(await alertOnPlayerRefusals(row, { env, fetch: send, url: 'https://x.test', key: 'k', now: () => clock }), 1);
+  // 4 minutes later across the UTC hour boundary (05:57 -> 06:01): rolling cooldown suppresses duplicate.
+  clock += 4 * 60 * 1000;
+  assert.equal(await alertOnPlayerRefusals(row, { env, fetch: send, url: 'https://x.test', key: 'k', now: () => clock }), 0);
+  assert.equal(mails, 1);
+  // After 61 minutes: allowed again.
+  clock += 61 * 60 * 1000;
+  assert.equal(await alertOnPlayerRefusals(row, { env, fetch: send, url: 'https://x.test', key: 'k', now: () => clock }), 1);
+  assert.equal(mails, 2);
+});
+
+test('Law 12: no new unapproved file introduces a raw POST /api/training/tool-records caller', () => {
+  const approvedPostCallers = new Set([
+    'pages/hub/training/flashcards.js',
+    'pages/hub/training/focus-timer.js',
+    'pages/hub/training/glossary.js',
+    'pages/hub/training/gto-news.js',
+    'pages/hub/training/hand-lab.js',
+    'pages/hub/training/icm-simulator.js',
+    'pages/hub/training/mental-journal.js',
+    'pages/hub/training/multi-table.js',
+    'pages/hub/training/my-playbook.js',
+    'pages/hub/training/quiz-builder.js',
+    'pages/hub/training/session-dashboard.js',
+    'pages/hub/training/session-notes.js',
+    'pages/hub/training/session-warmup.js',
+    'pages/hub/training/study-group.js',
+    'pages/hub/training/tournament-prep.js',
+    'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
+    'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
+    'src/components/training/games/UniversalDynamicTable.jsx',
+    'src/lib/academy/studyNotesSync.js',
+    'src/lib/training/practiceSession.js',
+    'src/lib/training/toolRecordsClient.mjs',
+  ]);
+  const unexpected = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'api') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(?:js|jsx|mjs|ts|tsx)$/.test(entry.name)) {
+        const rel = path.relative(ROOT, full);
+        const text = fs.readFileSync(full, 'utf8');
+        if (/['"`]\/api\/training\/tool-records['"`]/.test(text) && /method:\s*['"]POST['"]/.test(text) && !approvedPostCallers.has(rel)) {
+          unexpected.push(rel);
+        }
+      }
+    }
+  };
+  walk(path.join(ROOT, 'pages'));
+  walk(path.join(ROOT, 'src'));
+  assert.deepEqual(
+    unexpected,
+    [],
+    `New POST /api/training/tool-records callers must use src/lib/training/toolRecordsClient.mjs instead of raw fetch: ${unexpected.join(', ')}`
+  );
 });
 
 test('Law 9: refusal alerts include top_page, Daily Digest surfaces near-misses, and CLI health check exists', () => {

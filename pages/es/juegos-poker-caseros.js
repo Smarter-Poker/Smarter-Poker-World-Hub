@@ -87,6 +87,12 @@ export default function EsHomeGamesPage() {
         <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/jogos-poker-caseiros" />
         <link rel="alternate" hrefLang="en" href="https://smarter.poker/features/home-poker-games" />
         <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/features/home-poker-games" />
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Juegos De Poker Caseros RSS - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -116,6 +122,15 @@ export default function EsHomeGamesPage() {
             </Link>
             <Link href="/es/club-commander" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
               Club Commander En Espanol
+            </Link>
+          </div>
+          <div data-testid="es-home-game-presets" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(148,184,224,0.18)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>Ajustes Rapidos:</span>
+            <Link href="/tools/home-game-director?players=9&buyin=20&levelMins=15" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', background: '#0f2744', border: '1px solid rgba(56,189,248,0.35)', color: '#7dd3fc', fontWeight: 700, fontSize: 12, textDecoration: 'none' }}>
+              Torneo 9 Jugadores ($20, 15m)
+            </Link>
+            <Link href="/tools/home-game-kit?players=9" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 12, textDecoration: 'none' }}>
+              Calculadora De Fichas (9 Jugadores)
             </Link>
           </div>
         </header>

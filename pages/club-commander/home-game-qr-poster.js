@@ -268,6 +268,45 @@ export default function HomeGameQrPosterPage() {
             >
               {checking ? 'Checking Public Listing…' : 'Print 1-Page Table Poster / Save PDF'}
             </button>
+            <button
+              type="button"
+              data-testid="home-game-ics-download"
+              disabled={!canPrint || checking}
+              onClick={() => {
+                if (!safe || !valid || !shareUrl) return;
+                const cleanIcs = (v) => String(v || '').replace(/[\r\n,;\\]/g, ' ').trim();
+                const now = new Date();
+                const pad = (n) => String(n).padStart(2, '0');
+                const dtStart = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T190000Z`;
+                const dtEnd = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T230000Z`;
+                const ics = [
+                  'BEGIN:VCALENDAR',
+                  'VERSION:2.0',
+                  'PRODID:-//Smarter.Poker//Home Games Calendar//EN',
+                  'BEGIN:VEVENT',
+                  `UID:sp-hg-${Date.now()}@smarter.poker`,
+                  `DTSTAMP:${dtStart}`,
+                  `DTSTART:${dtStart}`,
+                  `DTEND:${dtEnd}`,
+                  `SUMMARY:${cleanIcs(gameName || 'Poker Home Game')}`,
+                  `LOCATION:${cleanIcs(locationLabel)}`,
+                  `DESCRIPTION:${cleanIcs(`${scheduleLabel} | ${stakesLabel} | Request A Seat Free: ${shareUrl}`)}`,
+                  `URL:${shareUrl}`,
+                  'END:VEVENT',
+                  'END:VCALENDAR',
+                ].join('\r\n');
+                const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'smarter-poker-home-game.ics';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+              style={{ minHeight: 44, padding: '0 18px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}
+            >
+              Download .ICS Calendar Invite
+            </button>
           </div>
 
           <style>{`@media print {body *:not(:has(#hg-printable)):not(#hg-printable):not(#hg-printable *) {display:none!important} body *:has(#hg-printable){display:block!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important} #hg-printable{width:100%;break-inside:avoid}}`}</style>

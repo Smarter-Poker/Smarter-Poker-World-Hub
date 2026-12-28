@@ -9,6 +9,8 @@ export const LOCALES = Object.freeze(['en', 'es']);
 const STORE = 'hg-lang';
 
 export const ES = Object.freeze({
+  'Copied. Paste It To Someone You Trust.': 'Copiado. Pégalo En Un Mensaje A Alguien De Confianza.',
+  'Sharing Is Not Available On This Device.': 'No Puedes Compartir Desde Este Dispositivo.',
   // Join and the game page
   'Join Group': 'Unirse Al Grupo',
   'Requesting...': 'Enviando Solicitud...',

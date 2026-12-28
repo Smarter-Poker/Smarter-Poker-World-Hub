@@ -32,9 +32,9 @@ function compileCard() {
         fileName: 'card.jsx', compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
     }).outputText;
     const module = { exports: {} };
-    const resolve = name => (name === 'react' ? React : name.endsWith('invoiceDisplay.mjs') ? display : require(name));
+    const resolve = name => (name === 'react' ? React : name.endsWith('invoiceDisplay.mjs') ? display : name.endsWith('invoiceReceivablesClient') ? {} : require(name));
     new Function('require', 'module', 'exports', code)(resolve, module, module.exports);
-    return module.exports.default;
+    return module.exports.ReminderBalances;
 }
 
 test('each listed invoice opens its own thread or the workspace Outstanding Invoices, built from ids only', () => {
@@ -55,9 +55,10 @@ test('the card is drawn only for the platform sender, never for metadata on an o
 
 test('the reminder card lists who owes whom, the remaining amount, the week and Chicago time, in Title Case', () => {
     const Card = compileCard();
-    const html = renderToStaticMarkup(React.createElement(Card, { meta: meta({ items: [item(), item({ invoice_id: '44444444-4444-4444-8444-444444444444', number: 'CA-58', payer_name: 'Twin', payee_name: 'Kings Club', remaining: 0.1, link_conversation_id: CONV })] }), theme }));
+    const rows = new Map([[item().invoice_id, item()], ['44444444-4444-4444-8444-444444444444', item({ remaining: 0.1 })]]);
+    const html = renderToStaticMarkup(React.createElement(Card, { rows, meta: meta({ items: [item(), item({ invoice_id: '44444444-4444-4444-8444-444444444444', number: 'CA-58', payer_name: 'Twin', payee_name: 'Kings Club', remaining: 0.1, link_conversation_id: CONV })] }), theme }));
     assert.match(html, /Invoice Payment Reminder/);
-    assert.match(html, /2 Invoices Open For More Than 48 Hours/);
+    assert.match(html, /Refresh Balances/);
     assert.match(html, /Invoice <!-- -->MIDWAY-56|Invoice MIDWAY-56/);
     assert.match(html, /Club Savage<!-- --> Owes <!-- -->Midway Union|Club Savage Owes Midway Union/);
     assert.match(html, /2,200\.60 Chips/);
@@ -69,7 +70,7 @@ test('the reminder card lists who owes whom, the remaining amount, the week and 
     assert.doesNotMatch(html, /[–—]/);
     const flag = renderToStaticMarkup(React.createElement(Card, { meta: meta({ stage: 'flag' }), theme }));
     assert.match(flag, /Unpaid Invoices Flagged/);
-    assert.match(flag, /Still Unpaid 5 Days After It Was Issued/);
+    assert.match(flag, /Checking/);
 });
 
 test('MessageBubble routes platform reminder messages to the card', () => {
@@ -117,4 +118,21 @@ test('the PostgreSQL fixture runs in CI with the other Messenger accounting fixt
     assert.match(fixture, /\\ir \.\.\/\.\.\/supabase\/migrations\/20261203010100_unpaid_invoice_reminders\.sql/);
     for (const proof of ['Maintenance window not respected', 'Not consolidated', 'Backlog not seeded', 'Closed invoice reminded', 'Re-run sent again', 'Reminders moved money or wrote receipts'])
         assert.ok(fixture.includes(proof), proof);
+});
+
+test('paid reminders never revive the sent balance and incomplete totals stay unknown', () => {
+    const Card = compileCard();
+    const items = [item({ remaining: 9438.15 }), item({ invoice_id: CLUB, remaining: 43717.80 })];
+    const render = rows => renderToStaticMarkup(React.createElement(Card, { meta: meta({ items }), theme, rows }));
+    const paid = { status: 'paid', remaining: 0 };
+    const rows = new Map([[item().invoice_id, paid]]);
+    for (const html of [render(null), render(rows)]) {
+        assert.doesNotMatch(html, /9,438|43,717| Owes |Invoices Settled/);
+        assert.match(html, /Checking|Unavailable/);
+    }
+    rows.set(CLUB, { status: 'partial', remaining: 3.21 });
+    assert.match(render(rows), /Total Remaining.*3.21 Chips/);
+    rows.set(CLUB, paid);
+    assert.match(render(rows), /Invoices Settled.*Paid.*Total Remaining.*0.00 Chips/);
+    assert.doesNotMatch(render(rows), /9,438|43,717| Owes /);
 });

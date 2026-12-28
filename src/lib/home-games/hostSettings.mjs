@@ -56,6 +56,7 @@ export function settingsError(base, changes) {
 export function confirmedGroup(result, id, changes) {
   const group = result?.group;
   return !!(result?.success === true && group?.id === id && group.updated_at &&
+    (!Object.hasOwn(changes,'visibility') || (result.social_page_synced===true && group.is_private === (changes.visibility === 'private'))) &&
     Object.keys(changes).every(key => Object.hasOwn(group,key) && normalize(key,group[key]) === changes[key]));
 }
 
@@ -100,23 +101,41 @@ export function historyLines(change) {
   });
 }
 
-// Restore only the last known transition for an editable scalar. A later
-// change to the same key, even a change back, makes that transition stale.
+// The owner receives the ten most recent changes, newest first. Walk each
+// selected field back from the current record. Never guess through a missing
+// transition, a tie in the audit order or mismatched before/after values.
 export function restorableSettings(history, index, current) {
-  const entry = history?.[index];
-  if (!Array.isArray(history) || !Array.isArray(entry?.fields) || !current?.updated_at ||
-      !Number.isFinite(Date.parse(entry.created_at))) return {};
-  const values = {};
+  if (!Array.isArray(history) || !Number.isInteger(index) || index < 0 || index >= 10 ||
+      index >= history.length || !current?.updated_at) return {};
+  let newer=Infinity;
+  for (let i=0; i<=index; i++) {
+    const entry=history[i];
+    const at=typeof entry?.created_at==='string' ? Date.parse(entry.created_at) : NaN;
+    if (!Array.isArray(entry?.fields) || !Number.isFinite(at) || at>=newer ||
+        at===Date.parse(history[i+1]?.created_at)) return {};
+    newer=at;
+  }
+  const values={};
   for (const key of ['max_players','requires_approval','is_private']) {
-    if (!entry.fields.includes(key) || history.slice(0,index).some(row => !Array.isArray(row?.fields) || row.fields.includes(key))) continue;
-    const before = entry.before?.[key], after = entry.after?.[key];
+    if (!history[index].fields.includes(key)) continue;
     const valid = value => key === 'max_players'
       ? Number.isInteger(value) && value >= 2 && value <= 100 : typeof value === 'boolean';
-    if (!valid(before) || !valid(after) || before === after || current[key] !== after) continue;
+    let value=current[key];
+    for (let i=0; i<=index; i++) {
+      const row=history[i];
+      if (!row.fields.includes(key)) continue;
+      const before=row.before?.[key], after=row.after?.[key];
+      if (!valid(before) || !valid(after) || before===after || after!==value) {
+        value=undefined;
+        break;
+      }
+      value=before;
+    }
+    if (value===undefined || value===current[key]) continue;
     // Publication must be a fresh decision in the visibility control.
-    if (key === 'is_private') {
-      if (before && current.visibility === 'public') values.visibility = 'private';
-    } else values[key] = before;
+    if (key==='is_private') {
+      if (value && current.visibility==='public') values.visibility='private';
+    } else values[key]=value;
   }
   return values;
 }
@@ -229,11 +248,14 @@ export function roomHealth(group, upcoming, members, status, stale, now=Date.now
 }
 
 export function impactSummary(group,status,editing) {
-  const discover=group?.is_active===false || group?.visibility!=='public' ? 'Hidden' :
+  const hidden=group?.is_active===false || group?.visibility!=='public' || (!editing && group?.is_private!==false);
+  const discover=hidden ? 'Hidden' :
     editing ? 'Verify After Saving' : status==='Listed'?'Listed':status==='Paused'||status==='Inactive'?'Hidden':'Unconfirmed';
   return [
     ['Poker Near Me',discover],['Public Search',discover],
-    ['Membership',group?.visibility!=='public'?'Invitation Required':group.requires_approval===false?'Open':'Approval Required'],
+    ['Membership',group?.is_active===false?'Inactive':hidden?'Invitation Required':group.requires_approval===false?'Open':'Approval Required'],
+    ['Existing Members','Membership Stays Unchanged'],
+    ['Scheduled Games','Check Each Game For Its Own Capacity And Cutoff'],
     ['Seat Requests','Each Game Has Separate Rules'],
     ['Exact Address','Private · Contact Host Directly'],
   ];

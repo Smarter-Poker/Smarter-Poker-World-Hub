@@ -183,4 +183,25 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Compare Purpose-Built Live In-Person Felt Home Game Software, Smart TV Clocks, And Physical Chip Calculators Against Virtual Phone Poker Apps.',
   },
+  {
+    slug: 'vs-pokerbros',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. PokerBROS (Live Home Games)',
+    summary:
+      'Compare Zero-Rake Live In-Person Felt Home Game Operations, Smart TV Clocks, And Local Discovery Against Virtual Club Apps.',
+  },
+  {
+    slug: 'vs-clubgg',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. ClubGG (Live League Software)',
+    summary:
+      'Compare Live In-Person Home Game Rosters, Smart TV Blind Clocks, Waitlists, And Free Local Discovery Against Subscription Online Club Apps.',
+  },
+  {
+    slug: 'corporate-and-office-poker-nights',
+    category: 'Feature',
+    cardHeading: 'Corporate & Office Poker Night Software',
+    summary:
+      'Run Company Team-Building Poker Nights And Multi-Table Office Tournaments With Browser Smart TV Clocks, QR Check-In, And Printable Rules.',
+  },
 ];

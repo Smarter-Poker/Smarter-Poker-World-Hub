@@ -189,17 +189,22 @@ export function flushOfflineCompletionQueue(authedFetchFn, userId, currentUserId
   return pending;
 }
 
+const MAX_OFFLINE_FLUSH_PER_PASS = 25;
+
 async function replayOfflineQueue(authedFetchFn, uid, currentUserId) {
   let flushedCount = 0;
+  let sentCount = 0;
   let lastProgress = null;
   const stillSignedIn = () => currentUserId?.() === uid;
   for (const item of getOfflineCompletionQueue(uid)) {
+    if (sentCount >= MAX_OFFLINE_FLUSH_PER_PASS) break;
     if (!stillSignedIn() || (typeof navigator !== 'undefined' && navigator.onLine === false)) break;
     try {
       const key = entryKey(uid, item.lessonId);
       const before = window.localStorage.getItem(key);
       if (!before) continue;
       const entry = JSON.parse(before);
+      sentCount += 1;
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lessonId: entry.lessonId, page: entry.page, answerIndex: entry.answerIndex, expectedUserId: uid }),
