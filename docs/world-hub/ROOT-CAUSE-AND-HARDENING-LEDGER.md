@@ -49,3 +49,11 @@ uses whole words above the logo, with room below for a short detail or activity.
 The complete name remains on the link and in the editor. hub-shortcuts.test.mjs
 guards the frame and size. world-hub-recent-cards.test.mjs renders the actual
 place card for both reported venues, a long word, activity and removal.
+
+## 2026-12-28 Recently Visited frames
+
+Shrinking the printed highlights to thumbnail size left dark breaks in the
+edges. Saved places stretched the same highlights from a full-size illustration.
+The row now draws one fixed-width chrome frame over each button or link.
+The room pin test in hub-shortcuts.test.mjs checks the shared frame and
+rejects borders cut from card artwork.

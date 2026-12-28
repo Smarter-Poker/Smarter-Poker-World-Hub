@@ -8,8 +8,6 @@
     height: 100%;
     padding: 6% 5%;
     border: 0;
-    /* Reuse just the steel and cyan edge of the approved 1024 x 1536 card. */
-    border-image: url('/cards/social-media.webp') 42 / 2.734375% 4.1015625% stretch;
     background: radial-gradient(ellipse at center, #164b74, #041324 68%, #010711);
     color: #fff;
     text-align: center;

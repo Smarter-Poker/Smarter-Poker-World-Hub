@@ -291,6 +291,8 @@ test('room pins keep their complete name and refresh an old photo to the venue l
   const css = read('src/world/HubPlaceCard.module.css');
   assert.doesNotMatch(css, /line-clamp|ellipsis|overflow-wrap: anywhere/);
   assert.match(css, /\.card\s*\{[^}]*height: 100%/);
-  assert.match(css, /border-image: url\('\/cards\/social-media\.webp'\) 42 /);
+  assert.doesNotMatch(css, /border-image:.*\/cards\//);
+  const rail = read('src/world/WorldHubLayout.module.css');
+  assert.match(rail, /\.recentCards > li > :is\(a, button\)::after\s*\{[^}]*inset: 0;[^}]*pointer-events: none;[^}]*border: 3px solid transparent;[^}]*border-image: url\('\/images\/smarterdesign\/chrome-row\.webp'\) 13 \/ 3px stretch/);
   assert.match(read('src/world/WorldHubLayout.module.css'), /\.recentCards > li\s*\{[^}]*aspect-ratio: 2 \/ 3/);
 });
