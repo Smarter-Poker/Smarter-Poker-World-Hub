@@ -83,16 +83,16 @@ export function alertBlocker(value, location) {
 
 /**
  * The discovery request for a saved value. A state or a search term searches
- * nationally; otherwise a radius with a known location searches around it.
+ * nationally unless a manual search area is required. Otherwise a radius with a known location searches around it.
  */
-export function discoveryParams(value, location) {
+export function discoveryParams(value, location, { keepRadius = false } = {}) {
   const filters = value?.filters || {};
   const search = String(value?.search || '').trim();
   const params = { limit: String(DISCOVERY_PAGE_SIZE) };
   const state = filters.selectedState && filters.selectedState !== 'all' ? filters.selectedState : '';
   if (state) params.state = state;
   if (search) params.search = search;
-  if (!state && !search && searchUsesLocation(value) && location?.lat != null && location?.lng != null) {
+  if ((keepRadius || (!state && !search)) && searchUsesLocation(value) && location?.lat != null && location?.lng != null) {
     params.lat = String(location.lat);
     params.lng = String(location.lng);
     params.radius_miles = String(Math.min(Number(filters.radius) || 100, 500));

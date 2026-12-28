@@ -605,3 +605,46 @@ test('mobile ignores last GPS and shares intentional ZIP and pin changes with th
     global.localStorage = oldStorage;
   }
 });
+
+test('a chosen ZIP or pin survives reopening after 90 days, GPS overwrites and unrelated filter resets', async () => {
+  const {AREA_KEY, manualArea, saveManualRadius, migrateManualArea} = await import('../src/lib/poker-near-me/manualOrigin.mjs');
+  const oldWindow=global.window, oldStorage=global.localStorage;
+  const values=new Map();
+  const store={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const phone=()=>({navigator:{userAgent:'iPhone'},localStorage:store,dispatchEvent(){}});
+  try {
+    global.localStorage=store;
+    global.window=phone();
+    const old=Date.now()-90*86400000;
+    store.setItem('sp-user-gps',JSON.stringify({lat:41,lng:-87,time:old,source:'zip',label:'60453'}));
+    store.setItem('poker-near-me-search-filters','{"radius":10}');
+    assert.deepEqual(savedDiscovery(),{lat:41,lng:-87,radius:10});
+    migrateManualArea(store,'user');
+    store.removeItem('sp-user-gps');
+    assert.equal(manualArea().time,old);
+    assert.equal(manualArea().account,'user');
+    saveManualRadius(25,window,'user');
+    assert.equal(manualArea().label,'60453');
+    saveManualPoint({lat:32,lng:-111,label:'Dropped Pin',source:'pin'},window,'user');
+    store.setItem(AREA_KEY,JSON.stringify({...manualArea(),time:old}));
+    store.setItem('sp-user-gps',JSON.stringify({lat:51,lng:1,time:Date.now()}));
+    store.removeItem('poker-near-me-search-filters');
+    global.window=phone();
+    assert.deepEqual(savedDiscovery(),{lat:32,lng:-111,radius:25});
+    saveManualRadius(500,window,'user');
+    assert.equal(savedDiscovery().radius,25);
+    store.removeItem(AREA_KEY);
+    assert.equal(savedDiscovery(),null);
+  } finally { global.window=oldWindow;global.localStorage=oldStorage; }
+});
+
+test('manual home game searches intersect the chosen area with text and state', async () => {
+  const {discoveryParams} = await import('../src/lib/home-games/savedSearchMatch.mjs');
+  const request = {search:'holdem',filters:{selectedState:'IL',radius:10}};
+  const params = discoveryParams(request,{lat:41,lng:-87},{keepRadius:true});
+  assert.equal(params.radius_miles,'10');
+  assert.equal(params.lat,'41');
+  assert.equal(params.lng,'-87');
+  assert.equal(params.state,'IL');
+  assert.equal(params.search,'holdem');
+});
