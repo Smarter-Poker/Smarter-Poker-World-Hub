@@ -92,7 +92,7 @@ export const VIP_INTRO_COPY = Object.freeze({
   then: 'Then $20/Month. Cancel Anytime.',
   full: '$1 First Month With 500 Diamonds And 25 Chips, Then $20/Month. Cancel Anytime.',
   includes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
-  chipsNote: '25 Promo Chips Once Per Account With Your Paid $1 Signup.',
+  chipsNote: '25 Promo Chips Once Per Account With Your Paid VIP Signup.',
   cta: 'Go VIP: $1 First Month',
   subscribe: 'Subscribe With Card: $1 First Month, Then $20/Month',
 });

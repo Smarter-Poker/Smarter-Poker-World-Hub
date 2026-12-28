@@ -51,7 +51,7 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   offerLine: '$1 First Month Of VIP Includes 500 Diamonds And 25 Chips',
   offerShort: '$1 VIP: 500 Diamonds + 25 Chips',
   offerIncludes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
-  offerChipsNote: '25 Promo Chips Once Per Account With Your Paid $1 Signup.',
+  offerChipsNote: '25 Promo Chips Once Per Account With Your Paid VIP Signup.',
   changeCard: 'A Saved Card Has Already Received The $1 Offer. No New Charge Was Made. Choose A Different Card At Checkout.',
   paymentLimit: 'One $1 Signup Per Account And Payment Method. If Your Payment Method Was Used Before, We Refund The $1 And Cancel The New Subscription.',
   reusedRefund: 'This Payment Method Already Received The $1 Offer. We Refunded The Full $1 And Canceled This Signup. No New VIP Month, Chips Or Diamonds Were Added. Use A Different Eligible Payment Method.',

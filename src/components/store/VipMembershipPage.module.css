@@ -188,7 +188,6 @@
 .diamondClub header {height:clamp(227px,42vw,370px);text-transform:uppercase}
 .diamondClub header span{letter-spacing:.34em;font:900 clamp(12px,2vw,21px) var(--font-orbitron),sans-serif;color:#94eaff}
 .diamondClub h1{margin:0;font:italic 800 clamp(34px,8vw,94px)/1.1 var(--vip-type);color:#f2f7ff;filter:drop-shadow(0 3px #193c67) drop-shadow(0 5px 4px #000)}
-.diamondClub>a:first-child{position:absolute;right:10px;top:10px;border:2px solid #c5e8ff;border-radius:50%;width:34px;line-height:30px}
 .diamondClub a{color:#d3efff;text-decoration:none}
 .bounty,.diamondClub button,.diamondClub .review{display:flex;align-items:center;justify-content:center;max-width:600px;margin:0 auto;transform:skew(-6deg);background:linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);border:3px solid transparent;border-image:url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;box-shadow:0 4px #213b57,0 9px 20px #000a,inset 0 1px 4px #d9f7ff88}
 .bounty>div{width:50%;padding:8px 0;display:grid;align-content:center;gap:3px;text-transform:uppercase;font-size:clamp(13px,2.8vw,25px)}

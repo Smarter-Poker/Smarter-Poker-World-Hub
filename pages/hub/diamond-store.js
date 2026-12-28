@@ -102,6 +102,7 @@ import PageTransition from '../../src/components/transitions/PageTransition';
 import ClubPackRedemption from '../../src/components/diamond-store/ClubPackRedemption';
 import collections from '../../src/components/diamond-store/DiamondCollections.module.css';
 import shellStyles from '../../src/components/diamond-store/DiamondStoreShell.module.css';
+import { SD_HEADER_HELP_ICON } from '../../src/components/smarterdesign/headerHelp';
 import vipStyles from '../../src/components/store/VipMembershipPage.module.css';
 import { vipSignInHref } from '../../src/lib/store/vipNavigation.mjs';
 
@@ -3840,7 +3841,9 @@ export default function DiamondStorePage({
                 <>
                   {diamondClub ? (
                     <section className={vipStyles.diamondClub} aria-labelledby="vip-page-title">
-                      <a href="#vip-faq" aria-label="VIP Membership Help And Frequently Asked Questions">?</a>
+                      <a className="sd-header-help" data-focus-custom="" href="#vip-faq" aria-label="VIP Membership Help And Frequently Asked Questions">
+                        <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
+                      </a>
                       <header>
                         <span>Diamond Club</span>
                         <h1 id="vip-page-title">Monthly VIP</h1>
