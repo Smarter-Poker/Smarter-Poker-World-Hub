@@ -65,6 +65,18 @@ function getSupabase() {
   return _supabase;
 }
 
+/**
+ * What needs a person: hand-fulfilled orders, flagged ones, and an automatic order the
+ * provider has not reported shipped. The first Printful order (2026-10-12) sat in
+ * 'processing' for eleven weeks where no staff screen listed it.
+ */
+export const OVERDUE_SHIPMENT_DAYS = 14;
+export function attentionFilter(now = Date.now()) {
+  const overdue = new Date(now - OVERDUE_SHIPMENT_DAYS * 86_400_000).toISOString();
+  return 'metadata->>fulfillment_mode.eq.manual,metadata->>needs_review.eq.true,'
+    + `and(metadata->>fulfillment_mode.eq.automatic,status.in.(paid,processing),created_at.lt.${overdue})`;
+}
+
 function safeHttpsUrl(value) {
   if (!value) return null;
   try {
@@ -126,7 +138,7 @@ export default async function handler(req, res) {
           + 'shipped_at, delivered_at, fulfillment_version'
         )
         .in('status', ['paid', 'processing', 'shipped'])
-        .or('metadata->>fulfillment_mode.eq.manual,metadata->>needs_review.eq.true')
+        .or(attentionFilter())
         .order('created_at', { ascending: false })
         .order('id', { ascending: false });
       if (cursor.position) {

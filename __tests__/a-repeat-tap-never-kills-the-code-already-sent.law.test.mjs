@@ -14,18 +14,19 @@ import { OTP_RESEND_SECONDS } from '../src/lib/phoneVerification.mjs';
 const ALICE = '11111111-1111-4111-8111-111111111111';
 const PHONE = '+13125551234';
 
-async function route({ refuse = () => null } = {}) {
+async function route({ refuse = () => null, failures = {} } = {}) {
     const stack = await loadSmsStack();
     const tables = { sms_otp_codes: [], sms_otp_send_log: [], profiles: [], user_mfa_factors: [] };
     const limiter = strictLimiter();
     const db = fakeSupabase({
-        tables, rpc: { check_rate_limit_strict: limiter },
+        tables, failures, rpc: { check_rate_limit_strict: limiter },
         authUsers: { [ALICE]: { id: ALICE, email: 'a@example.invalid', user_metadata: {} } },
     });
     let provider = 0;
     const real = stack.shared.phoneVerification;
     const phoneVerification = {
         ...real,
+        twilioCredentials: () => ({ ...real.twilioCredentials(), verifyWhatsAppEnabled: true }),
         sendTwilioVerification: async (args) => {
             const code = refuse(++provider, tables);
             if (code) throw Object.assign(new Error(code), { code });
@@ -95,4 +96,33 @@ test('after the interval a new code is really requested', async () => {
     r.tables.sms_otp_codes[0].created_at = new Date(Date.now() - (OTP_RESEND_SECONDS + 1) * 1000).toISOString();
     assert.notEqual((await r.send()).body.alreadySent, true);
     assert.equal(r.provider(), 2);
+});
+
+test('another verified account owns this phone: refuse before creating any code or contacting a provider', async () => {
+    for (const channel of ['sms', 'call', 'whatsapp']) {
+        const r = await route();
+        r.tables.profiles.push({ id: 'other', phone: PHONE, phone_verified: true });
+        const res = await r.send({ phone: '(312) 555-1234', countryCode: '+1', channel });
+        assert.equal(res.statusCode, 409);
+        assert.equal(res.body.reason, 'phone_taken');
+        assert.equal(res.body.error, 'This phone number is already registered to another verified account.');
+        assert.equal(r.provider(), 0);
+        assert.equal(r.tables.sms_otp_codes.length, 0);
+        assert.deepEqual(r.outcomes(), []);
+    }
+});
+
+test('the same account can verify again and an unverified entry cannot claim someone else’s number', async () => {
+    const r = await route();
+    r.tables.profiles.push({ id: ALICE, phone: PHONE, phone_verified: true }, { id: 'other', phone: PHONE, phone_verified: false });
+    assert.equal((await r.send()).statusCode, 200);
+    assert.equal(r.provider(), 1);
+});
+
+test('an unreadable ownership check stops every delivery before creating a challenge', async () => {
+    const r = await route({ failures: { profiles: 'ownership unavailable' } });
+    const res = await r.send();
+    assert.equal(res.statusCode, 503);
+    assert.equal(r.provider(), 0);
+    assert.equal(r.tables.sms_otp_codes.length, 0);
 });

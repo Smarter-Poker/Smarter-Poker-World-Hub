@@ -8,7 +8,7 @@ function loadHost() {
   if (!loading.has(key)) {
     const request = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/first-table/host.js?v=4';
+      script.src = '/first-table/host.js?v=5';
       script.async = true;
       const fail = () => {
         script.remove();
@@ -34,7 +34,10 @@ export async function startWorldTour({ world, accountId, currentUser, token, sig
   const current = () => !signal.aborted && (manual || (accountId && currentUser() === accountId));
   if (!current()) return false;
   const key = 'sp:tour:v1:' + world + ':' + accountId;
-  if (!manual) {
+  const vipKey = 'vip-tour:' + accountId;
+  let afterVip = false;
+  try { afterVip = !manual && sessionStorage.getItem(vipKey) === '1'; } catch { /* optional */ }
+  if (!manual && !afterVip) {
     try {
       if (localStorage.getItem(key) === '1') return false;
     } catch {
@@ -61,9 +64,13 @@ export async function startWorldTour({ world, accountId, currentUser, token, sig
     } catch {
       /* Database receipts still deduplicate. */
     }
-    return result.admitted;
+    return result.admitted || afterVip;
   };
-  return host.open({ world, signal, claim: manual ? undefined : claim });
+  const opened = await host.open({ world, signal, claim: manual ? undefined : claim });
+  if (opened && afterVip) {
+    try { sessionStorage.removeItem(vipKey); } catch { /* optional */ }
+  }
+  return opened;
 }
 
 // Page guides run only on request. Load the catalog with the player, then

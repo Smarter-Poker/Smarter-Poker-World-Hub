@@ -319,21 +319,31 @@ export default function FirstRunNotificationPrompt({ userId, accountCreatedAt = 
                 onClick={(e) => e.stopPropagation()}
                 style={{
                     ...promptPanel, width: '100%', maxWidth: 440, pointerEvents: 'auto',
+                    border: '2px solid transparent', borderRadius: 18,
+                    background: 'linear-gradient(160deg,#194574,#041529 73%,#030a12) padding-box,linear-gradient(135deg,#c8e6ff,#536e83 37%,#edfaff 60%,#395776) border-box',
+                    boxShadow: 'inset 0 0 20px #0008, 0 8px 36px #000b, 0 0 26px #1a8bff35',
                     padding: 22, boxSizing: 'border-box', maxHeight: '85dvh', overflowY: 'auto',
                 }}
             >
                 <style>{promptInteractionCss}</style>
+                <style dangerouslySetInnerHTML={{ __html: `
+                    @media (prefers-reduced-motion: no-preference) {
+                        [data-startup-prompt="notifications"] [data-alert-art="ready"] { animation: spAlertLight 3s ease-in-out infinite; }
+                        @keyframes spAlertLight { 45% { filter: brightness(1.26); background-position: center, center 51%; } }
+                    }
+                ` }} />
+                <div aria-hidden="true" data-alert-art={state === 'blocked' ? 'blocked' : 'ready'} style={{ background: 'linear-gradient(90deg,#031328,transparent 37%,transparent 63%,#031328), center 54% / cover url(/images/welcome-alerts.webp)', height: 'clamp(108px,22vh,212px)', margin: '-20px -20px 16px', borderRadius: '12px 12px 0 0', boxShadow: 'inset 0 -3px 7px #35adff,0 2px 0 #b5d9f1', filter: state === 'blocked' ? 'grayscale(.8)' : 'none' }} />
                 <div style={promptEyebrow}>Your Game. Your Alerts.</div>
                 {state === 'success' ? (
                     <>
-                        <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>You Are All Set</h3>
+                        <h3 style={{ fontFamily: 'var(--font-roboto-condensed, sans-serif)', fontSize: 26, fontWeight: 800, margin: 0, textShadow: '0 2px 5px #000' }}>You Are All Set</h3>
                         <p style={{ marginTop: 8, fontSize: 14, color: '#b3c2d1' }}>
                             Notifications Are On For This Device.
                         </p>
                     </>
                 ) : state === 'blocked' ? (
                     <>
-                        <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Notifications Are Blocked</h3>
+                        <h3 style={{ fontFamily: 'var(--font-roboto-condensed, sans-serif)', fontSize: 26, fontWeight: 800, margin: 0, textShadow: '0 2px 5px #000' }}>Notifications Are Blocked</h3>
                         <p style={{ marginTop: 8, fontSize: 14, color: '#b3c2d1', lineHeight: 1.5 }}>
                             {isIos() && !isIosStandalonePwa()
                                 ? 'On iPhone and iPad, add Smarter Poker to your Home Screen first. Tap Share, then Add to Home Screen, then open it from there.'
@@ -349,7 +359,7 @@ export default function FirstRunNotificationPrompt({ userId, accountCreatedAt = 
                     </>
                 ) : (
                     <>
-                        <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{copy.title}</h3>
+                        <h3 style={{ fontFamily: 'var(--font-roboto-condensed, sans-serif)', fontSize: 26, fontWeight: 800, margin: 0, textShadow: '0 2px 5px #000' }}>{copy.title}</h3>
                         <p style={{ marginTop: 8, fontSize: 14, color: '#b3c2d1', lineHeight: 1.5 }}>
                             {copy.body}
                         </p>
@@ -371,5 +381,9 @@ export default function FirstRunNotificationPrompt({ userId, accountCreatedAt = 
     );
 }
 
-const btnPrimary = { ...promptPrimary, flex: 1, marginTop: 4 };
+const btnPrimary = {
+    ...promptPrimary, flex: 1, marginTop: 4, fontSize: 15,
+    background: 'linear-gradient(#1989ff,#0644a8 60%,#002f71)',
+    boxShadow: 'inset 0 2px 3px #d1efff99,0 3px 14px #008cff77',
+};
 const btnGhost = { ...promptSecondary, flex: 1, marginTop: 4 };

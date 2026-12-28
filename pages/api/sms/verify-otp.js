@@ -70,10 +70,8 @@
         email are told about the change. Checks are counted durably per
         account across codes, an exhausted code is left to expire instead of
         being deleted, and anything that cannot be read is a refusal.
-     6. The duplicate-phone guard runs after a correct code. It is the single strongest anti-multi-account
-        control in the codebase and the signup path had no equivalent. It
-        cannot be used to enumerate accounts: it only fires AFTER a correct
-        OTP, which means the caller physically controls that handset.
+     8. Ownership is checked before sending, then again after a correct
+        code in case another account verified the number in the meantime.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -119,6 +117,31 @@ function getSupabase() {
 }
 
 const MAX_ATTEMPTS = OTP_MAX_ATTEMPTS;
+
+// The profile trigger can settle the phone reward before the subsequent
+// idempotent signup claim runs. Never infer a new credit from an existing
+// award or a wallet balance, and never turn an unreadable receipt into a
+// failed verification that asks the player for a second code.
+async function signupChipReceipt(db, userId) {
+    try {
+        const { data, error } = await db.from('sp_signup_welcome_back_awards')
+            .select('op_id, club_id, amount')
+            .eq('user_id', userId).eq('status', 'awarded').limit(2);
+        if (error || !Array.isArray(data) || data.length > 1) return undefined;
+        return data.length === 0 ? null : data[0];
+    } catch { return undefined; }
+}
+
+async function postedSignupChips(db, userId, receipt) {
+    if (!receipt?.op_id || !receipt.club_id || Number(receipt.amount) !== 25) return 0;
+    try {
+        const { data, error } = await db.from('chip_ledger').select('id')
+            .eq('correlation_id', receipt.op_id).eq('club_id', receipt.club_id)
+            .eq('to_entity_id', userId).eq('to_type', 'player_wallet')
+            .eq('status', 'posted').in('category', ['promo', 'promo_send']).eq('amount', 25).limit(2);
+        return !error && Array.isArray(data) && data.length === 1 ? 25 : 0;
+    } catch { return 0; }
+}
 
 /* ── Phone verification pays 500 Diamonds, never VIP (Dan, 2026-12-17). The
       free VIP month it used to pay (90 days, then 30) is retired: VIP starts
@@ -432,11 +455,8 @@ export default async function handler(req, res) {
           // diamond in the catalog is real money, and the cheapest attack on
           // the whole economy is 50 throwaway accounts.
           //
-          // It runs AFTER the code matched, so reaching this branch means the
-          // caller physically controls the handset — it is not an account
-          // enumeration oracle (which is exactly why send-otp deliberately
-          // defers the check to here).
-          //
+          // Recheck after the code matched. A second account might have
+          // verified this number after the authenticated pre-send check.
           // The caller's own row is excluded so re-verifying your own number
           // is allowed (it pays nothing a second time, see below).
           // ═══════════════════════════════════════════════════════════════
@@ -464,6 +484,7 @@ export default async function handler(req, res) {
               );
               return res.status(409).json({
                   success: false,
+                  reason: 'phone_taken',
                   error: 'This phone number is already registered to another verified account.'
               });
           }
@@ -481,14 +502,8 @@ export default async function handler(req, res) {
           // will still get 1 month vip, but only vip.")
           //
           // The phone pays 500 Diamonds once per account (first verification,
-          // non-disposable email). VIP, and the 25 signup chips, belong to
-          // the paid $1 first month (src/lib/store/vipSignupPromo.mjs; paid
-          // by the Stripe webhook through public.fn_sp_vip_signup_promo_award
-          // under its own op vip-signup:<uid>). The chips call below asks
-          // only for a player who ALREADY paid the $1 signup and was waiting
-          // on a verified phone; the database pays nobody else. is_vip and
-          // vip_expires_at are never written here, so existing VIP time is
-          // never shortened.
+          // non-disposable email). The seasonal phone chips are separate
+          // from the paid VIP chips. VIP time is never changed here.
           // ═══════════════════════════════════════════════════════════════
           const vipGranted    = false;
           let diamondsAwarded = 0;
@@ -528,6 +543,8 @@ export default async function handler(req, res) {
               }
 
               const firstVerification = profile.phone_verified !== true;
+              const signupBefore = firstVerification && !isDisposable
+                  ? await signupChipReceipt(supabase, authedUserId) : undefined;
               // Always update phone + phone_verified
               const updateFields = {
                   phone: cleanPhone,
@@ -845,17 +862,25 @@ export default async function handler(req, res) {
                       }
                   }
 
-                  // ── The 25 signup chips of a paid $1 VIP signup ──────────────
-                  // Only for a player whose $1 first month is already paid and
-                  // who was waiting on a verified phone. Everyone else is
-                  // refused by the database ('vip_signup_required').
+                  // This existing locked claim can return a fresh posting, or a
+                  // replay when the profile trigger already credited this account.
                   if (!isDisposable) {
                       const chips = await requestVipSignupChips(supabase, authedUserId);
-                      promoChipsStatus = chips.status;
-                      promoChipsGranted = Number(chips.amount || 0) + claimedInviteChips;
-                      if (claimedInviteChips > 0 && promoChipsStatus !== 'granted') {
-                          promoChipsStatus = 'granted';
-                      }
+                      const signupAfter = signupBefore === null
+                          ? await signupChipReceipt(supabase, authedUserId) : null;
+                      // With no VIP row, the claim and the trigger share the free
+                      // operation. A separate paid operation counts independently.
+                      const separateClaim = chips.amount > 0 && chips.operation !== signupAfter?.op_id
+                          && chips.operation !== signupBefore?.op_id;
+                      const [newSignup, claimAmount] = await Promise.all([
+                          postedSignupChips(supabase, authedUserId, signupAfter),
+                          separateClaim ? postedSignupChips(supabase, authedUserId, {
+                              op_id: chips.operation, club_id: chips.clubId, amount: chips.amount,
+                          }) : 0,
+                      ]);
+                      promoChipsGranted = newSignup + claimAmount + claimedInviteChips;
+                      promoChipsStatus = promoChipsGranted > 0 ? 'granted'
+                          : signupAfter?.op_id || chips.status === 'granted' ? 'unconfirmed' : chips.status;
                   }
               }
           } catch (profileErr) {

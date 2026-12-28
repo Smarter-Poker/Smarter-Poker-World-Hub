@@ -90,10 +90,12 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
+      '@id': `${pageUrl}#software`,
       name: `Club Commander - ${page.title}`,
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web, iOS, Android, Smart TV',
       url: pageUrl,
+      isPartOf: { '@id': 'https://smarter.poker/club-commander#software' },
       description: page.description,
       featureList: page.bullets,
       speakable: {
@@ -102,6 +104,7 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
       },
       provider: {
         '@type': 'Organization',
+        '@id': 'https://smarter.poker/#organization',
         name: 'Smarter.Poker',
         url: 'https://smarter.poker',
       },

@@ -11,6 +11,7 @@
 
 import { safeCopyToClipboard } from '../../src/lib/clipboard';
 import React, { useState, useEffect, useMemo } from 'react';
+import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -225,6 +226,14 @@ export default function HomeGameKitPage({
         canonical="/tools/home-game-kit"
         jsonLd={schema}
       />
+      <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Home Game Chip Set Calculator RSS - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
+      </Head>
 
       <ToolPageShell
         slug="home-game-kit"
@@ -559,9 +568,9 @@ export default function HomeGameKitPage({
               title="Save Your Home Game Chip Setups & Host Faster Free"
               description="Bookmark Chip Denominations And Rebuy Reserves, Manage Home Games, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
-              primaryHref="/auth/signup?redirect=/tools/home-game-kit&src=home-game-kit"
+              primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/tools/home-game-kit?format=${gameFormat}&players=${kitMetrics.safePlayers}&set=${kitMetrics.safeSetSize}&preset=${kitMetrics.activePreset.id}`)}&source=home-games&src=home-game-kit`}
               secondaryLabel="Sign In"
-              secondaryHref="/auth/login?redirect=/tools/home-game-kit"
+              secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/tools/home-game-kit?format=${gameFormat}&players=${kitMetrics.safePlayers}&set=${kitMetrics.safeSetSize}&preset=${kitMetrics.activePreset.id}`)}`}
             />
 
             <FaqSection faqs={HOME_GAME_KIT_FAQS} />

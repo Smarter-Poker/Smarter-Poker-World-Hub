@@ -202,3 +202,77 @@ test('a club link does not identify a player as a member of the example club', (
   assert.match(host, /You’re Already In Your Club\. We’ll Use Kings Club As An Example/);
   assert.doesNotMatch(host, /Already Inside Kings Club/i);
 });
+
+test('Geeves opens on the Hub without replaying the sign-in spade, then teaches the current lobby order', () => {
+  const host = read('public/first-table/host.js');
+  assert.match(host, /cover\.src = file\('hub\.webp'\)/);
+  assert.match(host, /case 'welcome':[\s\S]*?picture\('hub'\);\s*break;/);
+  assert.doesNotMatch(host, /arrival\.(mp4|webp)|Cash Games On The Left|Tournaments On The Right/);
+  assert.match(host, /tournaments = \[25, 351, 169, 46\]/);
+  assert.match(host, /cash = \[196, 351, 169, 46\]/);
+  assert.match(host, /photo\(key === 'board' \? 'mtt-top' : key\)/);
+  assert.match(host, /lobbyTabs\(track, key, 346\)/);
+});
+
+test('voice state follows playback, stalls expire since the last progress and a tap replays the blocked line', async () => {
+  const host = read('public/first-table/host.js');
+  const readFunction = (name, next) => {
+    const start = host.indexOf('function ' + name + '(');
+    const end = host.indexOf('function ' + next + '(', start);
+    assert.ok(start >= 0 && end > start);
+    return host.slice(start, end);
+  };
+  let now = 0;
+  let blocked = true;
+  const player = {
+    currentTime: 0,
+    duration: 9.633,
+    paused: true,
+    pause() { this.paused = true; },
+    async play() {
+      if (blocked) throw new Error('Autoplay Denied');
+      this.paused = false;
+    },
+  };
+  const events = [];
+  const sound = { setAttribute() {}, toggleAttribute() {} };
+  const context = createContext({
+    player, sound, document: { hidden: false }, dialog: { open: true },
+    performance: { now: () => now }, caption: { style: {} }, voiceLines: { welcome: ['Welcome'] },
+    requestAnimationFrame() {}, advance() { events.push('advanced'); },
+    go(index, line) { events.push([index, line]); },
+  });
+  const module = new SourceTextModule(`
+    let seq=1, index=0, line='welcome', voiceAttempt=0, position=0, progressAt=0,
+      clock=0, last=0, duration=9633, tasks=[], raf, notice='', noticeY=0,
+      quiet=false, released=false, lesson, dragging=false, muted=false, playing=false, denied=false;
+    ${readFunction('tick', 'announce')}
+    ${readFunction('voiceUnavailable', 'chime')}
+    ${host.slice(host.indexOf('sound.onclick ='), host.indexOf('document.addEventListener(', host.indexOf('sound.onclick =')))}
+    export { narrate, tick, captions };
+  `, { context });
+  await module.link(() => { throw new Error('Unexpected Import'); });
+  await module.evaluate();
+  const { narrate, tick, captions } = module.namespace;
+  narrate();
+  captions();
+  assert.notEqual(sound.textContent, 'Sound On');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sound.textContent, 'Hear Geeves');
+  now = 5100;
+  tick(now);
+  sound.onclick();
+  assert.deepEqual(events, [[0, 'welcome']]);
+  blocked = false;
+  narrate();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sound.textContent, 'Sound On');
+  for (let i = 0; i < 3; i++) {
+    player.currentTime += 0.1;
+    tick(now += 3000);
+  }
+  assert.equal(player.paused, false);
+  tick(now += 4501);
+  assert.equal(player.paused, true);
+  assert.equal(sound.textContent, 'Hear Geeves');
+});

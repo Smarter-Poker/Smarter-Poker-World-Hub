@@ -51,6 +51,7 @@ async function mount(t, mockFetch, auth = {token:'fixture'}, visits = []) {
     if (name.endsWith('/PlayerLocaleSwitcher')) return () => null;
     if (name.endsWith('/usePlayerLocale')) return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k, fb) => fb || k }) };
     if (name.endsWith('/activeYieldUtils')) return { resolveWaitlistGameEtaLabel: () => null, normalizeActiveVenueYield: () => null };
+    if (name.includes('seatCallAck')) return { acknowledgeWaitlistSeatCall: async () => ({ ok: true }), isWaitlistEntryAcked: () => false, markWaitlistEntryAcked: () => {} };
     return require(name);
   };
   vm.runInNewContext(outputText, { require: load, module, exports: module.exports, fetch: mockFetch, localStorage: { getItem: () => null },

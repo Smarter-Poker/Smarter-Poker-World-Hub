@@ -32,6 +32,10 @@ import {
   mergeUnifiedCommanderNotifications,
   resolveNotificationMutationTarget,
 } from '../../../../src/lib/commander/ecosystemHelpers.mjs';
+import {
+  acknowledgeWaitlistSeatCall,
+  extractSeatCallAckTargetFromNotification,
+} from '../../../../src/lib/commander/seatCallAck.mjs';
 
 const NOTIFICATION_ICONS = {
   seat_available: Users,
@@ -368,6 +372,17 @@ export default function PlayerNotificationsPage() {
     if (!notification?.link) return;
     if (!notification.read_at) {
       void handleMarkRead(notification);
+    }
+    const seatAckTarget = extractSeatCallAckTargetFromNotification(notification);
+    if (seatAckTarget) {
+      const token = getToken();
+      if (token) {
+        void acknowledgeWaitlistSeatCall({
+          waitlistId: seatAckTarget.waitlistId,
+          venueId: seatAckTarget.venueId,
+          token,
+        });
+      }
     }
     router.push(notification.link);
   }

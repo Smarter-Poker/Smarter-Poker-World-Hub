@@ -51,3 +51,24 @@ export const premiumPolos = [
     launchUsd: 59,
   };
 });
+
+export const longSleeveTees = [
+  ['01', 'Carbon Grey', 'Wordmark'],
+  ['02', 'Harbor Blue', 'Wordmark'],
+  ['03', 'Black', 'Wordmark'],
+  ['04', 'Carbon Grey', 'Silver King'],
+  ['05', 'Harbor Blue', 'Silver King'],
+  ['06', 'Black', 'Silver King'],
+].map(([id, fabric, design]) => {
+  const key = 'long-sleeve-' + id;
+  const graphic = design === 'Silver King' ? 'Silver King crest' : 'one-line Smarter.Poker wordmark';
+  return {
+    key,
+    name: `Smarter.Poker Long Sleeve Tee · ${fabric} ${design}`,
+    category: 'apparel',
+    ...printfulViews(key),
+    description: `${fabric} heavyweight tee with a ${graphic} on the front. A single line of Smarter.Poker lettering sits on the wearer’s right forearm, about 8 inches above the cuff. Both designs use DTFlex printing on a Cotton Heritage MC1186. Sizes S–3XL. Printful mockups. Placement may vary.`,
+    preview: true,
+    launchUsd: 49,
+  };
+});

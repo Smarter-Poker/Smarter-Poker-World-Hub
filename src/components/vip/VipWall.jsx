@@ -273,7 +273,7 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
       </div>
       <div className={styles.groups}>
         {wallColumns(groups).map((column) => <div key={column[0].id} className={styles.column}>{column.map((group) => (
-          <div key={group.id} style={{ flexGrow: group.rows.length }} className={cx(styles.panel, styles.group)} data-vip-wall-group={group.id}>
+          <div key={group.id} style={{ flexGrow: group.rows.length }} className={cx(styles.panel, styles.group)} id={'vip-perks-' + group.id} data-vip-wall-group={group.id}>
             <div className={styles.groupHead}>
               <span className={styles.emblem} aria-hidden="true">
                 <img src={`/images/smarterdesign/headers/${group.art}.webp`} alt="" width="176" height="176" loading="lazy" decoding="async" />

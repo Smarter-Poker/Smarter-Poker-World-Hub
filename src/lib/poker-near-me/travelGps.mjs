@@ -74,11 +74,24 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
       const geo = target.navigator.geolocation;
       if (!geo) return fail({code:4});
       const options = {enableHighAccuracy:precise, maximumAge:0};
-      if (typeof geo.watchPosition === 'function') {
+      const follow = () => {
+        if (id !== generation || doc.hidden || typeof geo.watchPosition !== 'function') return;
         const handle = geo.watchPosition(receive, fail, options);
         if (id === generation) watch = handle;
         else geo.clearWatch(handle);
-      } else geo.getCurrentPosition(receive,fail,options);
+      };
+      // Acquire on the initiating gesture using the original single-position
+      // API. Only a valid fix authorizes starting the ongoing travel watch.
+      if (typeof geo.getCurrentPosition === 'function') {
+        geo.getCurrentPosition(position => {
+          if (id !== generation || doc.hidden || acquired) return;
+          receive(position);
+          if (acquired) {
+            try { follow(); } catch (error) { fail(error); }
+          }
+        }, fail, {...options, timeout:precise ? 15000 : 10000});
+      } else if (typeof geo.watchPosition === 'function') follow();
+      else fail({code:4});
     } catch (error) { fail(error); }
   }
   function hide() {
@@ -87,7 +100,7 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
     timer = undefined;
   }
   function show() {
-    if (resume && !doc.hidden && watch == null) start(false);
+    if (resume && !doc.hidden && watch == null && timer == null) start(false);
   }
   const visibility = () => doc.hidden ? hide() : show();
   doc.addEventListener('visibilitychange', visibility);

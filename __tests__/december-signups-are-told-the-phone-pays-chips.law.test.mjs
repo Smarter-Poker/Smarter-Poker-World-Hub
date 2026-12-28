@@ -47,13 +47,13 @@ const html = (component, props) => renderToStaticMarkup(React.createElement(comp
 const NEW_PLAYER = '2026-12-24T20:11:59.898769Z';
 const OLDER = '2026-12-20T12:00:00Z';
 
-test('the welcome pick matches the approved Dec 25 1:1 Pick Your Welcome offer copy', () => {
+test('the welcome pick keeps the paid and phone awards separate', () => {
     const { default: Choice } = load('src/components/gates/VerifyWelcomeChoice.jsx');
     const now = html(Choice, { introState: 'intro', signedUpAt: NEW_PLAYER, destinationLabel: 'Your Club Arena Table' });
     assert.match(now, /Waiting Next:/);
     assert.match(now, /Your Club Arena Table/);
     assert.match(now, /1 Month Of VIP, .*25 Chips &amp; 500 Diamonds/);
-    assert.match(now, /Card Needed\. Then \$20\/Mo, Cancel Anytime\. Once Per Verified Phone\./);
+    assert.match(now, /Card Needed\. Then \$20\/Mo, Cancel Anytime\. Once Per Account\./);
     // What the player is paid. 10 is the inviter's reward and was printed here until 2026-12-25.
     assert.match(now, /data-phone-reward="">25 Free Chips &amp; 500 Diamonds</);
     assert.doesNotMatch(now, /10 Free Chips/);
@@ -68,7 +68,7 @@ test('the welcome pick preserves all three interactive choice buttons across acc
         assert.match(rendered, /data-welcome-choice="vip"/);
         assert.match(rendered, /data-welcome-choice="phone"/);
         assert.match(rendered, /data-welcome-choice="skip"/);
-        // Nobody outside December 23 to 31 is promised chips the phone does not pay.
+        // Nobody outside December 23 to February 28 is promised chips the phone does not pay.
         assert.match(rendered, /data-phone-reward="">500 Free Diamonds</);
         assert.doesNotMatch(rendered, /10 Free Chips|25 Free Chips|Chips Go To KINGS CLUB/);
     }
@@ -96,4 +96,24 @@ test('referral welcome plays the Spade Boom before revealing Pick Your Welcome w
     assert.match(page, /const checking = authChecking \|\| !user\?\.id \|\| !profileChecked \|\| !openingSettled;/);
     assert.match(page, /stage === 'choose' && !checking && !alreadyVerified \? \(\s*<VerifyWelcomeChoice/);
     assert.match(page, /<>\s*\{OpeningComponent\}/);
+});
+
+test('Both needs the paid intro offer and the additional phone chips', () => {
+    const { default: Choice } = load('src/components/gates/VerifyWelcomeChoice.jsx');
+    const props = { introState: 'intro', signedUpAt: '2027-03-01T05:59:59Z', onChooseBoth() {} };
+    const both = html(Choice, props);
+    assert.match(both, /data-welcome-choice="both"/);
+    assert.match(both, /50 Promo Chips &amp; 1,000 Diamonds/);
+    assert.doesNotMatch(html(Choice, { ...props, signedUpAt: '2027-03-01T06:00:00Z' }), /data-welcome-choice="both"/);
+    assert.doesNotMatch(html(Choice, { ...props, introState: 'regular' }), /data-welcome-choice="both"/);
+});
+
+test('Both leads to checkout after the verified phone step, without rearming the opening', () => {
+    const { default: Console } = load('src/components/gates/VerificationConsole.jsx');
+    const props = { choice: 'both', signedUpAt: NEW_PLAYER, stage: 'phone', phone: '', digits: '', code: '', cooldown: 0, formatPhone: (v) => v, onChangeChoice() {} };
+    assert.match(html(Console, props), /Your Pick: Both/);
+    const confirmed = html(Console, { ...props, stage: 'done', promoChips: 25, checkoutHref: '/hub/vip-membership/monthly', continueLabel: 'Continue To VIP Checkout' });
+    assert.match(confirmed, /Continue To VIP Checkout/);
+    assert.doesNotMatch(confirmed, /Play Your First Hand Now/);
+    assert.doesNotMatch(read('pages/hub/verify-phone.js'), /setItem\('just_authenticated'/);
 });

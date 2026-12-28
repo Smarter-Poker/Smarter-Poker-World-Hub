@@ -407,6 +407,7 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
       if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
       if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
       if (name.endsWith('/activeYieldUtils')) return activeYieldExports;
+      if (name.includes('seatCallAck')) return { acknowledgeWaitlistSeatCall: async () => ({ ok: true }), isWaitlistEntryAcked: () => false, markWaitlistEntryAcked: () => {} };
       if (name.includes('playerApiContracts')) return playerApiContracts;
       return require(name);
     },
@@ -491,6 +492,9 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
       if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
       if (name.includes('playerApiContracts')) return playerApiContracts;
       if (name.endsWith('/activeYieldUtils')) return activeYieldExports;
+      if (name.includes('LeagueCareerHallOfFamePanel')) return { __esModule: true, default: () => null };
+      if (name.includes('CalendarSubscribeButton')) return { __esModule: true, default: () => null };
+      if (name.includes('ExpressDoorPassModal')) return { __esModule: true, default: () => null };
       return require(name);
     },
     {

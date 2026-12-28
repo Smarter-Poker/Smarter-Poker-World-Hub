@@ -29,6 +29,7 @@ import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs'
 // ═══════════════════════════════════════════════════════════════════════
 
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
+import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import Link from 'next/link';
@@ -402,6 +403,14 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
       />
+      <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Poker Home Games Near Me RSS - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
+      </Head>
 
       <PokerNearMeFamilyNav className="pnm-family-nav--standalone" />
 
@@ -441,6 +450,28 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             Find Local Home Games And Tournaments Hosted By Players In Your Area.
           </p>
         </PokerNearMeConsole>
+
+        <nav
+          aria-label="Top Poker Home Game States And Tools"
+          data-testid="near-me-top-states-bar"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '12px 0', padding: '10px 12px', background: 'rgba(10, 22, 40, 0.85)', border: '1px solid rgba(56, 189, 248, 0.25)' }}
+        >
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94a3b8', alignSelf: 'center', marginRight: 4 }}>Top States:</span>
+          {[
+            ['TX', 'tx'], ['CA', 'ca'], ['FL', 'fl'], ['NV', 'nv'], ['NY', 'ny'],
+            ['IL', 'il'], ['PA', 'pa'], ['OH', 'oh'], ['GA', 'ga'], ['NC', 'nc'],
+          ].map(([label, code]) => (
+            <Link key={code} href={`/hub/home-games/in/${code}`} style={{ fontSize: 12, fontWeight: 700, color: '#7dd3fc', padding: '4px 8px', background: '#0f2744', border: '1px solid rgba(56,189,248,0.3)', textDecoration: 'none' }}>
+              {label}
+            </Link>
+          ))}
+          <Link href="/club-commander/bar-poker-league-software" style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', padding: '4px 8px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', textDecoration: 'none' }}>
+            Bar Leagues
+          </Link>
+          <Link href="/tools/home-game-director" style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', padding: '4px 8px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', textDecoration: 'none' }}>
+            Free Blind Clock
+          </Link>
+        </nav>
 
         {/* Radius selector (only while browsing near the user's own position) */}
         {isNearbyMode && (

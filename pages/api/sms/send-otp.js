@@ -211,9 +211,6 @@ export default async function handler(req, res) {
           }
 
           // ── Guard: destination, then durable counters (smsSendGuard) ─────
-          // Phone uniqueness is deliberately NOT checked here (Phase 6.1.19):
-          // that would make this route an account-enumeration oracle. It is
-          // enforced in verify-otp, where the number is written.
           // ── Repeat tap: the code is already on its way (2026-12-18) ──────
           // A second send seconds after the first is refused or replaces the
           // code being typed. Asking anyway spent the caller's allowance, logged a failed send, and the
@@ -238,6 +235,19 @@ export default async function handler(req, res) {
                   error: verdict.error,
                   ...(verdict.retryAfter ? { retryAfter: verdict.retryAfter } : {}),
               });
+          }
+
+          // Authenticated and rate limited. Keep the final verification check
+          // too, since ownership can change while a code is in flight.
+          const { data: owners, error: ownershipError } = await supabase
+              .from('profiles').select('id').eq('phone', cleanPhone)
+              .eq('phone_verified', true).neq('id', authedUserId).limit(1);
+          if (ownershipError || !Array.isArray(owners)) {
+              return res.status(503).json({ success: false, error: 'Unable to check this number right now. Please try again.' });
+          }
+          if (owners.length) {
+              return res.status(409).json({ success: false, reason: 'phone_taken',
+                  error: 'This phone number is already registered to another verified account.' });
           }
 
           // ── Guard: block virtual/app VoIP numbers via cached Twilio Lookup v2 ──
