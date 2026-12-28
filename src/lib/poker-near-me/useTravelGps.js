@@ -9,7 +9,7 @@ export function useTravelGps(callbacks) {
   useEffect(() => {
     controller.current = travelGps({
       target: window,
-      onPending: explicit => { setLive(false); latest.current.onPending(explicit); },
+      onPending: (explicit, precise) => { setLive(false); latest.current.onPending(explicit, precise); },
       onFix: (...args) => { setLive(true); latest.current.onFix(...args); },
       onFailure: (...args) => { setLive(false); latest.current.onFailure(...args); },
     });

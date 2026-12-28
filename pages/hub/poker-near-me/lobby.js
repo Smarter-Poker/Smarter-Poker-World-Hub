@@ -1258,91 +1258,6 @@ export default function PokerNearMeLobby() {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ─── Geofence Proximity Alerts ───
-  // Notification permission is requested ONCE per page lifetime (ref guard) —
-  // repeated requestPermission() calls would re-prompt undecided browsers.
-  //
-  // [AUDIT] The effect used to depend on the `venues` ARRAY. `venues` gets a new
-  // identity on every fetch, every 15-minute live-data merge and every poll
-  // refresh, so the service was stopped and restarted (re-registering a
-  // geolocation watch, losing in-flight proximity state, waking the GPS) several
-  // times per session. It now depends only on booleans/coords, reads the venue
-  // list from a ref, and a separate effect pushes list updates into the running
-  // service instead of tearing it down.
-  const notifPermissionRequestedRef = useRef(false);
-  const venuesRef = useRef(venues);
-  venuesRef.current = venues;
-  const hasVenues = venues.length > 0;
-  const geofenceEnabled = !!preferences.geofenceAlerts && userLocation?.source !== 'safari';
-  const geoLat = userLocation?.lat ?? null;
-  const geoLng = userLocation?.lng ?? null;
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (geoLat == null || geoLng == null || !geofenceEnabled) return;
-    if (!hasVenues) return;
-
-    // Cancellation flag: a late-resolving dynamic import must not start an
-    // orphaned GeofenceService (with its geolocation watch) that nothing stops.
-    let cancelled = false;
-    let gfService = null;
-
-    import('../../../src/lib/geofence').then(function (mod) {
-      if (cancelled) return;
-      const GeofenceService = mod.default;
-      gfService = new GeofenceService();
-
-      import('../../../src/lib/pushAlerts').then(function (pushMod) {
-        if (cancelled) return;
-        if (!notifPermissionRequestedRef.current) {
-          notifPermissionRequestedRef.current = true;
-          pushMod.requestPermission().then(function (permission) {
-            if (permission === 'denied') setGeofenceStatus('denied');
-          }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-        }
-
-        gfService.start(venuesRef.current, function (venue) {
-          pushMod.showVenueAlert(venue, 'checkin');
-          setGeofenceAlert(venue);
-        });
-
-        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
-        geofenceRef.current = gfService;
-      }).catch(function () {
-        if (cancelled) return;
-        gfService.start(venuesRef.current, function (venue) {
-          setGeofenceAlert(venue);
-        });
-        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
-        geofenceRef.current = gfService;
-      });
-    }).catch(function () {
-      if (!cancelled) setGeofenceStatus('error');
-    });
-
-    return function () {
-      cancelled = true;
-      if (gfService) {
-        try { gfService.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-      }
-      if (geofenceRef.current) {
-        if (geofenceRef.current !== gfService) {
-          try { geofenceRef.current.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-        }
-        geofenceRef.current = null;
-      }
-    };
-  }, [geoLat, geoLng, hasVenues, geofenceEnabled]);
-
-  // Push a refreshed venue list into the already-running geofence service
-  // without restarting its geolocation watch.
-  useEffect(() => {
-    const svc = geofenceRef.current;
-    if (!svc) return;
-    if (typeof svc.updateVenues === 'function') svc.updateVenues(venues);
-    else svc._venues = venues; // GeofenceService reads this on each position tick
-  }, [venues]);
-
   // ─── Reverse Geocode: lat/lng → city, state ───
   const reverseGeocode = useCallback(async (lat, lng) => {
     try {
@@ -1437,9 +1352,9 @@ export default function PokerNearMeLobby() {
     setLocationToast(null);
   }, []);
   const [travel, liveGps] = useTravelGps({
-    onPending() {
+    onPending(_explicit, precise) {
       setGpsLoading(true);
-      setGpsError(null);
+      setGpsError(precise ? null : 'Still Locating. Trying Standard Accuracy…');
       setShowEnablePopup(false);
     },
     onFix(pos, explicit, valid) {
@@ -1464,6 +1379,89 @@ export default function PokerNearMeLobby() {
       }
     },
   });
+  // ─── Geofence Proximity Alerts ───
+  // Notification permission is requested ONCE per page lifetime (ref guard) —
+  // repeated requestPermission() calls would re-prompt undecided browsers.
+  //
+  // [AUDIT] The effect used to depend on the `venues` ARRAY. `venues` gets a new
+  // identity on every fetch, every 15-minute live-data merge and every poll
+  // refresh, so the service was stopped and restarted (re-registering a
+  // geolocation watch, losing in-flight proximity state, waking the GPS) several
+  // times per session. It now depends only on booleans, reads the venue
+  // list from a ref, and a separate effect pushes list updates into the running
+  // service instead of tearing it down.
+  const notifPermissionRequestedRef = useRef(false);
+  const venuesRef = useRef(venues);
+  venuesRef.current = venues;
+  const hasVenues = venues.length > 0;
+  const geofenceEnabled = liveGps && !!preferences.geofenceAlerts && userLocation?.source !== 'safari';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!geofenceEnabled) return;
+    if (!hasVenues) return;
+
+    // Cancellation flag: a late-resolving dynamic import must not start an
+    // orphaned GeofenceService (with its geolocation watch) that nothing stops.
+    let cancelled = false;
+    let gfService = null;
+
+    import('../../../src/lib/geofence').then(function (mod) {
+      if (cancelled) return;
+      const GeofenceService = mod.default;
+      gfService = new GeofenceService();
+
+      import('../../../src/lib/pushAlerts').then(function (pushMod) {
+        if (cancelled) return;
+        if (!notifPermissionRequestedRef.current) {
+          notifPermissionRequestedRef.current = true;
+          pushMod.requestPermission().then(function (permission) {
+            if (permission === 'denied') setGeofenceStatus('denied');
+          }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+        }
+
+        gfService.start(venuesRef.current, function (venue) {
+          pushMod.showVenueAlert(venue, 'checkin');
+          setGeofenceAlert(venue);
+        });
+
+        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
+        geofenceRef.current = gfService;
+      }).catch(function () {
+        if (cancelled) return;
+        gfService.start(venuesRef.current, function (venue) {
+          setGeofenceAlert(venue);
+        });
+        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
+        geofenceRef.current = gfService;
+      });
+    }).catch(function () {
+      if (!cancelled) setGeofenceStatus('error');
+    });
+
+    return function () {
+      cancelled = true;
+      if (gfService) {
+        try { gfService.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+      }
+      if (geofenceRef.current) {
+        if (geofenceRef.current !== gfService) {
+          try { geofenceRef.current.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+        }
+        geofenceRef.current = null;
+      }
+    };
+  }, [hasVenues, geofenceEnabled]);
+
+  // Push a refreshed venue list into the already-running geofence service
+  // without restarting its geolocation watch.
+  useEffect(() => {
+    const svc = geofenceRef.current;
+    if (!svc) return;
+    if (typeof svc.updateVenues === 'function') svc.updateVenues(venues);
+    else svc._venues = venues; // GeofenceService reads this on each position tick
+  }, [venues]);
+
   useEffect(() => {
     if (permissionState === 'denied' && !gpsLoading) {
       travel.stop();

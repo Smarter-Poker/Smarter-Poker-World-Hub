@@ -26,15 +26,22 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
   }
   function start(explicit = true, precise = true) {
     stop();
-    if (doc.hidden) return;
+    if (doc.hidden) {
+      // A suspended tab can finish loading after the user has switched apps.
+      // Defer a known grant, never defer a user gesture that could prompt.
+      if (!explicit) resume = true;
+      else onFailure('GPS Interrupted. Retry When The App Is Open.', false, false);
+      return;
+    }
+    resume = !explicit;
     const id = generation;
     let acquired = false;
     const fail = error => {
       if (id !== generation) return;
       const denied = error?.code === 1 || ['NotAllowedError','SecurityError'].includes(error?.name);
-      // One lower-power attempt for an unavailable high-accuracy sensor.
+      // One standard-accuracy attempt if precision fails or never responds.
       // A denial is final, and a stale callback cannot reopen the request.
-      if (!denied && precise && !acquired && error?.code === 2 && error?.sensor !== false) {
+      if (!denied && precise && !acquired && [2, 3].includes(error?.code) && error?.sensor !== false) {
         return start(explicit, false);
       }
       stop();
@@ -53,7 +60,7 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
       latest = {lat,lng};
       onFix(position, explicit && first, () => id === generation && latest.lat === lat && latest.lng === lng);
     };
-    onPending(explicit);
+    onPending(explicit, precise);
     timer = target.setTimeout(() => fail({code:3}), 20000);
     try {
       const geo = target.navigator.geolocation;

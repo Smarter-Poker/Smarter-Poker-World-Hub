@@ -65,7 +65,7 @@ export default function LobbyOverlay({
         </select>
         <button type="button" onClick={onSearchBarClick} aria-label={searchQuery || 'Search Venues, Tours, Series'}><DiscoveryArt index={14}/></button>
       </div>
-      {gpsError && <p className="pnm-gps-status" role="alert">{gpsError}</p>}
+      {gpsError && <p className="pnm-gps-status" role={gpsLoading ? "status" : "alert"}>{gpsError}</p>}
       {center && !gpsLoading && <p className="pnm-gps-status" role="status">
         {liveGps ? 'Live GPS · Updates While Open' : 'Fixed Location'}{' '}
         <button type="button" onClick={() => onGpsClick({disable:liveGps})}>
