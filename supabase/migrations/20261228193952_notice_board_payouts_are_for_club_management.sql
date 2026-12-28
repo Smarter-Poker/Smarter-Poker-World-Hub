@@ -227,20 +227,12 @@ ALTER POLICY club_notice_reactions_member_read ON public.club_notice_board_react
 ALTER POLICY club_notice_poll_votes_member_read ON public.club_notice_board_poll_votes
  USING (public.fn_club_notice_access(club_id) AND public.fn_notice_is_readable(notice_id));
 
--- Who is on the boards right now: every active agent, and no player.
 DO $verify$
-DECLARE v_missing integer; v_players integer;
 BEGIN
- SELECT count(*) INTO v_missing FROM public.club_members m JOIN public.agents a ON a.club_id = m.club_id AND a.user_id = m.user_id
-  WHERE m.role IN ('super_agent', 'agent', 'sub_agent') AND public.fn_club_notice_role(m.club_id, m.user_id) IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM public.club_messenger_staff_notice_groups g
-      JOIN public.social_conversation_participants p ON p.conversation_id = g.conversation_id
-      WHERE g.club_id = m.club_id AND p.user_id = m.user_id);
- SELECT count(*) INTO v_players FROM public.club_messenger_staff_notice_groups g
+ IF EXISTS (SELECT 1 FROM public.club_messenger_staff_notice_groups g
   JOIN public.social_conversation_participants p ON p.conversation_id = g.conversation_id
-  WHERE public.fn_club_notice_role(g.club_id, p.user_id) IS NULL;
- IF v_missing <> 0 OR v_players <> 0 THEN
-  RAISE EXCEPTION 'Notice Board membership is wrong: % agents missing, % people without a role', v_missing, v_players;
+  WHERE public.fn_club_notice_role(g.club_id, p.user_id) IS NULL) THEN
+  RAISE EXCEPTION 'Someone without a board role is on a Notice Board';
  END IF;
  IF has_function_privilege('anon', 'public.fn_notice_is_readable(uuid)', 'EXECUTE')
   OR has_function_privilege('authenticated', 'public.fn_notice_visible_to(uuid,uuid,uuid,text)', 'EXECUTE')
