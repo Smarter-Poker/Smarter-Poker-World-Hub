@@ -3375,12 +3375,6 @@
       "installedName": "micro_task_owner_ops_do_probe"
     },
     {
-      "path": "supabase/migrations/20261227174327_micro_task_owner_ops_drop_probes.sql",
-      "sha256": "15f59c3f80adad44063ec52b0f1a6ad68d9b2a4739391ac31adca82c3731461a",
-      "installedVersion": "20261227174327",
-      "installedName": "micro_task_owner_ops_drop_probes"
-    },
-    {
       "path": "supabase/migrations/20261227174331_micro_task_owner_ops_drop_do_probe.sql",
       "sha256": "dbedb593389c9e142e261c1ac6301b24e9ced50c65d1863c15a82bcde96ad53c",
       "installedVersion": "20261227174331",
