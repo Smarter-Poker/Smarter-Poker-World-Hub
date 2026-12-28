@@ -813,10 +813,10 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
 test('Home Game cards always navigate, isolate nested keys, and explain signed-out saving', () => {
   const index = read(PUBLIC_INDEX);
 
-  assert.ok(
-    (index.match(/router\.push\(homeGameUrl\(venue\)\)/g) || []).length >= 2,
-    'map markers and cards both use the UUID-safe canonical URL builder',
-  );
+  assert.match(index, /onVenueClick=\{\(venue\) => router\.push\(homeGameUrl\(venue\)\)/, 'marker uses the UUID-safe canonical URL');
+  assert.match(index, /onNavigate=\{destination => router\.push\(destination \|\| homeGameUrl\(venue\)\)/, 'card uses the same canonical fallback');
+  assert.match(index, /seatLink = hasNextGame && venue\.slug && venue\.next_game_id && !venue\.next_game_rsvp_closed\s*\? homeGameUrl\(\{ slug: venue\.slug, seat_event_id: venue\.next_game_id \}\) : null/);
+  assert.match(index, /e\.stopPropagation\(\); if \(onNavigate\) onNavigate\(seatLink\)/);
   assert.match(index, /role="link"/);
   assert.match(index, /e\.target === e\.currentTarget && e\.key === 'Enter'/);
   assert.match(index, /favoriteRequiresSignIn=\{!userId\}/);

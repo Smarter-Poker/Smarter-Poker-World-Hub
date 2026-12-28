@@ -74,7 +74,11 @@ function managePage({ replies = {}, rpc = {} } = {}) {
     ...replies,
   };
   const calls = { rpc_hg_list_tournaments: () => ({ data: [], error: null }), hg_group_savers: () => ({ data: { total: 0, savers: [] }, error: null }), ...rpc };
-  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: null, error: null }), then: (ok) => Promise.resolve({ data: null, error: { message: 'permission denied' } }).then(ok) };
+  const query = { select: () => query, eq: () => query, in: (column,types) => {
+    assert.equal(column,'page_type');
+    assert.equal([...types].join(','),'home_game,club');
+    return query;
+  }, maybeSingle: async () => ({ data: null, error: null }), then: (ok) => Promise.resolve({ data: null, error: { message: 'permission denied' } }).then(ok) };
   const supabase = {
     rpc: async (name, args) => calls[name](args), from: () => query, removeChannel: nothing,
     channel: () => { const c = { on: (_t, _f, fn) => { channels.push(fn); return c; }, subscribe: () => c }; return c; },

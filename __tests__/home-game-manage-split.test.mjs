@@ -345,3 +345,17 @@ test('anonymous listing preview rejects an unmatched room and uses seats includi
   await act(async()=>view.update(render('Paused')));
   assert.doesNotMatch(words(view.toJSON()),/Preview Public Listing/);
 });
+
+test('the shared fetch wrapper keeps anonymous previews anonymous and still authenticates staff reads',async()=>{
+  const app=read('pages/_app.js');
+  const wrapper=app.slice(app.indexOf('window.fetch = function patchedFetch'),app.indexOf("console.log('[ANTIGRAVITY] Global auth fetch interceptor installed"));
+  const window={location:{origin:'https://example.test'}};
+  vm.runInNewContext(wrapper,{window,stopRunawayRequest:null,plainRefusals:null,Request,Headers,
+    localStorage:{getItem:()=>JSON.stringify({access_token:'test-only'})},
+    _originalFetch:async(input,init)=>new Headers(init?.headers || input?.headers).get('Authorization')});
+  const path='/api/public/home-games/friday?preview=1';
+  assert.equal(await window.fetch(path,{credentials:'omit'}),null);
+  assert.equal(await window.fetch(new Request(window.location.origin+path,{credentials:'omit'})),null);
+  assert.equal(await window.fetch('/api/commander/home-games/groups'),'Bearer test-only');
+  assert.equal(await window.fetch('/api/commander/home-games/groups',{headers:{Authorization:'Bearer explicit'}}),'Bearer explicit');
+});

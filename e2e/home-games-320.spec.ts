@@ -1005,7 +1005,7 @@ test('host actions: public preview uses anonymous seat counts and retires a paus
     route.fulfill({headers:cors,json:{revision:'v1',private:false,fresh:true,listed:true,accepting:true,amenities:[]}}) : route.fallback());
   let paused = false;
   await page.route('**/api/public/home-games/'+PUBLIC_SLUG+'?preview=1', route=>{
-    expect(route.request().headers().authorization).toBeUndefined();
+    expect('authorization' in route.request().headers()).toBe(false);
     return route.fulfill({json:{success:true,data:{page:{slug:PUBLIC_SLUG,city:'Austin',state:'TX'},
       group:{id:GROUP_ID,name:'Fixture Home Game',is_private:paused},
       upcoming_games:[{id:GAME_ID,status:'scheduled',scheduled_date:room.date,start_time:'19:00',rsvp_closed:false,rsvp_yes:2,rsvp_seats:5,max_players:9}]}}});
