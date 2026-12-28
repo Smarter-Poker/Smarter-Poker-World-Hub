@@ -81,9 +81,9 @@ test('Phase 92: buildHomeGameInviteKit outputs privacy-safe SMS/WhatsApp & Disco
   assert.ok(kit.blindClockUrl.includes('/tools/home-game-director?players=9&buyin=100'));
 });
 
-test('Phase 92: 78 MCP tools parity across mcpToolCount, mcpServer, and RPC calls', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 78);
-  assert.equal(MCP_TOOLS.length, 78);
+test('Phase 92: 80 MCP tools parity across mcpToolCount, mcpServer, and RPC calls', async () => {
+  assert.equal(MCP_TOOLS_COUNT, 80);
+  assert.equal(MCP_TOOLS.length, 80);
   const names = new Set(MCP_TOOLS.map((t) => t.name));
   assert.ok(names.has('settle_home_game_cash_ledger'));
   assert.ok(names.has('generate_home_game_invite_kit'));

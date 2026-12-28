@@ -13,6 +13,8 @@ import { useTokePrefs } from '../../../src/components/bankroll/toke/useTokePrefs
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import { TokeDestinations, TokeWorkspace } from '../../../src/components/bankroll/toke/TokeWorkspace';
 import TokePublicLanding from '../../../src/components/bankroll/toke/TokePublicLanding';
+import DealerAmbassadorCard from '../../../src/components/growth/DealerAmbassadorCard';
+import GrowthConversionBridge from '../../../src/components/growth/GrowthConversionBridge';
 import {
   TOKE_PUBLIC_DESCRIPTION,
   TOKE_PUBLIC_PATH,
@@ -61,9 +63,13 @@ export default function TokeTrackerLanding() {
                 {signedIn ? (
                   <TokeWorkspace>
                       <TokeDestinations />
+                      <DealerAmbassadorCard />
                   </TokeWorkspace>
                 ) : (
-                  <TokePublicLanding />
+                  <>
+                      <GrowthConversionBridge />
+                      <TokePublicLanding />
+                  </>
                 )}
             </div>
         </PageTransition>

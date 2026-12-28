@@ -419,6 +419,17 @@ export const STATIC_PAGES = [
   { path: '/guides/how-to-find-home-poker-games', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-manage-a-poker-club', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-run-a-private-poker-club', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/charity-poker-by-state', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/hub', priority: '0.92', changefreq: 'weekly' },
+  { path: '/start/home-game', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/poker-club', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/charity-poker', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/play-online', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/casino-vendor', priority: '0.88', changefreq: 'weekly' },
+  { path: '/start/campus-league', priority: '0.88', changefreq: 'weekly' },
+  { path: '/compare/smarter-poker-vs-meetup', priority: '0.88', changefreq: 'weekly' },
+  { path: '/compare/club-commander-vs-pokeratlas', priority: '0.9', changefreq: 'weekly' },
+  { path: '/templates/charity-poker-blind-structure', priority: '0.88', changefreq: 'weekly' },
   { path: '/club-commander/global/toronto', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/montreal', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/calgary', priority: '0.8', changefreq: 'weekly' },
@@ -632,6 +643,8 @@ export const COMPARE_PAGES = [
   { path: '/compare/best-free-poker-preflop-charts-and-range-trainers', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/best-free-online-poker-clubs-with-friends', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/finder', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/smarter-poker-vs-meetup', priority: '0.88', changefreq: 'weekly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/club-commander-vs-pokeratlas', priority: '0.9', changefreq: 'weekly', lastmod: COMPARE_AS_OF },
 ];
 
 export const AUTHORITY_PAGES = [
@@ -1070,6 +1083,57 @@ export async function buildHomeGameUrls() {
     console.warn('[sitemap] home-game URL build failed:', err.message);
     return [];
   }
+}
+
+export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
+  let rows = Array.isArray(supabaseOrRows) ? supabaseOrRows : null;
+  if (!rows) {
+    const sb = supabaseOrRows && typeof supabaseOrRows.from === 'function' ? supabaseOrRows : null;
+    try {
+      let client = sb;
+      if (!client) {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
+        if (!url || !key) return [];
+        client = getSitemapNewsServerClient(url, key);
+      }
+      const { data, error } = await client
+        .from('growth_charity_events')
+        .select('slug, updated_at, created_at, is_public')
+        .eq('is_public', true)
+        .not('slug', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (!error && Array.isArray(data)) {
+        rows = data;
+      } else {
+        rows = [];
+      }
+    } catch {
+      rows = [];
+    }
+  }
+
+  const seen = new Set();
+  const out = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || row.is_public === false) continue;
+    const slug = String(row.slug || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,80}$/.test(slug) || seen.has(slug)) continue;
+    seen.add(slug);
+    const entry = {
+      path: `/charity/${slug}`,
+      priority: '0.75',
+      changefreq: 'weekly',
+    };
+    const evidence = row.updated_at || row.created_at || '';
+    const day = String(evidence).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      entry.lastmod = day;
+    }
+    out.push(entry);
+  }
+  return out;
 }
 
 export async function buildPokerVenueUrls() {

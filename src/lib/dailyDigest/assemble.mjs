@@ -1058,6 +1058,88 @@ export function addTourSourceAttention(digest, health) {
     pushAttention(digest, item);
 }
 
+/**
+ * Non-blocking, fail-safe Growth Lead Engine & 60-Day Pre-Season Anniversary
+ * queue summary for the Daily Operations Digest. Never throws; returns empty
+ * defaults on mock or partial Supabase clients so existing digest unit tests
+ * stay 100% deterministic.
+ */
+export async function loadGrowthPreSeasonAndDemand(sb, day) {
+    const empty = { upcomingCharityReminders: [], readyVenueClaims: [], capturedToday: 0 };
+    try {
+        if (!sb || typeof sb.from !== 'function' || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+            return empty;
+        }
+        const dayStartMs = Date.parse(`${day}T00:00:00.000Z`);
+        if (!Number.isFinite(dayStartMs)) return empty;
+        const fromIso = new Date(dayStartMs).toISOString();
+        const toIso = new Date(dayStartMs + DAY_MS).toISOString();
+        const horizonDate = new Date(dayStartMs + 14 * DAY_MS).toISOString().slice(0, 10);
+
+        let upcomingCharityReminders = [];
+        try {
+            const q1 = sb
+                .from('growth_social_leads')
+                .select('id, ref_code, vertical, platform, author_handle, city, state, event_month, next_anniversary_remind_at, whale_score')
+                .gte('next_anniversary_remind_at', day)
+                .lte('next_anniversary_remind_at', horizonDate)
+                // in-list: bounded 3 actionable outreach statuses
+                .in('status', ['found', 'messaged', 'clicked'])
+                .order('whale_score', { ascending: false })
+                .limit(15);
+            const res1 = await q1;
+            if (!res1?.error && Array.isArray(res1?.data)) {
+                upcomingCharityReminders = res1.data;
+            }
+        } catch {
+            upcomingCharityReminders = [];
+        }
+
+        let readyVenueClaims = [];
+        try {
+            const q2 = sb
+                .from('growth_venue_demand')
+                .select('venue_key, venue_slug, venue_name, city, state, player_request_count, last_requested_at')
+                .eq('claim_alert_ready', true)
+                .order('player_request_count', { ascending: false })
+                .limit(15);
+            const res2 = await q2;
+            if (!res2?.error && Array.isArray(res2?.data)) {
+                readyVenueClaims = res2.data;
+            }
+        } catch {
+            readyVenueClaims = [];
+        }
+
+        let capturedToday = 0;
+        try {
+            const q3 = sb
+                .from('growth_captured_leads')
+                .select('id', { count: 'exact', head: true })
+                .gte('created_at', fromIso)
+                .lt('created_at', toIso);
+            const res3 = await q3;
+            if (!res3?.error) {
+                if (Number.isFinite(Number(res3?.count))) {
+                    capturedToday = Math.max(0, Math.floor(Number(res3.count)));
+                } else if (Array.isArray(res3?.data)) {
+                    capturedToday = res3.data.length;
+                }
+            }
+        } catch {
+            capturedToday = 0;
+        }
+
+        return {
+            upcomingCharityReminders,
+            readyVenueClaims,
+            capturedToday,
+        };
+    } catch {
+        return empty;
+    }
+}
+
 export async function loadAcademyReminder(sb, nowMs = Date.now()) {
     try {
         if (!sb?.from) return null;
@@ -1413,6 +1495,16 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     }
     if (digest && !digest.academy_scorecard) {
         digest.academy_scorecard = await loadAcademyScorecard(sb, day);
+    }
+    if (digest && !digest.growth_lead_engine) {
+        const growthLeadSummary = await loadGrowthPreSeasonAndDemand(sb, day);
+        if (
+            growthLeadSummary.capturedToday > 0 ||
+            growthLeadSummary.upcomingCharityReminders.length > 0 ||
+            growthLeadSummary.readyVenueClaims.length > 0
+        ) {
+            digest.growth_lead_engine = growthLeadSummary;
+        }
     }
     if (digest && !digest.kings_club_ad_offers) {
         try {

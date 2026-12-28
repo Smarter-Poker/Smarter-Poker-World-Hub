@@ -54,6 +54,19 @@ export const PRIORITY_WAVE_PATHS = Object.freeze([
   '/tools/plo-matchups/aakk-ds-vs-jt98-ds',
   '/tools/push-fold/10bb-btn-push-fold',
   '/hub/personal-assistant',
+  '/start/hub',
+  '/start/home-game',
+  '/start/poker-club',
+  '/start/charity-poker',
+  '/start/play-online',
+  '/start/casino-vendor',
+  '/start/campus-league',
+  '/compare/smarter-poker-vs-meetup',
+  '/compare/club-commander-vs-pokeratlas',
+  '/templates/charity-poker-blind-structure',
+  '/guides/charity-poker-by-state',
+  '/embed/home-game-clock',
+  '/embed/charity-calculator',
 ]);
 
 export function extractSitemapLocs(xml) {

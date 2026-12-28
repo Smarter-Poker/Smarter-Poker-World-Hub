@@ -8,6 +8,7 @@ import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink
 import { getSessionToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { sendContributionRequest } from '../../../src/components/poker-near-me/venueContributionClient.mjs';
 import { captureInboundPnmReferral, trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import ReverseDemandClaimBanner from '../../../src/components/growth/ReverseDemandClaimBanner';
 
 const INITIAL_FORM = {
   contact_name: '',
@@ -241,6 +242,12 @@ export default function CommanderClaimVenuePage() {
               Promotions, And Scheduled Tournaments Directly To Poker Near Me.
             </p>
           </header>
+
+          <ReverseDemandClaimBanner
+            venueSlug={selectedVenue?.slug || ''}
+            venueName={selectedVenue?.name || ''}
+            city={selectedVenue?.city || ''}
+          />
 
           {/* Step 1: Search Existing PNM Listings */}
           <section

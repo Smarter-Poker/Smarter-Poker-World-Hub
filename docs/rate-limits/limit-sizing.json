@@ -603,6 +603,12 @@
     "pages/api/growth/charity-event.js": {
       "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one charity donor or sponsor loading /charity/[slug] once on mount (LIMITS.read 120 a minute) and submitting one RSVP or table-sponsorship form by hand (LIMITS.write 30 a minute)."
     },
+    "pages/api/growth/clock-sync.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one table player loading the live pocket blind clock on /table-scan/[code] (LIMITS.read 120 a minute; timer ticks locally from level_started_at + remaining_seconds with zero 1s polling) and one host pushing manual Start, Pause, Level Change, Podium, or Rainout Rescue actions (LIMITS.write 30 a minute)."
+    },
+    "pages/api/growth/dealer-ambassador.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one signed-in dealer reading their DEALER-XXXXXX ambassador card once on mount (LIMITS.read 120 a minute) or clicking Mint Card / linking signup conversion once by hand (LIMITS.write 30 a minute); no timer or polling loop."
+    },
     "pages/api/growth/home-city.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving a home city by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; the hub sends one read a visit for a new verified account and none for anybody else"
     },
@@ -611,6 +617,9 @@
     },
     "pages/api/growth/table-scan.js": {
       "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one player at a physical table scanning a QR code to load /table-scan/[code] or /table-tent/[code] once on mount (LIMITS.read 120 a minute) and submitting one check-in tap (LIMITS.write 30 a minute)."
+    },
+    "pages/api/growth/unsubscribe.js": {
+      "LIMITS.write": "Sized for one recipient or mail client completing a signed one-click RFC 8058 unsubscribe from Smarter.Poker game tool alerts by hand; generic LIMITS.write 30 a minute; no timer or loop caller."
     },
     "pages/api/gto/generate-adaptive.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -838,6 +847,9 @@
     },
     "pages/api/news/articles.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/calendar/charity-event.ics.js": {
+      "LIMITS.read": "Sized for one charity tournament player or organizer downloading an RFC 5545 .ics calendar invite on /charity/[slug] or /start/charity-poker by hand; generic LIMITS.read 120 a minute; no timer or loop caller."
     },
     "pages/api/news/calendar-ics.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -2088,6 +2100,9 @@
     },
     "pages/api/webhooks/meta-leads.js": {
       "LIMITS.write": "Sized for the provider's webhook deliveries saving or sending; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/webhooks/growth-sms-inbound.js": {
+      "LIMITS.write": "Sized for Twilio inbound SMS webhook deliveries (JOIN, IN, OUT, STOP) verified by X-Twilio-Signature HMAC-SHA1 within LIMITS.write 30 a minute per Twilio edge sender."
     },
     "pages/api/webhooks/social-comment-dm.js": {
       "LIMITS.write": "Sized for Meta Graph API webhook deliveries when viewers comment a trigger keyword on Smarter.Poker Reels or Posts, verified by HMAC-SHA256 signature within LIMITS.write 30 a minute per edge source."

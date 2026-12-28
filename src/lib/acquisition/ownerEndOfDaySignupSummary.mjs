@@ -235,6 +235,21 @@ export async function loadOwnerEodSignupSummary(supabase, day) {
   const kingsClubUsers = humans.filter((h) => kingsUserIds.has(h.id));
   const nonKingsClubUsers = humans.filter((h) => !kingsUserIds.has(h.id));
 
+  let growthLeadsConvertedCount = 0;
+  try {
+    const { data: convertedRows, error: convErr } = await supabase
+      .from('growth_captured_leads')
+      .select('id, converted_user_id')
+      .gte('converted_at', startIso)
+      .lt('converted_at', endIso)
+      .limit(500);
+    if (!convErr && Array.isArray(convertedRows)) {
+      growthLeadsConvertedCount = convertedRows.filter((r) => Boolean(r?.converted_user_id)).length;
+    }
+  } catch {
+    growthLeadsConvertedCount = 0;
+  }
+
   return {
     ok: true,
     day,
@@ -242,6 +257,7 @@ export async function loadOwnerEodSignupSummary(supabase, day) {
     totalSignups: humans.length,
     kingsClubCount: kingsClubUsers.length,
     nonKingsClubCount: nonKingsClubUsers.length,
+    growthLeadsConvertedCount,
     kingsClubUsers,
     nonKingsClubUsers,
   };
@@ -252,7 +268,15 @@ export async function loadOwnerEodSignupSummary(supabase, day) {
  * 120-char title and 500-char body limits) and the matching HTML/text email.
  */
 export function buildOwnerEodSignupPayload(summary) {
-  const { day, dayLabel, totalSignups, kingsClubCount, nonKingsClubCount, nonKingsClubUsers = [] } = summary;
+  const {
+    day,
+    dayLabel,
+    totalSignups,
+    kingsClubCount,
+    nonKingsClubCount,
+    growthLeadsConvertedCount = 0,
+    nonKingsClubUsers = [],
+  } = summary;
   const title = `Daily Signups (${dayLabel}): ${totalSignups} Total · ${kingsClubCount} Kings Club · ${nonKingsClubCount} No Kings Club`.slice(
     0,
     120
@@ -302,10 +326,10 @@ export function buildOwnerEodSignupPayload(summary) {
             (u) =>
               `<tr>` +
               `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.username)}</td>` +
-              `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.fullName || '—')}</td>` +
-              `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.email || '—')}</td>` +
+              `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.fullName || '-')}</td>` +
+              `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.email || '-')}</td>` +
               `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.provider)}</td>` +
-              `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.signedUpCt || '—')}</td>` +
+              `<td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(u.signedUpCt || '-')}</td>` +
               `</tr>`
           ),
           `</tbody></table>`,
@@ -317,6 +341,9 @@ export function buildOwnerEodSignupPayload(summary) {
     `<li><strong>Total Smarter.Poker Signups:</strong> ${totalSignups}</li>`,
     `<li><strong>Joined KINGS CLUB:</strong> ${kingsClubCount}</li>`,
     `<li><strong>Did NOT Join KINGS CLUB:</strong> ${nonKingsClubCount}</li>`,
+    ...(growthLeadsConvertedCount > 0
+      ? [`<li><strong>Growth Tool &amp; QR Funnel Conversions:</strong> ${growthLeadsConvertedCount}</li>`]
+      : []),
     `</ul>`,
     `<h3 style="margin:12px 0 6px;">Players Who Signed Up For Smarter.Poker But Did Not Join KINGS CLUB (${nonKingsClubCount})</h3>`,
     rowsHtml,
@@ -328,6 +355,9 @@ export function buildOwnerEodSignupPayload(summary) {
     `Total Smarter.Poker Signups: ${totalSignups}`,
     `Joined KINGS CLUB: ${kingsClubCount}`,
     `Did NOT Join KINGS CLUB: ${nonKingsClubCount}`,
+    ...(growthLeadsConvertedCount > 0
+      ? [`Growth Tool & QR Funnel Conversions: ${growthLeadsConvertedCount}`]
+      : []),
     '',
     nonKingsClubUsers.length === 0
       ? 'All signups joined KINGS CLUB.'
@@ -414,6 +444,7 @@ export async function runOwnerEndOfDaySignupSummary(
           totalSignups: summary.totalSignups,
           kingsClubCount: summary.kingsClubCount,
           nonKingsClubCount: summary.nonKingsClubCount,
+          growthLeadsConvertedCount: summary.growthLeadsConvertedCount || 0,
           nonKingsClubUsers: summary.nonKingsClubUsers.map((u) => ({
             id: u.id,
             username: u.username,
@@ -446,5 +477,6 @@ export async function runOwnerEndOfDaySignupSummary(
     totalSignups: summary.totalSignups,
     kingsClubCount: summary.kingsClubCount,
     nonKingsClubCount: summary.nonKingsClubCount,
+    growthLeadsConvertedCount: summary.growthLeadsConvertedCount || 0,
   };
 }

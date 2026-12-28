@@ -5,19 +5,28 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  ALLOWED_LANGUAGES,
   ALLOWED_VERTICALS,
   VERTICAL_CONFIG,
+  buildCharityEventJsonLd,
+  buildClubArenaRescueUrl,
+  buildGroupChatInviteLinks,
+  buildGrowthToolJsonLd,
   buildPrebuiltAssetPath,
   calculateCharityPlan,
   calculateHomeGamePlan,
   detectEventMonthAndAnniversary,
   draftLeadMessages,
+  evaluateCaptureBotSignals,
   extractSocialCommentEvents,
+  generateDealerCode,
   generateRefCode,
   generateTableCode,
   matchCommentKeyword,
+  normalizeGrowthLang,
   normalizeHandle,
   normalizePhoneE164,
+  parseOptedInRosterText,
   sanitizeHttpUrl,
   scoreSocialLead,
   slugifyCharityEvent,
@@ -26,8 +35,16 @@ import {
 } from '../src/lib/growth/pokerLeadEngine.mjs';
 import {
   hashProgressiveCaptureToken,
+  issueGrowthUnsubscribeToken,
   issueProgressiveCaptureToken,
+  verifyGrowthUnsubscribeToken,
 } from '../src/lib/growth/pokerLeadTokens.server.mjs';
+import {
+  CHARITY_COMPLIANCE_DISCLAIMER,
+  STATE_CHARITY_GUIDES,
+  getStateCharityGuide,
+  renderStateCharityGuidesMarkdown,
+} from '../src/lib/growth/stateCharityGuides.mjs';
 import { buildQrMatrix, renderQrSvgString } from '../src/lib/growth/qrSvg.mjs';
 import { VENUE_SEARCH } from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import { auditMigration } from '../scripts/ci/check-explicit-table-access.mjs';
@@ -265,11 +282,239 @@ test('migration 20261228164804_poker_growth_lead_engine.sql enforces explicit RL
 });
 
 test('browser-imported growth modules stay 100% pure isomorphic JS (no node: imports or server env secrets)', () => {
-  for (const rel of ['src/lib/growth/pokerLeadEngine.mjs', 'src/lib/growth/qrSvg.mjs']) {
+  const isoModules = [
+    'src/lib/growth/pokerLeadEngine.mjs',
+    'src/lib/growth/qrSvg.mjs',
+    'src/lib/growth/stateCharityGuides.mjs',
+  ];
+  assert.equal(isoModules.length, 3);
+  for (const rel of isoModules) {
     const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
     assert.equal(/\bnode:crypto\b|\bfrom\s+['"]crypto['"]/.test(src), false, `${rel} must not import node:crypto`);
     assert.equal(/process\.env\./.test(src), false, `${rel} must not read server process.env secrets`);
   }
+});
+
+test('Phase 2 migration 20261228211835_poker_growth_lead_engine_phase2.sql enforces RLS, service_role boundary, and installed lineage receipt', () => {
+  const rel = 'supabase/migrations/20261228211835_poker_growth_lead_engine_phase2.sql';
+  const migPath = join(REPO_ROOT, rel);
+  assert.equal(existsSync(migPath), true);
+  const raw = readFileSync(migPath, 'utf8');
+  const issues = auditMigration(raw);
+  assert.deepEqual(issues, []);
+  assert.ok(raw.includes('fn_growth_increment_venue_demand'));
+  assert.ok(raw.includes('fn_growth_increment_event_counters'));
+  assert.ok(raw.includes('fn_growth_link_user_conversion'));
+
+  const sha = createHash('sha256').update(raw, 'utf8').digest('hex');
+  const lineage = JSON.parse(readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8'));
+  const entries = Array.isArray(lineage) ? lineage : lineage.migrations || lineage.installed || Object.values(lineage).find(Array.isArray) || [];
+  const rec = entries.find((e) => e.path === rel);
+  assert.ok(rec, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+  assert.equal(rec.installedVersion, '20261228211835');
+  assert.equal(rec.sha256, sha);
+});
+
+test('Phase 2 tri-lingual Portuguese (pt), dedicated vendor/campus funnels, and Dealer Ambassador codes', () => {
+  assert.deepEqual(ALLOWED_LANGUAGES, ['en', 'es', 'pt']);
+  assert.equal(normalizeGrowthLang('PT-BR'), 'pt');
+  assert.equal(normalizeGrowthLang('es'), 'es');
+  assert.equal(normalizeGrowthLang('fr'), 'en');
+  assert.equal(VERTICAL_CONFIG.casino_vendors.startPath, '/start/casino-vendor');
+  assert.equal(VERTICAL_CONFIG.college_corporate.startPath, '/start/campus-league');
+
+  assert.deepEqual(matchCommentKeyword('Quero o RELOGIO da mesa'), { keyword: 'RELOGIO', vertical: 'home_games' });
+  assert.deepEqual(matchCommentKeyword('Torneio BENEFICENTE'), { keyword: 'BENEFICENTE', vertical: 'charities' });
+
+  const ref = new Date('2026-12-28T12:00:00Z');
+  const maioPt = detectEventMonthAndAnniversary('Nosso torneio beneficente anual foi em maio com 80 jogadores.', null, ref);
+  assert.equal(maioPt.eventMonth, 5);
+  assert.equal(maioPt.nextAnniversaryRemindAt, '2027-03-16');
+
+  const ptDraft = draftLeadMessages({
+    vertical: 'casino_vendors',
+    language: 'pt',
+    quoteProblem: ['precisamos de relogio para 12 mesas'],
+    city: 'Sao Paulo',
+    refCode: 'lf_pt00112233',
+  });
+  assert.ok(ptDraft.prebuiltAssetPath.startsWith('/start/casino-vendor?'));
+  assert.ok(ptDraft.prebuiltAssetPath.includes('lang=pt'));
+  assert.ok(ptDraft.publicKeywordReply.includes('PARTNER'));
+
+  assert.match(generateDealerCode(), /^DEALER-[A-Z0-9]{6}$/);
+});
+
+test('Phase 2 anti-bot guard, disposable email rejection, CSV/paste roster importer, and HMAC unsubscribe tokens', () => {
+  assert.equal(evaluateCaptureBotSignals({ honeypot: 'http://spam.biz', elapsedMs: 3000 }).ok, false);
+  assert.equal(evaluateCaptureBotSignals({ honeypot: '', elapsedMs: 120 }).ok, false);
+  assert.equal(evaluateCaptureBotSignals({ honeypot: '', elapsedMs: 2500, email: 'bot@mailinator.com' }).ok, false);
+  assert.equal(evaluateCaptureBotSignals({ honeypot: '', elapsedMs: 2500, email: 'organizer@rotaryclub.org' }).ok, true);
+
+  assert.equal(validateAndNormalizeContact({ email: 'throwaway@yopmail.com', phone: '' }).ok, false);
+
+  const roster = parseOptedInRosterText([
+    'Name, Email, Phone',
+    'Mike Reynolds, mike.reynolds@gmail.com, (512) 555-0141',
+    'Sarah Chen <sarah.chen@outlook.com>',
+    'Mike Duplicate, mike.reynolds@gmail.com',
+    'Spam Burner, fake@mailinator.com',
+    'Carlos Vega, +1 713-555-0188',
+  ].join('\n'));
+  assert.equal(roster.rows.length, 3);
+  assert.equal(roster.rejectedCount, 1);
+  assert.equal(roster.rows[0].name, 'Mike Reynolds');
+  assert.equal(roster.rows[2].phoneE164, '+17135550188');
+
+  const unsub = issueGrowthUnsubscribeToken('email:organizer@rotaryclub.org');
+  assert.equal(verifyGrowthUnsubscribeToken(unsub), 'email:organizer@rotaryclub.org');
+  assert.equal(verifyGrowthUnsubscribeToken(`${unsub}a`), null);
+  assert.equal(verifyGrowthUnsubscribeToken('invalid'), null);
+});
+
+test('Phase 2 charity prize_in_kind mode, 51-state guides, group-chat invite links, Rainout Rescue, and JSON-LD builders', () => {
+  const inKind = calculateCharityPlan({
+    expectedPlayers: 72,
+    buyIn: 100,
+    tableSponsorPrice: 300,
+    charityRetainPct: 55,
+    prizeMode: 'prize_in_kind',
+  });
+  assert.equal(inKind.prizeMode, 'prize_in_kind');
+  assert.equal(inKind.prizePoolDollars, 0);
+  assert.equal(inKind.charityRetainPct, 100);
+  assert.equal(inKind.netCharityRaise, inKind.grossEntryDollars + inKind.sponsorDollars);
+
+  assert.equal(STATE_CHARITY_GUIDES.length, 51);
+  assert.ok(CHARITY_COMPLIANCE_DISCLAIMER.includes('Not Legal Or Tax Advice'));
+  for (const g of STATE_CHARITY_GUIDES) {
+    assert.match(g.agencyUrl, /^https:\/\/\S+$/);
+    assert.ok(g.organizerChecklist.length >= 4);
+  }
+  assert.equal(getStateCharityGuide('TX')?.recommendedPrizeMode, 'prize_in_kind');
+  assert.equal(getStateCharityGuide('illinois')?.code, 'IL');
+
+  const links = buildGroupChatInviteLinks({
+    tableCode: 'HG-88K9P2',
+    title: 'Thursday Holdem Crew',
+    seatsTaken: 6,
+    maxSeats: 9,
+    inboundSmsNumber: '+15125550100',
+  });
+  assert.equal(links.seatsLeft, 3);
+  assert.ok(links.whatsappUrl.startsWith('https://wa.me/?text='));
+  assert.ok(links.scanToTextHref.includes('JOIN%20HG-88K9P2'));
+  assert.ok(links.ogInviteImageUrl.includes('/api/og/table-invite?'));
+
+  const rescue = buildClubArenaRescueUrl({ tableCode: 'HG-88K9P2', gameFormat: 'plo4', playersConfirmed: 4, fillWithAiHorses: true });
+  assert.equal(rescue, '/hub/club-arena?rescue=1&table=HG-88K9P2&format=plo4&players=4&horses=1');
+
+  const toolLd = buildGrowthToolJsonLd({
+    name: 'Home Game Blind Clock',
+    canonicalPath: '/start/home-game',
+    faqs: [{ q: 'Is It Free?', a: 'Yes, Hosting Is Free.' }],
+  });
+  assert.equal(toolLd['@graph'].length, 2);
+  const eventLd = buildCharityEventJsonLd({ slug: 'vfw-austin-1234', organization_name: 'Austin VFW', city: 'Austin', state: 'TX' });
+  assert.equal(eventLd['@type'], 'Event');
+});
+
+test('Phase 2 MCP tools (plan_charity_poker_fundraiser & get_charity_poker_state_guide), .ics calendar, 50-state Markdown twin, and inbound SMS fail-closed guards', async () => {
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+  assert.equal(MCP_TOOLS.length, MCP_TOOLS_COUNT);
+  assert.ok(MCP_TOOLS.some((t) => t.name === 'plan_charity_poker_fundraiser'));
+  assert.ok(MCP_TOOLS.some((t) => t.name === 'get_charity_poker_state_guide'));
+
+  const planRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 201,
+    method: 'tools/call',
+    params: {
+      name: 'plan_charity_poker_fundraiser',
+      arguments: { expected_players: 72, buy_in_usd: 100, table_sponsor_usd: 300, prize_mode: 'prize_in_kind' },
+    },
+  });
+  const planPayload = JSON.parse(planRpc.result.content[0].text);
+  assert.equal(planPayload.prizeMode || planPayload.plan?.prizeMode, 'prize_in_kind');
+
+  const stateRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 202,
+    method: 'tools/call',
+    params: { name: 'get_charity_poker_state_guide', arguments: { state: 'TX' } },
+  });
+  const statePayload = JSON.parse(stateRpc.result.content[0].text);
+  assert.ok(JSON.stringify(statePayload).includes('Texas'));
+
+  // Verify 50-State Charity Guide SSR Markdown twin (?format=md)
+  const mdBody = renderStateCharityGuidesMarkdown();
+  const guidePageSrc = readFileSync(join(REPO_ROOT, 'pages/guides/charity-poker-by-state.js'), 'utf8');
+  assert.ok(guidePageSrc.includes('renderStateCharityGuidesMarkdown()'));
+  assert.ok(guidePageSrc.includes("text/markdown; charset=utf-8"));
+  assert.ok(mdBody.includes('# 50-State'));
+  assert.ok(mdBody.includes('Texas (TX)'));
+
+  // Verify .ics calendar export & inbound SMS fail-closed guards (via api-route-vm when VM modules enabled, plus source contract assertions)
+  const icsSrc = readFileSync(join(REPO_ROOT, 'pages/api/calendar/charity-event.ics.js'), 'utf8');
+  assert.ok(icsSrc.includes('BEGIN:VCALENDAR') && icsSrc.includes('text/calendar; charset=utf-8'));
+
+  const smsSrc = readFileSync(join(REPO_ROOT, 'pages/api/webhooks/growth-sms-inbound.js'), 'utf8');
+  assert.ok(smsSrc.includes('signatureValid(') && smsSrc.includes('status(503)') && smsSrc.includes('status(401)'));
+
+  const vm = await import('node:vm');
+  if (typeof vm.SourceTextModule === 'function') {
+    const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
+    const engineMod = await import('../src/lib/growth/pokerLeadEngine.mjs');
+    const tokensMod = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+    const sharedDeps = {
+      apiSupabase: { getServiceSupabase: () => null },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      twilioSignature: { signatureValid: () => false },
+      pokerLeadEngine: engineMod,
+      'pokerLeadTokens.server': tokensMod,
+    };
+
+    const icsRoute = await loadModule('pages/api/calendar/charity-event.ics.js', sharedDeps, createRouteContext());
+    const icsRes = response();
+    await icsRoute.namespace.default(
+      { method: 'GET', query: { title: 'Rotary Holdem Gala', org: 'Austin Rotary', date: '2027-04-15' }, headers: {} },
+      icsRes
+    );
+    assert.equal(icsRes.statusCode, 200);
+    assert.ok(String(icsRes.rawBody || icsRes.body || '').includes('BEGIN:VCALENDAR'));
+
+    const smsRoute = await loadModule('pages/api/webhooks/growth-sms-inbound.js', sharedDeps, createRouteContext());
+    const smsRes = response();
+    await smsRoute.namespace.default(
+      { method: 'POST', headers: {}, body: { From: '+15125550199', Body: 'JOIN HG-TEST01' } },
+      smsRes
+    );
+    assert.ok(smsRes.statusCode === 503 || smsRes.statusCode === 401);
+  }
+});
+
+test('Phase 2 routing & postal-address hardening: /start/hub and all 6 vertical routes bypass redditStart edge middleware, and receipt emails import canonical POSTAL_ADDRESS', async () => {
+  const { isStartDocumentPath } = await import('../src/lib/redditStart/paths.mjs');
+  const growthRoutes = [
+    '/start/hub',
+    '/start/home-game',
+    '/start/poker-club',
+    '/start/charity-poker',
+    '/start/play-online',
+    '/start/casino-vendor',
+    '/start/campus-league',
+  ];
+  assert.equal(growthRoutes.length, 7);
+  for (const r of growthRoutes) {
+    assert.equal(isStartDocumentPath(r), false, `${r} must not be intercepted by redditStart edge middleware`);
+  }
+  const dealerCardSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/DealerAmbassadorCard.jsx'), 'utf8');
+  assert.ok(dealerCardSrc.includes('/start/hub'), 'DealerAmbassadorCard must route referrals to /start/hub');
+
+  const receiptSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/growthReceiptDelivery.server.mjs'), 'utf8');
+  assert.ok(receiptSrc.includes("../email/postalAddress.mjs"), 'growthReceiptDelivery must import canonical POSTAL_ADDRESS');
 });
 
 test('poker-club room search uses shared VENUE_SEARCH paced budget instead of raw setTimeout', () => {
