@@ -87,9 +87,32 @@ const hustleBackpacks = [
   };
 });
 
+const warmupHoodies = [
+  ['01', 'Black Silver', 'King'],
+  ['02', 'Graphite Royal', 'King'],
+  ['03', 'Black Sapphire', 'Spade'],
+  ['04', 'White Onyx', 'Spade'],
+  ['05', 'Navy Platinum', 'Spade'],
+  ['06', 'Smoke Sapphire', 'Spade'],
+  ['07', 'Sand Onyx', 'Spade'],
+  ['08', 'Cardinal Platinum', 'Spade'],
+].map(([id, color, motif]) => {
+  const key = 'warmup-' + id;
+  return {
+    key,
+    name: `Smarter.Poker Warmup · ${color} ${motif}`,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${color} warmup hoodie with a ${motif.toLowerCase()} on the chest and Smarter.Poker printed on one line low on the wearer’s right sleeve. The panels are sublimation printed, then cut and sewn. Made from 100% moisture-wicking polyester with UPF 50+ protection. White inside the hood. US sizes XS–4XL. Printful mockup. Placement may vary.`,
+    preview: true,
+    launchUsd: 79,
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
+  ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 
 // Publication requires both design approval here and an active catalog row.
