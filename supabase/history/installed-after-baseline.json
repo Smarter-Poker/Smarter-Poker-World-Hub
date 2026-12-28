@@ -3397,6 +3397,12 @@
       "sha256": "00c879ab520f17974e93917b2a9e51d12dfa2f4501cf18e322ffbdd55b59261b",
       "installedVersion": "20261227192111",
       "installedName": "weekly_games_digest"
+    },
+    {
+      "path": "supabase/migrations/20261228070240_pnm_tournament_digests.sql",
+      "sha256": "871a25ec1142a4da214b13bed140754285a3161f858e1b8af82f3bd70339e3db",
+      "installedVersion": "20261228101533",
+      "installedName": "pnm_tournament_digests"
     }
   ]
 }

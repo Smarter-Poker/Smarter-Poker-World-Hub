@@ -65,9 +65,9 @@ export default function SafariLocation({ onImport, disabled }) {
         <button type="button" className="pnm-console-cta pnm-console-cta--primary"
           disabled={disabled || !code.trim()} onClick={apply}>Use Fixed Location</button>
       </> : <>
-        <p className="pnm-console-dialog__copy">Need GPS In The Home Screen App? Create A Private Location Code. It Contains Your Coordinates. Keep It Private.</p>
+        {!code && <p className="pnm-console-dialog__copy">Need GPS In The Home Screen App? Create A Private Location Code. It Contains Your Coordinates. Keep It Private.</p>}
         <button type="button" className="pnm-console-cta" disabled={reading || disabled || !navigator.geolocation}
-          onClick={locate}>{reading ? 'Locating…' : 'Get Safari GPS'}</button>
+          onClick={locate}>{reading ? 'Locating…' : code ? 'Refresh Safari GPS' : 'Get Safari GPS'}</button>
         {code && <>
           <label className="pnm-console-dialog__field">
             <span className="pnm-console-dialog__label">Private Code • Valid Five Minutes</span>

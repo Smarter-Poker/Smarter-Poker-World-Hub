@@ -215,3 +215,10 @@
 .pnm-console-dialog-overlay--location .pnm-console-dialog-shell {
   margin-top: 0;
 }
+
+/* Location has one scroll container, the full-screen overlay. A second
+   viewport cap hid the Safari code below the city fields on iPhone. */
+.pnm-console-dialog-overlay--location .pnm-console-dialog .pnc__body {
+  max-height: none;
+  overflow: visible;
+}
