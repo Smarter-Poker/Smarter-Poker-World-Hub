@@ -42,7 +42,9 @@ const ALWAYS_FULL = [
 const word = (words) => new RegExp(`(?:^|[/._-]|[a-z](?=[A-Z]))(?:${words})(?:s|ed|ing)?(?:[/._-]|[A-Z]|$)`, 'i');
 /** Full when code is named after it. A picture called "vip-crown.webp" is a picture. */
 const MONEY = word('checkout|purchase|pay|payment|payout|wallet|cashier|cashout|billing|refund|stripe|revenuecat|invoice|store|shop|diamond|vip|promo|promotion|reward|referral|staking|marketplace|offerwall|mint|escrow|settlement|settle|entitlement|chip');
-const SIGN_IN = word('auth|login|signin|signup|password|mfa|permission|roles?|csrf|phone|verify|account');
+const SIGN_IN = word('auth|login|signin|signup|password|mfa|permission|roles?|csrf|phone|verify|account|privacy|private|access|visibility|moderation|block');
+/** What a stranger, a robot or a map is handed: an address here is a player's home (#5002, 2026-12-27). */
+const HANDED_TO_ANYONE = /^pages\/api\/(?:public|social|ai)\/|^pages\/api\/poker\/venues/;
 /** On the server, code that moves money without saying so in its name. */
 const MOVES_MONEY = /^[+-](?!\s*(?:\/\/|\*)).*(?:add_diamonds|diamond_balance|chip_balance|debit|credit_|wallet|\bstripe\b|refund|payout|is_vip|vip_expires|premium_feature_access|getUser\(|service_role)/im;
 const SERVER = /^(?:pages\/api|src\/lib|lib|server|app\/api)\//;
@@ -66,6 +68,7 @@ export function tierOf(files, diffOf = () => null) {
         if (!CODE.test(file)) continue;
         if (MONEY.test(file)) return full(`${file} is about money`);
         if (SIGN_IN.test(file)) return full(`${file} is about sign-in or who may do what`);
+        if (HANDED_TO_ANYONE.test(file)) return full(`${file} decides what anyone may read`);
         if (SERVER.test(file) && MOVES_MONEY.test(changedLines(diffOf(file) ?? '+wallet').join('\n'))) return full(`${file} changes a line about money or sign-in`);
     }
     return { tier: 'simple', why: `${files.length} file(s), none about money, sign-in, the database or every page` };

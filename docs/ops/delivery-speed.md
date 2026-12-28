@@ -195,6 +195,10 @@ change touches".
 | Simple: nothing about money, sign-in, the database, every page or the checks | one build, and one job with the secret scan, the live database's tables and functions, the wording rules and the tests that read what changed |
 | Full: the rest | the parts it can break. The scrapers only for scrapers, PostgreSQL only for server code and migrations, the browser groups only when a page can look different |
 
+What a stranger may read is full too: a change to twelve public Home Games routes was called simple that evening
+(#5002). Its browser check, run afterwards, still pressed the old screen: the host page had moved to a Save button and the
+check had not. The page was right; the check now follows it.
+
 A change that cannot be read is full. Every path in `.github/CODEOWNERS` is full.
 
 **No merge has zero checks** (owner, the same evening). The TypeScript check only listed errors until then; the

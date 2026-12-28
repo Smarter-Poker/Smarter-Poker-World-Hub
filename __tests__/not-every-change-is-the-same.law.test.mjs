@@ -24,12 +24,13 @@ const PARTS = required.needs.filter((key) => key !== 'change');
 test('an avatar, a style, words, a screen and an ordinary server route are simple', () => {
     for (const files of [
         ['public/avatars/free/ninja.webp'], ['public/images/store/vip-crown.webp', 'docs/changelog/x.md'], ['src/components/poker-near-me/VenueCard.jsx', '__tests__/venue-card.test.mjs'],
-        ['pages/hub/video-library.js'], ['src/components/home-games/Card.module.css'], ['pages/hub/session-history.js'], ['pages/api/poker/venues.js'], ['data/venues.json'],
+        ['pages/hub/video-library.js'], ['src/components/home-games/Card.module.css'], ['pages/hub/session-history.js'], ['pages/api/friends/list.js'], ['data/venues.json'],
     ]) assert.equal(tierOf(files, () => '+  const a = 1;').tier, 'simple', files.join());
 });
 
 test('money, sign-in, the database, every page and the checks themselves are full', () => {
     for (const file of [
+        'pages/api/poker/venues.js', 'pages/api/public/home-game/[code].js', 'src/lib/home-games/socialPrivacyServer.mjs', 'src/lib/home-games/pageReadAccess.mjs',
         'pages/api/store/checkout.js', 'pages/hub/vip-membership.js', 'src/lib/diamonds/config.js', 'src/lib/promo/x.mjs', 'pages/api/offerwall/feed.js', 'src/components/store/Cart.jsx',
         'src/components/hub/WalletCard.jsx', 'pages/auth/login.js', 'src/lib/authUtils.js', 'pages/hub/verify-phone.js', 'pages/api/admin/x.js', 'src/lib/gates/livesAccess.js', 'src/lib/security/x.mjs',
         'supabase/migrations/1_a.sql', 'pages/_app.js', 'src/components/ui/BottomNavBar.jsx', 'src/lib/supabaseServerClient.js', 'src/stores/x.js', 'middleware.ts', 'next.config.js', 'package-lock.json',
