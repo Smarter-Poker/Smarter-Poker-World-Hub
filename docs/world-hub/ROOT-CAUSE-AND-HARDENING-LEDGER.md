@@ -57,3 +57,8 @@ edges. Saved places stretched the same highlights from a full-size illustration.
 The row now draws one fixed-width chrome frame over each button or link.
 The room pin test in hub-shortcuts.test.mjs checks the shared frame and
 rejects borders cut from card artwork.
+
+Production Matte Silver compiled the frame with a 10px corner while the
+picture clipped at 4px. Both now share the same radius and the frame keeps
+its inward stroke on focus. matte-silver.test.mjs compiles the real rail
+stylesheet and checks both curves.
