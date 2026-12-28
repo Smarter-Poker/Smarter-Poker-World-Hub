@@ -96,8 +96,8 @@ for (const route of ROUTES) {
   const routeTest = route === '/hub/poker-near-me' ? pnmMeasuredTest : test;
   routeTest(`mobile budget: ${route}`, async ({ page }) => {
     // The 90 s navigation allowance below was cut to the runner's 30 s default,
-    // so one slow third-party image on /hub/social-pages (where /hub/my-clubs
-    // lands) failed three pull requests on 2026-12-18. The budgets that judge
+    // so one slow third-party image on /hub/social-pages
+    // failed three pull requests on 2026-12-18. The budgets that judge
     // the page (script bytes, first paint) are measured separately and unchanged.
     routeTest.setTimeout(120_000);
     const requiredLcpImage = route === '/hub/preflop-charts'

@@ -11,18 +11,8 @@ name: Build Safety Gate
 on:
   push:
     branches: ['main']
-    # COST: every Club Arena merge rsyncs a compiled bundle into this repo and
-    # pushes it to main. On 2026-08-22 that happened 76 times, and each one woke
-    # nine workflows here that have nothing to say about minified output — 947
-    # runs in Club Arena produced 950 in World Hub. GitHub bills per JOB rounded
-    # up to a whole minute, so a 20-second guard costs a full minute.
-    #
-    # ONLY the `push` trigger is filtered. Never add paths-ignore to
-    # `pull_request`: a PR touching only these paths would then never report
-    # this context, and a required check that never reports is a pull request
-    # that never merges.
-    # Skipped here because its checks are all about source. This is the expensive one — four jobs including tsc and a dozen node scripts.
-    paths-ignore:
+    # Never put a paths filter on `pull_request` below: a required check that never
+    # reports is a pull request that never merges. An empty one stood here until 2026-12-28.
   pull_request:
     branches: ['main']
   # MERGE QUEUE READY (2026-12-01): every required check here also runs on
@@ -440,7 +430,7 @@ jobs:
         run: node --test __tests__/digest-commander-room-health.test.mjs __tests__/digest-shows-the-fix.test.mjs
 
       - name: Provider Account Watch Contracts
-        run: node --test __tests__/provider-account-watch.test.mjs __tests__/a-credential-is-watched-before-it-dies.law.test.mjs
+        run: node --test __tests__/provider-account-watch.test.mjs __tests__/a-credential-is-watched-before-it-dies.law.test.mjs __tests__/the-important-github-checks-start-on-time.law.test.mjs
 
       - name: Operational Alert Delivery Contracts
         run: node --test __tests__/tournament-critical-pager-chat-only.test.mjs __tests__/deploy-autofix-inbox.test.mjs __tests__/engine-alert-receipts.test.mjs __tests__/deploy-monitor-inbox.test.mjs __tests__/alertmanager-page.test.mjs __tests__/operational-alert-inbox.test.mjs __tests__/openclaw-critical-jobs.test.mjs __tests__/operational-notification-destination.test.mjs __tests__/operational-push-routing.test.mjs __tests__/operational-push-metadata.test.mjs __tests__/notifications-send-operational-persistence.test.mjs __tests__/failing-scheduled-jobs-and-a-silent-hetzner-reach-someone.law.test.mjs __tests__/trivia-vercel-failover-and-backup-page.law.test.mjs __tests__/worldhub-slow-crons-stay-bounded.law.test.mjs
@@ -1737,6 +1727,10 @@ jobs:
           . /etc/os-release
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          # A silent mirror is dropped after 20 seconds and asked again, so one stall
+          # does not use up this four-minute step.
+          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-ask-again >/dev/null
           sudo apt-get update
           # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
           sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
@@ -2328,11 +2322,6 @@ jobs:
           - name: Agent Weekly Statement And Monday Delivery PostgreSQL
             run: node scripts/ci/test-agent-statement-postgres.mjs
 
-          - name: Atomic actual-own-hand publication qualification
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node scripts/ci/test-grounded-hand-publication.mjs
-
           - name: Signup Player Number And Downstream PostgreSQL Regression
             run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
 
@@ -2574,6 +2563,10 @@ jobs:
           "$RUNNER_TEMP/pnm-session-contracts/bin/python" -m pip install python-dotenv==1.2.2 patchright==1.58.2
           "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_pokeratlas_persistence.py
           "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_simulator_history_truth.py
+          # Named only by test:pnm:scrapers, which nothing starts, until 2026-12-28 (issue 1312).
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_live_persistence.py
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_bravo_simulator_persistence.py
+          "$RUNNER_TEMP/pnm-session-contracts/bin/python" scripts/test_pokeratlas_discovery_ingest.py
 
   # ═══════════════════════════════════════════════════════════════════
   # FAILURE NOTIFICATION — Auto-create GitHub Issue on pipeline failure

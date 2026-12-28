@@ -1,5 +1,5 @@
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
+import { manualOnly, manualArea } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  HOME GAMES - Find Poker Home Games Near You
@@ -322,7 +322,7 @@ export default function HomeGamesPage() {
         if (urlHydrated || !router?.isReady) return;
         const q = router.query || {};
         const nextFilters = {
-            radius: typeof q.radius === 'string' && q.radius ? q.radius : (savedDiscovery()?.radius || 'Any'),
+            radius: (manualOnly() && savedDiscovery()?.radius) || (typeof q.radius === 'string' && q.radius ? q.radius : (savedDiscovery()?.radius || 'Any')),
             gameType: typeof q.game === 'string' && q.game ? q.game : 'all',
             format: typeof q.format === 'string' && ['cash', 'tournament'].includes(q.format.trim().toLowerCase())
                 ? q.format.trim().toLowerCase()
@@ -380,9 +380,7 @@ export default function HomeGamesPage() {
         // directly. GPS was acquired later but never triggered a refetch.
         //
         // Same fix already shipped in PodHomeGames; it was never applied here.
-        // Scoped queries (explicit state or a search term) intentionally skip
-        // the geo params so they search nationally, as the pod does.
-        const params = new URLSearchParams(discoveryParams({ filters, search: searchQuery }, userLocation));
+        const params = new URLSearchParams(discoveryParams({ filters, search: searchQuery }, userLocation, { keepRadius: manualOnly() }));
         setDisplayCount(PAGE_SIZE);
 
         (async () => {
@@ -458,7 +456,16 @@ export default function HomeGamesPage() {
             setUserLocation(null);
             setGpsLocationLabel(null);
             try {
-                const saved = (!manualOnly() || savedDiscovery()) && localStorage.getItem('sp-user-gps');
+                if (manualOnly()) {
+                    const point = manualArea();
+                    if (point) {
+                        setUserLocation(coarsePoint(point));
+                        setGpsLocationLabel(point.source === 'zip' ? point.label : 'Dropped Pin');
+                        setFilters(prev => ({...prev,radius:point.radius}));
+                    }
+                    return;
+                }
+                const saved = localStorage.getItem('sp-user-gps');
                 if (saved) {
                     const parsed = JSON.parse(saved);
                     if (Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)
@@ -468,7 +475,7 @@ export default function HomeGamesPage() {
                         setUserLocation(area);
                         // A sibling picker can leave a precise coordinate or street label.
                         const city = typeof parsed.label === 'string' && /^[\p{L} .'’-]{1,65}, [A-Z]{2}$/u.test(parsed.label);
-                        setGpsLocationLabel(manualOnly() ? (parsed.source === 'zip' ? parsed.label : 'Dropped Pin') : city ? parsed.label : 'General Location');
+                        setGpsLocationLabel(city ? parsed.label : 'General Location');
                     }
                 }
             } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
@@ -497,7 +504,7 @@ export default function HomeGamesPage() {
         // Match discovery's persisted clear contract so sibling pages cannot
         // restore this location from a second key on the next visit.
         try {
-            for (const key of ['sp-user-gps', 'pnm_last_location', 'pnm_last_city', 'pnm_last_state', 'pnm_last_selected_city']) {
+            for (const key of ['pnm_manual_area_v1', 'sp-user-gps', 'pnm_last_location', 'pnm_last_city', 'pnm_last_state', 'pnm_last_selected_city']) {
                 localStorage.removeItem(key);
             }
             localStorage.setItem('pnm_location_enabled', '0');
@@ -789,7 +796,7 @@ export default function HomeGamesPage() {
                                             value={filters.radius}
                                             disabled={!userLocation}
                                             aria-describedby={!userLocation ? 'home-games-radius-hint' : undefined}
-                                            onChange={e => setFilters({ ...filters, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) })}
+                                            onChange={e => { origin.rememberRadius(e.target.value); setFilters({ ...filters, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) }); }}
                                         >
                                             <option value={10}>{formatRadiusOption(10, distanceUnit)}</option>
                                             <option value={150}>{formatRadiusOption(150, distanceUnit)}</option>
@@ -798,7 +805,7 @@ export default function HomeGamesPage() {
                                             <option value={100}>{formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
                                             <option value={200}>{formatRadiusOption(200, distanceUnit) || '200 Mi'}</option>
                                             <option value={500}>{formatRadiusOption(500, distanceUnit) || '500 Mi'}</option>
-                                            <option value="Any">Any</option>
+                                            {(!origin.manual || !userLocation) && <option value="Any">Any</option>}
                                         </select>
                                     </div>
                                     {!userLocation ? (
@@ -875,7 +882,7 @@ export default function HomeGamesPage() {
                                 location={userLocation}
                                 openId={typeof router?.query?.saved === 'string' ? router.query.saved : null}
                                 restore={saved => {
-                                    setFilters(saved.filters);
+                                    setFilters(manualOnly() && userLocation ? {...saved.filters,radius:filters.radius} : saved.filters);
                                     setSearchQuery(saved.search);
                                     setSortBy(saved.sortBy);
                                     night.setPrefs(saved.prefs);

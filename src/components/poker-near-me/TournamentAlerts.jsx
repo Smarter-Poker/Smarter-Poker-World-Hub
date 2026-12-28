@@ -131,7 +131,7 @@ export default function TournamentAlerts(props) {
     return <AccountAlerts key={props.userId || 'guest'} {...props} />;
 }
 
-function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
+function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
     // Initialize identically on server and client to avoid SSR hydration mismatches,
     // then load saved device preferences and sync from the server after mount.
     const [prefs, setPrefs] = useState(DEFAULT_ALERT_PREFS);
@@ -244,7 +244,17 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
         return () => window.removeEventListener('storage', handler);
     }, [account]);
 
-    const center = useMemo(() => digest ? {lat:digest.center_lat, lng:digest.center_lng} : userLocation, [digest, userLocation]);
+    const center = useMemo(() => searchRadius && userLocation ? userLocation :
+        digest ? {lat:digest.center_lat, lng:digest.center_lng} : userLocation, [searchRadius, digest, userLocation]);
+    useEffect(() => {
+        const saved = ({detail}) => {
+            if (!account || detail?.user_id !== account || !detail.enabled || !detail.notify_via_push) return;
+            version.current = detail.updated_at;
+            setDigest(detail);
+        };
+        window.addEventListener('pnm:alert-area-saved', saved);
+        return () => window.removeEventListener('pnm:alert-area-saved', saved);
+    }, [account]);
     // Match tournaments against prefs
     useEffect(() => {
         if (!prefs.enabled || dailyTournaments.length === 0) {
@@ -253,7 +263,7 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
         }
         // BUG FIX: userLocation was never threaded through, so the distanceMi
         // preference (25/50/100/250 chips) had no effect on matching.
-        const matched = dailyTournaments.filter(t => matchesTournament(prefs, t, center, venueCoords));
+        const matched = dailyTournaments.filter(t => matchesTournament(searchRadius ? {...prefs, distanceMi:searchRadius} : prefs, t, center, venueCoords));
         setMatches(previous => (
             previous.length === matched.length
             && previous.every((item, index) => item === matched[index])
@@ -276,7 +286,7 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
             if (!cancelled) setNotificationError('Could Not Show This Alert. Check Device Notifications And Try Again.');
         });
         return () => { cancelled = true; };
-    }, [prefs, dailyTournaments, center, venueCoords, digest, loaded, requesting, account]);
+    }, [prefs, dailyTournaments, center, venueCoords, digest, loaded, requesting, account, searchRadius]);
 
     const toggleGameType = (type) => {
         setPrefs(p => ({
@@ -312,7 +322,7 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
                 if (!enrollment.ok) throw new Error(enrollment.error || 'Could Not Register This Device.');
             }
             if (inFlight.current) await inFlight.current.catch(() => {});
-            const next = {...prefs, enabled:on, pushEnabled:false};
+            const next = {...prefs, distanceMi:searchRadius ?? prefs.distanceMi, enabled:on, pushEnabled:false};
             const row = await syncPrefsToServer({...next, pushEnabled:on}, authToken, account, {
                 background_enabled:on, version:version.current,
                 center_lat:on ? point.lat : null, center_lng:on ? point.lng : null,
@@ -387,14 +397,14 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
                 <div className="ta-pref-group">
                     <p className="ta-no-matches__hint">
                         {digest ? 'Save Changes To Apply New Filters. Turn Off Above To Remove Your Saved Location.'
-                            : `Save This Search Location And Your ${prefs.distanceMi} Mi Radius For Alerts. No Background GPS Tracking.`}
+                            : `Save This Search Location And Your ${searchRadius ?? prefs.distanceMi} Mi Radius For Alerts. No Background GPS Tracking.`}
                     </p>
                     {center ? <button type="button" className="ta-setup-toggle" disabled={requesting}
                         onClick={() => saveDigest(true)}>
                         <PokerNearMeConsoleIcon name="calendar" />
                         {requesting ? 'Saving…' : digest ? 'Save Changes' : 'Enable Automatic Push'}
                     </button> : <a className="pnm-console-cta" href="/hub/poker-near-me/lobby">Choose Location</a>}
-                    {digest && userLocation && <button type="button" className="ta-setup-toggle" disabled={requesting}
+                    {digest && userLocation && (!searchRadius || digest.center_lat !== userLocation.lat || digest.center_lng !== userLocation.lng || digest.distance_mi !== searchRadius) && <button type="button" className="ta-setup-toggle" disabled={requesting}
                         onClick={() => saveDigest(true, userLocation)}>Update To Current Search Location</button>}
                 </div>
             )}
@@ -442,10 +452,10 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
                     </div>
 
                     <div className="ta-pref-group">
-                        <label>Distance</label>
+                        <label>{searchRadius ? 'Distance · Shared With Nearby' : 'Distance'}</label>
                         <div className="ta-chips">
-                            {[25, 50, 100, 150].map(d => (
-                                <button type="button" key={d} className={'ta-chip' + (prefs.distanceMi === d ? ' active' : '')} aria-pressed={prefs.distanceMi === d} onClick={() => setPrefs(p => ({ ...p, distanceMi: d }))}>{d} Mi</button>
+                            {[10, 25, 50, 100, 150].map(d => (
+                                <button type="button" key={d} className={'ta-chip' + ((searchRadius ?? prefs.distanceMi) === d ? ' active' : '')} aria-pressed={(searchRadius ?? prefs.distanceMi) === d} onClick={() => searchRadius ? onSearchRadiusChange(d) : setPrefs(p => ({ ...p, distanceMi: d }))}>{d} Mi</button>
                             ))}
                         </div>
                         {!center && (

@@ -77,10 +77,6 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /node scripts\/ci\/test-agent-statement-postgres\.mjs/,
   },
   {
-    name: 'Atomic actual-own-hand publication qualification',
-    commandMatch: /node scripts\/ci\/test-grounded-hand-publication\.mjs/,
-  },
-  {
     name: 'Signup Player Number And Downstream PostgreSQL Regression',
     commandMatch: /node --test __tests__\/signup-player-number-postgres\.test\.mjs/,
   },

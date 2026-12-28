@@ -199,6 +199,10 @@ _workers_health_state = {'consec_fail': 0, 'alert_sent': False}
 # Same shape as above, for the auth-drift watchdog (added 2026-08-17).
 _auth_drift_state = {'consec_fail': 0, 'alert_sent': False}
 
+# How long that watchdog has been unable to tell. It runs every five minutes.
+_auth_unproven_state = {'consec_fail': 0, 'alert_sent': False}
+AUTH_UNPROVEN_LIMIT = 12
+
 # Public Poker Near Me directory monitor. This deliberately observes the same
 # API and published snapshot a visitor receives; it never refreshes or mutates
 # either source. Samples remain bounded across the dispatcher process lifetime.
@@ -605,6 +609,15 @@ ALL_CRONS = [
     # (section 11.3 cap). Daily 12:41 UTC (6:41 AM Chicago): off :00/:30, clear
     # of the :55 break. On demand: the same URL with ?trigger=on-demand.
     ('/api/internal/provider-account-watch',       dict(hour=12, minute=41)),
+    # The important GitHub checks start on time (2026-12-28, owner-approved).
+    # GitHub drops most scheduled runs of the Club Arena repository: on December
+    # 27 its hourly production audit ran 5 times of 24 and its hourly security
+    # audit 5 of 24. Each entry has the Hub send the repository_dispatch the
+    # workflow already accepts; it starts a check and does nothing else. The
+    # minutes are the workflows' own. GitHub's schedules stay as a backup.
+    ('/api/internal/scheduled-github-check?check=production-integrity', dict(minute=19)),          # hourly
+    ('/api/internal/scheduled-github-check?check=schema-integrity',     dict(minute=40)),          # hourly
+    ('/api/internal/scheduled-github-check?check=estate-integrity',     dict(hour='*/4', minute=17)),
     # Club Commander urgent floor call phone alerts (2026-12-11). An urgent call
     # left unclaimed for one minute pushes to on-shift floor staff, and once to
     # managers and owners at three minutes. An open Floor Calls screen triggers
@@ -2149,6 +2162,9 @@ CRITICAL_JOBS = {
     '/api/internal/commander-tournament-alerts': 3,       # every five minutes; 3 = fifteen minutes in which reminders could go unsent
     '/api/internal/commander-member-messages': 3,         # hourly; 3 = three consecutive missed retention sweeps
     '/api/internal/pnm-integrity-refresh': 2, # daily; two missed exact queue rebuilds page once
+    '/api/internal/scheduled-github-check?check=production-integrity': 3,  # hourly; 3 = three hours in which the audits of production could not be started
+    '/api/internal/scheduled-github-check?check=schema-integrity':     3,  # hourly; the same, for the security audit
+    '/api/internal/scheduled-github-check?check=estate-integrity':     2,  # every four hours; 2 = eight hours
     # 2026-09-04: the video-library scraper exited 1 at 06:00 UTC on five
     # consecutive days and every run was logged "executed successfully". A
     # SCRIPT_JOB exit code is a result like any other; two bad mornings page.
@@ -2185,6 +2201,9 @@ CRITICAL_RUNBOOKS = {
     '/api/internal/commander-credential-expiry-watch': 'smarter-poker-commander/docs/runbooks/credential-expiry-watch.md',
     '/api/internal/commander-sandbox-canary': 'smarter-poker-commander/docs/runbooks/sandbox-lifecycle-canary.md',
     '/api/internal/login-bridge-probe': 'smarter-poker-commander/docs/runbooks/login-bridge.md',
+    '/api/internal/scheduled-github-check?check=production-integrity': 'World-Hub docs/changelog/2026-12-28-the-important-checks-start-on-time.md (GitHub 401/403/404 = GH_PAT in Vercel needs renewal or write access)',
+    '/api/internal/scheduled-github-check?check=schema-integrity': 'World-Hub docs/changelog/2026-12-28-the-important-checks-start-on-time.md (GitHub 401/403/404 = GH_PAT in Vercel needs renewal or write access)',
+    '/api/internal/scheduled-github-check?check=estate-integrity': 'World-Hub docs/changelog/2026-12-28-the-important-checks-start-on-time.md (GitHub 401/403/404 = GH_PAT in Vercel needs renewal or write access)',
     '/api/internal/pnm-integrity-refresh': 'World-Hub .agent/audits/2026-09-05-poker-near-me-phase-6-final-closeout.md',
     '/api/cron/video-library-scraper':  'World-Hub CLAUDE.md 11.3 + journalctl -u openclaw | grep video-library',
     '/api/cron/video-library-reels':    'World-Hub CLAUDE.md 11.3 + journalctl -u openclaw | grep video-library',
@@ -2698,6 +2717,7 @@ def _auth_drift_watchdog_job():
     whether ours is still accepted.
     """
     state = _auth_drift_state
+    unproven = _auth_unproven_state
     failures = []
     # Track what was actually PROVEN vs merely absent. First cut of this job
     # logged a bare "OK" after silently skipping the Supabase probe. A watchdog
@@ -2775,12 +2795,12 @@ def _auth_drift_watchdog_job():
     # not catch it either: /health takes no Authorization header, so it stayed
     # green throughout.
     #
-    # The probe needs a boundary on workers that runs auth and then does no
-    # work. Every real /cron/* route does work on success, so we deliberately
-    # request a path that does not exist: the Bearer middleware is mounted on
-    # /cron/* ahead of routing, so a REJECTED secret answers 401 and an
-    # ACCEPTED one falls through to 404. 404 is therefore the pass condition,
-    # and nothing is executed either way.
+    # Two knocks on a path that does no work (issue 1311, 2026-12-28). One
+    # carries a key that is wrong on purpose and must be refused with 401: that
+    # proves the door checks keys. The other carries ours and must not be
+    # refused. Until this day one knock was made and the answer 404 was the
+    # proof, so the check rested on a route NOT existing: a catch-all handler,
+    # a proxy or a framework upgrade would have ended it without a word.
     if WORKERS_BASE_URL and WORKERS_PREFERRED:
         if not WORKERS_CRON_SECRET:
             failures.append('WORKERS_CRON_SECRET is empty - workers routes cannot authenticate')
@@ -2788,19 +2808,25 @@ def _auth_drift_watchdog_job():
             probe_headers = {'Authorization': f'Bearer {WORKERS_CRON_SECRET}'}
             if DISPATCHER_PRIVATE_IP:
                 probe_headers['X-Forwarded-For'] = DISPATCHER_PRIVATE_IP
+            probe_url = f'{WORKERS_BASE_URL}/cron/__auth_probe_no_such_route__'
             try:
-                r = requests.get(f'{WORKERS_BASE_URL}/cron/__auth_probe_no_such_route__',
-                                 headers=probe_headers, timeout=10)
-                if r.status_code == 401:
+                refused = requests.get(probe_url, timeout=10, headers={
+                    **probe_headers, 'Authorization': 'Bearer wrong-on-purpose'}).status_code
+                ours = requests.get(probe_url, headers=probe_headers, timeout=10).status_code
+                if ours == 401:
                     failures.append(
                         f'workers secret rejected (401) by {WORKERS_BASE_URL} - '
                         f'all {len(WORKERS_PREFERRED)} workers-routed jobs are dead')
-                elif r.status_code == 404:
+                elif refused in (200, 404):
+                    failures.append(
+                        f'workers at {WORKERS_BASE_URL} answered HTTP {refused} to a wrong key - '
+                        f'its scheduled jobs are not checking who calls them')
+                elif refused == 401 and ours in (200, 404):
                     verified.append('WORKERS_CRON_SECRET')
                 else:
                     # Unexpected shape. Say so rather than counting it as proof.
-                    absent.append(f'workers auth probe inconclusive (HTTP {r.status_code})')
-                    log.warning(f'[auth-drift] workers probe returned HTTP {r.status_code}, expected 401 or 404')
+                    absent.append(f'workers auth probe inconclusive (HTTP {refused} to a wrong key, HTTP {ours} to ours)')
+                    log.warning(f'[auth-drift] workers probe returned HTTP {refused} to a wrong key and HTTP {ours} to ours')
             except Exception as e:
                 absent.append(f'WORKERS_CRON_SECRET probe transport failed ({type(e).__name__})')
                 log.warning(f'[auth-drift] workers probe inconclusive: {type(e).__name__}: {e}')
@@ -2814,7 +2840,25 @@ def _auth_drift_watchdog_job():
         # recovery page or incrementing an auth-failure counter.
         log.warning('[auth-drift] INCONCLUSIVE - ' + '; '.join(absent))
         _alert_flush(state)
+        # "Could not tell" for an hour is a watchdog that watches nothing, and
+        # a journal line nobody reads was the only sign of it.
+        # What this host was never given is not counted: that is not a failed read.
+        unread = [a for a in absent if not a.endswith('on this host)')]
+        unproven['consec_fail'] = unproven['consec_fail'] + 1 if unread else 0
+        if unproven['consec_fail'] >= AUTH_UNPROVEN_LIMIT and not unproven['alert_sent']:
+            unproven['alert_sent'] = _alert(
+                unproven,
+                'SMARTER.POKER SECRET CHECK COULD NOT TELL for an hour - ' + '; '.join(unread) +
+                '. Nothing is proven broken, but a rejected secret would not be noticed.'
+            )
+        _alert_flush(unproven)
         return
+
+    if unproven['alert_sent']:
+        _alert(unproven, 'smarter.poker secret check can tell again', recovery=True)
+    unproven['consec_fail'] = 0
+    unproven['alert_sent'] = False
+    _alert_flush(unproven)
 
     if not failures:
         if state['alert_sent']:
@@ -3092,6 +3136,7 @@ def _heartbeat_job():
 _alert_state_load()
 _alert_bind('workers-health', _workers_health_state)
 _alert_bind('auth-drift', _auth_drift_state)
+_alert_bind('auth-drift-unproven', _auth_unproven_state)
 _alert_bind('pnm-directory-health', _pnm_directory_health_state)
 _alert_bind('trivia-nightly-preflight', _trivia_preflight_state)
 

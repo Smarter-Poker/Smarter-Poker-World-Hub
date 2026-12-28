@@ -67,6 +67,8 @@ class DisallowedWriterTests(unittest.TestCase):
     def test_all_retired_or_owner_disabled_writers_are_guarded(self):
         self.assertEqual(set(watchdog.DISALLOWED_WRITER_PLISTS), {
             "com.smarter-poker.bravo-daemon",
+            # Switched off 2026-12-26 (#4835): Cash Games Running is modelled elsewhere.
+            "com.smarter-poker.bravo-simulator",
             "com.smarter-poker.charity-scraper",
             "com.smarter-poker.completeness-scraper",
             "com.smarter-poker.pokeratlas-tournaments-daemon",
@@ -228,16 +230,16 @@ class DisallowedWriterTests(unittest.TestCase):
 
         labels = {args[2] for args, _kwargs in heartbeat_calls}
         self.assertEqual(labels, {
-            watchdog.ESTIMATOR_PLIST, watchdog.PA_PLIST, watchdog.DAILY_PLIST,
+            watchdog.PA_PLIST, watchdog.DAILY_PLIST,
         })
         semantic_restart_policy = {
             args[2]: kwargs.get("restart_on_nonhealthy", True)
             for args, kwargs in heartbeat_calls
         }
-        self.assertTrue(semantic_restart_policy[watchdog.ESTIMATOR_PLIST])
         self.assertFalse(semantic_restart_policy[watchdog.PA_PLIST])
         self.assertFalse(semantic_restart_policy[watchdog.DAILY_PLIST])
         self.assertNotIn("com.smarter-poker.bravo-daemon", labels)
+        self.assertNotIn("com.smarter-poker.bravo-simulator", labels)
         self.assertNotIn(
             "com.smarter-poker.bravo-daemon",
             {args[2] for args in process_calls},

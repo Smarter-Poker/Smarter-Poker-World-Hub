@@ -39,6 +39,10 @@ import { shouldSkipDailyDigest } from '../../../src/lib/dailyDigest/schedule.mjs
 import { notify } from '../../../src/lib/notify';
 import { isWeeklyReportDay, triggerCommanderWeeklyReport } from '../../../src/lib/commanderWeeklyReport.mjs';
 import { triggerCommanderExportPurge } from '../../../src/lib/commanderExportPurge.mjs';
+import {
+    resolveOwnerEodSignupTarget,
+    runOwnerEndOfDaySignupSummary,
+} from '../../../src/lib/acquisition/ownerEndOfDaySignupSummary.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -79,9 +83,24 @@ async function handler(req, res) {
     const force = req.query?.force === '1';
     const dry = req.query?.dry === '1';
 
+    // End-of-day owner signup summary (owner policy, 2026-12-28): runs once at
+    // 11:00 PM Central (with midnight catch-up) on this existing cron schedule,
+    // completely isolated from the 7 AM daily operations digest.
+    let eodSignupSummary = null;
+    if (!manualDay && !dry) {
+        const eodTarget = resolveOwnerEodSignupTarget({ date: now.date, hour: now.hour });
+        if (eodTarget.run) {
+            eodSignupSummary = await runOwnerEndOfDaySignupSummary(sb, { day: eodTarget.day })
+                .catch((e) => ({ ok: false, error: String(e?.message || e).slice(0, 200) }));
+            if (!eodSignupSummary?.ok && !eodSignupSummary?.skipped) {
+                console.warn('[daily-digest] owner EOD signup summary:', eodSignupSummary?.error || 'unknown error');
+            }
+        }
+    }
+
     const skipReason = shouldSkipDailyDigest({ hour: now.hour, manualDay });
     if (skipReason) {
-        return res.status(200).json({ ok: true, skipped: true, reason: skipReason });
+        return res.status(200).json({ ok: true, skipped: true, reason: skipReason, ...(eodSignupSummary ? { eod_signup_summary: eodSignupSummary } : {}) });
     }
     const day = manualDay || previousDay(now.date);
 
@@ -95,7 +114,7 @@ async function handler(req, res) {
 
     const { data: claimed, error: claimErr } = await sb.rpc('fn_sp_digest_claim', { p_day: day, p_force: force });
     if (claimErr) return res.status(500).json({ ok: false, error: `claim: ${claimErr.message}` });
-    if (!claimed) return res.status(200).json({ ok: true, skipped: true, reason: 'already sent or in progress', day });
+    if (!claimed) return res.status(200).json({ ok: true, skipped: true, reason: 'already sent or in progress', day, ...(eodSignupSummary ? { eod_signup_summary: eodSignupSummary } : {}) });
 
     // Club Commander's weekly owner emails ride this one claimed run (Monday,
     // with Tuesday as a catch-up). Commander skips a week it already sent, and
