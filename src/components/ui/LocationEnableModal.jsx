@@ -79,7 +79,9 @@ const DESKTOP_STEPS = [
 ];
 
 export default function LocationEnableModal({ 
-  isOpen, 
+  isOpen,
+  gpsError,
+  gpsBlocked,
   onClose, 
   onRetry,
   onManualEntry,
@@ -87,7 +89,6 @@ export default function LocationEnableModal({
   const [deviceType, setDeviceType] = useState('desktop');
   const [browserName, setBrowserName] = useState('browser');
   const [isPwa, setIsPwa] = useState(false);
-  const [permissionState, setPermissionState] = useState('denied');
   const [retrying, setRetrying] = useState(false);
   const { dialogRef, initialFocusRef } = useAccessibleDialog({
     open: isOpen,
@@ -99,23 +100,31 @@ export default function LocationEnableModal({
     setBrowserName(detectBrowser());
     setIsPwa(isStandalone());
 
-    // Check permission state
-    if (typeof navigator !== 'undefined' && navigator.permissions) {
-      navigator.permissions.query({ name: 'geolocation' }).then(status => {
-        setPermissionState(status.state);
-        status.onchange = () => {
-          setPermissionState(status.state);
-          if (status.state === 'granted' && onRetry) {
-            onRetry();
-          }
-        };
-      }).catch(() => {
-        setPermissionState('denied');
-      });
-    }
   }, []);
 
+  useEffect(() => {
+    // Poker Near Me owns its active watch. Preserve permission-change
+    // recovery for other callers only while their dialog is actually open.
+    if (!isOpen || gpsError !== undefined || !navigator.permissions?.query) return;
+    let disposed = false;
+    let permission;
+    const changed = () => {
+      if (!disposed && permission?.state === 'granted') onRetry?.();
+    };
+    navigator.permissions.query({name:'geolocation'}).then(status => {
+      if (disposed) return;
+      permission = status;
+      permission.addEventListener?.('change', changed);
+    }).catch(() => { /* The retry button still requests location directly. */ });
+    return () => {
+      disposed = true;
+      permission?.removeEventListener?.('change', changed);
+    };
+  }, [isOpen, gpsError, onRetry]);
+
+  const reload = gpsBlocked && deviceType === 'ios';
   const handleRetry = useCallback(() => {
+    if (reload) return window.location.reload();
     setRetrying(true);
     // Always try GPS — on iOS Safari, permissionState may report 'prompt' even when denied
     // so we always attempt and let the browser handle it
@@ -134,11 +143,15 @@ export default function LocationEnableModal({
     } else {
       setRetrying(false);
     }
-  }, [onRetry]);
+  }, [onRetry, reload]);
 
   if (!isOpen) return null;
 
-  const steps = deviceType === 'ios'
+  const steps = reload ? [
+    { step: '1', text: 'Check Settings, Privacy & Security, Location Services.' },
+    { step: '2', text: 'Allow Access While Using If Listed. Safari And Home Screen Permissions Can Differ.' },
+    { step: '3', text: 'Reload This Page, Then Tap Use My Location Again.' },
+  ] : deviceType === 'ios'
     ? (isPwa ? IOS_PWA_STEPS : IOS_STEPS)
     : deviceType === 'android'
       ? ANDROID_STEPS
@@ -202,7 +215,7 @@ export default function LocationEnableModal({
             </div>
             <div>
               <div id="location-enable-title" className="location-enable-modal__title" style={{ fontSize: 18, fontWeight: 800, color: '#e6edf5', letterSpacing: '-0.3px' }}>Enable Location</div>
-              <div id="location-enable-description" className="location-enable-modal__description" style={{ fontSize: 12, color: '#9fbacc', marginTop: 1 }}>Find Poker Rooms Near You Instantly</div>
+              <div id="location-enable-description" className="location-enable-modal__description" style={{ fontSize: 12, color: '#9fbacc', marginTop: 1 }}>{gpsError ? <span role="alert">{gpsError}</span> : 'Find Poker Rooms Near You Instantly'}</div>
             </div>
           </div>
           <button
@@ -241,7 +254,7 @@ export default function LocationEnableModal({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4m-10-10h4m12 0h4"/>
             </svg>
-            {retrying ? 'Checking...' : 'Try Enabling Location'}
+            {reload ? 'Reload After Permission Change' : retrying ? 'Checking...' : 'Try Enabling Location'}
           </button>
 
           {/* Device-specific instructions — ALWAYS show (Safari doesn't support Permissions API for geolocation) */}

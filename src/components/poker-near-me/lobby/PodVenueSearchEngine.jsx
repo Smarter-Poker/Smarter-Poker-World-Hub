@@ -35,6 +35,8 @@ const PodVenueSearchEngine = ({
   userLocation,
   gpsLoading,
   handleGpsClick,
+  liveGps,
+  gpsError,
   loading,
   loadMore,
   favorites,
@@ -309,13 +311,14 @@ const PodVenueSearchEngine = ({
           })}
         </div>
 
+        {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
         <div className="pnm-lobby-pod__actions">
           <LobbyPodAction
             variant={userLocation ? 'primary' : 'secondary'}
             onClick={handleGpsClick}
             disabled={gpsLoading}
           >
-            {userLocation ? 'GPS Active' : gpsLoading ? 'Locating' : 'Enable GPS'}
+            {gpsLoading ? 'Locating' : liveGps ? 'Refresh GPS' : 'Enable GPS'}
           </LobbyPodAction>
           <LobbyPodAction variant="primary" onClick={handleSearch} disabled={loading}>
             {loading ? 'Searching' : title}

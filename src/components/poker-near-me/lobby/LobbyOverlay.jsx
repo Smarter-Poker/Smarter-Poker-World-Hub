@@ -42,7 +42,7 @@ function venueLink(room) {
 }
 
 export default function LobbyOverlay({
-  onPodSelect, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
+  onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
   onManualLocation, savedLocation, savedLocationCity, onUseSavedLocation,
   onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status, roomsLoading, roomsError, onRetry, onClearSearch,
 }) {
@@ -65,7 +65,13 @@ export default function LobbyOverlay({
         </select>
         <button type="button" onClick={onSearchBarClick} aria-label={searchQuery || 'Search Venues, Tours, Series'}><DiscoveryArt index={14}/></button>
       </div>
-      {gpsError && <p role="alert">{gpsError}</p>}
+      {gpsError && <p className="pnm-gps-status" role={gpsLoading ? "status" : "alert"}>{gpsError}</p>}
+      {center && !gpsLoading && <p className="pnm-gps-status" role="status">
+        {liveGps ? 'Live GPS · Updates While Open' : 'Fixed Location'}{' '}
+        <button type="button" onClick={() => onGpsClick({disable:liveGps})}>
+          {liveGps ? 'Stop GPS' : 'Use Live GPS'}
+        </button>
+      </p>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
       {!center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>

@@ -89,7 +89,8 @@ test('every World Hub referral door settles through the one database function', 
     assert.match(crew, /rpc\('fn_settle_signup_referral'/);
     assert.doesNotMatch(crew, /add_diamonds_to_balance/, 'no second payout path with its own amounts');
     assert.doesNotMatch(crew, /[`'"]https:\/\/smarter\.poker\/\?ref=/, 'a share link must not point at the homepage root');
-    assert.match(crew, /https:\/\/smarter\.poker\/auth\/signup\?ref=/);
+    assert.match(crew, /playerInviteUrl/);
+    assert.match(read('src/lib/growth/playerInviteLink.mjs'), /\/join\//);
     assert.match(crew, /'referral_qualified', 'referral_bonus'/, 'earnings count the type referrals now pay under');
     const growth = read('src/components/social/ViralGrowthModule.js');
     assert.doesNotMatch(growth, /[`'"]https:\/\/smarter\.poker\/\?ref=/);

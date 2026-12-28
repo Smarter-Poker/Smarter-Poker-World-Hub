@@ -10,7 +10,7 @@ import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
-import {roomEvidence,forecastEvidence} from '../../lib/home-games/hostForecast.mjs';
+import {roomEvidence,forecastEvidence,requestMatches} from '../../lib/home-games/hostForecast.mjs';
 import {attendanceGuide} from '../../lib/home-games/hostPreparation.mjs';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
@@ -159,18 +159,39 @@ function Insights({row,groupId,gameId,readEvidence}){
   const selected=row.game===gameId?row.games.find(g=>g.id===gameId):null;
   const guide=attendanceGuide(selected,m,row.counts);
   const forecast=forecastEvidence(extra?.room?.history,selected,row.counts);
+  const demand=requestMatches(extra?.room?.requests,selected,row.games);
   const sections=gameHealthSections({metrics:m,recent:r,...(extra||{})});
   return <details id={GAME_HEALTH_ANCHOR} onToggle={e=>{
     if(e.target!==e.currentTarget)return;
     if(e.currentTarget.open) void load();
     else {seq.current++;setExtra(null);}
   }}><summary>Game Health And Insights</summary>
+    {extra&&!demand&&<p role="status">Could Not Read Member Requests.</p>}
+    {demand&&<article>
+      <h3>Member Requests · {demand.total}</h3>
+      {demand.total===0?<p>No Game Requests In The Latest 25 Room Posts.</p>:<>
+        {demand.selected!==null&&<p>{demand.selected} Requests Match The Selected Game.</p>}
+        <p>{demand.unmatched} Requests Have No Clear Match In The Scheduled Games Shown Here.</p>
+        <details><summary>Compare Requests With The Schedule</summary>
+          {demand.rows.map(item=><p key={item.label}><strong>{item.label}</strong><br/>
+            {item.posts} Requests · {item.likes} Likes · {item.selected?'Selected Game':item.scheduled?'On Schedule':'No Clear Match'}</p>)}
+          <p>Latest 25 Room Posts. Matches Use Known Formats, Weekday And Local Start Time. Style And Seat Availability Are Excluded. Likes Do Not Reserve Seats.</p>
+          <p>Morning Starts At 5 AM, Afternoon At Noon, Evening At 5 PM And Late Night At 10 PM.</p>
+          {demand.unmatched>0&&<a href="?tab=events&action=schedule">Review A New Date In Commander</a>}
+        </details>
+      </>}
+    </article>}
     {forecast&&<article>
       <h3>Check-In Forecast · {forecast.latest}</h3>
       <p>Median Of The Last Three Comparable Games. Based On {forecast.games} Games In The Latest 20 Completed Games · {forecast.basis}.</p>
       <p>Middle Half · {forecast.lower} To {forecast.upper} Check-Ins. Games Reaching The Current Minimum · {forecast.minimumHits} Of {forecast.games}. At Or Above Current Capacity · {forecast.capacityHits}.</p>
       {forecast.error!==null?<p>Average Absolute Miss · {forecast.error} Check-Ins Across {forecast.trials} Historical Forecasts Using Only Earlier Games.</p>:
         <p>Three Historical Forecasts With Earlier Games Are Needed To Check Accuracy.</p>}
+      {forecast.minimumModel&&<details>
+        <summary>Estimated Chance Of {row.counts.minimum} Or More Check-Ins · {forecast.minimumModel.percent}%</summary>
+        <p>Estimate Uses The Comparable Games Above With One Success And One Miss Added For Smoothing. It Does Not Predict Whether A Game Will Run.</p>
+        <p>Brier Score · {forecast.minimumModel.brier} Over {forecast.minimumModel.trials} Historical Predictions Using Earlier Dates Only. Closer To Zero Means Smaller Probability Errors.</p>
+      </details>}
       <p>Check-Ins Exclude Guest Counts. Keep All Confirmed Seats And Review The Waitlist Before Inviting More Players.</p>
     </article>}
     {extra&&!extra.room?.history&&<p role="status">Could Not Read Recent Game History.</p>}

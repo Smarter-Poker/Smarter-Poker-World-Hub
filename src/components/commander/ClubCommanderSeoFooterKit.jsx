@@ -32,6 +32,9 @@ const COMMANDER_MESH_LINKS = [
   { href: '/club-commander/vs-pokernow', label: 'Vs. PokerNow' },
   { href: '/club-commander/vs-blinds-are-up', label: 'Vs. Blinds Are Up' },
   { href: '/club-commander/vs-pokerrrr-2', label: 'Vs. Pokerrrr 2' },
+  { href: '/club-commander/vs-pokerbros', label: 'Vs. PokerBROS' },
+  { href: '/club-commander/vs-clubgg', label: 'Vs. ClubGG' },
+  { href: '/club-commander/corporate-and-office-poker-nights', label: 'Corporate & Office Poker Nights' },
   { href: '/club-commander/api-docs', label: 'API & Embed Docs' },
   { href: '/club-commander/international', label: 'International Markets' },
 ];

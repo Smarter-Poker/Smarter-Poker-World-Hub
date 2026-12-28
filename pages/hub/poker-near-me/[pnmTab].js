@@ -1,3 +1,4 @@
+import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { localRows, localEvents, localTours, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  POKER NEAR ME - Live Venue & Cash Games Finder v4.2
@@ -881,7 +882,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   const [highlightedVenueId, setHighlightedVenueId] = useState(null);
   const highlightTimeoutRef = useRef(null);
   // GPS 20s-failsafe timeout — kept in a ref so unmount can clear it
-  const gpsFailsafeTimeoutRef = useRef(null);
   // LEAK FIX: the mount GPS auto-request timer and the post-GPS refetch timer were
   // never cancelled, and the reverseGeocode continuation had no cancellation at
   // all — all three could setState (and re-fetch) on an unmounted tree.
@@ -894,7 +894,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     return () => {
       pageUnmountedRef.current = true;
       if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
-      if (gpsFailsafeTimeoutRef.current) clearTimeout(gpsFailsafeTimeoutRef.current);
       if (gpsMountTimerRef.current) clearTimeout(gpsMountTimerRef.current);
       if (gpsRefetchTimerRef.current) clearTimeout(gpsRefetchTimerRef.current);
     };
@@ -1756,22 +1755,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
             if (permission?.state === 'denied') return forgetDeniedFix();
             if (permission?.state !== 'granted') return;
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
-                handleGpsSuccess(pos, true);
-              },
-              (error) => {
-                if (!pageUnmountedRef.current && initialGeneration === gpsGeneration.current && error.code === 1) forgetDeniedFix();
-              },
-              { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-            );
+            // First-time permission requests now happen only from an
+            // explicit tap. A known grant can resume an existing travel session.
+            travel.start(false);
           }
-          // Privacy and UX: do not request geolocation on mount when no saved
-          // location exists. A browser denial used to open the instruction modal
-          // over every secondary/tertiary route before the user interacted with
-          // the page. First-time permission requests now happen only from an
-          // explicit location control; saved GPS users still get a silent refresh.
         },
         2000
       );
@@ -1784,16 +1771,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       }
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // GPS fallback — if GPS loading finishes without a location, show all venues
-  const gpsFallbackRef = useRef(false);
-  useEffect(() => {
-    // Only trigger once: when gpsLoading transitions true→false without a location
-    if (gpsFallbackRef.current && !gpsLoading && !userLocation && !selectedCity) {
-      // [GAP 2.2] Removed fetchVenues() when no location to avoid 750-venue payload
-    }
-    if (gpsLoading) gpsFallbackRef.current = true;
-  }, [gpsLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Geofence monitoring ----------
   const [geofenceStatus, setGeofenceStatus] = useState(null); // 'active' | 'denied' | 'error'
@@ -2433,6 +2410,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         setSearchQuery('');
       }
       setSelectedCity(null);
+      gpsStateRef.current = '';
       const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setUserLocation(loc);
       // Show coordinates immediately while geocoding resolves
@@ -2456,6 +2434,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         localStorage.setItem('pnm_last_location', JSON.stringify(loc));
         localStorage.setItem('pnm_location_enabled', '1');
         localStorage.setItem('pnm_location_mode', 'gps');
+        localStorage.removeItem('pnm_last_city');
+        localStorage.removeItem('pnm_last_state');
         window.dispatchEvent(new Event('sp_user_gps_updated'));
         // GPS takes priority — clear any saved city selection
         localStorage.removeItem('pnm_last_selected_city');
@@ -2525,64 +2505,34 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     [reverseGeocode]
   ); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [gpsError, setGpsError] = useState('');
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
+    onPending(_explicit, precise) {
+      gpsGeneration.current++;
+      setGpsError(precise ? '' : 'Still Locating. Trying Standard Accuracy…');
+      setGpsLoading(true);
+      setShowLocationModal(false);
+    },
+    onFix(position, explicit) {
+      setGpsError('');
+      setShowLocationModal(false);
+      handleGpsSuccess(position, !explicit);
+      if (explicit && preferencesRef.current.locationEnabled === false) updatePreference('locationEnabled', true);
+    },
+    onFailure(message, denied, interactive) {
+      gpsGeneration.current++;
+      setGpsLoading(false);
+      setGpsError(message);
+      forgetDeniedFix();
+      if (interactive) {
+        window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
+        setShowLocationModal(true);
+      }
+    },
+  });
   const requestGpsLocation = () => {
     haptic('light');
-    if (!navigator.geolocation) {
-      window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
-      setShowLocationModal(true);
-      return;
-    }
-    const request = ++gpsGeneration.current;
-    const stale = () => pageUnmountedRef.current || request !== gpsGeneration.current;
-    setGpsLoading(true);
-    setGpsLocationLabel('Locating...');
-    // Tier 1: High accuracy (GPS/cellular)
-    if (gpsFailsafeTimeoutRef.current) clearTimeout(gpsFailsafeTimeoutRef.current);
-    const gpsTimeoutId = setTimeout(() => {
-      // Failsafe: if GPS hasn't responded in 20s, stop loading
-      // Read location via ref — the closure's `userLocation` could be 20s stale
-      setGpsLoading(false);
-      if (!userLocationRef.current) {
-        setGpsLocationLabel(null);
-      }
-    }, 20000);
-    gpsFailsafeTimeoutRef.current = gpsTimeoutId;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        clearTimeout(gpsTimeoutId);
-        if (!stale()) handleGpsSuccess(pos);
-      },
-      (highAccErr) => {
-        if (stale()) return;
-        if (highAccErr.code === 1) {
-          forgetDeniedFix();
-          clearTimeout(gpsTimeoutId);
-          window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
-          setShowLocationModal(true);
-          setGpsLoading(false);
-          setGpsLocationLabel(null);
-          return;
-        }
-        // Tier 2: Fallback to WiFi/IP-based (works on desktops)
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            clearTimeout(gpsTimeoutId);
-            if (!stale()) handleGpsSuccess(pos);
-          },
-          (error) => {
-            clearTimeout(gpsTimeoutId);
-            if (stale()) return;
-            if (error.code === 1) forgetDeniedFix();
-            window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
-            setShowLocationModal(true);
-            setGpsLoading(false);
-            setGpsLocationLabel(null);
-          },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-    );
+    if (!gpsLoading) travel.start(true);
   };
 
   // Load preferences, venue favorites, and search history from Supabase on mount
@@ -2649,9 +2599,18 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     [userId, requireOnline]
   );
 
-  const menuConfig = getMenuConfig('poker-near-me', null, preferences, {
+  const menuConfig = getMenuConfig('poker-near-me', null, {...preferences, locationEnabled:liveGps}, {
     setGeofenceAlerts: (val) => updatePreference('geofenceAlerts', val),
-    setLocationEnabled: (val) => updatePreference('locationEnabled', val),
+    setLocationEnabled: (val) => {
+      setMenuOpen(false);
+      if (val) return requestGpsLocation();
+      clearPersistedLocation();
+      setUserLocation(null);
+      setGpsLocationLabel(null);
+      setVenues([]);
+      setHasSearched(false);
+      updatePreference('locationEnabled', false);
+    },
     setShowNewcomerFriendly: (val) => updatePreference('showNewcomerFriendly', val),
     openGlobalSearch: () => {
       setMenuOpen(false);
@@ -3335,6 +3294,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // browse another city found it snapped back with no explanation. Both the X
   // button on the location pill and clearFilters now go through this.
   const clearPersistedLocation = useCallback(() => {
+    travel.stop();
+    setGpsError('');
+    setGpsLoading(false);
     gpsGeneration.current++;
     try {
       localStorage.removeItem('sp-user-gps');
@@ -3350,7 +3312,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     }
     // Stop sending a stale user_state on the next fetch.
     gpsStateRef.current = '';
-  }, []);
+  }, [travel]);
 
   const clearFilters = useCallback(() => {
     setMapFilters({ cashGames: false, tournaments: false, is24Hours: false, lowStakes: false, topRated: false });
@@ -4067,9 +4029,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                   below; the explanation lives behind the header's "?". */}
               <PnmImageHeader route={canonicalSlug} />
               <div className="pnm-sd-status">
+              {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
+              {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
-                  <strong>{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
+                  <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
                   <span>{filters.radius} Mi · {loading ? 'Searching' : venueCardList.length + (venueCardList.length === 1 ? ' Area Venue' : ' Area Venues')}</span>
                 </div>
               ) : filters.radius !== 'any' ? (
@@ -4527,7 +4491,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
         {/* ═══ SMART LOCATION ENABLE MODAL ═══ */}
         <LocationEnableModal
+          gpsBlocked={gpsBlocked}
           isOpen={showLocationModal}
+          gpsError={gpsError}
           onClose={() => setShowLocationModal(false)}
           onRetry={() => {
             setShowLocationModal(false);

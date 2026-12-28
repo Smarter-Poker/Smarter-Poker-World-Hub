@@ -13,8 +13,8 @@ const INSTRUCTIONS = {
   ],
   installed: [
     'Open Settings, Privacy & Security, Location Services.',
-    'Allow Smarter.Poker While Using If Listed. Check Safari Websites Separately.',
-    'Tap Try Location Here. Safari Access Does Not Give The App Permission.',
+    'Choose While Using If Smarter.Poker Is Listed. Safari Access Is Separate.',
+    'After Changing Access, Reload The App And Tap The Location Arrow Again.',
   ],
   android: [
     'Open Settings and confirm Location is on',
@@ -23,13 +23,15 @@ const INSTRUCTIONS = {
     'Return here and try location again',
   ],
   desktop: [
-    'Open site controls beside the address bar',
-    'Change Location permission to Allow',
-    'Reload this page and try location again',
+    'On Mac, Open System Settings, Privacy & Security, Location Services.',
+    'Enable Your Browser. For The Chrome App, Look For Google Chrome.',
+    'Allow Location For Smarter.Poker In Site Settings. Keep This Window Visible And Try Location Again.',
   ],
 };
 
 export default function LocationEnablePopup({
+  gpsError,
+  gpsBlocked,
   showEnablePopup,
   setShowEnablePopup,
   handleGpsClick,
@@ -42,6 +44,9 @@ export default function LocationEnablePopup({
   const retryRef = useRef(null);
   const returnFocusRef = useRef(null);
   const standalone = deviceType === 'ios' && installedOnIOS();
+  // WebKit may cache denial until this document is replaced. Reload only
+  // on request. A fresh tap after reload still owns the permission prompt.
+  const reload = gpsBlocked && deviceType === 'ios';
   const safeDeviceType = INSTRUCTIONS[deviceType] ? deviceType : 'desktop';
 
   const closePopup = () => {
@@ -113,8 +118,8 @@ export default function LocationEnablePopup({
           as="div"
           className="pnm-console-dialog"
           crest="locator"
-          eyebrow="Location Recovery"
-          title="Enable Location"
+          eyebrow={gpsBlocked ? 'Location Blocked' : 'Location Recovery'}
+          title={gpsBlocked ? 'GPS Access Denied' : 'Enable Location'}
           titleId="pnm-location-permission-title"
           plates={{
             secondary: {
@@ -126,18 +131,20 @@ export default function LocationEnablePopup({
               'aria-label': 'Enter location manually',
             },
             primary: {
-              label: 'Try Location',
+              label: reload ? 'Reload App' : 'Try Location',
               ink: 'blue',
               buttonRef: retryRef,
               onClick: () => {
                 setShowEnablePopup(false);
+                if (reload) return window.location.reload();
                 handleGpsClick({ fromModal: true });
               },
-              'aria-label': 'Try enabling location',
+              'aria-label': reload ? 'Reload app after changing location permission' : 'Try enabling location',
             },
           }}
         >
           <div className="pnm-console-dialog__body">
+            {gpsError && <p role="alert" className="pnm-console-dialog__error">{gpsError}</p>}
             <p id="pnm-location-permission-description" className="pnm-console-dialog__copy">
               Use Your Position For Nearby Rooms And Distance-Aware Results.
             </p>

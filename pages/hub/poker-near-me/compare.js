@@ -19,7 +19,8 @@ import {
   findNextStartingTournament,
   gradeTournamentStructure,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
-import { comparisonRooms, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
+import { comparisonRooms, savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
 import { getVenueLogoUrl, haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
 import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
@@ -358,25 +359,42 @@ export default function PokerRoomComparePage({
     }
   };
 
-  const handleRequestGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+  const [gpsError, setGpsError] = useState('');
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
+    onPending(_explicit, precise) { setGpsStatus('loading'); setGpsError(precise ? '' : 'Trying Standard Accuracy…'); },
+    onFix(pos) {
+      const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude, radius: savedDiscovery()?.radius ?? 50 };
+      setUserCoords(coords);
+      setGpsStatus('ready');
+      try {
+        localStorage.setItem('sp-user-gps', JSON.stringify({ ...coords, time: Date.now() }));
+        localStorage.setItem('pnm_location_enabled', '1');
+        localStorage.setItem('pnm_location_mode', 'gps');
+        for (const key of ['pnm_last_location','pnm_last_city','pnm_last_state','pnm_last_selected_city']) localStorage.removeItem(key);
+        window.dispatchEvent(new Event('sp_user_gps_updated'));
+      } catch { /* storage unavailable */ }
+    },
+    onFailure(message) {
+      if (discardDeniedGps()) setUserCoords(null);
+      setGpsError(message);
       setGpsStatus('unavailable');
-      return;
+    },
+  });
+  const handleRequestGps = () => travel.start(true);
+  useEffect(() => {
+    let cancelled = false;
+    async function resume() {
+      try {
+        if (localStorage.getItem('pnm_location_mode') !== 'gps' || !savedDiscovery()) return;
+        const grant = await navigator.permissions?.query({name:'geolocation'});
+        if (cancelled || localStorage.getItem('pnm_location_enabled') === '0') return;
+        if (grant?.state === 'granted') travel.start(false);
+        if (grant?.state === 'denied' && discardDeniedGps()) setUserCoords(null);
+      } catch { /* No grant available. Wait for an explicit tap. */ }
     }
-    setGpsStatus('loading');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude, radius: savedDiscovery()?.radius ?? 50 };
-        setUserCoords(coords);
-        setGpsStatus('ready');
-        try {
-          localStorage.setItem('sp-user-gps', JSON.stringify({ ...coords, time: Date.now() }));
-        } catch { /* ignore */ }
-      },
-      () => setGpsStatus('denied'),
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
-    );
-  };
+    resume();
+    return () => { cancelled = true; };
+  }, [travel]);
 
   const handlePickerKeyDown = (e) => {
     if (e.key === 'Escape') {
@@ -521,11 +539,20 @@ export default function PokerRoomComparePage({
               <button type="button" onClick={handleCopyShareLink} className="pnm-cmp-tool-btn" aria-live="polite">
                 {shareCopied ? 'Link Copied' : 'Copy Share Link'}
               </button>
-              {!userCoords ? (
-                <button type="button" onClick={handleRequestGps} className="pnm-cmp-tool-btn">
+              {gpsError && <p role={gpsStatus === "loading" ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
+              {gpsBlocked && <button type="button" className="pnm-cmp-tool-btn" onClick={() => window.location.reload()}>Reload After Permission Change</button>}
+              {!liveGps && (
+                <button type="button" disabled={gpsStatus === 'loading'} onClick={handleRequestGps} className="pnm-cmp-tool-btn">
                   {gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}
                 </button>
-              ) : (
+              )}
+              {liveGps && <button type="button" className="pnm-cmp-tool-btn" onClick={() => {
+                travel.stop();
+                setUserCoords(null);
+                discardDeniedGps();
+                try { localStorage.setItem('pnm_location_enabled', '0'); } catch { /* private mode */ }
+              }}>Stop Live GPS</button>}
+              {userCoords && (
                 <button
                   type="button"
                   onClick={() => setSortByNearest((p) => !p)}

@@ -1,3 +1,4 @@
+import { locationProblem } from './memberPrivacy.mjs';
 // Game-night safety for players (2026-12-18).
 //
 // "Share With Someone I Trust" hands the device share sheet the game's name,
@@ -26,7 +27,7 @@ export function isGameNight(starts, now = Date.now()) {
 // street address is dropped rather than shared.
 export function generalArea(area) {
   const text = String(area || '').replace(/\s+/g, ' ').trim();
-  if (!text || /\d/.test(text) || text.length > 60) return '';
+  if (!text || !/^[\p{L}\p{M} .,‘’'-]+$/u.test(text) || text.length > 60 || locationProblem(text)) return '';
   return text;
 }
 
@@ -35,7 +36,10 @@ export function shareMessage({ title, starts, area, locale = 'en-US' }) {
     ? new Date(starts).toLocaleString(locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     : '';
   const place = generalArea(area);
-  const name = String(title || 'A Home Poker Game').trim().slice(0, 80);
+  const raw = String(title || '').normalize('NFKC').trim();
+  const name = !raw || locationProblem(raw) || /(?:https?:|www\.|@|[\r\n]|\d{5}|\b(?:apt|suite|unit)\s*#?\d)/i.test(raw)
+    ? (String(locale).toLowerCase().startsWith('es') ? 'Una Partida De Póker' : 'A Home Poker Game')
+    : raw.slice(0,80);
   if (String(locale).toLowerCase().startsWith('es')) {
     return {
       title: 'Mi Noche De Póker',
@@ -58,7 +62,7 @@ export async function shareWithSomeoneITrust(game, nav = globalThis.navigator) {
     if (error?.name === 'AbortError') return 'cancelled';
     throw error;
   }
-  return 'cancelled';
+  throw new Error('Sharing Unavailable');
 }
 
 export async function reportSafetyProblem(db, { game, kind, note }) {
@@ -66,5 +70,6 @@ export async function reportSafetyProblem(db, { game, kind, note }) {
   const text = String(note || '').trim().slice(0, SAFETY_NOTE_LIMIT);
   const { data, error } = await db.rpc('hg_safety_alert', { p_game: game, p_kind: kind, p_note: text || null });
   if (error) throw error;
+  if (!data || typeof data.id !== 'string' || !data.id.trim()) throw new Error('Unconfirmed Report');
   return data;
 }

@@ -82,6 +82,7 @@ import {
 // Dynamic import — 2D lobby background (client-only, no SSR)
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
+import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 // Feature modules — loaded into the panel when a pod is clicked
@@ -1222,9 +1223,6 @@ export default function PokerNearMeLobby() {
   }, []);
 
   // ─── Smart Permission & Device Detection ───
-  // Holds the CURRENT handleGpsClick (assigned just after its useCallback below)
-  // so mount-only listeners never invoke a stale render-1 closure.
-  const handleGpsClickRef = useRef(null);
   useEffect(() => {
     // Detect device type for platform-specific instructions
     if (typeof navigator !== 'undefined') {
@@ -1241,11 +1239,6 @@ export default function PokerNearMeLobby() {
     // Capture the PermissionStatus object so the onchange handler can be
     // detached on unmount (PermissionStatus is long-lived — without cleanup
     // the handler fires setState on an unmounted component).
-    // [AUDIT] The handler is registered inside a mount-only effect, so calling
-    // handleGpsClick directly captured the render-1 instance forever
-    // (gpsActive=false, gpsLoading=false, userId=undefined). Go through the ref
-    // so the current callback — with a live concurrency guard and a resolved
-    // userId for the preference write-back — is invoked instead.
     let permStatus = null;
     let unmounted = false;
     if (typeof navigator !== 'undefined' && navigator.permissions) {
@@ -1256,12 +1249,6 @@ export default function PokerNearMeLobby() {
         // Listen for real-time changes (user toggles permission in browser settings)
         status.onchange = () => {
           setPermissionState(status.state);
-          if (status.state === 'granted') {
-            // Permission just got enabled — auto-trigger GPS
-            setShowEnablePopup(false);
-            setShowManualLocation(false);
-            handleGpsClickRef.current?.({ fromModal: true });
-          }
         };
       }).catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
     }
@@ -1270,91 +1257,6 @@ export default function PokerNearMeLobby() {
       if (permStatus) permStatus.onchange = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ─── Geofence Proximity Alerts ───
-  // Notification permission is requested ONCE per page lifetime (ref guard) —
-  // repeated requestPermission() calls would re-prompt undecided browsers.
-  //
-  // [AUDIT] The effect used to depend on the `venues` ARRAY. `venues` gets a new
-  // identity on every fetch, every 15-minute live-data merge and every poll
-  // refresh, so the service was stopped and restarted (re-registering a
-  // geolocation watch, losing in-flight proximity state, waking the GPS) several
-  // times per session. It now depends only on booleans/coords, reads the venue
-  // list from a ref, and a separate effect pushes list updates into the running
-  // service instead of tearing it down.
-  const notifPermissionRequestedRef = useRef(false);
-  const venuesRef = useRef(venues);
-  venuesRef.current = venues;
-  const hasVenues = venues.length > 0;
-  const geofenceEnabled = !!preferences.geofenceAlerts && userLocation?.source !== 'safari';
-  const geoLat = userLocation?.lat ?? null;
-  const geoLng = userLocation?.lng ?? null;
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (geoLat == null || geoLng == null || !geofenceEnabled) return;
-    if (!hasVenues) return;
-
-    // Cancellation flag: a late-resolving dynamic import must not start an
-    // orphaned GeofenceService (with its geolocation watch) that nothing stops.
-    let cancelled = false;
-    let gfService = null;
-
-    import('../../../src/lib/geofence').then(function (mod) {
-      if (cancelled) return;
-      const GeofenceService = mod.default;
-      gfService = new GeofenceService();
-
-      import('../../../src/lib/pushAlerts').then(function (pushMod) {
-        if (cancelled) return;
-        if (!notifPermissionRequestedRef.current) {
-          notifPermissionRequestedRef.current = true;
-          pushMod.requestPermission().then(function (permission) {
-            if (permission === 'denied') setGeofenceStatus('denied');
-          }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-        }
-
-        gfService.start(venuesRef.current, function (venue) {
-          pushMod.showVenueAlert(venue, 'checkin');
-          setGeofenceAlert(venue);
-        });
-
-        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
-        geofenceRef.current = gfService;
-      }).catch(function () {
-        if (cancelled) return;
-        gfService.start(venuesRef.current, function (venue) {
-          setGeofenceAlert(venue);
-        });
-        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
-        geofenceRef.current = gfService;
-      });
-    }).catch(function () {
-      if (!cancelled) setGeofenceStatus('error');
-    });
-
-    return function () {
-      cancelled = true;
-      if (gfService) {
-        try { gfService.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-      }
-      if (geofenceRef.current) {
-        if (geofenceRef.current !== gfService) {
-          try { geofenceRef.current.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-        }
-        geofenceRef.current = null;
-      }
-    };
-  }, [geoLat, geoLng, hasVenues, geofenceEnabled]);
-
-  // Push a refreshed venue list into the already-running geofence service
-  // without restarting its geolocation watch.
-  useEffect(() => {
-    const svc = geofenceRef.current;
-    if (!svc) return;
-    if (typeof svc.updateVenues === 'function') svc.updateVenues(venues);
-    else svc._venues = venues; // GeofenceService reads this on each position tick
-  }, [venues]);
 
   // ─── Reverse Geocode: lat/lng → city, state ───
   const reverseGeocode = useCallback(async (lat, lng) => {
@@ -1422,8 +1324,8 @@ export default function PokerNearMeLobby() {
       try { localStorage.setItem('pnm_last_city', geo.city); } catch { /* */ }
       try { localStorage.setItem('pnm_last_state', geo.state || ''); } catch { /* */ }
     }
-    // Persist enabled state + coordinates to Supabase
-    if (userId) {
+    // Travel updates stay on this device. Only an explicit enable saves the preference.
+    if (userId && options.explicit !== false) {
       persistLocalPreference(userId, {
         locationEnabled: true,
         lastLocation: loc,
@@ -1436,7 +1338,7 @@ export default function PokerNearMeLobby() {
     }
   }, [reverseGeocode, showLocationSuccessToast, userId, persistLocalPreference]);
 
-  // ─── GPS Click handler (2-tier: high accuracy → low accuracy fallback) ───
+  // ─── GPS Click handler and foreground travel updates ───
   const gpsErrorTimeoutRef = useRef(null);
   const gpsAutoRef = useRef(false);
   const gpsRequestIdRef = useRef(0); // Generation counter to cancel stale GPS callbacks
@@ -1449,18 +1351,133 @@ export default function PokerNearMeLobby() {
     setLocationState('');
     setLocationToast(null);
   }, []);
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
+    onPending(_explicit, precise) {
+      setGpsLoading(true);
+      setGpsError(precise ? null : 'Still Locating. Trying Standard Accuracy…');
+      setShowEnablePopup(false);
+    },
+    onFix(pos, explicit, valid) {
+      const request = ++gpsRequestIdRef.current;
+      setGpsLoading(false);
+      setGpsError(null);
+      setLocationCity('');
+      setLocationState('');
+      setPermissionState('granted');
+      if (explicit) setShowManualLocation(false);
+      onGpsSuccess(pos, {explicit, isCurrent: () => valid() && gpsRequestIdRef.current === request});
+    },
+    onFailure(message, denied, interactive) {
+      gpsRequestIdRef.current++;
+      setGpsLoading(false);
+      setGpsError(message);
+      if (denied) setPermissionState('denied');
+      forgetDeniedFix();
+      if (interactive) {
+        setShowManualLocation(false);
+        openEnableLocation();
+      }
+    },
+  });
+  // ─── Geofence Proximity Alerts ───
+  // Notification permission is requested ONCE per page lifetime (ref guard) —
+  // repeated requestPermission() calls would re-prompt undecided browsers.
+  //
+  // [AUDIT] The effect used to depend on the `venues` ARRAY. `venues` gets a new
+  // identity on every fetch, every 15-minute live-data merge and every poll
+  // refresh, so the service was stopped and restarted (re-registering a
+  // geolocation watch, losing in-flight proximity state, waking the GPS) several
+  // times per session. It now depends only on booleans, reads the venue
+  // list from a ref, and a separate effect pushes list updates into the running
+  // service instead of tearing it down.
+  const notifPermissionRequestedRef = useRef(false);
+  const venuesRef = useRef(venues);
+  venuesRef.current = venues;
+  const hasVenues = venues.length > 0;
+  const geofenceEnabled = liveGps && !!preferences.geofenceAlerts && userLocation?.source !== 'safari';
+
   useEffect(() => {
-    if (permissionState === 'denied') forgetDeniedFix();
-  }, [permissionState, forgetDeniedFix]);
+    if (typeof window === 'undefined') return;
+    if (!geofenceEnabled) return;
+    if (!hasVenues) return;
+
+    // Cancellation flag: a late-resolving dynamic import must not start an
+    // orphaned GeofenceService (with its geolocation watch) that nothing stops.
+    let cancelled = false;
+    let gfService = null;
+
+    import('../../../src/lib/geofence').then(function (mod) {
+      if (cancelled) return;
+      const GeofenceService = mod.default;
+      gfService = new GeofenceService();
+
+      import('../../../src/lib/pushAlerts').then(function (pushMod) {
+        if (cancelled) return;
+        if (!notifPermissionRequestedRef.current) {
+          notifPermissionRequestedRef.current = true;
+          pushMod.requestPermission().then(function (permission) {
+            if (permission === 'denied') setGeofenceStatus('denied');
+          }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+        }
+
+        gfService.start(venuesRef.current, function (venue) {
+          pushMod.showVenueAlert(venue, 'checkin');
+          setGeofenceAlert(venue);
+        });
+
+        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
+        geofenceRef.current = gfService;
+      }).catch(function () {
+        if (cancelled) return;
+        gfService.start(venuesRef.current, function (venue) {
+          setGeofenceAlert(venue);
+        });
+        setGeofenceStatus(prev => (prev === 'denied' ? prev : 'active'));
+        geofenceRef.current = gfService;
+      });
+    }).catch(function () {
+      if (!cancelled) setGeofenceStatus('error');
+    });
+
+    return function () {
+      cancelled = true;
+      if (gfService) {
+        try { gfService.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+      }
+      if (geofenceRef.current) {
+        if (geofenceRef.current !== gfService) {
+          try { geofenceRef.current.stop(); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+        }
+        geofenceRef.current = null;
+      }
+    };
+  }, [hasVenues, geofenceEnabled]);
+
+  // Push a refreshed venue list into the already-running geofence service
+  // without restarting its geolocation watch.
+  useEffect(() => {
+    const svc = geofenceRef.current;
+    if (!svc) return;
+    if (typeof svc.updateVenues === 'function') svc.updateVenues(venues);
+    else svc._venues = venues; // GeofenceService reads this on each position tick
+  }, [venues]);
+
+  useEffect(() => {
+    if (permissionState === 'denied' && !gpsLoading) {
+      travel.stop();
+      forgetDeniedFix();
+    }
+  }, [permissionState, forgetDeniedFix, travel, gpsLoading]);
   const handleGpsClick = useCallback((options = {}) => {
-    const { fromModal = false } = options;
     haptic('light');
     if (gpsErrorTimeoutRef.current) clearTimeout(gpsErrorTimeoutRef.current);
 
     // Prevent concurrent GPS requests (race condition on rapid clicks)
-    if (gpsLoading) return;
-
-    if (gpsActive && !fromModal) {
+    if (gpsLoading && !options.disable) return;
+    gpsAutoRef.current = true;
+    if (options.disable) {
+      travel.stop();
+      setGpsError(null);
       gpsRequestIdRef.current++;
       setGpsActive(false);
       setGpsLoading(false);
@@ -1487,72 +1504,9 @@ export default function PokerNearMeLobby() {
       fetchVenues(searchQuery);
       return;
     }
-    if (!navigator.geolocation) {
-      setGpsError('GPS not supported on this device');
-      setGpsLoading(false);
-      gpsErrorTimeoutRef.current = setTimeout(() => setGpsError(null), 3500);
-      if (!fromModal) openManualLocation();
-      return;
-    }
-
-    gpsAutoRef.current = true;
-    setGpsLoading(true);
-    setGpsError(null);
-    const requestId = ++gpsRequestIdRef.current;
-
-    // ── Tier 1: Try high accuracy (GPS/cellular) — 15s timeout ──
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (gpsRequestIdRef.current !== requestId) return; // Stale callback
-        setGpsLoading(false);
-        setShowManualLocation(false);
-        onGpsSuccess(pos, { isCurrent: () => gpsRequestIdRef.current === requestId });
-      },
-      (highAccErr) => {
-        // ── PERMISSION DENIED (code 1) — show smart Enable Location popup ──
-        if (highAccErr.code === 1) {
-          if (gpsRequestIdRef.current !== requestId) return; // Stale callback
-          forgetDeniedFix();
-          setGpsLoading(false);
-          setPermissionState('denied');
-          openEnableLocation();
-          setShowManualLocation(false); // Don't show manual — show smart popup instead
-          return;
-        }
-
-        // ── Tier 2: Fallback to low accuracy (WiFi/IP-based) — works on desktops ──
-        // High accuracy failed (POSITION_UNAVAILABLE or TIMEOUT) — try without GPS
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            if (gpsRequestIdRef.current !== requestId) return; // Stale callback
-            setGpsLoading(false);
-            setShowManualLocation(false);
-            onGpsSuccess(pos, { isCurrent: () => gpsRequestIdRef.current === requestId });
-          },
-          (lowAccErr) => {
-            if (gpsRequestIdRef.current !== requestId) return; // Stale callback
-
-            setGpsLoading(false);
-            if (lowAccErr.code === 1) {
-              forgetDeniedFix();
-              setPermissionState('denied');
-              openEnableLocation();
-              setShowManualLocation(false);
-            } else {
-              setGpsError('Could not determine location - set your location manually below');
-              gpsErrorTimeoutRef.current = setTimeout(() => setGpsError(null), 5000);
-              openManualLocation();
-            }
-          },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-    );
-  }, [gpsActive, gpsLoading, userId, onGpsSuccess, haptic, openEnableLocation, openManualLocation, persistLocalPreference, forgetDeniedFix]);
-
-  // Keep the ref used by the mount-only Permissions API listener current.
-  handleGpsClickRef.current = handleGpsClick;
+    gpsRequestIdRef.current++;
+    travel.start(true);
+  }, [gpsLoading, userId, haptic, persistLocalPreference, travel, fetchVenues, searchQuery]);
 
   // ═══════════════════════════════════════════════════════════════════════
   // Hamburger menu config
@@ -1585,13 +1539,14 @@ export default function PokerNearMeLobby() {
   // locationEnabled:false) paths.
   const handleSetLocationEnabled = useCallback((val) => {
     const next = !!val;
-    if (next === gpsActive) return;
-    handleGpsClick();
-  }, [gpsActive, handleGpsClick]);
+    if (next === liveGps && !gpsLoading) return;
+    setMenuOpen(false);
+    handleGpsClick({disable: !next});
+  }, [liveGps, gpsLoading, handleGpsClick]);
 
   const menuConfig = useMemo(() => getMenuConfig('poker-near-me', null, {
     geofenceAlerts: preferences?.geofenceAlerts !== false,
-    locationEnabled: gpsActive,
+    locationEnabled: liveGps,
     showNewcomerFriendly: preferences?.showNewcomerFriendly !== false,
   }, {
     openGlobalSearch: () => { setShowGlobalSearch(true); setMenuOpen(false); },
@@ -1601,7 +1556,7 @@ export default function PokerNearMeLobby() {
   }), [
     preferences?.geofenceAlerts,
     preferences?.showNewcomerFriendly,
-    gpsActive,
+    liveGps,
     updateMenuPreference,
     handleSetLocationEnabled,
   ]);
@@ -1654,37 +1609,13 @@ export default function PokerNearMeLobby() {
     if (manual || (gpsActive && !saved) || permissionState !== 'granted' || !navigator.geolocation) return;
     if (locationPromptDismissed && !saved && mode !== 'gps') return;
     gpsAutoRef.current = true;
-    const id = ++gpsRequestIdRef.current;
-    const isCurrent = () => id === gpsRequestIdRef.current;
-    if (!saved) setGpsLoading(true);
-    const success = pos => {
-      if (!isCurrent()) return;
-      setGpsLoading(false);
-      if (saved && saved.lat === pos.coords.latitude && saved.lng === pos.coords.longitude && city) {
-        persistSharedGpsLocation(saved);
-        return;
-      }
-      setLocationCity('');
-      setLocationState('');
-      onGpsSuccess(pos, {isCurrent});
-    };
-    const failed = (error) => {
-      if (!isCurrent()) return;
-      setGpsLoading(false);
-      if (error?.code === 1) setPermissionState('denied');
-      if (!saved) setGpsError('Location Unavailable. Choose A City Or Retry GPS.');
-    };
-    navigator.geolocation.getCurrentPosition(success, error => {
-      if (!isCurrent()) return;
-      if (error.code === 1) return failed(error);
-      navigator.geolocation.getCurrentPosition(success, failed,
-        {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
-    }, {enableHighAccuracy:true, timeout:12000, maximumAge:60000});
+    travel.start(false);
   }, [prefsLoaded, preferences?.locationEnabled, preferences?.manualLocation, permissionState,
-    locationPromptDismissed, gpsActive, gpsLoading, manualGeocoding, onGpsSuccess]);
+    locationPromptDismissed, gpsActive, gpsLoading, manualGeocoding, travel]);
 
   // A Safari export is an explicit fixed origin, never an installed-app GPS grant.
   const onSafariImport = useCallback(({lat, lng, label}) => {
+    travel.stop();
     gpsRequestIdRef.current++;
     gpsAutoRef.current = true;
     const point = {lat, lng, source: 'safari'};
@@ -1699,12 +1630,13 @@ export default function PokerNearMeLobby() {
     setSortBy('distance');
     setShowEnablePopup(false);
     setShowManualLocation(false);
-  }, []);
+  }, [travel]);
 
   // ─── Manual Location Set ───
   const handleManualLocationSet = useCallback(async () => {
     if (!manualCity.trim()) return;
     if (manualGeocoding || gpsLoading) return; // Prevent concurrent rapid clicks
+    travel.stop();
     setManualGeocoding(true);
     setGpsLoading(false);
     gpsRequestIdRef.current++; // Invalidate any in-flight GPS callbacks
@@ -1757,7 +1689,7 @@ export default function PokerNearMeLobby() {
     } finally {
       setManualGeocoding(false);
     }
-  }, [manualCity, manualState, userId, showLocationSuccessToast, manualGeocoding, gpsLoading, persistLocalPreference]);
+  }, [manualCity, manualState, userId, showLocationSuccessToast, manualGeocoding, gpsLoading, persistLocalPreference, travel]);
 
   // ─── Pod click → navigate directly to standalone pages ───
   // All 12 lobby grid icons route to their full standalone pages.
@@ -2006,7 +1938,7 @@ export default function PokerNearMeLobby() {
             venues={podSearchVenues || venues}
             dailyTournaments={[]}
             tours={tours} series={series}
-            userLocation={userLocation} gpsLoading={gpsLoading} handleGpsClick={handleGpsClick}
+            userLocation={userLocation} gpsLoading={gpsLoading} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
             loading={loading} loadMore={loadMore}
             hasMore={!podSearchVenues && hasMore}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
@@ -2079,7 +2011,7 @@ export default function PokerNearMeLobby() {
             venues={venues}
             dailyTournaments={dailyTournaments}
             tours={tours} series={series}
-            userLocation={userLocation} gpsLoading={gpsLoading} handleGpsClick={handleGpsClick}
+            userLocation={userLocation} gpsLoading={gpsLoading} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
             loading={loading} loadMore={loadMore}
             hasMore={hasMore}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
@@ -2493,7 +2425,7 @@ export default function PokerNearMeLobby() {
     // VenueCards with reviewStats={undefined} until an unrelated state change
     // forced a recompute. podSearchVenues/podHomeGames only worked by accident
     // because their fetches also toggle `loading`.
-  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
+  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
 
   // Keep the share-sheet title current without adding panelContent to the
   // (deliberately empty) handleShareClick dep list.
@@ -2694,9 +2626,10 @@ export default function PokerNearMeLobby() {
             }}
             searchQuery={searchQuery}
             liveData={liveData}
+            liveGps={liveGps}
             gpsActive={gpsActive}
             gpsLoading={gpsLoading}
-            onGpsClick={() => handleGpsClick({fromModal: gpsActive})}
+            onGpsClick={handleGpsClick}
             gpsError={gpsError}
             locationCity={locationCity}
             locationState={locationState}
@@ -2708,6 +2641,8 @@ export default function PokerNearMeLobby() {
             onUseSavedLocation={() => {
               const saved = preferences?.lastLocation;
               if (saved?.lat && saved?.lng) {
+                travel.stop();
+                setGpsError(null);
                 setUserLocation(saved);
                 setGpsActive(true);
                 setSortBy('distance');
@@ -2867,6 +2802,9 @@ export default function PokerNearMeLobby() {
                     const loc = { lat: Number(preset.lat), lng: Number(preset.lng) };
                     const rad = preset.radius || 50;
                     setPodSearchVenues(null);
+                    travel.stop();
+                    setGpsError(null);
+                    try { localStorage.setItem('pnm_location_mode', 'manual'); } catch { /* private browsing */ }
                     setUserLocation(loc);
                     setGpsActive(true);
                     setSortBy('distance');
@@ -3024,6 +2962,8 @@ export default function PokerNearMeLobby() {
         {/* ═══ SMART ENABLE LOCATION POPUP ═══ */}
                     {showEnablePopup && (
                 <LocationEnablePopup
+                    gpsBlocked={gpsBlocked}
+                    gpsError={gpsError}
                     showEnablePopup={showEnablePopup}
                     setShowEnablePopup={setShowEnablePopup}
                     handleGpsClick={handleGpsClick}

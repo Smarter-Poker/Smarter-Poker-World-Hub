@@ -28,7 +28,9 @@ import {
   diamondsIn,
   isCount,
   isPageOwnError,
+  onlyTheSurvey,
   overallOutcome,
+  partnerTasksIn,
   publicText,
   requestVerdict,
   textProblems,
@@ -194,7 +196,7 @@ export async function checkPromotionsPage(context, { url, width, evidence, block
       throw new Named('feed-failed', asked.size ? `the task feed gave no answer in ${patience / 1000} s` : 'the page never asked for its tasks');
     }
     if (feed.status !== 200) throw new Named('feed-failed', `the task feed ${feed.status ? `answered ${feed.status}` : `failed: ${feed.error}`}`);
-    result.feed = { ms: feed.ms, offers: Array.isArray(feed.body?.offers) ? feed.body.offers.length : null };
+    result.feed = { ms: feed.ms, offers: Array.isArray(feed.body?.offers) ? feed.body.offers.length : null, partnerTasks: partnerTasksIn(feed.body?.offers) };
     if (feed.ms > FEED_LIMIT_MS) problem('feed-failed', `the task feed took ${(feed.ms / 1000).toFixed(1)} s; a player should wait at most ${FEED_LIMIT_MS / 1000}`);
     if (!result.feed.offers) throw new Named('tasks-missing', 'the task feed holds no tasks');
 
@@ -229,7 +231,11 @@ export async function checkPromotionsPage(context, { url, width, evidence, block
     await look('Micro Tasks', '.micro-tasks-menu');
     const task = list.locator('.micro-task-card[role="button"]:not([data-featured="true"]), .micro-task-compact-row[role="button"]:not([data-featured="true"])')
       .filter({ visible: true }).first();
-    if (!(await task.count())) throw new Named('tasks-missing', 'the page lists the player survey and no other task');
+    if (!(await task.count())) {
+      const key = await list.getByRole('group', { name: 'Choose Tasks' }).locator('button[aria-pressed="true"]').first()
+        .innerText({ timeout: 2_000 }).catch(() => '');
+      throw new Named('tasks-missing', onlyTheSurvey({ partnerTasks: result.feed.partnerTasks, key }));
+    }
 
     // Built after this check: tested when the page has it, silent when it does not.
     const start = list.getByText('Start Here', { exact: true }).filter({ visible: true }).first();

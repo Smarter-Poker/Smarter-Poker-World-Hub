@@ -599,6 +599,9 @@ export const STATIC_PAGES = [
   { path: '/club-commander/vs-pokernow', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/vs-blinds-are-up', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/vs-pokerrrr-2', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/vs-pokerbros', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/vs-clubgg', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/corporate-and-office-poker-nights', priority: '0.85', changefreq: 'weekly' },
   { path: '/es/juegos-poker-caseros', priority: '0.75', changefreq: 'weekly' },
   { path: '/pt/jogos-poker-caseiros', priority: '0.75', changefreq: 'weekly' },
 ];
