@@ -522,3 +522,37 @@ test('a single fresh location request owns permission before travel tracking on 
   assert.deepEqual(fixes.map(f=>[f.lat,f.explicit]),[[41,true],[42,false]]);
   controller.dispose();
 });
+
+test('installed iOS reload does not race modal history back, and ordinary retry still closes exactly once',async()=>{
+  const {createRequire}=await import('node:module');
+  const {readFileSync}=await import('node:fs');
+  const require=createRequire(import.meta.url);
+  const React=require('react');
+  const {act,create}=require('react-test-renderer');
+  const ts=require('typescript');
+  const source=readFileSync(new URL('../src/components/poker-near-me/modals/LocationEnablePopup.js',import.meta.url),'utf8');
+  const {outputText}=ts.transpileModule(source,{fileName:'LocationEnablePopup.jsx',compilerOptions:{
+    jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
+  }});
+  const events=[],exports={};
+  const doc=new EventTarget();
+  const win={location:{reload:()=>events.push('reload')}};
+  function Console({plates}){return React.createElement('button',{onClick:plates.primary.onClick},plates.primary.label);}
+  new Function('require','exports','window','document','requestAnimationFrame','cancelAnimationFrame',outputText)(
+    id=>id.endsWith('PokerNearMeConsole')?Console:id.endsWith('SafariLocation')?
+      {__esModule:true,default:()=>null,installedOnIOS:()=>true}:id.endsWith('scrollLock')?
+      {acquireScrollLock:()=>()=>{}}:require(id),exports,win,doc,()=>1,()=>{});
+  for(const blocked of [true,false]){
+    let tree;
+    act(()=>{tree=create(React.createElement(exports.default,{
+      gpsBlocked:blocked,showEnablePopup:true,deviceType:'ios',
+      setShowEnablePopup:()=>events.push('back'),handleGpsClick:()=>events.push('request'),
+    }));});
+    const primary=tree.root.findByType(Console).props.plates.primary;
+    assert.equal(primary.label,blocked?'Reload App':'Try Location');
+    act(()=>primary.onClick());
+    assert.deepEqual(events,blocked?['reload']:['back','request']);
+    events.length=0;
+    act(()=>tree.unmount());
+  }
+});

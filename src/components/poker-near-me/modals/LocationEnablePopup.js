@@ -135,8 +135,10 @@ export default function LocationEnablePopup({
               ink: 'blue',
               buttonRef: retryRef,
               onClick: () => {
-                setShowEnablePopup(false);
+                // Closing runs useModalHistory cleanup, whose back navigation
+                // can cancel a document reload in standalone WebKit.
                 if (reload) return window.location.reload();
+                setShowEnablePopup(false);
                 handleGpsClick({ fromModal: true });
               },
               'aria-label': reload ? 'Reload app after changing location permission' : 'Try enabling location',
