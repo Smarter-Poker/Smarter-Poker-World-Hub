@@ -3406,7 +3406,7 @@
     },
     {
       "path": "supabase/migrations/20261228140349_atomic_reader_position_upsert.sql",
-      "sha256": "011a4eb7a8051a55d9a488827e9f9c6e3f0a7d2ea66d13cce5bc0d54ca114dfe",
+      "sha256": "94b3465bcc9b9ed31a32797087c49a62a98de39e4ce15b5afb769d51ac15aa57",
       "installedVersion": "20261228140349",
       "installedName": "atomic_reader_position_upsert"
     }

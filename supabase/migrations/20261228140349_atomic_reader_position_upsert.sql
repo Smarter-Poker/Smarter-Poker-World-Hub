@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION public.fn_upsert_academy_reader_position(
+CREATE FUNCTION public.fn_upsert_academy_reader_position(
   p_user_id uuid,
   p_data jsonb,
   p_updated_at timestamptz
