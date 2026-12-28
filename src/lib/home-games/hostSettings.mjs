@@ -187,3 +187,41 @@ export function interruptedChoices(record,user,group,now=Date.now()) {
   const values=recoverableChoices(record.values);
   return Object.keys(changesFor(group,values)).length ? values : null;
 }
+
+// Host-only planning signals. Missing or stale inputs must not turn into
+// a claim of publication, a seat promise or an invented approval.
+export function roomHealth(group, upcoming, members, status, stale, now=Date.now()) {
+  const profile=['name','description','default_game_type','max_players','timezone'];
+  const missing=profile.filter(key=>!String(group?.[key]??'').trim());
+  const lifecycle=stale?'Refresh Required':group?.is_active===false?'Inactive':
+    group?.visibility!=='public'?'Private':status==='Listed'?'Listed':status==='Paused'?'Paused':
+    status==='Inactive'?'Inactive':'Publication Unconfirmed';
+  const issues=[];
+  if (!stale) {
+    if (missing.length) issues.push(['Complete '+missing.map(k=>fields[k]).join(', '),'profile']);
+    if (!upcoming.length) issues.push(['No Upcoming Game','events']);
+    if (group?.visibility==='public' && lifecycle!=='Listed') issues.push(['Review Public Discovery','listing']);
+    if (!members.some(m=>m.status==='approved' && m.user_id && m.user_id!==group.owner_id && ['admin','co_host'].includes(m.role)))
+      issues.push(['Review Backup Host Coverage','members']);
+  }
+  let waiting=0,known=true,closed=0;
+  for(const event of stale?[]:upcoming) {
+    if (Number.isSafeInteger(event.waitlist_count) && event.waitlist_count>=0) waiting+=event.waitlist_count;
+    else known=false;
+    if (event.rsvps_closed || event.rsvp_closed || (event.rsvp_closes_at && !(Date.parse(event.rsvp_closes_at)>now))) closed++;
+  }
+  if (waiting) issues.push(['Review Waiting Players','events']);
+  return {lifecycle,issues,profile:stale?null:Math.round(100*(profile.length-missing.length)/profile.length),
+    waiting:!stale && known?waiting:null,closed:stale?null:closed};
+}
+
+export function impactSummary(group,status,editing) {
+  const discover=group?.is_active===false || group?.visibility!=='public' ? 'Hidden' :
+    editing ? 'Verify After Saving' : status==='Listed'?'Listed':status==='Paused'||status==='Inactive'?'Hidden':'Unconfirmed';
+  return [
+    ['Poker Near Me',discover],['Public Search',discover],
+    ['Membership',group?.visibility!=='public'?'Invitation Required':group.requires_approval===false?'Open':'Approval Required'],
+    ['Seat Requests','Each Game Has Separate Rules'],
+    ['Exact Address','Private · Contact Host Directly'],
+  ];
+}

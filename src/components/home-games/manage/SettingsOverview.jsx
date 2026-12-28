@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
+import { roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
 import { gamesAhead, nextGame, gameStart } from '../../../lib/home-games/playerSchedule.mjs';
 import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import styles from './SettingsOverview.module.css';
@@ -78,12 +78,47 @@ function goToControl(id) {
   element?.focus({preventScroll:true});
 }
 
+const walkthrough = [
+  ['Identify The Group','Add A Description And Your Usual Game Format. Keep Residential Details Out Of Public Fields.','hg-setting-description'],
+  ['Set The Local Clock','Use The Room Time Zone. Review Existing Dates Separately When It Changes.','hg-setting-zone'],
+  ['Decide Who Can Join','Membership And Seat Approval Are Separate. An Invitation Never Guarantees A Seat.','hg-setting-approval'],
+  ['Set Visibility','A Public Group Can Still Be Paused Or Inactive. Check The Anonymous Preview Before Sharing.','hg-setting-visibility'],
+  ['Plan A Game','Check The Date, Capacity And Request Cutoff. Include Guests When Counting Occupied Seats.','events'],
+  ['Prepare Players','Set House Rules, Review Backup Coverage And Issue Private Invitations.','planner'],
+  ['Review Interest','Check Followers And Saved Games Before Sending An Announcement.','saves'],
+  ['Run Game Night','Use Check-In, The Waiting List, Table Controls And Host Academy.','night'],
+];
+function SetupGuide({visit}) {
+  const [index,go]=useState(0);
+  const [title,copy,target]=walkthrough[index];
+  return <details className={styles.preview}>
+    <summary>First Game Walkthrough</summary>
+    <div aria-live="polite">
+      <strong>Step {index+1} Of {walkthrough.length} · {title}</strong><p>{copy}</p>
+    </div>
+    <button type="button" className={styles.check} onClick={()=>visit(target)}>Open {title}</button>
+    <div className={styles.top}>
+      <button type="button" className={styles.check} disabled={!index} onClick={()=>go(index-1)}>Previous Step</button>
+      <button type="button" className={styles.check} onClick={()=>go((index+1)%walkthrough.length)}>
+        {index===walkthrough.length-1?'Start Again':'Next Step'}</button>
+    </div>
+  </details>;
+}
+
 export default function SettingsOverview({group, events, members, setActiveTab, status, socialPageId, draft,
   history, isGroupOwner, pageSlug, stale, editable, restore, schedule, listingBusy, blockSharing, previewBlocked}) {
   const [view, setView] = useState('Visitor');
   const zone = scheduleTimeZoneForVenue(group);
-  const upcoming = gamesAhead(events.filter(e => ['scheduled','confirmed'].includes(e.status)), zone);
-  const next = nextGame(upcoming, zone);
+  const [now,tick]=useState(Date.now);
+  useEffect(()=>{
+    if (typeof window==='undefined') return;
+    function update(){ if (!document.hidden) tick(Date.now()); }
+    const timer=window.setInterval(update,30000);
+    document.addEventListener('visibilitychange',update);
+    return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',update);};
+  },[]);
+  const upcoming = gamesAhead(events.filter(e => ['scheduled','confirmed'].includes(e.status)), zone, now);
+  const next = nextGame(upcoming, zone, now);
   const pending = members.filter(m => m.status === 'pending').length;
   const privateGroup = group.visibility !== 'public';
   const available = !stale && status === 'Listed' && !privateGroup && !listingBusy;
@@ -98,6 +133,14 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     [!!upcoming.length,'Schedule','events'],
   ];
   if (!privateGroup && isGroupOwner) checks.push([listed,'Public Discovery','hg-listing']);
+  const effectiveStatus = stale || previewBlocked || listingBusy ? 'Unconfirmed' : status;
+  const health = roomHealth(draft?.base || group,upcoming,members,effectiveStatus,stale,now);
+  function visit(target) {
+    if (target==='listing') target=isGroupOwner?'hg-listing':'saves';
+    if (target==='profile') target='hg-setting-description';
+    if (target.startsWith('hg-')) goToControl(target);
+    else setActiveTab(target);
+  }
   const tiles = [
     ['calendar','Upcoming Games',String(upcoming.length),'events'],
     ['social','Member Requests',String(pending),'members'],
@@ -127,6 +170,16 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
           {next ? 'Manage Games' : 'Schedule A Game'}</button></div>
     </div>
     <details className={styles.preview}>
+      <summary>Room Health · {health.lifecycle}</summary>
+      {!stale && <>
+        <p>Saved Profile · {health.profile}% Complete</p>
+        <p>{upcoming.length} Upcoming · {health.closed} Closed To Requests · {health.waiting===null?'Check Waitlists In Games':health.waiting+' Waitlisted'}</p>
+        {health.issues.map(([label,target])=><button type="button" className={styles.check} key={target+label} onClick={()=>visit(target)}>{label}</button>)}
+        <button type="button" className={styles.check} onClick={()=>visit('night')}>Review Check-Ins And Repeat Attendance</button>
+      </>}
+    </details>
+    {!stale && <SetupGuide visit={visit}/>}
+    <details className={styles.preview}>
       <summary>{stale ? 'Refresh To Check Readiness' : 'Setup Checklist · '+checks.filter(([ok])=>ok).length+' Of '+checks.length}</summary>
       {!stale && checks.map(([ok,label,target])=><button className={styles.check} key={label} type="button"
         onClick={()=>target.startsWith('hg-') ? goToControl(target) : setActiveTab(target)}>
@@ -147,6 +200,11 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
       </div>
       <p>Poker Near Me · {privateGroup ? 'Private' : stale || previewBlocked ? 'Unconfirmed' : status} · Social Page · {socialPageId ? 'Linked' : 'Unconfirmed'}</p>
       <p>Only The General Area Appears On The Map. Contact The Host Directly For The Address.</p>
+      <details>
+        <summary>{draft ? 'Impact Of Proposed Changes' : 'Current Access Rules'}</summary>
+        {impactSummary(group,effectiveStatus,!!draft).map(([where,what])=><p key={where}><strong>{where}</strong> · {what}</p>)}
+        <p>Social Page · {socialPageId ? 'Connected' : 'Link Unconfirmed'}. Page Permissions Also Apply.</p>
+      </details>
       {draft && <p>Public Links Reflect Saved Settings. Review Visibility Again After Saving.</p>}
       {available && pageSlug && !draft && <PublicPreview blockSharing={blockSharing} key={JSON.stringify([group.id,pageSlug,group.updated_at])} id={group.id} slug={pageSlug} zone={zone}/>}
     </div>

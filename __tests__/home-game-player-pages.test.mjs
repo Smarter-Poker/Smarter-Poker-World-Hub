@@ -400,10 +400,111 @@ test('staff shortcuts lead back into Commander only for approved staff', async()
 
 test('membership card matches the signed-in roster row and is never a seat credential',async()=>{
   for (const [status,user_id,shown] of [['approved','ana',true],['approved','ben',false],['pending','ana',false],['banned','ana',false]]) {
-    const {view}=await openRoom({membership:{id:'88888888-8888-4888-8888-88881111abcd',status,user_id,role:'member',joined_at:'2023-03-01'}});
+    const {view}=await openRoom({membership:{id:'88888888-8888-4888-8888-88881111abcd',status,user_id,role:'member',joined_at:'2023-03-01',games_attended:12}});
     assert.equal(view.text().includes('My Membership Card'),shown);
     assert.equal(view.text().includes('1111ABCD'),shown);
+    assert.equal(view.text().includes('Games Attended · 12'),shown);
     assert.doesNotMatch(view.text(),/88888888-8888-4888/);
     await view.close();
   }
+});
+
+import * as membershipProof from '../src/lib/home-games/membershipProof.server.mjs';
+
+test('membership proofs use current approval and the selected roster row, never a public URL', async()=>{
+  const now=1_800_000_000_000;
+  const member={id:'membership-id',group_id:'group-id',user_id:'player-id',status:'approved',joined_at:'2026-01-01'};
+  const host={id:'admin-id',group_id:'group-id',user_id:'staff-id',status:'approved',role:'admin'};
+  const room={id:'group-id',owner_id:'host-id',is_active:true};
+  const db={from(table){
+    let rows=table==='commander_home_groups'?[room]:[member,host];
+    return {select(){return this;},eq(key,value){rows=rows.filter(r=>r[key]===value);return this;},
+      async maybeSingle(){return {data:rows[0]||null,error:null};}};
+  }};
+  const call=(id,code,at=now,groupId='group-id')=>membershipProof.checkMembership(db,id,groupId,member.id,code,'test-only',()=>at);
+  const issued=await call('player-id');
+  assert.equal(issued.validMs,120000);
+  assert.match(issued.code,/^[0-9A-F]{32}$/);
+  assert.equal(await call('staff-id'),null);
+  assert.equal(await call('host-id'),null);
+  assert.equal(await call('player-id',issued.code),null);
+  assert.equal(await call('stranger',issued.code),null);
+  assert.deepEqual(await call('host-id',issued.code),{membershipId:member.id,validMs:30000});
+  assert.equal((await call('staff-id',issued.code,now+119000)).validMs,1000);
+  assert.equal(await call('host-id',issued.code,now+120000),null);
+  assert.equal(await call('host-id',issued.code,now-1000),null);
+  assert.equal(await call('host-id',issued.code,now,'other-group'),null);
+  const changed=issued.code.slice(0,31)+(issued.code.endsWith('0')?'1':'0');
+  assert.equal(await call('host-id',changed),null);
+  host.status='pending';
+  assert.equal(await call('staff-id',issued.code),null);
+  for (const key of ['status','id','user_id','joined_at']) {
+    const before=member[key];
+    member[key]=key==='status'?'banned':'replacement';
+    assert.equal(await call('host-id',issued.code),null,key);
+    member[key]=before;
+  }
+  room.is_active=false;
+  assert.equal(await call('host-id',issued.code),null);
+  assert.equal(await call('player-id'),null);
+});
+
+test('a private membership check rejects an unauthenticated caller, malformed codes, stale answers and unavailable rosters',async()=>{
+  const env=world();
+  let auth={ok:false,status:401,body:{success:false}},reads=0;
+  const api=load('pages/api/home-games/membership-proof.js',env,{
+    rpcBridge:{bridgeRequest:async()=>auth,LIMITS:{write:{}}},
+    serviceRoleKey:{requireServiceRoleKey:()=> 'test-only',sendServiceKeyMissing:()=>false},
+    'membershipProof.server':{checkMembership:async()=>{reads++;if(reads===1)return null;throw Error('private details');}},
+  }).default;
+  const req={method:'POST',body:{action:'verify',groupId:'11111111-1111-4111-8111-111111111111',
+    membershipId:'22222222-2222-4222-8222-222222222222',code:'0'.repeat(32)}};
+  const res={setHeader(k,v){this[k]=v;},status(n){this.statusCode=n;return this;},json(body){this.body=body;}};
+  await api(req,res);
+  assert.equal(res.statusCode,401);
+  auth={ok:true,user:{id:'staff'},supabase:{}};
+  for (const code of [null,undefined,'','https://example.invalid',[],{},'A'.repeat(33)]) {
+    await api({...req,body:{...req.body,code}},res);
+    assert.equal(res.statusCode,400);
+  }
+  assert.equal(reads,0);
+  await api(req,res);
+  assert.equal(res.statusCode,403);
+  await api(req,res);
+  assert.equal(res.statusCode,503);
+  assert.equal(res['Cache-Control'],'private, no-store');
+  assert.equal(JSON.stringify(res.body),'{"success":false}');
+});
+
+test('membership card and host checker clear the result on disconnect and discard mismatched responses',async()=>{
+  const code='A'.repeat(32);
+  let matched=false;
+  const env=world({server:req=>({status:200,body:req.body.action==='issue'?{success:true,code,validMs:120000}:
+    {success:true,membershipId:matched?'m1':'someone-else',validMs:30000}})});
+  const Screen=load('src/components/home-games/MembershipCheck.jsx',env,{
+    qrcode:{toDataURL:async()=> 'data:image/png;base64,fixture'},
+  }).default;
+  const player=await mount(Screen,{groupId:'room',membershipId:'m1'},env);
+  assert.equal(env.requests.length,0);
+  await player.do(()=>player.button('Show Membership Code').props.onClick());
+  assert.match(player.text(),/AAAA AAAA/);
+  assert.equal(env.requests[0].url,'/api/home-games/membership-proof');
+  assert.deepEqual(env.requests[0].body,{groupId:'room',membershipId:'m1',action:'issue'});
+  await env.wait(120000);
+  assert.doesNotMatch(player.text(),/AAAA/);
+  await player.close();
+  const member={id:'m1',user_id:'ana',profiles:{display_name:'Ana'},status:'approved'};
+  const host=await mount(Screen,{groupId:'room',members:[member,{...member,id:'pending',status:'pending'}]},env);
+  const pick=host.root.findByType('select');
+  assert.equal(pick.findAllByType('option').length,2);
+  await host.do(()=>pick.props.onChange({target:{value:'m1'}}));
+  await host.do(()=>host.root.findByType('input').props.onChange({target:{value:code}}));
+  await host.do(()=>host.button('Verify Membership').props.onClick());
+  assert.match(host.text(),/Membership Not Confirmed/);
+  matched=true;
+  await host.do(()=>host.button('Verify Membership').props.onClick());
+  assert.match(host.text(),/Roster Match · Ana/);
+  await env.connect(false);
+  assert.doesNotMatch(host.text(),/Roster Match/);
+  await host.close();
 });

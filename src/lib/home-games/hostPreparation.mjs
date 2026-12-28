@@ -140,3 +140,32 @@ export function tableAdvice(game) {
   }
   return best;
 }
+
+// A paired TV needs only the timing parameters and elapsed seconds. Never
+// transmit a game ID, room name, roster, device timestamp or authorization.
+export function levelTransfer(session,now=Date.now()) {
+  if (!session) return '';
+  const {plan,clock}=session;
+  const seconds=Math.floor(clockReading(plan,clock,now).elapsed/1000);
+  if (seconds*1000>=plan.total) return '';
+  return [plan.minutes,plan.breakMinutes,seconds].join('-');
+}
+
+export function receiveLevels(code,running,now=Date.now()) {
+  if (typeof code!=='string' || !/^\d{2,3}-(?:0|5|10|15)-\d{1,5}$/.test(code)) return null;
+  const [minutes,rest,seconds]=code.split('-').map(Number);
+  // Entries affect inventory only. No player data is needed by the display.
+  const plan=planLevels(minutes,2,rest);
+  if (!plan || seconds*1000>=plan.total) return null;
+  return {plan,clock:{elapsed:seconds*1000,since:running===true ? now : null}};
+}
+
+export function levelAction(previous,action,now) {
+  if (!previous) return null;
+  const {plan,clock}=previous;
+  const elapsed=clockReading(plan,clock,now).elapsed;
+  if (action==='Start' && elapsed<plan.total && clock.since===null) return {plan,clock:{elapsed,since:now}};
+  if (action==='Pause') return {plan,clock:{elapsed,since:null}};
+  if (action==='Reset') return {plan,clock:{elapsed:0,since:null}};
+  return previous;
+}

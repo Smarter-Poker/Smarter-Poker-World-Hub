@@ -960,6 +960,11 @@ test('host actions: review previous capacity, recover unsaved defaults and inspe
   });
   await page.goto(managePath + '?tab=settings');
   const overview = page.locator('[aria-label="Group Overview"]');
+  await overview.getByText('Room Health · Private').click();
+  await overview.getByText('First Game Walkthrough').click();
+  await overview.getByRole('button',{name:'Next Step'}).click();
+  await expect(overview.getByText(/Step 2 Of/)).toBeVisible();
+  await noSidewaysScroll(page,'room health and walkthrough');
   for (const name of ['Visitor','Poker Near Me','Social Page','Invited Player','Member','Registered Player']) {
     const button = overview.getByRole('button', { name, exact: true });
     await button.click();
@@ -1016,9 +1021,44 @@ test('host actions: public preview uses anonymous seat counts and retires a paus
   const copy = page.getByRole('button',{name:'Copy Next Game Link'});
   await usable(copy,'copy the event link');
   await noSidewaysScroll(page,'public preview in host settings');
+  await page.getByText('Group Artwork And Sharing',{exact:true}).click();
+  for (const type of ['Story','Badge']) {
+    if (type === 'Badge') await page.getByRole('button',{name:/^Badge/}).click();
+    await page.getByRole('button',{name:'Create Preview'}).click();
+    await expect(page.getByAltText(type+' · Fixture Home Game')).toBeVisible();
+  }
+  await expect(page.getByRole('link',{name:'Browse Smarter.Poker Merchandise'})).toHaveAttribute('href','/hub/merch-store');
+  await noSidewaysScroll(page,'campaign preview');
   paused=true;
   await page.getByRole('button',{name:'Refresh Public Preview'}).click();
   await expect(page.getByText(/Public Listing Unavailable/)).toBeVisible();
   await expect(copy).toHaveCount(0);
   await expect(page.getByText("Your Public Page", {exact:true})).toHaveCount(0);
+});
+
+test('host actions: a fresh roster check cannot retain a previous match on refusal', async ({browser,baseURL})=>{
+  const page = await hostPhone(browser,baseURL!);
+  await page.route('**'+groupApi+'/members',route=>route.fulfill({json:{members:[
+    {id:memberId,user_id:ANA.id,status:'approved',role:'member',profiles:{display_name:ANA.name}}
+  ]}}));
+  let allowed=true;
+  await page.route('**/api/home-games/membership-proof',route=>{
+    expect(route.request().postDataJSON()).toEqual({action:'verify',groupId:GROUP_ID,membershipId:memberId,code:'A'.repeat(32)});
+    return allowed ? route.fulfill({json:{success:true,membershipId:memberId,validMs:20000}}) :
+      route.fulfill({status:403,json:{success:false}});
+  });
+  await page.goto(managePath+'?tab=members');
+  await page.getByText('Check A Membership Card',{exact:true}).click();
+  await page.getByLabel('Approved Member',{exact:true}).selectOption(memberId);
+  const check=async()=>{
+    await page.getByLabel('Member Code',{exact:true}).fill('A'.repeat(32));
+    await page.getByRole('button',{name:'Verify Membership'}).click();
+  };
+  await check();
+  await expect(page.getByText(/Roster Match ·/)).toBeVisible();
+  await noSidewaysScroll(page,'roster match');
+  allowed=false;
+  await check();
+  await expect(page.getByText(/Membership Not Confirmed/)).toBeVisible();
+  await expect(page.getByText(/Roster Match ·/)).toHaveCount(0);
 });

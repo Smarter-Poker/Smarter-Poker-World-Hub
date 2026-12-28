@@ -5,6 +5,7 @@ import { getAccessToken } from '../../lib/authUtils';
 import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
 import { pinnedHouseRules } from '../../lib/home-games/houseRules.mjs';
 import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../lib/home-games/keepLastRead.mjs';
+import {categories, choices, composeExchange, exchangeRows, resources} from '../../lib/home-games/communityExchange.mjs';
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
@@ -13,21 +14,35 @@ const GameDesk=dynamic(()=>import('./GameDesk'),{ssr:false});
 const Leaderboard=dynamic(()=>import('./CommunityBoards').then(m=>m.Leaderboard),{ssr:false});
 const SeasonCalendar=dynamic(()=>import('./CommunityBoards').then(m=>m.SeasonCalendar),{ssr:false});
 const RecapCards=dynamic(()=>import('./CommunityBoards').then(m=>m.RecapCards),{ssr:false});
-const titles = {schedule:'Upcoming Games',season:'Season Calendar',live:'Live Now',planner:'Game Chat',post:'Community',photos:'Photos',people:'Members',leaders:'Leaderboards',poll:'Polls',history:'Results And Recaps',tools:'Game Night Tools',about:'About'};
+const titles = {schedule:'Upcoming Games',season:'Season Calendar',live:'Live Now',planner:'Game Chat',post:'Community',...categories,photos:'Photos',people:'Members',leaders:'Leaderboards',poll:'Polls',history:'Results And Recaps',tools:'Game Night Tools',about:'About'};
 const confirmations = {
   transfer:'Transfer Ownership? You Will Remain An Admin. This Changes Who Controls This Game.',
   promote_admin:'Make This Player A Co-Host? They Will Have Admin Access To Games, Players And Messages.',
   demote_member:'Remove This Co-Host’s Admin Access?', remove:'Delete This Post?', close:'End Voting?'
 };
 
-export default function HomeCommunity({groupId,userId,manage=false}) {
-  return groupId && userId ? <Community key={groupId+userId} {...{groupId,userId,manage}} /> : null;
+export default function HomeCommunity({groupId,userId,manage=false,exchangeOnly=false}) {
+  if (!groupId || !userId) return null;
+  const identity = JSON.stringify([groupId,userId,manage,exchangeOnly]);
+  if (exchangeOnly) return <CompactCommunity key={identity} {...{groupId,userId}}/>;
+  return <Community key={identity} {...{groupId,userId,manage}} />;
 }
 
-function Community({groupId,userId,manage}) {
+function CompactCommunity({groupId,userId}) {
+  const [open,setOpen]=useState(false);
+  return <section className={styles.night}>
+    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>Game Requests, Hands And Lost Items</button>
+    {open && <Community groupId={groupId} userId={userId} exchangeOnly/>}
+  </section>;
+}
+
+function Community({groupId,userId,manage,exchangeOnly=false}) {
   const [data,setData]=useState(null);
   const [focusGame,focus]=useState(null);
   const [tab,setTab]=useState(manage?'people':'schedule');
+  const [compactTab,selectCompact]=useState('requests');
+  const board=exchangeOnly ? compactTab : tab;
+  const menu=manage ? {people:'Co-Hosts And Attendance',...categories} : exchangeOnly ? categories : titles;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [offline,setOffline]=useState(false);
@@ -51,6 +66,13 @@ function Community({groupId,userId,manage}) {
       const reply=await supabase.rpc('hg_night',{p_group:groupId});
       if (seq!==generation.current || !mounted.current) return;
       if (reply.error) throw readFailure(reply);
+      if (!reply.data || !['people','upcoming','history','posts','polls'].every(key=>Array.isArray(reply.data[key]))) {
+        verified.current=null;
+        setData(null); setAway(false); setStale(false);
+        setConfirmState(null);
+        setError(exchangeOnly || manage ? 'The Member Board Is Unavailable. Check Your Membership And Refresh.' : '');
+        return;
+      }
       verified.current=reply.data;
       setData(reply.data);
       setStale(false);setAway(false);
@@ -63,10 +85,11 @@ function Community({groupId,userId,manage}) {
         verified.current=null;
         setStale(false);
         setData(null);
+        setConfirmState(null);
         setError('Community Unavailable. Check Your Connection And Try Again.');
       }
     }
-  },[groupId]);
+  },[groupId,exchangeOnly,manage]);
 
   useEffect(()=>{
     mounted.current=true;
@@ -97,14 +120,15 @@ function Community({groupId,userId,manage}) {
   },[stale,read]);
 
   useEffect(()=>{
-    if (tab!=='schedule' || !data?.upcoming?.length) return;
+    if (exchangeOnly || tab!=='schedule' || !data?.upcoming?.length) return;
     const id=setInterval(()=>setTime(Date.now()),60000);
     return ()=>clearInterval(id);
-  },[tab,data]);
+  },[tab,data,exchangeOnly]);
 
   async function act(action,payload={},form,confirmed=false){
-    if (locked.current || !data) return;
+    if (locked.current || !data || away) return;
     if (!navigator.onLine) { setError('You Are Offline. Nothing Was Sent. Your Text Is Still Here.'); return; }
+    if (stale) { setError('Refresh Before Making Changes.'); return; }
     if (confirmations[action] && !confirmed) {
       setConfirmState({ message: confirmations[action], action, payload, form });
       return;
@@ -114,7 +138,7 @@ function Community({groupId,userId,manage}) {
     generation.current++;
     setBusy(true);setError('');
     try {
-      if (action==='post' && form?.elements.photo?.files[0]){
+      if (action==='post' && form?.elements.photo?.files?.[0]){
         const image=form.elements.photo.files[0];
         if (image.size>4*1024*1024) throw new Error('Image Size');
         const body=new FormData();body.append('image',image);
@@ -146,17 +170,17 @@ function Community({groupId,userId,manage}) {
     if (action==='poll') payload.options=form.elements.choices.value.split('\n').map(x=>x.trim()).filter(Boolean);
     act(action,payload,form);
   }
-  if (!data&&!error&&!offline) return null;
+  if (!data&&!error&&!offline) return exchangeOnly ? <p role="status">Loading Member Board</p> : null;
   const people=(data?.people||[]).filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase()));
   const games=playerSchedule(data?.upcoming||[]).filter(g=>g.status==='in_progress'||g.start==null||g.start>=time);
   // Rules arrive with the schedule already loaded here; nothing extra is fetched.
   const rules=pinnedHouseRules(games);
   return <section aria-label="Home Game Community" className={styles.night}>
-    <header><h2>{manage?'Co-Hosts And Attendance':'Game Night'}</h2><button type="button" disabled={busy||offline} onClick={read}>Refresh</button></header>
+    <header><h2>{exchangeOnly?'Member Board':manage?'Co-Hosts And Attendance':'Game Night'}</h2><button type="button" disabled={busy||offline} onClick={read}>Refresh</button></header>
     {offline ? <p role="status">{data?'Offline. Showing What Was Last Verified, It May Have Changed.':'Offline. Reconnect To See Your Game.'}</p> :
       stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
     {error && <p role="alert">{error}</p>}
-    {confirmState && <div role="dialog" aria-modal="true" aria-label="Confirm Community Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+    {confirmState && !away && data && <div role="dialog" aria-modal="true" aria-label="Confirm Community Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
       <p>{confirmState.message}</p>
       <div style={{display:'flex',gap:8,marginTop:8}}>
         <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
@@ -164,8 +188,11 @@ function Community({groupId,userId,manage}) {
       </div>
     </div>}
     {data && <fieldset disabled={busy} aria-busy={busy} hidden={away}>
-      {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
-        <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
+      <nav aria-label="Group Activity">{Object.entries(menu).map(([id,label])=>
+        <button key={id} type="button" aria-pressed={board===id} onClick={()=>exchangeOnly?selectCompact(id):setTab(id)}>{label}</button>)}</nav>
+      {Object.hasOwn(categories,board) && <MemberExchange key={board} kind={board} data={data} groupId={groupId}
+        act={act} disabled={busy || stale || offline} />}
+      {!exchangeOnly && <>
       {tab==='tools' && <GameDesk groupId={groupId} userId={userId}/>}
       {tab==='live' && <>
         <a href={'/room-live?group='+encodeURIComponent(groupId)}>Watch The Room</a>
@@ -179,6 +206,7 @@ function Community({groupId,userId,manage}) {
         <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>
         <button type="button" onClick={()=>setTab('tools')}>Introductions And Standings</button>
         <a href="/hub/my-poker-nights">My Poker Nights</a>
+        <PokerResources/>
       </>}
       {tab==='photos' && <>
         <PrivateAlbum groupId={groupId}/>
@@ -267,6 +295,98 @@ function Community({groupId,userId,manage}) {
           <form onSubmit={e=>submit(e,'comment',p.id)}><label>Reply<input name="body" required maxLength={500}/></label><button>Comment</button></form>
         </article>)}
       </>}
+      </>}
     </fieldset>}
   </section>;
+}
+
+function PokerResources(){
+  return <details className={styles.resources}>
+    <summary>More Poker Tools</summary>
+    <p>Each Tool Checks Your Account Access. No Roster, Room Or Location Is Passed Along.</p>
+    <nav aria-label="Poker Tools">
+      {resources.map(([title,path])=><a key={path} href={path} referrerPolicy="no-referrer">{title}</a>)}
+    </nav>
+  </details>;
+}
+
+const fields = {
+  requests: [['format','Game'],['day','Day'],['time','Time At The Room'],['pace','Style']],
+  items: [['status','Lost Or Found'],['item','Item Category']],
+  hands: [['variant','Game'],['decision','What Should We Discuss?']],
+};
+const handReplies=['Fold','Check','Call','Bet','Raise','Review The Board'];
+function MemberExchange({kind,data,groupId,act,disabled}){
+  const [problem,warn]=useState('');
+  const rows=exchangeRows(data.posts,kind);
+  const requests=kind==='requests', hands=kind==='hands';
+  const reaction=requests?'Interested':hands?'Helpful':'Seen';
+  const reply=requests?'I Can Host This. Check Upcoming Games For A Confirmed Date.':
+    'Please Contact The Host Privately To Verify The Item.';
+  function post(e) {
+    e.preventDefault();
+    if (disabled) return;
+    const form=e.currentTarget;
+    const names=fields[kind].map(([name])=>name);
+    if (hands) names.push('hero','opponent','board');
+    const body=composeExchange(kind,Object.fromEntries(names.map(name=>[name,(form.elements.namedItem?.(name) ?? form.elements[name])?.value])));
+    if (!body) {
+      warn(hands?'Use Two Cards For Hold’em Or Four For Omaha. Enter Zero, Three, Four Or Five Board Cards. No Duplicates.':'Choose An Option In Each Field.');
+      return;
+    }
+    if (rows.some(({post:p})=>p.mine && p.content===body)) {
+      warn('Your Matching Post Is Already Here.');
+      return;
+    }
+    warn('');
+    void act('post',{body},form);
+  }
+  return <div className={styles.exchange}>
+    <h3>{categories[kind]}</h3>
+    <p>Only Approved Members Can Post. Showing Matches From The Latest 25 Community Posts, Including Pins.</p>
+    {requests && <p>Choose A Preferred Night Or Like A Request. Interest Does Not Reserve A Seat. Only The Published Schedule Confirms A Game.</p>}
+    {kind==='items' && <p>Share Only A Category. Contact The Host Privately With Identifying Details. Remove The Post When The Item Is Returned.</p>}
+    <form onSubmit={post} autoComplete="off" onChange={()=>warn('')}>
+      {fields[kind].map(([name,title])=><label key={name}>{title}
+        <select name={name} required defaultValue="">
+          <option disabled value="">Choose</option>
+          {choices[name].map(label=><option key={label} value={label}>{label}</option>)}
+        </select></label>)}
+      {hands && <>
+        <p>Use Rank And Suit Only. Enter S For Spades, H For Hearts, D For Diamonds Or C For Clubs.</p>
+        <label>Your Cards<input required name="hero" maxLength={20} placeholder="AS KH" spellCheck={false}/></label>
+        <label>Opponent Cards If Known<input name="opponent" maxLength={20} spellCheck={false}/></label>
+        <label>Board Cards If Dealt<input name="board" maxLength={25} spellCheck={false}/></label>
+      </>}
+      {problem && <p role="alert">{problem}</p>}
+      <button type="submit" disabled={disabled}>{requests?'Request A Game':hands?'Share Hand':'Post Item Notice'}</button>
+    </form>
+    {requests && data.staff && !disabled && <a href={'/hub/commander/home-games/'+encodeURIComponent(groupId)+'/manage?tab=events&action=schedule'}>Schedule A Game In Commander</a>}
+    <p role="status">{rows.length ? categories[kind]+' · '+rows.length : 'No Matching Posts Yet'}</p>
+    {rows.map(({post:p,parsed})=><article key={p.id}>
+      <h3>{p.is_pinned?'Pinned · ':''}{parsed.summary}</h3>
+      <p>{p.author}{p.mine?' (You)':''}{Number.isFinite(Date.parse(p.created_at))?' · '+new Date(p.created_at).toLocaleDateString():''}</p>
+      {hands && <>
+        <p>Player · {parsed.hero}<br/>Opponent · {parsed.opponent}<br/>Board · {parsed.board}</p>
+        <nav>
+          <a href={parsed.calculator} referrerPolicy="no-referrer">Check Equity</a>
+          <a href={'/hub/video-library?q='+encodeURIComponent(parsed.summary.split(' · ')[1])} referrerPolicy="no-referrer">Study This Decision</a>
+        </nav>
+      </>}
+      <nav>
+        <button type="button" disabled={disabled} aria-pressed={!!p.liked} onClick={()=>act('like',{id:p.id,on:!p.liked})}>{reaction} · {p.likes_count || 0}</button>
+        {data.staff && !hands && <button type="button" disabled={disabled} onClick={()=>act('comment',{id:p.id,body:reply})}>{requests?'Offer To Host':'Request Private Verification'}</button>}
+        {data.staff && <button type="button" disabled={disabled} onClick={()=>act('pin',{id:p.id,on:!p.is_pinned})}>{p.is_pinned?'Unpin':'Pin'}</button>}
+        {(p.mine||data.staff) && <button type="button" disabled={disabled} onClick={()=>act('remove',{id:p.id})}>Remove Post</button>}
+      </nav>
+      {(p.replies||[]).filter(r=>hands ? handReplies.includes(r.content) : r.content===reply).map(r=><p key={r.id}><b>{r.author}</b> · {r.content}</p>)}
+      {hands && <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const body=form.elements.answer.value;
+        if (!disabled && handReplies.includes(body)) void act('comment',{id:p.id,body},form);}}>
+        <label>Your Play<select name="answer" required defaultValue=""><option disabled value="">Choose</option>
+          {handReplies.map(option=><option key={option}>{option}</option>)}
+        </select></label><button disabled={disabled}>Reply To Hand</button>
+      </form>}
+    </article>)}
+    <PokerResources/>
+  </div>;
 }

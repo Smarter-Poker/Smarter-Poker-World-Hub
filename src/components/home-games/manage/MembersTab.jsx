@@ -4,6 +4,7 @@ import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import HomeCommunity from '../HomeCommunity';
+import MembershipCheck from '../MembershipCheck';
 import HomeRoster from '../HomeRoster';
 import { FlagUnderage } from '../HostTools';
 import ReputationChip from '../ReputationChip';
@@ -165,6 +166,7 @@ export default function MembersTab({
 
   return (
     <div className="space-y-4">
+      {isGroupStaff && <MembershipCheck key={id+currentUserId} groupId={id} members={approvedMembers}/>}
       {isGroupStaff && <HomeRoster key={id+currentUserId} groupId={id}/> }
       <HomeCommunity groupId={id} userId={currentUserId} manage />
       {pendingMembers.length > 0 && (

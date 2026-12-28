@@ -1,0 +1,37 @@
+.kit {
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, #114274, transparent 48%), linear-gradient(#06182f,#020911);
+  border: 1px solid #57799f;
+  border-top-color: #b4ddff;
+  box-shadow: inset 0 2px 2px #bfe4ff36, 0 5px 12px #0007;
+  width: 100%;
+  min-width: 0;
+  color: #fff;
+  padding: 4px 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kit summary {min-height: 48px; cursor:pointer; font-size:16px; font-weight:800; padding:12px 0}
+.kit p {font-size:14px; color:#c8def5; line-height:1.5; margin:8px 0}
+.kit legend,.kit label {font-weight:700; font-size:15px; color:#fff}
+.kit fieldset {margin:12px 0; min-width:0; padding:0}
+.kit button,.kit select,.kit a {
+  display:block; width:100%; min-width:0; min-height:48px; margin:6px 0;
+  border-radius:12px; background:linear-gradient(#153659,#08192e 65%,#020915);
+  border:1px solid #6585ab; border-top-color:#bdd9fa;
+  color:#fff; text-align:center; white-space:normal;
+  font-size:15px; line-height:1.25; font-weight:700; padding:10px 5px;
+  box-shadow:inset 0 1px 4px #b7e0ff30; cursor:pointer;
+}
+.kit select {font-size:16px; background-color:#06182f; color-scheme:dark}
+.kit button[aria-pressed=true],.kit .primary {
+  background:radial-gradient(ellipse at bottom,#037fff,transparent 65%),linear-gradient(#1558ad,#001643);
+  box-shadow:inset 0 1px 4px #c2ecff75,0 3px 10px #0084ff55;
+  border-color:#97dfff;
+}
+.kit small {display:block; color:#d3e8ff; font-size:12px; margin-top:4px}
+.kit :focus-visible {outline:3px solid #86daff; outline-offset:2px}
+.kit button:disabled {cursor:wait; opacity:.75}
+.formats {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr)); column-gap:8px}
+.preview {width:100%; max-width:360px; object-fit:contain; height:auto; margin:12px auto; display:block}
+.caption {white-space:pre-line; user-select:text}

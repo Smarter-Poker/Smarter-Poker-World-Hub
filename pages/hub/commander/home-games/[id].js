@@ -26,6 +26,8 @@ import { gameClock, gameIsPast, myReply, splitGames } from '../../../../src/lib/
 import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../../../src/lib/home-games/keepLastRead.mjs';
 import dynamic from 'next/dynamic';
 
+const HomeCommunity = dynamic(() => import('../../../../src/components/home-games/HomeCommunity'), { ssr: false });
+const MembershipCheck = dynamic(() => import('../../../../src/components/home-games/MembershipCheck'), { ssr: false });
 const HomeGameLineup = dynamic(() => import('../../../../src/components/home-games/HomeGameLineup'), {
   ssr: false,
   loading: () => <p role="status">Loading Game Lineup…</p>,
@@ -185,6 +187,7 @@ export default function HomeGameDetailPage() {
   const [tournaments, setTournaments] = useState([]);
   const [members, setMembers] = useState([]);
   const [userMembership, setUserMembership] = useState(null);
+  const [openCard,setOpenCard] = useState('');
   const [rsvps, setRsvps] = useState({});
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -784,6 +787,7 @@ export default function HomeGameDetailPage() {
   const card = isMember && !stale && group.id === id && members.find(m =>
     m.user_id === currentUserId && m.status === 'approved' && (!userMembership.id || userMembership.id === m.id));
   // A row that exists but is not approved still matters for the join button:
+  const cardKey = card && JSON.stringify([group.id,currentUserId,card.id]);
   const isPendingMember = userMembership?.status === 'pending';
   // A co-host is an approved admin and runs the same desk as the owner.
   const isStaff = isHost || (isMember && ['admin','co_host','owner'].includes(userMembership?.role));
@@ -929,18 +933,23 @@ export default function HomeGameDetailPage() {
             )}
 
             {card && !isHost && (
-              <details className="cmd-panel min-w-0 p-3 text-white">
+              <details key={cardKey} className="cmd-panel min-w-0 p-3 text-white"
+                onToggle={e=>setOpenCard(e.currentTarget.open ? cardKey : '')}>
                 <summary className="min-h-[44px] cursor-pointer py-3 font-bold">My Membership Card</summary>
                 <div className="flex flex-wrap items-center gap-3">
                   <img alt="" src={card.profiles?.avatar_url || '/images/smarterdesign/pnm/tile-homegames.webp'}
                     width={56} height={56} className="h-14 w-14 rounded-full object-cover" referrerPolicy="no-referrer" />
                   <div className="min-w-0 break-words"><strong>{card.profiles?.display_name || 'Member'}</strong>
                     <p>{group.name}</p><p className="text-[#86DAFF]">Approved Member</p></div>
+                  {group.profile_photo_url && <img alt="Group Logo" loading="lazy" referrerPolicy="no-referrer"
+                    width={48} height={48} className="h-12 w-12 rounded-full object-cover" src={group.profile_photo_url}/>}
                 </div>
                 {typeof card.id === 'string' && /^[a-f0-9-]{36}$/i.test(card.id) &&
                   <p>Roster Reference · {card.id.slice(-8).toUpperCase()}</p>}
                 {Number.isFinite(Date.parse(card.joined_at)) &&
                   <p>Member Since {new Date(card.joined_at).toLocaleDateString('en-US',{timeZone:'UTC'})}</p>}
+                {Number.isInteger(card.games_attended) && card.games_attended>=0 && <p>Games Attended · {card.games_attended}</p>}
+                {card.id && openCard===cardKey && <MembershipCheck key={cardKey} groupId={group.id} membershipId={card.id}/>}
                 <p className="my-2 text-sm">Check The Current Roster With The Host. A Membership Card Does Not Reserve A Seat.</p>
                 <button type="button" className="cmd-btn cmd-btn-secondary min-h-[44px]" onClick={()=>void fetchGroup()}>Refresh Membership</button>
               </details>
@@ -1057,6 +1066,8 @@ export default function HomeGameDetailPage() {
             </div>
           </div>
 
+          {(isMember || isHost) && !stale && currentUserId && group.id===id &&
+            <HomeCommunity key={JSON.stringify([id,currentUserId])} exchangeOnly groupId={group.id} userId={currentUserId}/>}
           {/* Group Posts/Announcements */}
           {isMember && (
             <div>

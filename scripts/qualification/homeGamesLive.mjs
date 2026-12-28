@@ -208,6 +208,25 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
       }
     }
   }
+  if (!failure) {
+    try {
+      await step('host verifies membership and a player cannot verify', async () => {
+        const group = await call(player, 'GET', '/api/commander/home-games/groups/' + encodeURIComponent(groupId));
+        const membershipId = group.json?.my_membership?.id;
+        assert.ok(group.status === 200 && membershipId && group.json.my_membership.status === 'approved', 'no approved fixture membership');
+        const endpoint = '/api/home-games/membership-proof';
+        const issue = await call(player, 'POST', endpoint, { action: 'issue', groupId, membershipId });
+        assert.equal(issue.status, 200, 'membership issuance');
+        assert.ok(issue.json?.success && /^[A-F0-9]{32}$/.test(issue.json.code) && issue.json.validMs > 0, 'invalid proof');
+        const verify = { action: 'verify', groupId, membershipId, code: issue.json.code };
+        const match = await call(host, 'POST', endpoint, verify);
+        assert.equal(match.status, 200, 'host verification');
+        assert.ok(match.json?.success && match.json.membershipId === membershipId, 'membership mismatch');
+        const refused = await call(player, 'POST', endpoint, verify);
+        assert.equal(refused.status, 403, 'ordinary member must not verify');
+      });
+    } catch (error) { failure = error; }
+  }
   return { ok: !failure, gameId, cancelled, steps, failure: failure ? String(failure.message || failure) : null };
 }
 
