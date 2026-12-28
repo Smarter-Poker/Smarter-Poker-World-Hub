@@ -152,8 +152,8 @@ export default function AccountingInvoiceCard({ meta, content, theme: C, current
         ['Rakeback Sent To Sub-Agents', lines.paid_sub_agents],
         ['Rakeback Sent To Players', lines.paid_players],
         ['Rakeback Awaiting Role Reconciliation', lines.paid_unclassified],
-        ['Total Paid By Club', lines.total_paid_by_club],
-        ['Retained By Club', lines.retained_by_club],
+        ['Direct Payments By Club', lines.total_paid_by_club],
+        ['Retained Before Owner Wallet Funding', lines.retained_by_club],
         ['Further Sent By Agents', lines.downstream_redistributed],
     ] : [[correction ? 'Correction amount' : 'Amount', meta.amount]];
     return <article aria-label={credit ? 'Credit Change Record' : correction ? 'Correction Record' : cashier ? 'Cashier Receipt' : weekly ? 'Weekly Club Statement' : 'Accounting Invoice'}
@@ -178,7 +178,7 @@ export default function AccountingInvoiceCard({ meta, content, theme: C, current
         {correction && <p role={correction.verified ? undefined : 'status'} style={{ fontSize: 12, lineHeight: 1.5 }}>{correction.detail}</p>}
         {cashier && !requestedPayout && <p role={cashier.verified ? undefined : 'status'} style={{ fontSize: 12, lineHeight: 1.5 }}>{cashier.detail}</p>}
         {requestedPayout && renderRequestedPayout(requestedPayout.cashoutId)}
-        {weekly && <p style={{ fontSize: 12, lineHeight: 1.5 }}>{meta.weekly_club_details?.settlement?.weekly_collection ? 'The weekly amount includes club rakeback. Invoice Unpaid shows the balance after advances and recorded payments.' : 'Full Weekly Net Summarizes The Week; It Is Not An Additional Payment Request. Invoice Unpaid Is The Separate Invoice Balance After Recorded Payments. Unavailable Figures Are Not Zero.'}</p>}
+        {weekly && <p style={{ fontSize: 12, lineHeight: 1.5 }}>{meta.weekly_club_details?.settlement?.weekly_collection ? 'The weekly result includes club rakeback. Only the invoice balance reflects advances and recorded payments. Open the invoice for the current balance.' : 'Full Weekly Net Summarizes The Week; It Is Not An Additional Payment Request. Open The Invoice For The Current Balance. Unavailable Figures Are Not Zero.'}</p>}
         {weekly && <p style={{ fontSize: 12, lineHeight: 1.5 }}>{lines.note || 'Club Payments Are Counted Once. Further Payments By Agents Are Shown Separately.'}</p>}
         {!credit && !cashier && !correction && <details open={variant === 'ledger'} style={{ marginTop: 20 }}><summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>{meta.preview ? 'View Statement Details' : 'View Invoice Details'}</summary>
             <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 10 }}>{content}</div>
