@@ -259,8 +259,9 @@ test('public merchandise catalog retries cold reads without serial variant laten
   assert.match(catalog, /const MAX_VARIANTS = 1_000/);
   assert.match(catalog, /const \[itemResult, variantResult\] = await Promise\.all/);
   assert.match(catalog, /\.limit\(MAX_VARIANTS \+ \(strict \? 1 : 0\)\)/);
-  assert.match(catalog, /const approvedIds = signatureMerch\.map/);
-  assert.match(catalog, /\.in\('item_id', approvedIds\)/);
+  assert.doesNotMatch(catalog, /\.in\('item_id'/);
+  assert.doesNotMatch(catalog, /\.in\('id'/);
+  assert.match(catalog, /activeRows\.filter\(\(item\) => isApprovedMerch\(item\.id\)\)/);
   assert.match(readiness, /const DEFAULT_MAX_ATTEMPTS = 2/);
 });
 
