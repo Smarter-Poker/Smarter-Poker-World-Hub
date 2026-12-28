@@ -69,7 +69,6 @@ c('Tournament API RL', () => fs.readFileSync('pages/api/club-arena/tournaments.j
 c('BBJ API RL', () => fs.readFileSync('pages/api/club-arena/bbj.js', 'utf8').includes('applyRateLimit'));
 c('accept-tos RL', () => fs.readFileSync('pages/api/club-arena/accept-tos.js', 'utf8').includes('applyRateLimit'));
 c('manage-agent RL', () => fs.readFileSync('pages/api/club-arena/manage-agent.js', 'utf8').includes('applyRateLimit'));
-c('settlement-history RL', () => fs.readFileSync('pages/api/club-arena/settlement-history.js', 'utf8').includes('applyRateLimit'));
 
 // SQL
 c('SQL: fn_transfer_chips', () => fs.existsSync('supabase/migrations/20260309_fn_transfer_chips.sql'));

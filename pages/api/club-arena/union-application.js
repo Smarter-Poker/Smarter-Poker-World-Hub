@@ -19,6 +19,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { validateUnionApplication } from '../../../src/contracts/orb4_syndicate';
 import { checkIdempotency } from '../../../src/lib/club-arena/idempotency';
 import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { requestIdOf } from '../../../src/lib/horses/apiEnvelope.js';
@@ -316,6 +317,9 @@ export default async function handler(req, res) {
       // needs the second factor (2026-12-10, lane W3-B).
       if (platformAdmin && !(await isUnionLead(user.id, app.union_id))
           && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
+
+      // Approving cashes out every seat of the club's tables with the service key.
+      if (await refuseWhileFrozen(getSupabase(), res, { route: 'union-application' })) return;
 
       const rate = parseFloat(commissionRate) || 0.90;
 

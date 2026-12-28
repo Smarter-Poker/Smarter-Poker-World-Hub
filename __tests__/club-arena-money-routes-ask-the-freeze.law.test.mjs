@@ -74,28 +74,6 @@ const NOT_MONEY = new Set([
 /** Moves chips, and asks fn_platform_frozen itself for the service key. */
 const ASKS_FOR_ITSELF = new Set(['fn_claim_club_invite_chip_offers']);
 
-/**
- * Routes that break rule 1 today. Found while closing issue 1307 and reported
- * there; not approved. The exact writes are listed, so a new one in the same
- * route fails, and a repaired one fails until its line here is deleted.
- */
-const OPEN_ON_ISSUE_1307 = {
-  // The function was retired on 2026-10-02 and moves nothing; the route still rewrites a settled row's notes.
-  'clawback-chips.js': ['rpc fn_clawback_chips_atomic', 'update chip_transactions'],
-  // Creating a union opens its two empty wallets.
-  'manage-union.js': ['insert bbj_pools', 'insert union_wallets'],
-  // Spends a player's Diamonds.
-  'marketplace-purchase.js': ['rpc fn_purchase_club_shop_item_diamonds_v2'],
-  // Notes a refused mint. The mint itself runs as the player and the database refuses it.
-  'mint-chips.js': ['insert chip_transactions'],
-  // Moves chips between clubs when a union period closes.
-  'settle-period.js': ['insert settlement_periods', 'rpc fn_union_settle_player_pnl_guarded', 'update agents', 'update settlement_periods'],
-  'settlement-history.js': ['update settlement_periods'],
-  // Refunds every seat of the joining club's tables.
-  'union-application.js': ['rpc fn_union_close_club_tables_for_join'],
-  'union-invoice.js': ['rpc fn_union_issue_weekly_invoices', 'rpc fn_union_issue_weekly_invoices_as'],
-};
-
 const parse = (source) => ts.createSourceFile('route.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 
 /** Every service-key write in a route, and where the freeze is asked. */
@@ -118,25 +96,38 @@ export function readRoute(source) {
   const isPlayer = (receiver) => playerClients.has((ts.isCallExpression(receiver) ? receiver.expression : receiver).getText());
   const named = (arg) => (arg && ts.isStringLiteralLike(arg) ? arg.text : null);
 
+  // `const mutationActions = ['a', 'b']`, for a check made only for those actions.
+  const actionLists = new Map();
+  visit(file, (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer && ts.isArrayLiteralExpression(node.initializer)) {
+      actionLists.set(node.name.getText(), node.initializer.elements.map(named));
+    }
+  });
+
   visit(file, (node) => {
     // if (await refuseWhileFrozen(...)) return;
     if (ts.isIfStatement(node) && ts.isAwaitExpression(node.expression)
       && ts.isCallExpression(node.expression.expression)
       && node.expression.expression.expression.getText() === 'refuseWhileFrozen') {
       const then = ts.isBlock(node.thenStatement) ? node.thenStatement.statements[0] : node.thenStatement;
-      if (then && ts.isReturnStatement(then)) guards.push(node.pos);
+      if (!then || !ts.isReturnStatement(then)) return;
+      // It covers what follows it in its own block. Inside
+      // `if (LIST.includes(action))` it also covers the branches of LIST's actions.
+      const block = node.parent;
+      const outer = ts.isIfStatement(block.parent) ? /^(\w+)\.includes\(action\)$/.exec(block.parent.expression.getText()) : null;
+      guards.push({ pos: node.pos, block, actions: outer ? actionLists.get(outer[1]) : null, outer: block.parent?.parent });
       return;
     }
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
     const receiver = node.expression.expression;
     const method = node.expression.name.text;
     if (method === 'rpc' && !isPlayer(receiver)) {
-      writes.push({ kind: 'rpc', name: named(node.arguments[0]), pos: node.pos });
+      writes.push({ kind: 'rpc', name: named(node.arguments[0]), pos: node.pos, node });
     } else if (['insert', 'update', 'upsert', 'delete'].includes(method)) {
       if (!ts.isCallExpression(receiver) || !ts.isPropertyAccessExpression(receiver.expression)
         || receiver.expression.name.text !== 'from') return; // a hash, a Map
       if (isPlayer(receiver.expression.expression) && method !== 'delete') return;
-      writes.push({ kind: method, name: named(receiver.arguments[0]), pos: node.pos, payload: node.arguments[0]?.getText() || '' });
+      writes.push({ kind: method, name: named(receiver.arguments[0]), pos: node.pos, node, payload: node.arguments[0]?.getText() || '' });
     }
   });
   return { writes, guards };
@@ -152,8 +143,14 @@ const label = (write) => `${write.kind} ${write.name ?? '(name not readable)'}`;
 
 export function unguardedWrites(source) {
   const { writes, guards } = readRoute(source);
-  const first = Math.min(...guards, Infinity);
-  return [...new Set(writes.filter((w) => isMoneyWrite(w) && w.pos < first).map(label))].sort();
+  const covered = (write) => {
+    const above = [];
+    for (let n = write.node; n; n = n.parent) above.push(n);
+    const branch = above.map((n) => ts.isIfStatement(n) && /^action === '(\w+)'$/.exec(n.expression.getText())?.[1]).filter(Boolean);
+    return guards.some((g) => g.pos < write.pos && (above.includes(g.block)
+      || (g.actions && above.includes(g.outer) && branch.some((action) => g.actions.includes(action)))));
+  };
+  return [...new Set(writes.filter((w) => isMoneyWrite(w) && !covered(w)).map(label))].sort();
 }
 export function forbiddenDeletes(source) {
   return readRoute(source).writes
@@ -166,9 +163,7 @@ const read = (name) => readFileSync(ROOT + DIR + name, 'utf8');
 test('every route that writes money or seats with the service key asks the freeze first', () => {
   assert.ok(routes.length > 40, `only ${routes.length} routes were read`);
   const found = Object.fromEntries(routes.map((name) => [name, unguardedWrites(read(name))]).filter(([, w]) => w.length));
-  assert.deepEqual(found, OPEN_ON_ISSUE_1307,
-    'Add `if (await refuseWhileFrozen(db, res, { route })) return;` before the first write. '
-    + 'Never add a route to OPEN_ON_ISSUE_1307; delete its line when the route is repaired.');
+  assert.deepEqual(found, {}, 'Add `if (await refuseWhileFrozen(db, res, { route })) return;` before the first write.');
 });
 
 test('every database function a route calls with the service key has been classified', () => {
@@ -194,6 +189,10 @@ test('the reader refuses the shapes that shipped', () => {
   assert.deepEqual(unguardedWrites(handler(`/* refuseWhileFrozen */ ${debit}`)), ['rpc fn_debit_chips'], 'a comment is not a check');
   assert.deepEqual(unguardedWrites(handler("await db.from('clubs').update({ name });")), []);
   assert.deepEqual(unguardedWrites(handler("await db.from('clubs').update({ chip_treasury: 0 });")), ['update clubs']);
+  assert.deepEqual(unguardedWrites(handler(`if (action === 'a') { ${guard} } if (action === 'b') { ${debit} }`)), ['rpc fn_debit_chips'], 'a check in one branch does not cover another');
+  const listed = `const M = ['a']; if (M.includes(action)) { ${guard} }`;
+  assert.deepEqual(unguardedWrites(handler(`${listed} if (action === 'a') { ${debit} }`)), []);
+  assert.deepEqual(unguardedWrites(handler(`${listed} if (action === 'b') { ${debit} }`)), ['rpc fn_debit_chips']);
   const player = "const mine = createClient(url, anon, { global: { headers: { Authorization: t } } });";
   assert.deepEqual(unguardedWrites(handler(`${player} await mine.rpc('fn_debit_chips');`)), []);
   // delete-club, as it was: the table is a variable.
@@ -251,7 +250,9 @@ test('the owner who asks to delete a club is told clubs are retired, and nothing
   assert.equal((await call('delete-club', { signedIn: false })).res.statusCode, 401);
 });
 
-for (const name of ['leave-club', 'rakeback']) {
+const RETIRED = ['leave-club', 'rakeback', 'settle-period', 'settlement-history', 'clawback-chips'];
+
+for (const name of RETIRED) {
   test(`${name} is a tombstone: 410, no database client`, async () => {
     const { res, db } = await call(name, { body: { clubId: CLUB, action: 'claim' } });
     assert.equal(res.statusCode, 410);
@@ -269,6 +270,8 @@ test('the Spin switch refuses during the break, still shows its state, and works
   ]) {
     const held = await call('spin-activation', { body, headers, frozen: true });
     assert.equal(held.res.statusCode, 503);
+    assert.match(held.res.body.error, /^The Platform Is On A Short Maintenance Break\./, 'the screen shows error');
+    assert.equal(held.res.body.code, 'platform_frozen');
     assert.equal(held.res.body.requestResolved, undefined, 'the request id stays open for a retry');
     assert.equal(held.db.rpcCalls.some((c) => (c.name ?? c[0] ?? c.fn) === 'fn_spin_owner_command'), false);
     assert.equal((await call('spin-activation', { body, headers })).res.statusCode, 200);
@@ -276,10 +279,52 @@ test('the Spin switch refuses during the break, still shows its state, and works
   assert.equal((await call('spin-activation', { body: { action: 'get_state', clubId: CLUB }, frozen: true })).res.statusCode, 200);
 });
 
+test('a Club Shop purchase waits out the break, and the same request always names the same charge', async () => {
+  const ITEM = 'd0000000-0000-4000-8000-000000000001';
+  const buy = async (frozen, key = KEY) => {
+    const db = fakeDb({ club_shop_items: [{ id: ITEM, club_id: CLUB, name: 'Pack' }] }, { rpc: {
+      fn_platform_frozen: async () => ({ data: frozen, error: null }),
+      fn_purchase_club_shop_item_diamonds_v2: async () => ({ data: { success: false, error: 'sold_out' }, error: null }),
+    } });
+    const pass = () => true;
+    const route = await loadRoute(`${DIR}marketplace-purchase.js`, {
+      imports: {
+        crypto: { default: await import('node:crypto') },
+        serverAuth: { getServerUserWithFallback: async () => ({ user: { id: OWNER }, error: null }) },
+        supabaseServerClient: { createClient: () => db },
+        'settlement-lock': { checkSettlementLock: async () => ({ locked: false }), sendLockedResponse() {} },
+        apiErrorHandler: { reportApiError() {} },
+        privateCommerceResponse: { setPrivateCommerceResponse() {} },
+        clubCardCheckout: { normalizeClubPurchaseRpcSuccess: (value) => value },
+        cashValueDiamondRedemption: { cashValueRedemptionRefusal: () => null },
+        shopPackAccess: { shopPackRefusal: async () => null },
+        platformFreeze: await import('../src/lib/club-arena/platformFreeze.js'),
+      },
+      requires: {
+        RateLimiter: { applyRateLimit: pass },
+        durableIdempotency: { beginIdempotent: async () => ({ proceed: true }) },
+        auditLogger: { logAudit: async () => {}, extractIP: () => '' },
+        emailVerifiedGate: { requireEmailVerifiedFor: async () => ({ ok: true }) },
+        shopItemRules: { isDeliverableShopItem: pass },
+      },
+      globals: { process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'test-only' } } },
+    });
+    const res = fakeRes();
+    await route.default({ method: 'POST', headers: { 'x-idempotency-key': key }, body: { clubId: CLUB, itemId: ITEM, expectedPrice: 5 } }, res);
+    return { res, charges: db.rpcCalls.filter((c) => c.name === 'fn_purchase_club_shop_item_diamonds_v2').map((c) => c.args.p_charge_reference) };
+  };
+  const held = await buy(true);
+  assert.deepEqual([held.res.statusCode, held.res.body.code, held.charges.length], [503, 'platform_frozen', 0]);
+  const [first, again, other] = [await buy(false), await buy(false), await buy(false, KEY.replace('1', '2'))];
+  assert.equal(first.charges.length, 1);
+  assert.deepEqual(again.charges, first.charges, 'a repeat reaches the unique charge reference it already used');
+  assert.notDeepEqual(other.charges, first.charges);
+});
+
 test('nothing in the Hub calls a retired route', () => {
   // git grep exits 1 when nothing matches, and that is the good answer.
-  const { status, stdout } = spawnSync('git', ['grep', '-nE', '/api/club-arena/(delete-club|leave-club|rakeback)\\b', '--',
-    'pages', 'src', 'public/sw-push.js', ':!pages/api/club-arena'], { cwd: ROOT, encoding: 'utf8' });
+  const { status, stdout } = spawnSync('git', ['grep', '-nE', '/api/club-arena/(delete-club|' + RETIRED.join('|') + ')\\b', '--',
+    'pages', 'src', 'public/sw-push.js', 'scripts/openclaw-cron-dispatcher.py', ':!pages/api/club-arena'], { cwd: ROOT, encoding: 'utf8' });
   assert.ok(status === 0 || status === 1, 'the search could not run');
   assert.equal(stdout, '');
 });

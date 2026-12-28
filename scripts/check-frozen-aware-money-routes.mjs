@@ -65,17 +65,13 @@ const BASELINE = new Set([
   'agent-dashboard.js',
   'auto-close-tables.js',
   'cashier-info.js',
-  'clawback-chips.js',
   'club-analytics.js',
   'club-leaderboard.js',
   'distribute-chips.js',
   'horse-launch.js',
   'join-club.js',
-  'manage-union.js',
-  'mint-chips.js',
   'player-chip-flow.js',
   'player-sessions.js',
-  'settle-period.js',
   'smart-recommendations.js',
 ]);
 

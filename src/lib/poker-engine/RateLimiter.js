@@ -36,7 +36,6 @@ const ENDPOINT_LIMITS = {
   'club-arena/player-chip-flow': 60,
   'club-arena/player-sessions': 60,
   'club-arena/public-clubs': 60,
-  'club-arena/settlement-history': 60,
   'club-arena/smart-recommendations': 60,
   'club-arena/table-templates': 30,
   'club-arena/waitlist': 30,
@@ -56,8 +55,6 @@ const ENDPOINT_LIMITS = {
 
   // ─── Club Arena — Destructive / Financial (tight) ──────────
   'club-arena/mint-chips': 10,
-  'club-arena/clawback-chips': 10,
-  'club-arena/settle-period': 5,
   'club-arena/create-club': 5,
 };
 
