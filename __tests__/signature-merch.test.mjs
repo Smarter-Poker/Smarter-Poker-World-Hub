@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 71);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 71);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 71);
+  assert.equal(signatureMerch.length, 74);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 74);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 74);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -107,6 +107,26 @@ test('quarter-zips have approved Front and Back views without changing sleeve la
     }
   }
   assert.equal(artwork.size, 6);
+});
+
+test('the three $59 joggers show only the vertical left-leg wordmark', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('jogger-'));
+  assert.deepEqual(items.map(item => item.key), ['jogger-01', 'jogger-02', 'jogger-03']);
+  assert.deepEqual(items.map(item => item.name), ['Black Heather Sapphire', 'J. Navy Platinum', 'Black Sapphire']
+    .map(finish => 'Smarter.Poker Joggers · ' + finish));
+  const images = new Set();
+  for (const item of items) {
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 59);
+    assert.match(item.description, /vertical Smarter\.Poker wordmark.*wearer’s left leg only.*right leg is blank.*DTG.*Jerzees 975MPR.*S–2XL/);
+    assert.doesNotMatch(item.description, /embroid|spade|crest/i);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-left.webp`);
+    assert.equal(alternateMerchPhoto(item), null);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
 });
 
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
