@@ -109,23 +109,6 @@
   letter-spacing: 0.02em;
 }
 
-/* ─── FIRST PAINT (LobbyOverlay chunk still loading) ─── */
-.pnm-lobby-skeleton__well {
-  width: min(100%, 520px);
-  border: 3px solid transparent;
-  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-  background: #06111d padding-box;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.pnm-lobby-skeleton__grid {
-  width: 100%;
-  max-width: 900px;
-  aspect-ratio: 1 / 1;
-  margin: 12px auto 0;
-}
-
 /* ─── KEYFRAMES USED INLINE BY pages/hub/poker-near-me/lobby.js ─── */
 @keyframes lobby-gpsPulse {
   0%, 100% { opacity: 1; }
@@ -350,8 +333,12 @@ body.world-poker-near-me .pnm-lobby-toast--location {
 }
 
 body.world-poker-near-me .pnm-lobby-toast--geofence {
-  bottom: calc(var(--sp-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 12px);
-  z-index: 190;
+  position: relative;
+  left: auto;
+  transform: none;
+  margin: 12px auto;
+  animation: none;
+  z-index: auto;
 }
 
 body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__body {

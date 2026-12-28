@@ -1649,7 +1649,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (saved) {
         const parsed = JSON.parse(saved);
         // Use saved location if less than 24 hours old
-        if (parsed.lat && parsed.lng && parsed.time && Date.now() - parsed.time < 86400000) {
+        if (parsed.lat && parsed.lng && parsed.time && parsed.time <= Date.now() && Date.now() - parsed.time < 86400000) {
           setUserLocation({ lat: parsed.lat, lng: parsed.lng });
           setGpsLocationLabel(parsed.label || `${parsed.lat.toFixed(3)}, ${parsed.lng.toFixed(3)}`);
           setHasSearched(true);
@@ -1662,8 +1662,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           }
         }
       }
-      // Fallback: check lobby page's GPS key if main page key is missing/expired
-      if (!hasSavedLocation) {
+      // Never renew an expired fix through the older key without a timestamp.
+      if (!hasSavedLocation && !saved && localStorage.getItem('pnm_location_mode') === 'manual') {
         const lobbyLoc = localStorage.getItem('pnm_last_location');
         const lobbyEnabled = localStorage.getItem('pnm_location_enabled');
         if (lobbyLoc && lobbyEnabled === '1') {
@@ -2433,6 +2433,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         );
         localStorage.setItem('pnm_last_location', JSON.stringify(loc));
         localStorage.setItem('pnm_location_enabled', '1');
+        localStorage.setItem('pnm_location_mode', 'gps');
         window.dispatchEvent(new Event('sp_user_gps_updated'));
         // GPS takes priority — clear any saved city selection
         localStorage.removeItem('pnm_last_selected_city');

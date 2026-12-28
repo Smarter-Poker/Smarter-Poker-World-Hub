@@ -89,9 +89,15 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
   return (
     <nav className={'pnm-explore ' + consoleNavClassName(className)}
       aria-label="Poker Near Me" data-pnm-console-surface="family-navigation-v1">
-      <Link href={resolvedLinks[0].href}><DiscoveryArt index={4}/>Nearby</Link>
-      <button type="button" aria-haspopup="dialog" onClick={() => directory.current?.showModal()}>
-        <DiscoveryArt index={8}/>Explore Poker
+      {[[0,4,'Nearby'],[3,5,'Map'],[5,9,'Events']].map(([idx, art, label]) => {
+        const item = resolvedLinks[idx];
+        return <Link key={item.baseHref} href={item.href} prefetch={false}
+          aria-current={item.matches.includes(path) ? 'page' : undefined}>
+          <DiscoveryArt index={art}/>{label}
+        </Link>;
+      })}
+      <button type="button" aria-label="Explore Poker" aria-haspopup="dialog" onClick={() => directory.current?.showModal()}>
+        <DiscoveryArt index={8}/>Explore
       </button>
       <dialog ref={directory} aria-label="Explore Poker" className="pnm-directory">
         <header><strong>Explore Poker</strong><button type="button" aria-label="Close Explore Poker" onClick={() => directory.current.close()}>Close</button></header>

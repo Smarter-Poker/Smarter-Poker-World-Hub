@@ -167,3 +167,34 @@ test('Explore Tours intersects location, search and dates on one stop and omits 
   assert.deepEqual(pick('',{start:'2026-06-01',end:'2026-07-01'}), []);
   assert.equal(source[0].stops_2026.length, 2);
 });
+
+import { cashPicks, upcomingPicks, scheduleRows } from '../src/lib/poker-near-me/lobbyGames.mjs';
+
+test('lobby lists published stakes without guessing live tables or pairing unrelated variants', () => {
+  const room = {name:'Central', games_offered:['PLO'], stakes_cash:['$1/$3','$2/$5']};
+  assert.deepEqual(cashPicks([room], '')[0], {room, labels:room.stakes_cash, status:'Listed'});
+  assert.equal(cashPicks([room], 'PLO').length, 0);
+  assert.equal(cashPicks([room], 'Rivers').length, 0);
+  const live_data = {games:[{canonical:{canonicalLabel:'$2/$5 NLH'}}],data_mode:'estimated',live_count_known:true,tables_running:2};
+  assert.equal(cashPicks([{...room,live_data}], 'NLH')[0].status, 'Approx. 2');
+  assert.equal(cashPicks([{...room,live_data:{...live_data,is_stale:true}}], '')[0].status,'Listed');
+  assert.equal(cashPicks([{...room,live_data:{...live_data,data_mode:'live'}}], '')[0].status,'2 Live');
+});
+
+test('lobby prioritizes next starts in venue time across midnight and excludes past, unknown and unrelated games', () => {
+  const event = {event_date:'2026-12-27',timezone:'America/Chicago',venue_name:'Central',game_type:'NLH',start_time:'8:00PM'};
+  const rows = [{...event,event_date:'2026-12-28',start_time:'1 PM'},event,{...event,start_time:null},
+    {...event,timezone:'America/Los_Angeles'},{...event,venue_name:'South',start_time:'11:00 PM'}];
+  assert.deepEqual(upcomingPicks(rows,'Central',Date.parse('2026-12-28T03:00:00Z')).map(x=>[x.date,x.time]),
+    [['Dec 27','8:00 PM'],['Dec 28','1:00 PM']]);
+});
+
+test('compact weekly schedule keeps the exact venue coordinates, logo, and radius boundary', () => {
+  const center = {lat:41.71,lng:-87.75};
+  const data = {tournaments:[{venue_id:1},{venue_id:2},{venue_id:3}], venueMeta:{
+    1:{lat:41.72,lng:-87.75,slug:'central',logo:'central.png'},2:{lat:42.2,lng:-87.75},
+  }};
+  const local = localRows(scheduleRows(data),center,10);
+  assert.deepEqual(local,[{venue_id:1,latitude:41.72,longitude:-87.75,venue_slug:'central',logo_url:'central.png'}]);
+  assert.throws(() => scheduleRows({error:'offline'}),/Missing schedule/);
+});

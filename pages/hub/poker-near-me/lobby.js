@@ -80,23 +80,9 @@ import {
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 
 // Dynamic import — 2D lobby background (client-only, no SSR)
-const LobbyOverlay = dynamic(
-  () => import('../../../src/components/poker-near-me/lobby/LobbyOverlay').catch(err => {
-    console.warn('[PokerNearMeLobby] LobbyOverlay failed to load:', err);
-    return { default: () => null };
-  }),
-  {
-    ssr: false,
-    // First paint: the painted search well and the grid's reserved square,
-    // where the overlay lands. No generic shimmering card.
-    loading: () => (
-      <div className="pnm-lobby-skeleton" aria-hidden="true">
-        <div className="pnm-lobby-skeleton__well" />
-        <div className="pnm-lobby-skeleton__grid" />
-      </div>
-    ),
-  }
-);
+import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
+import { scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
+import { savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 // Feature modules — loaded into the panel when a pod is clicked
 const ManualLocationModal = dynamic(() => import('../../../src/components/poker-near-me/modals/ManualLocationModal'), { ssr: false });
@@ -141,11 +127,7 @@ const ActiveWaitlistPill = dynamic(() => import('../../../src/components/social/
 // CDN cache key and leave game filtering to a client-side pass that could
 // only narrow the currently loaded page.
 // ─── Crawlable destinations ────────────────────────────────────────────────
-// Both visual layers of this page (LobbyCanvas, LobbyOverlay) are ssr:false, so
-// the delivered HTML used to contain no headline and none of the twelve
-// internal links the overlay renders — on a page listed in sitemap.xml at
-// priority 0.9 / changefreq daily. This list is rendered by the PAGE (server
-// side) as a visually-hidden landmark and also feeds the ItemList JSON-LD.
+// The full destination list supplies the hidden landmark and ItemList JSON-LD.
 // Mirrors GRID_HOTSPOTS in src/components/poker-near-me/lobby/LobbyOverlay.jsx
 // and POD_ROUTES below — keep all three in step.
 // schemas.website carries the SearchAction that targets this exact URL; the
@@ -376,6 +358,8 @@ export default function PokerNearMeLobby() {
   const [toursLoaded, setToursLoaded] = useState(false);
   const [series, setSeries] = useState([]);
   const [seriesLoaded, setSeriesLoaded] = useState(false);
+  const [weekLoading, setWeekLoading] = useState(false);
+  const [lobbySchedule, setLobbySchedule] = useState([]);
   const [dailyTournaments, setDailyTournaments] = useState([]);
   const [podSearchVenues, setPodSearchVenues] = useState(null);
   const [podHomeGames, setPodHomeGames] = useState(null);
@@ -509,6 +493,12 @@ export default function PokerNearMeLobby() {
       }).catch(err => console.warn('Deep-link venue fetch failed:', err));
     }
 
+    if (!pod && params.has('radius')) {
+      const requested = Number(params.get('radius'));
+      if (requested > 0 && requested <= 150) {
+        setFilters(prev => ({...prev, radius: requested, nmRadius: String(requested)}));
+      }
+    }
     if (pod && POD_FEATURES[pod]) {
       // Read filter params from URL for deep-link restoration
       const state = params.get('state');
@@ -767,6 +757,7 @@ export default function PokerNearMeLobby() {
   const nearbyRadius = Number(filters.radius || filters.nmRadius) || 50;
   const fetchDaily = useCallback(async (dayFilter = '') => {
     const currentSeq = ++fetchDailySeqRef.current;
+    setWeekLoading(false);
     if (!userLocation) {
       setDailyTournaments([]);
       return;
@@ -777,20 +768,29 @@ export default function PokerNearMeLobby() {
       const url = '/api/poker/daily-tournaments?' + query;
       const data = await cachedFetch(url);
       if (fetchDailySeqRef.current !== currentSeq) return;
-      const rawRows = data?.data || data?.tournaments || (Array.isArray(data) ? data : null);
-      if (rawRows) {
-        const vmMap = data?.venueMeta && typeof data.venueMeta === 'object' ? data.venueMeta : null;
-        setDailyTournaments(vmMap ? rawRows.map((row) => {
-          const vm = row?.venue_id != null ? vmMap[String(row.venue_id)] : null;
-          if (!vm) return row;
-          return {
-            ...row,
-            logo_url: row.logo_url || vm.logo || null,
-            venue_slug: row.venue_slug || vm.slug || null,
-            latitude: row.latitude ?? vm.lat ?? null,
-            longitude: row.longitude ?? vm.lng ?? null,
-          };
-        }) : rawRows);
+      const todayRows = scheduleRows(data);
+      setDailyTournaments(todayRows);
+      if (!dayFilter) {
+        setLobbySchedule(todayRows);
+        // Today's complete schedule includes single-day sources missing from the
+        // weekly feed. Add only later dates when today's next starts run short.
+        if (upcomingPicks(todayRows, '').length < 3) {
+          setWeekLoading(true);
+          const week = new URLSearchParams(query);
+          week.set('day', 'all');
+          week.set('compact', '1');
+          week.set('include_groups', '0');
+          cachedFetch('/api/poker/daily-tournaments?' + week).then(result => {
+            if (fetchDailySeqRef.current !== currentSeq) return;
+            const ids = new Set(todayRows.map(row => row.id).filter(Boolean));
+            const later = scheduleRows(result).filter(row => !ids.has(row.id));
+            setLobbySchedule([...todayRows, ...later]);
+          }).catch(() => {
+            if (fetchDailySeqRef.current === currentSeq) setDailyCountStatus('error');
+          }).finally(() => {
+            if (fetchDailySeqRef.current === currentSeq) setWeekLoading(false);
+          });
+        }
       }
       // Use authoritative count from API (includes venue daily + charity + tour series events).
       // [BUG FIX] This used to run for every call, including the day-tab calls
@@ -807,15 +807,21 @@ export default function PokerNearMeLobby() {
     } catch (err) {
       if (fetchDailySeqRef.current !== currentSeq) return;
       console.warn('Failed to fetch daily tournaments:', err);
-      if (!dayFilter) setDailyCountStatus(prev => (prev === 'ready' ? prev : 'error'));
+      if (!dayFilter) setDailyCountStatus('error');
     }
   }, [userLocation, nearbyRadius]);
 
   useEffect(() => {
     setDailyTournaments([]);
+    setLobbySchedule([]);
     setDailyCountStatus('loading');
     fetchDaily();
-  }, [fetchDaily]);
+    // Start both local requests together, without waiting for the city name.
+    if (userLocation) {
+      setLoading(true);
+      fetchVenues('', 0, false, WIDE_VENUE_LIMIT);
+    }
+  }, [fetchDaily, fetchVenues, userLocation]);
 
   // ─── Live games are fetched by <LiveGamesFeed> component directly ───
 
@@ -854,7 +860,7 @@ export default function PokerNearMeLobby() {
     // Skip default venue fetch if a deep-link search query is present
     // (the deep-link effect already fetched the correct filtered results)
     const deepQ = new URLSearchParams(window.location.search).get('q');
-    if (!deepQ) fetchVenues();
+    if (!deepQ && !savedDiscovery()) fetchVenues();
     fetchTours();
     fetchSeries();
     fetchFavorites();
@@ -1104,7 +1110,7 @@ export default function PokerNearMeLobby() {
         setPage(Math.max(0, Math.ceil(desiredLimit / PAGE_SIZE) - 1));
       }).catch(err => console.warn('Venue refresh failed:', err));
     } else {
-      fetchVenues(searchQuery, 0, false, pagesLoaded > 1 ? pagesLoaded * PAGE_SIZE : null);
+      fetchVenues(userLocationRef.current && !activePod ? '' : searchQuery, 0, false, pagesLoaded > 1 ? pagesLoaded * PAGE_SIZE : null);
     }
     fetchTours();
     fetchSeries();
@@ -1116,7 +1122,7 @@ export default function PokerNearMeLobby() {
     // Re-fetch live game count + rebuild liveDataMap so VenueCards update too
     buildLobbyLiveDataMap();
     fetchPlatformCounts();
-  }, [fetchVenues, searchQuery, fetchTours, fetchSeries, fetchDaily, fetchFavorites, fetchSearchHistory, userId, buildLobbyLiveDataMap, fetchPlatformCounts]);
+  }, [fetchVenues, searchQuery, activePod, fetchTours, fetchSeries, fetchDaily, fetchFavorites, fetchSearchHistory, userId, buildLobbyLiveDataMap, fetchPlatformCounts]);
 
   // ─── Live games refresh handled by <LiveGamesFeed> component ───
 
@@ -1137,6 +1143,7 @@ export default function PokerNearMeLobby() {
     // Skip re-fetch when GOAT pod filters change — they do their own API calls
     // This prevents double-fetch race conditions where the stale fetchVenues
     // overwrites the properly-filtered results from triggerNmSearch/doVenueSearch
+    if (userLocationRef.current && sortBy === 'distance') return;
     if (filters.nmSearched || filters.svSearched || filters.hgHasSearched) return;
     fetchVenues(searchQuery);
   }, [sortBy]); // Only re-fetch on sortBy changes, not on every filter change // eslint-disable-line react-hooks/exhaustive-deps
@@ -1372,8 +1379,8 @@ export default function PokerNearMeLobby() {
   const showLocationSuccessToast = useCallback((cityState) => {
     if (locationToastTimeoutRef.current) clearTimeout(locationToastTimeoutRef.current);
     setLocationToast(cityState);
-    if (cityState?.city) setLocationCity(cityState.city);
-    if (cityState?.state) setLocationState(cityState.state);
+    setLocationCity(cityState?.city || '');
+    setLocationState(cityState?.state || '');
     locationToastTimeoutRef.current = setTimeout(() => setLocationToast(null), 2500);
   }, []);
 
@@ -1403,7 +1410,13 @@ export default function PokerNearMeLobby() {
     try { localStorage.setItem('pnm_location_enabled', '1'); } catch { /* */ }
     try { localStorage.setItem('pnm_last_location', JSON.stringify(loc)); } catch { /* */ }
     persistSharedGpsLocation(loc);
+    try { localStorage.setItem('pnm_location_mode', 'gps'); } catch { /* private browsing */ }
+    try {
+      localStorage.removeItem('pnm_last_city');
+      localStorage.removeItem('pnm_last_state');
+    } catch { /* private browsing */ }
     const geo = await reverseGeocode(loc.lat, loc.lng);
+    if (options.isCurrent && !options.isCurrent()) return;
     if (geo?.city) {
       showLocationSuccessToast(geo);
       try { localStorage.setItem('pnm_last_city', geo.city); } catch { /* */ }
@@ -1414,21 +1427,18 @@ export default function PokerNearMeLobby() {
       persistLocalPreference(userId, {
         locationEnabled: true,
         lastLocation: loc,
+        manualLocation: false,
         lastLocationCity: geo?.city || '',
         lastLocationState: geo?.state || '',
         locationEnabledAt: new Date().toISOString(),
         locationPromptDismissed: true,
       });
     }
-    // Fetch ALL venues with GPS coordinates for distance sorting
-    const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
-    cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
-      .catch(err => console.warn('GPS venue fetch failed:', err));
-    // GPS updates location + venues silently — user must click search to see results
-  }, [reverseGeocode, showLocationSuccessToast, userId, applyWideVenueFetch, persistLocalPreference]);
+  }, [reverseGeocode, showLocationSuccessToast, userId, persistLocalPreference]);
 
   // ─── GPS Click handler (2-tier: high accuracy → low accuracy fallback) ───
   const gpsErrorTimeoutRef = useRef(null);
+  const gpsAutoRef = useRef(false);
   const gpsRequestIdRef = useRef(0); // Generation counter to cancel stale GPS callbacks
   const handleGpsClick = useCallback((options = {}) => {
     const { fromModal = false } = options;
@@ -1439,16 +1449,18 @@ export default function PokerNearMeLobby() {
     if (gpsLoading) return;
 
     if (gpsActive && !fromModal) {
+      gpsRequestIdRef.current++;
       setGpsActive(false);
       setGpsLoading(false);
       setUserLocation(null);
+
       userLocationRef.current = null;
       setLocationToast(null);
       setLocationCity('');
       setLocationState('');
       setSortBy('trust'); // Revert to trust sort when GPS disabled
       // Clear persistence — user explicitly turned it off
-      try { localStorage.removeItem('pnm_location_enabled'); } catch { /* */ }
+      try { localStorage.setItem('pnm_location_enabled', '0'); } catch { /* */ }
       try { localStorage.removeItem('pnm_last_location'); } catch { /* */ }
       // Drop the shared key too, or GlobalSearchOverlay keeps searching from
       // the location the user just turned off.
@@ -1471,6 +1483,7 @@ export default function PokerNearMeLobby() {
       return;
     }
 
+    gpsAutoRef.current = true;
     setGpsLoading(true);
     setGpsError(null);
     const requestId = ++gpsRequestIdRef.current;
@@ -1481,7 +1494,7 @@ export default function PokerNearMeLobby() {
         if (gpsRequestIdRef.current !== requestId) return; // Stale callback
         setGpsLoading(false);
         setShowManualLocation(false);
-        onGpsSuccess(pos);
+        onGpsSuccess(pos, { isCurrent: () => gpsRequestIdRef.current === requestId });
       },
       (highAccErr) => {
         // ── PERMISSION DENIED (code 1) — show smart Enable Location popup ──
@@ -1505,7 +1518,7 @@ export default function PokerNearMeLobby() {
             if (gpsRequestIdRef.current !== requestId) return; // Stale callback
             setGpsLoading(false);
             setShowManualLocation(false);
-            onGpsSuccess(pos);
+            onGpsSuccess(pos, { isCurrent: () => gpsRequestIdRef.current === requestId });
           },
           (lowAccErr) => {
             if (gpsRequestIdRef.current !== requestId) return; // Stale callback
@@ -1607,155 +1620,59 @@ export default function PokerNearMeLobby() {
   }, [prefsLoaded, preferences?.locationPromptDismissed, locationPromptDismissed]);
 
   // ─── Silently restore GPS only when previously accepted ───
-  const gpsAutoRef = useRef(false);
   useEffect(() => {
-    if (!prefsLoaded) return; // Wait for real preferences from Supabase before deciding
-    if (gpsAutoRef.current || gpsActive) return;
-    gpsAutoRef.current = true;
+    if (!prefsLoaded || gpsAutoRef.current || gpsLoading || manualGeocoding) return;
+    let mode, city, state;
+    try {
+      mode = localStorage.getItem('pnm_location_enabled') === '0' ? 'off' : localStorage.getItem('pnm_location_mode');
+      const label = JSON.parse(localStorage.getItem('sp-user-gps') || 'null')?.label;
+      city = label?.split(',')[0]?.trim() || localStorage.getItem('pnm_last_city');
+      state = label?.split(',')[1]?.trim() || localStorage.getItem('pnm_last_state');
+    } catch { /* private browsing */ }
+    if (mode === 'off' || preferences?.locationEnabled === false) return;
 
-    // Check persisted preferences from Supabase
-    const locationPref = preferences?.locationEnabled;
-    const savedLoc = preferences?.lastLocation;
-
-    // ── FAST PATH: Restore from localStorage if Supabase hasn't loaded yet ──
-    // This provides instant location on page load without waiting for DB.
-    let fastLoc = null;
-    let fastCity = '';
-    let fastState = '';
-    if (!savedLoc?.lat && typeof window !== 'undefined') {
-      try {
-        const lsLoc = localStorage.getItem('pnm_last_location');
-        if (lsLoc) {
-          fastLoc = JSON.parse(lsLoc);
-          fastCity = localStorage.getItem('pnm_last_city') || '';
-          fastState = localStorage.getItem('pnm_last_state') || '';
-        }
-      } catch { /* */ }
-    }
-
-    // CASE 1: User PREVIOUSLY DECLINED → do NOT auto-prompt (respect their choice)
-    if (locationPref === false && !fastLoc) return;
-
-    // CASE 2: User PREVIOUSLY ACCEPTED → silently re-enable GPS
-    // If we have saved coordinates (Supabase or localStorage), use them immediately
-    // (instant, no permission prompt). Then silently refresh in background.
-    const restoreLoc = (savedLoc?.lat && savedLoc?.lng) ? savedLoc : (fastLoc?.lat && fastLoc?.lng) ? fastLoc : null;
-    const restoreCity = (savedLoc?.lat ? preferences?.lastLocationCity : fastCity) || '';
-    const restoreState = (savedLoc?.lat ? preferences?.lastLocationState : fastState) || '';
-
-    if ((locationPref === true || fastLoc) && restoreLoc) {
-      setUserLocation(restoreLoc);
+    // Only restore the unexpired shared point. Never renew an old fix by reading it.
+    const saved = savedDiscovery();
+    const manual = mode === 'manual' || (!mode && preferences?.manualLocation);
+    if (!gpsActive && saved && (manual || permissionState !== 'denied')) {
+      setUserLocation({lat:saved.lat, lng:saved.lng});
       setGpsActive(true);
-      setSortBy('distance'); // BUG-05 fix: auto-distance sort for returning users
-      // ── ONE-AND-DONE: mark prompt dismissed since user previously enabled location ──
-      setLocationPromptDismissed(true);
-      try { localStorage.setItem('pnm_location_prompt_dismissed', '1'); } catch { /* */ }
-      persistSharedGpsLocation(restoreLoc);
-      showLocationSuccessToast({
-        city: restoreCity,
-        state: restoreState,
-      });
-      // Fetch venues with saved location immediately
-      const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${restoreLoc.lat}&lng=${restoreLoc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
-      cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
-        .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-      // Silently refresh GPS in background for accuracy (no error if it fails)
-      if (typeof navigator !== 'undefined' && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            setUserLocation(loc);
-            persistSharedGpsLocation(loc);
-            const movedSignificantly = Math.abs(loc.lat - restoreLoc.lat) > 0.01 || Math.abs(loc.lng - restoreLoc.lng) > 0.01;
-            if (movedSignificantly) {
-              const freshUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
-              cachedFetch(freshUrl).then(data => applyWideVenueFetch(freshUrl, data))
-                .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-              if (userId) {
-                reverseGeocode(loc.lat, loc.lng).then(geo => {
-                  if (geo?.city) {
-                    showLocationSuccessToast(geo);
-                    persistLocalPreference(userId, {
-                      locationEnabled: true,
-                      lastLocation: loc,
-                      lastLocationCity: geo.city,
-                      lastLocationState: geo.state || '',
-                    });
-                  }
-                }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-              }
-            }
-          },
-          (highAccErr) => {
-            if (highAccErr.code === 1) return;
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                setUserLocation(loc);
-                persistSharedGpsLocation(loc);
-                const movedSignificantly = Math.abs(loc.lat - restoreLoc.lat) > 0.01 || Math.abs(loc.lng - restoreLoc.lng) > 0.01;
-                if (movedSignificantly) {
-                  const freshUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
-                  cachedFetch(freshUrl).then(data => applyWideVenueFetch(freshUrl, data))
-                    .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-                  if (userId) {
-                    reverseGeocode(loc.lat, loc.lng).then(geo => {
-                      if (geo?.city) {
-                        showLocationSuccessToast(geo);
-                        persistLocalPreference(userId, {
-                          locationEnabled: true,
-                          lastLocation: loc,
-                          lastLocationCity: geo.city,
-                          lastLocationState: geo.state || '',
-                        });
-                      }
-                    }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-                  }
-                }
-              },
-              () => { /* Both tiers failed — saved location is still good */ },
-              { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-            );
-          },
-          { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
-        );
-      };
-      return;
+      setSortBy('distance');
+      setLocationCity(city || '');
+      setLocationState(state || '');
     }
-
-    // CASE 3: FIRST VISIT (no saved preference)
-    // Never open a permission sheet or browser prompt on mount. The lobby has a
-    // persistent Enable Location control, so first-time permission requests are
-    // initiated only by an explicit user action. This also prevents the location
-    // sheet and first-run tutorial from competing for focus on the same paint.
-    if (locationPromptDismissed) return;
-
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      if (permissionState === 'granted') {
-        // Permission already granted — just acquire GPS silently
-        navigator.geolocation.getCurrentPosition(
-          (pos) => onGpsSuccess(pos, { silent: false }),
-          (firstErr) => {
-            if (firstErr.code === 1) {
-              setPermissionState('denied');
-              openEnableLocation();
-              return;
-            }
-            navigator.geolocation.getCurrentPosition(
-              (pos) => onGpsSuccess(pos, { silent: false }),
-              () => { /* Silent fail — don't show manual modal automatically */ },
-              { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-            );
-          },
-          { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
-        );
-      } else {
-        // 'prompt' and 'denied' wait for the explicit Enable Location control.
-        // A denied explicit request still opens the recovery sheet from
-        // handleGpsClick, so the manual-location fallback remains available.
+    // Never open a permission sheet or browser prompt on mount.
+    // 'prompt' and 'denied' wait for the explicit Enable Location control.
+    if (manual || (gpsActive && !saved) || permissionState !== 'granted' || !navigator.geolocation) return;
+    if (locationPromptDismissed && !saved && mode !== 'gps') return;
+    gpsAutoRef.current = true;
+    const id = ++gpsRequestIdRef.current;
+    const isCurrent = () => id === gpsRequestIdRef.current;
+    if (!saved) setGpsLoading(true);
+    const success = pos => {
+      if (!isCurrent()) return;
+      setGpsLoading(false);
+      if (saved && saved.lat === pos.coords.latitude && saved.lng === pos.coords.longitude && city) {
+        persistSharedGpsLocation(saved);
+        return;
       }
-    }
-  }, [prefsLoaded, preferences?.locationEnabled, locationPromptDismissed]); // eslint-disable-line react-hooks/exhaustive-deps
+      setLocationCity('');
+      setLocationState('');
+      onGpsSuccess(pos, {isCurrent});
+    };
+    const failed = () => {
+      if (!isCurrent()) return;
+      setGpsLoading(false);
+      if (!saved) setGpsError('Location Unavailable. Choose A City Or Retry GPS.');
+    };
+    navigator.geolocation.getCurrentPosition(success, error => {
+      if (!isCurrent()) return;
+      if (error.code === 1) return failed();
+      navigator.geolocation.getCurrentPosition(success, failed,
+        {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
+    }, {enableHighAccuracy:true, timeout:12000, maximumAge:60000});
+  }, [prefsLoaded, preferences?.locationEnabled, preferences?.manualLocation, permissionState,
+    locationPromptDismissed, gpsActive, gpsLoading, manualGeocoding, onGpsSuccess]);
 
   // ─── Manual Location Set ───
   const handleManualLocationSet = useCallback(async () => {
@@ -1773,6 +1690,7 @@ export default function PokerNearMeLobby() {
       const data = await res.json();
       if (data && data.length > 0) {
         const loc = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+        setGpsError(null);
         setUserLocation(loc);
         setGpsActive(true);
         setSortBy('distance'); // BUG-02 fix: auto-distance sort on manual set
@@ -1798,11 +1716,7 @@ export default function PokerNearMeLobby() {
             locationPromptDismissed: true,
           });
         }
-        // Fetch venues near this location
-        const gpsUrl = `/api/poker/venues?limit=200&offset=0&compact=1&lat=${loc.lat}&lng=${loc.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
-        cachedFetch(gpsUrl).then(result => applyWideVenueFetch(gpsUrl, result))
-          .catch(err => console.warn('Manual location venue fetch failed:', err));
-        // Manual location set — user must click search to see results
+        try { localStorage.setItem('pnm_location_mode', 'manual'); } catch { /* private browsing */ }
       } else {
         setGpsError('Could not find that location - try a different city');
         if (gpsErrorTimeoutRef.current) clearTimeout(gpsErrorTimeoutRef.current);
@@ -1816,7 +1730,7 @@ export default function PokerNearMeLobby() {
     } finally {
       setManualGeocoding(false);
     }
-  }, [manualCity, manualState, userId, showLocationSuccessToast, manualGeocoding, gpsLoading, applyWideVenueFetch, persistLocalPreference]);
+  }, [manualCity, manualState, userId, showLocationSuccessToast, manualGeocoding, gpsLoading, persistLocalPreference]);
 
   // ─── Pod click → navigate directly to standalone pages ───
   // All 12 lobby grid icons route to their full standalone pages.
@@ -2695,7 +2609,7 @@ export default function PokerNearMeLobby() {
       </div>
       <div className="pnm-lobby-page" data-pnm-realism="machined-v2">
         {/* ═══ SERVER-RENDERED CRAWLABLE LAYER ═══
-            LobbyCanvas and LobbyOverlay are both ssr:false, so without this
+            The lobby uses compact shortcuts. Without this
             block the delivered HTML has no h1 and none of the twelve internal
             links out of the lobby. The heading stays available to assistive
             tech; the link list is aria-hidden and not tab-focusable because it
@@ -2734,9 +2648,13 @@ export default function PokerNearMeLobby() {
           <LobbyOverlay
             onPodSelect={handlePodClick}
             center={userLocation}
-            tournaments={dailyTournaments}
+            tournaments={lobbySchedule}
             rooms={venues}
-            status={dailyCountStatus}
+            roomsLoading={loading}
+            roomsError={fetchError}
+            onClearSearch={() => setSearchQuery('')}
+            onRetry={handleRefreshAll}
+            status={weekLoading ? 'loading' : dailyCountStatus}
             radius={nearbyRadius}
             onRadiusChange={radius => {
               setFilters(prev => ({ ...prev, radius, nmRadius: String(radius) }));
@@ -2746,13 +2664,12 @@ export default function PokerNearMeLobby() {
                 localStorage.setItem(key, JSON.stringify({...saved, radius}));
               } catch (error) { console.warn('Radius unavailable',error.message); }
               filtersRef.current = {...filtersRef.current, radius};
-              fetchVenues();
             }}
             searchQuery={searchQuery}
             liveData={liveData}
             gpsActive={gpsActive}
             gpsLoading={gpsLoading}
-            onGpsClick={handleGpsClick}
+            onGpsClick={() => handleGpsClick({fromModal: gpsActive})}
             gpsError={gpsError}
             locationCity={locationCity}
             locationState={locationState}
@@ -2772,10 +2689,15 @@ export default function PokerNearMeLobby() {
                   city: preferences?.lastLocationCity || '',
                   state: preferences?.lastLocationState || '',
                 });
-                const usedRadius = filters.radius || 50;
-                const gpsUrl = `/api/poker/venues?limit=200&offset=0&lat=${saved.lat}&lng=${saved.lng}&radius=${usedRadius}`;
-                cachedFetch(gpsUrl).then(data => applyWideVenueFetch(gpsUrl, data))
-                  .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+                gpsRequestIdRef.current++;
+                setGpsLoading(false);
+                try {
+                  localStorage.setItem('pnm_location_mode', 'manual');
+                  localStorage.setItem('pnm_location_enabled', '1');
+                  localStorage.setItem('pnm_last_city', preferences.lastLocationCity || '');
+                  localStorage.setItem('pnm_last_state', preferences.lastLocationState || '');
+                  localStorage.setItem('pnm_last_location', JSON.stringify(saved));
+                } catch { /* private browsing */ }
               }
             }}
             // The public directory total from /api/poker/platform-counts. The
