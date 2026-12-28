@@ -1218,10 +1218,19 @@ export default function HandHistoryUploadPage() {
     try {
       const token = await getFreshAccessToken();
       if (!token || parsed.length === 0) return parsed;
-      const response = await trainingFetch('/api/training/audit-hand-history', {
+      let response = await trainingFetch('/api/training/audit-hand-history', {
         method: 'POST',
         body: JSON.stringify({ handHistoryText: text }),
       });
+      if (response.status === 429) {
+        const ra = Number(response.headers?.get?.('Retry-After'));
+        const waitMs = Math.min(61_000, Math.max(2_500, Number.isFinite(ra) && ra > 0 ? ra * 1000 : 5_000));
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        response = await trainingFetch('/api/training/audit-hand-history', {
+          method: 'POST',
+          body: JSON.stringify({ handHistoryText: text }),
+        });
+      }
       const payload = await response.json();
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Solver audit failed');
       if (payload.persisted !== true || payload.evidenceReconciled !== true) {
@@ -1243,6 +1252,9 @@ export default function HandHistoryUploadPage() {
       let accumulated = [...parsedHands];
 
       for (let i = 0; i < fileList.length; i++) {
+        if (i > 0 && fileList.length > 20) {
+          await new Promise((resolve) => setTimeout(resolve, 2_500));
+        }
         setUploadProgress({ current: i, total: fileList.length, currentFile: fileList[i].name });
         const hands = await handleFile(fileList[i]);
         accumulated = [...accumulated, ...hands];
