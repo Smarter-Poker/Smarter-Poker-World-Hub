@@ -30,10 +30,6 @@ import {
   saveLastVisited,
 } from './academyPrefs.js';
 import { TOOL_RECORDS_SAVE, notePacedSend, pacedTimeout } from '../requestPace/pacedRouteBudget.mjs';
-import {
-  classifySnapshotSaveResponse,
-  createSnapshotSaveCoalescer,
-} from '../training/snapshotSaveCoalescer.mjs';
 
 // Reader-position bookmarking is a pure last-write-wins snapshot. Rapid page
 // turns (arrow keys, Next/Prev clicks, course skimming) used to POST
@@ -46,79 +42,127 @@ export const READER_POSITION_PAUSE_MS = 1_200;
 export const READER_POSITION_MAX_WAIT_MS = 3_000;
 export const READER_POSITION_MIN_INTERVAL_MS = 3_000;
 
-let _readerPositionCoalescer = null;
-let _readerPositionOwner = null;
-let _readerPositionWindow = null;
+let _rpPending = null;
+let _rpOwner = null;
+let _rpFirstAt = 0;
+let _rpLastTimedAt = Number.NEGATIVE_INFINITY;
+let _rpWaitUntil = 0;
+let _rpFailures = 0;
+let _rpTimer = null;
+let _rpInFlight = 0;
+let _rpWindow = null;
 
-export function resetReaderPositionCoalescer() {
-  if (_readerPositionCoalescer) {
-    _readerPositionCoalescer.dispose();
-    _readerPositionCoalescer = null;
-  }
-  _readerPositionOwner = null;
+function clearRpTimer() {
+  if (_rpTimer !== null) { clearTimeout(_rpTimer); _rpTimer = null; }
 }
 
-export function flushPendingReaderPosition({ keepalive = true } = {}) {
-  if (!_readerPositionCoalescer) return Promise.resolve({ ok: true, sent: false });
-  return _readerPositionCoalescer.flush({ keepalive });
+export function resetReaderPositionCoalescer() {
+  clearRpTimer();
+  _rpPending = null;
+  _rpOwner = null;
+  _rpFirstAt = 0;
+  _rpLastTimedAt = Number.NEGATIVE_INFINITY;
+  _rpWaitUntil = 0;
+  _rpFailures = 0;
 }
 
 export function hasPendingReaderPosition(userId) {
-  return Boolean(
-    _readerPositionCoalescer &&
-    (!userId || _readerPositionOwner === userId) &&
-    _readerPositionCoalescer.hasUnsent()
+  return Boolean(_rpPending && (!userId || _rpOwner === userId));
+}
+
+function scheduleRp() {
+  clearRpTimer();
+  if (!_rpPending || _rpInFlight > 0) return;
+  const now = Date.now();
+  const at = Math.max(
+    Math.min(now + READER_POSITION_PAUSE_MS, _rpFirstAt + READER_POSITION_MAX_WAIT_MS),
+    _rpLastTimedAt + READER_POSITION_MIN_INTERVAL_MS,
+    _rpWaitUntil,
   );
+  _rpTimer = setTimeout(() => { _rpTimer = null; void transmitRp({ keepalive: true, timed: true }); }, Math.max(0, at - now));
 }
 
-function ensureReaderPositionFlushListeners() {
-  if (typeof window === 'undefined' || _readerPositionWindow === window) return;
-  _readerPositionWindow = window;
-  if (typeof window.addEventListener === 'function') {
-    window.addEventListener('pagehide', () => {
-      void flushPendingReaderPosition({ keepalive: true });
-    });
-    window.addEventListener('visibilitychange', () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        void flushPendingReaderPosition({ keepalive: true });
-      }
-    });
-  }
-}
-
-function getReaderPositionCoalescer(userId) {
-  if (_readerPositionCoalescer && _readerPositionOwner === userId) {
-    return _readerPositionCoalescer;
-  }
-  resetReaderPositionCoalescer();
-  _readerPositionOwner = userId;
-  _readerPositionCoalescer = createSnapshotSaveCoalescer({
-    pauseMs: READER_POSITION_PAUSE_MS,
-    maxWaitMs: READER_POSITION_MAX_WAIT_MS,
-    minIntervalMs: READER_POSITION_MIN_INTERVAL_MS,
-    send: async (snapshot, { keepalive }) => {
-      const currentOwner = readStoredStudyNotesOwner();
-      if (currentOwner && currentOwner !== snapshot.userId) {
-        return { ok: false, terminal: true };
-      }
+async function transmitRp({ keepalive, timed }) {
+  if (!_rpPending) return { ok: true, sent: false };
+  const snap = _rpPending;
+  _rpPending = null;
+  if (timed) _rpLastTimedAt = Date.now();
+  _rpInFlight += 1;
+  let ok = false;
+  let terminal = false;
+  let waitMs = 0;
+  try {
+    const currentOwner = readStoredStudyNotesOwner();
+    if (currentOwner && currentOwner !== snap.userId) {
+      terminal = true;
+    } else {
       notePacedSend(TOOL_RECORDS_SAVE);
-      const response = await snapshot.authedFetchFn('/api/training/tool-records', {
+      const res = await snap.authedFetchFn('/api/training/tool-records', {
         method: 'POST',
         keepalive: keepalive !== false,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          expectedUserId: snapshot.userId,
+          expectedUserId: snap.userId,
           tool_id: TOOL_ID,
           record_key: 'reader-position',
           record_type: 'reader-position',
-          payload: { lastVisited: snapshot.visit },
+          payload: { lastVisited: snap.visit },
         }),
       });
-      return classifySnapshotSaveResponse(response);
-    },
-  });
-  ensureReaderPositionFlushListeners();
-  return _readerPositionCoalescer;
+      if (res?.ok) {
+        ok = true;
+      } else {
+        const st = Number(res?.status) || 0;
+        if (st === 429) {
+          const ra = Number(res?.headers?.get?.('Retry-After'));
+          waitMs = Math.min(61_000, Math.max(1_000, Number.isFinite(ra) && ra > 0 ? ra * 1000 : READER_POSITION_MIN_INTERVAL_MS));
+        } else if (st >= 400 && st < 500 && st !== 408) {
+          terminal = true;
+        }
+      }
+    }
+  } catch {
+    ok = false;
+  }
+  _rpInFlight -= 1;
+  if (ok) {
+    _rpFailures = 0;
+  } else if (!terminal && _rpOwner === snap.userId) {
+    if (!_rpPending) { _rpPending = snap; _rpFirstAt = Date.now(); }
+    if (waitMs > 0) {
+      _rpWaitUntil = Math.max(_rpWaitUntil, Date.now() + waitMs);
+    } else {
+      _rpFailures += 1;
+      _rpWaitUntil = Math.max(_rpWaitUntil, Date.now() + Math.min(60_000, READER_POSITION_MIN_INTERVAL_MS * (2 ** _rpFailures)));
+    }
+  }
+  scheduleRp();
+  return { ok, sent: true };
+}
+
+export function flushPendingReaderPosition({ keepalive = true } = {}) {
+  if (!_rpPending || Date.now() < _rpWaitUntil) return Promise.resolve({ ok: !_rpPending, sent: false });
+  clearRpTimer();
+  return transmitRp({ keepalive, timed: false });
+}
+
+function enqueueReaderPosition(userId, visit, authedFetchFn) {
+  if (_rpOwner !== userId) resetReaderPositionCoalescer();
+  _rpOwner = userId;
+  if (!_rpPending) _rpFirstAt = Date.now();
+  _rpPending = { userId, visit, authedFetchFn };
+  if (typeof window !== 'undefined' && _rpWindow !== window) {
+    _rpWindow = window;
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', () => { void flushPendingReaderPosition({ keepalive: true }); });
+      window.addEventListener('visibilitychange', () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          void flushPendingReaderPosition({ keepalive: true });
+        }
+      });
+    }
+  }
+  scheduleRp();
 }
 
 export const ACADEMY_BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
@@ -281,7 +325,7 @@ export function saveLastVisitedForReader(entry, userId, authedFetchFn) {
     // Coalesce rapid page turns under TOOL_RECORDS_SAVE and flush with keepalive
     // on pagehide/visibilitychange so closing the tab never loses place.
     if (visit?.tab === 'lesson' && typeof authedFetchFn === 'function') {
-      getReaderPositionCoalescer(userId).update({ userId, visit, authedFetchFn });
+      enqueueReaderPosition(userId, visit, authedFetchFn);
     }
     return visit;
   }
