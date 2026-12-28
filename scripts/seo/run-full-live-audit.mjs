@@ -293,7 +293,7 @@ async function main() {
   }
   const esHtml = await (await fetch(`${BASE_URL}/es/juegos-poker-caseros`)).text();
   const ptHtml = await (await fetch(`${BASE_URL}/pt/jogos-poker-caseiros`)).text();
-  if (!esHtml.includes('hreflang="pt"') || !ptHtml.includes('hreflang="es"')) {
+  if (!/hreflang="pt"/i.test(esHtml) || !/hreflang="es"/i.test(ptHtml)) {
     console.error('[full-live-audit] FAIL ES/PT hreflang reciprocity check');
     process.exit(1);
   }
