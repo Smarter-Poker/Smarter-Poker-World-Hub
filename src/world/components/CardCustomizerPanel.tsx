@@ -27,7 +27,6 @@ const CARD_EMOJI: Record<string, string> = {
     'poker-near-me': '📍',
     'marketplace': '🛒',
     'club-arena': '🏟️',
-    'my-clubs': '🎯',
     'video-library': '📹',
     'poker-tools': '🧮',
 };

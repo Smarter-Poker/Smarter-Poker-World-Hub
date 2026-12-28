@@ -2,6 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
+// Detecting a deployment and interrupting the player have different budgets.
+// Use a single timestamp across builds, routes, tabs and installed-app launches.
+const NOTICE_INTERVAL_MS = 2 * 60 * 60 * 1000;
+const NOTICE_KEY = 'sp:pwa-update-notice:v1';
+let lastNoticeAt = 0;
+
+function rememberNotice(now) {
+  lastNoticeAt = now;
+  try { window.localStorage.setItem(NOTICE_KEY, String(now)); }
+  catch { /* Retain the in-memory limit when site storage is unavailable. */ }
+}
+
+function canNotify(now) {
+  let saved = 0;
+  try { saved = Number(window.localStorage.getItem(NOTICE_KEY)); }
+  catch { /* Storage may be blocked. */ }
+  return ![saved, lastNoticeAt].some(at => at > 0 && at <= now && now - at < NOTICE_INTERVAL_MS);
+}
+
 const SUPPRESSED_ROUTE_RE = /^\/(?:auth|display|i)(?:\/|$)/i;
 
 /**
@@ -16,16 +35,32 @@ const SUPPRESSED_ROUTE_RE = /^\/(?:auth|display|i)(?:\/|$)/i;
 export default function PwaUpdatePill() {
   const router = useRouter();
   const [updateReady, setUpdateReady] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const dismissedSha = useRef(null);
+  const showing = useRef(false);
   const initialShaRef = useRef(null);
   const lastCheckAtRef = useRef(0);
 
   const pathname = router?.pathname || '';
   const suppressed = SUPPRESSED_ROUTE_RE.test(pathname);
 
+  // Leaving a page retires its notice. Returning must pass the same cooldown.
+  const route = router?.asPath || pathname;
+  useEffect(() => {
+    showing.current = false;
+    setUpdateReady(false);
+  }, [route]);
+
   useEffect(() => {
     if (typeof window === 'undefined' || process.env.NODE_ENV !== 'production') return undefined;
     let active = true;
+
+    const offer = sha => {
+      if (!active || suppressed || document.visibilityState !== 'visible' ||
+          showing.current || dismissedSha.current === sha || !canNotify(Date.now())) return;
+      rememberNotice(Date.now());
+      showing.current = true;
+      setUpdateReady(sha);
+    };
 
     const checkVersion = async (force = false) => {
       if (!active) return;
@@ -43,7 +78,9 @@ export default function PwaUpdatePill() {
           return;
         }
         if (sha !== initialShaRef.current) {
-          setUpdateReady(true);
+          // Two windows can resume together. Serialize the shared read and write.
+          if (navigator.locks?.request) await navigator.locks.request(NOTICE_KEY, () => offer(sha));
+          else offer(sha);
         }
       } catch {
         /* offline or transient error - ignore */
@@ -62,11 +99,19 @@ export default function PwaUpdatePill() {
       clearTimeout(seedTimer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, []);
+  }, [suppressed]);
 
-  if (!updateReady || dismissed || suppressed) return null;
+  if (!updateReady || suppressed) return null;
+
+  const retire = () => {
+    rememberNotice(Date.now());
+    dismissedSha.current = updateReady;
+    showing.current = false;
+    setUpdateReady(false);
+  };
 
   const handleReload = async () => {
+    retire();
     try {
       if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistration) {
         const reg = await navigator.serviceWorker.getRegistration();
@@ -124,7 +169,7 @@ export default function PwaUpdatePill() {
       <button
         type="button"
         aria-label="Dismiss Update Notice"
-        onClick={() => setDismissed(true)}
+        onClick={retire}
         style={{
           background: 'transparent',
           color: '#94a3b8',

@@ -102,7 +102,7 @@
       "artwork": { "src": "/images/footers/world-hub/footer-my-clubs-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-my-clubs-v2-640.44ddf10f0f.webp 640w, /images/footers/world-hub/footer-my-clubs-v2-960.4bc8eb1c09.webp 960w, /images/footers/world-hub/footer-my-clubs-v2-1280.9d9708bada.webp 1280w, /images/footers/world-hub/footer-my-clubs-v2-2172.734e13243e.webp 2172w", "sizes": "102.6vw" }], "generatedSources": true, "width": 2172, "height": 724, "sha256": "dd7e29894ad1dc3126627a575a4a3091c6de5785137debd49f6b550cf5e49345", "cropToContentBounds": true, "contentBounds": { "x": 29, "y": 221, "width": 2116, "height": 308 } },
       "routePrefixes": ["/hub/my-venues"],
       "items": [
-        { "href": "/hub/my-clubs", "label": "Clubs", "title": "My Clubs", "icon": "club" },
+        { "href": "/hub/social-pages?tab=managed", "label": "Clubs", "title": "My Clubs", "icon": "club" },
         { "href": "/hub/club-arena", "label": "Arena", "title": "Poker Arena Lobby", "icon": "spade" },
         { "href": "/hub/social-pages", "label": "Pages", "title": "Club Social Pages", "icon": "layout" },
         { "href": "/hub/my-venues", "label": "Venues", "title": "My Venues", "icon": "map" },

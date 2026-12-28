@@ -20,11 +20,10 @@ const hamburgerRegistry = read('src/config/hamburgerMenus.js');
 const footerRegistry = JSON.parse(read('src/config/world-footer-navigation.json'));
 const mobileBudget = JSON.parse(read('scripts/ci/mobile-budget.json'));
 
-test('mobile budgets cover exactly the twelve non-Social World roots and the Equity Calculator', () => {
+test('mobile budgets cover exactly the eleven non-Social World roots, Social Pages and the Equity Calculator', () => {
   const expectedRoots = [
     '/hub/bankroll-manager',
     '/hub/marketplace',
-    '/hub/my-clubs',
     '/hub/news',
     '/hub/personal-assistant',
     '/hub/poker-near-me',
@@ -35,9 +34,10 @@ test('mobile budgets cover exactly the twelve non-Social World roots and the Equ
     '/hub/trivia',
     '/hub/video-library',
   ];
-  // Not a World root: it loads the Horse Brain engine on demand, and this row
+  // Social Pages is where My Clubs lands; its row was measured under that name until 2026-12-28.
+  // The other is not a World root either: it loads the Horse Brain engine on demand, and this row
   // keeps it from shipping the engine before first paint again.
-  const extraRoutes = ['/hub/training/equity-calculator'];
+  const extraRoutes = ['/hub/social-pages', '/hub/training/equity-calculator'];
 
   assert.deepEqual(Object.keys(mobileBudget.routes).sort(), [...expectedRoots, ...extraRoutes].sort());
   assert.equal(mobileBudget.routes['/hub/social-media'], undefined);

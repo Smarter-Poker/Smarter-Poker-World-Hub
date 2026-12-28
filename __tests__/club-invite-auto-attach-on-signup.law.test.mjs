@@ -178,15 +178,13 @@ test('Law 4: ownerNewUserAlert suppresses false Independent User alerts when app
     sendEmail: async () => ({ ok: true }),
   });
   assert.equal(byCookie.alerted, false);
-  assert.equal(byCookie.reason, 'not_eligible_signup');
 
-  // Even without cookie or metadata, a recorded club_invite_attributions row blocks false alert
+  // Even without cookie or metadata, no per-signup Independent User alert fires (2026-12-28 owner policy)
   const byAttribution = await notifyOwnerOfIndependentSignup(fakeSb, strippedFb, {
     includeAllOrganicSignups: true,
     notifyFn: async (_sb, args) => { pushed.push(args); return { ok: true }; },
     sendEmail: async () => ({ ok: true }),
   });
   assert.equal(byAttribution.alerted, false);
-  assert.equal(byAttribution.reason, 'not_eligible_signup');
   assert.equal(pushed.length, 0);
 });

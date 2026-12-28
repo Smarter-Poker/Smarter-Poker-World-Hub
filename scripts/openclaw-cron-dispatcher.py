@@ -609,6 +609,15 @@ ALL_CRONS = [
     # (section 11.3 cap). Daily 12:41 UTC (6:41 AM Chicago): off :00/:30, clear
     # of the :55 break. On demand: the same URL with ?trigger=on-demand.
     ('/api/internal/provider-account-watch',       dict(hour=12, minute=41)),
+    # The important GitHub checks start on time (2026-12-28, owner-approved).
+    # GitHub drops most scheduled runs of the Club Arena repository: on December
+    # 27 its hourly production audit ran 5 times of 24 and its hourly security
+    # audit 5 of 24. Each entry has the Hub send the repository_dispatch the
+    # workflow already accepts; it starts a check and does nothing else. The
+    # minutes are the workflows' own. GitHub's schedules stay as a backup.
+    ('/api/internal/scheduled-github-check?check=production-integrity', dict(minute=19)),          # hourly
+    ('/api/internal/scheduled-github-check?check=schema-integrity',     dict(minute=40)),          # hourly
+    ('/api/internal/scheduled-github-check?check=estate-integrity',     dict(hour='*/4', minute=17)),
     # Club Commander urgent floor call phone alerts (2026-12-11). An urgent call
     # left unclaimed for one minute pushes to on-shift floor staff, and once to
     # managers and owners at three minutes. An open Floor Calls screen triggers
@@ -2153,6 +2162,9 @@ CRITICAL_JOBS = {
     '/api/internal/commander-tournament-alerts': 3,       # every five minutes; 3 = fifteen minutes in which reminders could go unsent
     '/api/internal/commander-member-messages': 3,         # hourly; 3 = three consecutive missed retention sweeps
     '/api/internal/pnm-integrity-refresh': 2, # daily; two missed exact queue rebuilds page once
+    '/api/internal/scheduled-github-check?check=production-integrity': 3,  # hourly; 3 = three hours in which the audits of production could not be started
+    '/api/internal/scheduled-github-check?check=schema-integrity':     3,  # hourly; the same, for the security audit
+    '/api/internal/scheduled-github-check?check=estate-integrity':     2,  # every four hours; 2 = eight hours
     # 2026-09-04: the video-library scraper exited 1 at 06:00 UTC on five
     # consecutive days and every run was logged "executed successfully". A
     # SCRIPT_JOB exit code is a result like any other; two bad mornings page.
@@ -2189,6 +2201,9 @@ CRITICAL_RUNBOOKS = {
     '/api/internal/commander-credential-expiry-watch': 'smarter-poker-commander/docs/runbooks/credential-expiry-watch.md',
     '/api/internal/commander-sandbox-canary': 'smarter-poker-commander/docs/runbooks/sandbox-lifecycle-canary.md',
     '/api/internal/login-bridge-probe': 'smarter-poker-commander/docs/runbooks/login-bridge.md',
+    '/api/internal/scheduled-github-check?check=production-integrity': 'World-Hub docs/changelog/2026-12-28-the-important-checks-start-on-time.md (GitHub 401/403/404 = GH_PAT in Vercel needs renewal or write access)',
+    '/api/internal/scheduled-github-check?check=schema-integrity': 'World-Hub docs/changelog/2026-12-28-the-important-checks-start-on-time.md (GitHub 401/403/404 = GH_PAT in Vercel needs renewal or write access)',
+    '/api/internal/scheduled-github-check?check=estate-integrity': 'World-Hub docs/changelog/2026-12-28-the-important-checks-start-on-time.md (GitHub 401/403/404 = GH_PAT in Vercel needs renewal or write access)',
     '/api/internal/pnm-integrity-refresh': 'World-Hub .agent/audits/2026-09-05-poker-near-me-phase-6-final-closeout.md',
     '/api/cron/video-library-scraper':  'World-Hub CLAUDE.md 11.3 + journalctl -u openclaw | grep video-library',
     '/api/cron/video-library-reels':    'World-Hub CLAUDE.md 11.3 + journalctl -u openclaw | grep video-library',

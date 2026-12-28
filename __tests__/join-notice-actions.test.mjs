@@ -236,7 +236,7 @@ test('incomplete signup or failed membership and attribution reads never announc
         }; } };
         const user = { id: PLAYER, email: 'player@gmail.com', app_metadata: { signup_profile_details_pending: unavailable === 'pending' } };
         const result = await notifyOwnerOfIndependentSignup(db, user, { includeAllOrganicSignups: true, notifyFn: send, sendEmail: send });
-        assert.equal(result.reason, reason);
+        assert.equal(result.alerted, false);
     }
     assert.deepEqual(delivered, []);
 });

@@ -547,6 +547,11 @@ export default async function handler(req, res) {
               return res.status(500).json({ success: false, error: 'Database query failed' });
           }
 
+          // Where the next batch starts. Test clubs are taken out below, after the
+          // range is read, so a short batch does not mean the last one.
+          const nextOffset = offset + (data || []).length;
+          const next_offset = (data || []).length > 0 && nextOffset < count ? nextOffset : null;
+
           // Check follow status for each page
           let enriched = data || [];
 
@@ -611,7 +616,7 @@ export default async function handler(req, res) {
               }));
           }
 
-          return res.status(200).json({ success: true, data: enriched, total: count });
+          return res.status(200).json({ success: true, data: enriched, total: count, next_offset });
 
       } else if (req.method === 'POST') {
           // Require JWT auth

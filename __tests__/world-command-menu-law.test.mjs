@@ -269,10 +269,10 @@ test('the exhaustive audit inventory covers every owned physical route', () => {
   assert.equal(auditInventory.afterSummary.uncoveredRoutes, 0);
   assert.equal(auditInventory.beforeSummary.previouslyUncoveredRoutes, 116);
   assert.equal(new Set(auditInventory.routes.map((route) => route.route)).size, 203);
-  // Preserve the historical 203-route audit; Phase 5 retired six screens; the live-table HUD was retired 2026-12-23.
+  // Preserve the historical 203-route audit; Phase 5 retired six screens; the live-table HUD was retired 2026-12-23, and My Clubs became a line in next.config.js 2026-12-28.
   const retired = auditInventory.routes.filter(route => /^\/hub\/diamond-arena(?:\/|$)/.test(route.route));
-  retired.push(...auditInventory.routes.filter(route => route.route === '/hub/poker-brain'));
-  assert.equal(retired.length, 7);
+  retired.push(...auditInventory.routes.filter(route => ['/hub/poker-brain', '/hub/my-clubs'].includes(route.route)));
+  assert.equal(retired.length, 8);
   for (const route of retired) assert.equal(existsSync(join(ROOT, route.source)), false);
   for (const route of auditInventory.routes.filter(route => !retired.includes(route))) {
     assert.ok(existsSync(join(ROOT, route.source)), `${route.route} source is missing`);
