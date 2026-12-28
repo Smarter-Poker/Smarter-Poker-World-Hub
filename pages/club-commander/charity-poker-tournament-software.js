@@ -133,6 +133,12 @@ export default function CharityPokerTournamentSoftwarePage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=CHARITY&statValue=%241+FIRST+MO`}
       />
       <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Charity Poker Tournament Software Updates - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -182,6 +188,30 @@ export default function CharityPokerTournamentSoftwarePage() {
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
             >
               Print Event QR Posters
+            </Link>
+          </div>
+          <div
+            data-testid="charity-calculator-presets"
+            style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(148,184,224,0.18)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>1-Click Charity Presets:</span>
+            <Link
+              href="/tools/home-game-director?players=36&buyin=100&levelMins=20"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', background: '#0f2744', border: '1px solid rgba(56,189,248,0.35)', color: '#7dd3fc', fontWeight: 700, fontSize: 12, textDecoration: 'none' }}
+            >
+              36-Player Fundraiser ($100, 20m)
+            </Link>
+            <Link
+              href="/tools/home-game-director?players=54&buyin=150&levelMins=20"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', background: '#0f2744', border: '1px solid rgba(56,189,248,0.35)', color: '#7dd3fc', fontWeight: 700, fontSize: 12, textDecoration: 'none' }}
+            >
+              54-Player Multi-Table ($150, 20m)
+            </Link>
+            <Link
+              href="/tools/home-game-kit?format=tournament&players=10&set=1000&preset=t25000"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 12, textDecoration: 'none' }}
+            >
+              Charity 1,000-Chip Set Calculator
             </Link>
           </div>
         </header>
