@@ -370,7 +370,9 @@ export default function GtoNewsPage() {
 
   const newsSaverRef = useRef(null);
   if (!newsSaverRef.current) {
-    newsSaverRef.current = createToolRecordSnapshotSaver();
+    newsSaverRef.current = createToolRecordSnapshotSaver({
+      fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+    });
   }
 
   useEffect(() => {

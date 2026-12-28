@@ -201,7 +201,9 @@ export default function GlossaryPage() {
 
   const favoritesSaverRef = useRef(null);
   if (!favoritesSaverRef.current) {
-    favoritesSaverRef.current = createToolRecordSnapshotSaver();
+    favoritesSaverRef.current = createToolRecordSnapshotSaver({
+      fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+    });
   }
 
   useEffect(() => {

@@ -25,7 +25,10 @@ export async function persistNotificationReads(ids, token, request = fetch) {
     const poker = unique.filter(id => id.startsWith('poker-'));
     for (let start = 0; start < poker.length; start += 200) {
         const batch = poker.slice(start, start + 200);
-        await save('/api/poker/notifications', 'PUT', { notification_ids: batch.map(id => id.slice(6)) }, batch);
+        const body = batch.length === 1
+            ? { notification_id: batch[0].slice(6) }
+            : { notification_ids: batch.map(id => id.slice(6)) };
+        await save('/api/poker/notifications', 'PUT', body, batch);
     }
     // Every launched request has settled before reporting the subset acknowledged.
     // A retry remains an explicit user action and cannot replay an unknown batch.
