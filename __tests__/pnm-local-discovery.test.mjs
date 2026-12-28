@@ -445,3 +445,49 @@ test('immediate repeated denials have distinct visible receipts, and policy bloc
   assert.equal(calls.length,4);
   controller.dispose();
 });
+
+test('the actual React GPS hook retains iOS recovery through permission cleanup and resets on retry',async()=>{
+  const {createRequire}=await import('node:module');
+  const {readFileSync}=await import('node:fs');
+  const require=createRequire(import.meta.url);
+  const React=require('react');
+  const {act,create}=require('react-test-renderer');
+  const ts=require('typescript');
+  const source=readFileSync(new URL('../src/lib/poker-near-me/useTravelGps.js',import.meta.url),'utf8');
+  const {outputText}=ts.transpileModule(source,{compilerOptions:{
+    module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
+  }});
+  const {target,calls,controller}=gpsFixture();
+  controller.dispose();
+  const exports={};
+  new Function('require','exports','window',outputText)(id=>id.endsWith('travelGps.mjs')?{travelGps}:require(id),exports,target);
+  let current,tree;
+  function Probe(){
+    const [denied,setDenied]=React.useState(false);
+    const [travel,live,blocked]=exports.useTravelGps({
+      onPending(){setDenied(false);},onFix(){},onFailure(_,value){setDenied(value);},
+    });
+    React.useEffect(()=>{if(denied)travel.stop();},[denied,travel]);
+    current={travel,live,blocked};
+    return null;
+  }
+  act(()=>{tree=create(React.createElement(Probe));});
+  act(()=>current.travel.start(true));
+  act(()=>calls[0].fail({code:1}));
+  assert.equal(current.live,false);
+  assert.equal(current.blocked,true);
+  act(()=>current.travel.start(true));
+  assert.equal(current.blocked,false);
+  act(()=>calls[1].ok(position(41)));
+  assert.equal(current.live,true);
+  act(()=>tree.unmount());
+});
+
+test('map proximity alerts cannot request location from a restored or fixed origin',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const page=readFileSync(new URL('../pages/hub/poker-near-me/[pnmTab].js',import.meta.url),'utf8');
+  const start=page.indexOf('  // ---------- Geofence monitoring');
+  const gate=page.slice(start,page.indexOf('geofenceRef.current.start(',start));
+  assert.match(gate,/if \(!liveGps\) return;/);
+  assert.match(page,/\[liveGps, userLocation, allVenuesForMap, preferences.geofenceAlerts\]/);
+});
