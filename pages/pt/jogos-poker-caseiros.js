@@ -95,7 +95,7 @@ export default function PtHomeGamesPage() {
 
       <UniversalHeader pageDepth={2} />
 
-      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '28px 18px 72px' }}>
+      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '28px 18px 16px' }}>
         <header style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: '24px 22px', marginBottom: 24 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
             Smarter.Poker Em Portugues

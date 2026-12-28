@@ -122,7 +122,7 @@ const chromeFrame = {
 
 const styles = {
   page: { minHeight: '100vh', background: '#050811', color: '#e2e8f0', fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' },
-  container: { maxWidth: 1040, margin: '0 auto', padding: '32px 20px 96px' },
+  container: { maxWidth: 1040, margin: '0 auto', padding: '32px 20px 16px' },
   breadcrumbs: { display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 13, color: '#94a3b8', marginBottom: 18 },
   crumbLink: { color: '#38bdf8', textDecoration: 'none' },
   crumbSep: { color: '#475569' },
