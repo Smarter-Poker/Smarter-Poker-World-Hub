@@ -430,3 +430,17 @@ test('every legacy discovery slug still redirects and keeps its query string', (
     );
   }
 });
+
+test('phone discovery keeps the active page title once, secondary headings and reachable controls on standalone pages', () => {
+  const page = read('pages/hub/poker-near-me/[pnmTab].js');
+  for (const key of ['live','map','venues','saved','events','more']) {
+    assert.ok(page.includes("leadingPrimary === '" + key + "' ? 'pnm-route-announcer' : undefined"));
+    assert.ok(page.includes('id="pnm-section-' + key + '-title"'));
+  }
+  const styles = read('src/styles/worlds/poker-near-me-smarterdesign.css');
+  assert.ok(styles.includes('body:is(.world-poker-near-me,:has(.pnm-explore)) nav.pnm-explore'));
+  assert.match(styles, /\.pnm-content > \.sd-alert-bar button \{width:100%/);
+  const calendar = read('pages/hub/events-calendar.js');
+  assert.ok(calendar.includes('Events Within ${distance} Mi'));
+  assert.doesNotMatch(calendar, /Events Across The Country/);
+});

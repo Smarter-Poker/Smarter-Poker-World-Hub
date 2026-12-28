@@ -759,6 +759,7 @@ body.world-poker-near-me :is(button, a):where(:not(
 }
 
 /* Route changes happen without remounting the discovery application */
+body.world-poker-near-me .pnm-content > .sd-alert-bar .sd-alert-bar-copy,
 body.world-poker-near-me .pnm-route-announcer {
     position: absolute !important;
     width: 1px !important;

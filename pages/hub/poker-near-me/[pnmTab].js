@@ -3438,17 +3438,19 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-live-title"
       data-tutorial="live"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <span className="pnm-live-dot pnm-section__live-dot" aria-hidden="true" />
-        <h2 id="pnm-section-live-title" className="pnm-section__title">Cash Games Near Me</h2>
-        <p className="pnm-section__hint">
-          {liveDataMode === 'estimated' || liveDataMode === 'mixed'
-            ? 'Estimated Counts Use Qualified Saved Observations, Not A Current Live Report.'
-            : liveDataMode === 'catalog'
-              ? 'Listed Games Are Available, But Current Table Counts Are Unknown.'
-            : 'Table Counts Come From The Live Games Feed.'}
-        </p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'live' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <span className="pnm-live-dot pnm-section__live-dot" aria-hidden="true" />
+          <h2 id="pnm-section-live-title" className="pnm-section__title">Cash Games Near Me</h2>
+          <p className="pnm-section__hint">
+            {liveDataMode === 'estimated' || liveDataMode === 'mixed'
+              ? 'Estimated Counts Use Qualified Saved Observations, Not A Current Live Report.'
+              : liveDataMode === 'catalog'
+                ? 'Listed Games Are Available, But Current Table Counts Are Unknown.'
+              : 'Table Counts Come From The Live Games Feed.'}
+          </p>
+        </PokerNearMePanelShell>
+      </div>
       <LazyPanel eager={leadingPrimary === 'live'} minHeight={320}>
         <TabErrorBoundary>
           {/* WIRING FIX: LiveGamesFeed declares `checkinCounts = {}` and the page
@@ -3482,10 +3484,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-map-title"
       data-tutorial="map"
     >
-      <header className="pnm-section__head">
-        <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
-        <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
-      </header>
+      <div className={leadingPrimary === 'map' ? 'pnm-route-announcer' : undefined}>
+        <header className="pnm-section__head">
+          <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
+          <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
+        </header>
+      </div>
       <LazyPanel eager={leadingPrimary === 'map'} minHeight={360}>
         <TabErrorBoundary>
           <MapTabPanel
@@ -3513,10 +3517,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-saved-title"
       data-tutorial="saved"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-saved-title" className="pnm-section__title">Saved Poker Places</h2>
-        <p className="pnm-section__hint">Rooms, Tours And Series You Have Favourited, In One Place.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'saved' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-saved-title" className="pnm-section__title">Saved Poker Places</h2>
+          <p className="pnm-section__hint">Rooms, Tours And Series You Have Favourited, In One Place.</p>
+        </PokerNearMePanelShell>
+      </div>
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
       <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
         <TabErrorBoundary>
@@ -3547,10 +3553,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-venues-title"
       data-tutorial="venues"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-venues-title" className="pnm-section__title">Rooms And Venues</h2>
-        <p className="pnm-section__hint">Casinos, Card Rooms, Clubs And Home Games Sorted By Distance. Tap The Heart To Save One.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'venues' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-venues-title" className="pnm-section__title">Rooms And Venues</h2>
+          <p className="pnm-section__hint">Casinos, Card Rooms, Clubs And Home Games Sorted By Distance. Tap The Heart To Save One.</p>
+        </PokerNearMePanelShell>
+      </div>
       <TabErrorBoundary>
         {hasSearched && (venueLoading || firstPaintSkeleton) ? (
           renderSkeletons(VENUE_SKELETON_CARDS)
@@ -3573,10 +3581,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-events-title"
       data-tutorial="events"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-events-title" className="pnm-section__title">Events And Tournaments</h2>
-        <p className="pnm-section__hint">The Daily List, Travelling Tours, Festival Series And The Calendar.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'events' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-events-title" className="pnm-section__title">Events And Tournaments</h2>
+          <p className="pnm-section__hint">The Daily List, Travelling Tours, Festival Series And The Calendar.</p>
+        </PokerNearMePanelShell>
+      </div>
       <PokerNearMePanelShell as="div" className="pnm-section__frame" bodyClassName="pnm-anchor-well">
       <nav className="pnm-sub-tabs" aria-label="Events sections">
         {EVENT_SECTIONS.map((sub) => {
@@ -3699,10 +3709,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-more-title"
       data-tutorial="more"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-more-title" className="pnm-section__title">Discovery Tools</h2>
-        <p className="pnm-section__hint">Best Time To Go, Road Trips, The Social Feed, Game Alerts, Near Me Now And Trip Costs.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'more' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-more-title" className="pnm-section__title">Discovery Tools</h2>
+          <p className="pnm-section__hint">Best Time To Go, Road Trips, The Social Feed, Game Alerts, Near Me Now And Trip Costs.</p>
+        </PokerNearMePanelShell>
+      </div>
       <TabErrorBoundary>
         <MoreTabPanel
           activeMoreTab={activeMoreTab}
