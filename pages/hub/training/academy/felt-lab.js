@@ -128,7 +128,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
             id="main"
             data-training-authority={ACADEMY_PROVENANCE.authority}
             className={`smarterdesign ${styles.page}`}
-            style={{ paddingBottom: 12 }}
+            style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
           >
             <AcademyShellHeader activeTab="practice"
               pageTitle="Practice Table"

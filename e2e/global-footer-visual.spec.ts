@@ -1156,11 +1156,13 @@ test('world page scroll ends at one footer after direction changes', async ({ pa
     await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
       <style>${css.replace(/env\(safe-area-inset-bottom[^)]*\)/g, inset + 'px')}
         * { box-sizing: border-box }
+        #__next > div { min-height: inherit }
+        [data-sp-scroll-shell="docked"] { min-height: 100dvh !important }
         .sd-guest-bar { margin-top: 56px; height: 57px }
         [data-bottom-nav-clearance], nav { height: var(--sp-footer-dock-height) }
         nav { position: fixed; bottom: 0; width: 100% }
       </style>
-      <div id="__next"><div data-sp-scroll-shell="docked" style="min-height:100dvh">
+      <div id="__next"><div data-sp-scroll-shell="docked">
         <aside class="sd-guest-bar sd-guest-bar--below-header"></aside>
         <div data-sp-page-transition style="min-height:100dvh">
           <main class="notifications-page" style="min-height:100vh; padding-bottom:70px"></main>
@@ -1193,7 +1195,6 @@ test('world page scroll ends at one footer after direction changes', async ({ pa
     const guest = await page.evaluate(() => {
       const shell = document.querySelector<HTMLElement>('[data-sp-scroll-shell]')!;
       shell.removeAttribute('data-sp-scroll-shell');
-      shell.style.minHeight = 'inherit';
       shell.replaceChildren(shell.firstElementChild!);
       const overflow = () => document.documentElement.scrollHeight - innerHeight;
       const landing = overflow();
