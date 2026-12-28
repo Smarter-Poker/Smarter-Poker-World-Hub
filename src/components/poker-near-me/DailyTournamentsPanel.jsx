@@ -610,7 +610,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
       {filtered.length === 0 && (
         <div style={{ textAlign: 'center', padding: 40, color: '#9fbacc' }}>
           <p style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>No Tournaments Found For {selectedDay}</p>
-          <p style={{ fontSize: 13 }}>Try Another Day, Adjust Filters, Or Enable GPS To See Tournaments Near You.</p>
+          <p style={{ fontSize: 13 }}>Try Another Day, Adjust Filters, Or Choose An Area To See Tournaments Near You.</p>
         </div>
       )}
 

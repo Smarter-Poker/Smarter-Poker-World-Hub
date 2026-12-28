@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -101,10 +101,21 @@ export async function getServerSideProps({ req, res, query }) {
 }
 
 export default function BarPokerLeagueSoftwarePage() {
+  const [leaguePlayers, setLeaguePlayers] = useState(24);
+  const [finishPlace, setFinishPlace] = useState(1);
+  const safeEntrants = Math.max(4, Math.min(200, Number(leaguePlayers) || 24));
+  const safePlace = Math.max(1, Math.min(safeEntrants, Number(finishPlace) || 1));
+  const basePoints = Math.round(Math.sqrt(safeEntrants) * (10 / Math.sqrt(safePlace)));
+  const attendanceBonus = 5;
+  const totalSeasonPoints = basePoints + attendanceBonus;
+
   const jsonLd = [
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
+      '@id': `${PAGE_URL}#software`,
+      isPartOf: { '@id': 'https://smarter.poker/club-commander#software' },
+      provider: { '@type': 'Organization', '@id': 'https://smarter.poker/#organization', name: 'Smarter.Poker', url: 'https://smarter.poker' },
       name: 'Club Commander Bar Poker League & Pub Poker Management Software',
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',
@@ -245,6 +256,30 @@ export default function BarPokerLeagueSoftwarePage() {
               ))}
             </tbody>
           </table>
+        </section>
+
+        <section aria-labelledby="league-points-calc-heading" data-testid="bar-league-points-calculator" style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: 22, marginBottom: 24 }}>
+          <h2 id="league-points-calc-heading" style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>
+            Interactive Bar Poker League Season Points Calculator
+          </h2>
+          <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#94a3b8' }}>
+            Preview Weekly Bar League Points Using Our Balanced Field-Size Formula (5-Point Attendance Bonus + Finish Multiplier).
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-end' }}>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
+              Total Entrants Tonight
+              <input type="number" min={4} max={200} value={leaguePlayers} onChange={(e) => setLeaguePlayers(e.target.value)} style={{ width: 130, minHeight: 40, padding: '6px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+            </label>
+            <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
+              Finish Position
+              <input type="number" min={1} max={safeEntrants} value={finishPlace} onChange={(e) => setFinishPlace(e.target.value)} style={{ width: 130, minHeight: 40, padding: '6px 10px', background: '#050b14', border: '1px solid rgba(148,184,224,0.35)', color: '#f8fafc', fontSize: 14 }} />
+            </label>
+            <div style={{ padding: '10px 16px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', minHeight: 40 }}>
+              <span style={{ fontSize: 12, color: '#94a3b8', display: 'block' }}>Weekly League Score</span>
+              <strong style={{ fontSize: 20, color: '#38bdf8' }}>{totalSeasonPoints} Pts</strong>
+              <span style={{ fontSize: 11.5, color: '#cbd5e1', marginLeft: 8 }}>({basePoints} Finish + {attendanceBonus} Attendance)</span>
+            </div>
+          </div>
         </section>
 
         <section aria-labelledby="league-faq-heading" style={{ background: '#0a1628', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>

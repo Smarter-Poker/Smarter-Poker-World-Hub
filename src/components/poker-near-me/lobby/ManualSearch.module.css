@@ -1,0 +1,8 @@
+.search {
+  display:flex;
+  gap:10px;
+  border-radius:18px;
+  margin-top:8px;
+  box-shadow:inset 0 1px 0 #93cfff66,0 8px 18px #0005;
+}
+.search button {min-width:156px;min-height:44px}

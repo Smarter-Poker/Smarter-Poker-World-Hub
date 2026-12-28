@@ -113,6 +113,24 @@ const FEED_ITEMS = [
     guid: 'sp-corporate-office-poker-nights',
     description: 'Host Company Team-Building Poker Nights And Multi-Table Office Events With Browser Smart TV Clocks And QR Check-In.',
   },
+  {
+    title: 'Club Commander Vs. PPPoker (Live Felt Home Games)',
+    link: `${SITE}/club-commander/vs-pppoker`,
+    guid: 'sp-vs-pppoker',
+    description: 'Zero-Rake Live Felt Home Game Software With Smart TV Blind Clocks, Mobile Waitlists, And Local Discovery.',
+  },
+  {
+    title: 'College, Campus & Fraternity Poker Night Tournament Software',
+    link: `${SITE}/club-commander/college-and-fraternity-poker-nights`,
+    guid: 'sp-college-fraternity-poker-nights',
+    description: 'Run Campus Poker Club Nights And Fraternity Philanthropy Tournaments With Browser Smart TV Clocks And Printable QR Posters.',
+  },
+  {
+    title: 'Bachelor Party & Private Event Poker Tournament Software',
+    link: `${SITE}/club-commander/bachelor-party-and-private-event-poker`,
+    guid: 'sp-bachelor-party-private-event-poker',
+    description: 'Cast A Pro Smart TV Blind Clock, Calculate Starting Chip Stacks, And Split Payouts Automatically For Private Poker Events.',
+  },
 ];
 
 function escapeXml(str) {

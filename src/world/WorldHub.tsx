@@ -25,6 +25,7 @@ import { orderWorldHubCards } from '../orbs/manifest/hubCardOrder';
 import { getHubSection, getPortalSection, getHubViewCards, HUB_SECTION_PORTALS } from '../orbs/manifest/hubCardSections';
 import { NeuronLights } from './components/NeuronLights';
 import { useLaunchAnimation } from './components/LaunchPad';
+import { beginHubOpening, browserRecordFirstSignInOpening } from '../lib/firstSignInOpening.mjs';
 import { useCinematicIntro } from './components/CinematicIntro';
 import { useReturnBurst } from './components/ReturnBurst';
 import { HubErrorBoundary } from '../components/ui/HubErrorBoundary';
@@ -292,7 +293,7 @@ function ProfileOrbInline({ onClick, size = 48, avatarUrl }: ProfileOrbInlinePro
 // Outlives a remount between asking for a panel and the address being cleaned.
 let pendingPanel: string | null = null;
 
-export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }: { tutorialReady?: boolean; onOpenCardCustomizer?: () => void } = {}) {
+export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer, sentToFirstScreen }: { sentToFirstScreen?: { current: boolean }; tutorialReady?: boolean; onOpenCardCustomizer?: () => void } = {}) {
     // Get store actions for navigation
     const selectOrb = useWorldStore((state) => state.selectOrb);
     const exitOrb = useWorldStore((state) => state.exitOrb);
@@ -418,26 +419,29 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     // gets the correct value on first render (useEffect would be too late)
     // ═══════════════════════════════════════════════════════════════════════
     const [shouldShowCinematic] = useState(() => {
-        // Must check during initial state - useEffect runs AFTER first render
-        if (typeof window !== 'undefined') {
-            if (sessionStorage.getItem('signin_opening_played') === 'true') {
-                sessionStorage.removeItem('signin_opening_played');
-                sessionStorage.removeItem('just_authenticated');
-                return false;
-            }
-            const justAuthenticated = sessionStorage.getItem('just_authenticated');
-            if (justAuthenticated === 'true') {
-                // Clear immediately to prevent re-triggering
-                sessionStorage.removeItem('just_authenticated');
-                console.log('[WorldHub] 🎬 Login detected! Triggering cinematic intro...');
-                return true;
-            }
-        }
-        return false;
+        try {
+            // The dynamic Hub can finish loading after the redirect has begun.
+            return !sentToFirstScreen?.current && sessionStorage.getItem('just_authenticated') === 'true'
+                && sessionStorage.getItem('signin_opening_played') !== 'true';
+        } catch { return false; }
     });
-
-    // Cinematic intro state (ONLY for login)
     const { showIntro, introComplete, CinematicIntroComponent } = useCinematicIntro(shouldShowCinematic);
+
+    // Only a committed Hub may consume the login flags. Preserve the account
+    // record before clearing them so the next page cannot repeat the film.
+    useLayoutEffect(() => {
+        const userId = getAuthUserId();
+        if (!introComplete) return beginHubOpening(userId);
+        try {
+            if (sessionStorage.getItem('signin_opening_played') === 'true' || shouldShowCinematic) {
+                if (userId) {
+                    browserRecordFirstSignInOpening(userId);
+                    sessionStorage.removeItem('signin_opening_played');
+                }
+                sessionStorage.removeItem('just_authenticated');
+            }
+        } catch { /* storage unavailable */ }
+    }, [introComplete, shouldShowCinematic]);
 
     // Return burst is NOT used - no animations on navigation
     const { showBurst, burstComplete, ReturnBurstComponent, triggerBurst } = useReturnBurst();

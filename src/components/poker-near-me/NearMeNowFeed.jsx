@@ -485,7 +485,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                         {!userLocation && onRequestGPS && (
                             <button type="button" className="nmf-cta-btn nmf-cta-gps" onClick={onRequestGPS}>
                                 <PokerNearMeConsoleIcon name="location" />
-                                Enable GPS
+                                Choose Search Area
                             </button>
                         )}
                         {onSwitchTab && (

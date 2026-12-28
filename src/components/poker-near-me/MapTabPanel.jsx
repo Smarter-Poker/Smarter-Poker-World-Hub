@@ -39,7 +39,7 @@ export default function MapTabPanel({
     userLocation,
     mapCenter,
     onMapVenueClick,
-    requestGpsLocation,
+    manual, requestGpsLocation,
     setIframeModal,
     openVenueModal,
 }) {
@@ -168,7 +168,7 @@ export default function MapTabPanel({
                                         </select>
                                     </label>
                                     {requestGpsLocation && (
-                                        <button type="button" className="pnm-map-recenter-control" onClick={requestGpsLocation} aria-label={userLocation ? 'Recenter map on my location' : 'Use my location'}>
+                                        <button type="button" className="pnm-map-recenter-control" onClick={requestGpsLocation} aria-label={manual ? "Enter ZIP Or drop a pin" : userLocation ? 'Recenter map on my location' : 'Use my location'}>
                                             <PokerNearMeConsoleIcon name="location" />
                                         </button>
                                     )}

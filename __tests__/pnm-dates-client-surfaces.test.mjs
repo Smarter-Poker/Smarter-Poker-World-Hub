@@ -55,6 +55,8 @@ async function compiled(path, dependencies = {}) {
   new Function('require', 'module', 'exports', code)((name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
+    if (name.endsWith('/manualOrigin.mjs')) return require('../src/lib/poker-near-me/manualOrigin.mjs');
+    if (name.endsWith('/useOriginPicker')) return {__esModule:true, default: () => ({manual:false, picker:null, open:assert.fail})};
     return chrome;
   }, mod, mod.exports);
   return mod.exports;

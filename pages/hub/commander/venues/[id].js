@@ -8,15 +8,23 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { fetchVenue, venueTitle, venueDescription, venueEntityPath, isPublicVenue } from '../../../../src/lib/commander/venueSeo';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
-import { ArrowLeft, MapPin, Clock, Users, Phone, Globe, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Users, Phone, Globe, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink, QrCode, AlertCircle, CheckCircle } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
-import { getAuthUser } from '../../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueActiveLeagues';
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel.jsx';
+import {
+  ExpressPreRegisterModal,
+  MysteryBountyRevealFeed,
+} from '../../../../src/components/commander/player/TournamentExpressAndMysteryBounty.jsx';
+import {
+  resolvePrepaidTimeLowState,
+  buildPrepaidTimeServicePayload,
+} from '../../../../src/lib/commander/prepaidTimeTopUpHelpers';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import ExpressDoorPassModal from '../../../../src/components/commander/ExpressDoorPassModal';
 import CalendarSubscribeButton from '../../../../src/components/commander/CalendarSubscribeButton';
@@ -260,11 +268,110 @@ export default function VenueDetailPage({ seoVenue = null }) {
   const [viewerUserId, setViewerUserId] = useState(null);
   const [waitPredictions, setWaitPredictions] = useState({});
   const [activeYield, setActiveYield] = useState(null);
+  const [expressModalTournament, setExpressModalTournament] = useState(null);
+  const [currentSeatedSession, setCurrentSeatedSession] = useState(null);
+  const [memberCards, setMemberCards] = useState([]);
+  const [timeActionBusy, setTimeActionBusy] = useState(null);
+  const [timeActionBanner, setTimeActionBanner] = useState(null);
+
+  const resolveBearerToken = useCallback(async () => {
+    try {
+      const fresh = await getFreshAccessToken();
+      if (fresh) return fresh;
+    } catch {
+      /* fallback */
+    }
+    return typeof getAccessToken === 'function' ? getAccessToken() : null;
+  }, []);
 
   useEffect(() => {
     const authUser = getAuthUser();
     setViewerUserId(authUser?.id ? String(authUser.id) : null);
   }, []);
+
+  useEffect(() => {
+    if (!router.isReady || !id) return undefined;
+    let active = true;
+    (async () => {
+      const token = await resolveBearerToken();
+      if (!token || !active) return;
+      const headers = { Authorization: `Bearer ${token}` };
+      const [sessRes, cardsRes] = await Promise.all([
+        fetch('/api/commander/sessions/current', { headers, cache: 'no-store' }).catch(() => null),
+        fetch('/api/user/commander-cards', { headers, cache: 'no-store' }).catch(() => null),
+      ]);
+      if (!active) return;
+      if (sessRes && sessRes.ok) {
+        const sessJson = await sessRes.json().catch(() => ({}));
+        setCurrentSeatedSession(sessJson?.data?.session || sessJson?.session || null);
+      }
+      if (cardsRes && cardsRes.ok) {
+        const cardsJson = await cardsRes.json().catch(() => ({}));
+        setMemberCards(
+          Array.isArray(cardsJson?.data?.memberships) ? cardsJson.data.memberships : []
+        );
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [router.isReady, id, resolveBearerToken]);
+
+  const handlePrepaidTimeAction = async (mode, lowState) => {
+    if (timeActionBusy || !venue?.id) return;
+    setTimeActionBusy(mode);
+    setTimeActionBanner(null);
+    try {
+      const token = await resolveBearerToken();
+      if (!token) {
+        setTimeActionBanner({
+          kind: 'error',
+          text: 'Sign In Required To Request Prepaid Table Time Service.',
+        });
+        return;
+      }
+      const payload = buildPrepaidTimeServicePayload({
+        mode,
+        venueId: venue.id,
+        session: currentSeatedSession,
+        remainingMinutes: lowState.remainingMinutes,
+        minutesRequested: 60,
+      });
+      const res = await fetch('/api/commander/services/request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        setTimeActionBanner({
+          kind: 'error',
+          text:
+            json?.error?.message
+            || (typeof json?.error === 'string' ? json.error : '')
+            || 'Could Not Send Prepaid Time Request To Floor Staff.',
+        });
+        return;
+      }
+      setTimeActionBanner({
+        kind: 'success',
+        text:
+          mode === 'comp'
+            ? 'Comp Balance Table-Time Application Sent To Floor Staff'
+            : 'Prepaid Table-Time Top-Up Runner Dispatched To Your Seat',
+      });
+    } catch {
+      setTimeActionBanner({
+        kind: 'error',
+        text: 'Network Error Sending Table-Time Request. Please Retry.',
+      });
+    } finally {
+      setTimeActionBusy(null);
+    }
+  };
 
   const fetchData = useCallback(async () => {
 
@@ -397,6 +504,11 @@ export default function VenueDetailPage({ seoVenue = null }) {
   }
 
   const activeGames = games.filter(g => g.status !== 'closed');
+  const prepaidTimeState = resolvePrepaidTimeLowState({
+    session: currentSeatedSession,
+    memberships: memberCards,
+    venueId: venue?.id ?? id,
+  });
 
   return (
     <CommanderPageShell>
@@ -482,6 +594,90 @@ export default function VenueDetailPage({ seoVenue = null }) {
             </section>
           )}
 
+          {/* Prepaid Time Low Warning (<= 15m Left) & 1-Tap Top-Up / Comp Balance (P4-23) */}
+          {prepaidTimeState.isLow && (
+            <section
+              role="alert"
+              data-testid="prepaid-time-low-warning"
+              className="rounded-2xl bg-[#0A1829] border-2 border-[#0C55C0] p-4 space-y-3 shadow-xl"
+            >
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[#0C55C0] flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5 text-[#F2F7FF]" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-[#F2F7FF]">
+                      {`Prepaid Time Low Warning (${prepaidTimeState.remainingMinutes}m Left)`}
+                    </p>
+                    <p className="text-xs text-[#BDD0E2] mt-0.5">
+                      {prepaidTimeState.tableNumber
+                        ? `Table ${prepaidTimeState.tableNumber}${prepaidTimeState.seatNumber ? `, Seat ${prepaidTimeState.seatNumber}` : ''} - Top Up Table Time Without Leaving Your Seat`
+                        : '15 Minutes Or Less Remaining On Your Active Club Time Balance'}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  data-testid="prepaid-time-remaining-badge"
+                  className="px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/60 text-xs font-extrabold text-[#EF4444] tabular-nums"
+                >
+                  {`${prepaidTimeState.remainingMinutes}m Left`}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="request-time-topup-btn"
+                  disabled={timeActionBusy !== null}
+                  onClick={() => handlePrepaidTimeAction('topup', prepaidTimeState)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0C55C0] hover:bg-[#1054AE] text-[#F2F7FF] text-xs font-extrabold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                >
+                  {timeActionBusy === 'topup' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Clock className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>Request Time Top-Up</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="apply-comp-balance-btn"
+                  disabled={timeActionBusy !== null}
+                  onClick={() => handlePrepaidTimeAction('comp', prepaidTimeState)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#132A42] hover:bg-[#0C55C0] border border-[#1E3A5F] text-[#F2F7FF] text-xs font-extrabold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                >
+                  {timeActionBusy === 'comp' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Gift className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
+                  )}
+                  <span>Apply Comp Balance</span>
+                </button>
+              </div>
+
+              {timeActionBanner && (
+                <div
+                  role={timeActionBanner.kind === 'error' ? 'alert' : 'status'}
+                  data-testid="prepaid-time-action-banner"
+                  className={`rounded-xl p-2.5 text-xs font-bold flex items-center gap-2 border ${
+                    timeActionBanner.kind === 'success'
+                      ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                      : 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
+                  }`}
+                >
+                  {timeActionBanner.kind === 'success' ? (
+                    <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{timeActionBanner.text}</span>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Check-In Button */}
           <button
             onClick={handleCheckIn}
@@ -503,7 +699,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
           {/* In-Seat Mobile Table-Transfer Queue & Live Runner Order Tracker */}
           <InSeatServiceAndTransferPanel venueId={venue.id} venueName={venue.name} />
 
-          {/* Today's Tournaments - taps into the public live clock */}
+          {/* Today's Tournaments - taps into the public live clock + Express Pre-Register */}
           {venueTournaments.length > 0 && (
             <div className="cmd-panel overflow-hidden">
               <div className="p-4 border-b border-[#445E77] flex items-center gap-2">
@@ -512,32 +708,50 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
               <div className="divide-y divide-[#445E77]">
                 {venueTournaments.map((t) => {
-                  const isLive = ['running', 'paused', 'break', 'hand_for_hand', 'final_table'].includes(t.status);
+                  const statusLower = String(t.status || '').toLowerCase();
+                  const isLive = ['running', 'paused', 'break', 'hand_for_hand', 'final_table'].includes(statusLower);
+                  const canExpressRegister = ['registering', 'running'].includes(statusLower);
                   return (
-                    <button
-                      key={t.id}
-                      onClick={() => router.push(`/hub/commander/tournament/${t.id}/clock`)}
-                      className="w-full flex items-center justify-between p-4 text-left hover:bg-[#132240] transition-colors"
-                    >
-                      <div>
-                        <p className="font-medium text-white">{t.name}</p>
-                        <p className="text-sm text-[#9FB3C8]">
-                          ${t.buyin_amount || 0}{t.buyin_fee ? ` + $${t.buyin_fee}` : ''} {t.tournament_type ? String(t.tournament_type).toUpperCase() : ''}
-                        </p>
-                      </div>
-                      {isLive ? (
-                        <span className="text-xs font-semibold text-[#10B981] border border-[#10B981] rounded px-2 py-1">LIVE</span>
-                      ) : (
-                        <span className="text-xs text-[#9FB3C8]">
-                          {t.scheduled_start ? new Date(t.scheduled_start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}
-                        </span>
+                    <div key={t.id} className="p-4 space-y-2.5 hover:bg-[#132240] transition-colors">
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/hub/commander/tournament/${t.id}/clock`)}
+                        className="w-full flex items-center justify-between text-left"
+                      >
+                        <div>
+                          <p className="font-medium text-white">{t.name}</p>
+                          <p className="text-sm text-[#9FB3C8]">
+                            ${t.buyin_amount || 0}{t.buyin_fee ? ` + $${t.buyin_fee}` : ''} {t.tournament_type ? String(t.tournament_type).toUpperCase() : ''}
+                          </p>
+                        </div>
+                        {isLive ? (
+                          <span className="text-xs font-semibold text-[#10B981] border border-[#10B981] rounded px-2 py-1">LIVE</span>
+                        ) : (
+                          <span className="text-xs text-[#9FB3C8]">
+                            {t.scheduled_start ? new Date(t.scheduled_start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}
+                          </span>
+                        )}
+                      </button>
+                      {canExpressRegister && (
+                        <button
+                          type="button"
+                          data-testid={`venue-express-preregister-btn-${t.id}`}
+                          onClick={() => setExpressModalTournament(t)}
+                          className="w-full min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0C55C0] hover:bg-[#1054AE] text-xs font-extrabold text-[#F2F7FF] flex items-center justify-center gap-2 transition-colors"
+                        >
+                          <QrCode className="w-4 h-4" aria-hidden="true" />
+                          <span>Express Pre-Register (Cage Fast-Lane QR)</span>
+                        </button>
                       )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
             </div>
           )}
+
+          {/* Live Mystery-Bounty Envelope Reveal Feed (P4-26) */}
+          <MysteryBountyRevealFeed tournaments={venueTournaments} />
 
           {/* Club Social Page - public view link + owner-only manage link */}
           {socialPageSlug && (
@@ -790,6 +1004,14 @@ export default function VenueDetailPage({ seoVenue = null }) {
           )}
         </main>
       </div>
+
+      {expressModalTournament && (
+        <ExpressPreRegisterModal
+          tournament={expressModalTournament}
+          venueName={venue.name}
+          onClose={() => setExpressModalTournament(null)}
+        />
+      )}
     </>
     </CommanderPageShell>
   );

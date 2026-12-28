@@ -1,3 +1,5 @@
+import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * EVENTS CALENDAR — Unified Tournament Search Engine
@@ -52,7 +54,7 @@ const EVENTS_CALENDAR_FAQS = [
   },
   {
     question: 'Can I Search The Poker Events Calendar By City, State, Or Buy-In?',
-    answer: 'Yes. Players Can Filter Live Poker Tournaments By State, City, Date Range, Buy-In Tier, Guaranteed Prize Pool ($GTD), Game Type (NLH, PLO, Mixed), And GPS Distance.',
+    answer: 'Yes. Players Can Filter Live Poker Tournaments By State, City, Date Range, Buy-In Tier, Guaranteed Prize Pool ($GTD), Game Type (NLH, PLO, Mixed), And Distance.',
   },
   {
     question: 'Is The Smarter.Poker Events Calendar Free To Use?',
@@ -827,7 +829,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         console.warn('[EventsCalendar] Failed to parse saved location:', storageError);
       }
     }
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+    if (!manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (!isMounted || request !== locationRequestRef.current) return;
@@ -1184,6 +1186,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     setUserLocation(null);
   };
 
+  const origin = useOriginPicker(userLocation, setUserLocation);
   const handleLocationChange = (loc) => {
     locationRequestRef.current += 1;
     setUserLocation(loc);
@@ -1347,6 +1350,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         <span className="sr-only" role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap' }}>
           {loading ? 'Loading Poker Events' : `${(dayOfWeek ? dateGroups.totalFiltered : totalCount).toLocaleString()} Poker Events Found`}
         </span>
+        {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
+          {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
+        </button>}
         <details className="ec-map-filter-disclosure">
           <summary>Filters And Location{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}</summary>
         {/* ── Location Active Strip — always at top, just below Global Header ── */}
@@ -1354,7 +1360,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           {userLocation ? (
             <div className="pnm-location-pill">
               <PokerNearMeConsoleIcon name="location" className="ec-control-icon" />
-              <span className="pnm-location-label">Location Active</span>
+              {origin.manual ? <button type="button" onClick={origin.open}>Change Area</button> : <span className="pnm-location-label">Location Active</span>}
               {userLocation.label && userLocation.label !== 'My Location' && (
                 <span className="pnm-location-city">{userLocation.label}</span>
               )}
@@ -1369,11 +1375,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             <button
               type="button"
               className="ec-gps-btn"
-              onClick={() => { locationRequestRef.current += 1; setShowLocationModal(true); }}
+              onClick={() => { locationRequestRef.current += 1; if (manualOnly()) origin.open(); else setShowLocationModal(true); }}
               id="ec-location-btn"
             >
               <PokerNearMeConsoleIcon name="location" className="ec-control-icon" />
-              Set Location
+              {origin.manual ? 'Enter ZIP Or Drop A Pin' : 'Set Location'}
             </button>
           )}
         </PokerNearMePanelShell>
@@ -1767,6 +1773,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       </main>
 
       {/* Location Modal */}
+      {origin.picker}
       <LocationModal
         isOpen={showLocationModal}
         onClose={() => setShowLocationModal(false)}

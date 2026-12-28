@@ -204,4 +204,25 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Run Company Team-Building Poker Nights And Multi-Table Office Tournaments With Browser Smart TV Clocks, QR Check-In, And Printable Rules.',
   },
+  {
+    slug: 'vs-pppoker',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. PPPoker (Live Home Games)',
+    summary:
+      'Compare Zero-Rake Live In-Person Felt Home Game Software, Smart TV Clocks, And Local Discovery Against Virtual Club Apps.',
+  },
+  {
+    slug: 'college-and-fraternity-poker-nights',
+    category: 'Feature',
+    cardHeading: 'College & Campus Poker Night Software',
+    summary:
+      'Run Campus Poker Club Nights And Fraternity Philanthropy Tournaments With Browser Smart TV Clocks, QR Check-In, And Printable Rules.',
+  },
+  {
+    slug: 'bachelor-party-and-private-event-poker',
+    category: 'Feature',
+    cardHeading: 'Bachelor Party & Private Event Poker',
+    summary:
+      'Host Bachelor Party And Private Event Poker Tournaments With Pro Smart TV Blind Clocks, Chip Setup Guides, And Automatic Payout Splits.',
+  },
 ];

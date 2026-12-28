@@ -1,3 +1,5 @@
+import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  HOME GAMES - Find Poker Home Games Near You
@@ -455,7 +457,7 @@ export default function HomeGamesPage() {
             setUserLocation(null);
             setGpsLocationLabel(null);
             try {
-                const saved = localStorage.getItem('sp-user-gps');
+                const saved = (!manualOnly() || savedDiscovery()) && localStorage.getItem('sp-user-gps');
                 if (saved) {
                     const parsed = JSON.parse(saved);
                     if (Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)
@@ -465,7 +467,7 @@ export default function HomeGamesPage() {
                         setUserLocation(area);
                         // A sibling picker can leave a precise coordinate or street label.
                         const city = typeof parsed.label === 'string' && /^[\p{L} .'’-]{1,65}, [A-Z]{2}$/u.test(parsed.label);
-                        setGpsLocationLabel(city ? parsed.label : 'General Location');
+                        setGpsLocationLabel(manualOnly() ? (parsed.source === 'zip' ? parsed.label : 'Dropped Pin') : city ? parsed.label : 'General Location');
                     }
                 }
             } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
@@ -502,7 +504,10 @@ export default function HomeGamesPage() {
         window.dispatchEvent(new Event('sp_user_gps_updated'));
     };
 
+    // The existing storage listener applies the privacy-preserving coarse point.
+    const origin = useOriginPicker(userLocation, () => {});
     const requestGpsLocation = () => {
+        if (manualOnly()) return origin.open();
         if (typeof navigator === 'undefined' || !navigator.geolocation) return;
         invalidateGpsRequest();
         const request = gpsRequestRef.current;
@@ -714,6 +719,9 @@ export default function HomeGamesPage() {
                                 />
                             </form>                    </header>
 
+        {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
+          {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
+        </button>}
                     <div className="hgd-layout">
                         <details className="pnm-map-directory-filters">
                             <summary>Filters, Location And Hosting</summary>
@@ -737,7 +745,7 @@ export default function HomeGamesPage() {
                                     disabled={gpsLoading}
                                 >
                                     <PokerNearMeConsoleIcon name="location" />
-                                    <span>{gpsLoading ? 'Locating...' : 'Enable GPS'}</span>
+                                    <span>{origin.manual ? 'ZIP Or Pin' : gpsLoading ? 'Locating...' : 'Enable GPS'}</span>
                                 </button>
                             ) : null}
 
@@ -785,7 +793,7 @@ export default function HomeGamesPage() {
                                         </select>
                                     </div>
                                     {!userLocation ? (
-                                        <small id="home-games-radius-hint">Enable Location To Filter By Distance.</small>
+                                        <small id="home-games-radius-hint">Choose An Area To Filter By Distance.</small>
                                     ) : null}
                                 </div>
 
@@ -997,11 +1005,12 @@ export default function HomeGamesPage() {
                         <PokerNearMeConsoleIcon name="location" />
                         <div>
                             <span>Location Signal</span>
-                            <strong>{gpsLocationLabel || 'GPS Not Enabled'}</strong>
+                            <strong>{gpsLocationLabel || (origin.manual ? 'Choose An Area' : 'GPS Not Enabled')}</strong>
                         </div>
                     </PokerNearMePanelShell>
                 </main>
 
+                {origin.picker}
                 <LocationEnableModal
                     isOpen={showLocationModal}
                     onClose={() => setShowLocationModal(false)}

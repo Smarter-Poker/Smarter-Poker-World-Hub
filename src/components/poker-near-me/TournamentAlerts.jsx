@@ -450,7 +450,7 @@ function AccountAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userL
                         </div>
                         {!center && (
                             <p className="ta-no-matches__hint">
-                                Enable Location To Filter Alert Matches By Distance.
+                                Choose A Search Area To Filter Alert Matches By Distance.
                             </p>
                         )}
                     </div>

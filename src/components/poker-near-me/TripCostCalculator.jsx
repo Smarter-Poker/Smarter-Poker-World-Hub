@@ -64,7 +64,7 @@ export default function TripCostCalculator({ venues = [], userLocation }) {
         const distanceUnavailableReason = distanceKnown
             ? null
             : !userLocation
-                ? 'Enable GPS to include gas in this estimate'
+                ? 'Choose a search area to include gas in this estimate'
                 : 'We do not have coordinates for this venue, so gas is not included';
 
         const distance = distanceKnown

@@ -138,6 +138,7 @@ export default function ClubCommanderEsPage() {
           links={[
             { href: '/hub/poker-near-me/claim-venue', label: 'Reclamar Mi Sala' },
             { href: '/club-commander/demo', label: 'Ver Demo Club Commander' },
+            { href: '/es/juegos-poker-caseros', label: 'Juegos De Poker Caseros En Espanol' },
             { href: '/club-commander', label: 'English Hub' },
           ]}
         />
