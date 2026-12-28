@@ -116,6 +116,7 @@ test('the limit holds, the change\'s own tests go first, and what is left is cou
     assert.deepEqual(pick(tests, record, 12), { run: ['tests/mine.test.mjs', 'tests/quick.test.mjs'], left: 1 });
     assert.equal(pick(tests, record, 60).left, 0);
     assert.equal(pick(tests, { seconds: { 'tests/slow.test.mjs': 30 } }, 60).left, 1, 'one slow rule never takes the time of dozens');
+    assert.equal(pick([{ ...tests[0], names: true }], { seconds: { 'tests/slow.test.mjs': 30 } }, 60).left, 0, 'a slow test of the very file that changed runs (#5071)');
 });
 
 // It was 60 seconds for one day. In that day it left out 23 of the 25 tests that then refused somebody

@@ -54,7 +54,7 @@ const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // The REAL module, not a copy of it. The older DiamondWalletUtils.test.js
-// recreates its subjects ("these mirror the implementations"), which passes
+// (gone 2026-12-28) recreated its subjects ("these mirror the implementations"), which passed
 // happily on a broken implementation.
 const { matchesFilter, applyFilterToQuery, LEDGER_FILTERS } = require(
   join(ROOT, 'src/lib/diamonds/ledgerFilters.js')

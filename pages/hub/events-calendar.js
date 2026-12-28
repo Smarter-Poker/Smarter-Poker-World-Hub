@@ -1,5 +1,5 @@
 import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
+import { manualOnly, manualArea } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { savedDiscovery } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * EVENTS CALENDAR — Unified Tournament Search Engine
@@ -805,7 +805,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const request = ++locationRequestRef.current;
     
     // Attempt to restore location from localStorage (poker-near-me shared state)
-    const saved = savedDiscovery() && localStorage.getItem('sp-user-gps');
+    const saved = savedDiscovery() && (manualOnly() ? JSON.stringify(manualArea()) : localStorage.getItem('sp-user-gps'));
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -1181,12 +1181,15 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     setSortBy('date');
     setSearchQuery('');
     setSearchInput('');
-    setDistance('50');
+    setDistance(String(manualOnly() && savedDiscovery()?.radius || 50));
     setDayOfWeek('');
     setUserLocation(null);
   };
 
-  const origin = useOriginPicker(userLocation, setUserLocation);
+  const origin = useOriginPicker(userLocation, point => {
+    setUserLocation(point);
+    setDistance(String(point.radius));
+  });
   const handleLocationChange = (loc) => {
     locationRequestRef.current += 1;
     setUserLocation(loc);
@@ -1510,10 +1513,10 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
               <select
                 className="ec-filter-select"
                 value={distance}
-                onChange={e => setDistance(e.target.value)}
+                onChange={e => { origin.rememberRadius(e.target.value); setDistance(e.target.value); }}
                 id="ec-distance"
               >
-                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.key === 'any' ? d.label : (formatRadiusOption(Number(d.key), distanceUnit) || d.label)}</option>)}
+                {DISTANCE_OPTIONS.filter(d => !origin.manual || Number(d.key) <= 150).map(d => <option key={d.key} value={d.key}>{d.key === 'any' ? d.label : (formatRadiusOption(Number(d.key), distanceUnit) || d.label)}</option>)}
               </select>
             </div>
           )}

@@ -336,7 +336,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (state && /^[A-Za-z]{2}$/.test(state.trim())) setSelectedState(state.trim().toUpperCase());
         if (buyin && ['under500','500-2000','2000+'].includes(buyin)) setBuyinFilter(buyin);
         if (minGtd && /^\d+$/.test(minGtd)) setMinGuaranteed(minGtd);
-        if (distance && ['10','25','50','100','150','250','500','1000'].includes(distance)) setDistanceFilter(distance);
+        if (!(manualOnly() && savedDiscovery()) && distance && ['10','25','50','100','150','250','500','1000'].includes(distance)) setDistanceFilter(distance);
         if (sort) setSortBy(sort);
         if (status && SERIES_STATUS_FILTERS.includes(status)) setSelectedStatus(status);
         setIsInitialized(true);
@@ -393,9 +393,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     // ─── Distance filter: auto-request geolocation ───
     const origin = useOriginPicker(userLocation, point => {
         setUserLocation(point);
-        if (distanceFilter === 'all') setDistanceFilter(String(savedDiscovery()?.radius || 50));
-    });
+        setDistanceFilter(String(point.radius));
+    }, distanceFilter === 'all' ? undefined : distanceFilter);
     const handleDistanceChange = useCallback((val) => {
+        if (manualOnly()) origin.rememberRadius(val);
         setDistanceFilter(val);
         if (val === 'all' || userLocation) return;
         if (manualOnly()) { origin.open(); return; }
@@ -413,7 +414,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         } else {
             console.warn('[Geo] Geolocation not supported');
         }
-    }, [userLocation, origin.open]);
+    }, [userLocation, origin.open, origin.rememberRadius]);
 
     // ─── Initial GPS for map centering ONLY ───
     useEffect(() => {
@@ -421,7 +422,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         if (!scope && manualOnly()) return;
         if (scope) {
             setUserLocation(scope);
-            setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
+            setDistanceFilter(manualOnly() ? String(scope.radius) : new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
             return;
         }
 
@@ -803,7 +804,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         setSelectedState('all');
         setBuyinFilter('all');
         setMinGuaranteed('');
-        setDistanceFilter('all');
+        setDistanceFilter(manualOnly() && savedDiscovery() ? String(savedDiscovery().radius) : 'all');
         setSortBy('date');
     }, []);
 
@@ -973,15 +974,15 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         </select>
 
                         <select className="pnm-filter-select" value={distanceFilter} onChange={e => handleDistanceChange(e.target.value)} aria-label="Filter by distance">
-                            <option value="all">Within: Any Distance</option>
+                            {(!origin.manual || !userLocation) && <option value="all">Within: Any Distance</option>}
                             <option value="10">Within 10 Miles</option>
                             <option value="25">Within 25 Miles</option>
                             <option value="150">Within 150 Miles</option>
                             <option value="50">Within 50 Miles</option>
                             <option value="100">Within 100 Miles</option>
-                            <option value="250">Within 250 Miles</option>
-                            <option value="500">Within 500 Miles</option>
-                            <option value="1000">Within 1,000 Miles</option>
+                            {(!origin.manual || !userLocation) && <option value="250">Within 250 Miles</option>}
+                            {(!origin.manual || !userLocation) && <option value="500">Within 500 Miles</option>}
+                            {(!origin.manual || !userLocation) && <option value="1000">Within 1,000 Miles</option>}
                         </select>
                         {distanceFilter !== 'all' && !userLocation && (
                             <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>

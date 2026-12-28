@@ -28,7 +28,7 @@ async function homeGamePod(fetchPage) {
     state,
     render() {
       cursor = 0;
-      const args = { ...scope, filters: state.filters, podHomeGames: state.games, userLocation: { lat: 30, lng: -97 }, loading: false };
+      const args = { manual: false, ...scope, filters: state.filters, podHomeGames: state.games, userLocation: { lat: 30, lng: -97 }, loading: false };
       return new Function(...Object.keys(args), `${body}; return { search: handleSearch, more: typeof handleLoadMore === 'function' ? handleLoadMore : null, clear: typeof handleClearSearch === 'function' ? handleClearSearch : null, busy: typeof discovering === 'boolean' ? discovering : false, error: discoverError };`)(...Object.values(args));
     },
     unmount() { cleanups.forEach(fn => fn?.()); },

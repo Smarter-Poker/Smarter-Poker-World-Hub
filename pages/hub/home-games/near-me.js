@@ -1,5 +1,5 @@
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { discoverPages } from '../../../src/lib/home-games/savedSearchMatch.mjs';
 // ═══════════════════════════════════════════════════════════════════════
 //  HOME GAMES NEAR ME
@@ -280,11 +280,12 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     }
   }, []);
 
-  const origin = useOriginPicker(coords, ({lat,lng}) => {
+  const origin = useOriginPicker(coords, ({lat,lng,radius:chosen}) => {
+    setRadius(chosen);
     setCoords({lat,lng});
     setMode('nearby');
-    search({lat,lng,radiusMiles:radius});
-  });
+    search({lat,lng,radiusMiles:chosen});
+  }, radius);
   const requestGeolocation = useCallback(() => {
     if (manualOnly()) return origin.open();
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -332,9 +333,10 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   // tap "Use My Location" or search directly by state and city.
   useEffect(() => {
     try {
-      const initialRadius = homeGameRadius(new URLSearchParams(window.location.search).get('radius'), savedDiscovery());
+      const storedArea = manualOnly() && manualArea();
+      const initialRadius = storedArea?.radius || homeGameRadius(new URLSearchParams(window.location.search).get('radius'), savedDiscovery());
       setRadius(initialRadius);
-      const saved = (!manualOnly() || savedDiscovery()) && typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
+      const saved = storedArea ? JSON.stringify(storedArea) : !manualOnly() && typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
         if (
@@ -344,7 +346,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           && Math.abs(parsed.lng) <= 180
           && parsed.time
           && (Date.now() - parsed.time) >= 0
-          && (Date.now() - parsed.time) < 86400000
+          && (storedArea || (Date.now() - parsed.time) < 86400000)
         ) {
           setCoords({ lat: parsed.lat, lng: parsed.lng });
           setMode('nearby');
@@ -361,6 +363,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
 
   function chooseRadius(miles) {
     if (!coords || mode !== 'nearby') return;
+    origin.rememberRadius(miles);
     setRadius(miles);
     search({ lat: coords.lat, lng: coords.lng, radiusMiles: miles });
   }
@@ -375,6 +378,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     // pills and the empty state all describe the query the user actually ran.
     setMode('manual');
     search({
+      ...(origin.manual && coords ? {lat:coords.lat,lng:coords.lng,radiusMiles:radius} : {}),
       state: manualState || undefined,
       city:  manualCity || undefined,
     });
@@ -491,7 +495,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 <span className="pnc-label">Within</span>
               </div>
               <div className={homeGameStyles.radiusOptions} role="group" aria-label="Search Radius">
-                {radiusOptions.map((opt) => (
+                {radiusOptions.filter(opt => !origin.manual || opt.value <= 150).map((opt) => (
                   <button
                     key={opt.value}
                     type="button"

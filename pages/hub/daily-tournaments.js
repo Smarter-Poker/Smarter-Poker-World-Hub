@@ -866,7 +866,7 @@ export default function DailyTournaments() {
         setSearchQuery('');
         setDebouncedSearch('');
         setSelectedDate(null);
-        setDistanceFilter('all');
+        setDistanceFilter(manualOnly() && savedDiscovery() ? String(savedDiscovery().radius) : 'all');
         setLateRegOpenOnly(false);
         setGradeFilter('all');
         setTimeSlotFilter('all');
@@ -877,9 +877,10 @@ export default function DailyTournaments() {
     // Request GPS — triggered when user picks a distance
     const origin = useOriginPicker(userLocation, point => {
         setUserLocation(point);
-        if (distanceFilter === 'all') setDistanceFilter(String(savedDiscovery()?.radius || 50));
-    });
+        setDistanceFilter(String(point.radius));
+    }, distanceFilter === 'all' ? undefined : distanceFilter);
     const handleDistanceChange = (val) => {
+        if (manualOnly()) origin.rememberRadius(val);
         setDistanceFilter(val);
         if (val === 'all' || userLocation) return;
         if (manualOnly()) { origin.open(); return; }
@@ -906,7 +907,7 @@ export default function DailyTournaments() {
         if (!scope && manualOnly()) return;
         if (scope) {
             setUserLocation(scope);
-            setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
+            setDistanceFilter(manualOnly() ? String(scope.radius) : new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
             return;
         }
 
@@ -1421,13 +1422,13 @@ export default function DailyTournaments() {
                             onChange={(e) => handleDistanceChange(e.target.value)}
                             title={gpsStatus === 'denied' ? 'Location access denied - enable in browser settings' : ''}
                         >
-                            <option value="all">Any Distance</option>
+                            {(!origin.manual || !userLocation) && <option value="all">Any Distance</option>}
                             <option value="25">Within {formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
                             <option value="10">Within 10 Miles</option>
                             <option value="150">Within 150 Miles</option>
                             <option value="50">Within {formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
                             <option value="100">Within {formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
-                            <option value="250">Within {formatRadiusOption(250, distanceUnit) || '250 Mi'}</option>
+                            {(!origin.manual || !userLocation) && <option value="250">Within {formatRadiusOption(250, distanceUnit) || '250 Mi'}</option>}
                         </select>
                         {origin.picker}
                         {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>

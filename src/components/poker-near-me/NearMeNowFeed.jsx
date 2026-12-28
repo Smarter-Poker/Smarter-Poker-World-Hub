@@ -117,10 +117,11 @@ function FeedSkeleton({ count = 3 }) {
     );
 }
 
-export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS, onSwitchTab, onNavigateVenue }) {
+export default function NearMeNowFeed({ searchRadius, onSearchRadiusChange, userLocation, venues = [], onRequestGPS, onSwitchTab, onNavigateVenue }) {
     const [feedItems, setFeedItems] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [radius, setRadius] = useState(50);
+    const [localRadius, setRadius] = useState(50);
+    const radius = searchRadius ?? localRadius;
     useEffect(() => { const scope = savedDiscovery(); if (scope) setRadius(scope.radius); }, []);
     const [filter, setFilter] = useState('all');
     const refreshRef = useRef(null);
@@ -443,7 +444,7 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                 <div className="nmf-radius">
                     <span className="nmf-ctrl-label">Radius:</span>
                     {RADIUS_OPTIONS.map(r => (
-                        <button type="button" key={r} className={'nmf-chip' + (radius === r ? ' active' : '')} aria-pressed={radius === r} onClick={() => setRadius(r)}>{r} Mi</button>
+                        <button type="button" key={r} className={'nmf-chip' + (radius === r ? ' active' : '')} aria-pressed={radius === r} onClick={() => searchRadius ? onSearchRadiusChange(r) : setRadius(r)}>{r} Mi</button>
                     ))}
                 </div>
                 <div className="nmf-type-filter">

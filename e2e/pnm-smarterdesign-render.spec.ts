@@ -255,8 +255,15 @@ async function scrollThrough(page: Page) {
   // above can end before the last tool. Bring each subsection into view too.
   const sections = await page.locator('.pnm-subsection[id]').evaluateAll((els) => els.map((el) => el.id));
   for (const id of sections) {
-    await page.evaluate((target) => document.getElementById(target)?.scrollIntoView({ block: 'center' }), id);
-    await page.waitForTimeout(250);
+    // Until its panel has mounted, not for a fixed quarter second: panels above it
+    // still grow, WebKit does not hold the reader's place while they do, and a busy
+    // runner delivers the observer late. It failed five unrelated pull requests in
+    // December as "the Tournament Alerts toggle mounts".
+    await expect.poll(() => page.evaluate((target) => {
+      const section = document.getElementById(target);
+      section?.scrollIntoView({ block: 'center' });
+      return section?.querySelectorAll('.pnm-lazy[data-mounted="false"]').length ?? 0;
+    }, id), { message: `${id} mounts when it is scrolled to`, timeout: 20_000, intervals: [100, 250, 500] }).toBe(0);
   }
   await page.waitForTimeout(400);
   await page.evaluate(() => window.scrollTo(0, 0));
