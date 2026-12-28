@@ -491,3 +491,34 @@ test('map proximity alerts cannot request location from a restored or fixed orig
   assert.match(gate,/if \(!liveGps\) return;/);
   assert.match(page,/\[liveGps, userLocation, allVenuesForMap, preferences.geofenceAlerts\]/);
 });
+
+test('a single fresh location request owns permission before travel tracking on installed apps',()=>{
+  const {target,controller,calls,errors,fixes,cleared}=gpsFixture();
+  const requests=[];
+  target.navigator.geolocation.getCurrentPosition=(ok,fail,options)=>requests.push({ok,fail,options});
+  controller.start();
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].options.timeout,15000);
+  assert.equal(requests[0].options.maximumAge,0);
+  requests[0].fail({code:1});
+  assert.equal(calls.length,0);
+  assert.equal(errors.length,1);
+  controller.start();
+  requests[1].fail({code:3});
+  assert.equal(requests[2].options.timeout,10000);
+  assert.equal(requests[2].options.enableHighAccuracy,false);
+  requests[2].ok(position(41));
+  assert.equal(calls.length,1);
+  calls[0].ok(position(41));
+  calls[0].ok(position(42));
+  target.dispatchEvent(new Event('pagehide'));
+  target.dispatchEvent(new Event('pageshow'));
+  target.dispatchEvent(new Event('pageshow'));
+  assert.equal(requests.length,4);
+  assert.deepEqual(cleared,[0]);
+  controller.stop();
+  requests[3].ok(position(44));
+  assert.equal(calls.length,1);
+  assert.deepEqual(fixes.map(f=>[f.lat,f.explicit]),[[41,true],[42,false]]);
+  controller.dispose();
+});
