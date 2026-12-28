@@ -121,6 +121,16 @@ Only assigned database changes require migrations. Follow `.agent/workflows/migr
    corrected, and six authors in December met this law only when the push refused
    a migration already in production.
 
+**PUSH THE FILE, THEN INSTALL IT (2026-12-28).** An install through the migration
+   endpoint (MCP `apply_migration`) starts with one line naming the pushed file:
+   `-- @file: world-hub <40-character commit> supabase/migrations/<file>.sql`, then
+   the file's exact text. Pushed is enough; it need not be merged. Once Club Arena's
+   `a_direct_install_names_its_saved_file` migration is installed the database reads that
+   file from GitHub first and refuses the install when it is missing or different.
+   On December 27 twelve changes reached production with no saved file, seven of
+   them trials: a trial uses temporary objects or a copy, never production. An
+   outage uses `SET LOCAL ca.break_window_migration_override = '<why>';` (recorded).
+
 **A FUNCTION CLUB ARENA OWNS IS NEVER INSTALLED FROM HERE (2026-12-24, BINDING).**
    The migration endpoint (MCP `apply_migration`) is this repository's install
    route for the objects this repository's migrations define. It is not a route
