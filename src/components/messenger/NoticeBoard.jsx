@@ -864,7 +864,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                 const n = Number(res.reminded || 0);
                 setRemindFeedback(prev => ({
                     ...prev,
-                    [noticeId]: n > 0 ? `Reminded ${n} Staff ${n === 1 ? 'Member' : 'Members'}` : 'All Staff Already Confirmed',
+                    [noticeId]: n > 0 ? `Reminded ${n} Staff ${n === 1 ? 'Member' : 'Members'}` : 'No Tagged Staff Left To Remind',
                 }));
             }
         } catch (failure) {
