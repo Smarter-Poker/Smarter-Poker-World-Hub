@@ -231,10 +231,11 @@ export default async function handler(req, res) {
     }
 
     if (staleHoldIds.length > 0) {
+      // in-list: bounded existingHolds query is capped at .limit(5)
       await supabase
         .from('commander_tournament_express_reservations')
         .update({ status: 'expired' })
-        .in('id', staleHoldIds);
+        .in('id', staleHoldIds.slice(0, 5));
     }
 
     if (liveHold) {

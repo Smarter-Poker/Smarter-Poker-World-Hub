@@ -1410,7 +1410,7 @@ export default function PlayerTaxCenterPage() {
                     </h2>
                   </div>
                   <p className="text-xs text-[#BDD0E2] leading-relaxed">
-                    This Certified Annual Win/Loss Statement Unites Tracked Carded Cash-Game Sessions ([member:uuid] Verified Cage &amp; Table Logs), Registered Tournament Entries And Payouts, And Official IRS Form W-2G Threshold Filings Recorded Across Participating Club Commander Venues For Tax Year {selectedYear}. Uncarded Cash Transactions Are Not Captured By Electronic Room Ledgers; Retain Contemporaneous Personal Session Logs Alongside Official Form W-2G Copies (Box 1 Gross Winnings &amp; Box 4 Federal Income Tax Withheld) For Federal And State Tax Preparation.
+                    This Certified Annual Win/Loss Statement Unites Tracked Carded Cash-Game Sessions ([Member:Uuid] Verified Cage &amp; Table Logs), Registered Tournament Entries And Payouts, And Official IRS Form W-2G Threshold Filings Recorded Across Participating Club Commander Venues For Tax Year {selectedYear}. Uncarded Cash Transactions Are Not Captured By Electronic Room Ledgers; Retain Contemporaneous Personal Session Logs Alongside Official Form W-2G Copies (Box 1 Gross Winnings &amp; Box 4 Federal Income Tax Withheld) For Federal And State Tax Preparation.
                   </p>
                 </section>
 
