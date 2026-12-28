@@ -110,7 +110,7 @@ test('the two halves are exactly the one build command, with nothing lost', () =
     assert.throws(() => buildHalves({ ...scripts, prebuild: 'true' }), /prebuild must run/);
     const contractsJob = wf.jobs['browser-contracts'];
     assert.equal(contractsJob.needs, undefined, 'the tests never wait for the build');
-    assert.ok(contractsJob.steps.some((s) => s.run === 'node scripts/ci/run-build-half.mjs contracts' && !s.if), 'these tests run whatever the change');
+    assert.ok(contractsJob.steps.some((s) => s.run === 'node scripts/ci/run-build-half.mjs contracts' && s.if === "steps.tier.outputs.tier != 'simple'"), 'a change that decides something runs these tests');
 });
 
 test('a build that holds a private value is never shared, and another commit is never restored', () => {
