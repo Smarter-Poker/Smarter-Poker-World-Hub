@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "projectRef": "kuklfnapbkmacvwxktbh",
-  "generatedAt": "2026-12-27",
+  "generatedAt": "2026-12-28",
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 980,
-  "liveVerifiedTableCount": 980,
+  "tableCount": 981,
+  "liveVerifiedTableCount": 981,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -3134,6 +3134,7 @@
         "prepaid_receipt_id",
         "prepaid_void_receipt_id",
         "processed_by",
+        "rebuy_fee",
         "receipt_previous_dealer",
         "seat_number",
         "session_id",
@@ -3646,10 +3647,13 @@
         "board_cards",
         "cards",
         "created_at",
+        "dual_verified_at",
+        "dual_verified_by",
         "game_id",
         "hand_rank",
         "id",
         "notes",
+        "nvr_bookmark_url",
         "player_id",
         "player_name",
         "prize_amount",
@@ -3657,11 +3661,13 @@
         "status",
         "table_id",
         "table_number",
+        "tv_celebration_until",
         "updated_at",
         "venue_id",
         "verified",
         "verified_at",
-        "verified_by"
+        "verified_by",
+        "w2g_drafts"
       ]
     },
     "commander_home_content_reports": {
@@ -3927,12 +3933,17 @@
       "source": "live-supabase-gen-types",
       "columns": [
         "action_taken",
+        "bolo_expires_at",
         "created_at",
         "description",
         "follow_up_required",
         "id",
         "incident_status",
         "incident_type",
+        "is_group_bolo",
+        "nvr_bookmark_url",
+        "nvr_window_end",
+        "nvr_window_start",
         "player_id",
         "players_involved",
         "reported_by",
@@ -4127,11 +4138,16 @@
         "membership_status",
         "membership_tier",
         "notes",
+        "payment_hold",
+        "payment_hold_reason",
         "phone",
         "photo_url",
+        "preferred_locale",
         "previous_qr_codes",
         "qr_code",
         "referred_by_member_id",
+        "signed_waiver_at",
+        "signed_waiver_version",
         "test_batch",
         "time_balance_minutes",
         "total_hours_played",
@@ -4558,17 +4574,30 @@
       "columns": [
         "acknowledged_at",
         "assigned_to",
+        "cash_due_cents",
+        "comp_deducted_cents",
         "completed_at",
         "created_at",
+        "delivered_at",
         "details",
         "game_id",
         "id",
+        "kds_status",
+        "menu_items",
         "notes",
         "player_id",
+        "prep_started_at",
         "priority",
         "request_type",
+        "rerouted_at",
+        "rerouted_from_table",
         "seat_id",
+        "seat_number",
+        "settled_at",
+        "settled_by",
         "status",
+        "subtotal_cents",
+        "table_number",
         "venue_id"
       ]
     },
@@ -4594,6 +4623,7 @@
       "columns": [
         "acknowledged_at",
         "active_players_count",
+        "countersign_method",
         "created_at",
         "handoff_time",
         "id",
@@ -4606,6 +4636,7 @@
         "outgoing_staff_id",
         "outgoing_staff_name",
         "pending_actions",
+        "promo_escrow_balance_cents",
         "shift_date",
         "status",
         "table_snapshot",
@@ -4641,8 +4672,11 @@
         "created_at",
         "date_of_birth",
         "display_name",
+        "dual_rate_floor_cents",
+        "duress_pin_hash",
         "email",
         "hired_at",
+        "hourly_rate_cents",
         "id",
         "id_expiry",
         "id_number",
@@ -4659,6 +4693,8 @@
         "pin_updated_at",
         "qr_code",
         "role",
+        "training_certified_at",
+        "training_only",
         "user_id",
         "venue_id"
       ]
@@ -4701,6 +4737,7 @@
       "columns": [
         "billing_address",
         "billing_email",
+        "billing_hold_reason",
         "billing_name",
         "cancel_reason",
         "canceled_at",
@@ -4715,6 +4752,7 @@
         "monthly_price",
         "next_billing_date",
         "owner_id",
+        "past_due_since",
         "pause_resumes_at",
         "paused_at",
         "sms_reset_date",
@@ -4869,15 +4907,22 @@
         "acknowledged_at",
         "buy_in",
         "created_at",
+        "dual_custody_staff_id",
         "entry_id",
         "event_date",
         "event_type",
         "gross_amount",
         "id",
+        "member_id",
         "net_amount",
         "notes",
         "player_acknowledged",
         "player_id",
+        "signature_sha256",
+        "signed_at",
+        "tin_ciphertext_v1",
+        "tin_hmac_sha256",
+        "tin_last4",
         "tin_status",
         "tin_status_at",
         "tin_status_by",
@@ -4925,6 +4970,8 @@
         "addon_taken",
         "applied_tournament_discount_amount",
         "applied_tournament_discount_pct",
+        "bag_seal_hmac",
+        "bag_serial_number",
         "bounties_collected",
         "bounty_value",
         "bounty_winnings",
@@ -4950,6 +4997,7 @@
         "player_name",
         "player_phone",
         "rebuy_count",
+        "rebuy_fees",
         "reentry_of",
         "registered_at",
         "registration_method",
@@ -4957,7 +5005,30 @@
         "status",
         "table_number",
         "total_invested",
-        "tournament_id"
+        "tournament_id",
+        "unbag_verified_at",
+        "unbag_verified_by"
+      ]
+    },
+    "commander_tournament_express_reservations": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "buyin_cents",
+        "created_at",
+        "entry_type",
+        "expires_at",
+        "express_qr_hmac",
+        "fee_cents",
+        "id",
+        "member_id",
+        "player_name",
+        "redeemed_at",
+        "redeemed_by_staff_id",
+        "status",
+        "tournament_entry_id",
+        "tournament_id",
+        "user_id",
+        "venue_id"
       ]
     },
     "commander_tournament_leaderboards": {
@@ -5049,9 +5120,13 @@
         "final_payouts",
         "flight_label",
         "guaranteed_pool",
+        "hand_for_hand_active",
+        "hand_for_hand_completed_tables",
+        "hand_for_hand_round",
         "hands_played",
         "id",
         "is_multi_day",
+        "is_pko",
         "late_reg_open",
         "late_registration_levels",
         "leaderboard_id",
@@ -5063,6 +5138,7 @@
         "parent_tournament_id",
         "paying_places",
         "payout_structure",
+        "pko_starting_bounty",
         "players_remaining",
         "rebuy_amount",
         "rebuy_chips",
@@ -5161,42 +5237,67 @@
     "commander_venue_settings": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "audit_anchor_email",
         "auto_comp_rate",
         "auto_refresh_interval",
+        "bomb_pot_config",
         "bulk_time_packages",
         "call_timeout_minutes",
+        "charity_max_buyin",
         "club_bylaws_text",
         "club_code",
         "club_logo_url",
+        "corporate_event_mode",
         "default_game_type",
+        "default_player_locale",
         "default_seats_per_table",
         "default_stakes",
         "default_starting_chips",
         "default_wait_time_per_player",
         "desk_customization",
+        "geofence_lat",
+        "geofence_lng",
+        "geofence_radius_meters",
         "hard_stop_enabled",
         "hard_stop_time",
         "house_rules",
+        "jurisdiction_preset",
+        "lan_print_bridge_secret_hash",
         "last_hard_stop_date",
         "late_reg_levels",
+        "linked_club_arena_club_id",
         "manual_time_manager_threshold_minutes",
         "max_tables",
         "max_waitlist_size",
+        "nvr_camera_map",
         "production_sealed_at",
         "production_sealed_by",
         "push_notifications_enabled",
+        "rathole_hours",
+        "rathole_lock_minutes",
         "required_waiver_version",
+        "rfid_delay_minutes",
+        "rfid_ingest_key_hash",
+        "rfid_last_heartbeat_at",
         "room_open",
         "security_gate_enabled",
+        "shorthanded_comp_multiplier",
+        "shorthanded_max_seats",
+        "shorthanded_rate_discount_pct",
         "show_player_names_on_display",
         "sms_notifications_enabled",
         "stream_likeness_required",
+        "texas_compliance_mode",
+        "third_man_walking_limit_minutes",
+        "third_man_walking_meal_minutes",
         "time_billing_rate",
         "twilio_phone_number",
         "updated_at",
         "updated_by",
         "venue_id",
-        "venue_type"
+        "venue_type",
+        "webpush_first_failover_seconds",
+        "yield_pricing_rules"
       ]
     },
     "commander_waitlist": {
@@ -5204,6 +5305,8 @@
       "columns": [
         "accept_split",
         "arrival_extension_used",
+        "arrival_method",
+        "arrival_verified_at",
         "call_count",
         "call_expires_at",
         "checked_in_at",
@@ -5225,9 +5328,14 @@
         "prefer_same_table",
         "seated_at",
         "signup_method",
+        "sms_failover_due_at",
+        "sms_failover_sent_at",
         "stakes",
         "status",
-        "venue_id"
+        "venue_id",
+        "webpush_ack_at",
+        "webpush_action",
+        "webpush_sent_at"
       ]
     },
     "commander_waitlist_group_members": {
@@ -7916,6 +8024,30 @@
         "welcome_email_sent_at"
       ]
     },
+    "micro_task_chip_conversions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "chips",
+        "created_at",
+        "diamonds",
+        "id",
+        "kind",
+        "option_id",
+        "rate",
+        "request_id",
+        "user_id"
+      ]
+    },
+    "micro_task_comeback_nudges": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "channel",
+        "created_at",
+        "day",
+        "offer_key",
+        "user_id"
+      ]
+    },
     "micro_task_device_test_evidence": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -7933,6 +8065,15 @@
         "spent",
         "user_agent",
         "user_id"
+      ]
+    },
+    "micro_task_featured_days": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "bonus_diamonds",
+        "day",
+        "offer_key",
+        "picked_at"
       ]
     },
     "micro_task_offers": {
@@ -7972,39 +8113,6 @@
         "title",
         "tracking_url",
         "updated_at"
-      ]
-    },
-    "micro_task_chip_conversions": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "chips",
-        "created_at",
-        "diamonds",
-        "id",
-        "kind",
-        "option_id",
-        "rate",
-        "request_id",
-        "user_id"
-      ]
-    },
-    "micro_task_comeback_nudges": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "channel",
-        "created_at",
-        "day",
-        "offer_key",
-        "user_id"
-      ]
-    },
-    "micro_task_featured_days": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "bonus_diamonds",
-        "day",
-        "offer_key",
-        "picked_at"
       ]
     },
     "micro_task_partner_kill_audit": {
@@ -8281,8 +8389,8 @@
         "notes",
         "provider",
         "reported_diamonds",
-        "reported_reversals_usd",
-        "reported_revenue_usd"
+        "reported_revenue_usd",
+        "reported_reversals_usd"
       ]
     },
     "offerwall_partner_weekly_reports": {

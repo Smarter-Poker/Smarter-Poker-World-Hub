@@ -138,6 +138,7 @@ export default function ClubCommanderPtPage() {
           links={[
             { href: '/hub/poker-near-me/claim-venue', label: 'Cadastrar Meu Clube' },
             { href: '/club-commander/demo', label: 'Ver Demo Club Commander' },
+            { href: '/pt/jogos-poker-caseiros', label: 'Jogos De Poker Caseiros Em Portugues' },
             { href: '/club-commander', label: 'English Hub' },
           ]}
         />

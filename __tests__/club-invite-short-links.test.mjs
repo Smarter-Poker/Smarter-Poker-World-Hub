@@ -221,7 +221,21 @@ test('the hub forwards a pending invite once per browser session', () => {
     assert.match(c, /if \(sessionStorage\.getItem\(PENDING_INVITE_FORWARDED_KEY\)\) \{\s*onSettled\?\.\(true\);\s*return undefined;/);
     assert.match(c, /window\.location\.assign\(path\)/);
     const hub = read('pages/hub/index.js');
-    assert.match(hub, /<PendingInviteForward enabled=\{phonePromptEligible !== null && !redirectingToWelcome\} onSettled=\{setInviteSettled\} \/>/);
+    assert.match(hub, /<PendingInviteForward enabled=\{phonePromptEligible !== null && !redirectingToWelcome && !vipTourArrival\} onSettled=\{setInviteSettled\} \/>/);
+});
+
+test('the first VIP Hub visit leaves a pending invite for the next visit while Geeves opens', () => {
+    const hub = read('pages/hub/index.js');
+    const arrival = read('src/components/diamond-store/VipArrival.jsx');
+    const tour = read('src/tutorials/worldTour.js');
+    assert.match(arrival, /if \(landing\.tour\) \{[^}]*setItem\('vip-tour:' \+ account, '1'\)/);
+    // Snapshot on arrival. Removing the marker after opening must not enable a
+    // redirect on the next Hub render while the tutorial is still playing.
+    assert.match(hub, /const \[vipTourArrival, setVipTourArrival\] = useState\(false\)/);
+    assert.match(hub, /if \(authUser\?\.id\) setVipTourArrival\(sessionStorage\.getItem\('vip-tour:' \+ authUser\.id\) === '1'\)/);
+    assert.match(hub, /<WorldHub tutorialReady=\{\(vipTourArrival \|\| inviteSettled\) && !redirectingToWelcome\}/);
+    assert.doesNotMatch(hub, /sp-pending-invite-forwarded|setInviteSettled\(true\)/);
+    assert.match(tour, /if \(opened && afterVip\) \{\s*try \{ sessionStorage\.removeItem\(vipKey\)/);
 });
 
 test('a redirect target with a control character, space or backslash is refused', () => {

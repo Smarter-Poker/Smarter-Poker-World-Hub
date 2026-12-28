@@ -294,7 +294,7 @@ test('a BBJ switch the database refused is reported, not answered as saved (FAIL
   assert.equal(res.statusCode, 500);
 });
 
-async function invoice({ cron }) {
+async function invoice({ cron, frozen = false }) {
   const db = fakeDb({ unions: [{ id: UNION, owner_id: ME }], union_admins: [], profiles: [] }, { rpc: {
     fn_union_issue_weekly_invoices_as: async () => ({ data: { success: true }, error: null }),
     fn_union_issue_weekly_invoices: async () => ({ data: { success: true }, error: null }),
@@ -307,6 +307,7 @@ async function invoice({ cron }) {
       apiErrorHandler: { reportApiError: () => {} },
       adminSecondFactor: { requirePlatformAuthoritySecondFactor: async () => true },
       operationalAlerts: { authorizedAlert: () => cron },
+      platformFreeze: { refuseWhileFrozen: async (_db, res) => { if (frozen) res.status(503).json({ success: false }); return frozen; } },
     },
     requires: { idempotency: { checkIdempotency: () => false }, durableIdempotency: { beginIdempotent: async () => ({ proceed: true }) } },
     globals: { process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'unit-test-service-key-0123456789', CRON_SECRET: 'c' } } },
@@ -325,4 +326,8 @@ test('a union lead issuing invoices is recorded as the actor; the scheduled run 
   const scheduled = await invoice({ cron: true });
   assert.equal(scheduled.db.rpcCalls[0].name, 'fn_union_issue_weekly_invoices');
   assert.equal('p_actor' in scheduled.db.rpcCalls[0].args, false);
+  for (const cron of [true, false]) {
+    const held = await invoice({ cron, frozen: true });
+    assert.deepEqual([held.res.statusCode, held.db.rpcCalls.length], [503, 0], 'nothing is issued during the maintenance break');
+  }
 });

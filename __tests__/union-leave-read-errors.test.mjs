@@ -66,6 +66,7 @@ function fixture(options = {}) {
       checkIdempotency() { if (options.mutation) return false; assert.fail('A read must not acquire a mutation idempotency key'); },
       cacheResponse() { assert.fail('A read must not cache a mutation response'); },
     },
+    '../../../src/lib/club-arena/platformFreeze': { async refuseWhileFrozen() { assert.fail('A read must not ask the freeze'); } },
     '../../../src/lib/apiErrorHandler': { reportApiError(error) { warnings.push(error); } },
   }, {
     process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'local-fixture-placeholder', NODE_ENV: 'production' } },

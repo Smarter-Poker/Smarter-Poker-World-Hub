@@ -58,7 +58,7 @@ export default async function handler(req, res) {
 
     const { data: rows, error: membersErr } = await supabase
       .from('commander_members')
-      .select('id, venue_id, member_number, qr_code, first_name, last_name, membership_tier, membership_status, membership_expires, comp_balance, total_visits, total_hours_played, last_visit, created_at')
+      .select('id, venue_id, member_number, qr_code, first_name, last_name, membership_tier, membership_status, membership_expires, comp_balance, time_balance_minutes, total_visits, total_hours_played, last_visit, created_at')
       .eq('user_id', user.id)
       .order('last_visit', { ascending: false, nullsFirst: false })
       .limit(50);
@@ -108,6 +108,12 @@ export default async function handler(req, res) {
         restricted,
         membership_expires: m.membership_expires || null,
         comp_balance: Number.isFinite(Number(m.comp_balance)) ? Number(m.comp_balance) : 0,
+        time_balance_minutes:
+          m.time_balance_minutes !== null
+          && m.time_balance_minutes !== undefined
+          && Number.isFinite(Number(m.time_balance_minutes))
+            ? Number(m.time_balance_minutes)
+            : null,
         total_visits: Number.isFinite(Number(m.total_visits)) ? Number(m.total_visits) : 0,
         total_hours_played: Number.isFinite(Number(m.total_hours_played))
           ? Math.round(Number(m.total_hours_played) * 10) / 10

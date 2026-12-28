@@ -126,17 +126,21 @@ test('signed-out visitors get native credential controls, recovery, and an invit
 
 test('a confirmed session can continue, switch back to the form, or return directly to its destination', async () => {
   const user = { email: 'player@example.invalid' };
-  const { tree, destinations, didSignOut } = await mountLogin(user);
+  const { tree, destinations, didSignOut, storage } = await mountLogin(user);
   try {
     assert.equal(tree.root.findAllByType('form').length, 0);
     await act(async () => tree.root.findByProps({ title: 'Continue To Hub' }).props.onClick());
     assert.deepEqual(destinations, ['/hub']);
+    assert.equal(storage.has('just_authenticated'), false, 'continuing an existing session cannot re-arm the opening');
     await act(async () => tree.root.findByProps({ title: 'Switch Account' }).props.onClick());
     assert.equal(didSignOut(), true);
     assert.equal(tree.root.findAllByType('form').length, 1);
   } finally { await act(async () => tree.unmount()); }
   const returning = await mountLogin(user, { redirect: '/hub/training' });
-  try { assert.deepEqual(returning.destinations, ['/hub/training']); }
+  try {
+    assert.deepEqual(returning.destinations, ['/hub/training']);
+    assert.equal(returning.storage.has('just_authenticated'), false, 'a redirect is not a sign-in');
+  }
   finally { await act(async () => returning.tree.unmount()); }
 });
 

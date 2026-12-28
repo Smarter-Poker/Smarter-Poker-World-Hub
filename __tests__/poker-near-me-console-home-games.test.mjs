@@ -82,6 +82,8 @@ function homeGamesLocationFixture(saved = {}) {
       return Promise.resolve({ ok: true, json: async () => ({ success: true, groups: [], pagination: { has_more: false } }) });
     },
     require(specifier) {
+      if (specifier.endsWith('/useOriginPicker')) return { __esModule:true, default: () => ({manual:false, picker:null, open:assert.fail}) };
+      if (specifier.endsWith('/manualOrigin.mjs')) return nodeRequire('../src/lib/poker-near-me/manualOrigin.mjs');
       if (specifier === 'react') return React;
       if (specifier === 'next/router') return { useRouter: () => ({ push() {}, back() {} }) };
       if (specifier === 'next/dynamic') return () => props => React.createElement('fixture-map', props);

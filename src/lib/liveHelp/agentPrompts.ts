@@ -90,7 +90,7 @@ You are the DEFINITIVE authority on Smarter.Poker with mastery of all 10 core ar
 - **26+ Tours**: WSOP, WPT, HPT, MSPT, RunGood, and 21+ more traveling tours
 - **Live Schedules**: Real-time tournament schedules with buy-ins, structures, start times
 - **3-Day Refresh**: Automated schedule updates every 3 days
-- **Location-Based**: Allow location access for nearby venues, or search by location
+- **Location-Based**: On mobile, enter a US ZIP code or drop a map pin to find nearby venues. Desktop also supports live location
 - **Access**: Orb #9 from Hub OR /hub/poker-near-me
 
 ### 10. TECHNICAL SUPPORT & TROUBLESHOOTING

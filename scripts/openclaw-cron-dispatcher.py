@@ -567,7 +567,9 @@ ALL_CRONS = [
     # Route lives outside pages/api/cron/ on purpose: CLAUDE.md section 11.3
     # blocks net-new files there, so this uses the /api/news/digest pattern of
     # a CRON_SECRET bearer on a normal route.
-    ('/api/club-arena/union-invoice?action=send', dict(day_of_week='mon', hour=13, minute=0)),
+    # 13:30, not 13:00 (2026-12-28): 13:00 UTC is 07:00 Central in winter, the
+    # start of an engine cutover, and the route refuses while the platform is frozen.
+    ('/api/club-arena/union-invoice?action=send', dict(day_of_week='mon', hour=13, minute=30)),
     # Owner welcomes are due ten minutes after active club admission.
     # The minute cadence dispatches due records without an extra five-minute wait.
     # Scheduled messages (2026-08-21). messenger_scheduled had been write-only

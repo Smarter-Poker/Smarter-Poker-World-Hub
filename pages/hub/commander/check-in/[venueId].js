@@ -7,18 +7,25 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { supabase } from '../../../../src/lib/supabase';
-import { getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { publicPromotionsUrl, publicVenueGamesUrl, normalizePublicPromotion, normalizePublicGame } from '../../../../src/lib/commanderPublicReads';
+import {
+  saveOfflineMemberPass,
+  loadOfflineMemberPass,
+} from '../../../../src/lib/commander/offlineMemberPassCache';
+import { ScannableQrSvg } from '../../../../src/components/commander/player/TournamentExpressAndMysteryBounty.jsx';
 import {
   CheckCircle,
   MapPin,
   Users,
   Gift,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  WifiOff,
+  Sun,
 } from 'lucide-react';
 
 export default function PlayerCheckInPage() {
@@ -34,6 +41,73 @@ export default function PlayerCheckInPage() {
   const [checkedIn, setCheckedIn] = useState(false);
   const [checkedInAt, setCheckedInAt] = useState('');
   const [error, setError] = useState(null);
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+  const [cachedOfflinePass, setCachedOfflinePass] = useState(null);
+  const [maxScanContrast, setMaxScanContrast] = useState(false);
+  const [venueFetchFailed, setVenueFetchFailed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncOnline = () => setIsOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
+    syncOnline();
+    if (typeof window.addEventListener !== 'function') return undefined;
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('online', syncOnline);
+        window.removeEventListener('offline', syncOnline);
+      }
+    };
+  }, []);
+
+  // Load & refresh per-user cached member QR pass for Zero-Signal Casino Floor Mode (P4-27)
+  useEffect(() => {
+    const authUser = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const userId = authUser?.id ? String(authUser.id) : '';
+    if (!userId) {
+      setCachedOfflinePass(null);
+      return undefined;
+    }
+    setCachedOfflinePass(loadOfflineMemberPass(userId, { venueId: venueId || null }));
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return undefined;
+    }
+
+    let active = true;
+    (async () => {
+      try {
+        let token = null;
+        try {
+          token = await getFreshAccessToken();
+        } catch {
+          token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+        }
+        if (!token || !active) return;
+        const res = await fetch('/api/user/commander-cards', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (!res.ok || !active) return;
+        const json = await res.json().catch(() => ({}));
+        const memberships = Array.isArray(json?.data?.memberships) ? json.data.memberships : [];
+        if (memberships.length > 0) {
+          saveOfflineMemberPass(userId, { memberships });
+          if (active) {
+            setCachedOfflinePass(loadOfflineMemberPass(userId, { venueId: venueId || null }));
+          }
+        }
+      } catch {
+        /* keep existing cached pass if offline */
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [venueId]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -82,6 +156,7 @@ export default function PlayerCheckInPage() {
       }
     } catch (err) {
       console.warn('Fetch failed:', err);
+      setVenueFetchFailed(true);
       setError('Unable To Load Venue Information');
     } finally {
       setLoading(false);
@@ -143,12 +218,69 @@ export default function PlayerCheckInPage() {
     />
   );
 
-  if (loading) {
+  const showOfflinePassCard = Boolean(
+    cachedOfflinePass?.qr_code && (isOffline || venueFetchFailed || Boolean(error))
+  );
+
+  const offlineMemberPassPanel = showOfflinePassCard ? (
+    <section
+      data-testid="checkin-offline-member-pass-card"
+      className="rounded-2xl bg-[#0A1829] border-2 border-[#0C55C0] p-5 text-center space-y-3 shadow-2xl"
+    >
+      <div
+        data-testid="offline-casino-floor-badge"
+        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#040D18] border border-[#0C55C0] text-[#F2F7FF] text-xs font-extrabold"
+      >
+        <WifiOff className="w-3.5 h-3.5 text-[#3B82F6]" aria-hidden="true" />
+        <span>Offline Casino Floor Mode - Cached Member Pass</span>
+      </div>
+
+      <div>
+        <p className="text-lg font-extrabold text-[#F2F7FF]">{cachedOfflinePass.player_name}</p>
+        <p className="text-xs font-semibold text-[#BDD0E2]">
+          {[
+            cachedOfflinePass.venue_name,
+            cachedOfflinePass.member_number ? `#${cachedOfflinePass.member_number}` : null,
+          ]
+            .filter(Boolean)
+            .join(' • ')}
+        </p>
+      </div>
+
+      <div className="flex justify-center">
+        <ScannableQrSvg
+          value={cachedOfflinePass.qr_code}
+          pixelSize={192}
+          maxContrast={maxScanContrast}
+          ariaLabel="Offline Check-In Member QR Code"
+        />
+      </div>
+
+      <div className="flex justify-center">
+        <button
+          type="button"
+          data-testid="max-scan-contrast-toggle"
+          aria-pressed={maxScanContrast}
+          onClick={() => setMaxScanContrast((prev) => !prev)}
+          className="min-h-[40px] px-4 py-2 rounded-xl bg-[#132A42] hover:bg-[#0C55C0] border border-[#1E3A5F] text-xs font-extrabold text-[#F2F7FF] inline-flex items-center gap-2 transition-colors"
+        >
+          <Sun className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
+          <span>Max Scan Contrast</span>
+        </button>
+      </div>
+
+      <p className="text-xs text-[#9FB3C8]">
+        Present This High-Contrast Cached Pass At The Front Desk Or Kiosk Scanner To Check In With Zero Signal.
+      </p>
+    </section>
+  ) : null;
+
+  if (loading && !showOfflinePassCard) {
     return (
       <>
         {pageHead}
         <div className="cmd-page flex items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
+          <Loader2 className="w-8 h-8 animate-spin text-[#3B82F6]" />
         </div>
       </>
     );
@@ -167,10 +299,14 @@ export default function PlayerCheckInPage() {
               <h1 className="text-xl font-extrabold text-white tracking-wider">{t('checkin_title')}</h1>
             </div>
           </header>
-          <main className="max-w-lg mx-auto px-4 py-12 text-center">
-            <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-3" />
-            <p className="text-white font-medium">Venue Not Found</p>
-            <p className="text-sm text-[#9FB3C8] mt-1">Please Check The QR Code And Try Again</p>
+          <main className="max-w-lg mx-auto px-4 py-8 space-y-6 text-center">
+            {offlineMemberPassPanel || (
+              <>
+                <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-3" />
+                <p className="text-white font-medium">Venue Not Found</p>
+                <p className="text-sm text-[#9FB3C8] mt-1">Please Check The QR Code And Try Again</p>
+              </>
+            )}
           </main>
         </div>
       </>
@@ -242,6 +378,8 @@ export default function PlayerCheckInPage() {
             <PlayerLocaleSwitcher />
           </div>
 
+          {offlineMemberPassPanel}
+
           {error && (
             <div className="p-4 bg-[#EF4444]/10 border-2 border-[#EF4444] rounded-xl flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-[#EF4444] flex-shrink-0 mt-0.5" />
@@ -276,7 +414,7 @@ export default function PlayerCheckInPage() {
             <div className="cmd-panel overflow-hidden !p-0">
               <div className="p-4 border-b border-[#445E77]">
                 <h3 className="font-bold text-white uppercase tracking-wide text-sm flex items-center gap-2">
-                  <Users className="w-5 h-5 text-[#22D3EE]" />
+                  <Users className="w-5 h-5 text-[#3B82F6]" />
                   Live Games ({activeGames.length})
                 </h3>
               </div>
@@ -316,7 +454,7 @@ export default function PlayerCheckInPage() {
             <div className="cmd-panel overflow-hidden !p-0">
               <div className="p-4 border-b border-[#445E77]">
                 <h3 className="font-bold text-white uppercase tracking-wide text-sm flex items-center gap-2">
-                  <Gift className="w-5 h-5 text-[#22D3EE]" />
+                  <Gift className="w-5 h-5 text-[#3B82F6]" />
                   Active Promotions
                 </h3>
               </div>

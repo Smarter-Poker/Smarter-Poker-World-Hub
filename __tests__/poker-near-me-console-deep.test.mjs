@@ -29,6 +29,8 @@ function seriesHydrationFixture() {
   const empty = () => null;
   const frame = ({ children }) => React.createElement(React.Fragment, null, children);
   const modules = {
+    '../../src/components/poker-near-me/useOriginPicker': { __esModule: true, default: () => ({manual:false, picker:null, open:assert.fail}) },
+    '../../src/lib/poker-near-me/manualOrigin.mjs': require('../src/lib/poker-near-me/manualOrigin.mjs'),
     'next/head': frame, 'next/link': ({ href, children, ...props }) => React.createElement('a', { ...props, href }, children),
     'next/router': { useRouter: () => ({ isReady: false, query: {}, push() {}, replace() {} }) }, 'next/dynamic': () => empty,
     '../../src/components/ui/FullScreenPageOverlay': frame, '../../src/components/ui/UniversalHeader': empty,

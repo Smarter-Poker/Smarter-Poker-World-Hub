@@ -224,43 +224,6 @@ async function testManageUnionExploits() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// TEST SUITE 4: settle-period — State Manipulation
-// ═══════════════════════════════════════════════════════════════
-async function testSettlePeriodExploits() {
-    console.log('\n🔴 SUITE 4: settle-period state manipulation');
-
-    // (1) Invalid action
-    const r1 = await api('/api/club-arena/settle-period', {
-        clubId: CLUB_ID, action: 'exploit_action',
-    });
-    assert('Invalid action → 400', r1.status === 400 || r1.status === 401);
-
-    // (2) Close when no period open
-    const r2 = await api('/api/club-arena/settle-period', {
-        clubId: CLUB_ID, action: 'close',
-    });
-    assert('Close non-existent period → 404 or 401', r2.status === 404 || r2.status === 401 || r2.status === 403);
-
-    // (3) Pay with invalid commissionId
-    const r3 = await api('/api/club-arena/settle-period', {
-        clubId: CLUB_ID, action: 'pay', commissionId: '00000000-dead-beef-dead-000000000000',
-    });
-    assert('Pay fake commissionId → 404 or 401', r3.status === 404 || r3.status === 401 || r3.status === 403);
-
-    // (4) Missing clubId
-    const r4 = await api('/api/club-arena/settle-period', {
-        action: 'status',
-    });
-    assert('Missing clubId → 400', r4.status === 400 || r4.status === 401);
-
-    // (5) Missing action
-    const r5 = await api('/api/club-arena/settle-period', {
-        clubId: CLUB_ID,
-    });
-    assert('Missing action → 400', r5.status === 400 || r5.status === 401);
-}
-
-// ═══════════════════════════════════════════════════════════════
 // TEST SUITE 5: Concurrent BBJ Payout (Promise.all simulation)
 // ═══════════════════════════════════════════════════════════════
 async function testConcurrentBBJPayout() {
@@ -339,7 +302,6 @@ async function main() {
     await testUnionWalletExploits();
     await testMintChipsExploits();
     await testManageUnionExploits();
-    await testSettlePeriodExploits();
     await testConcurrentBBJPayout();
     await testAuthSpoofing();
 

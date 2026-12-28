@@ -247,6 +247,23 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
             }).replace(/</g, '\\u003c'),
           }}
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'DataFeed',
+              name: 'Smarter.Poker US Poker Home Games Directory Feed',
+              description: 'Structured Open Directory And RSS Feed Of Active US Poker Home Games, Host Tools, And Club Commander Home Game Software.',
+              url: 'https://smarter.poker/hub/home-games/in',
+              distribution: [
+                { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: 'https://smarter.poker/api/ai/home-games' },
+                { '@type': 'DataDownload', encodingFormat: 'application/rss+xml', contentUrl: 'https://smarter.poker/api/feeds/home-games.xml' },
+              ],
+              publisher: { '@type': 'Organization', '@id': 'https://smarter.poker/#organization', name: 'Smarter.Poker', url: 'https://smarter.poker' },
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
       </Head>
 
       <PokerNearMeFamilyNav className="pnm-family-nav--standalone" />
@@ -316,6 +333,30 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
                 Host Your Own →
               </Link>
             </div>
+            <nav
+              aria-label="Top Poker States And Formats"
+              data-testid="in-states-quick-jump"
+              className="mt-5 flex flex-wrap gap-2 items-center"
+            >
+              <span className="text-xs font-bold text-[#94A3B8] mr-1">Top States:</span>
+              {[
+                ['TX', 'tx'], ['CA', 'ca'], ['FL', 'fl'], ['NV', 'nv'], ['NY', 'ny'],
+                ['IL', 'il'], ['PA', 'pa'], ['OH', 'oh'], ['GA', 'ga'], ['NC', 'nc'],
+              ].map(([label, code]) => (
+                <Link key={code} href={`/hub/home-games/in/${code}`} className="px-2.5 py-1 text-xs font-bold rounded bg-[#0f2744] border border-[#38bdf8]/30 text-[#7dd3fc] hover:text-white">
+                  {label}
+                </Link>
+              ))}
+              <Link href="/club-commander/bar-poker-league-software" className="px-2.5 py-1 text-xs font-bold rounded bg-[#06101f] border border-[#334155] text-[#cbd5e1] hover:text-white">
+                Bar Leagues
+              </Link>
+              <Link href="/club-commander/charity-poker-tournament-software" className="px-2.5 py-1 text-xs font-bold rounded bg-[#06101f] border border-[#334155] text-[#cbd5e1] hover:text-white">
+                Charity Events
+              </Link>
+              <Link href="/tools/home-game-director" className="px-2.5 py-1 text-xs font-bold rounded bg-[#06101f] border border-[#334155] text-[#cbd5e1] hover:text-white">
+                Free Blind Clock
+              </Link>
+            </nav>
           </header>
 
           {/* States grid */}

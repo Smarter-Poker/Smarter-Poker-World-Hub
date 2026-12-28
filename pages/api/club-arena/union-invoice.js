@@ -39,6 +39,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
@@ -167,6 +168,9 @@ export default async function handler(req, res) {
                 clubs: data || [],
             });
         }
+
+        // Issuing writes the week's settlement records with the service key.
+        if (await refuseWhileFrozen(supabase, res, { route: 'union-invoice' })) return;
 
         // ---- ISSUE + DELIVER --------------------------------------------------
         // 2026-12-11 (security lane X3): a person issuing invoices is recorded.

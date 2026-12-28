@@ -902,16 +902,10 @@ export default function VerifyPhonePage() {
     const wheelPath = currentRewards && afterPhoneReward(currentRewards, nextPath, choice, granted, promoChips);
     const rememberVipJourney = useCallback(() => {
         if (!user?.id) return;
-        // An unverified returning player can also reach ?welcome=1. Use the
-        // first sign-in timestamp, just like the acquisition attribution rule.
-        const firstSession = Math.abs(Date.parse(user.last_sign_in_at) - Date.parse(user.created_at)) <= 60_000;
         try {
-            const key = 'vip-welcome:' + user.id;
-            if ((isWelcome || toFirstStop) && firstSession) sessionStorage.setItem(key, '1');
-            else sessionStorage.removeItem(key);
             sessionStorage.setItem('phone_prompt_shown', '1');
         } catch (_e) { /* optional navigation state */ }
-    }, [user?.id, user?.created_at, user?.last_sign_in_at, isWelcome, toFirstStop]);
+    }, [user?.id]);
     const goHub = useCallback(() => {
         // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
         if (choice === 'vip' || choice === 'both') {

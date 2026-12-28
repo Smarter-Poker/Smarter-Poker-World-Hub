@@ -1,3 +1,4 @@
+import { manualOnly } from './manualOrigin.mjs';
 import { milesFrom } from './localDiscovery.mjs';
 
 export function gpsMessage(error) {
@@ -31,6 +32,7 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
   }
   function start(explicit = true, precise = true) {
     stop();
+    if (manualOnly(target)) return;
     if (explicit && precise) attempt++;
     if (doc.hidden) {
       // A suspended tab can finish loading after the user has switched apps.

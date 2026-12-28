@@ -1,4 +1,4 @@
-import { localTours, localEvents } from '../../lib/poker-near-me/localDiscovery.mjs';
+import { localTours, localEvents, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 /**
  * GlobalSearchOverlay.jsx — v3
@@ -701,8 +701,7 @@ export default function GlobalSearchOverlay({
     };
     
     const syncGPS = () => {
-      const gps = localStorage.getItem('sp-user-gps');
-      if (gps) try { setUserLocation(JSON.parse(gps)); } catch { /* ignore */ }
+      setUserLocation(savedDiscovery());
     };
 
     // Initial load

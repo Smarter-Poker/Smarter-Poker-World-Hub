@@ -633,6 +633,84 @@ export const COMMANDER_PAGES = [
       },
     ],
   },
+  {
+    slug: 'vs-pppoker',
+    category: 'Compare',
+    title: 'Club Commander Vs. PPPoker',
+    heading: 'Club Commander Vs. PPPoker (Live Felt Home Games Vs. Virtual Club App)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. PPPoker: Purpose-Built Live In-Person Felt Tables, Smart TV Blind Clocks, Mobile Waitlists, And Zero-Rake Local Discovery.',
+    lead:
+      'Virtual Club Apps Focus On Online Phone Tables, Whereas Club Commander & Smarter.Poker Home Games Are Built For Live In-Person Felt Home Games, Bar Poker Leagues, And Charity Cardrooms With Synchronized Smart TV Clocks, QR Check-In, And Local Player Discovery. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Designed For Real-World In-Person Felt Home Games, Bar Leagues, And Licensed Charity Tournaments.',
+      'Zero Rake And Zero Virtual Chip Fees For Listing Your Live Home Game On Smarter.Poker.',
+      'Includes Free Browser Blind Clock (/tools/home-game-director), Chip Calculator (/tools/home-game-kit), And Printable QR Posters.',
+      'Public City And State Discovery With Exact Street Addresses Hidden Until Host Approval.',
+    ],
+    faqs: [
+      {
+        q: 'What Makes Club Commander Different From Virtual Club Poker Apps?',
+        a: 'Club Commander And Smarter.Poker Home Games Power Live In-Person Felt Tables With Browser Smart TV Blind Clocks, Mobile Waitlists, Printable Rules, Physical Chip Calculators, And Privacy-First RSVPs.',
+      },
+      {
+        q: 'How Much Does Club Commander Cost For Live Home Games?',
+        a: 'Listing A Live Home Game In The Smarter.Poker Directory Is Free For Hosts And Players. Club Commander Home Game Software Starts At $49 A Month After A $1 First Month.',
+      },
+    ],
+  },
+  {
+    slug: 'college-and-fraternity-poker-nights',
+    category: 'Feature',
+    title: 'College & Campus Poker Night Software',
+    heading: 'College, Campus & Fraternity Poker Night Tournament Software',
+    description:
+      'Run Campus Poker Club Nights, Fraternity Charity Tournaments, And Dorm Home Games Free In Any Browser With Smart TV Blind Clocks, QR Check-In, And Printable Hand Rankings.',
+    lead:
+      'Organize Campus Poker Club Nights And Fraternity Philanthropy Tournaments In Minutes From Any Laptop Or Dorm TV. Launch Our Free Browser Blind Clock And Chip Set Calculator, Print 1-Page Event QR Posters, Or Upgrade Recurring Campus Leagues To Club Commander Home Game Software ($49 A Month After A $1 First Month; Free For Players).',
+    bullets: [
+      'Zero App Installs Or Special Hardware Required For Campus Lounges And Fraternity Houses.',
+      'Free Browser Blind Clock (/tools/home-game-director), Chip Calculator (/tools/home-game-kit), And Printable Rules.',
+      'Fast QR Check-In Posters And Season Standings For Recurring College Poker Clubs.',
+      'Zero Rake And Zero Money Handling By Smarter.Poker For Clean Campus Compliance.',
+    ],
+    faqs: [
+      {
+        q: 'Can College Poker Clubs Use Smarter.Poker Tools Free?',
+        a: 'Yes. Campus Clubs Can Use Our Browser Blind Clock, Chip Set Calculator, Printable Rules, And QR Poster Builder Free. Recurring Multi-Table Clubs Can Upgrade To Club Commander For $1 For The First Month ($49 A Month After).',
+      },
+      {
+        q: 'How Do New Students Join Our Campus Poker Night Roster?',
+        a: 'Print Your 1-Page QR Table Poster (/club-commander/home-game-qr-poster) And Post It In Your Student Union Or Group Chat So Students Can Request A Seat From Their Phone.',
+      },
+    ],
+  },
+  {
+    slug: 'bachelor-party-and-private-event-poker',
+    category: 'Feature',
+    title: 'Bachelor Party & Private Event Poker',
+    heading: 'Bachelor Party & Private Event Poker Tournament Software',
+    description:
+      'Host An Unforgettable Bachelor Party, Guys Weekend, Or Private Event Poker Tournament In Any Browser With Smart TV Blind Clocks, Automatic Payout Splits, And Chip Setup Guides.',
+    lead:
+      'Skip Messy Phone Timers And Chip Math Arguments On Game Night. Cast A Pro Smart TV Blind Clock To Any Airbnb Or Hotel TV, Calculate Exact Starting Stacks For Your Chip Case, And Split Payouts Automatically In Any Browser. Free Browser Tools Available Instantly; Club Commander Home Game Plan Is $49 A Month After A $1 First Month.',
+    bullets: [
+      'Cast A Full-Screen Pro Tournament Clock To Any Airbnb, Cabin, Or Hotel Smart TV.',
+      'Instant Chip Set Denomination Calculator (/tools/home-game-kit) For 300, 500, And 1,000-Chip Cases.',
+      'Automatic Payout Splits And Beginner-Friendly Printable Hand Rankings Sheets.',
+      'Zero Downloads Required For Hosts Or Guests.',
+    ],
+    faqs: [
+      {
+        q: 'How Do I Set Up A Fast 3-Hour Bachelor Party Poker Tournament?',
+        a: 'Open Our Free Home Game Tournament Director (/tools/home-game-director), Select The 9-Player Or 18-Player Preset With 15-Minute Blind Levels, And Cast The Clock To Any TV.',
+      },
+      {
+        q: 'How Many Chips Do I Need For A 10-Player Private Event Game?',
+        a: 'A Standard 500-Piece Chip Set Easily Covers 9 To 10 Players With Rebuys. Use Our Free Chip Set Calculator (/tools/home-game-kit) For Exact Per-Player Starting Stacks.',
+      },
+    ],
+  },
 ];
 
 export function findCommanderPage(slug) {

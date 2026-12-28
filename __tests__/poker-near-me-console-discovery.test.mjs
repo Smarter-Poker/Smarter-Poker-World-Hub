@@ -21,6 +21,8 @@ function dailyHydrationFixture() {
   const keys = [];
   const chrome = () => null;
   const dependencies = {
+    '../../src/components/poker-near-me/useOriginPicker': { __esModule: true, default: () => ({manual:false, picker:null, open:assert.fail}) },
+    '../../src/lib/poker-near-me/manualOrigin.mjs': require('../src/lib/poker-near-me/manualOrigin.mjs'),
     'next/link': ({ children, ...props }) => React.createElement('a', props, children),
     'next/router': { useRouter: () => ({ pathname: '/hub/daily-tournaments', query: {} }) },
     'swr': (key) => { keys.push(key); return { isLoading: true, mutate() {} }; },

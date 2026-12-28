@@ -210,6 +210,20 @@ test('Item #6: /hub/commander/player-card wires Apple Wallet (.pkpass) download,
     }
     if (name.includes('playerApiContracts')) return playerApiContracts;
     if (name.includes('serviceRequestFormat')) return serviceRequestFormat;
+    if (name.includes('offlineMemberPassCache')) {
+      return {
+        saveOfflineMemberPass: async () => false,
+        loadOfflineMemberPass: async () => null,
+        clearOfflineMemberPass: async () => {},
+      };
+    }
+    if (name.includes('TournamentExpressAndMysteryBounty')) {
+      return {
+        ScannableQrSvg: () => null,
+        ExpressPreRegisterModal: () => null,
+        MysteryBountyRevealFeed: () => null,
+      };
+    }
     return require(name);
   };
 
@@ -391,6 +405,20 @@ test('Item #23: /hub/commander/services loads venue F&B menu, filters categories
     }
     if (name.includes('playerApiContracts')) return playerApiContracts;
     if (name.includes('serviceRequestFormat')) return serviceRequestFormat;
+    if (name.includes('offlineMemberPassCache')) {
+      return {
+        saveOfflineMemberPass: async () => false,
+        loadOfflineMemberPass: async () => null,
+        clearOfflineMemberPass: async () => {},
+      };
+    }
+    if (name.includes('TournamentExpressAndMysteryBounty')) {
+      return {
+        ScannableQrSvg: () => null,
+        ExpressPreRegisterModal: () => null,
+        MysteryBountyRevealFeed: () => null,
+      };
+    }
     return require(name);
   };
 

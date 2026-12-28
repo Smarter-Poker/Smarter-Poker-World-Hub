@@ -1,3 +1,5 @@
+import useOriginPicker from '../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../src/lib/poker-near-me/manualOrigin.mjs';
 import { scopeTourDirectory } from '../../src/lib/poker-near-me/scheduleDiscovery.mjs';
 import { savedDiscovery, hostPoint, localTours } from '../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
@@ -310,6 +312,10 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     }, []);
 
     // ─── Distance filter: auto-request geolocation when radius selected ───
+    const origin = useOriginPicker(userLocation, point => {
+        setUserLocation(point);
+        if (distanceFilter === 'all') setDistanceFilter(String(savedDiscovery()?.radius || 50));
+    });
     const handleDistanceChange = useCallback((val) => {
         if (val === 'all') {
             setDistanceFilter(val);
@@ -320,8 +326,9 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             setDistanceFilter(val);
             return;
         }
+        if (manualOnly()) { setDistanceFilter(val); origin.open(); return; }
         // Need GPS — request it, then apply filter only on success
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        if (!manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
             // Show the dropdown selection immediately for visual feedback
             setDistanceFilter(val);
             navigator.geolocation.getCurrentPosition(
@@ -339,13 +346,14 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             setGeoNotice('This browser does not support geolocation. You can still browse tours by date, type, region, and buy-in.');
             setDistanceFilter(val);
         }
-    }, [userLocation]);
+    }, [userLocation, origin.open]);
 
     // ─── Haversine distance calculation (miles) ───
 
     // ─── Fetch tours data (SWR replaces this, only location fetch remains) ───
     useEffect(() => {
         const scope = savedDiscovery();
+        if (!scope && manualOnly()) return;
         if (scope) {
             setUserLocation(scope);
             setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
@@ -354,7 +362,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
 
         let isMounted = true;
         // Try to get user location for the map (not tied to loading state)
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        if (!manualOnly() && typeof navigator !== 'undefined' && navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 (pos) => { if (isMounted) setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }) },
                 () => {} // silent fail
@@ -1020,6 +1028,10 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                     </form>
                 </div>
 
+                {origin.picker}
+                {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
+                    {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
+                </button>}
                 <details className="pnm-map-directory-filters">
                     <summary>Dates And Distance</summary>
                     <div className="pnm-map-directory-filter-row">
@@ -1059,7 +1071,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 <option value="1000">Within 1,000 Miles</option>
                             </select>
                         {distanceFilter !== 'all' && !userLocation && (
-                            <span role="status">Enable Location To See Matches, Or Choose Any Distance.</span>
+                            <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>
                         )}                    </div>
                 </details>
 

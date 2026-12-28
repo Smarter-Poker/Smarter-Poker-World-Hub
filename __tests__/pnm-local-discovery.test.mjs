@@ -556,3 +556,52 @@ test('installed iOS reload does not race modal history back, and ordinary retry 
     act(()=>tree.unmount());
   }
 });
+
+import { manualOnly, saveManualPoint, zipPoint } from '../src/lib/poker-near-me/manualOrigin.mjs';
+
+test('mobile discovery ignores prior grants and refuses automatic and explicit GPS calls', () => {
+  for (const navigator of [
+    {userAgent:'iPhone'}, {userAgent:'Android'}, {userAgent:'Mobile Safari'},
+    {platform:'MacIntel', maxTouchPoints:5}, {userAgentData:{mobile:true}},
+  ]) {
+    const {target,controller,calls} = gpsFixture();
+    Object.assign(target.navigator,navigator);
+    assert.equal(manualOnly(target),true);
+    controller.start(false);
+    controller.start(true);
+    assert.equal(calls.length,0);
+    controller.dispose();
+  }
+  assert.equal(manualOnly({navigator:{platform:'MacIntel',maxTouchPoints:0}}),false);
+});
+
+test('US ZIP codes preserve leading zeros and reject mismatched or invalid coordinates', () => {
+  const place = {latitude:'42.36', longitude:'-71.06','state abbreviation':'MA'};
+  const response = {'post code':'02108','country abbreviation':'US',places:[place]};
+  assert.deepEqual(zipPoint('02108',response),{lat:42.36,lng:-71.06,source:'zip',label:'02108',state:'MA'});
+  for (const value of ['2108','02108-1234','02109','abcde','']) assert.equal(zipPoint(value,response),null);
+  assert.equal(zipPoint('02108',{...response,places:[{...place,latitude:'95'}]}),null);
+  assert.equal(zipPoint('02108',{...response,places:[]}),null);
+});
+
+test('mobile ignores last GPS and shares intentional ZIP and pin changes with the same radius', () => {
+  const oldWindow = global.window, oldStorage = global.localStorage;
+  const state = new Map([['sp-user-gps',JSON.stringify({lat:41,lng:-87,time:Date.now()})],
+    ['poker-near-me-search-filters','{"radius":25}'],['pnm_last_state','IL']]);
+  const storage = {getItem:k=>state.get(k) ?? null,setItem:(k,v)=>state.set(k,v),removeItem:k=>state.delete(k)};
+  try {
+    global.localStorage = storage;
+    global.window = {navigator:{userAgent:'iPhone'},localStorage:storage,dispatchEvent(){}};
+    assert.equal(savedDiscovery(),null);
+    saveManualPoint({lat:42,lng:-71,label:'02108',state:'MA',source:'zip'});
+    assert.deepEqual(savedDiscovery(),{lat:42,lng:-71,radius:25});
+    saveManualPoint({lat:33,lng:-112,label:'Dropped Pin',source:'pin'});
+    assert.equal(state.has('pnm_last_state'),false);
+    assert.equal(state.get('pnm_location_mode'),'manual');
+    assert.throws(()=>saveManualPoint({lat:100,lng:20,source:'pin'}));
+    assert.deepEqual(savedDiscovery(),{lat:33,lng:-112,radius:25});
+  } finally {
+    global.window = oldWindow;
+    global.localStorage = oldStorage;
+  }
+});

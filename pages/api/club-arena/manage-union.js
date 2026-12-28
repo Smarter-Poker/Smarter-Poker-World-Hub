@@ -9,6 +9,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { validateManageUnion } from '../../../src/contracts/orb4_syndicate';
 const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena/idempotency');
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 let _supabase = null;
@@ -88,6 +89,9 @@ export default async function handler(req, res) {
             error: 'Union creation is not open on this account.',
           });
         }
+
+        // A new union opens its two wallets with the service key.
+        if (await refuseWhileFrozen(getSupabase(), res, { route: 'manage-union' })) return;
 
         // RED TEAM: Sanitize name before insert
         const safeName = name.trim().replace(/[;'"\\<>]/g, '').slice(0, 100);
