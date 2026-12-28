@@ -114,13 +114,14 @@ test('every position lesson links a chart that exists', async () => {
   const { POKER_POSITIONS } = await import('../src/content/learn/positions.js');
   const served = new Set(Object.keys(RFI).map((seat) => `/tools/preflop-ranges/${seat.toLowerCase()}`));
   assert.ok(served.size >= 6 && POKER_POSITIONS.length >= 9, 'the seats and the lessons were read');
-  let exact = 0;
+  const linked = new Set();
   for (const { slug } of POKER_POSITIONS) {
     const { href } = resolveLearnClusterConversionBridge('positions', slug).primaryTool;
     assert.ok(href === '/tools/preflop-ranges' || served.has(href), `${slug} -> ${href}`);
-    if (served.has(href)) exact += 1;
+    if (served.has(`/tools/preflop-ranges/${slug}`)) assert.equal(href, `/tools/preflop-ranges/${slug}`, 'a seat with a chart links its own');
+    linked.add(href);
   }
-  assert.equal(exact, served.size, 'every seat with a chart links its own');
+  for (const href of served) assert.ok(linked.has(href), `no lesson links ${href}`);
   const route = fs.readFileSync(path.join(process.cwd(), 'pages/tools/preflop-ranges/[position].js'), 'utf8');
   for (const href of served) assert.ok(route.includes(`'${href.split('/').pop().toUpperCase()}'`), href);
 });
