@@ -166,7 +166,7 @@ test('the page wires the deck, the feedback stamp and the recap from server data
     assert.match(sections, /<ShotClockRing secondsLeft=\{secondsLeft\}/);
     assert.match(sections, /<AnswerFeedbackStamp feedback=\{feedback\} \/>/);
     assert.match(deck, /role="timer"/);
-    assert.match(deck, /prefers-reduced-motion: reduce/);
+    assert.match(deck, /usePrefersReducedMotion\(\)/);
 });
 
 test('the phone layout is one screen and honours reduced motion', () => {
