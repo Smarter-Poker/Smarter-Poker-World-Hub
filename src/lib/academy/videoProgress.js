@@ -11,6 +11,7 @@
 
 import { academyMediaFilename } from '../../content/academy/videoEdition.mjs';
 import { storedAcademySessionUserId } from './storedSession.mjs';
+import { recordAcademyFunnelEvent } from './academyTelemetry.js';
 
 export const ACADEMY_CLIPS_BASE_URL = (
   process.env.NEXT_PUBLIC_ACADEMY_CLIPS_CDN_URL || '/academy/clips'
@@ -53,22 +54,16 @@ export function getWatchedVideoSlugs() {
 }
 
 async function sendWatchedVideoTelemetry(slug) {
-  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+  if (typeof window === 'undefined') return;
   try {
     const authMod = await import('../authUtils.js');
     const token = typeof authMod?.getAccessToken === 'function' ? authMod.getAccessToken() : null;
     if (!token) return;
-    await window.fetch('/api/training/academy/telemetry', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        eventType: 'video_watched',
-        phaseId: slug,
-      }),
-      keepalive: true,
+    // Route through the shared paced Academy telemetry queue so watched-video
+    // beacons never stack on top of reader/lesson telemetry against the 30/min cap.
+    recordAcademyFunnelEvent({
+      eventType: 'video_watched',
+      phaseId: slug,
     });
   } catch {
     // Best-effort telemetry only; never block video UI

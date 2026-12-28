@@ -30,14 +30,19 @@ export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
   // per browser, for the admin graduate funnel.
   'first_seat_seen',
   'first_seat_pressed',
+  // Academy clip completions (videoProgress.js), routed through the same paced
+  // queue so clip watches never collide with reader/lesson telemetry.
+  'video_watched',
 ]);
 
 const ALLOWED_EVENT_SET = new Set(ACADEMY_TELEMETRY_EVENT_TYPES);
 
 const QUEUE_KEY = 'sp_academy_funnel_queue_v1';
 const MAX_PENDING = 256;
-// The anonymous collector allows 30 writes/minute. Leave room for other writers.
-const SEND_INTERVAL_MS = 2500;
+// The anonymous collector allows 30 writes/minute. 3000 ms yields at most 21
+// POSTs per rolling 60 s window (70% of 30), staying below the 80% near-miss
+// threshold (24/30) and leaving headroom for navigation or a second tab.
+const SEND_INTERVAL_MS = 3000;
 const MAX_ATTEMPTS = 3;
 const LAB_IDS = new Set([
   'showdown-judge', 'table-flow', 'position-radar', 'lingo-decoder', 'floor-ruling',
@@ -52,11 +57,16 @@ const STRUCTURAL_FIELDS = {
   result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct|page-[1-9]\d?(?:-(?:correct|incorrect))?|entry-[ab](?:-paid)?)$/,
 };
 
+const VIDEO_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+
 function safePayload(input) {
   if (!ALLOWED_EVENT_SET.has(input?.eventType)) return null;
   const payload = { eventType: input.eventType };
   for (const [key, pattern] of Object.entries(STRUCTURAL_FIELDS)) {
     if (typeof input[key] === 'string' && pattern.test(input[key])) payload[key] = input[key];
+  }
+  if (input.eventType === 'video_watched' && !payload.phaseId && typeof input.phaseId === 'string' && VIDEO_SLUG_RE.test(input.phaseId.trim())) {
+    payload.phaseId = input.phaseId.trim();
   }
   if (LAB_IDS.has(input.labId)) payload.labId = input.labId;
   const duration = sanitizeDuration(input.durationSec);

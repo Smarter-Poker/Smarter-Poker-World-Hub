@@ -51,6 +51,8 @@ import {
   clearUserScopedStudyNotesOnSignOut,
   loadLastVisitedForReader,
   saveLastVisitedForReader,
+  flushPendingReaderPosition,
+  resetReaderPositionCoalescer,
   hydrateAcademyStudyNotes,
 } from '../src/lib/academy/studyNotesSync.js';
 import { ACADEMY_LAST_VISITED_KEY } from '../src/lib/academy/academyPrefs.js';
@@ -1877,9 +1879,12 @@ test('an earlier save acknowledgement cannot erase a newer failed study edit', a
   } finally { globalThis.window = previous; }
 });
 
-test('only members send a visible teaching bookmark, and an older acknowledgement cannot change the current page', async t => {
+test('only members send a visible teaching bookmark, rapid page turns coalesce, and an older acknowledgement cannot change the current page', async t => {
   const previousWindow = globalThis.window;
-  t.after(() => { globalThis.window = previousWindow; });
+  t.after(() => {
+    resetReaderPositionCoalescer();
+    globalThis.window = previousWindow;
+  });
   const store = new Map();
   globalThis.window = { localStorage: {
     getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
@@ -1888,23 +1893,26 @@ test('only members send a visible teaching bookmark, and an older acknowledgemen
   const requests = [];
   const transport = (url, options) => new Promise(resolve => { requests.push({ url, options, resolve }); });
   saveLastVisitedForReader({ ...entry, readerPage: 3 }, null, transport);
+  await flushPendingReaderPosition({ keepalive: true });
   assert.equal(requests.length, 0);
   const first = saveLastVisitedForReader({ ...entry, readerPage: 3 }, 'member', transport);
   const previous = saveLastVisitedForReader({ ...entry, readerPage: 2 }, 'member', transport);
   assert.ok(previous.visitedAt > first.visitedAt);
-  assert.equal(requests.length, 2);
-  for (const [index, request] of requests.entries()) {
-    assert.equal(request.url, '/api/training/tool-records');
-    assert.equal(request.options.keepalive, true);
-    const body = JSON.parse(request.options.body);
-    assert.equal(body.expectedUserId, 'member');
-    assert.deepEqual(body.payload, { lastVisited: [first, previous][index] });
-  }
-  requests[1].resolve({ ok: true });
+  // Rapid back-to-back page turns coalesce to one latest-wins POST rather than
+  // hammering /api/training/tool-records on every page flip.
+  assert.equal(requests.length, 0);
+  const flushed = flushPendingReaderPosition({ keepalive: true });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/training/tool-records');
+  assert.equal(requests[0].options.keepalive, true);
+  const body = JSON.parse(requests[0].options.body);
+  assert.equal(body.expectedUserId, 'member');
+  assert.deepEqual(body.payload, { lastVisited: previous });
   requests[0].resolve({ ok: true });
-  await Promise.resolve();
+  await flushed;
   assert.equal(loadLastVisitedForReader('member').readerPage, 2);
   saveLastVisitedForReader({ ...entry, readerPage: 1 }, 'member', async () => { throw Error('offline'); });
+  await flushPendingReaderPosition({ keepalive: true });
   assert.equal(loadLastVisitedForReader('member').readerPage, 1);
   assert.equal(loadLastVisitedForReader('another'), null);
 });

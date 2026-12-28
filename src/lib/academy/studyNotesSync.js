@@ -29,7 +29,97 @@ import {
   saveAcademyPrefs,
   saveLastVisited,
 } from './academyPrefs.js';
-import { TOOL_RECORDS_SAVE, pacedTimeout } from '../requestPace/pacedRouteBudget.mjs';
+import { TOOL_RECORDS_SAVE, notePacedSend, pacedTimeout } from '../requestPace/pacedRouteBudget.mjs';
+import {
+  classifySnapshotSaveResponse,
+  createSnapshotSaveCoalescer,
+} from '../training/snapshotSaveCoalescer.mjs';
+
+// Reader-position bookmarking is a pure last-write-wins snapshot. Rapid page
+// turns (arrow keys, Next/Prev clicks, course skimming) used to POST
+// /api/training/tool-records immediately on every visibleReaderPlace change,
+// blowing past TOOL_RECORDS_SAVE (30 writes / 60 s) and dropping 429 refusals.
+// Coalesce rapid turns at or above TOOL_RECORDS_SAVE.minGapMs (2500 ms ->
+// 3000 ms, ceiling 21/min, below the 80% near-miss threshold) and flush with
+// keepalive on pagehide/visibilitychange so closing the tab never loses place.
+export const READER_POSITION_PAUSE_MS = 1_200;
+export const READER_POSITION_MAX_WAIT_MS = 3_000;
+export const READER_POSITION_MIN_INTERVAL_MS = 3_000;
+
+let _readerPositionCoalescer = null;
+let _readerPositionOwner = null;
+let _readerPositionWindow = null;
+
+export function resetReaderPositionCoalescer() {
+  if (_readerPositionCoalescer) {
+    _readerPositionCoalescer.dispose();
+    _readerPositionCoalescer = null;
+  }
+  _readerPositionOwner = null;
+}
+
+export function flushPendingReaderPosition({ keepalive = true } = {}) {
+  if (!_readerPositionCoalescer) return Promise.resolve({ ok: true, sent: false });
+  return _readerPositionCoalescer.flush({ keepalive });
+}
+
+export function hasPendingReaderPosition(userId) {
+  return Boolean(
+    _readerPositionCoalescer &&
+    (!userId || _readerPositionOwner === userId) &&
+    _readerPositionCoalescer.hasUnsent()
+  );
+}
+
+function ensureReaderPositionFlushListeners() {
+  if (typeof window === 'undefined' || _readerPositionWindow === window) return;
+  _readerPositionWindow = window;
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', () => {
+      void flushPendingReaderPosition({ keepalive: true });
+    });
+    window.addEventListener('visibilitychange', () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        void flushPendingReaderPosition({ keepalive: true });
+      }
+    });
+  }
+}
+
+function getReaderPositionCoalescer(userId) {
+  if (_readerPositionCoalescer && _readerPositionOwner === userId) {
+    return _readerPositionCoalescer;
+  }
+  resetReaderPositionCoalescer();
+  _readerPositionOwner = userId;
+  _readerPositionCoalescer = createSnapshotSaveCoalescer({
+    pauseMs: READER_POSITION_PAUSE_MS,
+    maxWaitMs: READER_POSITION_MAX_WAIT_MS,
+    minIntervalMs: READER_POSITION_MIN_INTERVAL_MS,
+    send: async (snapshot, { keepalive }) => {
+      const currentOwner = readStoredStudyNotesOwner();
+      if (currentOwner && currentOwner !== snapshot.userId) {
+        return { ok: false, terminal: true };
+      }
+      notePacedSend(TOOL_RECORDS_SAVE);
+      const response = await snapshot.authedFetchFn('/api/training/tool-records', {
+        method: 'POST',
+        keepalive: keepalive !== false,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: snapshot.userId,
+          tool_id: TOOL_ID,
+          record_key: 'reader-position',
+          record_type: 'reader-position',
+          payload: { lastVisited: snapshot.visit },
+        }),
+      });
+      return classifySnapshotSaveResponse(response);
+    },
+  });
+  ensureReaderPositionFlushListeners();
+  return _readerPositionCoalescer;
+}
 
 export const ACADEMY_BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 export const ACADEMY_LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
@@ -105,6 +195,7 @@ function clearSixStudyNoteStorageKeys() {
 }
 
 export function clearUserScopedStudyNotesOnSignOut() {
+  resetReaderPositionCoalescer();
   const cleared = clearSixStudyNoteStorageKeys();
   safeRemoveItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
   return cleared;
@@ -151,6 +242,7 @@ function reconcileStudyNotesOwner(userId) {
   const cleanUserId = userId.trim();
   const storedOwner = readStoredStudyNotesOwner();
   if (storedOwner && storedOwner !== cleanUserId) {
+    resetReaderPositionCoalescer();
     clearSixStudyNoteStorageKeys();
   }
   if (storedOwner !== cleanUserId) {
@@ -186,17 +278,10 @@ export function saveLastVisitedForReader(entry, userId, authedFetchFn) {
     const visitedAt = entry.visitedAt || Math.max(Date.now(), priorTime + 1);
     const visit = saveLastVisited({ ...entry, visitedAt });
     // The visible page may move backwards without changing the earned checkpoint.
-    // Send it immediately, even when the next action is closing the tab.
+    // Coalesce rapid page turns under TOOL_RECORDS_SAVE and flush with keepalive
+    // on pagehide/visibilitychange so closing the tab never loses place.
     if (visit?.tab === 'lesson' && typeof authedFetchFn === 'function') {
-      authedFetchFn('/api/training/tool-records', {
-        method: 'POST',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          expectedUserId: userId, tool_id: TOOL_ID, record_key: 'reader-position',
-          record_type: 'reader-position', payload: { lastVisited: visit },
-        }),
-      }).catch(() => {}); // Study hydration reconciles an offline local bookmark on the next visit.
+      getReaderPositionCoalescer(userId).update({ userId, visit, authedFetchFn });
     }
     return visit;
   }
@@ -595,13 +680,16 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       saveAcademyPrefs(latest.payload.prefs);
     }
 
+    const readerPositionOwnsPendingVisit = Boolean(
+      localVisited?.tab === 'lesson' && hasPendingReaderPosition(remoteOwnerCandidate)
+    );
     const needsPushBack =
       hasPendingStudy ||
       mergedBookmarks.length < remoteBookmarks.length ||
       mergedNotes.length < remoteNotes.length ||
       hasLocalAdditionsOrUpdates(mergedBookmarks, remoteBookmarks) ||
       hasLocalAdditionsOrUpdates(mergedNotes, remoteNotes) ||
-      Boolean(localVisited && localTs > remoteTs) ||
+      Boolean(localVisited && localTs > remoteTs && !readerPositionOwnsPendingVisit) ||
       hasArrayAdditions(mergedLingoMastered, remoteLingoMastered) ||
       hasArrayAdditions(mergedGradBridge, remoteGradBridge) ||
       hasWalkthroughAdditions(mergedCasinoWalkthrough, remoteCasinoWalkthrough);
@@ -884,14 +972,10 @@ export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
     _extendedSyncTimer = null;
   }
 
-  if (debounceMs === 0) {
+  _extendedSyncTimer = pacedTimeout(TOOL_RECORDS_SAVE, () => {
+    _extendedSyncTimer = null;
     void runCloudPush();
-  } else {
-    _extendedSyncTimer = pacedTimeout(TOOL_RECORDS_SAVE, () => {
-      _extendedSyncTimer = null;
-      void runCloudPush();
-    }, debounceMs);
-  }
+  }, debounceMs);
 
   return snapshot;
 }

@@ -81,7 +81,7 @@ const ALLOWED = {
     'pages/api/trivia/nightly/[action].js': { cap: READ, worst: 14, how: 'broadcast embed reads schedule, summary and bracket every 15 s with jitter (5 each, and each path has its own counter); the tournaments page bracket reload is already counted by NIGHTLY_BRACKET_AUTOMATIC_CEILING in src/lib/trivia/requestBudget.mjs' },
     'pages/api/trivia/session-review.js': { cap: READ, worst: 4, how: 'locked recap retried every 15 s, 40 tries at most' },
     'pages/api/video-library/study-list.js': { cap: WRITE, worst: 4, how: 'watch position saved every 15 s' },
-    'pages/api/training/academy/telemetry.js': { cap: WRITE, worst: 24, how: 'queue drained in batches at least 2.5 s apart (SEND_INTERVAL_MS), and it waits for the time the server names after a refusal' },
+    'pages/api/training/academy/telemetry.js': { cap: WRITE, worst: 21, how: 'single paced queue (including video_watched) drained at least 3 s apart (SEND_INTERVAL_MS, closed-window ceiling 21 < 80% near-miss threshold), waiting for Retry-After on 429' },
     'pages/api/pwa/prompt-status.js': { cap: WRITE, worst: 3, how: 'one record per prompt outcome (later, installed, standalone); the timer only decides when to show the prompt' },
     'pages/api/store/diamond-transactions.js': { cap: READ, worst: 20, how: 'one extra first-page read when a balance change lands during a read; bounded by balance changes, a purchase or gift every 3 s at the very most' },
     'pages/api/sandbox/[...path].js': { cap: READ, worst: 4, how: 'reads only: each panel (leaderboard, session stats twice, macro analysis) at most once a minute (useThrottledRefresh). The drill write, coach-result, has its own computed cap in src/lib/sandbox/quickDrillBudget.mjs' },

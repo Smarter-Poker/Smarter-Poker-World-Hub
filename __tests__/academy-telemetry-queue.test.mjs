@@ -169,6 +169,6 @@ test('an in-flight POST survives navigation without being replayed or overwritin
   b.setResponse(() => ({ status: 200 }));
   await b.advance(14999);
   assert.equal(b.calls.length, 1);
-  await b.advance(3000);
+  await b.advance(3001);
   assert.deepEqual(b.calls.map(({ payload }) => payload.lessonId), ['lesson-1-1-1', 'lesson-1-1-1', 'lesson-1-1-2']);
 });
