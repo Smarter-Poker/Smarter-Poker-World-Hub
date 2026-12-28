@@ -275,6 +275,24 @@ try {
               if (req.body.account != null && String(req.body.account) !== String(userId)) {
                   return res.status(403).json({success:false, error:'Account changed. Reload alerts.'});
               }
+              // Only the three search fields can move. Match account, prior
+              // revision and active opt-in in the same database statement.
+              if (req.body.search_area === true) {
+                  const { account, version, center_lat:lat, center_lng:lng, distance_mi:radius } = req.body;
+                  if (account !== userId || !version || typeof version !== 'string' || !Number.isFinite(Date.parse(version))
+                      || !Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lng) || Math.abs(lng)>180
+                      || (!lat && !lng) || !Number.isInteger(radius) || radius<1 || radius>150
+                      || Object.hasOwn(req.body,'background_enabled')) {
+                      return res.status(400).json({success:false,error:'Check Search Area And Alert Version.'});
+                  }
+                  const {data, error} = await getSupabase().from('tournament_alert_preferences')
+                      .update({center_lat:lat,center_lng:lng,distance_mi:radius,updated_at:new Date().toISOString()})
+                      .eq('user_id',userId).eq('enabled',true).eq('notify_via_push',true)
+                      .eq('updated_at',version).select().maybeSingle();
+                  if (error) return res.status(503).json({success:false,error:'Could Not Save Alert Area.'});
+                  if (!data) return res.status(409).json({success:false,error:'Reload Alerts Before Saving.'});
+                  return res.status(200).json({success:true,synced:true,prefs:toClientPrefs(data)});
+              }
               const explicit = Object.hasOwn(req.body, 'background_enabled');
               const settings = explicit ? backgroundPreferences(req.body) : null;
               if (explicit && (!settings || req.body.account !== userId)) return res.status(400).json({success:false, error:'Check location, distance and alert filters.'});

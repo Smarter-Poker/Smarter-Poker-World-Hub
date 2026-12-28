@@ -64,13 +64,16 @@ export function localTours(tours, center, radius, rooms) {
   });
 }
 
-import { manualOnly, isManualPoint } from './manualOrigin.mjs';
+import { manualOnly, manualArea } from './manualOrigin.mjs';
 
 export function savedDiscovery() {
   try {
+    if (manualOnly()) {
+      const area = manualArea(localStorage);
+      return area ? locationQuery(area) : null;
+    }
     const gps = JSON.parse(localStorage.getItem('sp-user-gps') || 'null');
     const filters = JSON.parse(localStorage.getItem('poker-near-me-search-filters') || '{}');
-    if (manualOnly() && !isManualPoint(gps)) return null;
     const age = Date.now() - Number(gps?.time);
     if (!(age >= 0 && age < 86400000)) return null;
     return locationQuery({lat:gps.lat,lng:gps.lng,radius:filters.radius ?? 50}) || null;

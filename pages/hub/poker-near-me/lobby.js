@@ -83,7 +83,7 @@ import {
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
@@ -221,7 +221,7 @@ export default function PokerNearMeLobby() {
   useEffect(() => {
     try {
       const saved = parseSanitizedPersistedFilters(localStorage.getItem('poker-near-me-search-filters') || '{}', {});
-      const radius = Number(saved.radius);
+      const radius = Number(savedDiscovery()?.radius ?? saved.radius);
       if (radius > 0 && radius <= 150) setFilters(prev => ({...prev, radius, nmRadius: String(radius)}));
     } catch (error) { console.warn('Location preferences unavailable', error.message); }
 
@@ -496,7 +496,7 @@ export default function PokerNearMeLobby() {
       }).catch(err => console.warn('Deep-link venue fetch failed:', err));
     }
 
-    if (!pod && params.has('radius')) {
+    if (!pod && params.has('radius') && !(manualOnly() && savedDiscovery())) {
       const requested = Number(params.get('radius'));
       if (requested > 0 && requested <= 150) {
         setFilters(prev => ({...prev, radius: requested, nmRadius: String(requested)}));
@@ -517,7 +517,7 @@ export default function PokerNearMeLobby() {
           ...prev,
           ...(state ? { selectedState: state, nmState: state } : {}),
           ...(game ? { gameType: game, nmGameType: game } : {}),
-          ...(safeUrlRadius ? { radius: safeUrlRadius, nmRadius: safeUrlRadius } : {}),
+          ...(safeUrlRadius && !(manualOnly() && savedDiscovery()) ? { radius: safeUrlRadius, nmRadius: safeUrlRadius } : {}),
         }));
         if (sort) setSortBy(sort);
       }
@@ -1470,7 +1470,7 @@ export default function PokerNearMeLobby() {
       forgetDeniedFix();
     }
   }, [permissionState, forgetDeniedFix, travel, gpsLoading]);
-  const {manual, open, picker} = useOriginPicker(userLocation, point => {
+  const {manual, open, picker, rememberRadius} = useOriginPicker(userLocation, point => {
     gpsAutoRef.current = true;
     travel.stop();
     setPodSearchVenues(null);
@@ -1480,7 +1480,7 @@ export default function PokerNearMeLobby() {
     setLocationCity(point.label);
     setLocationState(point.state || '');
     setSortBy('distance');
-  });
+  }, nearbyRadius);
   const handleGpsClick = useCallback((options = {}) => {
     if (manualOnly()) return open();
     haptic('light');
@@ -1597,11 +1597,11 @@ export default function PokerNearMeLobby() {
 
   // ─── Silently restore GPS only when previously accepted ───
   useEffect(() => {
-    if (!prefsLoaded || gpsAutoRef.current || gpsLoading || manualGeocoding) return;
+    if ((!prefsLoaded && !manualOnly()) || gpsAutoRef.current || gpsLoading || manualGeocoding) return;
     let mode, city, state, source;
     try {
       mode = localStorage.getItem('pnm_location_enabled') === '0' ? 'off' : localStorage.getItem('pnm_location_mode');
-      const stored = JSON.parse(localStorage.getItem('sp-user-gps') || 'null');
+      const stored = manualOnly() ? manualArea() : JSON.parse(localStorage.getItem('sp-user-gps') || 'null');
       const label = stored?.label;
       source = stored?.source;
       city = label?.split(',')[0]?.trim() || localStorage.getItem('pnm_last_city');
@@ -1928,7 +1928,7 @@ export default function PokerNearMeLobby() {
           }));
           const svState = filters.svState || 'all';
           const svVenueType = filters.svVenueType || 'all';
-          const rawSvRadius = filters.svRadius || '100';
+          const rawSvRadius = manual ? filters.radius || '50' : filters.svRadius || '100';
           const svRadius = rawSvRadius === 'any' ? 'any' : String(Math.min(parseInt(rawSvRadius) || 100, 150));
           
           const apiState = svState !== 'all' ? `&state=${svState}` : '';
@@ -1964,7 +1964,7 @@ export default function PokerNearMeLobby() {
             venues={podSearchVenues || venues}
             dailyTournaments={[]}
             tours={tours} series={series}
-            userLocation={userLocation} gpsLoading={gpsLoading} manual={manual} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
+            userLocation={userLocation} gpsLoading={gpsLoading} manual={manual} onRadius={rememberRadius} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
             loading={loading} loadMore={loadMore}
             hasMore={!podSearchVenues && hasMore}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
@@ -1982,7 +1982,7 @@ export default function PokerNearMeLobby() {
       case 'homegames': {
         component = (
           <PodHomeGames
-            filters={filters} setFilters={setFilters}
+            filters={filters} setFilters={setFilters} manual={manual} onRadius={rememberRadius}
             venues={venues} podHomeGames={podHomeGames} setPodHomeGames={setPodHomeGames}
             userId={userId} userLocation={userLocation}
             loading={loading} setLoading={setLoading}
@@ -2006,7 +2006,7 @@ export default function PokerNearMeLobby() {
           }));
           const nmState = filters.nmState || 'all';
           const nmVenueType = filters.nmVenueType || 'all';
-          const rawNmRadius = filters.nmRadius || '50';
+          const rawNmRadius = manual ? filters.radius || '50' : filters.nmRadius || '50';
           const nmRadius = rawNmRadius === 'any' ? 'any' : String(Math.min(parseInt(rawNmRadius) || 50, 150));
 
           const apiState = nmState !== 'all' ? `&state=${nmState}` : '';
@@ -2037,7 +2037,7 @@ export default function PokerNearMeLobby() {
             venues={venues}
             dailyTournaments={dailyTournaments}
             tours={tours} series={series}
-            userLocation={userLocation} gpsLoading={gpsLoading} manual={manual} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
+            userLocation={userLocation} gpsLoading={gpsLoading} manual={manual} onRadius={rememberRadius} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
             loading={loading} loadMore={loadMore}
             hasMore={hasMore}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
@@ -2451,7 +2451,7 @@ export default function PokerNearMeLobby() {
     // VenueCards with reviewStats={undefined} until an unrelated state change
     // forced a recompute. podSearchVenues/podHomeGames only worked by accident
     // because their fetches also toggle `loading`.
-  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
+  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, rememberRadius, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
 
   // Keep the share-sheet title current without adding panelContent to the
   // (deliberately empty) handleShareClick dep list.
@@ -2642,6 +2642,7 @@ export default function PokerNearMeLobby() {
             status={weekLoading ? 'loading' : dailyCountStatus}
             radius={nearbyRadius}
             onRadiusChange={radius => {
+              rememberRadius(radius);
               setFilters(prev => ({ ...prev, radius, nmRadius: String(radius) }));
               try {
                 const key = 'poker-near-me-search-filters';

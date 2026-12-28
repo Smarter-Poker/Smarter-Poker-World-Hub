@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadPokerMapRuntime, createPokerMapSession } from '../../lib/poker-near-me/mapRuntime';
+import { getAuthUserId } from '../../lib/authUtils';
 import { saveManualPoint } from '../../lib/poker-near-me/manualOrigin.mjs';
 import styles from './OriginPicker.module.css';
 
@@ -36,7 +37,7 @@ function PinMap({ center, onPick }) {
   </>;
 }
 
-export default function OriginPicker({ center, initialMode, onClose, onSelect }) {
+export default function OriginPicker({ center, initialMode, onClose, onSelect, radius }) {
   const dialog = useRef(null);
   const request = useRef(null);
   const [mode, setMode] = useState(initialMode);
@@ -71,7 +72,7 @@ export default function OriginPicker({ center, initialMode, onClose, onSelect })
       } finally { setBusy(false); }
     }
     if (!point) return setError('Tap The Map To Drop A Pin.');
-    try { saveManualPoint(point); }
+    try { point = {...point, radius:saveManualPoint(point, window, getAuthUserId(), radius).radius}; }
     catch { return setError('Could Not Save This Location. Check Site Storage And Retry.'); }
     onSelect(point);
     onClose();
