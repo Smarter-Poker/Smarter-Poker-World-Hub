@@ -757,6 +757,22 @@ body.world-poker-near-me .pnm-map-surface--fullscreen .pnm-map-surface__header {
   body.world-poker-near-me .pnm-map-surface__fullscreen-control > span:last-child,
   body.world-poker-near-me .pnm-map-surface__escape-hint { display: none; }
 }
+/* Measure the inset frame, since even a wide phone can have a narrow map. */
+@container (max-width: 350px) {
+  body.world-poker-near-me .pnm-map-surface__header:has(.pnm-map-radius-control) {
+    flex-direction: column;
+    text-align: center;
+  }
+  body.world-poker-near-me .pnm-map-surface__header:has(.pnm-map-radius-control) .pnm-map-surface__identity {
+    flex: none;
+    align-self: stretch;
+  }
+  body.world-poker-near-me .pnm-map-surface__header:has(.pnm-map-radius-control) .pnm-map-surface__controls {
+    max-width: 100%;
+    flex-wrap: wrap !important;
+    justify-content: center;
+  }
+}
 @media (max-height: 500px) and (orientation: landscape) {
   body.world-poker-near-me .pnm-map-surface { min-height: 240px; }
 }
