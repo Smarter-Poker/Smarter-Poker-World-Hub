@@ -47,11 +47,24 @@ test('every path the owners list as sensitive is full', () => {
 });
 
 test('a server file that moves money without saying so in its name is full', () => {
-    const tier = (diff) => tierOf(['pages/api/friends/gift.js'], () => diff).tier;
+    const tier = (diff) => tierOf(['pages/api/friends/note.js'], () => diff).tier;
     assert.equal(tier("+  await db.rpc('add_diamonds_to_balance', {});"), 'full');
     assert.equal(tier('-  const { data } = await db.auth.getUser(token);'), 'full');
     assert.equal(tier('+  // a wallet, said in a comment'), 'simple');
-    assert.equal(tierOf(['pages/api/friends/gift.js']).tier, 'full', 'a file whose change cannot be read');
+    assert.equal(tierOf(['pages/api/friends/note.js']).tier, 'full', 'a file whose change cannot be read');
+});
+
+// 2026-12-28. The names above were a list written from examples, so everything not on it was simple:
+// the staff pages, the gift route, the merchandise the checkout reads, and any fix two lines away
+// from a purchase call. A file is now judged by what it holds, and a screen by what is near the change.
+test('staff pages, and files that hold money anywhere in them, are full', () => {
+    for (const file of ['src/data/signatureMerch.mjs', 'pages/api/horses/economy-admin.js', 'pages/api/horses/stable-admin.js', 'pages/api/live/gift.js', 'pages/api/commander-invite/claim.js', 'lib/supabaseAdmin.ts', 'lib/adminAudit.js', 'pages/admin/index.js'])
+        assert.equal(tierOf([file], () => '+  const a = 1;').tier, 'full', file);
+    const body = (text) => tierOf(['pages/api/friends/list.js'], () => '+  const a = 1;', () => text).tier;
+    assert.equal(body("await db.rpc('deduct_diamonds', {})"), 'full');
+    assert.equal(body('// deduct_diamonds is said here only'), 'simple');
+    assert.equal(tierOf(['pages/hub/cards.js'], () => "   await fetch('/api/store/buy', {\n-    amount: 1,\n+    amount: 2,").tier, 'full');
+    assert.equal(tierOf(['pages/hub/cards.js'], () => '-  color: red\n+  color: blue').tier, 'simple');
 });
 
 test('listing a test in a workflow does not make a change full, and anything else in one does', () => {

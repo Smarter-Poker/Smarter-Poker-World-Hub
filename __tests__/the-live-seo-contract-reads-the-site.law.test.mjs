@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -187,4 +188,19 @@ test('after every Production deploy, Preflop Charts is rendered and held to its 
   assert.equal(fontViolation('serif'), 'serif (serif)');
   assert.equal(fontViolation('Rajdhani, "Rajdhani Fallback", "Arial Narrow", sans-serif'), null);
   assert.equal(fontViolation('Inter, -apple-system, system-ui, sans-serif'), null);
+});
+
+// 2026-12-28. A dispatcher deployment (#4974) is also called Production. It started this check
+// eleven minutes before Vercel had finished, both jobs timed out, and it cancelled a real run.
+test('a live check starts for a finished Vercel release and for no other deployment', () => {
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  const listening = readdirSync(dir).filter((name) => /^ {2}deployment_status:/m.test(readFileSync(new URL(name, dir), 'utf8')));
+  assert.ok(listening.includes('live-seo-contract.yml'));
+  for (const name of listening) {
+    const wf = readFileSync(new URL(name, dir), 'utf8');
+    const production = wf.match(/contains\(github\.event\.deployment_status\.environment, 'Production'\)/g) || [];
+    const vercel = wf.match(/contains\(github\.event\.deployment_status\.environment, 'Production'\) &&\n\s+contains\(github\.event\.deployment_status\.environment_url, '\.vercel\.app'\)/g) || [];
+    assert.equal(vercel.length, production.length, name);
+    if (production.length && /cancel-in-progress: true/.test(wf)) assert.match(wf, /&& 'live' \|\| github\.run_id/, `${name}: a skipped run cancels nothing`);
+  }
 });

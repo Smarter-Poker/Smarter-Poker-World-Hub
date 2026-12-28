@@ -28,7 +28,10 @@ async function openEarn(page: Page) {
 
 test('the feed is stocked, healthy and quick', async ({ page }, info) => {
   const feed = await openEarn(page);
-  expect(feed.offers.length).toBeGreaterThan(20);
+  // Only reviewed tasks this device can finish are listed (#4969), so the bar is per device. A
+  // computer lists the phone tasks as previews. On 2026-12-28 a phone had 17 and the survey.
+  const partnerTasks = [...feed.offers, ...(feed.phonePreviews || [])].filter((offer: { provider: string }) => offer.provider !== 'smarterpoker');
+  expect(partnerTasks.length, 'reviewed partner tasks for this device').toBeGreaterThanOrEqual(10);
   expect(feed.failures, 'no partner failed').toEqual([]);
   expect(feed.streak.nextBonusDiamonds, 'the header names the first streak bonus').toBe(50);
   const times = await page.evaluate(async () => {
@@ -69,10 +72,14 @@ test('the offer sheet keeps the keyboard inside and gives it back', async ({ pag
 
 test('a task in progress shows its goals and opens again', async ({ page }, info) => {
   let title = '';
+  // The app reads the list twice, once ahead of time in its own order. Both answers carry the one
+  // task: naming a new one each time left the test waiting for a task the page never drew (2026-12-28).
+  let offer: { id: string; provider: string; title: string; category: string } | undefined;
   await page.route(FEED, async route => {
     const response = await route.fetch();
     const feed = await response.json();
-    const offer = feed.offers.find((row: { provider: string; deviceMatch?: boolean }) => row.provider !== 'smarterpoker' && row.deviceMatch !== false);
+    offer ||= [...feed.offers, ...(feed.phonePreviews || [])].find((row: { provider: string }) => row.provider !== 'smarterpoker');
+    if (!offer) return route.fulfill({ response, json: feed });
     const milestones = [{ id: 'a', title: 'Level 5', payoutDiamonds: 100, paid: true }, { id: 'b', title: 'Level 9', payoutDiamonds: 400, paid: false }];
     title = offer.title;
     feed.completed = [];

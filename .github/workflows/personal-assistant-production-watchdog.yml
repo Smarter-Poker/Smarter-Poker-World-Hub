@@ -10,7 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: personal-assistant-production-watchdog
+  # Every deployment_status event starts a run. One that is not a finished Vercel release
+  # skips its jobs, and must not cancel the run that is reading the live site.
+  group: personal-assistant-production-watchdog-${{ (github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && contains(github.event.deployment_status.environment_url, '.vercel.app'))) && 'live' || github.run_id }}
   cancel-in-progress: true
 
 # A code download that only says "still here" is dropped after two minutes and
@@ -24,7 +26,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' &&
-       contains(github.event.deployment_status.environment, 'Production'))
+       contains(github.event.deployment_status.environment, 'Production') &&
+       contains(github.event.deployment_status.environment_url, '.vercel.app'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
