@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertCircle, Megaphone, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
@@ -7,9 +7,9 @@ import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
-import { recoverableChoices, interruptedChoices, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import { resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
-import SettingsOverview from './SettingsOverview';
+import SettingsOverview, { ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
 export default function SettingsTab({
   id, schedule, group: current, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
@@ -19,7 +19,7 @@ export default function SettingsTab({
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
   async function handleDeleteGroup() {
-    if (deletingGroupRef.current) return;
+    if (!ownerActions || deletingGroupRef.current) return;
     deletingGroupRef.current = true;
     setDeleteError(null);
     try {
@@ -33,7 +33,7 @@ export default function SettingsTab({
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Group (${res.status})`;
         throw new Error(msg);
       }
-      if (data.success) {
+      if (data.success === true) {
         busEmit.dataMutated('home-games');
         router.push('/hub/commander/home-games');
       } else {
@@ -47,7 +47,7 @@ export default function SettingsTab({
     }
   }
   const [notice, setNotice] = useState('');
-  const [previewBlocked,blockSharing] = useState(false);
+  const [previewBlocked,blockSharing] = useState(true);
   const [listing, setListing] = useState(null);
   const [listingBusy, setListingBusy] = useState(!!listingDraft);
   const [saving, setSaving] = useState(false);
@@ -59,48 +59,44 @@ export default function SettingsTab({
   const conflict = current.updated_at !== base.updated_at;
   const status = discoveryState(current, listingBusy ? null : listing, pageSlug);
   const editable = canEdit && !stale && !saving && !listingBusy;
-  const key = JSON.stringify(['hg-room-defaults-v1',currentUserId,id]);
-  const [recovery, offer] = useState(null);
-  function forget() { offer(null);
-    try { window.sessionStorage.removeItem(key); } catch { /* The tab may block storage. */ }
+  const ownerActions=isGroupOwner && editable && !draft && current.owner_id===currentUserId;
+  const conflicts=(draft?.conflicts||[]).filter(k=>changed.includes(k));
+  const {recover,reviewUndo,forget,saveCopy,rememberUndo,copiedFields,recovered,prior} =
+    useRoomRecovery({current,currentUserId,canEdit,isGroupOwner,draft,base,setNotice});
+  function decide(k,keep) {
+    if (!editable || conflict || lock.current) return;
+    setDraft(resolveConflict(draft,k,keep));
+    setNotice('');
   }
-  useEffect(()=>{
-    if (!canEdit || !currentUserId || !id || typeof window==='undefined') return;
-    try {
-      if (!draft) {
-        const record=JSON.parse(window.sessionStorage.getItem(key));
-        offer(interruptedChoices(record,currentUserId,current) ? record : null);
-        return;
-      }
-      const values = recoverableChoices(draft.values);
-      if (!Object.keys(values).length) window.sessionStorage.removeItem(key);
-      else window.sessionStorage.setItem(key,JSON.stringify({user:currentUserId,id,values,revision:base.updated_at,at:Date.now()}));
-    } catch { /* The in-memory draft is still available. */ }
-  },[draft,canEdit,key,currentUserId,id,current.updated_at]);
-  const recovered = interruptedChoices(recovery,currentUserId,current);
   function edit(key, value) {
-    if (lock.current) return;
+    if (!editable || lock.current) return;
     setNotice('');
     const values = { ...draft?.values, [key]: value };
     const dirty = Object.keys(values).some(k => String(values[k] ?? '') !== String(base[k] ?? ''));
-    if (recovery || !dirty) forget();
-    setDraft(dirty
-      ? {id, user:currentUserId, base, values} : null);
+    if ((!draft && recovered) || !dirty) forget();
+    const pending=conflicts.filter(k=>k!==key || Object.hasOwn(changesFor(base,values),k));
+    setDraft(dirty ? {id, user:currentUserId, base, values, conflicts:pending} : null);
   }
   function restore(values) {
-    if (!editable || draft || lock.current) return;
+    if (!editable || draft || lock.current || !values) return;
     setDraft({id, user:currentUserId, base:current, values});
     setNotice('Previous Values Staged. Review Before Saving.');
     if (typeof document !== 'undefined') document.getElementById('hg-review')?.focus();
   }
   function review() {
+    if (!editable || lock.current || !draft) return;
     forget();
     const next = rebaseDraft(base, draft.values, current);
-    setDraft(Object.keys(next.draft).length ? {id, user:currentUserId, base:current, values:next.draft} : null);
+    const unresolved=[...new Set([...conflicts,...next.conflicts])].filter(k=>Object.hasOwn(next.draft,k));
+    setDraft(Object.keys(next.draft).length ? {id,user:currentUserId,base:current,values:next.draft,conflicts:unresolved} : null);
     setNotice(next.conflicts.length ? 'Check Overlapping Changes Before Saving. ' + next.conflicts.map(k=>fields[k]).join(', ') : 'Current Settings Loaded. Review Remaining Edits.');
   }
   async function handleUpdateSettings() {
-    if (!editable || lock.current || conflict || !changed.length) return;
+    if (!editable || lock.current || conflict || conflicts.length || !changed.length) return;
+    if (current.id!==id || draft?.id!==id || !currentUserId || draft.user!==currentUserId) {
+      setNotice('Refresh To Verify Your Group And Account.');
+      return;
+    }
     const problem = settingsError(base, changes);
     if (problem) { setNotice(problem); return; }
     lock.current = true;
@@ -114,12 +110,13 @@ export default function SettingsTab({
         body: JSON.stringify({ ...changes, expected_updated_at: base.updated_at })
       });
       const data = await res.json();
-      if (!res.ok || !confirmedGroup(data, id, changes)) {
+      if (!res.ok || !confirmedGroup(data, id, changes) || data.group.updated_at===base.updated_at) {
         if (res.status === 409 || res.status === 401 || res.status === 403 || res.ok) void fetchData();
         setNotice(res.status === 409 ? 'Settings Changed Elsewhere. Review The Latest Version.' :
           data?.error?.message || (typeof data?.error === 'string' ? data.error : 'Save Unconfirmed. Refresh And Review Your Edits.'));
         return;
       }
+      rememberUndo(data.group,changes);
       forget(); setDraft(prev => prev === draft ? null : prev);
       if (changes.visibility) setListing(null);
       onGroupSaved(data.group);
@@ -136,18 +133,22 @@ export default function SettingsTab({
   return (
     <div className={styles.editor + ' space-y-4'}>
       {recovered && !draft && editable && <div className={styles.save}>
-        <p>Unsaved Defaults In This Tab · {Object.keys(recovered).map(k=>fields[k]).join(', ')}</p>
-        <button type="button" onClick={()=>{const saved=interruptedChoices(recovery,currentUserId,current);forget();if(saved)restore(saved);}}>Review Unsaved Defaults</button>
+        <p>Unsaved Defaults · {Object.keys(recovered).map(k=>fields[k]).join(', ')}</p>
+        <button type="button" onClick={()=>{const saved=recover();forget();if(saved)restore(saved);}}>Review Unsaved Defaults</button>
         <button type="button" onClick={forget}>Dismiss</button>
+      </div>}
+      {prior && !draft && editable && <div className={styles.save}>
+        <p>Your Last Save In This Tab · {Object.keys(prior).map(k=>fields[k]).join(', ')}</p>
+        <button type="button" onClick={()=>restore(reviewUndo())}>Review My Previous Defaults</button>
       </div>}
       <SettingsOverview {...{group, events, members, setActiveTab, status, socialPageId, draft, history, isGroupOwner, schedule, pageSlug, stale, editable, restore, listingBusy, blockSharing, previewBlocked}} />
       {!canEdit && <p>Only Owners And Administrators Can Edit Group Details.</p>}
       {isGroupOwner && <div tabIndex={-1} id="hg-listing"><HomeListing groupId={id} key={id+current.visibility} onState={setListing} onDirty={setListingBusy}
         recovered={listingDraft?.values} remember={values=>setListingDraft(values ? {id, user:currentUserId, values} : null)}
         onSaved={() => { void fetchData(); }} locked={!!draft || stale || saving}/></div>}
-      <ExportRoster groupId={id} groupName={group?.name} />
-      {isGroupOwner && <div id="transfer-group"><TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} /></div>}
-      <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>Private Invitations, Arrival And House Rules</button>
+      {canEdit && !stale && <ExportRoster groupId={id} groupName={current.name} />}
+      {ownerActions && <div id="transfer-group"><TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} /></div>}
+      <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>{isGroupOwner ? 'Private Invitations, Arrival And House Rules' : 'Game Planner And House Rules'}</button>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           onClick={() => router.push(`/hub/commander/home-games/${id}/roster`)}
@@ -247,7 +248,7 @@ export default function SettingsTab({
               maxLength={30}
               className="w-full h-10 px-3 cmd-input"
             />
-            <p className="text-xs text-[#8FA6BE] mt-1">Appears As A Clickable Tel: Link On Mobile.</p>
+            <p className="text-xs text-[#8FA6BE] mt-1">Use A Public Contact Number Only.</p>
           </div>
           <div>
             <label htmlFor="hg-setting-website" className="block text-sm font-medium text-white mb-2">Website / Social Link</label>
@@ -298,19 +299,25 @@ export default function SettingsTab({
       <div id="hg-review" tabIndex={-1} className={styles.save}>
         <p role="status">{saving ? 'Saving…' : conflict ? 'Another Update Arrived. Review Your Edits.' : notice || (draft ? 'Unsaved Changes' : 'No Pending Edits')}</p>
         {draft && <button type="button" disabled={saving} onClick={()=>{forget();setDraft(null);setNotice('');}}>Discard Edits</button>}
-        {conflict && <button type="button" disabled={saving} onClick={review}>Review Latest</button>}
+        {conflict && <button type="button" disabled={!editable} onClick={review}>Review Latest</button>}
         <button type="button" disabled={saving} onClick={()=>void fetchData()}>Refresh</button>
-        <button type="submit" disabled={!editable || conflict || !changed.length}>Save Settings</button>
+        <button type="submit" disabled={!editable || conflict || !!conflicts.length || !changed.length}>Save Settings</button>
         {draft && <div className="w-full">
-          {changed.map(k=><p key={k}>{fields[k]} · {String(current[k] ?? 'unset')} → {String(changes[k] ?? 'clear')}</p>)}
+          {!conflict && editable && <ConflictReview {...{conflicts,current,changes,decide}}/>}
+          {!conflict && !conflicts.length && editable && copiedFields.length>0 && <div>
+            <p>Optional Device Copy Includes Only · {copiedFields.map(k=>fields[k]).join(', ')}</p>
+            <p>Use Only A Personal Device. Saving A Copy Replaces Your Earlier Device Copy.</p>
+            <button type="button" onClick={saveCopy}>Save Defaults On This Device For One Hour</button>
+          </div>}
+          {changed.filter(k=>!conflicts.includes(k) || conflict).map(k=><p key={k}>{fields[k]} · {String(current[k] ?? 'unset')} → {String(changes[k] ?? 'clear')}</p>)}
           <p>Affects {settingEffects(changed).join(' · ')}</p>
           {changes.visibility && <p>Existing Members Keep Access. The Address Stays Private.</p>}
         </div>}
       </div>
       </form>
-      <div id="invite-players" className="cmd-panel p-6">
+      {ownerActions && <div id="invite-players" className="cmd-panel p-6">
         <a className="cmd-btn cmd-btn-primary" href="?tab=planner" onClick={e=>{e.preventDefault();setActiveTab('planner');}}>Invite A Friend With A One-Time Link</a>
-        {isGroupOwner && !stale && group.invite_code && <><h3 className="font-semibold text-white mb-4">Invite Code</h3>
+        {group.invite_code && <><h3 className="font-semibold text-white mb-4">Invite Code</h3>
         <div className="flex flex-wrap items-center gap-3">
           <code className="flex-1 px-4 py-3 bg-[#0D192E] rounded-lg font-mono text-lg tracking-wider text-center">
             {group?.invite_code || 'N/A'}
@@ -336,7 +343,7 @@ export default function SettingsTab({
           <p className="text-sm text-[#86DAFF] mt-2 font-medium">Invite Code Copied To Clipboard</p>
         )}
         <p className="text-sm text-[#9FB3C8] mt-2">Share This Code With Players You Want To Invite</p></>}
-      </div>
+      </div>}
       {status === 'Listed' && pageSlug && !draft && !stale && !previewBlocked && (
         <div className="cmd-panel p-6">
           <div className="flex items-start justify-between mb-4 gap-3 flex-wrap">
@@ -389,24 +396,11 @@ export default function SettingsTab({
                 </a>
                 <a className="cmd-btn cmd-btn-secondary px-4 py-2" target="_blank" rel="noopener noreferrer"
                   href={`/club-commander/home-game-qr-poster?group=${encodeURIComponent(pageSlug)}`}>Create QR Poster</a>
-                <button
+                {['Share On X','WhatsApp'].map((label,i)=><button key={label} type="button"
                   onClick={() => {
                     const txt = encodeURIComponent(`View Our Home Game: https://smarter.poker/hub/home-games/${pageSlug}`);
-                    window.open(`https://twitter.com/intent/tweet?text=${txt}`, '_blank', 'noopener');
-                  }}
-                  className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2"
-                >
-                  Share On X
-                </button>
-                <button
-                  onClick={() => {
-                    const txt = encodeURIComponent(`View Our Home Game: https://smarter.poker/hub/home-games/${pageSlug}`);
-                    window.open(`https://wa.me/?text=${txt}`, '_blank', 'noopener');
-                  }}
-                  className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2"
-                >
-                  WhatsApp
-                </button>
+                    window.open((i ? 'https://wa.me/?text=' : 'https://twitter.com/intent/tweet?text=')+txt, '_blank', 'noopener');
+                  }} className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2">{label}</button>)}
               </div>
               <p className="text-xs text-[#9FB3C8] leading-relaxed">
                 Share Only The Public Listing. Send Arrival Details Privately.
@@ -416,7 +410,7 @@ export default function SettingsTab({
           </div>
         </div>
       )}
-      {isGroupOwner && (
+      {ownerActions && (
       <div className="cmd-panel border border-[#EF4444]/30 p-6">
         <h3 className="font-semibold text-[#EF4444] mb-4">Danger Zone</h3>
         <p className="text-sm text-[#9FB3C8] mb-4">

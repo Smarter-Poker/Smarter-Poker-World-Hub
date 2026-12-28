@@ -28,6 +28,7 @@
  *      `SUBSCRIBED` coalescing when `supabase.realtime.setAuth` re-joined on hydration.
  */
 
+import * as memberPrivacy from '../src/lib/home-games/memberPrivacy.mjs';
 import * as keepLastRead from '../src/lib/home-games/keepLastRead.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -891,7 +892,7 @@ test('LAW 4B: Poker News articles.js & newsArchiveServer.mjs skip { count: "exac
     assert.equal(archivePages[0].articles[0].excerpt, 'Fallback excerpt 1');
 });
 
-test('LAW 5: PrivateAlbum.jsx coalesces mount + initial SUBSCRIBED without wiping hidden-tab photos/modal, and ActivePokerSeatLink.jsx coalesces duplicate initial SUBSCRIBED within 2500ms while reconciling after disconnect', async (t) => {
+test('LAW 5: PrivateAlbum.jsx coalesces mount + initial SUBSCRIBED retaining album rows but dismissing private images on hide, and ActivePokerSeatLink.jsx coalesces duplicate initial SUBSCRIBED within 2500ms while reconciling after disconnect', async (t) => {
     // --- A. PrivateAlbum.jsx ---
     {
         const albumCode = esbuild.transformSync(read('src/components/home-games/PrivateAlbum.jsx'), {
@@ -935,6 +936,7 @@ test('LAW 5: PrivateAlbum.jsx coalesces mount + initial SUBSCRIBED without wipin
                 if (spec === 'react') return React;
                 if (spec.endsWith('authUtils')) return { getAccessToken: () => 'member-jwt' };
                 if (spec.endsWith('supabase')) return { supabase: fakeSupabase };
+                if (spec.endsWith('memberPrivacy.mjs')) return memberPrivacy;
                 if (spec.endsWith('keepLastRead.mjs')) return keepLastRead;
                 return require(spec);
             },
@@ -985,7 +987,7 @@ test('LAW 5: PrivateAlbum.jsx coalesces mount + initial SUBSCRIBED without wipin
         });
         assert.equal(tree.root.findAllByType('img').length, 1, 'opened photo must render <img>');
 
-        // 2. Hide tab: visibilitychange when document.hidden === true must make 0 fetches and MUST NOT wipe album or open photo!
+        // 2. Hide tab: visibilitychange when document.hidden === true must make 0 fetches and retain album rows but clear sensitive image data.
         doc.hidden = true;
         await renderer.act(async () => {
             docListeners.get('visibilitychange')?.();
@@ -993,16 +995,16 @@ test('LAW 5: PrivateAlbum.jsx coalesces mount + initial SUBSCRIBED without wipin
         });
         assert.deepEqual(apiCalls, ['list', 'read'], 'hiding tab must fire 0 album list requests');
         assert.equal(tree.root.findAllByType('article').length, 1, 'loaded album articles must NOT be wiped on tab hide');
-        assert.equal(tree.root.findAllByType('img').length, 1, 'open photo must NOT be closed on tab hide');
+        assert.equal(tree.root.findAllByType('img').length, 0, 'private image must be cleared on tab hide');
 
-        // 3. Return to visible tab: reconciles with 1 'list' request and keeps still-existing open photo visible
+        // 3. Return to visible tab: reconciles with 1 'list' request and requires an explicit click to retrieve the image again
         doc.hidden = false;
         await renderer.act(async () => {
             docListeners.get('visibilitychange')?.();
             await new Promise((r) => setImmediate(r));
         });
         assert.deepEqual(apiCalls, ['list', 'read', 'list'], 'returning to visible tab reconciles once');
-        assert.equal(tree.root.findAllByType('img').length, 1, 'still-existing open photo remains open across tab switch');
+        assert.equal(tree.root.findAllByType('img').length, 0, 'a stale private image must not reopen on tab switch');
 
         // 4. Disconnect -> SUBSCRIBED reconnect reconciles once
         await renderer.act(async () => {

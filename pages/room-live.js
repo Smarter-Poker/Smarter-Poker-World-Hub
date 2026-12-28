@@ -765,7 +765,8 @@ function Camera({ group, venue, mode }) {
       <p className="text-xs uppercase tracking-widest text-sky-200">Smarter.Poker / Room Camera</p>
       <h1 className="text-2xl font-bold">{info?.title || 'Stream The Room'}</h1>
       {mode && info && !info.host && <p role="alert">Host Access Required For Device Controls</p>}
-      {info?.host && (mode || idle) && <RoomCompanion mode={mode} base={base} floor={floor} title={info.title} local={device}
+      {info?.host && (mode || idle) && <RoomCompanion key={JSON.stringify([base,mode,getAuthUserId()])}
+        clockOwner={group && getAuthUserId()} mode={mode} base={base} floor={floor} title={info.title} local={device}
         authorize={ticket => ticket === null ? request({ ...scope, target: mode }, 'pair') : request({ ...scope, ticket }, 'remote')}
         activity={paused ? 'Paused' : state === 'Camera Live' ? 'Can Watch' : idle ? 'Ready' :
           visibleFeed ? state : state === 'Private Preview' ? 'Preview' : 'Connecting'}

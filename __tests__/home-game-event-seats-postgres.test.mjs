@@ -669,6 +669,7 @@ test('member album enforces session ownership and strips original photo metadata
     '../../../src/lib/supabaseServerClient':{createClient:()=>({rpc})},
     '../../../src/lib/server/serviceRoleKey':serviceRoleKeyDoubleFor(()=>({})),
     '../../../src/lib/apiRateLimit':{applyRateLimit:()=>true,LIMITS:{}},
+    '../../../src/lib/home-games/memberPrivacy.mjs':await import('../src/lib/home-games/memberPrivacy.mjs'),
     '../../../src/lib/security/uploadValidation.mjs':validation,sharp
   };
   const api={};
@@ -685,6 +686,9 @@ test('member album enforces session ownership and strips original photo metadata
   assert.ok((await sharp(input).metadata()).exif);
   const upload={action:'upload',id:owner,album:'Test',caption:'Felt',consent:true,image:input.toString('base64')};
   assert.equal(await request({...upload,consent:false}),400);
+  assert.equal(await request({...upload,caption:'123 Main Street'}),400);
+  assert.equal(await request({...upload,album:'41.7638,-87.7192'}),400);
+  assert.equal(calls.length,0);
   assert.equal(await request({...upload,image:'data:image/svg+xml;base64,PHN2Zz4='}),422);
   assert.equal(await request(upload),200);
   const saved=calls.at(-1);

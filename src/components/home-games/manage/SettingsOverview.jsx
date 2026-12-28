@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
+import { defaultSnapshot, undoSnapshot, readSnapshot, recoverableChoices, interruptedChoices, changesFor, roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
 import { gamesAhead, nextGame, gameStart } from '../../../lib/home-games/playerSchedule.mjs';
 import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import styles from './SettingsOverview.module.css';
@@ -17,14 +17,37 @@ function PublicPreview({id, slug, zone, blockSharing}) {
   const sequence = useRef(0);
   const [result,show] = useState(null);
   const [now,tick] = useState(Date.now);
-  useEffect(()=>()=>{sequence.current++;},[]);
+  useEffect(()=>{
+    blockSharing?.(true);
+    const invalidate=()=>{
+      sequence.current++;
+      blockSharing?.(true);
+      show(null);
+    };
+    if (typeof window==='undefined') return ()=>{sequence.current++;};
+    window.addEventListener('offline',invalidate);
+    window.addEventListener('pagehide',invalidate);
+    return ()=>{
+      sequence.current++;
+      window.removeEventListener('offline',invalidate);
+      window.removeEventListener('pagehide',invalidate);
+    };
+  },[blockSharing]);
   useEffect(()=>{
     if (!result?.games || typeof window === 'undefined') return;
-    const timer = window.setInterval(()=>tick(Date.now()),15000);
-    return ()=>window.clearInterval(timer);
-  },[result]);
+    const update=()=>{
+      const time=Date.now();
+      if (time<result.checked || time-result.checked>=60000) blockSharing?.(true);
+      tick(time);
+    };
+    const timer = window.setInterval(update,5000);
+    const expiry = window.setTimeout(update,Math.max(0,result.checked+60000-Date.now()));
+    document.addEventListener('visibilitychange',update);
+    return ()=>{window.clearTimeout(expiry);window.clearInterval(timer);document.removeEventListener('visibilitychange',update);};
+  },[result,blockSharing]);
   async function check() {
     const request = ++sequence.current;
+    blockSharing?.(true);
     show({loading:true});
     try {
       const response = await fetch('/api/public/home-games/'+encodeURIComponent(slug)+'?preview=1',
@@ -32,13 +55,15 @@ function PublicPreview({id, slug, zone, blockSharing}) {
       const safe = response.ok && listingPreview(await response.json(),id,slug);
       if (request !== sequence.current) return;
       blockSharing?.(!safe);
-      tick(Date.now());
-      show(safe ? {...safe, checked:Date.now()} : {failed:true});
+      const checked=Date.now();
+      tick(checked);
+      show(safe ? {...safe,checked} : {failed:true});
+      return safe;
     } catch {
       if (request === sequence.current) { blockSharing?.(true); show({failed:true}); }
     }
   }
-  const expired = result?.games && now-result.checked >= 60000;
+  const expired = result?.games && (now<result.checked || now-result.checked >= 60000);
   const upcoming = gamesAhead(result?.games || [],zone,now);
   const game = nextGame(upcoming,zone,now);
   const path = '/hub/home-games/'+encodeURIComponent(slug);
@@ -50,6 +75,7 @@ function PublicPreview({id, slug, zone, blockSharing}) {
     <button type="button" disabled={result?.loading} onClick={()=>{setCopied('');void check();}}>
       {result?.loading ? 'Checking Public Listing…' : result?.games ? 'Refresh Public Preview' : 'Preview Public Listing'}
     </button>
+    {!result && <p>Check The Public Page Before Sharing A Link Or Creating Artwork.</p>}
     {result?.failed && <p role="alert">Public Listing Unavailable. Refresh The Listing Settings.</p>}
     {expired && <p role="status">Refresh To Check Availability</p>}
     {result?.games && !expired && <div role="status">
@@ -58,6 +84,15 @@ function PublicPreview({id, slug, zone, blockSharing}) {
       <div className={styles.top}>
         <a href={path} target="_blank" rel="noopener noreferrer">View Public Page</a>
         {eventLink && <button type="button" onClick={async()=>{
+          setCopied('');
+          const fresh=await check();
+          if (!fresh) return;
+          const at=Date.now();
+          const current=nextGame(gamesAhead(fresh.games,zone,at),zone,at);
+          if (current?.id!==game.id || !canShareGame(current,at) || !(gameStart(current,zone)>at)) {
+            setCopied('changed');
+            return;
+          }
           const request = sequence.current;
           try {
             await navigator.clipboard.writeText('https://smarter.poker'+eventLink);
@@ -65,6 +100,7 @@ function PublicPreview({id, slug, zone, blockSharing}) {
           } catch { if (request===sequence.current) setCopied('failed'); }
         }}>Copy Next Game Link</button>}
       </div>
+      {copied==='changed' && <p>Availability Changed. Review The Public Preview Before Copying.</p>}
       {eventLink && copied===eventLink && <p>Game Link Copied</p>}
       {eventLink && copied==='failed' && <a href={eventLink} target="_blank" rel="noopener noreferrer">Open Game To Copy Link</a>}
     </div>}
@@ -121,7 +157,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
   const next = nextGame(upcoming, zone, now);
   const pending = members.filter(m => m.status === 'pending').length;
   const privateGroup = group.visibility !== 'public';
-  const available = !stale && status === 'Listed' && !privateGroup && !listingBusy;
+  const available = !stale && status === 'Listed' && !privateGroup && !listingBusy && group.is_active!==false;
   const listed = available && !previewBlocked;
   const isPublicView = views.slice(0,3).includes(view);
   const showGroup = !isPublicView || listed;
@@ -233,4 +269,94 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
       </div>
     </details>
   </section>;
+}
+
+
+// Tab recovery retains safe choices only. A separate owner snapshot is saved
+// across browser restarts only when requested, never as a result of typing.
+export function useRoomRecovery({current,currentUserId:user,canEdit,isGroupOwner,draft,base,setNotice}) {
+  const id=current.id;
+  const key=JSON.stringify(['hg-room-defaults-v1',user,id]);
+  const backup='owner:'+key, undo='undo:'+key;
+  const owner=canEdit && isGroupOwner && user && current.owner_id===user;
+  const [recovery,offer]=useState(null);
+  const [previous,setPrevious]=useState(null);
+  const [device,setDevice]=useState(null);
+  const [now,tick]=useState(Date.now);
+  function read(store,name) {
+    try { return JSON.parse(window[store].getItem(name)); } catch { return null; }
+  }
+  function storeValue(store,name,value) {
+    try {
+      if (!value) window[store].removeItem(name);
+      else window[store].setItem(name,JSON.stringify(value));
+      return window[store].getItem(name)===(value?JSON.stringify(value):null);
+    } catch { return false; }
+  }
+  function forget() {
+    offer(null);
+    storeValue('sessionStorage',key,null);
+    if (device && owner && JSON.stringify(read('localStorage',backup))===JSON.stringify(device)) {
+      if (!storeValue('localStorage',backup,null)) setNotice('Could Not Clear This Device Copy.');
+    }
+    setDevice(null);
+  }
+  useEffect(()=>{
+    if (!canEdit || !user || !id || typeof window==='undefined') return;
+    if (!draft) offer(read('sessionStorage',key));
+    else {
+      const values=recoverableChoices(draft.values);
+      const saved=Object.keys(values).length && !draft.conflicts?.length &&
+        {user,id,values,revision:base.updated_at,at:Date.now()};
+      storeValue('sessionStorage',key,saved);
+    }
+  },[draft,canEdit,key,user,id,current.updated_at,base.updated_at]);
+  useEffect(()=>{
+    if (!owner || typeof window==='undefined') return;
+    function load() {
+      const at=Date.now();
+      tick(at);
+      const copy=read('localStorage',backup);
+      if (copy && (!Number.isFinite(copy.at) || at-copy.at>=3600000 || copy.at>at)) storeValue('localStorage',backup,null);
+      setDevice(copy);
+      setPrevious(read('sessionStorage',undo));
+    }
+    load();
+    const timer=window.setInterval(load,60000);
+    window.addEventListener('storage',load);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('storage',load);};
+  },[owner,backup,undo,current.updated_at]);
+  const snapshot=()=>owner && defaultSnapshot(user,current,changesFor(base,draft?.values||{}));
+  function saveCopy() {
+    const copy=snapshot();
+    if (!copy || !storeValue('localStorage',backup,copy)) {
+      setNotice('Could Not Save Defaults On This Device. Keep This Tab Open.');
+      return;
+    }
+    setDevice(copy); tick(copy.at);
+    setNotice('Device Copy Saved For One Hour. Later Edits Require A New Copy.');
+  }
+  function rememberUndo(confirmed,changes) {
+    if (!owner) return;
+    const record=undoSnapshot(user,base,confirmed,changes);
+    setPrevious(storeValue('sessionStorage',undo,record)?record:null);
+    tick(Date.now());
+  }
+  const recover=()=>interruptedChoices(recovery,user,current) ||
+    (owner && readSnapshot(read('localStorage',backup),user,current));
+  const reviewUndo=()=>owner && readSnapshot(read('sessionStorage',undo),user,current);
+  return {recover,reviewUndo,forget,saveCopy,rememberUndo,
+    copiedFields:Object.keys(snapshot()?.values||{}),
+    recovered:interruptedChoices(recovery,user,current,now) || (owner && readSnapshot(device,user,current,now)),
+    prior:owner && readSnapshot(previous,user,current,now)};
+}
+
+export function ConflictReview({conflicts,current,changes,decide}) {
+  return conflicts.map(k=><article className={styles.conflict} key={k}>
+    <strong>{fields[k]} Changed Elsewhere</strong>
+    <p>Latest · {String(current[k] ?? 'Unset')}</p>
+    <p>My Edit · {String(changes[k] ?? 'Clear')}</p>
+    <button type="button" onClick={()=>decide(k,false)}>Use Latest</button>
+    <button type="button" onClick={()=>decide(k,true)}>Keep My Edit</button>
+  </article>);
 }

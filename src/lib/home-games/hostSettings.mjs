@@ -28,6 +28,8 @@ export function changesFor(base, draft) {
 
 export function settingsError(base, changes) {
   const row = { ...base, ...changes };
+  if ('visibility' in changes && !['private','public'].includes(changes.visibility)) return 'Choose A Visibility Setting.';
+  if ('requires_approval' in changes && typeof changes.requires_approval !== 'boolean') return 'Choose A Membership Rule.';
   if (!base.updated_at) return 'Refresh To Verify The Current Settings Before Saving.';
   const location = locationProblem(changes.name,changes.description,changes.website_url,changes.contact_phone,changes.default_game_type,changes.stakes);
   if (location) return location;
@@ -40,23 +42,26 @@ export function settingsError(base, changes) {
     if ([min,max].some(n => n != null && (!Number.isInteger(Number(n)) || Number(n)<0 || Number(n)>1000000))) return 'Enter Whole, Nonnegative Buy-Ins Up To 1,000,000.';
     if (min != null && max != null && Number(min)>Number(max)) return 'Minimum Buy-In Exceeds Maximum Buy-In.';
   }
-  if (changes.timezone) {
-    try { new Intl.DateTimeFormat('en', { timeZone: changes.timezone }); }
-    catch { return 'Select A Valid Time Zone.'; }
+  if ('timezone' in changes && !safeZone(changes.timezone)) return 'Select A Valid Time Zone.';
+  if (changes.website_url) {
+    try {
+      const url=new URL(changes.website_url);
+      if (!/^https?:\/\//i.test(changes.website_url) || url.username || url.password || !url.hostname)
+        return 'Use A Public Http Or Https Website Without Sign-In Details.';
+    } catch { return 'Use A Valid Http Or Https Website Address.'; }
   }
-  if (changes.website_url && !/^https?:\/\//i.test(changes.website_url)) return 'Use An Http Or Https Website Address.';
   return '';
 }
 
 export function confirmedGroup(result, id, changes) {
   const group = result?.group;
-  return !!(result?.success && group?.id === id && group.updated_at &&
+  return !!(result?.success === true && group?.id === id && group.updated_at &&
     Object.keys(changes).every(key => Object.hasOwn(group,key) && normalize(key,group[key]) === changes[key]));
 }
 
 export function discoveryState(group, listing, slug) {
   if (!group || group.is_active === false || group.is_private !== false || group.visibility !== 'public') return 'Private';
-  if (!listing || listing.private) return 'Unconfirmed';
+  if (!listing || listing.private || typeof listing.listed!=='boolean' || typeof listing.fresh!=='boolean') return 'Unconfirmed';
   if (!listing.listed) return 'Paused';
   if (!listing.fresh) return 'Inactive';
   return slug ? 'Listed' : 'Unconfirmed';
@@ -134,7 +139,8 @@ export function listingPreview(body, id, slug) {
   const data = body?.data;
   const group = data?.group;
   if (body?.success !== true || !id || group?.id !== id || !slug || data.page?.slug !== slug ||
-      group?.is_private || group.is_active === false || !Array.isArray(data.upcoming_games)) return null;
+      group?.is_private || group.is_active === false || group.visibility==='private' ||
+      data.page.is_public===false || data.page.home_listing?.paused || !Array.isArray(data.upcoming_games)) return null;
   const safeText = value => typeof value === 'string' && posterTextSafe(value) ? value.trim().slice(0,100) : '';
   return {
     name: safeText(group.name),
@@ -142,7 +148,7 @@ export function listingPreview(body, id, slug) {
     games: data.upcoming_games.filter(g => g && ['scheduled','confirmed'].includes(g.status) &&
         typeof g.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(g.id)).map(g=>({
       id:g.id, status:g.status, scheduled_date:g.scheduled_date, start_time:g.start_time,
-      timezone:g.timezone, max_players:g.max_players, rsvp_seats:g.rsvp_seats,
+      timezone:safeZone(g.timezone) ? g.timezone : undefined, max_players:g.max_players, rsvp_seats:g.rsvp_seats,
       closed:g.rsvp_closed !== false, deadline:g.rsvp_closes_at || null,
       format:safeText(g.game_type), stakes:safeText(g.stakes)
     })),
@@ -163,6 +169,11 @@ export function publicSeatSummary(game, now=Date.now()) {
   return free < 1 ? 'Full' : free === 1 ? '1 Open Seat' : free + ' Open Seats';
 }
 
+function safeZone(zone) {
+  if (typeof zone!=='string' || !zone || zone.length>64) return false;
+  try { new Intl.DateTimeFormat('en',{timeZone:zone}); return true; } catch { return false; }
+}
+
 // Only room defaults and membership choices survive a reload in this tab.
 // Never store contact details, free text, invitation codes, roster or location.
 export function recoverableChoices(raw) {
@@ -176,14 +187,16 @@ export function recoverableChoices(raw) {
     } else if (['number','string'].includes(typeof value) && /^\d{1,7}$/.test(String(value)) &&
         (key==='max_players' ? value>=2 && value<=100 : value<=1000000)) out[key]=value;
   }
-  if (['NLH','PLO','PLO5','PLO6','Mixed'].includes(raw?.default_game_type)) out.default_game_type=raw.default_game_type;
+  if (typeof raw?.default_game_type==='string' && /^(NLHE?|PLO[56]?|Mixed)$/i.test(raw.default_game_type))
+    out.default_game_type=raw.default_game_type;
+  if (safeZone(raw?.timezone)) out.timezone=raw.timezone;
   return out;
 }
 
 export function interruptedChoices(record,user,group,now=Date.now()) {
   if (!record || !user || !group?.id || record.user!==user || record.id!==group.id || !group.updated_at ||
       record.revision!==group.updated_at || !Number.isFinite(record.at) ||
-      record.at>now || now-record.at>3600000) return null;
+      record.at>now || now-record.at>=3600000) return null;
   const values=recoverableChoices(record.values);
   return Object.keys(changesFor(group,values)).length ? values : null;
 }
@@ -224,4 +237,41 @@ export function impactSummary(group,status,editing) {
     ['Seat Requests','Each Game Has Separate Rules'],
     ['Exact Address','Private · Contact Host Directly'],
   ];
+}
+
+
+// The optional device snapshot and same-tab undo share a smaller allow-list.
+// A stored value must never reopen discovery, change approval or expose text.
+export function defaultSnapshot(user,group,raw,at=Date.now()) {
+  if (!user || group?.owner_id!==user || !group.id || !group.updated_at) return null;
+  const values=recoverableChoices(raw);
+  delete values.visibility;
+  delete values.requires_approval;
+  if (!Object.keys(values).length) return null;
+  return {user,id:group.id,revision:group.updated_at,at,values};
+}
+
+export function undoSnapshot(user,base,confirmed,changes,at=Date.now()) {
+  if (!user || !base?.updated_at || base.owner_id!==user || base?.id!==confirmed?.id || base?.updated_at===confirmed?.updated_at) return null;
+  const prior={};
+  for (const key of Object.keys(changes)) {
+    if (Object.hasOwn(base,key) && Object.hasOwn(confirmed,key) &&
+      normalize(key,confirmed[key])===changes[key]) prior[key]=base[key];
+  }
+  return defaultSnapshot(user,confirmed,prior,at);
+}
+
+export function readSnapshot(record,user,group,now=Date.now()) {
+  if (!group?.owner_id || group.owner_id!==user) return null;
+  const checked=interruptedChoices(record,user,group,now);
+  const values=defaultSnapshot(user,group,checked,now)?.values;
+  return values && Object.keys(changesFor(group,values)).length ? values : null;
+}
+
+export function resolveConflict(draft,key,keep) {
+  if (!draft?.conflicts?.includes(key)) return draft;
+  const values={...draft.values};
+  if (!keep) delete values[key];
+  return Object.keys(changesFor(draft.base,values)).length ?
+    {...draft,values,conflicts:draft.conflicts.filter(k=>k!==key)} : null;
 }

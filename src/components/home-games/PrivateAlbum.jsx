@@ -1,3 +1,4 @@
+import {locationProblem,memberText} from '../../lib/home-games/memberPrivacy.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import { supabase } from '../../lib/supabase';
@@ -48,6 +49,8 @@ export default function PrivateAlbum({groupId,people=false}) {
     try {
       const result=await request(groupId,'list');
       if (id===gen.current) {
+        if (!Array.isArray(result.photos)) throw Object.assign(Error(),{status:502});
+        result.photos=result.photos.map(p=>({...p,album:memberText(p.album),caption:memberText(p.caption)}));
         verified.current=true;
         set(result);mark(false);
         show(old=>old && Array.isArray(result?.photos) && result.photos.some(row=>row.id===old.id)?old:null);
@@ -88,7 +91,8 @@ export default function PrivateAlbum({groupId,people=false}) {
         }
       });
     const onVisibility=()=>{
-      if (!document.hidden) reload();
+      if (!document.hidden) {reload();return;}
+      gen.current++;reading.current++;show(null);setConfirmRemoveId('');
     };
     window.addEventListener('offline',reload);
     window.addEventListener('online',reload);
@@ -107,18 +111,24 @@ export default function PrivateAlbum({groupId,people=false}) {
     return ()=>clearInterval(id);
   },[stale,reload]);
   async function view(id) {
+    if (document.hidden || stale || !navigator.onLine) return;
     const seq=++reading.current;
     show(null);tell('Opening Photo...');
     try {
       const result=await request(groupId,'read',{id});
-      if(seq===reading.current) {show({id,src:'data:image/jpeg;base64,'+result.jpeg});tell('');}
+      if(seq===reading.current && !document.hidden && navigator.onLine && typeof result.jpeg==='string' && result.jpeg) {show({id,src:'data:image/jpeg;base64,'+result.jpeg});tell('');}
     } catch {if(seq===reading.current) {tell('Photo Unavailable.');await reload();}}
   }
   async function write(action,fields,form) {
-    if (writing.current || !data) return;
+    if (writing.current || !data || document.hidden) return;
+    if (stale || !navigator.onLine) {tell('Refresh The Album Before Saving Changes.');return;}
+    const issue=locationProblem(fields.album,fields.caption);
+    if (issue) {tell(issue);return;}
+    const token=getAccessToken();
     writing.current=true;wait(true);tell('');
     try {
       if (form) fields.image=await readPhoto(form.elements.image.files[0]);
+      if (!token || token!==getAccessToken() || document.hidden || !navigator.onLine) throw Error();
       await request(groupId,action,fields);
       form?.reset();
       if (action==='upload') choose(fields.album.trim());
