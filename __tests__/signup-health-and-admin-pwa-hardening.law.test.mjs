@@ -143,31 +143,26 @@ test('ticket signup never claims a host delivery or sends a fallback alert', asy
   assert.deepEqual(calls, []);
 });
 
-test('ownerNewUserAlert escapes user-controlled HTML fields in alert emails', async () => {
-  let capturedHtml = '';
-  const mockSb = {
-    from: () => ({
-      select: () => ({
-        eq: () => ({ limit: async () => ({ data: [] }) }),
-      }),
-    }),
-    auth: { admin: { updateUserById: async () => ({ data: {}, error: null }) } },
-  };
-  await notifyOwnerOfIndependentSignup(mockSb, {
-    id: '44444444-4444-4444-8444-444444444444',
-    email: 'realplayer@gmail.com',
-    user_metadata: {
+test('ownerEndOfDaySignupSummary escapes user-controlled HTML fields in end-of-day summary emails', async () => {
+  const { buildOwnerEodSignupPayload } = await import('../src/lib/acquisition/ownerEndOfDaySignupSummary.mjs');
+  const payload = buildOwnerEodSignupPayload({
+    day: '2026-12-28',
+    dayLabel: 'Dec 28',
+    totalSignups: 1,
+    kingsClubCount: 0,
+    nonKingsClubCount: 1,
+    nonKingsClubUsers: [{
+      id: '44444444-4444-4444-8444-444444444444',
       username: '<script>alert(1)</script>',
-      acquisition_landing_path: '/tools/"onclick=x',
-      acquisition_unlock_key: '<b>gate</b>',
-    },
-  }, {
-    notifyFn: async () => ({ ok: true }),
-    sendEmail: async ({ html }) => { capturedHtml = html; return { ok: true }; },
+      fullName: 'Test "onclick=x',
+      email: 'realplayer@gmail.com',
+      provider: 'google',
+      signedUpCt: '4:00 PM',
+    }],
   });
-  assert.ok(capturedHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
-  assert.ok(!capturedHtml.includes('<script>alert(1)</script>'));
-  assert.ok(capturedHtml.includes('&quot;onclick=x'));
+  assert.ok(payload.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(!payload.html.includes('<script>alert(1)</script>'));
+  assert.ok(payload.html.includes('&quot;onclick=x'));
 });
 
 // Which offers have work left is decided by inviteOfferWork (the phase 24 law): the old SQL filter kept finished ones.
@@ -497,8 +492,8 @@ test('Wave 2 hardening: sp_real_humans parity, emailStatus truth, 7d dailySeries
   assert.match(bannerSrc, /sp:seo-activation-tracked:/);
   assert.match(bannerSrc, /entry_surface:/);
 
-  const ownerAlertSrc = read('src/lib/acquisition/ownerNewUserAlert.mjs');
-  assert.match(ownerAlertSrc, /\/admin\/signup-health#latest-signups/);
+  const ownerEodSrc = read('src/lib/acquisition/ownerEndOfDaySignupSummary.mjs');
+  assert.match(ownerEodSrc, /\/admin\/signup-health#latest-signups/);
 
   const kingsClubSrc = read('src/lib/acquisition/kingsClubInviteOffers.mjs');
   // Claims update the one join card. They no longer emit an extra owner alert.
@@ -639,66 +634,21 @@ test('Wave 3A runtime: kingsClubInviteOffers stamps sms_error=no_phone so phonel
   assert.match(buildKingsClubInviteSms({ clubCode: '99999', nextTournament: null }), /99999/);
 });
 
-test('Wave 3A runtime: ownerNewUserAlert allows real names containing "probe" and rolls back claim if all channels fail', async () => {
-  const metaWrites = [];
-  const mockDb = {
-    auth: {
-      admin: {
-        getUserById: async () => ({
-          data: {
-            user: {
-              id: 'u-probert',
-              email: 'probert@gmail.com',
-              created_at: '2026-12-20T05:00:00.000Z',
-              app_metadata: { provider: 'email' },
-              user_metadata: { username: 'PaulRobert' },
-            },
-          },
-          error: null,
-        }),
-        updateUserById: async (_id, payload) => {
-          metaWrites.push(payload?.user_metadata);
-          return { data: { user: { id: 'u-probert' } }, error: null };
-        },
-      },
-    },
-    from: (table) => {
-      if (table === 'profiles') {
-        return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: { id: 'u-probert', username: 'PaulRobert', is_horse: false }, error: null }),
-            }),
-          }),
-        };
-      }
-      return {
-        select: () => ({
-          eq: () => ({
-            limit: async () => ({ data: [], error: null }),
-            maybeSingle: async () => ({ data: null, error: null }),
-          }),
-        }),
-      };
-    },
+test('Wave 3A runtime: isRealHumanSignup allows real names containing "probe" and per-signup alerts stay deferred', async () => {
+  const { isRealHumanSignup } = await import('../src/lib/acquisition/ownerNewUserAlert.mjs');
+  const probert = {
+    id: 'u-probert',
+    email: 'probert@gmail.com',
+    app_metadata: { provider: 'email' },
+    user_metadata: { username: 'PaulRobert' },
   };
-  const prevResend = process.env.RESEND_API_KEY;
-  delete process.env.RESEND_API_KEY;
-  try {
-    const res = await notifyOwnerOfIndependentSignup(
-      mockDb,
-      { id: 'u-probert', email: 'probert@gmail.com', app_metadata: {}, user_metadata: {} },
-      {
-        notifyFn: async () => ({ ok: false }),
-        sendEmail: async () => ({ ok: false }),
-      },
-    );
-    assert.notEqual(res.reason, 'not_eligible_signup', 'probert@gmail.com must not be filtered as a synthetic probe');
-    assert.equal(metaWrites.length, 2, 'should stamp metadata before delivery and roll back after all channels fail');
-    assert.equal(metaWrites[1]?.owner_organic_alert_sent_at, null, 'failed delivery across all channels must roll back owner_organic_alert_sent_at');
-  } finally {
-    if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
-  }
+  assert.equal(isRealHumanSignup(probert, { id: 'u-probert', username: 'PaulRobert', is_horse: false }), true, 'probert@gmail.com must not be filtered as a synthetic probe');
+  const res = await notifyOwnerOfIndependentSignup({}, probert, {
+    notifyFn: async () => ({ ok: false }),
+    sendEmail: async () => ({ ok: false }),
+  });
+  assert.equal(res.alerted, false);
+  assert.equal(res.reason, 'deferred_to_end_of_day_summary');
 });
 
 test('a failed ticket upsert cannot produce a signup alert or claim success', async () => {

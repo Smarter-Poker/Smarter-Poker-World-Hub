@@ -10,9 +10,9 @@
   ],
   "worlds": {
     "my-clubs": {
-      "why": "/hub/my-clubs has been a 307 into the Social Media world since #1586, and the world's own route /hub/my-venues is staff-only",
+      "why": "My Clubs opens the Managed tab of Social Pages, in the Social Media world, and this world's own route /hub/my-venues is staff-only",
       "evidence": [
-        { "file": "pages/hub/my-clubs.js", "contains": "destination: MY_CLUBS_DESTINATION" },
+        { "file": "next.config.js", "contains": "{ source: '/hub/my-clubs', destination: '/hub/social-pages?tab=managed', permanent: false }" },
         { "file": "pages/hub/my-venues.js", "contains": "router.push('/login?redirect=/hub/my-venues')" }
       ]
     }

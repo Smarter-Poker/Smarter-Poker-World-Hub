@@ -52,7 +52,7 @@ const WORLD_ROOTS = [
   'pages/hub/trivia/index.js',
   'pages/hub/video-library.js',
   'pages/hub/poker-tools.js',
-  'pages/hub/my-clubs.js',
+  'pages/hub/social-pages/index.js',
   'pages/hub/toke-tracker/index.js',
   'pages/hub/diamond-store.js',
   'pages/hub/social-media/index.js',

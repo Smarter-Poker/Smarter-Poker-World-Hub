@@ -142,10 +142,10 @@ const WORLDS: WorldCase[] = [
   {
     id: 'my-clubs',
     label: 'My Clubs',
-    path: '/hub/my-clubs',
+    path: '/hub/my-venues',
     accent: '#28c9ff',
     primary: items([
-      ['/hub/my-clubs', 'Clubs'],
+      ['/hub/social-pages?tab=managed', 'Clubs'],
       ['/hub/club-arena', 'Arena'],
       ['/hub/social-pages', 'Pages'],
       ['/hub/my-venues', 'Venues'],

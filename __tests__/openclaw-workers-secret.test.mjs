@@ -17,6 +17,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -69,18 +70,20 @@ test('the auth-drift watchdog proves the workers hop, not just Vercel', () => {
   // A 401 from workers must be a FAILURE (which pages), not a log line.
   assert.match(
     body,
-    /status_code\s*==\s*401[\s\S]{0,400}?failures\.append\([\s\S]{0,200}?workers/,
+    /ours\s*==\s*401[\s\S]{0,400}?failures\.append\([\s\S]{0,200}?workers/,
     'a workers 401 must be appended to failures so the watchdog pages',
   );
 
-  // Only a 404 counts as proof: the /cron/* bearer middleware runs before
-  // routing, so an accepted secret falls through to "no such route" and
-  // executes nothing. Anything else is inconclusive, never a pass.
-  assert.match(
-    body,
-    /status_code\s*==\s*404[\s\S]{0,200}?verified\.append\('WORKERS_CRON_SECRET'\)/,
-    'only a 404 (auth passed, route absent) may count as verification',
-  );
+  // What counts as proof is executed below, by the real job.
+});
+
+// Until 2026-12-28 one knock on a route that does not exist was the whole proof
+// (issue 1311): anything that began answering unmatched paths would have ended the
+// check, and "could not tell" reached a journal line and nobody. The real job runs here.
+test('the workers hop is proven by a wrong key being refused and ours being let in', () => {
+  const run = spawnSync('python3', [path.join(root, 'scripts', 'ci', 'test-openclaw-auth-drift.py')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /auth-drift: OK/);
 });
 
 test('the auth-drift watchdog proves the Vercel hop through the no-side-effect probe', () => {
@@ -91,7 +94,7 @@ test('the auth-drift watchdog proves the Vercel hop through the no-side-effect p
   // Vercel side, so the mistake was one edit away from landing. It is pinned
   // now. THE TWO HOPS PROVE THEMSELVES DIFFERENTLY:
   //   Vercel  -> dedicated probe endpoint, 200 = accepted, 404 = not deployed
-  //   workers -> a route that does not exist, 404 = accepted
+  //   workers -> two knocks: a wrong key is refused (401) and ours is not
   const body = src.slice(
     src.indexOf('def _auth_drift_watchdog_job('),
     src.indexOf('def _percentile('),
@@ -132,7 +135,7 @@ test('the auth-drift watchdog proves the Vercel hop through the no-side-effect p
     /elif r\.status_code\s*==\s*200:\s*\n\s*verified\.append\('CRON_SECRET'\)/,
     'only 200 from the dedicated probe may verify CRON_SECRET',
   );
-  assert.match(body, /if not failures and absent:[\s\S]{0,500}?_alert_flush\(state\)[\s\S]{0,80}?return/);
+  assert.match(body, /if not failures and absent:[\s\S]{0,500}?_alert_flush\(state\)[\s\S]{0,1200}?_alert_flush\(unproven\)\s*\n\s*return/);
   assert.match(body, /elif r\.status_code == 200:\s*\n\s*verified\.append\('SUPABASE_SERVICE_ROLE_KEY'\)/);
 });
 

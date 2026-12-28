@@ -59,13 +59,13 @@ test('a social sign-up still on its placeholder handle is not announced', async 
       notifyFn: async () => { delivered += 1; return { ok: true }; },
       sendEmail: async () => ({ ok: true }),
     });
-    assert.deepEqual(res, { alerted: false, reason: 'profile_pending' }, provider);
+    assert.equal(res.alerted, false, provider);
     assert.equal(delivered, 0, `${provider}: nothing may reach the owner before Profile Details`);
-    assert.equal(supabase.calls.stamped, null, `${provider}: the sent marker must stay unset so the finished account still alerts`);
+    assert.equal(supabase.calls.stamped, null, `${provider}: the sent marker must stay unset`);
   }
 });
 
-test('once Profile Details are saved the alert goes out with the saved name, source and club', async () => {
+test('per-signup Smarter.Poker alerts are deferred to the end-of-day summary (2026-12-28 owner policy)', async () => {
   const stale = tokenUser('google');
   const saved = {
     ...stale,
@@ -85,14 +85,9 @@ test('once Profile Details are saved the alert goes out with the saved name, sou
     notifyFn: async (_s, payload) => { sent.push(payload); return { ok: true }; },
     sendEmail: async () => ({ ok: true }),
   });
-  assert.equal(res.alerted, true);
-  assert.equal(supabase.calls.getUserById, 1, 'the saved account is read even when the token copy has metadata');
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].title, /parker0909/);
-  assert.doesNotMatch(sent[0].title, /Independent/, 'a club member is not an independent user');
-  assert.match(sent[0].body, /Landing: \/auth/);
-  assert.doesNotMatch(sent[0].body, /Channel: direct/, 'the saved source wins over the stale token');
-  assert.match(sent[0].body, /Joined Club/);
+  assert.equal(res.alerted, false);
+  assert.equal(res.reason, 'deferred_to_end_of_day_summary');
+  assert.equal(sent.length, 0);
 });
 
 test('only an unfinished social account is held', () => {
@@ -103,10 +98,8 @@ test('only an unfinished social account is held', () => {
   assert.equal(isUnfinishedSocialSignup(tokenUser('google'), null), false);
 });
 
-test('the guard sits before anything is stamped or sent', () => {
+test('per-signup owner alert stays disabled in source (deferred to end-of-day summary)', () => {
   const src = readFileSync(new URL('../src/lib/acquisition/ownerNewUserAlert.mjs', import.meta.url), 'utf8');
-  const guard = src.indexOf('if (isUnfinishedSocialSignup(resolvedUser, profile))');
-  const stamp = src.indexOf('owner_organic_alert_sent_at: sentAt');
-  assert.ok(guard > 0 && stamp > guard, 'the unfinished-profile guard must run before the sent marker is written');
+  assert.match(src, /deferred_to_end_of_day_summary/);
   assert.doesNotMatch(src, /if \(hasUserMeta && hasAppMeta\) return user;/, 'the token copy must never stand in for the saved account');
 });
