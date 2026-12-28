@@ -1711,6 +1711,20 @@ function RoomProfile({ data, serverError, currentUserId }) {
                         {p.is_pinned && <span className="hgs-post-pin">Pinned</span>}
                       </header>
                       <p><PokerCardText text={p.content} /></p>
+                      {Array.isArray(p.media_urls) && p.media_urls.filter(safeImageUrl).length > 0 && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, marginTop: 10 }}>
+                          {p.media_urls.map(safeImageUrl).filter(Boolean).slice(0, 4).map((src, idx) => (
+                            <img
+                              key={src + idx}
+                              src={src}
+                              alt={`${page.name} Post Photo ${idx + 1}`}
+                              loading="lazy"
+                              decoding="async"
+                              style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 8 }}
+                            />
+                          ))}
+                        </div>
+                      )}
                       <footer>
                         <span>{p.like_count || 0} Likes</span>
                         <span>·</span>

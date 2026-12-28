@@ -971,4 +971,26 @@ describe('6. fail-closed chaos tests: missing service keys and DB outages never 
         }, kycRes2);
         assert.equal(kycRes2.statusCode, 503);
     });
+
+    test('uploadValidation detects HEIC/HEIF magic bytes and marks unstripped HEIC buffers fail-closed', async () => {
+        const { detectMagicMime, stripImageExif } = await import('../src/lib/security/uploadValidation.mjs');
+        const fakeHeic = Buffer.from([
+            0x00, 0x00, 0x00, 0x18,
+            0x66, 0x74, 0x79, 0x70, // 'ftyp'
+            0x68, 0x65, 0x69, 0x63, // 'heic'
+            0x00, 0x00, 0x00, 0x00,
+        ]);
+        const fakeHeif = Buffer.from([
+            0x00, 0x00, 0x00, 0x18,
+            0x66, 0x74, 0x79, 0x70, // 'ftyp'
+            0x6d, 0x69, 0x66, 0x31, // 'mif1'
+            0x00, 0x00, 0x00, 0x00,
+        ]);
+        assert.equal(detectMagicMime(fakeHeic), 'image/heic');
+        assert.equal(detectMagicMime(fakeHeif), 'image/heif');
+
+        const res = await stripImageExif(fakeHeic, 'image/heic');
+        assert.equal(res.unstrippedHeif, true, 'undecodable HEIC buffer must fail closed rather than storing raw EXIF GPS');
+        assert.equal(res.stripped, false);
+    });
 });

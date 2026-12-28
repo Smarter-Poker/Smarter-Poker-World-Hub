@@ -5,7 +5,7 @@
 // Alert text written by the database stays English until the alerts carry a
 // language (database lane). Pinned by __tests__/home-game-spanish.test.mjs.
 
-export const LOCALES = Object.freeze(['en', 'es']);
+export const LOCALES = Object.freeze(['en', 'es', 'pt']);
 const STORE = 'hg-lang';
 
 export const ES = Object.freeze({
@@ -55,6 +55,54 @@ export const ES = Object.freeze({
   'Game Is On': 'El Juego Va',
   'Schedule Changed': 'Cambio De Horario',
   'Español': 'Español',
+  'Português': 'Português',
+  'English': 'English',
+});
+
+export const PT = Object.freeze({
+  'Copied. Paste It To Someone You Trust.': 'Copiado. Cole Em Uma Mensagem Para Alguém De Confiança.',
+  'Sharing Is Not Available On This Device.': 'Compartilhamento Indisponível Neste Dispositivo.',
+  'Join Group': 'Entrar No Grupo',
+  'Requesting...': 'Enviando Solicitação...',
+  'Request Pending': 'Solicitação Pendente',
+  'Member': 'Membro',
+  'Confirm Your Age Before Joining.': 'Confirme Sua Idade Antes De Entrar.',
+  'Who’s Playing': 'Quem Está Jogando',
+  'Refresh': 'Atualizar',
+  'Coming': 'Vou',
+  'Maybe': 'Talvez',
+  'Not Coming': 'Não Vou',
+  'Waitlisted': 'Na Lista De Espera',
+  'Request Seat': 'Pedir Lugar',
+  'Lock It Up': 'Reservar Lugar',
+  'RSVPs Closed': 'Confirmações Encerradas',
+  'Leave Waiting List': 'Sair Da Lista De Espera',
+  'Your Seat Offer Expired.': 'Sua Oferta De Lugar Expirou.',
+  'Add To Calendar': 'Adicionar Ao Calendário',
+  'Show Table Map': 'Ver Mapa Da Mesa',
+  'Compact Seat List': 'Lista Compacta De Lugares',
+  'This Game Is No Longer On The Lineup.': 'Este Jogo Não Está Mais Na Programação.',
+  'Live Updates Disconnected. Refresh For Current Seats.': 'Atualizações Ao Vivo Desconectadas. Atualize Para Ver Lugares Atuais.',
+  'Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.': 'Sem Conexão. Reconecte Para Verificar Seu Lugar. Nenhuma Alteração Será Salva.',
+  'Share With Someone I Trust': 'Compartilhar Com Alguém De Confiança',
+  'Report A Problem': 'Relatar Um Problema',
+  'In An Emergency, Call 911 First.': 'Em Caso De Emergência, Ligue Para O Socorro Primeiro.',
+  'What Is Wrong?': 'O Que Está Acontecendo?',
+  'I Feel Unsafe': 'Não Me Sinto Seguro',
+  'Emergency At The Game': 'Emergência No Jogo',
+  'Something Else Is Wrong': 'Outro Problema',
+  'Anything We Should Know': 'Algo Que Devemos Saber',
+  Sending: 'Enviando',
+  'Send Report': 'Enviar Relatório',
+  'Your Report Was Sent To Our Team. If Anyone Is In Danger, Call 911 Now.': 'Seu Relatório Foi Enviado Para Nossa Equipe. Se Alguém Estiver Em Perigo, Ligue Para A Emergência Agora.',
+  'Home Game Cancelled': 'Jogo Caseiro Cancelado',
+  'Seat Confirmed': 'Lugar Confirmado',
+  'A Seat Is Held For You': 'Um Lugar Está Reservado Para Você',
+  'Game Location Updated': 'Local Do Jogo Atualizado',
+  'Game Is On': 'Jogo Confirmado',
+  'Schedule Changed': 'Horário Alterado',
+  'Español': 'Español',
+  'Português': 'Português',
   'English': 'English',
 });
 
@@ -63,7 +111,9 @@ export function pickLocale({ query, stored, languages } = {}) {
   if (LOCALES.includes(q)) return q;
   if (LOCALES.includes(stored)) return stored;
   const first = (Array.isArray(languages) ? languages : []).map((l) => String(l).toLowerCase())[0] || '';
-  return first.startsWith('es') ? 'es' : 'en';
+  if (first.startsWith('es')) return 'es';
+  if (first.startsWith('pt')) return 'pt';
+  return 'en';
 }
 
 export function currentLocale(win = globalThis.window) {
@@ -82,6 +132,7 @@ export function rememberLocale(locale, win = globalThis.window) {
 
 // English text is the key. An untranslated string falls back to English.
 export function t(text, locale = 'en') {
-  if (locale !== 'es') return text;
-  return Object.prototype.hasOwnProperty.call(ES, text) ? ES[text] : text;
+  if (locale === 'es') return Object.prototype.hasOwnProperty.call(ES, text) ? ES[text] : text;
+  if (locale === 'pt') return Object.prototype.hasOwnProperty.call(PT, text) ? PT[text] : text;
+  return text;
 }

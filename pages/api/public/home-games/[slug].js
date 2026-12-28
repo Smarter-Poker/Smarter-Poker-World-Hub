@@ -118,6 +118,7 @@ export default async function handler(req, res) {
     //     what pages/api/public/home-game/[code].js returns for private groups.
     if (group.is_private !== false || !isGroupPubliclyVisible(group) || homeListingHidden(page)) {
       res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       return res.status(200).json({
         success: true,
         data: {
@@ -260,9 +261,30 @@ export default async function handler(req, res) {
     }
 
     const verifiedHosts = await readVerifiedHosts(supabase, [group.id]);
+    let ratingSummary = null;
+    try {
+      const { data: reviewRows } = await supabase
+        .from('commander_home_game_reviews')
+        .select('rating, is_hidden, commander_home_games!inner(group_id)')
+        .eq('commander_home_games.group_id', group.id)
+        .limit(200);
+      if (Array.isArray(reviewRows) && reviewRows.length > 0) {
+        const ratings = reviewRows
+          .filter((r) => r?.is_hidden !== true)
+          .map((r) => Number(r?.rating))
+          .filter((n) => Number.isFinite(n) && n >= 1 && n <= 5);
+        if (ratings.length > 0) {
+          ratingSummary = {
+            count: ratings.length,
+            average: Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10,
+          };
+        }
+      }
+    } catch { /* Non-fatal if reviews query is omitted in minimal mocks */ }
     return res.status(200).json({
       success: true,
       data: {
+        ...(ratingSummary ? { rating_summary: ratingSummary } : {}),
         page: {
           id: page.id,
           slug: page.slug,

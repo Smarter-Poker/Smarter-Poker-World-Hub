@@ -120,3 +120,34 @@ test('the desk around the lineup stays open offline, or the lineup could never s
   assert.doesNotMatch(desk, /if\(document\.hidden\|\|!navigator\.onLine\)\{setRow\(null\)/);
   assert.match(desk, /if\(!navigator\.onLine\)\{hide\(false\);setRow\(kept\.current\?\.game===gameId\?kept\.current\.row:null\);return;\}/);
 });
+
+test('migrates legacy sessionStorage entries into durable storage and prunes entries older than 24 hours', async () => {
+  const prevLocal = globalThis.localStorage;
+  const prevSession = globalThis.sessionStorage;
+  const primary = store();
+  const legacy = store();
+  globalThis.localStorage = primary;
+  globalThis.sessionStorage = legacy;
+  try {
+    const now = Date.now();
+    const legacyKey = 'hg-offline-queue:g-ttl:host-1';
+    legacy.setItem(legacyKey, JSON.stringify([
+      { id: 'stale-1', game: 'g1', action: 'checkin', input: { reservation: 'r-old' }, at: now - 90_000_000 },
+      { id: 'fresh-1', game: 'g1', action: 'checkin', input: { reservation: 'r-new' }, at: now - 5_000 },
+    ]));
+    const q = createOfflineQueue({
+      groupId: 'g-ttl',
+      userId: 'host-1',
+      makeKey,
+    });
+    assert.equal(q.size(), 1, 'expired 25-hour entry is pruned while fresh entry migrates');
+    assert.ok(primary.getItem(legacyKey), 'durable localStorage now mirrors migrated queue');
+    const replayed = [];
+    await q.replay(async (entry) => { replayed.push(entry.id); });
+    assert.deepEqual(replayed, ['fresh-1']);
+    assert.equal(legacy.getItem(legacyKey), '[]', 'sessionStorage reflects emptied queue after replay');
+  } finally {
+    globalThis.localStorage = prevLocal;
+    globalThis.sessionStorage = prevSession;
+  }
+});

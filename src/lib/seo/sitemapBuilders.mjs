@@ -491,7 +491,6 @@ export const STATIC_PAGES = [
   { path: '/hub/commander', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/commander/venues', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/commander/tournaments', priority: '0.8', changefreq: 'daily' },
-  { path: '/hub/commander/home-games', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/commander/leagues', priority: '0.6', changefreq: 'weekly' },
   { path: '/hub/commander/faq', priority: '0.6', changefreq: 'monthly' },
   { path: '/hub/commander/responsible-gaming', priority: '0.5', changefreq: 'monthly' },
@@ -994,8 +993,8 @@ export async function buildHomeGameUrls() {
     const supabase = getSitemapNewsServerClient(url, key);
     const { data, error } = await supabase
       .from('social_pages')
-      .select('slug, location_state, location_city, linked_entity_id')
-      .eq('page_type', 'home_game')
+      .select('slug, location_state, location_city, linked_entity_id, is_public, home_listing:metadata->home_listing')
+      .or('page_type.eq.home_game,linked_entity_type.eq.home_group')
       .eq('is_public', true)
       .not('slug', 'is', null);
 
@@ -1003,8 +1002,10 @@ export async function buildHomeGameUrls() {
 
     const { US_STATES_BY_CODE, cityTitleToSlug, isGroupPubliclyVisible } =
       await import('../home-games/locationUtils.js');
+    const { homeListingHidden } = await import('../home-games/publicVenueProjection.mjs');
+    const unpausedRows = data.filter((r) => !homeListingHidden(r));
 
-    const groupIds = data
+    const groupIds = unpausedRows
       .map((r) => r.linked_entity_id)
       .filter(Boolean)
       .map(String);
@@ -1021,7 +1022,7 @@ export async function buildHomeGameUrls() {
         if (isGroupPubliclyVisible(g)) visibleGroupIds.add(String(g.id));
       }
     }
-    const visibleRows = data.filter(
+    const visibleRows = unpausedRows.filter(
       (r) => r.linked_entity_id && visibleGroupIds.has(String(r.linked_entity_id))
     );
 

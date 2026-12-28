@@ -78,7 +78,7 @@ const EXT_TO_KNOWN_MIME = Object.freeze({
 
 const ACTIVE_MARKUP_RE = /(?:<\s*!doctype\s+html\b|<\s*html\b|<\s*svg\b|<\s*script\b|<\s*\?xml\b|<\s*iframe\b|<\s*object\b|<\s*embed\b|xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']|\bjavascript\s*:|\bon(?:error|load|click|mouseover)\s*=)/i;
 
-const EXIF_STRIPPABLE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const EXIF_STRIPPABLE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 
 export function normalizeMime(raw) {
     const base = String(raw || '').split(';')[0].trim().toLowerCase();
@@ -411,12 +411,13 @@ async function loadSharp() {
  */
 export async function stripImageExif(buffer, mime, { sharpImpl = null } = {}) {
     const cleanMime = normalizeMime(mime);
+    const isHeif = HEIF_FAMILY.has(cleanMime);
     if (!Buffer.isBuffer(buffer) || !EXIF_STRIPPABLE_MIMES.has(cleanMime)) {
         return { buffer, stripped: false };
     }
     const sharpFn = sharpImpl || (await loadSharp());
     if (typeof sharpFn !== 'function') {
-        return { buffer, stripped: false };
+        return isHeif ? { buffer, stripped: false, unstrippedHeif: true } : { buffer, stripped: false };
     }
     try {
         // sharp strips EXIF/IPTC/XMP by default unless .withMetadata() is called.
@@ -427,13 +428,16 @@ export async function stripImageExif(buffer, mime, { sharpImpl = null } = {}) {
             cleaned = await pipeline.jpeg({ quality: 92, mozjpeg: false }).toBuffer();
         } else if (cleanMime === 'image/png') {
             cleaned = await pipeline.png().toBuffer();
+        } else if (isHeif) {
+            cleaned = await pipeline.jpeg({ quality: 92, mozjpeg: false }).toBuffer();
+            return { buffer: cleaned, stripped: true, mime: 'image/jpeg', ext: 'jpg' };
         } else {
             cleaned = await pipeline.webp({ quality: 92 }).toBuffer();
         }
         return { buffer: cleaned, stripped: true };
     } catch {
-        // Never silently corrupt an already magic-byte-verified image if sharp
-        // cannot decode an exotic variant; return original verified buffer.
-        return { buffer, stripped: false };
+        // If sharp cannot decode HEIC/HEIF on this runtime, flag unstrippedHeif
+        // so public upload routes can fail closed instead of publishing GPS EXIF.
+        return isHeif ? { buffer, stripped: false, unstrippedHeif: true } : { buffer, stripped: false };
     }
 }

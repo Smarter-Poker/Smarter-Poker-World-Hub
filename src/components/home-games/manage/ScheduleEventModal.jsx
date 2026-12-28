@@ -23,6 +23,8 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
   const [eventData, setEventData] = useState({
     scheduled_date: '',
     scheduled_time: /^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(group?.typical_time) ? group.typical_time.slice(0,5) : '19:00',
+    end_time: '',
+    cutoff_hours: '',
     buyin_min:group?.typical_buyin_min ?? '', buyin_max:group?.typical_buyin_max ?? '',
     title: '', food_drinks: '', allow_guests: false, guest_limit: 1, min_players: Math.min(4,group?.max_players||9),
     stakes: group?.default_stakes || group?.stakes || '$1/$2',
@@ -46,8 +48,9 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
     saveLock(true);
     try {
       await planner(group.id,null,remove?'forget_template':'template',{
-        name:templateName.trim(), scheduled_time:eventData.scheduled_time, title:eventData.title,
-        min_players:eventData.min_players, max_players:eventData.max_players,
+        name:templateName.trim(), scheduled_time:eventData.scheduled_time, end_time:eventData.end_time || '',
+        cutoff_hours:eventData.cutoff_hours || '', buyin_min:eventData.buyin_min, buyin_max:eventData.buyin_max,
+        title:eventData.title, min_players:eventData.min_players, max_players:eventData.max_players,
         game_type:eventData.game_type, stakes:eventData.stakes, allow_guests:eventData.allow_guests,
         guest_limit:eventData.allow_guests ? eventData.guest_limit : 1,
         food_drinks:eventData.food_drinks, notes:eventData.notes,
@@ -100,6 +103,15 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
           group_id: group.id,
           scheduled_date: eventData.scheduled_date,
           start_time: eventData.scheduled_time,
+          ...(eventData.end_time ? { end_time: eventData.end_time } : {}),
+          ...(eventData.cutoff_hours !== '' && Number(eventData.cutoff_hours) > 0 && Number(eventData.cutoff_hours) <= 168
+            ? (() => {
+                const startMs = Date.parse(`${eventData.scheduled_date}T${eventData.scheduled_time.slice(0,5)}:00Z`);
+                return Number.isFinite(startMs)
+                  ? { rsvp_closes_at: new Date(startMs - Number(eventData.cutoff_hours) * 3600000).toISOString() }
+                  : {};
+              })()
+            : {}),
           buyin_min:eventData.buyin_min === '' ? undefined : Number(eventData.buyin_min),
           buyin_max:eventData.buyin_max === '' ? undefined : Number(eventData.buyin_max),
           title: eventData.title.trim() || undefined,
@@ -198,7 +210,12 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
               const template=templates[name];
               // Old templates can have null optional fields. Reset those
               // instead of reusing notes from the previous game.
-              setEventData(old => ({ ...old, buyin_min:group?.typical_buyin_min ?? '',buyin_max:group?.typical_buyin_max ?? '',title:template.title ?? '', notes:template.notes ?? '',
+              setEventData(old => ({ ...old,
+                buyin_min:template.buyin_min ?? group?.typical_buyin_min ?? '',
+                buyin_max:template.buyin_max ?? group?.typical_buyin_max ?? '',
+                end_time:template.end_time ?? '',
+                cutoff_hours:template.cutoff_hours ?? '',
+                title:template.title ?? '', notes:template.notes ?? '',
                 stakes:template.stakes ?? '', food_drinks:template.food_drinks ?? '',
                 game_type:template.game_type ?? '', scheduled_time:template.scheduled_time ?? '',
                 min_players:template.min_players ?? 2, max_players:template.max_players ?? old.max_players,
@@ -252,6 +269,20 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
                 className="w-full h-10 px-3 cmd-input"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <label className="block text-sm font-medium text-white">End Time (Optional)
+              <input id="schedule-end-time" type="time" value={eventData.end_time}
+                onChange={(e) => setEventData(prev => ({ ...prev, end_time: e.target.value }))}
+                className="w-full h-10 px-3 cmd-input mt-1" />
+            </label>
+            <label className="block text-sm font-medium text-white">RSVP Cutoff Hours Before Start
+              <input id="schedule-cutoff-hours" type="number" min="0" max="168" step="1" placeholder="Optional"
+                value={eventData.cutoff_hours}
+                onChange={(e) => setEventData(prev => ({ ...prev, cutoff_hours: e.target.value }))}
+                className="w-full h-10 px-3 cmd-input mt-1" />
+            </label>
           </div>
 
           <div>

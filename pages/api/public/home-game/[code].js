@@ -115,12 +115,13 @@ export default async function handler(req, res) {
       // as the slug route. A failed visibility read cannot grant publication.
       const { data: linkedPages, error: pageError } = await getSupabase()
         .from('social_pages')
-        .select('id, is_public, home_listing:metadata->home_listing')
+        .select('id, slug, is_public, home_listing:metadata->home_listing')
         .eq('linked_entity_type', 'home_group')
         .eq('linked_entity_id', group.id);
       if (pageError) throw pageError;
       if (group.is_private !== false || !isGroupPubliclyVisible(group) || !Array.isArray(linkedPages) || linkedPages.some(homeListingHidden)) {
         res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         return res.status(200).json({
           success: true,
           data: {
@@ -208,11 +209,14 @@ export default async function handler(req, res) {
         .gte('scheduled_date', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
       if (recentGamesError) throw recentGamesError;
 
+      const publicSlug = linkedPages.find((p) => p?.is_public !== false && !homeListingHidden(p) && typeof p?.slug === 'string')?.slug || null;
+
       return res.status(200).json({
         success: true,
         data: {
           group: {
             id: group.id,
+            slug: publicSlug,
             name: group.name,
             description: group.description,
             tagline: group.tagline,

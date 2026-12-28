@@ -141,6 +141,11 @@ export default function HomeGameOperationsAdmin() {
     load({ resolve: id });
   }
 
+  function resolveListingReport(id) {
+    if (!window.confirm('Mark This Listing Report Resolved After Review?')) return;
+    load({ resolveReport: id });
+  }
+
   function finishSafety(item) {
     if (!window.confirm('Mark This Safety Report Handled? Do This After You Have Followed Up With The Player.')) return;
     load({ review: { safety: item.id } });
@@ -276,6 +281,19 @@ export default function HomeGameOperationsAdmin() {
               </div>
             );
           })}
+        </section>
+        <section aria-label="Listing And Host Reports" style={{ margin: '20px 0' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Listing And Host Reports</h2>
+          {(report.listingReportTopics || []).map((t) => <p key={t.category || t.topic} style={{ margin: '4px 0', fontSize: 14 }}>{t.category || t.topic} · {t.open_count}</p>)}
+          {(report.listingReports || []).length === 0 && <p style={{ color: C.dim, fontSize: 14 }}>No Open Listing Or Host Reports.</p>}
+          {(report.listingReports || []).map((r) => (
+            <details key={r.id} style={{ overflowWrap: 'anywhere', padding: '10px 0', borderTop: `1px solid ${C.border}` }}>
+              <summary style={{ minHeight: 44, cursor: 'pointer' }}>{r.category || r.reason || 'Listing Report'} · {fmtTime(r.created_at)}</summary>
+              {r.group_id && <p style={{ fontSize: 13, color: C.dim }}>Group · {r.group_id}</p>}
+              {r.details && <p style={{ fontSize: 13, margin: '6px 0' }}>{r.details}</p>}
+              <button type="button" disabled={state.loading} onClick={() => resolveListingReport(r.id)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>Mark Resolved</button>
+            </details>
+          ))}
         </section>
         <section aria-label="Open Support Reports" style={{ margin: '20px 0' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Open Support Reports</h2>

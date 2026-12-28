@@ -78,10 +78,17 @@ function Schedule({userId}) {
   const items=tabs[tab];
   const next=upcoming.find(e=>e.my_rsvp==='yes' || e.spot)||upcoming.find(e=>e.queue==='offered');
   const offers=upcoming.filter(e=>e.queue==='offered');
+  const checkedInTotal=events.filter(e=>e.past && e.arrived).length;
+  const confirmedUpcomingTotal=upcoming.filter(e=>e.my_rsvp==='yes' || e.spot).length;
   const groups=events.map(e=>({id:e.group_id,club_code:e.club_code}));
   return <>
     {offline && <p role="status">Offline. Showing Your Last Schedule, It May Have Changed. Reconnect To Update.</p>}
     {stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
+    <section aria-label="My Attendance Summary" className={styles.row}>
+      <span>{checkedInTotal} Checked-In {checkedInTotal===1?'Night':'Nights'}</span>
+      <span>{approved.length} Active {approved.length===1?'Group':'Groups'}</span>
+      <span>{confirmedUpcomingTotal} Upcoming Confirmed {confirmedUpcomingTotal===1?'Seat':'Seats'}</span>
+    </section>
     {next && <article className={styles.featured}>
       <strong>{next.queue==='offered'?'Your Seat Offer':next.status==='in_progress'?'Playing Now':next.scheduled_date===getLocalDateKey(next.zone)?'You’re Playing Tonight':'Your Next Game'}</strong>
       <h2>{next.title}</h2>
@@ -106,6 +113,7 @@ function Schedule({userId}) {
       {pending.map(g=><p key={g.id}>{g.name} · Awaiting Host Approval</p>)}</section>}
     {!items.length ? <p role="status">No Games In This View.</p> :
       tab==='Past' ? items.map(e=><article key={e.id}><strong>{e.title} · {e.name}</strong><p>{e.scheduled_date} · {e.arrived?'Checked In':'RSVP Sent'}</p>
+        {e.arrived && <a href={`/hub/bankroll-manager?source=home_game&location=${encodeURIComponent(e.name || 'Home Game')}&date=${encodeURIComponent(e.scheduled_date || '')}&game=${encodeURIComponent(e.game_type || '')}&stakes=${encodeURIComponent(e.stakes || '')}`}>Log Session In Bankroll Manager</a>}
         {e.arrived && e.host_id && e.host_id!==userId && ratingOpen(e) && <RateGame gameId={e.id} title="Rate This Game" people={[{userId:e.host_id,name:'The Host'}]}/>}</article>) :
       <PlayerSchedule key={tab} events={items} focus={focus} groups={groups} userId={userId} dashboard />}
     <OpenSeatsNearby exclude={rooms.map(g=>g.id)}/>

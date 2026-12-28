@@ -8,13 +8,13 @@ import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
 import { resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
-import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
+import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
 import SettingsOverview, { ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
 export default function SettingsTab({
   id, schedule, group: current, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
   currentUserId, onGroupSaved, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
-  deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen,
+  deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen, onSetActive,
 }) {
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
@@ -156,20 +156,12 @@ export default function SettingsTab({
       {ownerActions && <div id="transfer-group"><TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} /></div>}
       <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>{isGroupOwner ? 'Private Invitations, Arrival And House Rules' : 'Game Planner And House Rules'}</button>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          onClick={() => router.push(`/hub/commander/home-games/${id}/roster`)}
-          className="cmd-panel p-4 flex flex-col items-center gap-2 hover:bg-[#1A2E4A] transition-colors text-center"
-        >
-          <Users className="w-6 h-6 text-[#22D3EE]" />
-          <span className="text-sm font-semibold text-white">Database Of Players</span>
+        <button onClick={() => router.push(`/hub/commander/home-games/${id}/roster`)} className="cmd-panel p-4 flex flex-col items-center gap-2 hover:bg-[#1A2E4A] transition-colors text-center">
+          <Users className="w-6 h-6 text-[#22D3EE]" /><span className="text-sm font-semibold text-white">Database Of Players</span>
           <span className="text-xs text-[#9FB3C8]">View And Manage Full Roster</span>
         </button>
-        <button
-          onClick={() => setBroadcastOpen(true)}
-          className="cmd-panel p-4 flex flex-col items-center gap-2 hover:bg-[#1A2E4A] transition-colors text-center"
-        >
-          <Megaphone className="w-6 h-6 text-[#22D3EE]" />
-          <span className="text-sm font-semibold text-white">Broadcast</span>
+        <button onClick={() => setBroadcastOpen(true)} className="cmd-panel p-4 flex flex-col items-center gap-2 hover:bg-[#1A2E4A] transition-colors text-center">
+          <Megaphone className="w-6 h-6 text-[#22D3EE]" /><span className="text-sm font-semibold text-white">Broadcast</span>
           <span className="text-xs text-[#9FB3C8]">Message All Players</span>
         </button>
       </div>
@@ -181,43 +173,21 @@ export default function SettingsTab({
         <div className="space-y-4">
           <div>
             <label htmlFor="hg-setting-name" className="block text-sm font-medium text-white mb-2">Group Name</label>
-            <input id="hg-setting-name"
-              type="text"
-              value={group?.name || ''}
-              required maxLength={100} onChange={(e) => edit('name',e.target.value)}
-              className="w-full h-10 px-3 cmd-input"
-            />
+            <input id="hg-setting-name" type="text" value={group?.name || ''} required maxLength={100} onChange={(e) => edit('name',e.target.value)} className="w-full h-10 px-3 cmd-input" />
           </div>
           <div>
             <label htmlFor="hg-setting-description" className="block text-sm font-medium text-white mb-2">Description</label>
-            <textarea id="hg-setting-description"
-              value={group?.description || ''}
-              maxLength={2000} onChange={(e) => edit('description',e.target.value)}
-              rows={3}
-              className="w-full px-3 py-2 cmd-input resize-none"
-            />
+            <textarea id="hg-setting-description" value={group?.description || ''} maxLength={2000} onChange={(e) => edit('description',e.target.value)} rows={3} className="w-full px-3 py-2 cmd-input resize-none" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="hg-setting-stakes" className="block text-sm font-medium text-white mb-2">Default Stakes</label>
-              <input id="hg-setting-stakes"
-                type="text"
-                value={group?.stakes || ''}
-                maxLength={40} onChange={(e) => edit('stakes',e.target.value)}
-                placeholder="$1/$2"
-                className="w-full h-10 px-3 cmd-input"
-              />
+              <input id="hg-setting-stakes" type="text" value={group?.stakes || ''} maxLength={40} onChange={(e) => edit('stakes',e.target.value)} placeholder="$1/$2" className="w-full h-10 px-3 cmd-input" />
             </div>
             <div>
               <label htmlFor="hg-setting-capacity" className="block text-sm font-medium text-white mb-2">Max Players</label>
-              <select id="hg-setting-capacity"
-                value={group?.max_players || 9}
-                onChange={(e) => edit('max_players',parseInt(e.target.value))}
-                className="w-full h-10 px-3 cmd-input"
-              >
-                {Array.from({length:99},(_,i)=>i+2).map(n => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
+              <select id="hg-setting-capacity" value={group?.max_players || 9} onChange={(e) => edit('max_players',parseInt(e.target.value))} className="w-full h-10 px-3 cmd-input">
+                {Array.from({length:99},(_,i)=>i+2).map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </div>
           </div>
@@ -227,45 +197,70 @@ export default function SettingsTab({
         <h3 className="font-semibold">Game Defaults</h3>
         <label className="block">Game Format
           <input className="cmd-input w-full" list="hg-formats" maxLength={40} value={group.default_game_type ?? ''} onChange={e=>edit('default_game_type',e.target.value)}/>
-          <datalist id="hg-formats">{['NLH','PLO','PLO5','PLO6','Mixed'].map(x=><option key={x} value={x}/>)}</datalist>
+          <datalist id="hg-formats">{['NLH','PLO','PLO5','PLO6','PLO8','Big O','HORSE','Stud','Short Deck','Mixed'].map(x=><option key={x} value={x}/>)}</datalist>
         </label>
         <label className="block">Home Game Time Zone
           <input id="hg-setting-zone" className="cmd-input w-full" list="hg-timezones" value={group.timezone ?? scheduleTimeZoneForVenue(group)} required onChange={e=>edit('timezone',e.target.value)}/>
           <datalist id="hg-timezones">{(Intl.supportedValuesOf?.('timeZone') || []).map(x=><option key={x} value={x}/>)}</datalist>
         </label>
+        {(() => {
+          const expectedZone = typeof venueTimeZone === 'function' && group?.state ? venueTimeZone({ state: group.state }) : null;
+          const selectedZone = group?.timezone ?? scheduleTimeZoneForVenue(group);
+          return expectedZone && selectedZone && expectedZone !== selectedZone ? (
+            <p role="status" className="text-xs text-[#86DAFF]">
+              The Usual Time Zone For {group.state} Is {expectedZone}. Verify Your Room Clock Before Scheduling.
+            </p>
+          ) : null;
+        })()}
         {['typical_buyin_min','typical_buyin_max'].map(k=><label key={k} className="block">{fields[k]}
           <input className="cmd-input w-full" type="number" min="0" max="1000000" value={group[k] ?? ''} onChange={e=>edit(k,e.target.value)}/>
         </label>)}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          <label className="block">City
+            <input id="hg-setting-city" className="cmd-input w-full" type="text" maxLength={80} value={group?.city ?? ''} onChange={e=>edit('city',e.target.value)}/>
+          </label>
+          <label className="block">State
+            <input id="hg-setting-state" className="cmd-input w-full" type="text" maxLength={40} value={group?.state ?? ''} onChange={e=>edit('state',e.target.value)}/>
+          </label>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <label className="block">Schedule Cadence
+            <select id="hg-setting-frequency" className="cmd-input w-full" value={group?.frequency || 'weekly'} onChange={e=>edit('frequency',e.target.value)}>
+              <option value="weekly">Weekly</option>
+              <option value="biweekly">Every Two Weeks</option>
+              <option value="monthly">Monthly</option>
+              <option value="irregular">Irregular</option>
+            </select>
+          </label>
+          <label className="block">Game Days
+            <input id="hg-setting-days" className="cmd-input w-full" type="text" maxLength={60} placeholder="Friday,Saturday" value={group?.typical_day ?? ''} onChange={e=>edit('typical_day',e.target.value)}/>
+          </label>
+          <label className="block">Start Time
+            <input id="hg-setting-time" className="cmd-input w-full" type="time" value={/^([01]\d|2[0-3]):[0-5]\d/.test(group?.typical_time || '') ? group.typical_time.slice(0,5) : ''} onChange={e=>edit('typical_time',e.target.value)}/>
+          </label>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block">Group Logo URL
+            <input id="hg-setting-logo" className="cmd-input w-full" type="url" maxLength={1024} placeholder="https://..." value={group?.profile_photo_url ?? ''} onChange={e=>edit('profile_photo_url',e.target.value)}/>
+          </label>
+          <label className="block">Cover Banner URL
+            <input id="hg-setting-cover" className="cmd-input w-full" type="url" maxLength={1024} placeholder="https://..." value={group?.cover_photo_url ?? ''} onChange={e=>edit('cover_photo_url',e.target.value)}/>
+          </label>
+        </div>
         <p>Use The Game’s Local Time Zone. Check Existing Game Times After Changing This Setting.</p>
       </div>
       <div className="cmd-panel p-6">
         <h3 className="font-semibold text-white mb-1">Contact Info</h3>
-        <p className="text-sm text-[#9FB3C8] mb-4">
-          Optional Public Contact Details. Keep Your Home Address And Entry Instructions Out Of These Fields And The Description.
-        </p>
+        <p className="text-sm text-[#9FB3C8] mb-4">Optional Public Contact Details. Keep Your Home Address And Entry Instructions Out Of These Fields And The Description.</p>
         <div className="space-y-4">
           <div>
             <label htmlFor="hg-setting-phone" className="block text-sm font-medium text-white mb-2">Phone Number</label>
-            <input id="hg-setting-phone"
-              type="tel"
-              value={group?.contact_phone || ''}
-              onChange={(e) => edit('contact_phone',e.target.value)}
-              placeholder="(555) 000-0000"
-              maxLength={30}
-              className="w-full h-10 px-3 cmd-input"
-            />
+            <input id="hg-setting-phone" type="tel" value={group?.contact_phone || ''} onChange={(e) => edit('contact_phone',e.target.value)} placeholder="(555) 000-0000" maxLength={30} className="w-full h-10 px-3 cmd-input" />
             <p className="text-xs text-[#8FA6BE] mt-1">Use A Public Contact Number Only.</p>
           </div>
           <div>
             <label htmlFor="hg-setting-website" className="block text-sm font-medium text-white mb-2">Website / Social Link</label>
-            <input id="hg-setting-website"
-              type="url"
-              value={group?.website_url || ''}
-              onChange={(e) => edit('website_url',e.target.value)}
-              placeholder="https://yoursite.com"
-              maxLength={255}
-              className="w-full h-10 px-3 cmd-input"
-            />
+            <input id="hg-setting-website" type="url" value={group?.website_url || ''} onChange={(e) => edit('website_url',e.target.value)} placeholder="https://yoursite.com" maxLength={255} className="w-full h-10 px-3 cmd-input" />
             <p className="text-xs text-[#8FA6BE] mt-1">Link To Your Facebook Group, Website, Or Any Other URL.</p>
           </div>
         </div>
@@ -274,30 +269,16 @@ export default function SettingsTab({
         <h3 className="font-semibold text-white mb-4">Privacy</h3>
         <div className="space-y-3">
           <label className="flex items-center justify-between p-3 bg-[#0D192E] rounded-lg cursor-pointer">
-            <div>
-              <p className="font-medium text-white">Require Approval</p>
-              <p className="text-sm text-[#9FB3C8]">New Members Must Be Approved Before Joining</p>
-            </div>
-            <input
-              type="checkbox" id="hg-setting-approval"
-              checked={group?.requires_approval ?? true}
-              onChange={(e) => edit('requires_approval',e.target.checked)}
-              className="w-5 h-5 text-[#22D3EE] border-[#445E77] rounded focus:ring-[#22D3EE]"
-            />
+            <div><p className="font-medium text-white">Require Approval</p><p className="text-sm text-[#9FB3C8]">New Members Must Be Approved Before Joining</p></div>
+            <input type="checkbox" id="hg-setting-approval" checked={group?.requires_approval ?? true} onChange={(e) => edit('requires_approval',e.target.checked)} className="w-5 h-5 text-[#22D3EE] border-[#445E77] rounded focus:ring-[#22D3EE]" />
           </label>
           <div>
             <label htmlFor="hg-setting-visibility" className="block text-sm font-medium text-white mb-2">Visibility</label>
-            <select id="hg-setting-visibility"
-              value={group?.visibility || 'private'}
-              onChange={(e) => edit('visibility',e.target.value)}
-              className="w-full h-10 px-3 cmd-input"
-            >
+            <select id="hg-setting-visibility" value={group?.visibility || 'private'} disabled={!isGroupOwner} onChange={(e) => edit('visibility',e.target.value)} className="w-full h-10 px-3 cmd-input">
               <option value="private">Private - Invite Only</option>
               <option value="public">Public - Anyone Can Find</option>
             </select>
-            <p className="text-xs text-[#8FA6BE] mt-1">
-              Private Groups Require An Invitation. Public Groups Can Appear In Poker Near Me.
-            </p>
+            <p className="text-xs text-[#8FA6BE] mt-1">{isGroupOwner ? 'Private Groups Require An Invitation. Public Groups Can Appear In Poker Near Me.' : 'Only The Group Owner Can Change Group Visibility.'}</p>
           </div>
         </div>
       </div>
@@ -419,28 +400,28 @@ export default function SettingsTab({
       {ownerActions && (
       <div className="cmd-panel border border-[#EF4444]/30 p-6">
         <h3 className="font-semibold text-[#EF4444] mb-4">Danger Zone</h3>
-        <p className="text-sm text-[#9FB3C8] mb-4">
-          Once You Delete A Group, There Is No Going Back. All Scheduled Games And Member Data Will Be Permanently Removed.
-        </p>
-        <button
-          onClick={() => requestAction({
-            eyebrow: 'Danger Zone',
-            title: 'Delete This Group?',
-            message: 'All Scheduled Games And Member Data Will Be Permanently Removed. This Action Cannot Be Undone.',
-            confirmLabel: 'Delete Group',
-            destructive: true,
-            action: handleDeleteGroup,
-          })}
-          className="px-4 py-2 bg-[#EF4444] text-white font-medium rounded-lg hover:bg-[#DC2626]"
-        >
-          Delete Group
-        </button>
-        {deleteError && (
-          <div className="mt-3 flex items-center gap-2 text-sm text-[#EF4444]">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>{deleteError}</span>
+        {onSetActive && (
+          <div className="mb-5 pb-5 border-b border-[#445E77]">
+            <p className="text-sm text-[#9FB3C8] mb-3">{current?.is_active === false ? 'This Group Is Archived And Hidden From Players. Reactivate It To Resume Hosting Games.' : 'Archiving Cancels Open Upcoming Games And Hides The Group While Preserving Past History And Members.'}</p>
+            <button type="button" onClick={() => requestAction({
+                eyebrow: 'Group Lifecycle', title: current?.is_active === false ? 'Reactivate This Group?' : 'Archive This Group?',
+                message: current?.is_active === false ? 'Approved Members Will See The Group Again. Schedule A New Game When You Are Ready.' : 'All Open Scheduled Games Will Be Cancelled And Members Notified. Historical Records Stay Saved For Reactivation.',
+                confirmLabel: current?.is_active === false ? 'Reactivate Group' : 'Archive Group',
+                destructive: current?.is_active !== false, action: () => onSetActive(current?.is_active === false),
+              })} className="px-4 min-h-[44px] bg-[#132240] text-[#86DAFF] border border-[#86DAFF]/40 font-medium rounded-lg hover:bg-[#1E3A5F]">
+              {current?.is_active === false ? 'Reactivate Group' : 'Archive Group'}
+            </button>
           </div>
         )}
+        <p className="text-sm text-[#9FB3C8] mb-4">Once You Delete A Group, There Is No Going Back. All Scheduled Games And Member Data Will Be Permanently Removed.</p>
+        <button onClick={() => requestAction({
+            eyebrow: 'Danger Zone', title: 'Delete This Group?',
+            message: 'All Scheduled Games And Member Data Will Be Permanently Removed. This Action Cannot Be Undone.',
+            confirmLabel: 'Delete Group', destructive: true, action: handleDeleteGroup,
+          })} className="px-4 py-2 bg-[#EF4444] text-white font-medium rounded-lg hover:bg-[#DC2626]">
+          Delete Group
+        </button>
+        {deleteError && <div className="mt-3 flex items-center gap-2 text-sm text-[#EF4444]"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>{deleteError}</span></div>}
       </div>)}
     </div>
   );

@@ -140,13 +140,23 @@ export default function ManageHomeGamePage() {
       const headers = { Authorization: `Bearer ${token}` };
 
       const fo = signal ? { headers, signal } : { headers };
-      const [groupRes, membersRes, eventsRes] = await Promise.all([
+      let [groupRes, membersRes, eventsRes] = await Promise.all([
         fetch(`/api/commander/home-games/groups/${id}`, fo),
         fetch(`/api/commander/home-games/groups/${id}/members`, fo),
         fetch(`/api/commander/home-games/events?group_id=${id}`, fo)
       ]);
+      if (!retired() && groupRes?.status === 404) {
+        const archivedTry = await fetch(`/api/commander/home-games/groups/${id}?include_archived=1`, fo);
+        if (archivedTry?.ok) groupRes = archivedTry;
+      }
 
       if (retired()) return;
+      const allUnauthorized = [groupRes, membersRes, eventsRes].some((r) => r?.status === 401)
+        && ![groupRes, membersRes, eventsRes].some((r) => [403, 404].includes(r?.status));
+      if (allUnauthorized && savedGroup.current?.id === id) {
+        setStale(true);
+        return;
+      }
       if (refusesAccess([groupRes, membersRes, eventsRes])) {
         throw Object.assign(new Error('Could Not Verify Group Access'), { refused: true });
       }
@@ -245,7 +255,10 @@ export default function ManageHomeGamePage() {
     const action = router.query?.action;
     if (action === 'announce' && wanted === 'settings') setBroadcastOpen(true);
     if (action === 'schedule' && wanted === 'events') setShowScheduleModal(true);
-  }, [router.isReady, router.query?.tab, router.query?.action]);
+    if (typeof router.query?.eventId === 'string' && router.query.eventId) {
+      setExpandedEventId(router.query.eventId);
+    }
+  }, [router.isReady, router.query?.tab, router.query?.action, router.query?.eventId]);
   // Realtime listener - live updates for home-games/[id]/manage.js
   // v2 suffix forces reconnect for browser sessions opened before the
   // 2026-04-26 publication migration.
@@ -276,21 +289,6 @@ export default function ManageHomeGamePage() {
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────
-  // OWNERSHIP GATE (audit 2026-08-12, finding 4.1)
-  //
-  // Until now the ONLY check on this 1,600-line host console was
-  // `useRequireAuth`, which proves the caller is signed in and nothing more.
-  // Any authenticated user who knew (or guessed) a group UUID reached the
-  // full management surface, and `isHost` was hardcoded `true` below - so
-  // the UI rendered member removal, broadcast and
-  // Delete Group for them.
-  //
-  // The upstream commander API is expected to enforce this server-side, but
-  // it lives in a different repo and cannot be verified from here, so this
-  // is defence in depth, not the only line of defence. Never re-hardcode
-  // isHost - derive it from `isGroupStaff`.
-  //
   // Staff = group owner, or an approved member holding owner/admin/co_host,
   // mirroring the fn_home_is_group_staff RLS helper in the database.
   const viewerMembership = members.find((m) => m.user_id && m.user_id === currentUserId);
@@ -477,6 +475,15 @@ export default function ManageHomeGamePage() {
                 setHistory(null);
                 void fetchData();
               }} group={group} members={members} isGroupOwner={isGroupOwner}
+              onSetActive={async (nextActive) => {
+                const { error } = await supabase.rpc('hg_set_group_active', { p_group: id, p_active: nextActive });
+                if (error) {
+                  toast.error(nextActive ? 'Could Not Reactivate Group.' : 'Could Not Archive Group.');
+                  return;
+                }
+                toast.success(nextActive ? 'Group Reactivated' : 'Group Archived');
+                await fetchData();
+              }}
               pageSlug={pageSlug} router={router} fetchData={fetchData} requestAction={requestAction}
               deletingGroupRef={deletingGroupRef} deleteError={deleteError} setDeleteError={setDeleteError}
               setActiveTab={setActiveTab} setBroadcastOpen={setBroadcastOpen} />
@@ -492,35 +499,17 @@ export default function ManageHomeGamePage() {
         group={group}
       />}
 
-      {/* Phase 41 - host-side seat-reservation modals */}
       {rosterPickerState && (
-        <HostRosterPickerModal
-          groupId={id}
-          tableId={rosterPickerState.tableId}
-          seatNumber={rosterPickerState.seatNumber}
-          maxSeats={rosterPickerState.maxSeats}
-          occupiedSeats={rosterPickerState.occupiedSeats}
-          onClose={() => setRosterPickerState(null)}
-          onSeated={() => setSeatRefreshKey((k) => k + 1)}
-        />
+        <HostRosterPickerModal groupId={id} tableId={rosterPickerState.tableId} seatNumber={rosterPickerState.seatNumber}
+          maxSeats={rosterPickerState.maxSeats} occupiedSeats={rosterPickerState.occupiedSeats}
+          onClose={() => setRosterPickerState(null)} onSeated={() => setSeatRefreshKey((k) => k + 1)} />
       )}
       {createTableState && (
-        <HostCreateTableModal
-          gameId={createTableState.gameId}
-          defaults={createTableState.defaults}
-          onClose={() => setCreateTableState(null)}
-          onCreated={() => setSeatRefreshKey((k) => k + 1)}
-        />
+        <HostCreateTableModal gameId={createTableState.gameId} defaults={createTableState.defaults}
+          onClose={() => setCreateTableState(null)} onCreated={() => setSeatRefreshKey((k) => k + 1)} />
       )}
-      {/* Dan-fix/tournament-buildout: single modal handles both add and edit.
-          On successful save it refetches via fetchData() - Realtime fires too,
-          but the explicit refetch keeps the modal-close → list-update sequence
-          tight in slow-network conditions. */}
-      {tournamentModal.open && <TournamentEditModal
-        open={tournamentModal.open} group={group} onReview={() => fetchData()}
-        mode={tournamentModal.mode}
-        groupId={id}
-        tournament={tournamentModal.target}
+      {tournamentModal.open && <TournamentEditModal open={tournamentModal.open} group={group} onReview={() => fetchData()}
+        mode={tournamentModal.mode} groupId={id} tournament={tournamentModal.target}
         onClose={() => setTournamentModal({ open: false, mode: 'create', target: null })}
         onSaved={() => {
           setTournamentModal({ open: false, mode: 'create', target: null });
@@ -528,18 +517,10 @@ export default function ManageHomeGamePage() {
           fetchData();
         }}
       />}
-
-      <CasinoActionDialog
-        open={!!actionDialog}
-        eyebrow={actionDialog?.eyebrow}
-        title={actionDialog?.title || 'Confirm Action'}
-        message={actionDialog?.message}
-        confirmLabel={actionDialog?.confirmLabel || 'Confirm'}
-        destructive={actionDialog?.destructive !== false}
-        busy={actionDialogBusy}
-        onConfirm={confirmRequestedAction}
-        onClose={() => { if (!actionDialogBusy) setActionDialog(null); }}
-      />
+      <CasinoActionDialog open={!!actionDialog} eyebrow={actionDialog?.eyebrow} title={actionDialog?.title || 'Confirm Action'}
+        message={actionDialog?.message} confirmLabel={actionDialog?.confirmLabel || 'Confirm'}
+        destructive={actionDialog?.destructive !== false} busy={actionDialogBusy}
+        onConfirm={confirmRequestedAction} onClose={() => { if (!actionDialogBusy) setActionDialog(null); }} />
 
       {broadcastOpen && <HomeAnnouncement key={id} groupId={id} onClose={() => setBroadcastOpen(false)} />}
     </>

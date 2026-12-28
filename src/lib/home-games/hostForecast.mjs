@@ -182,7 +182,14 @@ export function evidenceAnswer(query,room,game,counts,report){
   }
   if(/forecast|confidence|likely|chance|projection|estimate/i.test(query)){
     const f=forecastEvidence(room.history,game,counts);
-    if(!f)return 'Choose An Upcoming Game With A Valid Minimum And Three Completed Games Of History.';
+    if(!f){
+      if(['scheduled','confirmed'].includes(game?.status)&&count(counts?.yes)&&count(counts?.minimum)&&counts.minimum>0){
+        const needed=Math.max(0,counts.minimum-counts.yes);
+        const waitNote=count(counts?.waiting)&&counts.waiting>0?' · '+counts.waiting+' Waitlisted':'';
+        return 'Current Seats · '+counts.yes+' Confirmed'+(needed?' ('+needed+' More Needed For Minimum Of '+counts.minimum+')':' (Minimum Of '+counts.minimum+' Reached)')+waitNote+'. Choose An Upcoming Game With A Valid Minimum And Three Completed Games Of History.';
+      }
+      return 'Choose An Upcoming Game With A Valid Minimum And Three Completed Games Of History.';
+    }
     const chance=f.minimumModel?'Estimated Chance Of Reaching '+counts.minimum+' Check-Ins · '+f.minimumModel.percent+'%. Backtested On '+f.minimumModel.trials+' Earlier Games. ':'';
     return chance+'Planning Estimate · '+f.latest+' Check-Ins From The Median Of The Latest Three. '+f.minimumHits+' Of '+f.games+
       ' Reached The Current Minimum Of '+counts.minimum+' · '+f.basis+'. Historical Check-Ins Do Not Count Guests Or Guarantee Attendance.';

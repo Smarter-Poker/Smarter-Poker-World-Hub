@@ -239,6 +239,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
       <details>
         <summary>{draft ? 'Impact Of Proposed Changes' : 'Current Access Rules'}</summary>
         {impactSummary(group,effectiveStatus,!!draft).map(([where,what])=><p key={where}><strong>{where}</strong> · {what}</p>)}
+        <p><strong>Next Game Seats</strong> · {next ? publicSeatSummary({max_players:next.max_players,rsvp_seats:next.rsvp_seats ?? next.rsvp_yes,closed:!!(next.rsvps_closed || next.rsvp_closed),deadline:next.rsvp_closes_at || null},now) : 'No Scheduled Upcoming Game'}</p>
         <p>Social Page · {socialPageId ? 'Connected' : 'Link Unconfirmed'}. Page Permissions Also Apply.</p>
       </details>
       {draft && <p>Public Links Reflect Saved Settings. Review Visibility Again After Saving.</p>}
@@ -252,7 +253,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
           const at = Date.parse(entry?.created_at);
           const values = draft || stale ? {} : restorableSettings(history,index,group);
           return <article key={index}>
-            <strong>{entry?.actor === 'Owner' ? 'Owner' : 'Unattributed Update'}</strong>
+            <strong>{entry?.actor === 'Owner' ? 'Owner' : entry?.actor === 'Co-Host' ? 'Co-Host' : 'Unattributed Update'}</strong>
             {Number.isFinite(at) && <time> · {new Date(at).toLocaleString(undefined,{timeZone:zone})} {zone}</time>}
             <p>{historyLines(entry).join(' · ') || 'Settings Changed'}</p>
             <p>{settingEffects(entry?.fields).join(' · ')}</p>

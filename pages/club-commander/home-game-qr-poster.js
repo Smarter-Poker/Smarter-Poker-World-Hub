@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import PublicListingCode from '../../src/components/home-games/PublicListingCode';
 import { publicPosterUrl } from '../../src/lib/home-games/publicPoster.mjs';
 import { campaignProfile, safeCampaignText, verifyCampaign } from '../../src/lib/home-games/promotion.mjs';
+import { gameStart, gamesAhead } from '../../src/lib/home-games/playerSchedule.mjs';
 import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -104,11 +105,14 @@ export default function HomeGameQrPosterPage() {
         if (controller.signal.aborted) return;
         const group = response.ok && campaignProfile(body,body?.data?.group?.id,shareUrl);
         if (!group) throw Error('Unavailable');
+        const ahead = gamesAhead(Array.isArray(body?.data?.upcoming_games) ? body.data.upcoming_games : [], body?.data?.group?.timezone);
+        const nextGame = ahead.find((g) => ['scheduled', 'confirmed'].includes(g?.status) && gameStart(g, g?.timezone || body?.data?.group?.timezone) > Date.now()) || null;
+        const nextStartMs = nextGame ? gameStart(nextGame, nextGame?.timezone || body?.data?.group?.timezone) : null;
         setGameName(group.name);
         setLocationLabel(group.area);
         setStakesLabel(group.format);
         setScheduleLabel(group.when);
-        setVerified({url:shareUrl,id:body.data.group.id,profile:group});
+        setVerified({url:shareUrl,id:body.data.group.id,profile:group,nextStartMs});
       } catch {
         if (!controller.signal.aborted) setProblem('This Listing Could Not Be Verified. Check Its Public Visibility In Commander.');
       } finally {
@@ -274,21 +278,23 @@ export default function HomeGameQrPosterPage() {
             <button
               type="button"
               data-testid="home-game-ics-download"
-              disabled={!canPrint || checking}
+              disabled={!canPrint || checking || !verified?.nextStartMs}
               onClick={() => {
-                if (!safe || !valid || !shareUrl) return;
+                if (!safe || !valid || !shareUrl || !verified?.nextStartMs) return;
                 const cleanIcs = (v) => String(v || '').replace(/[\r\n,;\\]/g, ' ').trim();
-                const now = new Date();
-                const pad = (n) => String(n).padStart(2, '0');
-                const dtStart = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T190000Z`;
-                const dtEnd = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T230000Z`;
+                const startDate = new Date(verified.nextStartMs);
+                const endDate = new Date(verified.nextStartMs + 4 * 3600000);
+                const fmtUtc = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}T${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}00Z`;
+                const dtStamp = fmtUtc(new Date());
+                const dtStart = fmtUtc(startDate);
+                const dtEnd = fmtUtc(endDate);
                 const ics = [
                   'BEGIN:VCALENDAR',
                   'VERSION:2.0',
                   'PRODID:-//Smarter.Poker//Home Games Calendar//EN',
                   'BEGIN:VEVENT',
-                  `UID:sp-hg-${Date.now()}@smarter.poker`,
-                  `DTSTAMP:${dtStart}`,
+                  `UID:sp-hg-${verified.id || 'room'}-${dtStart}@smarter.poker`,
+                  `DTSTAMP:${dtStamp}`,
                   `DTSTART:${dtStart}`,
                   `DTEND:${dtEnd}`,
                   `SUMMARY:${cleanIcs(gameName || 'Poker Home Game')}`,
@@ -308,7 +314,7 @@ export default function HomeGameQrPosterPage() {
               }}
               style={{ minHeight: 44, padding: '0 18px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}
             >
-              Download .ICS Calendar Invite
+              {verified?.nextStartMs ? 'Download .ICS Calendar Invite' : 'Schedule An Upcoming Game For .ICS Invite'}
             </button>
           </div>
 

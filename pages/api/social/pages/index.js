@@ -54,7 +54,7 @@ const OWNER_EDITABLE_COLUMNS = Object.freeze([
 // A request can neither set nor clear them; the stored value always wins.
 const SERVER_OWNED_METADATA_KEYS = Object.freeze([
     'linked_venue_id', 'linked_entity_type', 'linked_entity_id', 'referral_code',
-    'is_verified', 'verified', 'page_type', 'owner_id', 'follower_count',
+    'is_verified', 'verified', 'page_type', 'owner_id', 'follower_count', 'home_listing',
 ]);
 
 function ownerEditableUpdates(body) {
@@ -802,7 +802,7 @@ export default async function handler(req, res) {
           // Verify ownership and get existing data for change detection
           const { data: existing } = await getSupabase()
               .from('social_pages')
-              .select('owner_id, name, slug, avatar_url, cover_url, description, location_city, location_state, page_type, metadata, linked_entity_id')
+              .select('owner_id, name, slug, avatar_url, cover_url, description, location_city, location_state, page_type, metadata, linked_entity_type, linked_entity_id')
               .eq('id', id)
               .maybeSingle();
 
@@ -810,11 +810,31 @@ export default async function handler(req, res) {
               return res.status(403).json({ success: false, error: 'Not authorized' });
           }
 
+          const isHomeGamePage = existing.page_type === 'home_game' || existing.linked_entity_type === 'home_group';
+          if (isHomeGamePage) {
+              const [{ locationProblem }, { listingFieldsProblem }] = await Promise.all([
+                  import('../../../../src/lib/home-games/memberPrivacy.mjs'),
+                  import('../../../../src/lib/home-games/listingText.mjs'),
+              ]);
+              const privacyIssue = locationProblem(updates.name, updates.description, updates.website, updates.phone);
+              if (privacyIssue) {
+                  return res.status(400).json({ success: false, error: privacyIssue });
+              }
+              const listingIssue = listingFieldsProblem({ name: updates.name, description: updates.description });
+              if (listingIssue) {
+                  return res.status(400).json({ success: false, error: listingIssue.problem });
+              }
+          }
+
           if (updates.metadata !== undefined) {
               if (updates.metadata !== null && !isPlainObject(updates.metadata)) {
                   return res.status(400).json({ success: false, error: 'metadata must be an object' });
               }
               updates.metadata = metadataKeepingServerKeys(updates.metadata, existing.metadata);
+              if (isHomeGamePage) {
+                  delete updates.metadata.address;
+                  delete updates.metadata.street_address;
+              }
           }
 
           // Validate custom slug if being updated
