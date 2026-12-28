@@ -4,6 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import { setupScheduleProblem, startProblem, locationProblem } from '../../../../src/lib/home-games/hostSchedule.mjs';
+import { BUILT_IN_EMBLEMS, QUICK_GAME_PRESETS } from '../../../../src/lib/home-games/powerPack.mjs';
 import { scheduleTimeZoneForVenue, US_SCHEDULE_TIME_ZONES, US_STATE_TIME_ZONES, venueTodayIso } from '../../../../src/lib/poker-near-me/pnmToday.mjs';
 import { toast } from '../../../../src/stores/toastStore';
 import { verifyPhoneHref } from '../../../../src/lib/home-games/hostVerification.mjs';
@@ -1353,24 +1354,66 @@ function SetupWizard({owner}) {
                 />
 
                 {!formData.profile_photo_url ? (
-                  <button
-                    type="button"
-                    onClick={() => logoInputRef.current?.click()}
-                    disabled={uploadingLogo || submitting}
-                    className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
-                  >
-                    {uploadingLogo ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" />
-                        <span>Uploading…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-5 h-5 text-[#22D3EE]" />
-                        <span>Choose Logo Image</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => logoInputRef.current?.click()}
+                      disabled={uploadingLogo || submitting}
+                      className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
+                    >
+                      {uploadingLogo ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" />
+                          <span>Uploading…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-5 h-5 text-[#22D3EE]" />
+                          <span>Choose Logo Image</span>
+                        </>
+                      )}
+                    </button>
+                    <div>
+                      <p className="text-xs text-[#9FB3C8] mb-2">Or Pick A Built-In Club Emblem To Launch Faster:</p>
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                        {BUILT_IN_EMBLEMS.map((emblem) => (
+                          <button
+                            key={emblem.key}
+                            type="button"
+                            disabled={uploadingLogo || submitting}
+                            onClick={() => setFormData((prev) => ({ ...prev, profile_photo_url: emblem.dataUrl }))}
+                            className="p-2 rounded-lg border border-[#445E77] bg-[#0D192E] hover:border-[#86DAFF] flex flex-col items-center gap-1 min-h-[44px]"
+                          >
+                            <img src={emblem.dataUrl} alt={emblem.label} width={40} height={40} className="rounded" />
+                            <span className="text-[11px] text-[#E2E8F0] leading-tight">{emblem.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs text-[#9FB3C8] mb-2">Quick Game Presets:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {QUICK_GAME_PRESETS.map((preset) => (
+                          <button
+                            key={preset.key}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => setFormData((prev) => ({
+                              ...prev,
+                              default_game_type: preset.gameType,
+                              default_stakes: preset.stakes,
+                              typical_buyin_min: preset.buyinMin,
+                              typical_buyin_max: preset.buyinMax,
+                              max_players: preset.maxPlayers,
+                            }))}
+                            className="cmd-btn cmd-btn-secondary px-3 min-h-[44px] text-xs"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <div className="p-3 bg-[#0D192E] rounded-lg border border-[#86DAFF]/40 flex items-center gap-3">
                     <img

@@ -17,6 +17,8 @@ import { personalText } from './sendAnnouncement.mjs';
 import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
 import styles from './HomeGameLineup.module.css';
 import HomePokerTable from './HomePokerTable';
+import SeatSwapAndRollCall from './SeatSwapAndRollCall';
+import { playClockChime } from '../../lib/home-games/powerPack.mjs';
 
 import { listenToLineup, lineupConnected } from './listenToLineup';
 export { listenToLineup };
@@ -313,6 +315,13 @@ function LevelReadout({timer}) {
   const {session} = timer;
   const reading = session && clockReading(session.plan,session.clock,now);
   const running = !!reading?.current && session.clock.since != null;
+  const lastLevel = useRef(reading?.current?.label || '');
+  useEffect(()=>{
+    const label = reading?.current?.label || '';
+    if (running && lastLevel.current && label && label !== lastLevel.current) playClockChime('level_up');
+    if (running && reading?.seconds === 60) playClockChime('one_minute');
+    lastLevel.current = label;
+  },[running,reading?.current?.label,reading?.seconds]);
   useEffect(()=>{
     if (!running) return;
     setNow(Date.now());
@@ -518,6 +527,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV} gameNight={gameNight}/>}
       {host && gameNight && <LevelTools groupId={groupId} timer={timer} entries={game.coming} showTV={showTV}/>}
       <PlayerTicket arrival={intent==='eta'} game={game} own={own} act={act} confirm={confirm}/>
+      <SeatSwapAndRollCall game={game} own={own} groupId={groupId} refresh={refresh} offline={offline}/>
       {!host && (own || game.response==='yes') && <GameNightSafety game={game} area={area} locale={locale}/>}
       {managed && !own && <p>Standby · {policies[game.allocation]}{game.paused?' · Offers Paused':''}</p>}
       {game.closed ? <p>{tr('RSVPs Closed')}</p> : <>

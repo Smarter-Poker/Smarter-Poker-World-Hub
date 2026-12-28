@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react';
+import { tabChunk } from './tabChunk';
+
+const HouseRulesEditor = tabChunk(() => import('../HouseRulesPanel'));
 import { AlertCircle, Megaphone, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
@@ -395,6 +398,18 @@ export default function SettingsTab({
             </div>
             <PublicCode promotionGroupId={group.id} url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
           </div>
+        </div>
+      )}
+      {editable && current && (
+        <div className="cmd-panel p-6">
+          <HouseRulesEditor disabled={saving} value={current.settings?.house_rules} onChange={async (house_rules) => {
+            const token = getAccessToken();
+            if (!token) return;
+            const res = await fetch(`/api/commander/home-games/groups/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ settings: { ...(current.settings || {}), house_rules }, expected_updated_at: current.updated_at }) });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data?.group) { onGroupSaved(data.group); toast.success('House Rules Saved'); }
+            else toast.error('Could Not Save House Rules.');
+          }} />
         </div>
       )}
       {ownerActions && (

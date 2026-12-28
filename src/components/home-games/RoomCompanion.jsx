@@ -1,4 +1,5 @@
 import {clockSnapshot,restoreClock,clockReading,levelAction,levelTransfer,receiveLevels} from '../../lib/home-games/hostPreparation.mjs';
+import { playClockChime } from '../../lib/home-games/powerPack.mjs';
 import { useEffect, useRef, useState } from 'react';
 
 const button = 'sd-button max-w-full break-words disabled:opacity-50';
@@ -140,6 +141,14 @@ export function RoomCompanion({ mode, base, clockOwner, authorize, floor, title,
   const [invalid,markInvalid] = useState(false);
   const readout = levels && clockReading(levels.plan,levels.clock,now);
   const segment = readout?.current;
+  const lastTvSegment = useRef(segment?.label || '');
+  useEffect(() => {
+    const label = segment?.label || '';
+    if (mode === 'tv' && levels?.clock?.since !== null && lastTvSegment.current && label && label !== lastTvSegment.current) {
+      playClockChime('level_up');
+    }
+    lastTvSegment.current = label;
+  }, [mode, levels?.clock?.since, segment?.label]);
   const levelText = segment ? segment.label + (segment.big ? ' · '+segment.small+' / '+segment.big : '') + ' · ' + format(readout.seconds) : 'Levels Complete';
   const [confirmStop, setConfirmStop] = useState(false);
   const connection = useRef(null);
