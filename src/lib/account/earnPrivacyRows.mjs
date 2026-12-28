@@ -1,3 +1,5 @@
+import { forgetWeeklyGamesSubscriber } from '../retention/weeklyGamesDigest.mjs';
+
 /**
  * Survey answers, Earn Diamonds profile, and consent rows are personal data.
  * Closing an account soft-deletes Auth, so ON DELETE CASCADE never runs.
@@ -31,6 +33,11 @@ export async function eraseEarnPrivacyRows(supabase, userId) {
       return { ok: false, error: error.message, table };
     }
     removed[table] = true;
+  }
+  try {
+    await forgetWeeklyGamesSubscriber(supabase, userId);
+  } catch (error) {
+    return { ok: false, error: error.message, table: 'weekly_games_subscriptions' };
   }
   return { ok: true, removed };
 }

@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 976,
-  "liveVerifiedTableCount": 976,
+  "tableCount": 979,
+  "liveVerifiedTableCount": 979,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -6457,6 +6457,28 @@
         "kind",
         "user_id",
         "version"
+      ]
+    },
+    "home_game_groups": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "club_code",
+        "created_at",
+        "default_game_type",
+        "default_stakes",
+        "id",
+        "invite_code",
+        "is_21_plus",
+        "is_active",
+        "is_private",
+        "member_count",
+        "name",
+        "owner_id",
+        "profile_photo_url",
+        "slug",
+        "state",
+        "tagline"
       ]
     },
     "home_game_members": {
@@ -17243,6 +17265,38 @@
         "source_fingerprint",
         "total_rake",
         "tournament_rake"
+      ]
+    },
+    "weekly_games_sends": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "id",
+        "resend_id",
+        "sent_at",
+        "status",
+        "subscription_id",
+        "week_key"
+      ]
+    },
+    "weekly_games_subscriptions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "confirm_expires_at",
+        "confirm_token_hash",
+        "confirmed_at",
+        "created_at",
+        "email",
+        "id",
+        "latitude",
+        "longitude",
+        "radius_miles",
+        "state",
+        "status",
+        "unsubscribed_at",
+        "updated_at",
+        "user_id"
       ]
     },
     "weekly_hand_sends": {

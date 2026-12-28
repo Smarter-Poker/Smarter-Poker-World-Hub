@@ -369,7 +369,7 @@ async function scheduleDialog(reply, templates = {}) {
 }
 
 test('Schedule Game uses room time and guards rapid double taps even before a rerender', async () => {
-  const editor = await scheduleDialog(answer(201, { event: { id: GROUP }, host_seat_confirmed: false }));
+  const editor = await scheduleDialog(answer(201, { event: { id: GROUP,group_id:GROUP,scheduled_date:day(4),start_time:'19:00:00',max_players:21 }, host_seat_confirmed: false }));
   assert.match(text(editor.view), /America\/Los_Angeles/);
   editor.change('schedule-home-game-date', day(-2));
   await act(async () => { await editor.submit(); });
@@ -386,7 +386,7 @@ test('Schedule Game uses room time and guards rapid double taps even before a re
 });
 
 test('missing save acknowledgments require schedule review before permitting another submission', async () => {
-  for (const reply of [answer(201, { event: { id: 'malformed' } }), answer(429, {}), answer(503)]) {
+  for (const reply of [answer(201, { event: { id: 'malformed' } }), answer(201,{event:{id:GROUP,group_id:'other',scheduled_date:day(4),start_time:'19:00',max_players:9}}), answer(429, {}), answer(503)]) {
     const editor = await scheduleDialog(reply);
     editor.change('schedule-home-game-date', day(4));
     await act(async () => { await editor.submit(); });
@@ -457,4 +457,36 @@ test('a tournament correction preserves the original clock and unconfirmed write
   const accepted = tournamentEditor(props, { data: { success: true, tournament_id: tournament.id } });
   await accepted.save();
   assert.equal(saved.length, 1);
+});
+
+test('weekly date choices use the host clock, skip occupied days and never roll a missing hour', () => {
+  const {suggestedNights,savedScheduleMatches}=libs.hostSchedule;
+  const room={frequency:'weekly',typical_day:'monday,wednesday,friday,saturday',typical_time:'19:00:00',timezone:'America/Chicago'};
+  const now=Date.parse('2026-12-29T00:30:00Z');
+  assert.deepEqual(suggestedNights(room,[{scheduled_date:'2026-12-30'}],now).map(x=>x.date),
+    ['2026-12-28','2027-01-01','2027-01-02','2027-01-04']);
+  assert.equal(suggestedNights(room,[],now+3600000)[0].date,'2026-12-30');
+  assert.deepEqual(suggestedNights({...room,typical_day:null},[],now),[]);
+  assert.equal(suggestedNights({...room,typical_day:'Sunday',typical_time:'02:30'},[],Date.parse('2027-03-13T13:00Z'))[0].date,'2027-03-21');
+  const draft={scheduled_date:day(4),scheduled_time:'19:00',max_players:9};
+  const saved={group_id:GROUP,scheduled_date:day(4),start_time:'19:00:00',max_players:9,timezone:room.timezone};
+  assert.ok(savedScheduleMatches(saved,GROUP,draft,room.timezone));
+  for(const altered of [{status:'cancelled'},{group_id:'other'},{scheduled_date:day(6)},{start_time:'20:00'},{max_players:10},{timezone:'America/New_York'}]){
+    assert.equal(savedScheduleMatches({...saved,...altered},GROUP,draft,room.timezone),false);
+  }
+});
+
+test('a host can set buy-ins and an inverted range never reaches Commander',async()=>{
+  const editor=await scheduleDialog(answer(201,{event:{id:GROUP,group_id:GROUP,scheduled_date:day(4),start_time:'19:00',max_players:9}}));
+  editor.change('schedule-home-game-date',day(4));
+  editor.change('schedule-buyin_min','100');
+  editor.change('schedule-buyin_max','50');
+  await act(async()=>{await editor.submit();});
+  assert.equal(editor.requests.length,0);
+  editor.change('schedule-buyin_max','500');
+  await act(async()=>{await editor.submit();});
+  const body=JSON.parse(editor.requests[0].init.body);
+  assert.equal(body.buyin_min,100);
+  assert.equal(body.buyin_max,500);
+  assert.equal(editor.saved.length,1);
 });

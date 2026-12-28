@@ -25,7 +25,7 @@ test('the panel shows from twelve hours before to twelve hours after the start',
 
 test('a report names a known kind and goes to hg_safety_alert', async () => {
   const calls = [];
-  const db = { rpc: async (name, args) => { calls.push([name, args]); return { data: { id: 1 }, error: null }; } };
+  const db = { rpc: async (name, args) => { calls.push([name, args]); return { data: { id: 'alert-id' }, error: null }; } };
   await reportSafetyProblem(db, { game: 'g', kind: 'unsafe', note: '  loud  ' });
   assert.deepEqual(calls, [['hg_safety_alert', { p_game: 'g', p_kind: 'unsafe', p_note: 'loud' }]]);
   await assert.rejects(reportSafetyProblem(db, { game: 'g', kind: 'bogus' }), /Choose What Is Wrong/);
@@ -47,4 +47,16 @@ test('the lineup shows safety to coming players only, not to the host', () => {
   const panel = readFileSync(new URL('../src/components/home-games/GameNightSafety.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(panel, /address/i, 'the panel never reads or shares an address');
   assert.match(panel, /Call 911 First/);
+});
+
+test('a free-text title or area cannot reintroduce common directions in a safety share', async () => {
+  for (const title of ['1234 Lake Road', 'https://maps.app.goo.gl/abc', '41.71234,-87.71234', 'Unit 4', '１２３ Main St']) {
+    const {text}=shareMessage({title,area:'https://maps.apple.com'});
+    assert.match(text,/A Home Poker Game/);
+    assert.doesNotMatch(text,/maps|Lake Road|41\.71|Main St|Unit/);
+  }
+  await assert.rejects(shareWithSomeoneITrust({},{}),/Unavailable/);
+  for(const data of [null,{}, {id:false},{id:' '}]) {
+    await assert.rejects(reportSafetyProblem({rpc:async()=>({data})},{game:'g',kind:'unsafe'}),/Unconfirmed/);
+  }
 });

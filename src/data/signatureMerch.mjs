@@ -161,6 +161,40 @@ const fleeceShorts = [
   };
 });
 
+const kingShorts = [
+  ['04', 'Heather Grey'],
+  ['05', 'White'],
+  ['06', 'Black'],
+].map(([id, fabric]) => {
+  const key = 'shorts-' + id;
+  return {
+    key,
+    name: `Smarter.Poker Fleece Shorts · ${fabric} Silver King`,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${fabric} fleece shorts with the Silver King crest printed on the front of the wearer’s left leg. Independent Trading Co. IND20SRT men’s shorts with a relaxed fit, a drawcord waist and three pockets. Sizes S–2XL. Printful mockup. Placement may vary.`,
+    preview: true,
+    launchUsd: 55,
+  };
+});
+
+const windbreakers = [
+  ['01', 'Graphite Onyx', 'black'],
+  ['02', 'Navy Platinum', 'white and grey'],
+  ['03', 'Black Sapphire', 'white and blue'],
+].map(([id, finish, thread]) => {
+  const key = 'windbreaker-' + id;
+  return {
+    key,
+    name: 'Smarter.Poker Windbreaker · ' + finish,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `Smarter.Poker embroidered in ${thread} on one line on the wearer’s left chest. The Champion CO200 is a wind- and rain-resistant hooded pullover that packs into its own zippered pocket. Sizes S–2XL. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 89,
+  };
+});
+
 // Use the same image and label in the tile, preview dialog and product viewer.
 export function alternateMerchPhoto(item) {
   if (item?.backImage) return { image: item.backImage, label: 'Back' };
@@ -170,7 +204,7 @@ export function alternateMerchPhoto(item) {
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...fleeceShorts, ...fleeceJoggers, ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
+  ...kingShorts, ...windbreakers, ...fleeceShorts, ...fleeceJoggers, ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 

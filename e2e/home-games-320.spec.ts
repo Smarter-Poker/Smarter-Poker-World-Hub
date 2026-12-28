@@ -380,16 +380,30 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
     }
     return route.fallback();
   });
+  await page.route('**'+groupApi,route=>route.fulfill({json:{success:true,
+    group:{...room.group(),state:'NY',typical_buyin_min:100,typical_buyin_max:500,frequency:'weekly',
+      typical_time:'19:00:00',typical_day:'monday,wednesday,friday,saturday'},
+    my_membership:{status:'approved',role:'owner',user_id:HOST.id}}}));
   await page.goto(managePath + '?tab=constructor');
   await expect(page.getByText('No Games Scheduled')).toBeVisible();
   await page.getByRole('button', { name: called('Schedule A Game') }).click();
   const dialog = page.getByRole('dialog');
+  const dates = dialog.getByRole('region',{name:'Dates From Room Settings'}).getByRole('button');
+  await expect(dates).toHaveCount(4);
+  await dates.first().click();
+  await expect(dialog.getByLabel('Date',{exact:true})).toHaveValue(/^[0-9]{4}-/);
+  await expect(dialog.getByLabel('Minimum Buy-In')).toHaveValue('100');
+  await expect(dialog.getByLabel('Maximum Buy-In')).toHaveValue('500');
   await dialog.getByLabel('Game Name').fill(game.title);
   await dialog.getByLabel('Date', { exact: true }).fill(room.date);
   await expect(dialog.getByText(`Room Time Zone · ${ZONE}`, { exact: false })).toBeVisible();
   const time = dialog.getByLabel('Time', { exact: true });
   await usable(time, 'room time');
   await expect(time).toHaveValue(game.start_time);
+  await dialog.getByRole('button', { name: called('Schedule Game') }).click();
+  await expect(dialog).toBeVisible();
+  expect(writes).toEqual([]);
+  await dialog.getByRole('checkbox',{name:/Use America/}).check();
   await dialog.getByRole('button', { name: called('Schedule Game') }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: called('Manage RSVPs') }).click();
@@ -405,7 +419,7 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
   await dialog.getByRole('button', { name: called('Delete Game') }).click();
   await expect(page.getByText('No Games Scheduled')).toBeVisible();
   expect(writes).toEqual([
-    ['POST', '/events', expect.objectContaining({ group_id: GROUP_ID, title: game.title, scheduled_date: room.date, start_time: '19:00' })],
+    ['POST', '/events', expect.objectContaining({ group_id: GROUP_ID, title: game.title, scheduled_date: room.date, start_time: '19:00', buyin_min:100, buyin_max:500 })],
     ['PATCH', '/rsvps/' + memberId, { status: 'yes' }],
     ['DELETE', '/events/' + GAME_ID, null],
   ]);

@@ -52,7 +52,13 @@ export function statementHeadline(statement) {
     const line = statement?.bottom_line;
     const other = named(line?.counterparty) || named(statement?.club?.name) || 'The Club';
     if (!line || !finite(line.amount)) return 'Statement Unavailable';
-    if (line.direction === 'agent_owes_club') return `You Owe ${other} ${formatStatementAmount(line.amount)}`;
+    if (line.document === 'receipt' && line.status === 'paid') return `${other} Paid You ${formatStatementAmount(line.amount)}`;
+    if (line.direction === 'agent_owes_club') {
+        const remaining = line.remaining ?? line.amount;
+        if (!finite(remaining)) return 'Statement Unavailable';
+        if (line.status === 'paid' || Number(remaining) === 0) return 'Nothing Owed This Week';
+        return `You Owe ${other} ${formatStatementAmount(remaining)}`;
+    }
     if (line.direction === 'club_owes_agent' || line.direction === 'upline_owes_agent') return `${other} Owes You ${formatStatementAmount(line.amount)}`;
     return 'Nothing Owed This Week';
 }

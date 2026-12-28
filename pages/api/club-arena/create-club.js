@@ -1,15 +1,25 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * POST /api/club-arena/create-club
- * Creates a new club and the owner's membership record.
+ * Creates a club through fn_create_club_atomic, the same function Club Arena
+ * calls. The club, its number, the owner's membership and the request id commit
+ * together; the function owns the number (it looks for a free one), the name
+ * check, the membership limit and the switch that closes club creation. This
+ * route used to insert the rows itself with a random number and none of those
+ * checks (issue Club Arena 13660).
  * Auth: Bearer token (any authenticated user)
  */
+import { randomUUID } from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 const { sanitizeClubName } = require('../../../src/lib/club-arena/sanitize');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The refusals fn_create_club_atomic words for a player, and what each answers.
+const REFUSALS = { 22023: 400, 23505: 409, 23514: 409, P0001: 503 };
 
 let _supabase = null;
 function getSupabase() {
@@ -50,42 +60,25 @@ export default async function handler(req, res) {
       if (!applyRateLimit(req, res, 'club-arena/create-club')) return;
 
       try {
-          // Generate unique 5-digit code
-          const clubCode = Math.floor(10000 + Math.random() * 90000);
-
-          // Create club
-          const { data: club, error: clubErr } = await getSupabase()
-              .from('clubs')
-              .insert({
-                  name: cleanName,
-                  owner_id: user.id,
-                  club_id: clubCode,
-                  member_count: 1,
-                  created_at: new Date().toISOString(),
-              })
-              .select()
-              .maybeSingle();
-
+          const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+          if (!anonKey) throw new Error('Player client unavailable');
+          const player = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, anonKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+              global: { headers: { Authorization: 'Bearer ' + token } },
+          });
+          // The caller's own key when it is a UUID, so a retry returns the first club.
+          const key = String(req.headers['x-idempotency-key'] || '');
+          const { data: club, error: clubErr } = await player.rpc('fn_create_club_atomic', {
+              p_request_id: UUID.test(key) ? key : randomUUID(),
+              p_name: cleanName,
+          });
+          const refusal = REFUSALS[clubErr?.code];
+          if (refusal) return res.status(refusal).json({
+              success: false,
+              error: clubErr.code === '23505' ? 'A club with this name already exists' : clubErr.message,
+          });
           if (clubErr) throw clubErr;
-
-          // Create owner membership
-          const { error: memErr } = await getSupabase()
-              .from('club_members')
-              .insert({
-                  club_id: club.id,
-                  user_id: user.id,
-                  role: 'owner',
-                  status: 'active',
-                  joined_at: new Date().toISOString(),
-              });
-
-          if (memErr) {
-              // Rollback club creation
-              const { error: err_clubs_bwjq8 } = await getSupabase().from('clubs').delete().eq('id', club.id);
-              if (err_clubs_bwjq8) console.warn('[Supabase] Silent mutation failed in clubs:', err_clubs_bwjq8.message);
-              invalidateMessengerClubMetadataCache(club?.id);
-              throw memErr;
-          }
+          if (!club?.id) throw new Error('Club creation was not confirmed');
 
           invalidateMessengerClubMetadataCache(club?.id);
           return res.status(200).json({ success: true, club });

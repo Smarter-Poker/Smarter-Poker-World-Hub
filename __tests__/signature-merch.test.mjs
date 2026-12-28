@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 77);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 77);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 77);
+  assert.equal(signatureMerch.length, 83);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 83);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 83);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -129,8 +129,8 @@ test('the three $59 joggers show only the vertical left-leg wordmark', () => {
   assert.equal(images.size, 3);
 });
 
-test('the $55 fleece shorts use only the small horizontal left hem embroidery', () => {
-  const items = signatureMerch.filter(item => item.key.startsWith('shorts-'));
+test('the three wordmark shorts retain the small horizontal left hem embroidery', () => {
+  const items = signatureMerch.filter(item => /^shorts-0[123]$/.test(item.key));
   assert.deepEqual(items.map(item => item.key), ['shorts-01', 'shorts-02', 'shorts-03']);
   const finishes = ['Heather Grey Sapphire', 'White Onyx', 'Black Sapphire'];
   const threads = ['black and blue', 'black', 'white and blue'];
@@ -149,6 +149,38 @@ test('the $55 fleece shorts use only the small horizontal left hem embroidery', 
     images.add(bytes.toString('base64'));
   }
   assert.equal(images.size, 3);
+});
+
+test('Silver King prints and embroidered Champion windbreakers use their own approved fronts', () => {
+  const shorts = signatureMerch.filter(item => item.key.startsWith('shorts-'));
+  assert.deepEqual(shorts.map(item => item.key).sort(), ['shorts-01', 'shorts-02', 'shorts-03', 'shorts-04', 'shorts-05', 'shorts-06']);
+  const kings = shorts.filter(item => item.key >= 'shorts-04');
+  const jackets = signatureMerch.filter(item => item.key.startsWith('windbreaker-'));
+  assert.deepEqual(jackets.map(item => item.key), ['windbreaker-01', 'windbreaker-02', 'windbreaker-03']);
+  const images = new Set();
+  for (const [i, item] of kings.entries()) {
+    assert.equal(item.name, 'Smarter.Poker Fleece Shorts · ' + ['Heather Grey', 'White', 'Black'][i] + ' Silver King');
+    assert.equal(item.launchUsd, 55);
+    assert.match(item.description, /Silver King crest printed on the front of the wearer’s left leg.*IND20SRT/);
+    assert.doesNotMatch(item.description, /embroid|wordmark/i);
+  }
+  for (const [i, item] of jackets.entries()) {
+    assert.equal(item.name, 'Smarter.Poker Windbreaker · ' + ['Graphite Onyx', 'Navy Platinum', 'Black Sapphire'][i]);
+    assert.equal(item.launchUsd, 89);
+    const thread = ['black', 'white and grey', 'white and blue'][i];
+    assert.ok(item.description.includes(`Smarter.Poker embroidered in ${thread} on one line on the wearer’s left chest`));
+    assert.match(item.description, /Champion CO200/);
+  }
+  for (const item of [...kings, ...jackets]) {
+    assert.equal(item.category, 'apparel');
+    assert.match(item.description, /S–2XL/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    assert.equal(alternateMerchPhoto(item), null);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 6);
 });
 
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
