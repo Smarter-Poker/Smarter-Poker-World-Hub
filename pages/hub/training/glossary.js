@@ -203,6 +203,7 @@ export default function GlossaryPage() {
   if (!favoritesSaverRef.current) {
     favoritesSaverRef.current = createToolRecordSnapshotSaver({
       fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+      getTokenFn: getAccessToken,
     });
   }
 

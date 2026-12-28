@@ -156,6 +156,7 @@ export default function SessionNotesPage() {
   if (!notesSaverRef.current) {
     notesSaverRef.current = createToolRecordSnapshotSaver({
       fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+      getTokenFn: getAccessToken,
     });
   }
 

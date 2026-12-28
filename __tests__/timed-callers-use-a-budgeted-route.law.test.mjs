@@ -122,6 +122,7 @@ const ALLOWED = {
     'pages/api/training/audit-hand-history.js': { cap: WRITE, worst: 30, dataBound: true, how: 'one POST per hand-history file dropped, one after another; more than 30 files in one drop passes the cap' },
     'pages/api/training/batch-preload.js': { cap: READ, worst: 12, how: 'one read per level of the chosen game, 12 levels at most' },
     'pages/api/training/get-sessions.js': { cap: READ, worst: 51, how: 'list, then one read per session with mistakes, 50 at most' },
+    'pages/api/trivia/achievements.js': { cap: WRITE, worst: 5, how: '50 achievement ids per POST; 250 eligible achievements is 5' },
     'pages/api/video-library/catalog.js': { cap: READ, worst: 5, how: '60 videos per read; a playlist of 300 is 5' },
 };
 

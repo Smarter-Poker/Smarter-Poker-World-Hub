@@ -263,7 +263,28 @@ test('Law 8: poker notifications and trivia achievements Claim All batch writes 
   assert.match(read('pages/api/poker/notifications.js'), /Array\.isArray\(notification_ids\)/);
   assert.match(read('src/lib/notificationReads.mjs'), /notification_ids:/);
   assert.match(read('pages/api/trivia/achievements.js'), /Array\.isArray\(req\.body\?\.achievementIds\)/);
-  assert.match(read('pages/hub/trivia/achievements.js'), /achievementIds:\s*eligibleIds/);
+  assert.match(read('pages/hub/trivia/achievements.js'), /achievementIds:\s*chunk/);
+  assert.match(read('pages/hub/trivia/achievements.js'), /start\s*\+=\s*50/, 'Claim All must chunk >50 achievements cleanly');
+});
+
+test('Law 10: studyNotesSync attaches visibilitychange to document (not window), rateLimitRefusals preserves top_page on retry, AvatarContext clears remote lock on SIGNED_OUT, offline flush halts on 429, and telemetry allows 64-char video_watched slugs', () => {
+  const studySrc = read('src/lib/academy/studyNotesSync.js');
+  assert.match(studySrc, /document\.addEventListener\('visibilitychange'/, 'visibilitychange must be attached to document');
+  assert.doesNotMatch(studySrc, /window\.addEventListener\('visibilitychange'/, 'visibilitychange does not fire on window across browsers');
+
+  const refusalsSrc = read('src/lib/rateLimitRefusals.mjs');
+  const postIdx = refusalsSrc.indexOf("fn_record_rate_limit_account_refusals");
+  const deleteIdx = refusalsSrc.indexOf("accountPages.delete(account)");
+  assert.ok(postIdx > 0 && deleteIdx > postIdx, 'accountPages must only be cleared after fn_record_rate_limit_account_refusals succeeds');
+
+  const avatarSrc = read('src/contexts/AvatarContext.jsx');
+  assert.match(avatarSrc, /remoteEnsureInFlight\.delete\(prevUserId\)/, 'SIGNED_OUT must clear any stale cross-tab in-flight lock');
+
+  const offlineSrc = read('src/lib/training/offlineIndexedDbCache.js');
+  assert.match(offlineSrc, /resp\.status === 429/, 'flushOfflineSyncQueue must stop flushing remaining items on 429');
+
+  const telemetrySrc = read('pages/api/training/academy/telemetry.js');
+  assert.match(telemetrySrc, /eventType === 'video_watched' \? 64 : 32/, 'video_watched slugs up to 64 chars must not be truncated to 32');
 });
 
 test('Law 9: refusal alerts include top_page, Daily Digest surfaces near-misses, and CLI health check exists', () => {
