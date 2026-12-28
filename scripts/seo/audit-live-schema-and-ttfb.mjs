@@ -43,6 +43,8 @@ export const CANARY_URLS = [
   '/club-commander/migrate-home-game-to-club-commander',
   '/club-commander/vs-blind-valet',
   '/club-commander/vs-pokernow',
+  '/club-commander/vs-blinds-are-up',
+  '/club-commander/vs-pokerrrr-2',
   '/es/juegos-poker-caseros',
   '/pt/jogos-poker-caseiros',
   '/features/home-poker-games',
