@@ -70,6 +70,29 @@ function GameNotes({row,save,game}) {
   </>;
 }
 
+function SetupChecklist() {
+  const [done,setDone]=useState([]);
+  const tasks=[
+    'Count Chairs, Check Access Routes And Leave Exits Clear',
+    'Check Decks, Chips, Dealer Buttons And A Spare Charger',
+    'Ask About Dietary And Accessibility Needs In Private',
+    'Review House Rules, Breaks And A Backup Plan With Players',
+    'After Play · Collect Equipment And Check For Lost Items',
+    'After Play · Close The Game And Review The Recap',
+  ];
+  return <details>
+    <summary>Setup And Cleanup · {done.length} Of {tasks.length}</summary>
+    <p>Private Checklist For This Visit. Use Food, Supplies And Dealer Rotation In Game Night To Share Tasks.</p>
+    {tasks.map(task=><label key={task}>
+      <input type="checkbox" checked={done.includes(task)} onChange={e=>{
+        const checked=e.target.checked;
+        setDone(current=>checked?[...current,task]:current.filter(item=>item!==task));
+      }}/>{task}
+    </label>)}
+    {done.length===tasks.length&&<p role="status">Checklist Complete</p>}
+  </details>;
+}
+
 function HostPlanning({row,save,invite,groupId}) {
   const stats=row.summary;
   return <>
@@ -146,12 +169,12 @@ export default function HomePlanner({groupId,initialGame}) {
       hide(false);
       if (verified.current===game && isNoAnswer(failure)) {mark(MAY_HAVE_CHANGED);return;}
       verified.current=null;
-      set(null);mark('');show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');
+      set(null);setConfirmState(null);mark('');show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');
     }
   },[groupId,game]);
   useEffect(()=>{
     verified.current=null;
-    set(null);mark('');show('');tell('');
+    set(null);mark('');show('');tell('');setConfirmState(null);
     const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
     update();
     document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
@@ -164,7 +187,7 @@ export default function HomePlanner({groupId,initialGame}) {
     return ()=>{generation.current++;detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
   },[read,groupId]);
   async function save(action,data,form,confirmed=false) {
-    if (locked.current || !row) return;
+    if (locked.current || !row || document.hidden || away) return;
     if (action==='rules' || (action==='say' && data.channel!=='hosts')) {
       const privacy=locationProblem(data.welcome,data.rules,data.body);
       if (privacy) {tell(privacy);return;}
@@ -188,7 +211,7 @@ export default function HomePlanner({groupId,initialGame}) {
   return <section className={styles.night} aria-label="Game Planner">
     <header><h2>Game Planner</h2><button type="button" disabled={busy} onClick={()=>{tell('');read();}}>Refresh Planner</button></header>
     {notice&&<p role="status">{notice}</p>}
-    {confirmState&&<div role="dialog" aria-modal="true" aria-label="Confirm Planner Removal" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+    {row&&!away&&confirmState&&<div role="dialog" aria-modal="true" aria-label="Confirm Planner Removal" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
       <p>{confirmState.message}</p>
       <div style={{display:'flex',gap:8,marginTop:8}}>
         <button type="button" onClick={()=>setConfirmState(null)}>Cancel</button>
@@ -200,12 +223,13 @@ export default function HomePlanner({groupId,initialGame}) {
       {row.welcome && <p>{row.welcome}</p>}
       {row.rules && <details><summary>House Rules</summary><p>{row.rules}</p></details>}
       <p>Your Check-Ins · {row.visits}{row.visits>=100?' · Century Club':row.visits>=50?' · 50 Games':row.visits>=10?' · Regular':row.visits?' · First Game':''}</p>
-      {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{set(null);choose(e.target.value);}}>
+      {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{setConfirmState(null);set(null);choose(e.target.value);}}>
         {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date}{g.start_time ? ' · '+g.start_time.slice(0,5)+' Room Time' : ''} · {g.title} · {g.status}</option>)}
       </select></label>}
       {row.helper && <p>You Are The Backup For This Game. Use Announcements To Update Players.</p>}
       {!row.owner && row.active && <p>General Location Only. Contact The Host Directly For The Address.</p>}
       {row.owner && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
+      {row.staff && game && <SetupChecklist key={'setup:'+game}/>}
       {row.staff && <HostPlanning row={row} save={save} invite={invite} groupId={groupId}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));

@@ -122,6 +122,8 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
     const isFull = seatsLeft === 0;
     const hasSeats = seatsLeft != null && seatsLeft > 0;
     const hasNextGame = !!nextGameDate;
+    const seatLink = hasNextGame && venue.slug && venue.next_game_id && !venue.next_game_rsvp_closed
+        ? homeGameUrl({ slug: venue.slug, seat_event_id: venue.next_game_id }) : null;
 
     // ── Handlers ────────────────────────────────────────────────────
     const handleCardClick = (e) => {
@@ -221,7 +223,7 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
                     {venue.max_players ? <small>{venue.max_players} Max Players</small> : null}
                 </section>
                 <section>
-                    <span>Schedule</span>
+                    <span>Typical Schedule</span>
                     <strong>{freqLabel || 'On Demand'}</strong>
                     {daysLine ? <small>{daysLine}</small> : null}
                     {timeLine ? <small>{timeLine}</small> : null}
@@ -238,10 +240,10 @@ function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorit
                 <button
                     type="button"
                     className="hgd-painted-button hgd-painted-button--secondary hgd-card__details"
-                    onClick={(e) => { e.stopPropagation(); if (onNavigate) onNavigate(); }}
+                    onClick={(e) => { e.stopPropagation(); if (onNavigate) onNavigate(seatLink); }}
                 >
                     <PokerNearMeConsoleIcon name="more" />
-                    <span>Details</span>
+                    <span>{seatLink ? 'View Seats' : 'Details'}</span>
                 </button>
             </footer>
         </PokerNearMePanelShell>
@@ -963,7 +965,7 @@ export default function HomeGamesPage() {
                                                         isFavorited={!!favorites['venue-' + venue.id]}
                                                         favoriteRequiresSignIn={!userId}
                                                         onFavorite={(e) => toggleFavorite(venue.id, e, venue)}
-                                                        onNavigate={() => router.push(homeGameUrl(venue))}
+                                                        onNavigate={destination => router.push(destination || homeGameUrl(venue))}
                                                     />
                                                 ))}
                                             </div>

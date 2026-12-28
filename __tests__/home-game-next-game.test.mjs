@@ -88,6 +88,10 @@ test('discovery offers the real next game, never a finished or started one', asy
   const started = game('started', null, { ...room(-1), title: 'Started, Never Marked' });
   const row = await listed([over, started, next]);
   assert.equal(row.next_game_title, 'Next Friday');
+  assert.equal(directoryRow(row).next_game_id, 'next');
+  assert.equal(directoryRow({ ...row, next_game_format: 'cash' }).has_tournaments, false);
+  assert.equal(directoryRow({ ...row, next_game_format: 'tournament' }).has_tournaments, true);
+  assert.equal(directoryRow({ ...row, next_game_rsvp_closed: true }).next_game_rsvp_closed, true);
   assert.equal(row.next_game_seats_left, 9);
   assert.equal(freshOpenMatches([directoryRow(row)], []).length, 1);
   const none = await listed([over, started]);

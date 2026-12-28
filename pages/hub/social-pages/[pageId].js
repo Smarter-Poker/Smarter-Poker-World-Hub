@@ -4271,16 +4271,19 @@ export async function getServerSideProps({ params }) {
         // 308-redirect to the canonical unified URL.
         const { data, error } = await sb
             .from('social_pages')
-            .select('id, page_type, slug, is_public, name, description, avatar_url, cover_url')
+            .select('id, page_type, linked_entity_type, slug, is_public, name, description, avatar_url, cover_url')
             .eq(IS_UUID.test(pageId) ? 'id' : 'slug', pageId)
             .maybeSingle();
 
         if (error || !data) return { props: {} };
 
-        if (data.page_type === 'home_game' && data.slug) {
+        // A promoted group can be labelled 'club'. It must never place
+        // unfiltered Home Game metadata in the generic Social Page HTML.
+        if (data.page_type === 'home_game' || data.linked_entity_type === 'home_group') {
+            if (!data.slug) return { notFound: true };
             return {
                 redirect: {
-                    destination: `/hub/home-games/${data.slug}`,
+                    destination: `/hub/home-games/${encodeURIComponent(data.slug)}`,
                     permanent: true, // 308 — search engines collapse the two URLs
                 },
             };

@@ -639,3 +639,25 @@ test('zero prohibited yellow, gold, amber, purple, violet, lavender, pink, or ma
   }
   assert.deepEqual(offenders, [], `Prohibited hue(s) found:\n${offenders.join('\n')}`);
 });
+
+test('live listings honor paused, unreadable and conflicting publication decisions, never half a point',async()=>{
+  const page={linked_entity_type:'home_group',linked_entity_id:'g',is_public:true,slug:'room'};
+  const rows={commander_home_groups:[{id:'g',is_private:false,is_active:true,name:'Room',latitude:40.1234,longitude:null,created_at:new Date().toISOString()}],
+    commander_home_games:[{id:'game',group_id:'g',status:'confirmed',scheduled_date:new Date(Date.now()+86400000).toISOString().slice(0,10),start_time:'19:00'}],
+    social_pages:[page]};
+  const db=makeMockSupabase(rows);
+  const allowed=await fetchCommanderLiveBridge(db);
+  assert.equal(allowed.homeGameVenues.length,1);
+  assert.equal(allowed.homeGameVenues[0].latitude,null);
+  assert.equal(allowed.homeGameVenues[0].longitude,null);
+  rows.social_pages.push({...page,home_listing:{paused:true}});
+  const paused=await fetchCommanderLiveBridge(db);
+  assert.deepEqual(paused.homeGameVenues,[]);
+  assert.deepEqual(paused.homeGamesFlat,[]);
+  const failure=await fetchCommanderLiveBridge({from(name){if(name==='social_pages')throw Error('offline');return db.from(name);}});
+  assert.equal(failure.degraded,true);
+  assert.deepEqual(failure.homeGameVenues,[]);
+  assert.deepEqual(failure.homeGamesFlat,[]);
+  const live=read('pages/api/poker/live-tables.js');
+  assert.match(live,/if \(commanderBridge\.homeGameVenues\?\.length\) \{[^]*?private, no-store[^]*?return res\.status\(200\)\.json\(livePayload\);[^]*?ltRouteCache\.set/);
+});

@@ -4,13 +4,56 @@ import {nextGame} from '../../lib/home-games/playerSchedule.mjs';
 import {transferCandidates} from '../../lib/home-games/hostTools.mjs';
 import {hostTopics,diagnose} from '../../lib/home-games/hostHelp.mjs';
 
+import {hostSuggestion} from '../../lib/home-games/hostPreparation.mjs';
+import {HOST_GUIDE_PATH,HOST_GUIDE_SECTIONS} from '../../lib/home-games/hostGuide.mjs';
+
+const lessons=[
+  ['start','What Do You Set Before Inviting Players?','House Rules And A Real Schedule','A Public Street Address',0],
+  ['seats','What Happens When The Table Is Full?','Promise An Extra Seat','Use The Waiting List And Review Offers',1],
+  ['alerts','How Do You Announce A Delay?','Review The Audience And Updated Time Before Sending','Assume Everyone Saw The Edit',0],
+  ['rules','Two Players Disagree During A Hand. What Comes First?','Pause Play, Hear Both Sides And Apply The Posted Rules','Let The Biggest Stack Decide',0],
+  ['money','Can The Host Take A Seat Fee?','Yes, If Everyone Agrees','No Host Fees Or Rake',1],
+  ['law','Who Checks Local Age And Hosting Rules?','The Host Before Play','Players After The Game',0],
+  ['safety','Where Should Players Get The Address?','The Group Feed','Directly From The Host',1],
+  ['after','What Should A Public Recap Include?','Private Messages','A Summary Without Personal Details',1],
+];
+function HostAcademy() {
+  const [step,advance]=useState(0);
+  const [retry,mark]=useState(false);
+  const lesson=lessons[step];
+  const topic=HOST_GUIDE_SECTIONS.find(s=>s.id===lesson?.[0]);
+  return <details>
+    <summary>Host Academy · {step} Of {lessons.length}</summary>
+    {lesson ? <>
+      <h3>{topic?.heading}</h3>
+      <p aria-live="polite">{lesson[1]}</p>
+      <nav>{lesson.slice(2,4).map((answer,i)=><button type="button" key={answer} onClick={()=>{
+        if(i!==lesson[4]) {mark(true);return;}
+        mark(false);advance(step+1);
+      }}>{answer}</button>)}</nav>
+      {retry&&<p role="status">Review This Lesson And Try Again.</p>}
+      {topic?.points.map(point=><p key={point}>{point}</p>)}
+    </> : <>
+      <strong role="status">Host Practice Complete · This Session Only</strong>
+      <p>This Exercise Does Not Verify Identity Or Guarantee Safety.</p>
+      <button type="button" onClick={()=>advance(0)}>Practice Again</button>
+    </>}
+    <a href={HOST_GUIDE_PATH}>Read The Host Guide</a>
+  </details>;
+}
+
 // Help And Troubleshooting: each question is answered by checking this
 // group's own data (see diagnose in hostHelp.mjs), read when the section opens.
-export default function HostHelp({groupId,row,gameId,events=[],members=[]}){
+export default function HostHelp(props){
+  return <><HelpForGame key={props.groupId+':'+props.gameId+':'+props.row.owner} {...props}/><HostAcademy/></>;
+}
+function HelpForGame({groupId,row,gameId,events=[],members=[]}){
   const [facts,setFacts]=useState(null);
   const seq=useRef(0);
   const [question,ask]=useState('');
   const topics=hostTopics(question);
+  const selected=row.games.find(e=>e.id===gameId);
+  const answer=hostSuggestion(question,row,selected);
   async function load(){
     const n=++seq.current;
     const call=(fn,args)=>supabase.rpc(fn,args).then(r=>r.error?null:r.data,()=>null);
@@ -22,7 +65,7 @@ export default function HostHelp({groupId,row,gameId,events=[],members=[]}){
     ]);
     if(n!==seq.current)return;
     const upcoming=events.filter(e=>['scheduled','confirmed'].includes(e.status));
-    const game=events.find(e=>e.id===gameId && e.status==='in_progress') ||
+    const game=selected ? {...events.find(e=>e.id===gameId),...selected} : events.find(e=>e.id===gameId && e.status==='in_progress') ||
       nextGame(upcoming.filter(e=>e.id===gameId),row.zone) || nextGame(upcoming,row.zone);
     const tables=Array.isArray(open)&&game?(open.find(g=>g.id===game.id)?.openTables||[]).length:null;
     setFacts({groupId,owner:!!row.owner,staff:!!row.staff,listing,report:Array.isArray(report)?report:null,
@@ -33,6 +76,9 @@ export default function HostHelp({groupId,row,gameId,events=[],members=[]}){
   return <details onToggle={e=>{if(e.target!==e.currentTarget)return;if(e.currentTarget.open)void load();else{seq.current++;setFacts(null);}}}>
     <summary>Help And Troubleshooting</summary>
     {!facts&&<p role="status">Checking Your Group</p>}
+    <p>Jarvis Checks This Game On Your Device. Questions Stay Here And Nothing Is Sent To Players.</p>
+    <nav>{['Which Start Time Is Best?','How Many Players Do We Expect?','Who Has Not Replied?','Plan A Blind Structure'].map(q=>
+      <button key={q} type="button" aria-pressed={question===q} onClick={()=>ask(q)}>{q}</button>)}</nav>
     <label>Find Help For This Game
       <input type="search" autoComplete="off" spellCheck={false} style={{fontSize:16}}
         onKeyDown={e => {
@@ -44,7 +90,9 @@ export default function HostHelp({groupId,row,gameId,events=[],members=[]}){
         value={question} maxLength={140} onChange={e=>ask(e.target.value)}
         placeholder="Why Can’t Players Find My Game?" className="cmd-input w-full"/>
     </label>
-    {!topics.length&&<button type="button" onClick={()=>ask('')}>Show All Help Topics</button>}
+    {answer&&<p role="status">{answer}</p>}
+    {!topics.length&&!answer&&<p>No Matching Guidance. Try A Different Question.</p>}
+    {question&&<button type="button" onClick={()=>ask('')}>Show All Help Topics</button>}
     {facts&&topics.map(t=>{const d=diagnose(t.id,facts);return <article key={t.id}>
       <h3>{t.title}</h3>
       <p><strong>{d.status==='ok'?'Looks Right':d.status==='action'?'Needs Attention':'Could Not Check'}</strong> · {d.finding}</p>

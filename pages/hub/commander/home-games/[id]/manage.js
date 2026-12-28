@@ -167,6 +167,7 @@ export default function ManageHomeGamePage() {
       setHistory(Array.isArray(groupData.settings_history) ? groupData.settings_history : null);
       const before = savedGroup.current;
       if (before && before.id !== id) {
+        setExpandedEventId(null); setEventRsvps([]);
         setSettingsDraft(null);
         setListingDraft(null);
         setPageSlug(null);
@@ -187,7 +188,7 @@ export default function ManageHomeGamePage() {
           .select('id, slug, is_public')
           .eq('linked_entity_type', 'home_group')
           .eq('linked_entity_id', g.id)
-          .eq('page_type', 'home_game')
+          .in('page_type', ['home_game', 'club'])
           .maybeSingle()),
         asked(supabase.rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true })),
         asked(supabase.rpc('hg_group_savers', { p_group: id })),
@@ -214,6 +215,7 @@ export default function ManageHomeGamePage() {
       if (!error?.refused && savedGroup.current?.id === id) { setStale(true); return; }
       setSettingsDraft(null);
       setListingDraft(null);
+      setExpandedEventId(null); setEventRsvps([]);
       savedGroup.current = null;
       // The page itself says so and offers Try Again; a toast said it twice.
       setReadError(true);
@@ -461,7 +463,7 @@ export default function ManageHomeGamePage() {
           )}
           {activeTab === 'saves' && <AudienceTab socialPageId={socialPageId} audience={audience} unread={unread.audience} fetchData={fetchData} />}
           {activeTab === 'settings' && (
-            <SettingsTab key={id+currentUserId} id={id} events={events} currentUserId={currentUserId}
+            <SettingsTab key={id+currentUserId} id={id} events={events} currentUserId={currentUserId} schedule={()=>setShowScheduleModal(true)}
               listingDraft={listingDraft?.id === id && listingDraft?.user === currentUserId ? listingDraft : null} setListingDraft={setListingDraft}
               draft={dirty ? settingsDraft : null} setDraft={setSettingsDraft}
               canEdit={isGroupOwner || ['owner','admin'].includes(viewerMembership?.role)}

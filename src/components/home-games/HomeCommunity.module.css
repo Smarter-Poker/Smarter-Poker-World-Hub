@@ -27,3 +27,13 @@
 /* Low light keeps 4.5:1 for every text colour: LOW_LIGHT_PALETTE in src/lib/home-games/seatAccessibility.mjs. */
 .dim button:disabled{opacity:1;color:#9fb8cf}
 @media(max-width:400px){.scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.night.large { color:#fff; background:#041128; border-color:#9bcfff }
+.night.large :is(label,summary,button,input,select,textarea,p,li,a,small,.scoreboard div) { font-size:clamp(18px,1.1rem,26px); line-height:1.48; color:#fff }
+.night.large :is(button,input:not([type=checkbox]),select,summary,label) { min-height:48px }
+.night.large :is(button,input,select,textarea,.scoreboard div) { border-color:#aad9ff; background-color:#071931 }
+.night.large :focus-visible { outline:3px solid #a3e5ff; outline-offset:3px }
+.night.large .scoreboard { grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr)) }
+@media (prefers-reduced-motion:reduce) {
+  .night :is(button,summary,details,article) { transition:none; animation:none }
+}

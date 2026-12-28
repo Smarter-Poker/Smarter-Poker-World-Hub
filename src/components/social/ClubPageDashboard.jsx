@@ -133,6 +133,7 @@ const CATEGORY_LABELS = {
 };
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, onGoLive }) {
+  const homeGroup = page.page_type === 'home_game' || page.linked_entity_type === 'home_group';
   const router = useRouter();
   const [activeTab, setActiveTab] = usePersistedState('sp-filters-social-media', 'posts');
   const [posts, setPosts] = useState([]);
@@ -1003,7 +1004,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
             </button>
           )}
           <button
-            onClick={() => router.push(page.page_type === 'home_game'
+            onClick={() => router.push(homeGroup
               ? `/hub/social-pages/${encodeURIComponent(page.slug || page.id)}`
               : `/club/${page.id}`)}
             style={{
@@ -1023,7 +1024,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
           </button>
         </div>
 
-        {page.page_type === 'home_game' && page.linked_entity_id && userId && (
+        {homeGroup && page.linked_entity_id && userId && (
           <HomeGameLineup groupId={page.linked_entity_id} userId={userId} />
         )}
 
@@ -1314,7 +1315,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
         </div>
       )}
 
-      {page.page_type === 'home_game' && page.linked_entity_id && (
+      {homeGroup && page.linked_entity_id && (
         <a href={`/hub/commander/home-games/${encodeURIComponent(page.linked_entity_id)}/manage?tab=settings`}
           style={{ display: 'block', background: C.card, border: '1px solid #46698a', borderRadius: 12, padding: 16, marginBottom: 8, color: C.text }}>
           <strong>Home Game Settings →</strong>
