@@ -15,3 +15,14 @@ law reads every workflow: each required check is reported by exactly one, on eve
 route that does not exist and expecting 404. It now knocks twice: a key that is wrong on purpose must
 be refused, and ours must not be. A door that opens to any key pages; an hour of "could not tell",
 which used to reach only a journal line, pages once. No change to the workers service was needed.
+
+**Checks that failed other people's pull requests.**
+
+- *Hand publication timing.* The owner had horse hand-recap posts removed for good on October 21 and
+  production's `publish_horse_grounded_hand` writes nothing. The suite still raced two calls of the
+  removed version and lost the race now and then. It is deleted;
+  `__tests__/horse-hand-recap-posts-stay-removed.law.test.mjs` pins the removal instead.
+- *Poker Near Me, "the Tournament Alerts toggle mounts".* The test brought each lazy section into view
+  for a quarter of a second. Panels above still grow and a busy runner is slower than that. It now
+  stays on a section until its panel has mounted.
+- *PostgreSQL install.* apt gives a silent mirror 20 seconds and asks again.

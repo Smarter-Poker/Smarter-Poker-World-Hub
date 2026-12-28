@@ -1726,6 +1726,10 @@ jobs:
           . /etc/os-release
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          # A silent mirror is dropped after 20 seconds and asked again, so one stall
+          # does not use up this four-minute step.
+          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-ask-again >/dev/null
           sudo apt-get update
           # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
           sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
@@ -2316,11 +2320,6 @@ jobs:
 
           - name: Agent Weekly Statement And Monday Delivery PostgreSQL
             run: node scripts/ci/test-agent-statement-postgres.mjs
-
-          - name: Atomic actual-own-hand publication qualification
-            env:
-              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node scripts/ci/test-grounded-hand-publication.mjs
 
           - name: Signup Player Number And Downstream PostgreSQL Regression
             run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
