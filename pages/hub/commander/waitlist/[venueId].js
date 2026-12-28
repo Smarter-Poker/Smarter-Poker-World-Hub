@@ -252,7 +252,7 @@ export default function PlayerWaitlistPage() {
           setArrived(venueEntries.length > 0 && venueEntries.every(e => e.checked_in_at));
           setGeofenceVerified((prev) =>
             venueEntries.length > 0
-            && (prev || venueEntries.some(e => Boolean(e.arrival_verified_at)))
+            && (prev || venueEntries.some(e => Boolean(e.arrival_verified_at || e.web_checked_in_at || e.geofence_verified)))
           );
         }
       } else if (sequence === requestId.current) { setMyEntries([]); setArrived(false); setResults([]); }
@@ -504,23 +504,35 @@ export default function PlayerWaitlistPage() {
 
       const lat = position?.coords?.latitude;
       const lng = position?.coords?.longitude;
+      const accuracyMeters = position?.coords?.accuracy;
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
         throw new Error('Invalid GPS Coordinates Returned - Check In At The Floor Desk');
       }
 
-      const res = await fetch('/api/commander/waitlist/arrive', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          waitlist_id: targetEntry?.id || undefined,
-          venue_id: Number(venueId),
-          lat,
-          lng,
-        }),
+      const arrivalPayload = JSON.stringify({
+        waitlist_id: targetEntry?.id || undefined,
+        venue_id: Number(venueId),
+        lat,
+        lng,
+        ...(Number.isFinite(accuracyMeters) ? { accuracy_meters: accuracyMeters } : {}),
       });
+      const arrivalHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      };
+
+      let res = await fetch('/api/commander/waitlist/arrive', {
+        method: 'POST',
+        headers: arrivalHeaders,
+        body: arrivalPayload,
+      });
+      if ([404, 502, 503].includes(res.status)) {
+        res = await fetch('/api/commander-waitlist-arrive', {
+          method: 'POST',
+          headers: arrivalHeaders,
+          body: arrivalPayload,
+        });
+      }
       const result = await res.json().catch(() => null);
       if (activeVenue.current !== venueId) return;
       if (res.status === 401) {
@@ -529,7 +541,12 @@ export default function PlayerWaitlistPage() {
       }
       if (!res.ok || result?.success === false) {
         const dist = Number(result?.data?.distance_meters ?? result?.distance_meters);
-        const radius = Number(result?.data?.radius_meters ?? result?.radius_meters ?? 250);
+        const radius = Number(result?.data?.radius_meters ?? result?.radius_meters ?? 300);
+        if (result?.code === 'LOW_GPS_ACCURACY') {
+          throw new Error(
+            result?.error || 'GPS Accuracy Is Too Low - Enable Precise Location And Retry'
+          );
+        }
         if (Number.isFinite(dist) && dist > 0) {
           throw new Error(
             `You Are ${Math.round(dist)}m From Venue (${Math.round(radius)}m Geofence) - Step Inside The Poker Room And Retry`
@@ -866,9 +883,9 @@ export default function PlayerWaitlistPage() {
           if (activeEntries.length === 0) return null;
           const calledEntries = activeEntries.filter(e => e.status === 'called');
           const unverifiedEntry = activeEntries.find(
-            e => !e.arrival_verified_at && (e.is_call_ahead || e.call_ahead || e.signup_method === 'web' || !e.checked_in_at)
-          ) || activeEntries.find(e => !e.arrival_verified_at);
-          const isAllVerified = geofenceVerified || activeEntries.every(e => Boolean(e.arrival_verified_at));
+            e => !e.arrival_verified_at && !e.web_checked_in_at && !e.geofence_verified && (e.is_call_ahead || e.call_ahead || e.signup_method === 'web' || !e.checked_in_at)
+          ) || activeEntries.find(e => !e.arrival_verified_at && !e.web_checked_in_at && !e.geofence_verified);
+          const isAllVerified = geofenceVerified || activeEntries.every(e => Boolean(e.arrival_verified_at || e.web_checked_in_at || e.geofence_verified));
 
           return (
             <div style={S.myEntriesArea}>
@@ -1074,7 +1091,7 @@ export default function PlayerWaitlistPage() {
                   ) : (
                     <Navigation style={{ width: 15, height: 15 }} />
                   )}
-                  <span>I&apos;M Here - Verify Venue Arrival</span>
+                  <span>I&apos;M Here - Verify Arrival</span>
                 </button>
               ) : null}
 

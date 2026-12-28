@@ -7,13 +7,14 @@ import { useState, useRef } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { ArrowLeft, Bell, Eye, Shield, Save, Loader2 } from 'lucide-react';
+import { ArrowLeft, Bell, Eye, Shield, Save, Loader2, RefreshCw } from 'lucide-react';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import PlayerSeatPreferencesCard from '../../../../src/components/commander/player/PlayerSeatPreferencesCard';
+import VerifiedCommanderSeal from '../../../../src/components/bankroll/VerifiedCommanderSeal';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 function ToggleSetting({ label, description, value, onChange }) {
@@ -52,6 +53,8 @@ function Settings({ playerId }) {
   const [changes, setChanges] = useState({});
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [autoSyncBusy, setAutoSyncBusy] = useState(false);
+  const [autoSyncNotice, setAutoSyncNotice] = useState(null);
   const defaults = {
     notifications_waitlist: true, notifications_promotions: true,
     notifications_tournaments: true, notifications_push: true,
@@ -102,6 +105,76 @@ function Settings({ playerId }) {
     }
   }
 
+  const { data: autoSyncData, mutate: mutateAutoSync } = useSWR(
+    playerId ? ['commander:bankroll:auto-sync', playerId] : null,
+    async () => {
+      const token = getAccessToken();
+      if (!token) return null;
+      const res = await fetch('/api/bankroll/auto-sync-commander', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = await res.json().catch(() => null);
+      return res.ok && body?.success ? body.data : null;
+    }
+  );
+
+  async function handleToggleBankrollAutoSync(nextEnabled) {
+    if (autoSyncBusy) return;
+    setAutoSyncBusy(true);
+    setAutoSyncNotice(null);
+    try {
+      const token = getAccessToken();
+      if (!token) throw new Error('Sign In Required');
+      const res = await fetch('/api/bankroll/auto-sync-commander', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action: 'toggle', enabled: Boolean(nextEnabled) }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || body?.success !== true) throw new Error(body?.error || 'Could Not Update Auto-Sync');
+      await mutateAutoSync(body.data, { revalidate: false });
+      setAutoSyncNotice(nextEnabled ? 'Verified Bankroll Auto-Sync Enabled' : 'Verified Bankroll Auto-Sync Paused');
+    } catch (err) {
+      setAutoSyncNotice(err?.message || 'Could Not Update Auto-Sync');
+    } finally {
+      setAutoSyncBusy(false);
+    }
+  }
+
+  async function handleSyncCommanderSessionsNow() {
+    if (autoSyncBusy) return;
+    setAutoSyncBusy(true);
+    setAutoSyncNotice(null);
+    try {
+      const token = getAccessToken();
+      if (!token) throw new Error('Sign In Required');
+      const res = await fetch('/api/bankroll/auto-sync-commander', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action: 'sync' }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || body?.success !== true) throw new Error(body?.error || 'Could Not Sync Sessions');
+      await mutateAutoSync(body.data, { revalidate: false });
+      const synced = Number(body.data?.synced_count || 0);
+      setAutoSyncNotice(
+        synced > 0
+          ? `Synced ${synced} Verified Session${synced === 1 ? '' : 's'} To Bankroll`
+          : 'All Completed Sessions Already Synced'
+      );
+    } catch (err) {
+      setAutoSyncNotice(err?.message || 'Could Not Sync Sessions');
+    } finally {
+      setAutoSyncBusy(false);
+    }
+  }
+
   const updateSetting = (key, value) => {
     if (busy.current) return;
     setSuccess(false);
@@ -144,6 +217,38 @@ function Settings({ playerId }) {
           </div>
 
           <PlayerSeatPreferencesCard />
+
+          {/* Verified Bankroll Auto-Sync (P5-24) */}
+          <section className="cmd-panel p-4 space-y-3" data-testid="bankroll-auto-sync-card">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="font-bold text-white text-sm uppercase tracking-wide">Bankroll Auto-Sync</h2>
+              <VerifiedCommanderSeal compact />
+            </div>
+            <ToggleSetting
+              label="Auto-Sync Completed Commander Sessions"
+              description="Automatically Stamp And Sync Completed Floor Sessions Into Your World Hub Bankroll"
+              value={Boolean(autoSyncData?.commander_bankroll_auto_sync)}
+              onChange={handleToggleBankrollAutoSync}
+            />
+            <div className="flex items-center justify-between gap-2 text-xs text-[#9FB3C8]">
+              <span>
+                Verified Synced Sessions: <strong className="text-white">{Number(autoSyncData?.verified_synced_count || 0)}</strong>
+              </span>
+              <button
+                type="button"
+                data-testid="bankroll-auto-sync-now-btn"
+                disabled={autoSyncBusy}
+                onClick={handleSyncCommanderSessionsNow}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#22D3EE]/50 text-[#86DAFF] hover:text-white font-bold disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${autoSyncBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Sync Completed Sessions Now</span>
+              </button>
+            </div>
+            {autoSyncNotice && (
+              <p role="status" className="text-xs text-[#10B981] font-medium">{autoSyncNotice}</p>
+            )}
+          </section>
 
           {error || !data ? (
             <section className="cmd-panel p-4">

@@ -5,7 +5,7 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 987,
+  "tableCount": 989,
   "liveVerifiedTableCount": 987,
   "migrationDefinedTableCount": 0,
   "tables": {
@@ -3578,6 +3578,23 @@
         "winner_recap_payload"
       ]
     },
+    "commander_game_start_alerts": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "alert_kind",
+        "created_at",
+        "friend_user_id",
+        "game_type",
+        "id",
+        "is_active",
+        "last_triggered_at",
+        "min_players",
+        "stakes",
+        "updated_at",
+        "user_id",
+        "venue_id"
+      ]
+    },
     "commander_game_types": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -5060,6 +5077,25 @@
         "rebuy_count",
         "tournament_id",
         "updated_at"
+      ]
+    },
+    "commander_tournament_series": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "banner_url",
+        "created_at",
+        "description",
+        "end_date",
+        "id",
+        "is_published",
+        "metadata",
+        "name",
+        "slug",
+        "start_date",
+        "total_guaranteed_dollars",
+        "tournament_ids",
+        "updated_at",
+        "venue_id"
       ]
     },
     "commander_tournament_templates": {

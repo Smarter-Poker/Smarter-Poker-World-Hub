@@ -105,6 +105,7 @@ const ALLOWED = {
     'pages/api/store/vip/confirm-checkout.js': { cap: WRITE, worst: 2, how: 'one POST on Stripe return plus at most one 5-15 s deferred-freeze retry' },
 
     // ── one request per item ──
+    'pages/api/commander-express-register.js': { cap: WRITE, worst: 10, how: 'Multi-Event Express Registration Cart on /clubs/[slug]/series/[seriesId] queues at most MAX_CART_EVENTS (10) selected events per checkout click' },
     'pages/api/admin/trivia-pool-curate.js': { cap: WRITE, worst: 3, how: 'one POST per difficulty tier (easy, medium, hard) per click' },
     'pages/api/link-preview/batch.js': { cap: READ, worst: 5, how: '20 links per POST; a feed page of 100 links is 5' },
     'pages/api/live-help/report-bug.js': { cap: WRITE, worst: 16, how: 'offline retry queue holds MAX_QUEUED_BUG_REPORTS (15) items at most, flushed sequentially on reconnect and stopping on 429, plus 1 live submission' },
