@@ -513,6 +513,7 @@ export default function MerchandiseFulfillmentConsole() {
               order.metadata && typeof order.metadata === 'object' ? order.metadata : {};
             const isManual = metadata.fulfillment_mode === 'manual';
             const isQuarantined = metadata.needs_review === true && !isManual;
+            const isOverdue = !isManual && !isQuarantined && order.status !== 'shipped';
             return (
               <article key={order.id} className={styles.order}>
                 <div className={styles.orderTop}>
@@ -552,6 +553,16 @@ export default function MerchandiseFulfillmentConsole() {
                     </span>{' '}
                     · <span data-preserve-case="true">{order.tracking_number}</span>
                   </p>
+                )}
+                {isOverdue && (
+                  <div className={styles.quarantine} role="status">
+                    <strong>No Shipment Reported</strong>
+                    <span>
+                      {metadata.printful_order_id
+                        ? `Check Printful Order ${metadata.printful_order_id}. Ordered ${new Date(order.created_at).toLocaleDateString('en-US')}.`
+                        : `Ordered ${new Date(order.created_at).toLocaleDateString('en-US')}. No Printful Order Is On Record.`}
+                    </span>
+                  </div>
                 )}
                 {isQuarantined && (
                   <div className={styles.quarantine} role="status">
