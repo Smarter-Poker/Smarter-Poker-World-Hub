@@ -1,0 +1,173 @@
+[
+  {
+    "id": "torox:19660417",
+    "provider": "torox",
+    "offer_id": "19660417",
+    "title": "Star Stable Online: Horse Game",
+    "category": "games",
+    "description": "Ride into an enchanting world!\r\n\r\nOpen the app, play and complete 2 quest successfully.",
+    "requirements": "Open the app, play and complete 2 quest successfully.",
+    "milestones": [
+      {
+        "id": "2891621",
+        "title": "Complete 2 quest",
+        "payoutDiamonds": 35
+      }
+    ],
+    "payout_diamonds": 35,
+    "payout_usd": "0.35",
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "status": "live",
+    "rating": "4.62",
+    "conversion": null
+  },
+  {
+    "id": "torox:19662104",
+    "provider": "torox",
+    "offer_id": "19662104",
+    "title": "Tatem Blast: Color Pop",
+    "category": "games",
+    "description": "Blast colorful puzzles, build combos and win!\r\n\r\nOpen the app, play and complete all tasks within 30 days.",
+    "requirements": "Open the app, play and complete all tasks within 30 days.",
+    "milestones": [
+      {
+        "id": "1527152",
+        "title": "Open the game!",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "1462375",
+        "title": "Complete challenge 1",
+        "payoutDiamonds": 25
+      },
+      {
+        "id": "1462376",
+        "title": "Complete challenge 3",
+        "payoutDiamonds": 90
+      },
+      {
+        "id": "2481434",
+        "title": "Complete challenge 4",
+        "payoutDiamonds": 175
+      },
+      {
+        "id": "2356038",
+        "title": "Complete challenge 6",
+        "payoutDiamonds": 350
+      },
+      {
+        "id": "1462379",
+        "title": "Complete challenge 9",
+        "payoutDiamonds": 650
+      },
+      {
+        "id": "1655392",
+        "title": "Complete challenge 12",
+        "payoutDiamonds": 1000
+      },
+      {
+        "id": "1655393",
+        "title": "Complete challenge 15",
+        "payoutDiamonds": 1500
+      },
+      {
+        "id": "2857929",
+        "title": "Complete challenge 18",
+        "payoutDiamonds": 2250
+      },
+      {
+        "id": "2857930",
+        "title": "Complete challenge 23",
+        "payoutDiamonds": 2750
+      }
+    ],
+    "payout_diamonds": 8791,
+    "payout_usd": "87.91",
+    "devices": [
+      "android"
+    ],
+    "geo": [
+      "US"
+    ],
+    "status": "live",
+    "rating": "5",
+    "conversion": null
+  },
+  {
+    "id": "torox:19662105",
+    "provider": "torox",
+    "offer_id": "19662105",
+    "title": "Tatem Blast: Color Pop",
+    "category": "games",
+    "description": "Blast colorful puzzles, build combos and win!\r\n\r\nOpen the app, play and complete all tasks within 30 days.",
+    "requirements": "Open the app, play and complete all tasks within 30 days.",
+    "milestones": [
+      {
+        "id": "1527152",
+        "title": "Open the game!",
+        "payoutDiamonds": 1
+      },
+      {
+        "id": "1462375",
+        "title": "Complete challenge 1",
+        "payoutDiamonds": 30
+      },
+      {
+        "id": "1462376",
+        "title": "Complete challenge 3",
+        "payoutDiamonds": 108
+      },
+      {
+        "id": "2481434",
+        "title": "Complete challenge 4",
+        "payoutDiamonds": 210
+      },
+      {
+        "id": "2356038",
+        "title": "Complete challenge 6",
+        "payoutDiamonds": 420
+      },
+      {
+        "id": "1462379",
+        "title": "Complete challenge 9",
+        "payoutDiamonds": 780
+      },
+      {
+        "id": "1655392",
+        "title": "Complete challenge 12",
+        "payoutDiamonds": 1200
+      },
+      {
+        "id": "1655393",
+        "title": "Complete challenge 15",
+        "payoutDiamonds": 1800
+      },
+      {
+        "id": "2857929",
+        "title": "Complete challenge 18",
+        "payoutDiamonds": 2700
+      },
+      {
+        "id": "2857930",
+        "title": "Complete challenge 23",
+        "payoutDiamonds": 3300
+      }
+    ],
+    "payout_diamonds": 10549,
+    "payout_usd": "105.49",
+    "devices": [
+      "ios"
+    ],
+    "geo": [
+      "US"
+    ],
+    "status": "live",
+    "rating": "4",
+    "conversion": null
+  }
+]

@@ -826,16 +826,31 @@ export function buildUserOfferHistory({
   };
 }
 
-export function stampCatalogRowClickUrl(row, { userId, env }) {
+export function stampCatalogRowClickUrl(row, { userId, env, issuedUrl }) {
   const provider = String(row?.provider || '').trim().toLowerCase();
   const offerId = cleanRawOfferId(provider, row?.offer_id || row?.id);
   const rawTracking = String(row?.tracking_url || row?.clickUrl || '').trim();
   if (!provider || !offerId) return '';
 
+  // Torox signs the issue second. Rebuild the exact URL for this player
+  // and campaign at that second, then the route compares the entire URL.
+  let issuedAt;
+  if (provider === 'torox' && issuedUrl !== undefined) {
+    try {
+      const ts = new URL(issuedUrl).searchParams.get('ts');
+      if (!/^\d{10}$/.test(ts || '')) return '';
+      issuedAt = Number(ts) * 1000;
+      const age = Date.now() - issuedAt;
+      if (age < 0 || age > 15 * 60 * 1000) return '';
+    } catch {
+      return '';
+    }
+  }
   const adapter = getOfferwallAdapter(provider);
   if (adapter && typeof adapter.buildClickUrl === 'function') {
     try {
       const built = adapter.buildClickUrl({
+        ...(issuedAt ? { now: issuedAt } : {}),
         env,
         userId,
         offer: {
@@ -856,6 +871,7 @@ export function stampCatalogRowClickUrl(row, { userId, env }) {
   }
 
   if (!rawTracking) return '';
+  if (provider === 'torox') return '';
   const compactSync = CATALOG_SYNC_USER_ID.replace(/-/g, '');
   const compactUser = String(userId || '').replace(/-/g, '');
   const replaced = rawTracking
@@ -1092,11 +1108,22 @@ export async function buildOfferFeed({
   const clientDevice = detectClientDevice(userAgent, surveyRow);
   const targeting = { country, device: clientDevice, storeSafe };
 
+  // Desktop can inspect reviewed phone requirements without acquiring a
+  // launch URL. Never use this exception for start, launch or native clients.
+  const previewIds = new Set();
+  const canPreview = (offer) => reviewedOnly && !storeSafe && clientDevice === 'desktop'
+    && country === CATALOG_COUNTRY && catalogIds.has(offer.id) && approved.has(offer.id)
+    && ['ios', 'android'].some((device) => offer.devices?.includes(device)
+      && offerReachableForPlayer(offer, { ...targeting, device }));
+
   const unioned = filterOffersByKill([...byExactId.values()], killState).filter((offer) => {
     if (!offer) return false;
     if (offer.hidden_reason === 'low_player_rating') return false;
     // Before the duplicates are settled, so a copy closed here never replaces an open one.
-    if (!offerReachableForPlayer(offer, targeting)) return false;
+    if (!offerReachableForPlayer(offer, targeting)) {
+      if (!canPreview(offer)) return false;
+      previewIds.add(offer.id);
+    }
     if (!offer.repeatable && offer.kind !== 'wall' && history.completedOfferIds.has(offer.id)) {
       return false;
     }
@@ -1111,8 +1138,14 @@ export async function buildOfferFeed({
   });
   const paidMilestonesByOffer = extractPaidMilestonesByOffer(ledgerRows);
 
+  // Keep a preview from displacing a playable campaign at deduplication.
+  const playable = unioned.filter((offer) => !previewIds.has(offer.id));
+  const previews = unioned.filter((offer) => previewIds.has(offer.id));
   const unpaidDropped = dropHiddenHostedWalls(
-    dedupeOffersByPayAndReliability(dropUnpaidOffers(unioned, env)),
+    [
+      ...dedupeOffersByPayAndReliability(dropUnpaidOffers(playable, env)),
+      ...dedupeOffersByPayAndReliability(dropUnpaidOffers(previews, env)),
+    ],
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
   const gated = applyCuratedQualityGate(
@@ -1247,7 +1280,10 @@ export async function buildOfferFeed({
     }
     return !intelligenceHideDecision(offer, funnelForOffer(funnels, offer)).hide;
   });
-  const pinned = pinFeaturedOffers(ranked.sort(compareByQuality));
+  const phonePreviews = ranked.filter((offer) => previewIds.has(offer.id) && canPreview(offer))
+    .sort(compareByQuality)
+    .map(({ clickUrl, startUrl, listingProof, ...offer }) => ({ ...offer, deviceMatch: false }));
+  const pinned = pinFeaturedOffers(ranked.filter((offer) => !previewIds.has(offer.id)).sort(compareByQuality));
   const offers = filterOffersForPlayer(filterStoreSafeOffers(pinned.offers, storeSafe), targeting)
     .map((offer, index) => ({ ...offer, serverRank: index }));
   if (storeSafe && pinned.featured && !allowedInStoreSafeMode(pinned.featured)) {
@@ -1340,6 +1376,7 @@ export async function buildOfferFeed({
   const value = {
     featured: pinned.featured,
     offers,
+    phonePreviews,
     completed: history.completed.map((item) => ({ ...item, category: historyCategory(item) })),
     inProgress,
     holds: holdRowsFromLedger(ledgerRows, playerCatalogRows),

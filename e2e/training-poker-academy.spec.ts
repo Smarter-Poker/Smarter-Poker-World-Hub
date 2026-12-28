@@ -1277,7 +1277,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.reload();
     await expect(answer).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    const returnToSeat = page.getByRole('button', { name: 'Sit Down: Practice Table' });
+    const returnToSeat = page.getByRole('button', { name: 'Your Game Is Still Open Practice Table Return to Table' });
     await expect(returnToSeat).toBeHidden();
     await page.route('**/api/training/academy/grade', route =>
       route.fulfill({ status: 503, json: { success: false, error: 'Grading temporarily unavailable.' } }), { times: 1 });

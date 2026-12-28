@@ -200,6 +200,12 @@
   font: 900 48px Arial;
   color: #06162a;
 }
+.art[data-asset='sports-themed'] {
+  --accent: #4dc660;
+}
+.art[data-asset='blue-crystal'] {
+  --accent: #42a5f5;
+}
 .art[data-asset^='carbon'] {
   --accent: #627285;
 }
@@ -210,8 +216,7 @@
 .art[data-asset^='royal'] {
   --accent: #8f6ce8;
 }
-.art[data-asset^='crimson'],
-.art[data-asset^='sports'] {
+.art[data-asset^='crimson'] {
   --accent: #ec5348;
 }
 .art[data-asset^='jade'],
@@ -267,18 +272,28 @@
   outline-offset: -6px !important;
 }
 
-.art[data-group='Passes'] > img,
-.art[data-group='Table Tools'] > img {
+/* The pass seals have a painted square backdrop. Blend just their
+   edges, keeping the transparent tool artwork and lettering intact. */
+.art[data-group='Passes'] > img {
   mix-blend-mode: screen;
+  width: auto;
+  max-width: 94%;
+  mask-image: linear-gradient(90deg, transparent, black 14%, black 86%, transparent),
+    linear-gradient(transparent, black 8%, black 93%, transparent);
+  mask-composite: intersect;
 }
-.art[data-asset='midnight-foil'] { --accent: #dfb454; }
+.art[data-asset='midnight-foil'] {
+  --accent: #dfb454;
+}
 .cards img {
   border: 2px solid var(--accent);
   outline: 2px solid #111f3f;
   background: white;
 }
-@media(max-width:600px) {
-  .tools input { flex-basis:100%; }
+@media (max-width: 600px) {
+  .tools input {
+    flex-basis: 100%;
+  }
 }
 
 .filters {
@@ -302,7 +317,9 @@
   color: var(--sd-ice);
 }
 @media (max-width: 660px) {
-  .history tbody, .history tr, .history td {
+  .history tbody,
+  .history tr,
+  .history td {
     display: block;
   }
   .history thead {
@@ -320,3 +337,134 @@
     padding: 10px 0;
   }
 }
+
+.views,
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+div.views[role='group'] button,
+div.nav[role='group'] button {
+  flex: 1 1 auto;
+  padding: 7px 8px !important;
+  border: 1px solid #587599 !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 1px 0 #c6e6ff66 !important;
+  font-size: 15px !important;
+}
+div.views[role='group'] button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 2px solid #2d435e !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--sd-silver) !important;
+  font-size: 17px !important;
+}
+div.views[role='group'] button[aria-pressed='true'] {
+  border-color: var(--sd-ice) !important;
+  background: linear-gradient(transparent, #08459066) !important;
+  color: white !important;
+}
+div.nav[role='group'] button[aria-pressed='true'] {
+  border: 1px solid #9bdbff !important;
+  box-shadow:
+    inset 0 1px 1px #fff9,
+    inset 0 -2px 5px #007dff !important;
+}
+input.search[type='search'] {
+  width: 100%;
+  padding: 10px 16px;
+  font-size: 16px;
+  background: #071424 !important;
+  border: 1px solid #466487 !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 3px 7px #01070e !important;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 24px 0 12px;
+  font:
+    800 clamp(21px, 2.4vw, 27px) / 1.15 var(--font-roboto-condensed),
+    sans-serif;
+  color: var(--sd-white);
+}
+.heading::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #679ad0, transparent);
+}
+.grid button.tile {
+  border: 1px solid #6284a8 !important;
+  border-radius: 14px !important;
+  background: linear-gradient(150deg, #122f4e, #040f1e) !important;
+  box-shadow:
+    inset 0 1px 1px #d2eeff88,
+    0 5px 14px #0008;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.3;
+  max-width: none;
+}
+.grid button.tile b {
+  font-variant-numeric: tabular-nums;
+}
+.grid button.tile:focus-visible {
+  outline: 2px solid var(--sd-ice) !important;
+  outline-offset: 2px;
+}
+@media (min-width: 700px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 719px) {
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  div.nav[role='group'] button,
+  div.views[role='group'] button {
+    font-size: 14px !important;
+    padding: 6px 3px !important;
+  }
+}
+
+.toolbar button {
+  min-height: 44px;
+  color: var(--sd-silver);
+  font-weight: 700;
+  cursor: pointer;
+}
+.toolbar .nav button {
+  background: linear-gradient(180deg, #203d5c, #0a1e35 55%, #071527);
+}
+.toolbar .nav button[aria-pressed='true'] {
+  color: white;
+  background: linear-gradient(#176cdc, #043577 72%, #0355b9);
+}
+.toolbar button:hover {
+  filter: brightness(1.18);
+}
+.toolbar button:focus-visible,
+.toolbar input:focus-visible {
+  outline: 2px solid var(--sd-ice) !important;
+  outline-offset: 2px !important;
+}
+.art[data-group='Table Tools'] > img {
+  mix-blend-mode: screen;
+  width: auto;
+  max-width: 94%;
+}
+/* The view bar carries its own selection underline. */
+.toolbar, .grid button.tile { --sd-body-outline: none; }

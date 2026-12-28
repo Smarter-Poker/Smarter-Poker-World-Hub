@@ -180,7 +180,26 @@ export default function MintPanel({
   return <div className={styles.opsPanel}>
     <header className={styles.opsHeader}><div><h2 className={styles.opsTitle}>The Mint</h2><p className={styles.opsSubtitle}>Authorized Issuance And Retirement With An Append-Only Register.</p></div><button type="button" className={styles.btn} onClick={() => load(0, filters)} disabled={loading}>Refresh</button></header>
     {error ? <div className={styles.errorNote} role="alert">{error}</div> : null}
-    {rec ? <div className={model.balanced ? styles.goodNote : styles.errorNote}><strong>{model.balanced ? 'Every Chip Is Accounted For.' : 'The Register And The Meter Disagree.'}</strong> Register At Meter: {decimalText(rec.register_net_at_meter)}. Meter: {decimalText(rec.meter_total)}. Residue: {decimalText(model.residue)}.</div> : <div className={styles.warnNote}>Conservation Could Not Be Read.</div>}
+    {model.balanced === null || error ? (
+      <div className={styles.warnNote}>Conservation Could Not Be Read.</div>
+    ) : (
+      <div className={model.balanced ? styles.goodNote : styles.errorNote}>
+        <strong>{model.balanced ? 'The Difference Matches Recorded Drift.' : 'The Register And The Meter Disagree.'}</strong>
+        <div>Register At Meter {decimalText(rec.register_net_at_meter)} · Meter {decimalText(rec.meter_total)}</div>
+        <div>Difference {decimalText(rec.difference)} · Baseline Drift {decimalText(rec.unexplained_since_baseline)} · Residue {decimalText(model.residue)}</div>
+        {Array.isArray(rec.basis_transitions) && (
+          <details>
+            <summary>How The Drift Was Calculated</summary>
+            <div>Recorded Drift {decimalText(rec.recorded_drift)}</div>
+            {rec.basis_transitions.map(entry => (
+              <div key={entry.cut}>Meter Change {String(entry.cut).slice(0, 10)} · {decimalText(entry.net_change)}</div>
+            ))}
+            <div>Late Retirements {decimalText(rec.legacy_late_burn)}</div>
+            <div>Opening Correction {decimalText(rec.baseline_correction)}</div>
+          </details>
+        )}
+      </div>
+    )}
     <div className={styles.warnNote}>{oversight?.disclosure || 'Issuance Approval Coverage Is Unknown.'} No Issuance Figure Is Labelled Audited, Verified Or Reconciled.</div>
     {receipt ? <section className={receipt.pending ? styles.warnNote : styles.goodNote} aria-label="Mint receipt"><strong>{receipt.pending ? 'Awaiting Approval. Nothing Moved.' : receipt.replayed ? 'Previously Recorded. Nothing Moved Again.' : 'Operation Recorded.'}</strong> {receipt.action === 'mint' ? 'Issued' : 'Retired'} {decimalText(receipt.amount)} {receipt.asset} {receipt.action === 'mint' ? 'To' : 'From'} {receipt.targetLabel}. Operation ID: {receipt.opId}.{receipt.approvalId ? ` Approval ID: ${receipt.approvalId}.` : ''}{receipt.balance_before != null || receipt.balance_after != null ? ` Balance: ${decimalText(receipt.balance_before)} To ${decimalText(receipt.balance_after)}.` : ''}{receipt.pending && approvalsAvailable ? <button type="button" className={styles.btn} onClick={() => onNavigate('approvals')}>Open Approval {receipt.approvalId || ''}</button> : null}</section> : null}
     <div className={styles.opsDetailGrid}>

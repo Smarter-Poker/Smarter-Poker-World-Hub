@@ -65,6 +65,8 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 12
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
     steps:
       # Two commits: the comparison needs main as it was before this change.
       - name: Checkout
@@ -91,6 +93,12 @@ jobs:
       # continue-on-error, "until the current findings are cleared". They were
       # cleared and nobody came back, so a required check could not fail. It is
       # held only for a table this change adds a reference to.
+      # The two jobs below ask the database about functions and schedules, which a
+      # picture, a style or a screen cannot change (scripts/ci/change-tier.mjs).
+      - name: What this change touches
+        id: tier
+        run: node scripts/ci/change-tier.mjs
+
       - name: Check for references to nonexistent relations
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -106,7 +114,9 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: phantom-tables
+    # A failed or missing answer runs this job: only the word simple excuses it.
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.phantom-tables.outputs.tier != 'simple'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -206,7 +216,9 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: phantom-tables
+    # A failed or missing answer runs this job: only the word simple excuses it.
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.phantom-tables.outputs.tier != 'simple'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 12
     steps:

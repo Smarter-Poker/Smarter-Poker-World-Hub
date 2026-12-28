@@ -118,6 +118,7 @@ export default function MarketplaceDetailExperience({
   const copySecurity = marketplaceCopy(securityCopy);
   const hasProductMedia = safePresentation === 'product' && media.length > 0;
   const cropBackgroundSize = imageCropGrid === '4x1' ? '400% 100%' : '400% 300%';
+  const clubCrop = header?.art === 'store-club-shop' ? styles.clubCrop : '';
   const cropShapeClass = imageCropShape === 'portrait' ? styles.spriteMediaPortrait : '';
   const presentationClass = {
     product: styles.heroProduct,
@@ -223,7 +224,7 @@ export default function MarketplaceDetailExperience({
                 <div className={styles.mediaStage}>
                   {selectedMedia === 0 && imageCropPosition ? (
                     <div
-                      className={`${styles.spriteMedia} ${cropShapeClass}`}
+                      className={`${styles.spriteMedia} ${cropShapeClass} ${clubCrop}`}
                       role="img"
                       aria-label={copyImageAlt}
                       style={{
@@ -275,7 +276,7 @@ export default function MarketplaceDetailExperience({
                       >
                         {index === 0 && imageCropPosition ? (
                           <span
-                            className={`${styles.mediaRailCrop} ${cropShapeClass}`}
+                            className={`${styles.mediaRailCrop} ${cropShapeClass} ${clubCrop}`}
                             role="img"
                             aria-label={copyImageAlt}
                             style={{
@@ -319,7 +320,7 @@ export default function MarketplaceDetailExperience({
                     </button>
                     {selectedMedia === 0 && imageCropPosition ? (
                       <div
-                        className={`${styles.spriteMediaExpanded} ${cropShapeClass}`}
+                        className={`${styles.spriteMediaExpanded} ${cropShapeClass} ${clubCrop}`}
                         role="img"
                         aria-label={copyImageAlt}
                         style={{

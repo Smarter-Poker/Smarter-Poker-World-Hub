@@ -1,8 +1,10 @@
-// WHAT CI WOULD REFUSE IS REFUSED BEFORE THE PUSH (2026-12-27).
+// A SIMPLE CHANGE RUNS THE TESTS IT CAN BREAK (2026-12-27).
 //
 // From December 24 to 27, 67 pull request runs failed on this repository's own
 // tests. In 62 every failing test named a changed file or read a folder that held
-// one, so the author's machine could have said so. The hook ran a fixed handful.
+// one. GitHub runs exactly those for a simple change, on one machine. They ran
+// before the push for one day, from a drive that every agent shares, and an
+// avatar took an hour: a-push-runs-no-tests lives in not-every-change-is-the-same.
 // Real git repositories and real test files are used here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +13,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeF
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { due, LIMIT, pick, runTests } from '../scripts/ci/first-try-checks.mjs';
+import { due, LIMIT, pick, readRecord, runTests } from '../scripts/ci/first-try-checks.mjs';
 import { evaluate } from '../scripts/ci/check-sensitive-paths-reviewed.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -69,7 +71,7 @@ test('the tests a change can break are those that name its files or list their f
         assert.deepEqual(due(root, ['__tests__/names.test.mjs']), [{ path: '__tests__/names.test.mjs', own: true, names: false }], 'a changed test runs itself');
     }));
 
-test('a change that breaks a rule is refused, and what already failed here never refuses it', () => {
+test('a change that breaks a rule is refused, and what already failed never refuses it', () => {
     repository(files, { 'src/pages/b.js': 'bad' }, 'break it', (root, git) => {
         const { status, said } = push(root);
         assert.equal(status, 1, said);
@@ -87,16 +89,9 @@ test('no origin/main to compare with is could not tell, never a pass', () =>
         assert.equal(push(root).status, 3);
     }));
 
-test('the security review is asked for before the push, and may stand in any commit', () => {
+test('the security review may stand in any commit', () => {
     const review = 'Security review: only the server role may call it, and the refusal test proves a player cannot.';
     const change = { 'supabase/migrations/1_a.sql': 'select 1;' };
-    repository(files, change, 'add a function', (root, git) => {
-        const { status, said } = push(root);
-        assert.equal(status, 1);
-        assert.match(said, /supabase\/migrations\/1_a\.sql, and no commit says what was checked/);
-        git('commit', '-q', '--allow-empty', '-m', 'say it', '-m', review);
-        assert.equal(push(root).status, 0);
-    });
     const ask = (body, commits) => evaluate({ files: Object.keys(change), body, commits, codeowners: files['.github/CODEOWNERS'] }).verdict;
     assert.equal(ask('', ['first', `second\n\n${review}`]), 'pass');
     assert.equal(ask(review, []), 'pass');
@@ -116,7 +111,6 @@ test('a test that cannot load, or ends without an answer, has failed', () => {
 });
 
 test('the limit holds, the change\'s own tests go first, and what is left is counted', () => {
-    assert.ok(LIMIT <= 60, 'a push waits for this');
     const tests = [{ path: 'tests/slow.test.mjs', own: false }, { path: 'tests/quick.test.mjs', own: false }, { path: 'tests/mine.test.mjs', own: true }];
     const record = { seconds: { 'tests/slow.test.mjs': 4, 'tests/mine.test.mjs': 9 } };
     assert.deepEqual(pick(tests, record, 12), { run: ['tests/mine.test.mjs', 'tests/quick.test.mjs'], left: 1 });
@@ -124,10 +118,29 @@ test('the limit holds, the change\'s own tests go first, and what is left is cou
     assert.equal(pick(tests, { seconds: { 'tests/slow.test.mjs': 30 } }, 60).left, 1, 'one slow rule never takes the time of dozens');
 });
 
-test('the hook runs it and stops the push on its refusal', () => {
-    const hook = read('.husky/pre-push');
-    assert.match(hook, /^node "\$ROOT\/scripts\/ci\/first-try-checks\.mjs" \|\| FAIL=1$/m);
-    assert.match(hook, /^exit \$FAIL$/m);
+// It was 60 seconds for one day. In that day it left out 23 of the 25 tests that then refused somebody
+// on GitHub, and each of those pushes went round again (100 minutes instead of 15).
+test('nothing a change can break is left out to save a minute', () => {
+    const record = readRecord();
+    const every = due(ROOT, ['pages/index.js', 'src/lib/x.js', 'supabase/migrations/1_a.sql', '__tests__/x.test.mjs', 'scripts/ci/x.mjs', 'public/x', 'docs/x.md'], record.refusals);
+    assert.ok(every.length > 300, `${every.length} tests are due`);
+    const { run } = pick(every, record);
+    const missing = every.map(({ path }) => path).filter((path) => !run.includes(path));
+    assert.deepEqual(missing.filter((path) => (record.seconds[path] ?? 0) + 0.35 <= 5 || record.refusals[path]), []);
+});
+
+test('a rule that searches with git, and one that refused twice, are never missed', () => {
+    const tests = {
+        '__tests__/greps.test.mjs': "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['grep', '-l', 'x', '--', 'src/']);",
+        '__tests__/hidden.test.mjs': 'export {};',
+    };
+    repository({ 'src/a.js': '', ...tests }, { 'src/a.js': 'x' }, 'change', (root) => {
+        const found = (refusals) => due(root, ['src/a.js'], refusals).map(({ path }) => path);
+        assert.deepEqual(found({}), ['__tests__/greps.test.mjs']);
+        assert.deepEqual(found({ '__tests__/hidden.test.mjs': 2 }), ['__tests__/greps.test.mjs', '__tests__/hidden.test.mjs']);
+    });
+    const real = due(ROOT, ['src/lib/x.js']).map(({ path }) => path);
+    assert.ok(real.includes('__tests__/every-worldhub-alert-producer-has-a-resolver.law.test.mjs'));
 });
 
 test('the push helper wires the hooks in, and refuses a tree that has none', () => {

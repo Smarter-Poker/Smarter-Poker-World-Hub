@@ -40,8 +40,9 @@ const job = workflow('supabase-invariants.yml').jobs['policy-function-grants'];
 
 test('U4.4 always reports, so main can require it', () => {
     assert.equal(job.name, 'U4.4: Policy functions are executable');
-    assert.equal(job.if, "github.event_name == 'pull_request' || github.event_name == 'merge_group'");
-    assert.equal(job.needs, undefined);
+    // Only a simple change (change-tier.mjs) skips it, and GitHub counts a skipped job as passed.
+    assert.equal(job.if, "always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.phantom-tables.outputs.tier != 'simple'");
+    assert.equal(job.needs, 'phantom-tables');
     assert.equal(job['continue-on-error'], undefined);
     const on = workflow('supabase-invariants.yml').on;
     assert.deepEqual(Object.keys(on.pull_request), ['branches'], 'a filtered pull_request never reports on some changes');

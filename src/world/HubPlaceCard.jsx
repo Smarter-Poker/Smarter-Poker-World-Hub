@@ -10,7 +10,7 @@ export function HubPlaceCard({ place, goneText = 'No Longer Here', openText = 'O
         <span className={styles.picture} aria-hidden="true">
             {place.kind === 'feature' ? <FeatureIcon id={place.id} /> : <b>{place.label.slice(0, 1).toUpperCase()}</b>}
             {/* The initial holds the place, and stays if the picture never comes. */}
-            {place.image && <img src={place.image} alt="" loading="lazy" decoding="async" draggable={false} onError={event => { event.currentTarget.hidden = true; }} />}
+            {place.image && <img key={place.image} src={place.image} alt="" loading="lazy" decoding="async" draggable={false} onError={event => { event.currentTarget.hidden = true; }} />}
         </span>
         {!place.gone && place.activity && <span className={styles.activity}>{place.activity.short}</span>}
         <span className={styles.name}>{place.gone ? goneText : place.label}</span>

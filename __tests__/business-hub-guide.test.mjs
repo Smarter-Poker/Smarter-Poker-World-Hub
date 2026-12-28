@@ -193,7 +193,7 @@ test('each sealed input has its own record file, so edits to different pages can
 test('guide is wired into the public Help page and required checks', () => {
   assert.match(read('pages/hub/help.js'), /<BusinessHubGuide\s*\/>/);
   assert.match(read('pages/hub/help.js'), /href="\/privacy"/);
-  for (const file of ['.husky/pre-push', '.github/workflows/build-safety-gate.yml']) {
+  for (const file of ['.github/workflows/build-safety-gate.yml']) {
     for (const testFile of ['business-hub-guide.test.mjs', 'business-hub-guide-activity.test.mjs', 'business-hub-product-truth.test.mjs']) assert.ok(read(file).includes(testFile), `${file}: ${testFile}`);
   }
 });

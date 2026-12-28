@@ -1,6 +1,6 @@
 import { spadeDeskMats } from './spadeDeskMats.mjs';
 import { spadeTumblers } from './spadeTumblers.mjs';
-import { signatureApparel } from './signatureApparel.mjs';
+import { signatureApparel, premiumPolos } from './signatureApparel.mjs';
 import { facetedSnapbacks } from './facetedSnapbacks.mjs';
 
 export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [false, true].map((wordmark) => {
@@ -19,7 +19,41 @@ export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [
   };
 }));
 
+export const cuffedBeanies = [
+  ['Sapphire Black', 'Black knit with a blue faceted spade and white and blue lettering.'],
+  ['Platinum Navy', 'Navy knit with a faceted spade in white, grey and black and a white and grey wordmark.'],
+  ['Signature Charcoal', 'Dark grey knit with the white and blue wordmark low on the cuff.'],
+].map(([finish, detail]) => {
+  const key = 'beanie-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Cuffed Beanie · ' + finish,
+    category: 'headwear',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: detail + ' Smarter.Poker embroidered on one line across the front cuff. Yupoong 1501KC, one size. Illustrated preview. Thread colors and placement may vary.',
+    preview: true,
+    launchUsd: 35,
+  };
+});
+
+const fullZipHoodies = [
+  ['Sapphire Black', 'Black', 'blue', 'white and blue'],
+  ['Platinum Navy', 'Navy', 'silver-tone', 'white and grey'],
+  ['Sapphire Sandshell', 'Sandshell', 'blue', 'black and blue'],
+].map(([finish, fabric, spade, lettering]) => {
+  const key = 'zip-' + finish.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: 'Smarter.Poker Full-Zip Hoodie · ' + finish,
+    category: 'apparel',
+    image: '/images/merch/neural-steel/mockups/' + key + '.webp',
+    description: `${fabric} full-zip hoodie with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Left chest embroidery on the Lane Seven LS14003. Illustrated preview. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 79,
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];

@@ -227,6 +227,7 @@ _legacy_sql/
 !/__tests__/marketplace-checkout-url.test.mjs
 !/__tests__/marketplace-club-arena-handoff.test.mjs
 !/__tests__/marketplace-diamond-offer-confirmation.test.mjs
+!/__tests__/signature-shop.test.mjs
 !/__tests__/marketplace-merch-diamond-response.test.mjs
 !/__tests__/marketplace-painted-residuals.test.mjs
 !/__tests__/marketplace-verified-catalog.test.mjs

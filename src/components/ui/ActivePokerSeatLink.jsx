@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAuthUser } from '../../lib/authUtils';
 import { activePokerSeats, createRefreshGate } from './activePokerSeats.mjs';
@@ -169,10 +169,31 @@ export default function ActivePokerSeatLink() {
       ++returnIntent;
     };
   }, []);
-  if (!state.actor || (!state.failed && !state.notice && !state.seats.length)) return null;
+
+  const visible = Boolean(state.actor && (state.failed || state.notice || state.seats.length));
+  const dockRef = useRef(null);
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const style = document.documentElement.style;
+    const property = '--sp-active-seat-clearance';
+    // The fixed dock sits 8px above the footer. Leave the same gap above it.
+    const measure = () => {
+      const height = Math.ceil(dock.getBoundingClientRect().height);
+      style.setProperty(property, `${height + 16}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(dock);
+    return () => {
+      observer?.disconnect();
+      style.removeProperty(property);
+    };
+  }, [visible]);
+  if (!visible) return null;
   const message = state.failed ? 'Could Not Check Your Active Seats' : state.notice;
   return (
-    <aside className={styles.dock} aria-label="Return To Your Poker Seat" aria-live="polite">
+    <aside ref={dockRef} className={styles.dock} aria-label="Return To Your Poker Seat" aria-live="polite">
       {message && (
         <div className={styles.notice}>
           {message}
