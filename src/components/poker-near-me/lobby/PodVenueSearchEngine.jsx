@@ -311,7 +311,7 @@ const PodVenueSearchEngine = ({
           })}
         </div>
 
-        {gpsError && <p role="alert" className="pnm-gps-status">{gpsError}</p>}
+        {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
         <div className="pnm-lobby-pod__actions">
           <LobbyPodAction
             variant={userLocation ? 'primary' : 'secondary'}

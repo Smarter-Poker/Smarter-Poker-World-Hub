@@ -2507,9 +2507,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const [gpsError, setGpsError] = useState('');
   const [travel, liveGps] = useTravelGps({
-    onPending() {
+    onPending(_explicit, precise) {
       gpsGeneration.current++;
-      setGpsError('');
+      setGpsError(precise ? 'Locating…' : 'Still Locating. Trying Standard Accuracy…');
       setGpsLoading(true);
       setShowLocationModal(false);
     },
@@ -4029,7 +4029,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                   below; the explanation lives behind the header's "?". */}
               <PnmImageHeader route={canonicalSlug} />
               <div className="pnm-sd-status">
-              {gpsError && <p role="alert" className="pnm-gps-status">{gpsError}</p>}
+              {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
               {gpsLoading && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
