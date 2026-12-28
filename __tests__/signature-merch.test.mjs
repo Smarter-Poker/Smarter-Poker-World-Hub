@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 60);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 60);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 60);
+  assert.equal(signatureMerch.length, 68);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 68);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 68);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -56,6 +56,28 @@ test('Hustle backpacks pair the three approved fronts with the $99 Accessories p
     images.add(bytes.toString('base64'));
   }
   assert.equal(images.size, 3);
+});
+
+test('only the two king and six spade warmups carry the printed wrist wordmark at $79', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('warmup-'));
+  const finishes = [
+    'Black Silver King', 'Graphite Royal King', 'Black Sapphire Spade', 'White Onyx Spade',
+    'Navy Platinum Spade', 'Smoke Sapphire Spade', 'Sand Onyx Spade', 'Cardinal Platinum Spade',
+  ];
+  assert.deepEqual(items.map(item => item.name), finishes.map(finish => 'Smarter.Poker Warmup · ' + finish));
+  const images = new Set();
+  for (const [index, item] of items.entries()) {
+    assert.equal(item.key, 'warmup-0' + (index + 1));
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 79);
+    assert.match(item.description, /Smarter\.Poker printed on one line low on the wearer’s right sleeve/);
+    assert.doesNotMatch(item.description, /embroider|Signature/i);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 8);
 });
 
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
@@ -124,7 +146,7 @@ test('all premium polos show the approved one-line chest and sleeve designs at $
   assert.equal(art.size, 3);
 });
 
-test('the low right sleeve wordmark applies only to all ten tees and all three polos', () => {
+test('the embroidered low right sleeve wordmark applies only to all ten tees and all three polos', () => {
   const tops = signatureMerch.filter(i => /^(signature-tee-|polo-)/.test(i.key));
   assert.equal(tops.length, 13);
   for (const item of signatureMerch) {
