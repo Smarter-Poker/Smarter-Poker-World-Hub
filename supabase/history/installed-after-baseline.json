@@ -3357,12 +3357,6 @@
       "installedName": "micro_task_owner_ops_rls_probe"
     },
     {
-      "path": "supabase/migrations/20261227174251_micro_task_owner_ops_fn_probe.sql",
-      "sha256": "c0a122190e951a6f84605b784ad3b282f216884b9465f88ef3b4d6a7c76c30f7",
-      "installedVersion": "20261227174251",
-      "installedName": "micro_task_owner_ops_fn_probe"
-    },
-    {
       "path": "supabase/migrations/20261227174300_micro_task_owner_ops_tables_probe.sql",
       "sha256": "3cef8ce8458adfe842cbc887f7f2893718bd6986c75cb14f5fe34133d37dc278",
       "installedVersion": "20261227174300",
@@ -3391,12 +3385,6 @@
       "sha256": "dbedb593389c9e142e261c1ac6301b24e9ced50c65d1863c15a82bcde96ad53c",
       "installedVersion": "20261227174331",
       "installedName": "micro_task_owner_ops_drop_do_probe"
-    },
-    {
-      "path": "supabase/migrations/20261227183614_growth_referral_attribution_and_city.sql",
-      "sha256": "baa52c091841b76d1f4f2e0b1d7e54286ab9c056310228d6842384ccfc02a9a2",
-      "installedVersion": "20261227183614",
-      "installedName": "growth_referral_attribution_and_city"
     },
     {
       "path": "supabase/migrations/20261227183617_growth_tables_enable_rls.sql",
