@@ -1,3 +1,5 @@
+**Nothing in this repository waits for the poker engine (owner, December 22, 27 and 28, 2026).** Dan, December 28: "NO, THIS DOESN'T TOUCH THE POKER ENGINE! SO YOU ARE NOT REQUIRED TO WAIT". The World Hub, its pages, APIs, signup, promotions, rewards, VIP, referrals, messages and reports push, merge and publish as soon as their checks pass, at any hour. In Club Arena only two things wait for a cutover: the engine program, and a database file whose own "Migration merge window" check says "Engine DB change (name)". That one file waits, in a pull request of its own; publish everything else now, and never tell the owner that a non-engine change is waiting for a cutover.
+
 **Non-engine delivery: push, publish, verify and finish without waiting for `:55`.** Apply the maintenance cutover only to an actual engine replacement or a specifically identified dependency on new engine behavior. A Club Arena client using existing engine APIs, an unrelated pending engine release, and a generic engine-health check do not create that dependency. Required checks and normal client publication/live proof still apply.
 
 ## Required reading and precedence
