@@ -1284,6 +1284,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     const returnToSeat = page.getByRole('button', { name: 'Your Game Is Still Open Practice Table Return to Table' });
     await expect(returnToSeat).toBeHidden();
+    const submitted: string[] = [];
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/api/training/academy/grade')) {
+        submitted.push(request.postDataJSON().attempt);
+      }
+    });
     await page.route('**/api/training/academy/grade', route =>
       route.fulfill({ status: 503, json: { success: false, error: 'Grading temporarily unavailable.' } }), { times: 1 });
     await advance.click();
@@ -1301,6 +1307,22 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(
       page.locator('[role="region"][aria-label*="Poker lingo definition" i]').first()
     ).toBeVisible({ timeout: 10000 });
+
+    expect(submitted).toHaveLength(2);
+    expect(submitted[0]).toBeTruthy();
+    expect(submitted[1]).toBe(submitted[0]);
+    const fresh = page.waitForRequest(req => req.url().includes('/api/training/academy/assessment?'));
+    await page.getByRole('button', { name: 'Retake Assessment' }).click();
+    expect(new URL((await fresh).url()).searchParams.has('attempt')).toBe(false);
+    await expect(advance).toBeDisabled();
+    await exam.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+    await advance.click();
+    await exam.getByRole('button', { name: /Compare Pot Odds/i }).click();
+    await advance.click();
+    await expect(page.locator('[data-graded-summary]')).toBeVisible();
+    expect(submitted).toHaveLength(3);
+    expect(submitted[2]).toBeTruthy();
+    expect(submitted[2]).not.toBe(submitted[0]);
 
     await gotoReady(page, BASE + '/hub/poker-academy');
     await expect(returnToSeat).toBeInViewport();

@@ -960,13 +960,10 @@ export default function AcademyExamPage() {
                     <button className="sd-button"
                       type="button"
                       onClick={() => {
-                        setGradedPayload(null);
-                        setAssessment(current => ({ ...current, submissionId: crypto.randomUUID() }));
-                        setAnswers({});
-                        setFlaggedIds(new Set());
-                        setElapsedSec(0);
-                        setFocusIdx(0);
-                        setJarvisCoachState(null);
+                        // The server binds each grade to its signed attempt. A retake
+                        // needs a new delivery, while a retry keeps the original draft.
+                        clearAttempt(attemptKey);
+                        setAssessmentRequest(n => n + 1);
                         window.scrollTo({ top: 0, behavior: academyScrollBehavior() });
                       }}
                       style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5 }}
