@@ -83,7 +83,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { isDedicatedProbeAccount } from '../../../src/lib/probeIdentity';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
 import {
@@ -164,28 +163,10 @@ function getPlayer(token) {
   });
 }
 
-/** Ops email. Mirrors login-probe's block, same reasoning. */
+// Standalone OPS_ALERT_EMAIL emails retired (2026-12-28): probe_heartbeats
+// failures are rolled up into the single Daily Digest email.
 async function alertOps(subject, text) {
-  try {
-    const key = resendApiKey();
-    const to = (process.env.OPS_ALERT_EMAIL || '').trim();
-    if (!key || !to) {
-      console.warn('[table-socket-probe] alert email skipped: RESEND_API_KEY / OPS_ALERT_EMAIL unset');
-      return;
-    }
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: resendFrom((process.env.RESEND_FROM_EMAIL || 'alerts@smarter.poker').trim()),
-        to,
-        subject,
-        text,
-      }),
-    });
-  } catch (e) {
-    console.warn('[table-socket-probe] alert email failed:', e?.message || e);
-  }
+  console.warn('[table-socket-probe] alert recorded for daily digest:', subject, text.slice(0, 240));
 }
 
 /**

@@ -23,6 +23,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { getAccessToken, getFreshAccessToken } from '../../../lib/authUtils';
+import { usePlayerLocale } from '../../../lib/commander/usePlayerLocale';
 import {
   TABLE_PRESENCE_PREFIX,
   RUNNER_TRACKER_STAGES,
@@ -44,6 +45,11 @@ export default function InSeatServiceAndTransferPanel({
   defaultSeatNumber = null,
   initialRequests = null,
 }) {
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
   const [expanded, setExpanded] = useState(false);
   const [presenceInput, setPresenceInput] = useState('');
   const [seatNumber, setSeatNumber] = useState(defaultSeatNumber ? String(defaultSeatNumber) : '1');
@@ -129,7 +135,7 @@ export default function InSeatServiceAndTransferPanel({
           { headers, cache: 'no-store' }
         ).catch(() => null),
         fetch(
-          `/api/commander/services?venue_id=${encodeURIComponent(String(effectiveVenueId))}${tableQuery}`,
+          `/api/commander/services/my?venue_id=${encodeURIComponent(String(effectiveVenueId))}${tableQuery}`,
           { headers, cache: 'no-store' }
         ).catch(() => null),
       ]);
@@ -253,7 +259,9 @@ export default function InSeatServiceAndTransferPanel({
           </div>
           <div className="min-w-0">
             <h2 id="in-seat-transfer-runner-heading" className="text-sm font-bold text-[#F8FAFC] truncate">
-              {expanded ? 'In-Seat Transfer & Runner Tracker' : 'Open In-Seat Transfer & Runner Tracker'}
+              {expanded
+                ? tr('inseat_panel_title', 'In-Seat Transfer & Runner Tracker')
+                : tr('inseat_panel_open_title', 'Open In-Seat Transfer & Runner Tracker')}
             </h2>
             <p className="text-xs text-[#A9BDD1] truncate">
               {parsedPresence.valid
@@ -288,7 +296,7 @@ export default function InSeatServiceAndTransferPanel({
                 className="text-xs font-bold text-[#F8FAFC] flex items-center gap-1.5"
               >
                 <ShieldCheck className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
-                <span>Rotating 5-Minute Table-Presence Code</span>
+                <span>{tr('inseat_presence_label', 'Rotating 5-Minute Table-Presence Code')}</span>
               </label>
               {parsedPresence.valid && (
                 <span
@@ -349,7 +357,7 @@ export default function InSeatServiceAndTransferPanel({
           <form onSubmit={handleTransferSubmit} className="space-y-3" data-testid="in-seat-table-transfer-form">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-extrabold text-[#F8FAFC] tracking-wide">
-                Request In-Seat Table Or Stakes Transfer
+                {tr('inseat_transfer_heading', 'Request In-Seat Table Or Stakes Transfer')}
               </h3>
               {effectiveTableNumber && (
                 <span className="text-xs font-semibold text-[#CBD5E1]">
@@ -453,7 +461,7 @@ export default function InSeatServiceAndTransferPanel({
               ) : (
                 <ArrowRightLeft className="w-4 h-4" aria-hidden="true" />
               )}
-              <span>Submit Verified Table Transfer Request</span>
+              <span>{tr('inseat_transfer_submit', 'Submit Verified Table Transfer Request')}</span>
             </button>
           </form>
 
@@ -461,13 +469,13 @@ export default function InSeatServiceAndTransferPanel({
           <div className="space-y-2.5" data-testid="live-transfer-queue-section">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-extrabold text-[#F8FAFC] tracking-wide">
-                Live Table Transfer Queue
+                {tr('inseat_transfer_queue_heading', 'Live Table Transfer Queue')}
               </h3>
               <button
                 type="button"
                 onClick={() => void refreshLiveState()}
                 disabled={loadingFeeds}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#3B82F6] hover:text-[#F8FAFC] transition-colors"
+                className="min-h-[44px] px-2 inline-flex items-center gap-1 text-xs font-bold text-[#3B82F6] hover:text-[#F8FAFC] transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingFeeds ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>Refresh</span>
@@ -525,7 +533,7 @@ export default function InSeatServiceAndTransferPanel({
           <div className="space-y-2.5" data-testid="live-runner-order-tracker">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-extrabold text-[#F8FAFC] tracking-wide">
-                Live Runner Order Tracker
+                {tr('inseat_runner_tracker_heading', 'Live Runner Order Tracker')}
               </h3>
               <span className="text-[11px] font-semibold text-[#A9BDD1]">
                 Queued To Dispatched To Delivered

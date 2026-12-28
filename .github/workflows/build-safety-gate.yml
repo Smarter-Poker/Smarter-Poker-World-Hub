@@ -549,6 +549,7 @@ jobs:
           __tests__/world-hub-phase89-home-games-geo-calc-entity-fortress.law.test.mjs
           __tests__/world-hub-phase90-home-games-mcp-embed-builder-hub-fortress.law.test.mjs
           __tests__/world-hub-phase91-forensic-audit-hardening.law.test.mjs
+          __tests__/world-hub-phase92-home-games-supercharge.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -2344,7 +2345,7 @@ jobs:
             run: python3 scripts/ci/test-notice-cashout-postgres.py
 
           - name: Club Notice Board Native Authorization And Pagination
-            run: node --test __tests__/club-notice-board-postgres.test.mjs __tests__/notice-board-membership-and-payouts-postgres.test.mjs
+            run: node --test __tests__/club-notice-board-postgres.test.mjs __tests__/notice-board-membership-and-payouts-postgres.test.mjs __tests__/notice-board-alerts-postgres.test.mjs
 
           - name: Private Schema Manifest PostgreSQL Contract
             run: python3 scripts/ci/test-schema-manifest-postgres.py

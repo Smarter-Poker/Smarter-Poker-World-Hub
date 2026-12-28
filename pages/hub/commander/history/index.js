@@ -30,6 +30,7 @@ import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import BragCardModal from '../../../../src/components/commander/BragCardModal';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
 import {
   buildBankrollSessionImportPayload,
@@ -42,7 +43,9 @@ function SessionCard({
   isSyncedToBankroll,
   onShareBragCard,
   onConfirmBankrollSync,
+  tr,
 }) {
+  const translate = typeof tr === 'function' ? tr : (_k, fb) => fb;
   const checkIn = new Date(session.check_in_at);
   const duration = session.total_time_minutes || 0;
   const hours = Math.floor(duration / 60);
@@ -151,19 +154,19 @@ function SessionCard({
               type="button"
               data-testid={`share-brag-card-btn-${session.id}`}
               onClick={() => onShareBragCard?.(session)}
-              className="cmd-btn cmd-btn-secondary px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              className="cmd-btn cmd-btn-secondary min-h-[44px] px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
             >
               <Share2 className="w-3.5 h-3.5 text-[#86DAFF]" aria-hidden="true" />
-              <span>Share Brag Card</span>
+              <span>{translate('history_share_brag', 'Share Brag Card')}</span>
             </button>
 
             {isSyncedToBankroll ? (
               <span
                 data-testid={`synced-to-bankroll-badge-${session.id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]"
               >
                 <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Synced To Bankroll</span>
+                <span>{translate('history_synced_bankroll', 'Synced To Bankroll')}</span>
               </span>
             ) : (
               <button
@@ -173,10 +176,10 @@ function SessionCard({
                   setSyncError(null);
                   setPromptOpen((prev) => !prev);
                 }}
-                className="cmd-btn cmd-btn-primary px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                className="cmd-btn cmd-btn-primary min-h-[44px] px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sync To Bankroll</span>
+                <span>{translate('history_sync_bankroll', 'Sync To Bankroll')}</span>
               </button>
             )}
           </div>
@@ -256,6 +259,11 @@ function SessionCard({
 
 export default function PlayerHistoryPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
 
   const [selectedPeriod, setSelectedPeriod] = usePersistedState('sp-filters-commander-history', 'all');
   const [persistedSyncedIds, setPersistedSyncedIds] = usePersistedState('sp-commander-synced-bankroll-ids', []);
@@ -414,25 +422,25 @@ export default function PlayerHistoryPage() {
                 <div className="cmd-icon-box cmd-icon-box-glow">
                   <History className="w-8 h-8" />
                 </div>
-                <h1 className="text-2xl font-bold">My History</h1>
+                <h1 className="text-2xl font-bold">{tr('history_title', 'My History')}</h1>
               </div>
 
               {/* Stats */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="cmd-inset rounded-lg p-3">
-                  <p className="text-[#9FB3C8] text-sm">Total Sessions</p>
+                  <p className="text-[#9FB3C8] text-sm">{tr('history_total_sessions', 'Total Sessions')}</p>
                   <p className="text-2xl font-bold text-white">{stats.totalSessions}</p>
                 </div>
                 <div className="cmd-inset rounded-lg p-3">
-                  <p className="text-[#9FB3C8] text-sm">Hours Played</p>
+                  <p className="text-[#9FB3C8] text-sm">{tr('history_hours_played', 'Hours Played')}</p>
                   <p className="text-2xl font-bold text-white">{stats.totalHours}h</p>
                 </div>
                 <div className="cmd-inset rounded-lg p-3">
-                  <p className="text-[#9FB3C8] text-sm">Total Buy-Ins</p>
+                  <p className="text-[#9FB3C8] text-sm">{tr('history_total_buyins', 'Total Buy-Ins')}</p>
                   <p className="text-2xl font-bold text-white">${stats.totalBuyins.toLocaleString()}</p>
                 </div>
                 <div className="cmd-inset rounded-lg p-3">
-                  <p className="text-[#9FB3C8] text-sm">Avg Session</p>
+                  <p className="text-[#9FB3C8] text-sm">{tr('history_avg_session', 'Avg Session')}</p>
                   <p className="text-2xl font-bold text-white">{stats.avgSession}h</p>
                 </div>
               </div>
@@ -458,9 +466,9 @@ export default function PlayerHistoryPage() {
                   <FileText className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="font-bold text-[#F2F7FF] text-sm">Certified Tax &amp; Voucher Center</p>
+                  <p className="font-bold text-[#F2F7FF] text-sm">{tr('history_tax_center_cta', 'Certified Tax & Voucher Center')}</p>
                   <p className="text-xs text-[#9FB3C8]">
-                    Annual Win/Loss Statements, W-2G Records, &amp; SAT-ARENA Vouchers
+                    {tr('history_tax_center_desc', 'Annual Win/Loss Statements, W-2G Records, & SAT-ARENA Vouchers')}
                   </p>
                 </div>
               </div>
@@ -470,16 +478,16 @@ export default function PlayerHistoryPage() {
             {/* Filter */}
             <div className="flex gap-2 overflow-x-auto pb-2">
               {[
-                { value: 'all', label: 'All Time' },
-                { value: 'week', label: 'This Week' },
-                { value: 'month', label: 'This Month' },
-                { value: 'year', label: 'This Year' },
+                { value: 'all', label: tr('history_period_all', 'All Time') },
+                { value: 'week', label: tr('history_period_week', 'This Week') },
+                { value: 'month', label: tr('history_period_month', 'This Month') },
+                { value: 'year', label: tr('history_period_year', 'This Year') },
               ].map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => setSelectedPeriod(value)}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                  className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                     selectedPeriod === value ? 'cmd-tab cmd-tab--active' : 'cmd-tab'
                   }`}
                 >
@@ -496,9 +504,9 @@ export default function PlayerHistoryPage() {
                 <div className="cmd-icon-box mx-auto mb-3">
                   <History className="w-6 h-6" />
                 </div>
-                <p className="text-[#9FB3C8]">No Sessions Found</p>
+                <p className="text-[#9FB3C8]">{tr('history_empty', 'No Sessions Found')}</p>
                 <p className="text-sm text-[#9FB3C8] mt-1">
-                  Check In At A Venue To Start Tracking
+                  {tr('history_empty_sub', 'Check In At A Venue To Start Tracking')}
                 </p>
               </div>
             ) : (
@@ -510,6 +518,7 @@ export default function PlayerHistoryPage() {
                     isSyncedToBankroll={isSessionSynced(session)}
                     onShareBragCard={(target) => setBragSession(target)}
                     onConfirmBankrollSync={handleConfirmBankrollSync}
+                    tr={tr}
                   />
                 ))}
               </div>

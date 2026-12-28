@@ -50,8 +50,7 @@ test('sendEmail with no explicit key uses the Pro key and the matching sender', 
 
 test('no email sender reads RESEND_API_KEY directly any more', () => {
     const senders = ['src/lib/emailService.js', 'src/lib/emailTemplates.js', 'pages/api/live-help/report-bug.js',
-        'pages/api/cron/table-socket-probe.js', 'pages/api/cron/login-probe.js', 'pages/api/cron/email-deliverability-check.js',
-        'pages/api/cron/auth-integrity-audit.js', 'pages/api/cron/trigger-audit.js', 'pages/api/news/digest.js', 'pages/api/email/send-welcome.js'];
+        'pages/api/cron/email-deliverability-check.js', 'pages/api/news/digest.js', 'pages/api/email/send-welcome.js'];
     for (const f of senders) {
         const src = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
         assert.ok(src.includes('resendAccount.mjs'), `${f} must use the account helper`);

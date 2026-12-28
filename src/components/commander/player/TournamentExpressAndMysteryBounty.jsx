@@ -274,7 +274,7 @@ export function ExpressPreRegisterModal({
             onClick={onClose}
             aria-label="Close Express Pre-Register Modal"
             data-testid="close-express-preregister-btn"
-            className="w-8 h-8 rounded-lg bg-[#040D18] border border-[#1E3A5F] text-[#BDD0E2] hover:text-[#F2F7FF] flex items-center justify-center"
+            className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-lg bg-[#040D18] border border-[#1E3A5F] text-[#BDD0E2] hover:text-[#F2F7FF] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -353,7 +353,7 @@ export function ExpressPreRegisterModal({
                       type="button"
                       data-testid={`express-entry-type-${opt.key}`}
                       onClick={() => setEntryType(opt.key)}
-                      className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
+                      className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
                         entryType === opt.key
                           ? 'bg-[#0C55C0] border-[#3B82F6] text-[#F2F7FF]'
                           : 'bg-[#040D18] border-[#1E3A5F] text-[#BDD0E2] hover:border-[#3B82F6]'

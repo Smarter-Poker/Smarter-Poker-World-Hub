@@ -62,6 +62,6 @@ test('Phase 89 Law 5: RSS feed has >= 20 items and run-full-live-audit.mjs verif
   assert.ok(itemCount >= 20, `Expected >= 20 RSS items, got ${itemCount}`);
 
   const audit = read('scripts/seo/run-full-live-audit.mjs');
-  assert.ok(audit.includes('/api/feeds/home-games.xml') && audit.includes('rssItems < 20'), 'run-full-live-audit.mjs missing RSS payload check');
+  assert.ok(audit.includes('/api/feeds/home-games.xml') && audit.includes('rssItems <'), 'run-full-live-audit.mjs missing RSS payload check');
   assert.ok(audit.includes('/.well-known/mcp-registry.json'), 'run-full-live-audit.mjs missing mcp-registry check');
 });

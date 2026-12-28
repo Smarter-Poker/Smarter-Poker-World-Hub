@@ -542,6 +542,9 @@
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "{ key: `staff-link-email:${caller.userId}`, max: 10, windowSeconds: 3600 }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: 10, windowSeconds: 3600 }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/feeds/home-games.json.js": {
+      "LIMITS.read": "Sized for one person or feed reader (a verified sign-in is counted by account, anyone else by address) fetching the edge-cached Home Games JSON Feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/feeds/home-games.xml.js": {
       "LIMITS.read": "Sized for one person or RSS reader (a verified sign-in is counted by account, anyone else by address) fetching the edge-cached Home Games RSS feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

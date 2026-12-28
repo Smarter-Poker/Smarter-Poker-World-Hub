@@ -296,37 +296,38 @@ export default function PlayerTournamentsHub() {
           </div>
         </header>
 
-        {/* Filters */}
-        <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
-          <div className="max-w-6xl mx-auto px-4 py-3">
-            {/* Four tabs never fit a 390px phone at full size: they wrap to a second row instead of pushing the page sideways. */}
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'upcoming', label: 'Upcoming' },
-                { id: 'live', label: 'Live Now' },
-                { id: 'registered', label: 'My Tournaments' }
-              ].map(f => (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={filter === f.id}
-                  onClick={() => setFilter(f.id)}
-                  className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
-                    filter === f.id
-                      ? 'cmd-tab cmd-tab--active'
-                      : 'cmd-tab'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+        <main>
+          {/* Filters */}
+          <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
+            <div className="max-w-6xl mx-auto px-4 py-3">
+              {/* Four tabs never fit a 390px phone at full size: they wrap to a second row instead of pushing the page sideways. */}
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'upcoming', label: 'Upcoming' },
+                  { id: 'live', label: 'Live Now' },
+                  { id: 'registered', label: 'My Tournaments' }
+                ].map(f => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={filter === f.id}
+                    onClick={() => setFilter(f.id)}
+                    className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
+                      filter === f.id
+                        ? 'cmd-tab cmd-tab--active'
+                        : 'cmd-tab'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Tournament Grid */}
-        <div className="max-w-6xl mx-auto px-4 py-6">
+          {/* Tournament Grid */}
+          <div className="max-w-6xl mx-auto px-4 py-6">
           {registrationError && !error && (
             <button className="cmd-btn min-h-11 mb-3" onClick={loadTournaments}>Retry My Registrations</button>
           )}
@@ -367,7 +368,8 @@ export default function PlayerTournamentsHub() {
               ))}
             </div>
           )}
-        </div>
+          </div>
+        </main>
       </div>
       {/* Server rendered, outside every client-only wrapper: measured on
           production this page returned only navigation labels to a crawler

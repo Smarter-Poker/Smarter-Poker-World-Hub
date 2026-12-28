@@ -708,9 +708,11 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
               <div className="divide-y divide-[#445E77]">
                 {venueTournaments.map((t) => {
-                  const statusLower = String(t.status || '').toLowerCase();
+                  const statusLower = String(t.status || '').trim().toLowerCase();
                   const isLive = ['running', 'paused', 'break', 'hand_for_hand', 'final_table'].includes(statusLower);
-                  const canExpressRegister = ['registering', 'running'].includes(statusLower);
+                  const canExpressRegister =
+                    ['registration', 'scheduled', 'registering'].includes(statusLower)
+                    || (['running', 'paused'].includes(statusLower) && t.late_reg_open !== false);
                   return (
                     <div key={t.id} className="p-4 space-y-2.5 hover:bg-[#132240] transition-colors">
                       <button
@@ -735,9 +737,10 @@ export default function VenueDetailPage({ seoVenue = null }) {
                       {canExpressRegister && (
                         <button
                           type="button"
+                          aria-label="Express Cage Pre-Register"
                           data-testid={`venue-express-preregister-btn-${t.id}`}
                           onClick={() => setExpressModalTournament(t)}
-                          className="w-full min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0C55C0] hover:bg-[#1054AE] text-xs font-extrabold text-[#F2F7FF] flex items-center justify-center gap-2 transition-colors"
+                          className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0C55C0] hover:bg-[#1054AE] text-xs font-extrabold text-[#F2F7FF] flex items-center justify-center gap-2 transition-colors"
                         >
                           <QrCode className="w-4 h-4" aria-hidden="true" />
                           <span>Express Pre-Register (Cage Fast-Lane QR)</span>

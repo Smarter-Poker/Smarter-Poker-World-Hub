@@ -338,47 +338,111 @@ export function normalizePromo1099MiscYtd(rawPromo, fallbackYear) {
     ? Boolean(src.requires_tin)
     : totalUsd >= thresholdUsd;
 
+  const stripCurrencyUnitSuffix = (key) =>
+    String(key || '')
+      .trim()
+      .replace(/_(?:cents|usd)$/i, '');
+
   const formatCategoryLabel = (key) =>
-    sanitizeTaxAscii(String(key || 'Promotional Award'))
+    sanitizeTaxAscii(stripCurrencyUnitSuffix(key) || 'Promotional Award')
       .replace(/[_-]+/g, ' ')
+      .replace(/\s+(?:cents|usd)\b$/i, '')
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const breakdown = [];
   if (Array.isArray(src.breakdown)) {
+    const byBase = new Map();
     src.breakdown.forEach((item, idx) => {
       if (!item || typeof item !== 'object') return;
-      const amt = item.amount_cents != null && Number.isFinite(Number(item.amount_cents))
+      const rawCat = String(item.category || item.type || `cat-${idx + 1}`).trim();
+      if (SENSITIVE_TIN_KEYS.includes(rawCat)) return;
+      const baseKey = stripCurrencyUnitSuffix(rawCat) || `cat-${idx + 1}`;
+      if (SENSITIVE_TIN_KEYS.includes(baseKey)) return;
+      const hasCents = item.amount_cents != null && Number.isFinite(Number(item.amount_cents));
+      const amt = hasCents
         ? Math.max(0, Number(item.amount_cents) / 100)
-        : Math.max(0, Number(item.amount_usd ?? item.total_usd ?? item.amount ?? 0) || 0);
-      const label = sanitizeTaxAscii(item.label || item.category_label || formatCategoryLabel(item.category || item.type || `Category ${idx + 1}`));
-      breakdown.push({
-        id: sanitizeTaxAscii(item.category || item.type || `cat-${idx + 1}`),
-        label,
-        amount_usd: amt,
-        count: Math.max(0, Math.trunc(Number(item.count ?? item.awards_count ?? 0) || 0)),
-      });
-    });
-  } else if (src.breakdown && typeof src.breakdown === 'object') {
-    for (const [catKey, val] of Object.entries(src.breakdown)) {
-      if (SENSITIVE_TIN_KEYS.includes(catKey)) continue;
-      if (val && typeof val === 'object') {
-        const amt = val.amount_cents != null && Number.isFinite(Number(val.amount_cents))
-          ? Math.max(0, Number(val.amount_cents) / 100)
-          : Math.max(0, Number(val.amount_usd ?? val.total_usd ?? val.amount ?? 0) || 0);
-        breakdown.push({
-          id: sanitizeTaxAscii(catKey),
-          label: sanitizeTaxAscii(val.label || formatCategoryLabel(catKey)),
-          amount_usd: amt,
-          count: Math.max(0, Math.trunc(Number(val.count ?? 0) || 0)),
+        : /_cents$/i.test(rawCat) && Number.isFinite(Number(item.amount ?? item.value))
+          ? Math.max(0, Number(item.amount ?? item.value) / 100)
+          : Math.max(0, Number(item.amount_usd ?? item.total_usd ?? item.amount ?? 0) || 0);
+      const rawLabel = item.label || item.category_label;
+      const cleanLabel = rawLabel
+        ? sanitizeTaxAscii(String(rawLabel).replace(/\s+(?:Cents|Usd|USD)\b$/i, '').trim())
+        : formatCategoryLabel(baseKey);
+      const count = Math.max(0, Math.trunc(Number(item.count ?? item.awards_count ?? 0) || 0));
+      const prev = byBase.get(baseKey);
+      if (!prev || hasCents || amt > prev.amount_usd) {
+        byBase.set(baseKey, {
+          id: sanitizeTaxAscii(baseKey),
+          label: cleanLabel || formatCategoryLabel(baseKey),
+          amount_usd: Math.round(amt * 100) / 100,
+          count: Math.max(count, prev?.count || 0),
         });
-      } else if (Number.isFinite(Number(val))) {
+      }
+    });
+    for (const entry of byBase.values()) {
+      if (entry.amount_usd > 0) {
+        breakdown.push(entry);
+      }
+    }
+  } else if (src.breakdown && typeof src.breakdown === 'object') {
+    const rawBreakdown = src.breakdown;
+    const baseOrder = [];
+    const seenBases = new Set();
+    for (const catKey of Object.keys(rawBreakdown)) {
+      if (SENSITIVE_TIN_KEYS.includes(catKey)) continue;
+      if (/_count$/i.test(catKey)) continue;
+      const baseKey = stripCurrencyUnitSuffix(catKey);
+      if (!baseKey || SENSITIVE_TIN_KEYS.includes(baseKey)) continue;
+      if (!seenBases.has(baseKey)) {
+        seenBases.add(baseKey);
+        baseOrder.push(baseKey);
+      }
+    }
+
+    for (const baseKey of baseOrder) {
+      const centsKey = `${baseKey}_cents`;
+      const usdKey = `${baseKey}_usd`;
+      const countKey = `${baseKey}_count`;
+      const directVal = rawBreakdown[baseKey];
+      const centsVal = rawBreakdown[centsKey];
+      const usdVal = rawBreakdown[usdKey];
+
+      let amt = 0;
+      let count = Number.isFinite(Number(rawBreakdown[countKey]))
+        ? Math.max(0, Math.trunc(Number(rawBreakdown[countKey])))
+        : 0;
+      let label = formatCategoryLabel(baseKey);
+
+      const objCandidate =
+        (directVal && typeof directVal === 'object' ? directVal : null)
+        || (centsVal && typeof centsVal === 'object' ? centsVal : null)
+        || (usdVal && typeof usdVal === 'object' ? usdVal : null);
+
+      if (objCandidate) {
+        amt = objCandidate.amount_cents != null && Number.isFinite(Number(objCandidate.amount_cents))
+          ? Math.max(0, Number(objCandidate.amount_cents) / 100)
+          : Math.max(0, Number(objCandidate.amount_usd ?? objCandidate.total_usd ?? objCandidate.amount ?? 0) || 0);
+        if (objCandidate.label) {
+          label = sanitizeTaxAscii(String(objCandidate.label).replace(/\s+(?:Cents|Usd|USD)\b$/i, '').trim()) || label;
+        }
+        count = Math.max(count, Math.trunc(Number(objCandidate.count ?? objCandidate.awards_count ?? 0) || 0));
+      } else if (centsVal !== undefined && centsVal !== null && Number.isFinite(Number(centsVal))) {
+        amt = Math.max(0, Number(centsVal) / 100);
+      } else if (usdVal !== undefined && usdVal !== null && Number.isFinite(Number(usdVal))) {
+        amt = Math.max(0, Number(usdVal));
+      } else if (directVal !== undefined && directVal !== null && Number.isFinite(Number(directVal))) {
+        amt = Math.max(0, Number(directVal));
+      }
+
+      const roundedAmt = Math.round(amt * 100) / 100;
+      if (roundedAmt > 0) {
         breakdown.push({
-          id: sanitizeTaxAscii(catKey),
-          label: formatCategoryLabel(catKey),
-          amount_usd: Math.max(0, Number(val)),
-          count: 0,
+          id: sanitizeTaxAscii(baseKey),
+          label,
+          amount_usd: roundedAmt,
+          count,
         });
       }
     }
@@ -506,6 +570,16 @@ export function normalizeTaxStatement(raw, fallbackYear, extraSessions = []) {
   const hasItemizedAdditions =
     trackedCashSessions.length > 0 || tournamentEntries.length > 0;
 
+  const rawCertifiedNetCents = root.totals?.net_cents ?? summary.net_cents;
+  const hasCertifiedNetCents =
+    rawCertifiedNetCents !== undefined
+    && rawCertifiedNetCents !== null
+    && rawCertifiedNetCents !== ''
+    && Number.isFinite(Number(rawCertifiedNetCents));
+  const certifiedNetCents = hasCertifiedNetCents
+    ? Math.round(Number(rawCertifiedNetCents))
+    : null;
+
   const totalBuyins = (
     !hasItemizedAdditions
     && (summary.total_buyin_cents != null || Number.isFinite(Number(summary.total_buyins)))
@@ -518,12 +592,14 @@ export function normalizeTaxStatement(raw, fallbackYear, extraSessions = []) {
   )
     ? readMoney(summary.total_cashouts ?? summary.total_payouts, summary.total_payout_cents)
     : unitedTotalPayouts;
-  const netWinLoss = (
-    !hasItemizedAdditions
-    && (summary.net_cents != null || Number.isFinite(Number(summary.net_win_loss ?? summary.total_net ?? summary.net_usd)))
-  )
-    ? readMoney(summary.net_win_loss ?? summary.total_net ?? summary.net_usd, summary.net_cents)
-    : unitedNetWinLoss;
+  const netWinLoss = hasCertifiedNetCents
+    ? certifiedNetCents / 100
+    : (
+        !hasItemizedAdditions
+        && Number.isFinite(Number(summary.net_win_loss ?? summary.total_net ?? summary.net_usd))
+      )
+      ? readMoney(summary.net_win_loss ?? summary.total_net ?? summary.net_usd, null)
+      : unitedNetWinLoss;
 
   const rawVenues = root.venues || root.venue_breakdown || root.by_venue || [];
   const venues = Array.isArray(rawVenues)
@@ -592,15 +668,9 @@ export function normalizeTaxStatement(raw, fallbackYear, extraSessions = []) {
 
   const w2gSummary = summarizeW2gFilings(w2gEvents);
 
-  const resolvedNetCents = (
-    !hasItemizedAdditions
-    && summary.net_cents != null
-    && Number.isFinite(Number(summary.net_cents))
-  )
-    ? Math.round(Number(summary.net_cents))
-    : (!hasItemizedAdditions && root.totals?.net_cents != null && Number.isFinite(Number(root.totals.net_cents)))
-      ? Math.round(Number(root.totals.net_cents))
-      : Math.round(netWinLoss * 100);
+  const resolvedNetCents = hasCertifiedNetCents
+    ? certifiedNetCents
+    : Math.round(netWinLoss * 100);
   const resolvedPlayerId = root.player_id || summary.player_id || null;
   const promo1099MiscYtd = normalizePromo1099MiscYtd(
     root.promo_1099_misc_ytd ?? summary.promo_1099_misc_ytd,
@@ -620,6 +690,7 @@ export function normalizeTaxStatement(raw, fallbackYear, extraSessions = []) {
       || null,
     verification_query: root.verification_query || null,
     signature_digest: root.signature_hmac || root.digest || root.statement_hash || null,
+    certified_net_cents: certifiedNetCents ?? resolvedNetCents,
     net_cents: resolvedNetCents,
     totals: {
       ...(root.totals && typeof root.totals === 'object' ? root.totals : {}),
@@ -653,7 +724,10 @@ export function buildTaxVerifySearchParams({ year, code, statement }) {
   if (statement?.player_id) {
     params.set('player_id', String(statement.player_id));
   }
-  const netCentsVal = statement?.totals?.net_cents ?? statement?.net_cents;
+  const netCentsVal =
+    statement?.certified_net_cents
+    ?? statement?.totals?.net_cents
+    ?? statement?.net_cents;
   if (netCentsVal != null && Number.isFinite(Number(netCentsVal))) {
     params.set('net_cents', String(Math.round(Number(netCentsVal))));
   }
@@ -663,6 +737,10 @@ export function buildTaxVerifySearchParams({ year, code, statement }) {
 export default function PlayerTaxCenterPage() {
   const router = useRouter();
   const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [csvBusy, setCsvBusy] = useState(false);
   const [banner, setBanner] = useState(null);
@@ -810,7 +888,10 @@ export default function PlayerTaxCenterPage() {
         { headers, cache: 'no-store' }
       );
       if (res.status === 405) {
-        const netCentsBody = currentStmt?.totals?.net_cents ?? currentStmt?.net_cents;
+        const netCentsBody =
+          currentStmt?.certified_net_cents
+          ?? currentStmt?.totals?.net_cents
+          ?? currentStmt?.net_cents;
         res = await fetch('/api/commander/player/tax-statement', {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
@@ -1291,7 +1372,7 @@ export default function PlayerTaxCenterPage() {
                           <DollarSign className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
                           <div>
                             <h2 id="promo-1099-misc-heading" className="font-semibold text-[#F2F7FF]">
-                              IRS Form 1099-MISC Promotional Winnings (YTD)
+                              {tr('tax_1099_title', 'IRS Form 1099-MISC Promotional Winnings (YTD)')}
                             </h2>
                             <p className="text-xs text-[#9FB3C8]">
                               {`High Hands, Splash Pots & Freeroll Awards Tracked Toward $${promo.threshold_usd.toFixed(2)} Threshold`}
@@ -1314,7 +1395,11 @@ export default function PlayerTaxCenterPage() {
                           ) : (
                             <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           )}
-                          <span>{promo.w9_badge_label}</span>
+                          <span>
+                            {w9Verified
+                              ? tr('tax_1099_w9_verified', promo.w9_badge_label)
+                              : tr('tax_1099_w9_required', promo.w9_badge_label)}
+                          </span>
                         </span>
                       </div>
 
@@ -1333,7 +1418,9 @@ export default function PlayerTaxCenterPage() {
                           </div>
 
                           <div className="text-right">
-                            <div className="text-xs text-[#9FB3C8]">IRS 1099-MISC Threshold</div>
+                            <div className="text-xs text-[#9FB3C8]">
+                              {tr('tax_1099_threshold_label', 'IRS 1099-MISC Threshold')}
+                            </div>
                             <div className="text-sm font-bold text-[#BDD0E2] tabular-nums mt-0.5">
                               {promo.threshold_reached
                                 ? `${formatUsd(promo.threshold_usd)} Threshold Reached`
@@ -1395,8 +1482,8 @@ export default function PlayerTaxCenterPage() {
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs text-[#9FB3C8]">
-                            No Reportable Promotional Awards Recorded In {promo.year} Yet.
+                          <p data-testid="promo-1099-empty-state" className="text-xs text-[#9FB3C8]">
+                            {tr('tax_1099_empty', `No Reportable Promotional Awards Recorded In ${promo.year} Yet.`)}
                           </p>
                         )}
                       </div>
@@ -1640,7 +1727,7 @@ export default function PlayerTaxCenterPage() {
                   <div className="flex items-center gap-2">
                     <Search className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
                     <h2 id="verify-statement-code-heading" className="font-semibold text-[#F2F7FF]">
-                      Verify Any Statement Code
+                      {tr('tax_verify_heading', 'Verify Any Statement Code')}
                     </h2>
                   </div>
 
