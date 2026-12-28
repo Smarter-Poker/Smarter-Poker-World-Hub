@@ -60,8 +60,8 @@ const IOS_PWA_STEPS = [
   { step: '1', text: 'Open Settings on your iPhone' },
   { step: '2', text: 'Tap Privacy & Security \u2192 Location Services' },
   { step: '3', text: 'Make sure Location Services is ON' },
-  { step: '4', text: 'Scroll down and find Smarter.Poker' },
-  { step: '5', text: 'Select "While Using The App"' },
+  { step: '4', text: 'Choose Smarter.Poker If Listed, Otherwise Safari Websites' },
+  { step: '5', text: 'Select "While Using The App". If Still Blocked, Open Smarter.Poker In Safari And Allow Location' },
   { step: '6', text: 'Return here and tap the button above' },
 ];
 

@@ -785,3 +785,26 @@ test('city views keep adjacent logo targets apart until the detail zoom', async 
   }
   assert.match(await source('src/styles/worlds/poker-near-me-smarterdesign.css'), /__machine:empty\) \.pnm-map-marker-label \{[^}]*display:flex!important/);
 });
+
+test('a phone popup leaves the full wrapped attribution visible on open and resize', () => {
+  const callbacks = {};
+  const prior = globalThis.window;
+  globalThis.window = {requestAnimationFrame(fn) { fn(); return 1; }, cancelAnimationFrame() {}, matchMedia: () => ({matches:true})};
+  let creditTop = 490;
+  const container = {
+    getBoundingClientRect: () => ({top:100,bottom:550,left:0,width:320,right:320,height:450}),
+    querySelector: selector => selector === '.leaflet-control-attribution' ? {getBoundingClientRect: () => ({top:creditTop,height:550-creditTop})} : null,
+  };
+  const element = {dataset:{},style:{},classList:{remove(){},toggle(){}},getBoundingClientRect() {
+    return {top:230 + Number(this.dataset.pnmPopupBelow || 0),left:10,height:135,width:300};
+  }};
+  try {
+    const release = attachPokerPopupViewportGuard({getContainer:()=>container,on(name,fn){callbacks[name]=fn;},off(){}});
+    callbacks.popupopen({popup:{isOpen:()=>true,getElement:()=>element}});
+    assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6);
+    creditTop = 450;
+    callbacks['moveend zoomend resize']();
+    assert.equal(element.getBoundingClientRect().top + 135, creditTop - 6);
+    release();
+  } finally {globalThis.window = prior;}
+});

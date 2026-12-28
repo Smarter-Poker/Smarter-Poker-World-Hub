@@ -1,4 +1,4 @@
-import { localRows, localEvents, localTours } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import { localRows, localEvents, localTours, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  POKER NEAR ME - Live Venue & Cash Games Finder v4.2
  * Find poker rooms, venues, and live cash games near you
@@ -1633,6 +1633,18 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [selectedCity, userLocation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-request GPS on mount — restore saved location first for instant display
+  const gpsGeneration = useRef(0);
+  const forgetDeniedFix = useCallback(() => {
+    if (!discardDeniedGps()) return;
+    gpsGeneration.current++;
+    gpsStateRef.current = '';
+    userLocationRef.current = null;
+    setUserLocation(null);
+    setGpsLocationLabel(null);
+    setHasSearched(false);
+    setVenues([]);
+    setNearestDistance(null);
+  }, []);
   const gpsAutoRequestedRef = useRef(false);
   useEffect(() => {
     if (gpsAutoRequestedRef.current) return;
@@ -1717,6 +1729,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       console.warn('[App] Handled exception:', e?.message || e);
     }
 
+    const initialGeneration = gpsGeneration.current;
     // Request fresh GPS — silent refresh if we already have saved GPS location
     // SKIP entirely if a saved city was restored (user chose a city, not GPS)
     if (hasSavedLocation && !hasSavedCity && typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -1726,7 +1739,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       // setSearchQuery/setUserLocation/setGpsLoading on an unmounted tree. The
       // timer is now cleared on cleanup and the callbacks are guarded.
       gpsMountTimerRef.current = setTimeout(
-        () => {
+        async () => {
           gpsMountTimerRef.current = null;
           if (pageUnmountedRef.current) return;
           // STUB FIX: honour the "Location Services" hamburger toggle. This is the
@@ -1734,14 +1747,22 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           // because that is an unambiguous user request.
           if (preferencesRef.current && preferencesRef.current.locationEnabled === false) return;
           if (hasSavedLocation) {
-            // Silent refresh — don't show alerts, just update if GPS is available
+            // Safari asks again on every navigation unless a grant is confirmed.
+            let permission;
+            try {
+              if (localStorage.getItem('pnm_location_mode') === 'manual') return;
+              permission = await navigator.permissions?.query({ name: 'geolocation' });
+            } catch { return; }
+            if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
+            if (permission?.state === 'denied') return forgetDeniedFix();
+            if (permission?.state !== 'granted') return;
             navigator.geolocation.getCurrentPosition(
               (pos) => {
-                if (pageUnmountedRef.current) return;
+                if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
                 handleGpsSuccess(pos, true);
               },
-              () => {
-                /* silent fail — saved location is still active */
+              (error) => {
+                if (!pageUnmountedRef.current && initialGeneration === gpsGeneration.current && error.code === 1) forgetDeniedFix();
               },
               { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
             );
@@ -2407,6 +2428,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const handleGpsSuccess = useCallback(
     (pos, keepSearch = false) => {
+      const generation = ++gpsGeneration.current;
       if (!keepSearch) {
         setSearchQuery('');
       }
@@ -2448,7 +2470,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (gpsRefetchTimerRef.current) clearTimeout(gpsRefetchTimerRef.current);
       gpsRefetchTimerRef.current = setTimeout(() => {
         gpsRefetchTimerRef.current = null;
-        if (pageUnmountedRef.current) return;
+        if (pageUnmountedRef.current || generation !== gpsGeneration.current) return;
         // BUG FIX: handleGpsSuccess is a useCallback with [reverseGeocode] deps and
         // reverseGeocode is [], so this closure is built ONCE on the first render.
         // Calling `fetchAllData` directly therefore invoked render-1's copy, which
@@ -2464,7 +2486,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       }, 0);
       // Resolve city/state asynchronously and persist label
       reverseGeocode(loc.lat, loc.lng).then((label) => {
-        if (pageUnmountedRef.current) return;
+        if (pageUnmountedRef.current || generation !== gpsGeneration.current) return;
         if (label) {
           setGpsLocationLabel(label);
           // Update gpsStateRef with confirmed state so future fetchVenues always have user_state
@@ -2510,6 +2532,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       setShowLocationModal(true);
       return;
     }
+    const request = ++gpsGeneration.current;
+    const stale = () => pageUnmountedRef.current || request !== gpsGeneration.current;
     setGpsLoading(true);
     setGpsLocationLabel('Locating...');
     // Tier 1: High accuracy (GPS/cellular)
@@ -2526,10 +2550,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         clearTimeout(gpsTimeoutId);
-        handleGpsSuccess(pos);
+        if (!stale()) handleGpsSuccess(pos);
       },
       (highAccErr) => {
+        if (stale()) return;
         if (highAccErr.code === 1) {
+          forgetDeniedFix();
           clearTimeout(gpsTimeoutId);
           window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
           setShowLocationModal(true);
@@ -2541,10 +2567,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             clearTimeout(gpsTimeoutId);
-            handleGpsSuccess(pos);
+            if (!stale()) handleGpsSuccess(pos);
           },
-          () => {
+          (error) => {
             clearTimeout(gpsTimeoutId);
+            if (stale()) return;
+            if (error.code === 1) forgetDeniedFix();
             window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
             setShowLocationModal(true);
             setGpsLoading(false);
@@ -3307,6 +3335,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // browse another city found it snapped back with no explanation. Both the X
   // button on the location pill and clearFilters now go through this.
   const clearPersistedLocation = useCallback(() => {
+    gpsGeneration.current++;
     try {
       localStorage.removeItem('sp-user-gps');
       localStorage.removeItem('pnm_last_location');

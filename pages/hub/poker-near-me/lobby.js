@@ -82,7 +82,7 @@ import {
 // Dynamic import — 2D lobby background (client-only, no SSR)
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
-import { savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import { savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 // Feature modules — loaded into the panel when a pod is clicked
 const ManualLocationModal = dynamic(() => import('../../../src/components/poker-near-me/modals/ManualLocationModal'), { ssr: false });
@@ -1440,6 +1440,18 @@ export default function PokerNearMeLobby() {
   const gpsErrorTimeoutRef = useRef(null);
   const gpsAutoRef = useRef(false);
   const gpsRequestIdRef = useRef(0); // Generation counter to cancel stale GPS callbacks
+  const forgetDeniedFix = useCallback(() => {
+    if (!discardDeniedGps()) return;
+    userLocationRef.current = null;
+    setUserLocation(null);
+    setGpsActive(false);
+    setLocationCity('');
+    setLocationState('');
+    setLocationToast(null);
+  }, []);
+  useEffect(() => {
+    if (permissionState === 'denied') forgetDeniedFix();
+  }, [permissionState, forgetDeniedFix]);
   const handleGpsClick = useCallback((options = {}) => {
     const { fromModal = false } = options;
     haptic('light');
@@ -1500,14 +1512,11 @@ export default function PokerNearMeLobby() {
         // ── PERMISSION DENIED (code 1) — show smart Enable Location popup ──
         if (highAccErr.code === 1) {
           if (gpsRequestIdRef.current !== requestId) return; // Stale callback
-          setGpsActive(false);
+          forgetDeniedFix();
           setGpsLoading(false);
           setPermissionState('denied');
           openEnableLocation();
           setShowManualLocation(false); // Don't show manual — show smart popup instead
-          if (userId) {
-            persistLocalPreference(userId, { locationEnabled: false });
-          }
           return;
         }
 
@@ -1522,9 +1531,10 @@ export default function PokerNearMeLobby() {
           },
           (lowAccErr) => {
             if (gpsRequestIdRef.current !== requestId) return; // Stale callback
-            setGpsActive(false);
+
             setGpsLoading(false);
             if (lowAccErr.code === 1) {
+              forgetDeniedFix();
               setPermissionState('denied');
               openEnableLocation();
               setShowManualLocation(false);
@@ -1533,16 +1543,13 @@ export default function PokerNearMeLobby() {
               gpsErrorTimeoutRef.current = setTimeout(() => setGpsError(null), 5000);
               openManualLocation();
             }
-            if (userId) {
-              persistLocalPreference(userId, { locationEnabled: false });
-            }
           },
           { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
         );
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
-  }, [gpsActive, gpsLoading, userId, onGpsSuccess, haptic, openEnableLocation, openManualLocation, persistLocalPreference]);
+  }, [gpsActive, gpsLoading, userId, onGpsSuccess, haptic, openEnableLocation, openManualLocation, persistLocalPreference, forgetDeniedFix]);
 
   // Keep the ref used by the mount-only Permissions API listener current.
   handleGpsClickRef.current = handleGpsClick;
@@ -1660,14 +1667,15 @@ export default function PokerNearMeLobby() {
       setLocationState('');
       onGpsSuccess(pos, {isCurrent});
     };
-    const failed = () => {
+    const failed = (error) => {
       if (!isCurrent()) return;
       setGpsLoading(false);
+      if (error?.code === 1) setPermissionState('denied');
       if (!saved) setGpsError('Location Unavailable. Choose A City Or Retry GPS.');
     };
     navigator.geolocation.getCurrentPosition(success, error => {
       if (!isCurrent()) return;
-      if (error.code === 1) return failed();
+      if (error.code === 1) return failed(error);
       navigator.geolocation.getCurrentPosition(success, failed,
         {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
     }, {enableHighAccuracy:true, timeout:12000, maximumAge:60000});
