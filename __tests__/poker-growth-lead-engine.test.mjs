@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -278,4 +278,48 @@ test('poker-club room search uses shared VENUE_SEARCH paced budget instead of ra
   const clubPageSrc = readFileSync(join(REPO_ROOT, 'pages/start/poker-club.js'), 'utf8');
   assert.equal(clubPageSrc.includes('pacedTimeout('), true);
   assert.equal(clubPageSrc.includes('VENUE_SEARCH'), true);
+});
+
+test('compare-markdown: serves 200 text/markdown for smarter-poker-vs-meetup, club-commander-vs-pokeratlas, and every standalone pages/compare/*.js route', async () => {
+  // next.config.js rewrites /compare/:slug?format=md, /compare/:slug.md, and Accept: text/markdown
+  // directly to /api/compare-markdown?slug=:slug before page getServerSideProps runs.
+  // Every standalone compare page (except index, [slug], and decision-matrix which has its own rule)
+  // MUST resolve to HTTP 200 text/markdown in /api/compare-markdown so no compare twin can 404.
+  const compareMarkdownHandler = (await import('../pages/api/compare-markdown.js')).default;
+  const standaloneSlugs = readdirSync(join(REPO_ROOT, 'pages/compare'))
+    .filter((f) => f.endsWith('.js') && !['index.js', '[slug].js', 'decision-matrix.js'].includes(f))
+    .map((f) => f.replace(/\.js$/, ''))
+    .sort();
+
+  assert.ok(standaloneSlugs.includes('smarter-poker-vs-meetup'));
+  assert.ok(standaloneSlugs.includes('club-commander-vs-pokeratlas'));
+
+  const invoke = async (slug) => {
+    const headers = {};
+    let statusCode = 200;
+    let body = '';
+    const res = {
+      setHeader(k, v) { headers[k.toLowerCase()] = v; },
+      status(code) { statusCode = code; return this; },
+      send(payload) { body = String(payload || ''); return this; },
+    };
+    await compareMarkdownHandler({ method: 'GET', query: { slug }, headers: {} }, res);
+    return { statusCode, headers, body };
+  };
+
+  for (const slug of standaloneSlugs) {
+    const out = await invoke(slug);
+    assert.equal(out.statusCode, 200, `/api/compare-markdown?slug=${slug} returned ${out.statusCode} instead of 200`);
+    assert.match(out.headers['content-type'] || '', /^text\/markdown/i, `${slug} must return text/markdown`);
+    assert.equal(out.headers['x-robots-tag'], 'noindex, follow', `${slug} must carry noindex, follow`);
+    assert.equal(out.headers.link, `<https://smarter.poker/compare/${slug}>; rel="canonical"`, `${slug} must point canonical Link header to /compare/${slug}`);
+    assert.match(out.body, /^#\s+\S+/m, `${slug} Markdown body must contain an H1 heading`);
+  }
+
+  const meetupMd = await invoke('smarter-poker-vs-meetup');
+  assert.ok(meetupMd.body.includes('https://smarter.poker/start/home-game'));
+
+  const commanderMd = await invoke('club-commander-vs-pokeratlas');
+  assert.ok(commanderMd.body.includes('https://smarter.poker/start/poker-club'));
+  assert.ok(commanderMd.body.includes('PokerAtlas TableCaptain'));
 });
