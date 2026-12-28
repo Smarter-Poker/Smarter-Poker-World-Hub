@@ -205,7 +205,7 @@ async function mount(net,extra={},globals={}) {
     'lucide-react':{Users:empty,AlertCircle:empty,Megaphone:empty},
     'toastStore':{toast:{success:()=>{}}},EventBus:{},authUtils:{getAccessToken:globals.accessToken || (()=> 'fixture')},
     clipboard:{},PublicListingCode:empty,HomeListing:empty,HostTools:{ExportRoster:empty,TransferGroup:empty},
-    'hostSettings.mjs':rules,'pnmToday.mjs':zone,SettingsOverview:overview
+    'hostSettings.mjs':rules,'pnmToday.mjs':zone,SettingsOverview:overview,tabChunk:{tabChunk:()=>empty}
   },net,globals).default;
   let view, refreshes=0;
   function Parent(){

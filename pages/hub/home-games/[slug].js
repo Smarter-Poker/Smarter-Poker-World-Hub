@@ -22,6 +22,12 @@ import Link from 'next/link';
 import Head from 'next/head';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import dynamic from 'next/dynamic';
+const HouseRulesSummary = dynamic(
+  () => import('../../../src/components/home-games/HouseRulesPanel').then((m) => m.HouseRulesSummary),
+  { ssr: false },
+);
+import { readAttributionSource } from '../../../src/lib/home-games/powerPack.mjs';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
 import { homeGameDescription } from '../../../src/lib/home-games/homeGameSeo.mjs';
@@ -550,7 +556,19 @@ function RoomProfile({ data, serverError, currentUserId }) {
   // is already following this home game. Silent failure for anonymous users —
   // the Follow button just shows the "follow" state and gates auth on click.
   const slugForFollow = data?.page?.slug;
+  const groupIsPrivate = Boolean(data?.group?.is_private);
+  const [mutualRegulars, setMutualRegulars] = useState(0);
   const encodedSlug = slugForFollow ? encodeURIComponent(slugForFollow) : '';
+  useEffect(() => {
+    if (!currentUserId || !groupIdForMemberCheck || groupIsPrivate) return undefined;
+    let active = true;
+    const src = typeof window !== 'undefined' ? readAttributionSource(window.location.search, document.referrer) : 'direct';
+    supabase.rpc('hg_record_attribution', { p_group: groupIdForMemberCheck, p_source: src, p_stage: 'view' }).then(() => {}, () => {});
+    supabase.rpc('hg_mutual_regulars', { p_group: groupIdForMemberCheck }).then(({ data: resData, error }) => {
+      if (active && !error && resData?.ok && Number.isInteger(resData.mutual_count)) setMutualRegulars(resData.mutual_count);
+    }, () => {});
+    return () => { active = false; };
+  }, [currentUserId, groupIdForMemberCheck, groupIsPrivate]);
   useEffect(() => {
     if (currentUserId === undefined || !encodedSlug) return;
     let cancelled = false;
@@ -1371,6 +1389,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
         ogImage={
           page.cover_url
           || page.avatar_url
+          || (!group.is_private && page.slug ? `https://smarter.poker/api/public/home-games/${encodeURIComponent(page.slug)}/og` : null)
           || `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(page.name || 'Poker Home Game')}&statLabel=HOME%20GAME&statValue=${encodeURIComponent(page.city && page.state ? `${page.city}, ${page.state}` : 'PRIVATE CLUB')}`
         }
         noindex={!!group.is_private}
@@ -1698,6 +1717,30 @@ function RoomProfile({ data, serverError, currentUserId }) {
                 </div>
               )}
             </section>
+
+            {mutualRegulars > 0 && (
+              <section className="hgs-section" role="status">
+                <p style={{ margin: 0, color: '#86DAFF', fontWeight: 700 }}>
+                  {mutualRegulars} {mutualRegulars === 1 ? 'Regular' : 'Regulars'} From Your Other Home Games Play Here
+                </p>
+              </section>
+            )}
+            {group?.settings?.house_rules && (
+              <section className="hgs-section">
+                <HouseRulesSummary houseRules={group.settings.house_rules} />
+              </section>
+            )}
+            {!group?.is_private && page?.slug && (
+              <section className="hgs-section">
+                <a
+                  href={`webcal://smarter.poker/api/public/home-games/${encodeURIComponent(page.slug)}/calendar.ics`}
+                  className="hgs-ghost-btn"
+                  style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}
+                >
+                  Subscribe To Live Group Calendar
+                </a>
+              </section>
+            )}
 
             {posts.length > 0 && (
               <section className="hgs-section">

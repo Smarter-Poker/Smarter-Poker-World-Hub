@@ -131,10 +131,10 @@ function Proof({groupId, membershipId, verify, player, initialCode = '', onAutoS
             setCode(parsed ? parsed.code : e.target.value.toUpperCase().replace(/[\s-]/g,'').slice(0, 47));
           }}/>
       </label>
-      {canScan && <label className="block">Scan QR On This Device
+      {canScan ? <label className="block">Scan QR On This Device
         <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="block w-full min-h-[44px]"
           disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scan(file);}}/>
-      </label>}
+      </label> : <p className="text-xs text-[#9FB3C8]">Use Your Phone Camera To Copy The Member Code, Or Type The 32-Character Code Above.</p>}
     </>}
     <button type="button" className={action} disabled={busy || (verify && !valid(code))} onClick={request}>
       {busy?'Checking…':verify?'Verify Membership':'Show Membership Code'}

@@ -157,6 +157,16 @@ export default function HomeGameOperationsAdmin() {
     if (window.confirm(question)) load({ review: { ageFlag: item.id, outcome } });
   }
 
+  function mergeDuplicateGroup() {
+    const sourceGroupId = window.prompt('Duplicate Source Group UUID To Archive And Merge From:');
+    if (!sourceGroupId) return;
+    const targetGroupId = window.prompt('Authoritative Target Group UUID To Keep:');
+    if (!targetGroupId || targetGroupId.trim() === sourceGroupId.trim()) return;
+    const reason = window.prompt('Audit Reason For Merging These Duplicate Groups (5+ Characters):');
+    if (!reason || reason.trim().length < 5) return;
+    load({ mergeDuplicate: { sourceGroupId: sourceGroupId.trim(), targetGroupId: targetGroupId.trim(), reason: reason.trim() } });
+  }
+
   // Pause or resume one Home Games feature (hg_feature_switches). A pause
   // needs a reason, which the database records with the admin's id.
   function setSwitch(key, enabled) {
@@ -231,6 +241,31 @@ export default function HomeGameOperationsAdmin() {
             </article>
           ))}
         </section>
+        {report.telemetry && (
+          <section aria-label="Launch Funnel Telemetry" style={{ margin: '20px 0' }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Launch Funnel Telemetry ({report.telemetry.window_days} Days)</h2>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8, margin: 0 }}>
+              {[
+                ['Groups Created', report.telemetry.groups_created],
+                ['Active Public Groups', report.telemetry.active_public_groups],
+                ['Games Published', report.telemetry.games_published],
+                ['Confirmed RSVPs', report.telemetry.rsvps_confirmed],
+                ['Check-Ins Completed', report.telemetry.checkins_completed],
+                ['Check-In Rate', report.telemetry.checkin_rate_pct != null ? `${report.telemetry.checkin_rate_pct}%` : 'N/A'],
+              ].map(([label, val]) => (
+                <div key={label} style={{ padding: 12, borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft }}>
+                  <dd style={{ margin: 0, fontSize: 22, fontWeight: 800, color: C.text }}>{val ?? 'N/A'}</dd>
+                  <dt style={{ fontSize: 12, color: C.dim }}>{label}</dt>
+                </div>
+              ))}
+            </dl>
+            <div style={{ marginTop: 10 }}>
+              <button type="button" disabled={state.loading} onClick={mergeDuplicateGroup} style={reviewButton(C.cyan)}>
+                Merge Duplicate Group
+              </button>
+            </div>
+          </section>
+        )}
         {[...OPERATIONS_SECTIONS, ...DELIVERY_SECTIONS].map((section) => (
           <section key={section.title} aria-label={section.title} style={{ margin: '20px 0' }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>{section.title}</h2>

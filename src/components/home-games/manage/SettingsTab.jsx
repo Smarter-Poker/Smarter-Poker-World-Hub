@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react';
+import { tabChunk } from './tabChunk';
+
+const HouseRulesEditor = tabChunk(() => import('../HouseRulesPanel'));
 import { AlertCircle, Megaphone, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
@@ -395,6 +398,11 @@ export default function SettingsTab({
             </div>
             <PublicCode promotionGroupId={group.id} url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
           </div>
+        </div>
+      )}
+      {editable && current && (
+        <div className="cmd-panel p-6">
+          <HouseRulesEditor groupId={id} currentSettings={current.settings} disabled={saving} value={current.settings?.house_rules} onSaved={(settings) => { onGroupSaved({ ...current, settings }); toast.success('House Rules Saved'); }} />
         </div>
       )}
       {ownerActions && (

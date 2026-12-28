@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, MessageSquare, UserMinus, Users, X } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
@@ -11,7 +11,7 @@ import { FlagUnderage } from '../HostTools';
 import ReputationChip from '../ReputationChip';
 import { startDirectMessage } from './requests';
 
-function MemberRow({ member, isHost, isOwnerViewing, onApprove, onRemove, onToggleCoHost, onMessage, flagGroupId }) {
+function MemberRow({ member, isHost, isOwnerViewing, reliability, onApprove, onRemove, onToggleCoHost, onMessage, flagGroupId }) {
   const isPending = member.status === 'pending';
   const isCoHost = !isHost && member.role === 'admin';
   const [approving, setApproving] = useState(false);
@@ -38,6 +38,11 @@ function MemberRow({ member, isHost, isOwnerViewing, onApprove, onRemove, onTogg
         </p>
         {!isPending && member.status === 'approved' && typeof member.id === 'string' && /^[a-f0-9-]{36}$/i.test(member.id) &&
           <p className="text-xs text-[#9FB3C8]">Roster Reference · {member.id.slice(-8).toUpperCase()}</p>}
+        {!isPending && reliability && reliability.confirmed > 0 && (
+          <p className="text-xs text-[#86DAFF]">
+            Host Reliability · {reliability.attended}/{reliability.confirmed} Attended ({reliability.reliability_pct}%){reliability.no_shows > 0 ? ` · ${reliability.no_shows} No-Show` : ''}
+          </p>
+        )}
         {isPending && member.user_id && <ReputationChip userId={member.user_id} />}
         {!isPending && !isHost && flagGroupId && member.user_id && <FlagUnderage groupId={flagGroupId} userId={member.user_id} name={member.profiles?.display_name} />}
       </div>
@@ -206,6 +211,21 @@ export default function MembersTab({
     }
   }
 
+  const [reliabilityByUser, setReliabilityByUser] = useState({});
+  const [visibleCount, setVisibleCount] = useState(50);
+
+  useEffect(() => {
+    if (!isGroupStaff || !id) return undefined;
+    let active = true;
+    supabase.rpc('hg_member_reliability', { p_group: id }).then(({ data, error }) => {
+      if (!active || error || !data?.ok || !Array.isArray(data.members)) return;
+      const map = {};
+      for (const row of data.members) if (row?.user_id) map[row.user_id] = row;
+      setReliabilityByUser(map);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [id, isGroupStaff]);
+
   return (
     <div className="space-y-4">
       {isGroupStaff && <MembershipCheck key={id+currentUserId} groupId={id} members={approvedMembers}/>}
@@ -244,7 +264,7 @@ export default function MembersTab({
             Members ({approvedMembers.length})
           </h3>
         </div>
-        {approvedMembers.map((member) => (
+        {approvedMembers.slice(0, visibleCount).map((member) => (
           <MemberRow
             key={member.id}
             member={member}
@@ -252,6 +272,7 @@ export default function MembersTab({
             // owner_id, not host_id - host badge never rendered.
             isHost={member.user_id === group?.owner_id}
             isOwnerViewing={isOwnerViewing}
+            reliability={isGroupStaff ? reliabilityByUser[member.user_id] : undefined}
             onToggleCoHost={(m, promote) => requestAction({
               eyebrow: 'Co-Host Access',
               title: promote ? `Make ${m.profiles?.display_name || 'This Member'} A Co-Host?` : `Remove Co-Host Access For ${m.profiles?.display_name || 'This Member'}?`,
@@ -274,6 +295,13 @@ export default function MembersTab({
             flagGroupId={isGroupStaff ? id : undefined}
           />
         ))}
+        {approvedMembers.length > visibleCount && (
+          <div className="p-3 border-t border-[#445E77]">
+            <button type="button" onClick={() => setVisibleCount((n) => n + 50)} className="cmd-btn cmd-btn-secondary w-full min-h-[44px]">
+              Show More Members ({approvedMembers.length - visibleCount} Remaining)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

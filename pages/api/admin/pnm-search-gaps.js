@@ -89,6 +89,20 @@ async function handler(req, res) {
           // body.review answers a safety report or a possible underage flag.
           const status=await answerStaffReview(adm,req.body.review,actor);
           if (status!==200) return res.status(status).json({success:false});
+        } else if (req.body?.mergeDuplicate && typeof req.body.mergeDuplicate === 'object') {
+          const { sourceGroupId, targetGroupId, reason } = req.body.mergeDuplicate;
+          const uuidRe = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+          if (typeof actor !== 'string' || !uuidRe.test(String(sourceGroupId || '')) || !uuidRe.test(String(targetGroupId || ''))
+              || sourceGroupId === targetGroupId || typeof reason !== 'string' || reason.trim().length < 5) {
+            return res.status(400).json({ success: false, error: 'Provide Two Distinct Group IDs And A Reason (5+ Characters).' });
+          }
+          const merged = await adm.rpc('hg_admin_merge_duplicate_group', {
+            p_source_group: sourceGroupId,
+            p_target_group: targetGroupId,
+            p_staff: actor,
+            p_reason: reason.trim().slice(0, 200),
+          });
+          if (merged.error) throw merged.error;
         } else {
         const report=typeof req.body?.resolveReport==='string';
         const id=report?req.body.resolveReport:req.body?.resolve;
@@ -106,6 +120,8 @@ async function handler(req, res) {
       const reports=await adm.rpc('hg_report_ops');
       // Player Journey over the requested window (?days=, 1 to 365). Counts only.
       const journey=await adm.rpc('hg_journey_ops',{p_days:days});
+      // Launch-Week Funnel & Health Telemetry (additive RPC; gracefully null if not yet installed).
+      const telemetry=await adm.rpc('hg_admin_launch_telemetry',{p_days:Math.min(days, 90)});
       // Feature switches, with who paused each and why (staff only).
       const switchRows=await adm.from('hg_feature_switches').select('key, enabled, reason, updated_at');
       // Open safety reports and age flags, with the names staff need to act.
@@ -116,7 +132,7 @@ async function handler(req, res) {
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3500);})
       ]).finally(()=>clearTimeout(timer));
       res.setHeader('Cache-Control','private, no-store');
-      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data,switches:switchRows.error?null:switchRows.data,review} });
+      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data,telemetry:telemetry.error?null:telemetry.data,switches:switchRows.error?null:switchRows.data,review} });
     }
     const { data, error } = await adm
       .from('pnm_search_gaps')

@@ -16,6 +16,9 @@ import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
 import {MAY_HAVE_CHANGED} from '../../lib/home-games/keepLastRead.mjs';
 import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
+import {loadDeskDisplayPrefs,saveDeskDisplayPrefs} from '../../lib/home-games/powerPack.mjs';
+import dynamic from 'next/dynamic';
+const GameNightPowerPack = dynamic(() => import('./GameNightPowerPack'), { ssr: false });
 
 // The last few page errors travel with a host's support report (cleaned and
 // bounded on the device and again on the server).
@@ -378,11 +381,17 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const [row,setRow]=useState(null);
   const [notice,tell]=useState('');
   const [busy,setBusy]=useState(false);
-  const [dark,dim]=useState(false);
-  const [large,enlarge]=useState(false);
+  const [dark,dim]=useState(()=>loadDeskDisplayPrefs().dark);
+  const [large,enlarge]=useState(()=>loadDeskDisplayPrefs().large);
   const [draft,setDraft]=useState(null);
   const [planning,plan]=useState(false);
   const [confirmAction,setConfirmAction]=useState(null);
+  useEffect(()=>{saveDeskDisplayPrefs({dark,large});},[dark,large]);
+  useEffect(()=>{
+    const onKey=(e)=>{if(e.key==='Escape'&&confirmAction)setConfirmAction(null);};
+    window.addEventListener('keydown',onKey);
+    return ()=>window.removeEventListener('keydown',onKey);
+  },[confirmAction]);
   const locked=useRef(false);
   const seq=useRef(0);
   const kept=useRef(null);
@@ -563,6 +572,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
       {canManage&&!stale&&!away&&<Insights key={JSON.stringify([groupId,userId,gameId,row.owner])} row={row} groupId={groupId} gameId={gameId} readEvidence={readEvidence}/>}
+      {!stale&&!away&&<GameNightPowerPack groupId={groupId} gameId={gameId} game={game} row={row} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
       {canManage&&!stale&&!away&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members} readEvidence={readEvidence} reviewDraft={announce}/>}
     </fieldset>}
     {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}

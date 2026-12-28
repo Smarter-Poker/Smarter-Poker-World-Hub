@@ -12,6 +12,7 @@ import { tabChunk } from './tabChunk';
 // needs it, so it stays its own download.
 const RSVPManager = tabChunk(() => import('../../commander/home-games/RSVPManager'));
 const HomeGameLineup = tabChunk(() => import('../HomeGameLineup'));
+const ManageSeriesAndModeration = tabChunk(() => import('../ManageSeriesAndModeration'));
 
 // Upcoming Games. Which game is open and its RSVPs live in the page, so they
 // survive a switch to another tab and back.
@@ -288,6 +289,7 @@ export default function EventsTab({
           <strong>{value}</strong><span>{label}</span>
         </div>)}
       </section>}
+      {isGroupStaff && group?.id && <ManageSeriesAndModeration groupId={group.id} group={group} onScheduled={fetchData} />}
       {target && !match && <p role="status">No Active Cash Game Matches This Link. Check The Schedule Or Tournaments.</p>}
       {upcoming.length === 0 ? (
         <div className="cmd-panel p-8 text-center">

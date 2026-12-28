@@ -332,6 +332,19 @@ export default function HomeGameQrPosterPage() {
             >
               {verified?.nextStartMs ? 'Download .ICS Calendar Invite' : 'Schedule An Upcoming Game For .ICS Invite'}
             </button>
+            {canPrint && shareUrl && (() => {
+              const slugMatch = /\/hub\/home-games\/([^/?#]+)/i.exec(shareUrl);
+              if (!slugMatch) return null;
+              const webcalHref = `webcal://smarter.poker/api/public/home-games/${encodeURIComponent(slugMatch[1])}/calendar.ics`;
+              return (
+                <a
+                  href={webcalHref}
+                  style={{ minHeight: 44, padding: '10px 18px', background: '#071931', color: '#8fd3ff', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 800, fontSize: 13.5, textAlign: 'center', textDecoration: 'none' }}
+                >
+                  Subscribe To Live Group Calendar (Webcal)
+                </a>
+              );
+            })()}
             <div data-testid="home-game-invite-copy-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
               <button
                 type="button"
