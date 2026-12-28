@@ -12,4 +12,5 @@ Now every test the change can have broken runs, a slow one too when it refused s
 two pushes runs always. The same replay finds all 27. A push that calls a database function nobody called before says so,
 because its other half may still be open in Club Arena.
 
-Guard: `__tests__/what-ci-refuses-is-refused-before-the-push.law.test.mjs`.
+**Withdrawn the same evening.** It made pushes crawl: up to 400 test files read from one external drive that every
+agent on the Mac shares. Tests no longer run before a push at all. See `2026-12-27-not-every-change-is-the-same.md`.

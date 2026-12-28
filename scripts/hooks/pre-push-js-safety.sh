@@ -22,7 +22,8 @@
 # 8. Broken imports — all import paths resolve to existing files
 # 9. Catch-block corruption — detects collapsed try/catch with orphaned code
 #    (the April 21, 2026 incident: 17 failed deploys from automated refactoring)
-# 10. TypeScript type checking via tsc --noEmit (only NEW errors block the push)
+# 10. (removed 2026-12-27) The type check checked out the whole site a second time on the author's
+#     drive and ran the compiler twice, on every push of a .ts file. GitHub runs it.
 # 11. Vercel build command sanity — vercel.json buildCommand must include --webpack
 #     when Next.js >= 15 is installed (Turbopack is default and breaks our codebase).
 #     Also checks next.config.js for deprecated keys (swcMinify, serverComponentsExternalPackages)
@@ -73,9 +74,6 @@ CONTENT_FILES=$(git diff --name-only --diff-filter=ACMR "$PUSH_BASE" "$CANDIDATE
 for file in $(printf '%s\n' "$CONTENT_FILES" | grep -E '\.(mjs|cjs)$'); do
     node --check "$file" || exit 1
 done
-if printf '%s\n' "$CHANGED_FILES" | grep -qE '(^|/)(AGENTS|CLAUDE|AGENT-PLAYBOOK|PUBLISHING)\.md$|^docs/agent-policy/|^\.agent/|^scripts/hooks/pre-push-js-safety\.sh$|^\.husky/pre-push$'; then
-    node --test tests/the-deploy-docs-name-the-live-route.test.mjs || exit 1
-fi
 
 if [ -z "$CHANGED_FILES" ]; then
     echo -e "${GREEN}✓ No changed files detected. Push allowed.${NC}"
@@ -99,12 +97,6 @@ if [ -n "$DEPLOY_CONFIG_FILES" ]; then
             exit 1
         fi
     done
-    if [ -f "__tests__/vercel-json-is-deployable.law.test.mjs" ]; then
-        if ! node --test __tests__/vercel-json-is-deployable.law.test.mjs; then
-            echo -e "${RED}  ✗ FATAL: vercel.json / package-lock deployability law failed.${NC}"
-            exit 1
-        fi
-    fi
     echo -e "${GREEN}  ✓ Deploy & config JSON passed validation.${NC}"
     echo ""
 fi
@@ -137,10 +129,6 @@ node -e "require.resolve('@babel/parser')" >/dev/null 2>&1 || {
     echo "PUSH BLOCKED: install locked private dependencies; @babel/parser is unavailable."
     exit 1
 }
-if printf '%s\n' "$ALL_JS_FILES" | grep -qE '\.(ts|tsx)$' && [ ! -x node_modules/.bin/tsc ]; then
-    echo "PUSH BLOCKED: install locked private dependencies; TypeScript is unavailable."
-    exit 1
-fi
 
 echo "Checking $(echo "$JS_FILES" | wc -l | tr -d ' ') changed file(s)..."
 echo ""
@@ -488,125 +476,6 @@ done
 
 if [ -z "$BROKEN_IMPORT_HITS" ]; then
     echo -e "${GREEN}  ✓ All local imports resolve to existing files.${NC}"
-fi
-
-echo ""
-echo "═══════════════════════════════════════════════════════"
-
-# ─── CHECK 10: TypeScript type checking ─────────────────────────────────
-# Only runs when TypeScript files are being pushed.
-# Strategy: compare tsc output BEFORE and AFTER the push — only NEW errors block.
-# Pre-existing type errors in unrelated files are ignored.
-echo ""
-echo "CHECK 10: TypeScript type checking (tsc --noEmit)..."
-
-TS_FILES=$(echo "$JS_FILES" | grep -E '\.(ts|tsx)$')
-
-if [ -n "$TS_FILES" ]; then
-    TSC_BIN="$(dirname "$0")/../node_modules/.bin/tsc"
-    [ -f "$TSC_BIN" ] || TSC_BIN="$(pwd)/node_modules/.bin/tsc"
-
-    if [ ! -f "$TSC_BIN" ]; then
-        echo "PUSH BLOCKED: TypeScript became unavailable during verification."
-        exit 1
-    else
-        echo "  Running tsc --noEmit --skipLibCheck (this takes ~15s)..."
-
-        # Get the baseline error count from the remote HEAD (pre-push state)
-        # by stashing the working state and checking out the remote HEAD
-        # --verify --quiet, and not a bare rev-parse. Without it, `git rev-parse
-        # "@{u}"` on a branch with NO UPSTREAM prints the literal string "@{u}"
-        # to stdout, writes its error to stderr and exits non-zero - so the
-        # fallback appends the real SHA and REMOTE_HEAD becomes TWO LINES:
-        #
-        #     @{u}
-        #     7f4c79e8...
-        #
-        # `git worktree add --detach "$DIR" "$REMOTE_HEAD"` then dies with
-        # "fatal: invalid reference: @{u}", this check reports "Could not create
-        # an isolated remote baseline", and the push is BLOCKED - for a branch
-        # whose only sin is not having been pushed yet. Which is every new branch
-        # whose first push failed for any other reason, and every push made
-        # without -u. Found 2026-09-01 when it blocked exactly that.
-        #
-        # 2026-11-28: the baseline is now PUSH_BASE, the merge-base with
-        # origin/main that every other check here already measures against.
-        # "@{u} or HEAD~1" was wrong after `git merge origin/main`: HEAD~1 is
-        # the branch's own previous commit, which predates main's new commits,
-        # so a type error that landed on MAIN was reported as "NEW ... introduced
-        # by this push" and blocked a branch that never touched that file.
-        REMOTE_HEAD="$PUSH_BASE"
-
-        # Run tsc on the CURRENT state (with our changes)
-        CURRENT_ERRORS=$("$TSC_BIN" --noEmit --skipLibCheck 2>&1 | grep '^src/' | sort)
-        CURRENT_COUNT=$(printf '%s\n' "$CURRENT_ERRORS" | grep -c 'error TS' 2>/dev/null || true)
-
-        # Run tsc on the REMOTE HEAD state (before our changes) in an isolated,
-        # detached worktree. Never use git stash here: stashes are shared across
-        # all worktrees, so popping one from a clean worktree can apply another
-        # developer's unrelated work and corrupt the checkout being pushed.
-        if [ -n "$REMOTE_HEAD" ]; then
-            BASELINE_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/sp-ts-baseline.XXXXXX" 2>/dev/null)
-            BASELINE_DIR="${BASELINE_ROOT}/worktree"
-
-            if [ -n "$BASELINE_ROOT" ] && \
-                git -c core.hooksPath=/dev/null worktree add --detach "$BASELINE_DIR" "$REMOTE_HEAD" >/dev/null 2>&1; then
-                # Reuse the installed dependencies without copying or mutating them.
-                ln -s "$(pwd)/node_modules" "$BASELINE_DIR/node_modules" 2>/dev/null || true
-                BASELINE_ERRORS=$(cd "$BASELINE_DIR" && \
-                    "$TSC_BIN" --noEmit --skipLibCheck 2>&1 | grep '^src/' | sort)
-                git -c core.hooksPath=/dev/null worktree remove --force "$BASELINE_DIR" >/dev/null 2>&1 || true
-                rmdir "$BASELINE_ROOT" 2>/dev/null || true
-            else
-                echo -e "${RED}  ✗ TYPESCRIPT: Could not create an isolated remote baseline.${NC}"
-                echo "    Refusing to compare against or modify the current worktree."
-                echo ""
-                BASELINE_ERRORS=""
-                ERRORS=$((ERRORS + 1))
-                [ -n "$BASELINE_ROOT" ] && rmdir "$BASELINE_ROOT" 2>/dev/null || true
-            fi
-
-            BASELINE_COUNT=$(printf '%s\n' "$BASELINE_ERRORS" | grep -c 'error TS' 2>/dev/null || true)
-        else
-            BASELINE_COUNT=0
-            BASELINE_ERRORS=""
-        fi
-
-        # Find errors that are NEW (in current but not in baseline). Keep this
-        # POSIX-compatible because Husky may invoke hooks through /bin/sh.
-        #
-        # Errors are compared by "file(line,col): error TSnnnn" only, not by the
-        # message text after it. tsc truncates long unions ("... 231 more ...")
-        # and the members it prints first depend on program/check order, so the
-        # SAME error printed differently in the baseline worktree and was
-        # reported as NEW (2026-11-28, src/lib/bankroll/calculations.ts:107).
-        ts_error_key() { sed -E 's/^(.*: error TS[0-9]+).*$/\1/'; }
-        BASELINE_KEYS=$(printf '%s\n' "$BASELINE_ERRORS" | grep 'error TS' | ts_error_key)
-        NEW_ERRORS=$(printf '%s\n' "$CURRENT_ERRORS" | grep 'error TS' | while IFS= read -r error_line; do
-            error_key=$(printf '%s\n' "$error_line" | ts_error_key)
-            if ! printf '%s\n' "$BASELINE_KEYS" | grep -Fqx "$error_key"; then
-                printf '%s\n' "$error_line"
-            fi
-        done)
-        NEW_COUNT=$(printf '%s\n' "$NEW_ERRORS" | grep -c 'error TS' 2>/dev/null || true)
-
-        if [ "$NEW_COUNT" -gt 0 ] 2>/dev/null && [ -n "$NEW_ERRORS" ]; then
-            echo -e "${RED}  ✗ TYPESCRIPT: ${NEW_COUNT} NEW type error(s) introduced by this push:${NC}"
-            echo "$NEW_ERRORS" | head -10 | while IFS= read -r line; do
-                echo "    $line"
-            done
-            [ "$NEW_COUNT" -gt 10 ] && echo "    ... and $((NEW_COUNT - 10)) more."
-            echo ""
-            echo "    Fix the type errors above before pushing."
-            echo "    (${CURRENT_COUNT} total errors exist; only NEW ones block the push)"
-            echo ""
-            ERRORS=$((ERRORS + 1))
-        else
-            echo -e "${GREEN}  ✓ No NEW TypeScript errors introduced (${CURRENT_COUNT} pre-existing, unchanged).${NC}"
-        fi
-    fi
-else
-    echo -e "${GREEN}  ✓ No .ts/.tsx files changed. Skipping TypeScript check.${NC}"
 fi
 
 echo ""

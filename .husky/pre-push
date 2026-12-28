@@ -1,14 +1,15 @@
 #!/bin/sh
-# ─────────────────────────────────────────────────────────────────────────────
-# WORLD HUB PRE-PUSH — the union, and it runs both halves INDEPENDENTLY.
+# WORLD HUB PRE-PUSH: a few seconds, and it runs NO TESTS (2026-12-27, owner order).
 #
-# The version this replaces exited 0 early with "No JS/TS files changed. Push
-# allowed." A push carrying only public/hub/club-arena/** has no JS/TS files by
-# that filter — so the Club Arena bundle checks were skipped by exactly the
-# pushes they exist to inspect. Running the two gates as separate scripts makes
-# that structurally impossible rather than a comment asking someone to be
-# careful.
-# ─────────────────────────────────────────────────────────────────────────────
+# Dan: "A newly added repository hook automatically selected dozens of unrelated tests, and disk I/O
+# made them crawl. That, not the avatar, is causing this delay." Every fault that ever reached main
+# was given a test here, and nobody weighed what a push waits for. The last addition ran up to 400
+# test files from an external drive beside other agents doing the same.
+#
+# Tests belong to GitHub, which has a machine for each of them. What stays here protects the push
+# itself: the branch is still open, the pushed commit is the one on disk, the changed files parse.
+# Never add `node --test`, `python3` or a scan of the whole tree.
+# Law: a-push-runs-no-tests
 ROOT=$(git rev-parse --show-toplevel)
 # Read-only policy preflight; do not install dependencies or publish here.
 if ! command -v node >/dev/null 2>&1 && [ -x /opt/homebrew/bin/node ]; then
@@ -28,90 +29,16 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 node "$ROOT/scripts/ci/execution-preview.mjs" || exit 1
-node --test "$ROOT/tests/agent-execution-preview.test.mjs" || exit 1
 node "$ROOT/docs/agent-policy/agent-policy.mjs" check || exit 1
-node --test "$ROOT/docs/agent-policy/agent-policy.test.mjs" || exit 1
-FAIL=0
 
-node --test "$ROOT/__tests__/business-hub-guide.test.mjs" "$ROOT/__tests__/business-hub-guide-render.test.mjs" "$ROOT/__tests__/business-hub-guide-activity.test.mjs" "$ROOT/__tests__/business-hub-product-truth.test.mjs" || FAIL=1
-
-node --test "$ROOT/__tests__/explicit-table-access.test.mjs" "$ROOT/__tests__/a-replaced-function-pins-its-installed-body.law.test.mjs" "$ROOT/__tests__/public-rpc-names-do-not-trip-orphaned-checks.law.test.mjs" || FAIL=1
-node "$ROOT/scripts/ci/check-explicit-table-access.mjs" || FAIL=1
-
-# Live-schema contract gate: runs whenever pushed commits touch migrations,
-# the schema manifest, or app code under src/ or pages/. Skips gracefully only
-# when node_modules is absent or no relevant paths changed.
-if [ -d "$ROOT/node_modules" ] && git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/world-hub-schema-manifest.json src pages | grep -q .; then
-  node "$ROOT/scripts/ci/test-world-hub-schema-contract.mjs" || FAIL=1
-fi
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-explicit-crash-log-access.py | grep -qE 'explicit_service_crash_log_access|test-explicit-crash-log-access'; then
-  python3 "$ROOT/scripts/ci/test-explicit-crash-log-access.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-explicit-direct-caller-access.py | grep -qE 'explicit_direct_caller_table_access|test-explicit-direct-caller-access'; then
-  python3 "$ROOT/scripts/ci/test-explicit-direct-caller-access.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-pokeriq-browser-structural-privileges.py | grep -qE 'browser_roles_have_no_table_maintenance_rights|test-pokeriq-browser-structural-privileges'; then
-  python3 "$ROOT/scripts/ci/test-pokeriq-browser-structural-privileges.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-reviewed-legacy-table-access.py scripts/ci/reviewed-legacy-table-access.json | grep -qE 'explicit_reviewed_legacy_caller_access|test-reviewed-legacy-table-access|reviewed-legacy-table-access.json'; then
-  python3 "$ROOT/scripts/ci/test-reviewed-legacy-table-access.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-mention-notification-trigger.py | grep -qE 'mention_notification_trigger_authorization|test-mention-notification-trigger'; then
-  python3 "$ROOT/scripts/ci/test-mention-notification-trigger.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-reviewed-invoker-access.py scripts/ci/reviewed-invoker-access.json scripts/ci/reviewed-invoker-function-fixtures.json | grep -qE 'explicit_reachable_invoker_and_view_access|test-reviewed-invoker-access|reviewed-invoker-'; then
-  python3 "$ROOT/scripts/ci/test-reviewed-invoker-access.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-reviewed-baseline-caller-access.py scripts/ci/reviewed-baseline-caller-access.json | grep -qE 'explicit_legacy_baseline_caller_access|test-reviewed-baseline-caller-access|reviewed-baseline-caller-access.json'; then
-  python3 "$ROOT/scripts/ci/test-reviewed-baseline-caller-access.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-premium-self-issuance-access.py tests/fixtures/premium-private-debit-20261020.sql | grep -qE 'premium_access_refuses_browser_self_issuance|test-premium-self-issuance-access|premium-private-debit'; then
-  python3 "$ROOT/scripts/ci/test-premium-self-issuance-access.py" || FAIL=1
-fi
-
-if git diff --name-only origin/main...HEAD -- supabase/migrations scripts/ci/test-home-report-moderation-trigger.py | grep -qE 'home_report_moderation_trigger_authorization|test-home-report-moderation-trigger'; then
-  python3 "$ROOT/scripts/ci/test-home-report-moderation-trigger.py" || FAIL=1
-fi
-
-# ── The pull request for this branch may already be MERGED (2026-09-06) ─────
-# Autopilot squash-merges the instant the required checks pass, so a push made
-# afterwards lands on a CLOSED pull request, changes nothing and exits 0. That
-# is how #1387 shipped one of its three commits: the push succeeded, the PR
-# read "merged", and a CI fix plus two file deletions reached nobody.
-#
-# FIRST, and it exits rather than setting FAIL, because if the push cannot
-# deliver the work there is no point spending a minute proving the work is
-# good. Fails open on a missing token, no network, or any unclear answer.
+# The pull request for this branch may already be MERGED (2026-09-06): a push
+# after that lands on a closed pull request, changes nothing and exits 0.
 bash "$ROOT/scripts/guard-merged-branch.sh" || exit 1
 
-bash "$ROOT/scripts/hooks/pre-push-js-safety.sh"   "$@" || FAIL=1
+FAIL=0
+bash "$ROOT/scripts/hooks/pre-push-js-safety.sh" "$@" || FAIL=1
 
-# The tests that name a file this push changes or list its folder, and the
-# security review GitHub would ask for ten minutes from now (2026-12-27).
-node "$ROOT/scripts/ci/first-try-checks.mjs" || FAIL=1
-
-# Dan, 2026-08-31: "REMOVE ANY AND ALL M BARS AS THEY ARE BANNED FROM USE."
-# Club Arena has had this gate since 2026-08-27; the apex site never did, so
-# every page it serves was unchecked. Comments are stripped before scanning, so
-# this only ever speaks about text a person can actually read.
-node "$ROOT/scripts/ci/check-ui-text.mjs" || FAIL=1
-
-# The other half of the same instruction, and until now the asymmetric half.
-# check-title-case has run in CI since it landed, but not here - so the em dash
-# rule was answered before a push and the capitalization rule only after one.
-# Both gates are cheap and both read the same files; there is no reason for a
-# developer to learn about one of them a minute later than the other.
-node "$ROOT/scripts/ci/check-title-case.mjs" || FAIL=1
-
-# Remind early when a branch touches sensitive CODEOWNERS paths so the PR is
-# opened with "## Security review:" on the first push instead of failing CI.
+# GitHub refuses a change to a sensitive path without this section.
 SENSITIVE_PATHS=$(git diff --name-only origin/main...HEAD -- pages/api/webhooks supabase/migrations 2>/dev/null | head -n 5 | tr '\n' ' ')
 if [ -n "$SENSITIVE_PATHS" ]; then
   echo "[pre-push advisory] Sensitive CODEOWNERS paths changed (${SENSITIVE_PATHS% }). Include a \"## Security review:\" section in the PR body."
