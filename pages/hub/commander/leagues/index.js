@@ -16,6 +16,8 @@ import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import { getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import LeagueCareerHallOfFamePanel from '../../../../src/components/commander/LeagueCareerHallOfFamePanel';
+import CalendarSubscribeButton from '../../../../src/components/commander/CalendarSubscribeButton';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import {
@@ -609,12 +611,22 @@ export default function LeaguesPage() {
             </div>
           )}
 
-          <AllTimeVenueLeadersSection
+          <LeagueCareerHallOfFamePanel
             venues={venueOptions}
             selectedVenueId={selectedCareerVenueId}
             onSelectVenue={setSelectedCareerVenueId}
             mounted={mounted}
+            collapsible={true}
+            defaultOpen={false}
           />
+
+          {(filteredLeagues[0]?.id || selectedCareerVenueId || venueOptions[0]?.id) && (
+            <CalendarSubscribeButton
+              leagueId={filteredLeagues[0]?.id || null}
+              venueId={!filteredLeagues[0]?.id ? (selectedCareerVenueId || venueOptions[0]?.id || null) : null}
+              label="Subscribe League Schedule (.ICS)"
+            />
+          )}
 
           <LeagueRankingsSection
             data={rankingsData}

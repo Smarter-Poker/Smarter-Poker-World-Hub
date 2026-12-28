@@ -18,6 +18,9 @@ import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalH
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
 import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel.jsx';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import ExpressDoorPassModal from '../../../../src/components/commander/ExpressDoorPassModal';
+import CalendarSubscribeButton from '../../../../src/components/commander/CalendarSubscribeButton';
+import LeagueCareerHallOfFamePanel from '../../../../src/components/commander/LeagueCareerHallOfFamePanel';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
 
@@ -488,6 +491,15 @@ export default function VenueDetailPage({ seoVenue = null }) {
             {tLocale('kiosk_check_in')}
           </button>
 
+          {/* First-Visit Express Door Pre-Check & QR Pass */}
+          <ExpressDoorPassModal venueId={venue.id || id} venueName={venue.name} />
+
+          {/* 1-Tap Venue Calendar (.ics) Download & Subscription */}
+          <CalendarSubscribeButton
+            venueId={venue.id || id}
+            label="Venue Tournament Calendar (.ICS)"
+          />
+
           {/* In-Seat Mobile Table-Transfer Queue & Live Runner Order Tracker */}
           <InSeatServiceAndTransferPanel venueId={venue.id} venueName={venue.name} />
 
@@ -629,6 +641,15 @@ export default function VenueDetailPage({ seoVenue = null }) {
 
           {/* Active Poker Leagues */}
           <VenueActiveLeagues venueId={venue.id} enabled={true} />
+
+          {/* All-Time Career & Hall Of Fame */}
+          <LeagueCareerHallOfFamePanel
+            venueId={venue.id || id}
+            venueName={venue.name}
+            mounted={true}
+            collapsible={true}
+            defaultOpen={false}
+          />
 
           {/* Promotions */}
           {promotions.length > 0 && (

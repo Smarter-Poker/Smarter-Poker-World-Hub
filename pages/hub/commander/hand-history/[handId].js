@@ -342,9 +342,47 @@ function Hand({ handId, ready }) {
           })()}
 
           {/* Your Cards */}
-          <div className="cmd-panel p-4">
-            <p className="text-sm text-[#9FB3C8] mb-2">Your Hand (Seat {hand.player_seat})</p>
+          <div className="cmd-panel p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-sm text-[#9FB3C8]">Your Hand (Seat {hand.player_seat})</p>
+              {Boolean(hand.rfid_captured) && hand.embargo_cleared !== false && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    data-testid="detail-rfid-stream-badge"
+                    className="px-2.5 py-0.5 rounded bg-[#1054AE]/30 border border-[#1054AE] text-xs font-bold text-[#F2F7FF]"
+                  >
+                    RFID Stream
+                  </span>
+                  {(Boolean(hand.has_showdown_cards) || (Array.isArray(hand.showdown_cards) && hand.showdown_cards.length > 0)) && (
+                    <span
+                      data-testid="detail-rfid-showdown-badge"
+                      className="px-2.5 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-bold text-[#10B981]"
+                    >
+                      Hole-Card Showdown
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
             <CardDisplay cards={hand.player_cards} size="lg" />
+            {Boolean(hand.rfid_captured) && Array.isArray(hand.showdown_cards) && hand.showdown_cards.length > 0 && (
+              <div className="pt-2 border-t border-[#445E77]/60">
+                <p className="text-xs text-[#BDD0E2] mb-2">Embargo-Cleared Showdown Hole Cards</p>
+                <div className="flex flex-wrap gap-2">
+                  {hand.showdown_cards.map((sd, idx) => (
+                    <div
+                      key={`detail-sd-${sd.seat || idx}`}
+                      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#040D18] border border-[#445E77]"
+                    >
+                      {sd.seat && (
+                        <span className="text-xs font-bold text-[#BDD0E2]">{`Seat ${sd.seat}`}</span>
+                      )}
+                      <CardDisplay cards={sd.cards} size="sm" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Final Board */}
