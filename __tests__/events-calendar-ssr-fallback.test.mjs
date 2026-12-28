@@ -28,8 +28,6 @@ async function calendarHarness() {
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': await import('../src/lib/poker-near-me/constants.mjs'),
     '../../src/lib/poker-near-me/localDiscovery.mjs': require('../src/lib/poker-near-me/localDiscovery.mjs'),
-    '../../src/lib/poker-near-me/manualOrigin.mjs': await import('../src/lib/poker-near-me/manualOrigin.mjs'),
-    '../../src/components/poker-near-me/useOriginPicker': () => ({ manual: false, open() {}, picker: null }),
     '../../src/lib/poker-near-me/mapPoint.mjs': await import('../src/lib/poker-near-me/mapPoint.mjs'),
     // A computer, where the calendar still asks the browser. A phone enters a ZIP or drops a pin (#5071).
     '../../src/lib/poker-near-me/manualOrigin.mjs': { manualOnly: () => false },
