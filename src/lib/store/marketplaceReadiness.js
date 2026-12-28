@@ -168,10 +168,28 @@ async function catalogReadiness(client, {
     }
 
     const complete = itemResult.complete && variantResult.complete;
+    // Everything off sale is the owner's choice and the rest of the store still
+    // sells. A catalog with no rows at all is a lost table. On 2026-12-28 the last
+    // item went off sale and this probe reported the database down every 15 minutes.
+    let nothingOnSale = false;
+    if (complete && itemResult.count === 0) {
+      const listed = await withTimeout(
+        'marketplace catalog',
+        async () => {
+          const { data, error } = await client.from('merchandise_items').select('id')
+            .order('id', { ascending: true }).range(0, 0);
+          if (error) throw error;
+          return data;
+        },
+        timeoutMs
+      );
+      nothingOnSale = Array.isArray(listed) && listed.length > 0;
+    }
     return {
       reachable: true,
       complete,
       total: itemResult.count,
+      nothingOnSale,
       loaded: itemResult.rows.length,
       variantsTotal: variantResult.count,
       variantsLoaded: variantResult.rows.length,
@@ -183,7 +201,8 @@ async function catalogReadiness(client, {
         && manualItems === 0
         && printfulItems === itemResult.rows.length
         && fulfillmentReady === printfulItems,
-      reason: complete ? null : 'catalog_health_limit_exceeded',
+      reason: !complete ? 'catalog_health_limit_exceeded'
+        : itemResult.count === 0 && !nothingOnSale ? 'catalog_empty' : null,
       latencyMs: elapsed(startedAt),
     };
   } catch (error) {
@@ -191,6 +210,7 @@ async function catalogReadiness(client, {
       reachable: false,
       complete: false,
       total: 0,
+      nothingOnSale: false,
       loaded: 0,
       variantsTotal: 0,
       variantsLoaded: 0,
@@ -333,6 +353,7 @@ async function runMarketplaceReadiness({
     reachable: false,
     complete: false,
     total: 0,
+    nothingOnSale: false,
     loaded: 0,
     variantsTotal: 0,
     variantsLoaded: 0,
@@ -389,7 +410,7 @@ async function runMarketplaceReadiness({
   const supabaseHealthy = supabaseConfigured
     && catalog.reachable === true
     && catalog.complete === true
-    && catalog.total > 0
+    && (catalog.total > 0 || catalog.nothingOnSale === true)
     && schemaVersion.markerReady === true;
   const stripeHealthy = stripeConfigured && stripe.reachable === true;
   const printfulHealthy = printfulConfigured && printful.reachable === true;
@@ -435,6 +456,7 @@ async function runMarketplaceReadiness({
       reachable: catalog.reachable,
       complete: catalog.complete,
       total: catalog.total,
+      nothingOnSale: catalog.nothingOnSale === true,
       loaded: catalog.loaded,
       variantsTotal: catalog.variantsTotal,
       variantsLoaded: catalog.variantsLoaded,

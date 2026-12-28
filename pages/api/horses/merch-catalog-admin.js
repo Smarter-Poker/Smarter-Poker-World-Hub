@@ -267,7 +267,11 @@ async function loadCatalog(supabase) {
 }
 
 /**
- * Recompute merchandise_items.has_variants from the live variant rows.
+ * Recompute merchandise_items.has_variants from the variant rows, on sale or not.
+ *
+ * It says the product needs a size or colour, so it may not turn false because
+ * every size is off sale: checkout reads false as "sold without a choice", with
+ * no stock limit, and would take money for a hoodie with no size (2026-12-28).
  *
  * NEVER THROWS (re-verification M-5). This runs AFTER the primary write has
  * landed and been audited: a variant is already archived, created or updated
@@ -284,8 +288,7 @@ async function syncHasVariants(supabase, itemId, requestId) {
   const { count, error } = await supabase
     .from('merchandise_item_variants')
     .select('id', { count: 'exact', head: true })
-    .eq('item_id', itemId)
-    .eq('is_active', true);
+    .eq('item_id', itemId);
   if (error) {
     console.error(`${tag}: variant count failed:`, error.message || error);
     return { synced: false, hasVariants: null, reason: 'variant_count_failed' };

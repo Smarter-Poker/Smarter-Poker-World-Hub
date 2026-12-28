@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { access, readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import test from 'node:test';
+import { createRouteContext, fakeSupabase, loadModule } from './helpers/api-route-vm.mjs';
+import * as apiEnvelope from '../src/lib/horses/apiEnvelope.js';
+import * as validate from '../src/lib/horses/validate.js';
 
 const ROOT = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, ROOT), 'utf8');
@@ -97,4 +101,33 @@ test('Stable Admin and storefront are wired to the editable expanded catalog', a
   assert.match(checkout, /fulfillmentMode: automaticFulfillment \? 'automatic' : 'manual'/);
   assert.match(checkout, /catalogProvider/);
   assert.doesNotMatch(checkout, /FULFILLMENT_NOT_CONFIGURED/);
+});
+
+// Checkout reads has_variants=false as "sold without a choice" and with no stock limit.
+// Staff set the stock of one size before putting it on sale, and the product stopped
+// asking for a size (found 2026-12-28, before any product was put back on sale).
+test('a product whose sizes are all off sale still needs a size', async () => {
+  const SIZE = '99999999-9999-4999-8999-999999999999';
+  const context = createRouteContext({ console, require: createRequire(new URL('pages/api/horses/merch-catalog-admin.js', ROOT)) });
+  const route = await loadModule('pages/api/horses/merch-catalog-admin.js', {
+    operatorRoute: { withOperatorRoute: (_spec, handler) => handler },
+    permissions: { PERMISSIONS: { CONSOLE_READ: 'r', CATALOG_WRITE: 'w' } },
+    apiEnvelope: { ...apiEnvelope },
+    operatorAudit: { auditOperatorAction: async () => ({ ok: true }) },
+    dbErrors: { mapDbError: (error) => error },
+    validate: { ...validate },
+  }, context);
+  for (const [method, change] of [['PATCH', { stock: 50 }], ['DELETE', {}]]) {
+    const db = fakeSupabase({
+      tables: {
+        merchandise_items: [{ id: 'signature-hoodie', has_variants: true, is_active: false }],
+        merchandise_item_variants: [{ id: SIZE, item_id: 'signature-hoodie', is_active: false, stock: 0, metadata: {} }],
+      },
+    });
+    const answer = await route.namespace.handle({
+      req: {}, res: {}, op: {}, db, method, body: { entity: 'variant', id: SIZE, ...change },
+    });
+    assert.deepEqual([answer.hasVariantsSynced, answer.hasVariants], [true, true], method);
+    assert.equal(db.tables.merchandise_items[0].has_variants, true, method);
+  }
 });

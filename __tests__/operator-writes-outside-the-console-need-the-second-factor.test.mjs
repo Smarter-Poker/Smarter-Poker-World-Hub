@@ -222,3 +222,40 @@ test('legitimate: an operator with no enrolled factor still refunds (marked), an
     assert.notEqual(queue.res.statusCode, 403);
     assert.notEqual(queue.res.statusCode, 503);
 });
+
+// The first Printful order (2026-10-12) stayed 'processing' for eleven weeks and no
+// staff screen listed it: the queue asked only for hand-fulfilled or flagged orders.
+test('the staff order queue lists an automatic order the provider never reported shipped', async () => {
+    const context = createRouteContext({ process: { env: ENV }, Date, JSON, Object, Number, String, Set });
+    const route = await loadModule('pages/api/store/fulfillment-operations.js', {
+        'node:crypto': { createHash: nodeCrypto.createHash },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
+        apiErrorHandler: { reportApiError() {} },
+        serverAuth: { getServerUserWithFallback: async () => ({ user: { id: OPERATOR }, error: null }) },
+        privateCommerceResponse: { setPrivateCommerceResponse() {} },
+        operatorRoute: await operatorRule(context),
+        supabaseServerClient: {
+            createClient: () => ({
+                from: (table) => {
+                    const chain = {
+                        or(filter) { filters.push(filter); return chain; },
+                        maybeSingle: async () => ({ data: { id: OPERATOR, is_admin: true }, error: null }),
+                        limit: async () => ({ data: [], error: null }),
+                    };
+                    for (const step of ['select', 'eq', 'in', 'order']) chain[step] = () => chain;
+                    assert.ok(['profiles', 'merchandise_orders'].includes(table));
+                    return chain;
+                },
+            }),
+        },
+    }, context);
+    const filters = [];
+    const res = response();
+    await route.namespace.default({ method: 'GET', query: {}, headers: { authorization: 'Bearer operator-token' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(filters.length, 1);
+    const [, before] = /and\(metadata->>fulfillment_mode\.eq\.automatic,status\.in\.\(paid,processing\),created_at\.lt\.([^)]+)\)$/.exec(filters[0]);
+    const days = (Date.now() - Date.parse(before)) / 86_400_000;
+    assert.ok(days >= 14 && days < 14.01, `overdue after 14 days, got ${days}`);
+    assert.match(filters[0], /^metadata->>fulfillment_mode\.eq\.manual,metadata->>needs_review\.eq\.true,/);
+});

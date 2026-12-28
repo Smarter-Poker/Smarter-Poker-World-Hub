@@ -17,10 +17,15 @@ const { declaredObjects, rpcArgumentSets } = await import('../scripts/ci/check-m
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-function queryResult(rows, count = rows.length) {
+function queryResult(allRows, count = allRows.length) {
+  let rows = allRows;
   return {
     select() { return this; },
-    eq() { return this; },
+    // As the database does: a row that does not say is on sale.
+    eq(column, value) {
+      if (column === 'is_active') rows = rows.filter((row) => (row.is_active ?? true) === value);
+      return this;
+    },
     order() { return this; },
     range(from, to) {
       return Promise.resolve({ data: rows.slice(from, to + 1), count, error: null });
@@ -197,6 +202,29 @@ test('missing provider configuration is explicit and does not attempt external c
   assert.equal(result.dependencies.supabase.reason, 'missing_configuration');
   assert.equal(result.dependencies.stripe.reason, 'missing_configuration');
   assert.equal(result.dependencies.printful.reason, 'missing_configuration');
+});
+
+// 2026-12-28: the last item went off sale and the 15 minute health job reported
+// "supabase not_ready" 53 times in a row while the database answered in 48 ms.
+test('a store with everything off sale is healthy, and a catalog with no rows is not', async () => {
+  const run = (items) => runMarketplaceReadiness({
+    env: {
+      NEXT_PUBLIC_SUPABASE_URL: 'https://project.invalid',
+      SUPABASE_SERVICE_ROLE_KEY: 'service-role-secret',
+      STRIPE_SECRET_KEY: 'sk_test_secret',
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_test_public',
+      STRIPE_WEBHOOK_SECRET: 'whsec_marketplacefixture1234',
+    },
+    createClient: () => marketplaceClient({ items }),
+    fetchImpl: async () => ({ ok: true, status: 200 }),
+    resolvePrintfulMapping: resolveMapping,
+    isPrintfulReady: () => false,
+  });
+  const offSale = await run([{ id: 'hoodie', is_active: false, has_variants: true, metadata: {} }]);
+  assert.deepEqual([offSale.ready, offSale.checks.supabase, offSale.catalog.total, offSale.catalog.nothingOnSale], [true, true, 0, true]);
+  assert.equal(offSale.capabilities.cardCheckout, true, 'VIP and Diamonds still sell');
+  const lost = await run([]);
+  assert.deepEqual([lost.ready, lost.checks.supabase, lost.catalog.nothingOnSale, lost.catalog.reason], [false, false, false, 'catalog_empty']);
 });
 
 test('deferred Printful does not take card and diamond checkout offline', async () => {
