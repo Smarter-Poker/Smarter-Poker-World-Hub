@@ -22,5 +22,5 @@ export default function handler(req, res) {
   if (req.method === 'HEAD') {
     return res.status(200).end();
   }
-  return res.status(200).json(buildHomeGamesJsonFeed());
+  return res.status(200).send(JSON.stringify(buildHomeGamesJsonFeed()));
 }

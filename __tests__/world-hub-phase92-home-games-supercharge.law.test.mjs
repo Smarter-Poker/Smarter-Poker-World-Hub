@@ -161,6 +161,10 @@ test('Phase 92: RSS 2.0 and JSON Feed 1.1 share the exact same 26-item catalog w
   assert.equal(jfeed.items.length, 26);
   assert.ok(jfeed.items.some((i) => i.url.endsWith('/club-commander/2027-home-game-benchmark')));
   assert.ok(jfeed.items.some((i) => i.url.endsWith('/club-commander/home-game-cash-settlement-and-ledger-software')));
+  const jfeedRoute = read('pages/api/feeds/home-games.json.js');
+  assert.ok(jfeedRoute.includes('application/feed+json; charset=utf-8'), 'JSON Feed route must set application/feed+json header');
+  assert.ok(jfeedRoute.includes('.send(JSON.stringify('), 'JSON Feed route must use .send(JSON.stringify(...)) so Next.js res.json() never overwrites application/feed+json');
+  assert.equal(jfeedRoute.includes('res.status(200).json('), false, 'JSON Feed route must never call res.status(200).json()');
 });
 
 test('Phase 92: UI wiring across director, QR poster, partners, and state GEO pages', () => {
