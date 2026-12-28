@@ -1087,3 +1087,37 @@ test('a player picking a seat can show a private membership QR and hide it by cl
   await expect(page.getByRole('button',{name:'Show Membership Code'})).toBeVisible();
   await expect(qr).toHaveCount(0);
 });
+
+test('host actions: recover a device copy, save once and review the previous zone without silently changing it',async({browser,baseURL})=>{
+  const page=await hostPhone(browser,baseURL!);
+  const updates: unknown[]=[];
+  const original='2026-12-20T10:00:00Z';
+  let group={...room.group(),visibility:'private',updated_at:original};
+  await page.route('**'+groupApi,route=>{
+    const req=route.request();
+    if(req.method()==='PATCH'){
+      const update=req.postDataJSON();
+      updates.push(update);
+      group={...group,timezone:update.timezone,updated_at:'2026-12-20T10:02:00Z'};
+    }
+    return route.fulfill({json:{success:true,group}});
+  });
+  await page.goto(managePath+'?tab=settings');
+  const zone=page.locator('#hg-setting-zone');
+  await zone.fill('America/New_York');
+  await page.getByRole('button',{name:'Save Defaults On This Device For One Hour'}).click();
+  await page.evaluate(()=>sessionStorage.clear());
+  await page.reload();
+  await page.getByRole('button',{name:'Review Unsaved Defaults'}).click();
+  await expect(zone).toHaveValue('America/New_York');
+  await page.getByRole('button',{name:'Save Settings',exact:true}).click();
+  const undo=page.getByRole('button',{name:'Review My Previous Defaults'});
+  await expect(undo).toBeVisible();
+  await page.reload();
+  await undo.click();
+  await expect(zone).toHaveValue('America/Chicago');
+  await noSidewaysScroll(page,'reviewing previous timezone');
+  await page.getByRole('button',{name:'Discard Edits'}).click();
+  await expect(zone).toHaveValue('America/New_York');
+  expect(updates).toEqual([{timezone:'America/New_York',expected_updated_at:original}]);
+});

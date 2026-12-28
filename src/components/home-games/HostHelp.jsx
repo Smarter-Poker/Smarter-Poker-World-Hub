@@ -4,6 +4,8 @@ import {nextGame} from '../../lib/home-games/playerSchedule.mjs';
 import {transferCandidates} from '../../lib/home-games/hostTools.mjs';
 import {hostTopics,diagnose} from '../../lib/home-games/hostHelp.mjs';
 
+import {evidenceAnswer,suggestedDraft} from '../../lib/home-games/hostForecast.mjs';
+import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {hostSuggestion} from '../../lib/home-games/hostPreparation.mjs';
 import {HOST_GUIDE_PATH,HOST_GUIDE_SECTIONS} from '../../lib/home-games/hostGuide.mjs';
 
@@ -88,39 +90,57 @@ function HostAcademy({userId}) {
 // Help And Troubleshooting: each question is answered by checking this
 // group's own data (see diagnose in hostHelp.mjs), read when the section opens.
 export default function HostHelp(props){
-  return <><HelpForGame key={props.groupId+':'+props.gameId+':'+props.row.owner} {...props}/><HostAcademy key={props.userId} userId={props.userId}/></>;
+  return <><HelpForGame key={JSON.stringify([props.groupId,props.userId,props.gameId,props.row.owner])} {...props}/><HostAcademy key={props.userId} userId={props.userId}/></>;
 }
-function HelpForGame({groupId,row,gameId,events=[],members=[]}){
-  const [facts,setFacts]=useState(null);
+function FillDraft({children}){
+  const switches=useHomeFeatureSwitches();
+  return switches.fill_my_game?children:<p>Smart Fill Is Paused.</p>;
+}
+function HelpForGame({groupId,row,gameId,events=[],members=[],readEvidence,reviewDraft}){
+  const [snapshot,setFacts]=useState(null);
+  let facts=snapshot;
   const seq=useRef(0);
   const [question,ask]=useState('');
   const topics=hostTopics(question);
   const selected=row.games.find(e=>e.id===gameId);
-  const answer=hostSuggestion(question,row,selected);
+  const current=row.staff && (row.game||'')===(gameId||'');
+  const draft=current&&reviewDraft?suggestedDraft(question,row,selected):null;
+  const review=draft&&<button type="button" onClick={()=>reviewDraft(draft.audience,draft.message)}>{draft.label}</button>;
+  const local=current?hostSuggestion(question,row,selected):'';
+  const answer=current&&facts&&!/emergency|cancel|delay|reschedule/i.test(question)?
+    evidenceAnswer(question,facts.room,selected,row.counts,facts.report)||local:local;
+  useEffect(()=>()=>{seq.current++;},[]);
   async function load(){
     const n=++seq.current;
     const call=(fn,args)=>supabase.rpc(fn,args).then(r=>r.error?null:r.data,()=>null);
-    const [listing,report,host,open]=await Promise.all([
+    setFacts(null);
+    const [listing,report,host,open,room]=await Promise.all([
       row.owner?call('hg_listing',{p_group_id:groupId,p_changes:null}):Promise.resolve(null),
       call('hg_alert_control',{p_group_id:groupId,p_mode:'report',p_settings:null}),
       call('hg_alert_control',{p_group_id:groupId,p_mode:'host',p_settings:null}),
       call('hg_alert_control',{p_group_id:groupId,p_mode:'events',p_settings:null}),
+      readEvidence?.()||null,
     ]);
     if(n!==seq.current)return;
     const upcoming=events.filter(e=>['scheduled','confirmed'].includes(e.status));
     const game=selected ? {...events.find(e=>e.id===gameId),...selected} : events.find(e=>e.id===gameId && e.status==='in_progress') ||
       nextGame(upcoming.filter(e=>e.id===gameId),row.zone) || nextGame(upcoming,row.zone);
     const tables=Array.isArray(open)&&game?(open.find(g=>g.id===game.id)?.openTables||[]).length:null;
-    setFacts({groupId,owner:!!row.owner,staff:!!row.staff,listing,report:Array.isArray(report)?report:null,
+    setFacts({groupId,room,owner:!!row.owner,staff:!!row.staff,listing,report:Array.isArray(report)?report:null,
       hostMuted:host?.muted||null,game,openTables:Array.isArray(open)?(game?tables:0):null,
       counts:game&&game.id===row.game?row.counts:null,
       coHosts:Array.isArray(members)?transferCandidates(members,row.owner_id).length:null});
+  }
+  // Counts and event status also refresh while help is open.
+  if(facts&&selected&&facts.game?.id===row.game) {
+    facts={...facts,counts:row.counts,game:{...facts.game,...selected}};
   }
   return <details onToggle={e=>{if(e.target!==e.currentTarget)return;if(e.currentTarget.open)void load();else{seq.current++;setFacts(null);}}}>
     <summary>Help And Troubleshooting</summary>
     {!facts&&<p role="status">Checking Your Group</p>}
     <p>Jarvis Checks This Game On Your Device. Questions Stay Here And Nothing Is Sent To Players.</p>
-    <nav>{['Which Start Time Is Best?','How Many Players Do We Expect?','Who Has Not Replied?','Plan A Blind Structure'].map(q=>
+    <nav>{['Which Start Time Is Best?','How Many Players Do We Expect?','Who Has Not Replied?','Plan A Blind Structure',
+      'Forecast Check-Ins','Compare Weekdays','Compare Stakes','What Are Players Requesting?','Which Alerts Were Read?','Draft A Reconfirmation'].map(q=>
       <button key={q} type="button" aria-pressed={question===q} onClick={()=>ask(q)}>{q}</button>)}</nav>
     <label>Find Help For This Game
       <input type="search" autoComplete="off" spellCheck={false} style={{fontSize:16}}
@@ -134,7 +154,8 @@ function HelpForGame({groupId,row,gameId,events=[],members=[]}){
         placeholder="Why Can’t Players Find My Game?" className="cmd-input w-full"/>
     </label>
     {answer&&<p role="status">{answer}</p>}
-    {!topics.length&&!answer&&<p>No Matching Guidance. Try A Different Question.</p>}
+    {draft?.audience==='smart'?<FillDraft>{review}</FillDraft>:review}
+    {facts&&!topics.length&&!answer&&!draft&&<p>No Matching Guidance. Try A Different Question.</p>}
     {question&&<button type="button" onClick={()=>ask('')}>Show All Help Topics</button>}
     {facts&&topics.map(t=>{const d=diagnose(t.id,facts);return <article key={t.id}>
       <h3>{t.title}</h3>

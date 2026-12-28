@@ -1,4 +1,4 @@
-import {clockReading,levelAction,levelTransfer,receiveLevels} from '../../lib/home-games/hostPreparation.mjs';
+import {clockSnapshot,restoreClock,clockReading,levelAction,levelTransfer,receiveLevels} from '../../lib/home-games/hostPreparation.mjs';
 import { useEffect, useRef, useState } from 'react';
 
 const button = 'sd-button max-w-full break-words disabled:opacity-50';
@@ -100,7 +100,7 @@ export function CameraHealth({ ends, session, paused }) {
 const panels = ['Floor', 'Waiting', 'Schedule', 'Join', 'Level Clock', 'Announcement'];
 const format = seconds => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 
-export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch, activity, local }) {
+export function RoomCompanion({ mode, base, clockOwner, authorize, floor, title, stop, watch, activity, local }) {
   const [pair, setPair] = useState('');
   const [device, setDevice] = useState('');
   const [tvRemote, setTvRemote] = useState(false);
@@ -112,7 +112,30 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
   const [draft, setDraft] = useState('');
   const [clock, setClock] = useState({ duration: 1200, left: 1200, end: 0 });
   const [now, setNow] = useState(Date.now);
-  const [levels,setLevels] = useState(null);
+  // Never persist pairing, notices, floor data or a host's stream. The TV
+  // restores only validated timing data in this tab after host authorization.
+  const storageKey=mode==='tv' && clockOwner && base ? 'hg.tv.clock.v1:'+JSON.stringify([clockOwner,base]) : '';
+  const [levels,setLevels]=useState(()=>{
+    if (!storageKey || typeof window==='undefined') return null;
+    try {
+      const saved=restoreClock(window.sessionStorage.getItem(storageKey),Date.now());
+      return levelTransfer(saved) ? saved : null;
+    } catch {return null;}
+  });
+  const [storageFailed,storageError]=useState(false);
+  const [remoteDone,setRemoteDone]=useState(false);
+  const complete=!!levels && !clockReading(levels.plan,levels.clock,now).current;
+  useEffect(()=>{
+    if (!storageKey) return;
+    try {
+      if (!levels || complete) window.sessionStorage.removeItem(storageKey);
+      else window.sessionStorage.setItem(storageKey,JSON.stringify(clockSnapshot(levels.plan,levels.clock,Date.now())));
+      storageError(false);
+    } catch {storageError(true);}
+  },[storageKey,levels,complete]);
+  useEffect(()=>{
+    if (storageKey && levels) setPanel(4);
+  },[storageKey,levels]);
   const [code,setCode] = useState('');
   const [invalid,markInvalid] = useState(false);
   const readout = levels && clockReading(levels.plan,levels.clock,now);
@@ -134,14 +157,14 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     const peer = connection.current;
     if (remote || !peer?.room) return;
     peer.room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ activity,
-      levels:tv ? levelTransfer(levels) : '', ticking:!!levels && levels.clock.since!==null,
+      complete:tv && complete, levels:tv ? levelTransfer(levels) : '', ticking:!!levels && levels.clock.since!==null,
       seconds:Math.max(0,clock.end ? Math.ceil((clock.end-Date.now())/1000) : clock.left), duration:clock.duration, running:!!clock.end
     })), { reliable: true })
       .catch(() => { if (peer === connection.current) unlink('Disconnected'); });
   }
   useEffect(() => {
     if (linked && !remote) sendStatus();
-  }, [activity, linked, remote, levels, clock]);
+  }, [activity, linked, remote, levels, clock, complete]);
   const move = direction => setPanel(n => (n + direction + panels.length) % panels.length);
   useEffect(() => {
     if (!rotate) return;
@@ -206,6 +229,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     old?.room?.disconnect();
     setPair('');
     setDevice('');
+    if (remote) {setRemoteDone(false);setLevels(null);setClock({duration:1200,left:1200,end:0});}
     setStatus(message);
   }
   useEffect(() => {
@@ -245,7 +269,10 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       room.on(RoomEvent.Reconnecting, () => setStatus('Reconnecting'));
       room.on(RoomEvent.Reconnected, () => {
         connected();
-        if (!remote && connection.current===attempt) latest.current({action:'Status'});
+        if (connection.current!==attempt) return;
+        if (!remote) latest.current({action:'Status'});
+        else room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({action:'Status'})),{reliable:true})
+          .catch(disconnected);
       });
       room.on(RoomEvent.DataReceived, (payload, participant) => {
         if (participant?.identity !== peer || payload.length > 1024 || connection.current !== attempt) return;
@@ -257,6 +284,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
             if (peer==='tv') {
               const time=Date.now();
               setNow(time);
+              setRemoteDone(command.complete===true);
               setLevels(receiveLevels(command.levels,command.ticking,time));
               const {seconds,duration}=command;
               if ([300,600,900,1200,1800,3600].includes(duration) && Number.isInteger(seconds) && seconds>=0 && seconds<=duration)
@@ -328,6 +356,9 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       {connection.current ? <button className={button} onClick={() => unlink()}>Unpair</button> :
         <button className={button} onClick={link}>{remote ? 'Connect Remote' : 'Pair Phone'}</button>}
       <span role="status">{status}</span>
+      {storageKey && levels && !complete && <p role="status">{storageFailed
+        ? 'Clock Storage Unavailable. Keep This Tab Open.'
+        : 'Tournament Timing Saved In This Tab. Choose A Manual Timer To Clear It.'}</p>}
       <a className="text-sky-100 underline p-2" href={base}>Room Camera</a>
     </div>
     {pair && <Code path={pair} label="Pair Remote" />}
@@ -347,7 +378,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     {(tv || remote && tvRemote && linked) && <details>
       <summary className="cursor-pointer py-3 text-sky-100">TV Controls</summary>
       <div className={row}>{panels.map((a, i) => <button key={a} className={button} aria-pressed={tv ? panel === i : undefined} onClick={() => send(a)}>{a}</button>)}</div>
-      {remote && <p className="text-xl tabular-nums">{levels ? levelText : format(left)} · {(levels ? segment && levels.clock.since!==null : running) ? 'Running' : 'Stopped'}</p>}
+      {remote && <p className="text-xl tabular-nums">{remoteDone ? 'Levels Complete' : levels ? levelText : format(left)} · {(levels ? segment && levels.clock.since!==null : running) ? 'Running' : 'Stopped'}</p>}
       <details>
         <summary className="cursor-pointer py-3">Use Tournament Levels From Game Night</summary>
         <label>Timing Code<input className="block w-full rounded-lg p-3 bg-slate-950" value={code} maxLength={12}

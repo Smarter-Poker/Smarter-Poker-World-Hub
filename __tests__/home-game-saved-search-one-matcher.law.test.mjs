@@ -45,7 +45,7 @@ function sources(dir, out = []) {
 const product = [...sources('src'), ...sources('pages')].map((p) => relative(root, join(root, p)));
 
 test('the page, the directory and the sweep import the one matcher', () => {
-  assert.match(read(PAGE), /import \{ discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES \} from '\.\.\/\.\.\/src\/lib\/home-games\/savedSearchMatch\.mjs';/);
+  assert.match(read(PAGE), /import \{ coarsePoint, discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES \} from '\.\.\/\.\.\/src\/lib\/home-games\/savedSearchMatch\.mjs';/);
   assert.match(read(PAGE), /new URLSearchParams\(discoveryParams\(\{ filters, search: searchQuery \}, userLocation\)\)/);
   assert.match(read(PAGE), /uniqueRows\.map\(g => \(\{ \.\.\.directoryRow\(g\), detailUrl: homeGameUrl\(g\) \}\)\)/);
   assert.match(read(PAGE), /directoryFilter\(night\.matches\.map\(game => game\.row\),\s*\{ filters, search: searchQuery \}, userLocation\)/);

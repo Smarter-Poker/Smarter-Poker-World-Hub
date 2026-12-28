@@ -99,6 +99,22 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
   };
   let gameId = null; let cancelled = false; let failure = null;
   try {
+    // A fixture can change after the sessions are minted. Refuse to schedule
+    // anything until both the community and the actual Commander view agree.
+    await step('private member view withholds address, invitations and owner history', async () => {
+      const member = await call(player, 'GET', '/api/commander/home-games/groups/' + encodeURIComponent(groupId));
+      const room = member.json?.group;
+      assert.ok(member.status === 200 && room?.id === groupId && room.is_private === true &&
+        member.json.my_membership?.status === 'approved', 'fixture is not private or membership changed');
+      assert.ok(!Object.hasOwn(member.json, 'settings_history') &&
+        ['invite_code','address','street_address','latitude','longitude','zip_code','arrival_instructions']
+          .every(key => !room[key]), 'owner data reached a player');
+      for (const [db, expectedOwner] of [[hostDb,true],[playerDb,false]]) {
+        const { data, error } = await db.rpc('hg_night', { p_group: groupId });
+        assert.ok(!error && data?.private === true && data.owner === expectedOwner &&
+          data.staff === expectedOwner && Array.isArray(data.posts), 'community permissions changed');
+      }
+    });
     gameId = await step('host schedules tomorrow', async () => {
       const r = await call(host, 'POST', '/api/commander/home-games/events', {
         group_id: groupId, scheduled_date: tomorrowInChicago(), start_time: '20:00',

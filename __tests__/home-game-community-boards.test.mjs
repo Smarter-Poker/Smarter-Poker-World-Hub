@@ -153,3 +153,80 @@ test('host responses, tools and lost items stay inside the approved room without
     assert.equal(view.button('Share Hand').props.disabled,true);
   } finally { await view.close(); }
 });
+
+import {memberPosts,locationProblem} from '../src/lib/home-games/memberPrivacy.mjs';
+test('legacy board text, poll options, foreign images and private media do not expose home details',()=>{
+  const photo='https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/social-media/comment-images/id/12_abc.jpeg';
+  const input={posts:[{content:'１２３ Main Street',photo,replies:[{content:'41.73322, -87.79221'}]},
+    {content:'Oak Lawn',photo:'https://example.org/track.jpg'}],
+    polls:[{question:'maps.apple.com/?q=test',options:[{label:'https%3A%2F%2Fmaps.app.goo.gl%2Fexample'}]}]};
+  const publicView=memberPosts(input);
+  assert.equal(publicView.posts[0].photo,photo);
+  assert.equal(publicView.posts[1].photo,null);
+  assert.equal(memberPosts({...input,private:true}).posts[0].photo,null);
+  assert.doesNotMatch(JSON.stringify(publicView),/Street|41\.73|maps\.|example\.org/);
+  assert.equal(input.posts[0].content,'１２３ Main Street');
+  assert.equal(locationProblem('Oak Lawn · 7 PM'),null);
+});
+
+test('a member cannot post a street address or upload a public photo without consent',async()=>{
+  const {env,view,click}=await memberView();
+  try {
+    await click('Community');
+    const form={elements:{body:{value:'123 Main Street'}}};
+    const send=()=>view.do(()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:form}));
+    await send();
+    assert.match(view.text(),/Contact The Host Directly/);
+    form.elements.body.value='A game update';
+    form.elements.photo={files:[{size:1}]};
+    await send();
+    assert.match(view.text(),/Confirm Permission/);
+    assert.equal(env.requests.filter(r=>r.args?.p_action||r.url).length,0);
+  } finally {await view.close();}
+});
+
+test('member-only pictures close on hide and stale album data cannot be used to write',async()=>{
+  const env=world({server:({body})=>({status:200,body:body.action==='read'?{ok:true,jpeg:'abc'}:
+    {ok:true,photos:[{id:'photo',caption:'123 Main Street',album:'Friday',remove:true}],anniversaries:[]}})});
+  const Album=load('src/components/home-games/PrivateAlbum.jsx',env).default;
+  const view=await mount(Album,{groupId:'room'},env);
+  const click=label=>view.do(()=>view.button(label).props.onClick());
+  try {
+    assert.doesNotMatch(view.text(),/Main Street/);
+    await click('View Photo');
+    assert.equal(view.root.findAllByType('img').length,1);
+    await env.hide(true);
+    assert.equal(view.root.findAllByType('img').length,0);
+    await env.hide(false);
+    await env.connect(false);
+    await click('Remove Photo');
+    await click('Confirm Removal');
+    assert.equal(env.requests.filter(r=>r.body?.action==='remove').length,0);
+  } finally {await view.close();}
+});
+
+test('a friend invite waiting on Messenger cannot use its bearer after the owner changes',async()=>{
+  const env=world({server:({url})=>url?{status:200,body:{success:true,data:{friends:[{id:'ben',display_name:'Ben'}]}}}:
+    {status:200,body:{success:true,conversation_id:'conversation'}}});
+  let attempts=0,rejected=false;
+  const Invite=load('src/components/home-games/FriendInvitation.jsx',env,{
+    authUtils:{getAccessToken:()=> 'same-session',getAuthUserId:()=>env.user},
+    pacedSend:{sendPaced:async(_messages,{headers})=>{
+      attempts++;
+      assert.ok(headers().Authorization);
+      env.user='other';
+      assert.throws(headers,/Invitation Closed/);
+      rejected=true;
+      throw Error();
+    }},
+  }).default;
+  const view=await mount(Invite,{invite:'https://smarter.poker/hub/commander/home-games/join?pass=1#pass=example'},env);
+  try {
+    await view.do(()=>view.button('Invite A Smarter.Poker Friend').props.onClick());
+    await view.do(()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:{elements:{friend:{value:'ben'}}}}));
+    await view.do(()=>view.button('Send Invitation').props.onClick());
+    assert.equal(attempts,1);
+    assert.equal(rejected,true);
+    assert.doesNotMatch(view.text(),/Invitation Sent In Messenger/);
+  } finally {await view.close();}
+});

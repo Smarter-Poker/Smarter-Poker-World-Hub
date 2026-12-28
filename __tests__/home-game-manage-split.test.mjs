@@ -164,7 +164,7 @@ import * as schedule from '../src/lib/home-games/playerSchedule.mjs';
    assert.equal(confirmedGroup(ok,'a',{description:null}),false);
   });
   test('capacity, money range, time zone and stale inputs must be reviewed before publication',()=>{
-   for(const changes of [{max_players:null},{max_players:101},{typical_buyin_min:100,typical_buyin_max:0},{name:null},{timezone:'Invalid/Zone'},{website_url:'javascript:void(0)'},{website_url:'https://maps.apple.com/secret'},{description:'Meet at 234 Main Street'}])assert.ok(settingsError(base,changes));
+   for(const changes of [{max_players:null},{max_players:101},{typical_buyin_min:100,typical_buyin_max:0},{name:null},{timezone:'Invalid/Zone'},{website_url:'javascript:void(0)'},{website_url:'https://guest@invalid.example/'},{timezone:null},{requires_approval:'false'},{website_url:'https://maps.apple.com/secret'},{description:'Meet at 234 Main Street'}])assert.ok(settingsError(base,changes));
    assert.ok(settingsError({...base,updated_at:null},{}));
    assert.equal(settingsError(base,{timezone:'America/Chicago',max_players:100,typical_buyin_max:0}),'');
   });
@@ -184,11 +184,11 @@ const React = require('react');
 const {act,create} = require('react-test-renderer');
 const h = React.createElement;
 const empty = ()=>null;
-function load(name, imports, net) {
+function load(name, imports, net, globals={}) {
   const source = readFileSync(new URL('../src/components/home-games/'+name+'.jsx',import.meta.url),'utf8');
   const js = ts.transpileModule(source,{compilerOptions:{jsx:2,target:9,module:1,esModuleInterop:true}}).outputText;
   const exports = {};
-  vm.runInNewContext(js,{React, exports, fetch:net, console, require:(name)=>{
+  vm.runInNewContext(js,{...globals, React, exports, fetch:net, console, require:(name)=>{
     if (name==='react') return React;
     if (name.endsWith('.css')) return {};
     const key=Object.keys(imports).find(k=>name.endsWith(k));
@@ -199,14 +199,14 @@ function load(name, imports, net) {
 }
 const base = {id:'a',name:'Friday',visibility:'public',is_private:false,updated_at:'v1',timezone:'America/Chicago',requires_approval:true,owner_id:'user',max_players:9,invite_code:'SECRET'};
 const words = node=>typeof node==='string'?node:(node?.children||[]).map(words).join(' ');
-async function mount(net,extra={}) {
-  const overview=load('manage/SettingsOverview',{'playerSchedule.mjs':schedule,'pnmToday.mjs':zone,'hostSettings.mjs':rules});
+async function mount(net,extra={},globals={}) {
+  const overview=load('manage/SettingsOverview',{'playerSchedule.mjs':schedule,'pnmToday.mjs':zone,'hostSettings.mjs':rules},net,globals);
   const Tab=load('manage/SettingsTab',{
     'lucide-react':{Users:empty,AlertCircle:empty,Megaphone:empty},
     'toastStore':{toast:{success:()=>{}}},EventBus:{},authUtils:{getAccessToken:()=> 'fixture'},
     clipboard:{},PublicListingCode:empty,HomeListing:empty,HostTools:{ExportRoster:empty,TransferGroup:empty},
     'hostSettings.mjs':rules,'pnmToday.mjs':zone,SettingsOverview:overview
-  },net).default;
+  },net,globals).default;
   let view, refreshes=0;
   function Parent(){
     const [draft,setDraft]=React.useState(null);
@@ -233,7 +233,7 @@ test('typing changes only a scoped draft, submit sends a single conditional writ
   assert.equal(p.field('name').props.value,'New Game');
 });
 test('conflicts and unknown responses retain the edited name and refresh without replay',async()=>{
-  for(const response of [{ok:false,status:409,json:async()=>({})},{ok:true,json:async()=>({success:true,group:base})},null]){
+  for(const response of [{ok:false,status:409,json:async()=>({})},{ok:true,json:async()=>({success:true,group:base})},{ok:true,json:async()=>({success:true,group:{...base,name:'Edited'}})},null]){
     let requests=0;
     const p=await mount(async()=>{requests++;if (!response)throw Error('offline');return response;});
     await act(async()=>p.field('name').props.onChange({target:{value:'Edited'}}));
@@ -379,4 +379,110 @@ test('room readiness never implies fresh discovery or known demand from stale re
  assert.equal(effects({...base,requires_approval:false}).Membership,'Open');
  assert.equal(effects(base).Membership,'Approval Required');
  assert.match(effects(base)['Exact Address'],/Contact Host/);
+});
+
+test('owner device copy and undo never restore a publication rule, private text or another revision',()=>{
+ const input={max_players:8,typical_buyin_min:0,typical_buyin_max:'50',default_game_type:'PLO',timezone:'America/New_York',
+   visibility:'private',requires_approval:false,contact_phone:'SECRET',address:'SECRET',invite_code:'SECRET',description:'SECRET'};
+ const record=rules.defaultSnapshot('user',base,input,100);
+ const expected={max_players:8,typical_buyin_min:0,typical_buyin_max:'50',default_game_type:'PLO',timezone:'America/New_York'};
+ assert.deepEqual(record.values,expected);
+ assert.deepEqual(rules.readSnapshot({...record,values:input},'user',base,101),expected);
+ assert.equal(rules.defaultSnapshot('admin',base,input),null);
+ assert.equal(rules.readSnapshot(record,'user',{...base,updated_at:'v2'},101),null);
+ assert.equal(rules.readSnapshot(record,'user',{...base,owner_id:'other'},101),null);
+ assert.equal(rules.readSnapshot(record,'user',base,3600100),null);
+ assert.equal(rules.defaultSnapshot('user',base,{timezone:'Invalid/Zone',default_game_type:'SECRET'}),null);
+ const actual={...base,...input,updated_at:'v2'};
+ const undo=rules.undoSnapshot('user',base,actual,rules.changesFor(base,input),200);
+ assert.deepEqual(undo.values,{max_players:9,timezone:base.timezone});
+ assert.equal(rules.undoSnapshot('user',base,actual,{max_players:12}),null);
+ assert.equal(rules.undoSnapshot('user',base,{...actual,updated_at:base.updated_at},{max_players:8}),null);
+});
+
+test('a conflicting edit cannot be written without reviewing each overlapping field',async()=>{
+ let requests=0;
+ const draft={id:'a',user:'user',base,values:{name:'My Game',max_players:6},conflicts:['name','max_players']};
+ const p=await mount(async()=>{requests++;throw Error('no network expected');},{draft});
+ await act(async()=>p.submit());
+ assert.equal(requests,0);
+ assert.match(p.text(),/Changed Elsewhere/);
+ const first=rules.resolveConflict(draft,'max_players',false);
+ assert.deepEqual(first.values,{name:'My Game'});
+ assert.deepEqual(first.conflicts,['name']);
+ assert.equal(rules.resolveConflict(first,'name',false),null);
+ assert.deepEqual(rules.resolveConflict(first,'name',true).conflicts,[]);
+ assert.deepEqual(rules.resolveConflict(first,'name',true).values,{name:'My Game'});
+});
+
+test('stale owner state cannot expose private invitation codes or destructive actions',async()=>{
+ const p=await mount(()=>assert.fail('no request'),{stale:true});
+ assert.doesNotMatch(p.text(),/SECRET|Delete Group|Invite A Friend With A One-Time Link/);
+ assert.ok(p.view.root.findByType('fieldset').props.disabled);
+});
+
+test('saved defaults survive a new tab and successful saves allow an owner to stage a scoped undo',async()=>{
+ const storage=()=>{
+   const data=new Map();
+   return {data,getItem:key=>data.get(key)??null,removeItem:key=>data.delete(key),setItem:(k,v)=>data.set(k,v)};
+ };
+ const localStorage=storage();
+ const globals=()=>({window:{localStorage,sessionStorage:storage(),addEventListener(){},removeEventListener(){},setInterval(){},clearInterval(){}},
+   document:{getElementById:()=>null,addEventListener(){},removeEventListener(){}}});
+ const button=(p,label)=>p.view.root.findAllByType('button').find(node=>words(node)===label);
+ const click=(p,label)=>act(async()=>button(p,label).props.onClick());
+ const p=await mount(()=>assert.fail('no implicit writes'),{},globals());
+ await act(async()=>p.field('zone').props.onChange({target:{value:'America/New_York'}}));
+ await act(async()=>p.field('name').props.onChange({target:{value:'Do Not Persist'}}));
+ assert.equal(localStorage.data.size,0);
+ await click(p,'Save Defaults On This Device For One Hour');
+ assert.equal(localStorage.data.size,1);
+ assert.doesNotMatch(JSON.stringify([...localStorage.data]),/Do Not Persist|SECRET/);
+ await act(async()=>p.view.unmount());
+ let count=0;
+ const second=await mount(async(_url,req)=>{
+   count++;
+   assert.deepEqual(JSON.parse(req.body),{expected_updated_at:'v1',timezone:'America/New_York'});
+   return {ok:true,json:async()=>({success:true,group:{...base,timezone:'America/New_York',updated_at:'v2'}})};
+ },{},globals());
+ await click(second,'Review Unsaved Defaults');
+ assert.equal(second.field('zone').props.value,'America/New_York');
+ assert.equal(localStorage.data.size,0);
+ await act(async()=>second.submit());
+ await click(second,'Review My Previous Defaults');
+ assert.equal(second.field('zone').props.value,base.timezone);
+ assert.equal(count,1);
+ await act(async()=>second.view.unmount());
+});
+
+test('inactive public metadata and invalid timezones cannot unlock anonymous sharing',()=>{
+ const page={slug:'room'};
+ const data={page,group:{id:'a',name:'Poker'},upcoming_games:[{id:'g',status:'confirmed',timezone:'Bad/Zone'}]};
+ for(const patch of [{is_public:false},{home_listing:{paused:true}}]) {
+   assert.equal(rules.listingPreview({success:true,data:{...data,page:{...page,...patch}}},'a','room'),null);
+ }
+ assert.equal(rules.listingPreview({success:true,data},'a','room').games[0].timezone,undefined);
+});
+
+test('a seat link is not copied when its game becomes unavailable before the click',async()=>{
+ const g={id:'scheduled',status:'confirmed',max_players:9,rsvp_seats:2,rsvp_closed:false,scheduled_date:'2099-03-07',start_time:'15:00'};
+ let reads=0;
+ const copied=[];
+ const net=async(_url,opts)=>{
+   assert.equal(opts.credentials,'omit');
+   const full=++reads>1;
+   return {ok:true,json:async()=>({success:true,data:{group:{id:'a'},page:{slug:'friday'},
+      upcoming_games:[{...g,rsvp_seats:full?9:2}]}})};
+ };
+ const Tab=load('manage/SettingsOverview',{'playerSchedule.mjs':schedule,'pnmToday.mjs':zone,'hostSettings.mjs':rules},net,
+   {navigator:{clipboard:{writeText:async text=>copied.push(text)}}}).default;
+ let view;
+ await act(async()=>{view=create(h(Tab,{group:base,status:'Listed',events:[],members:[],pageSlug:'friday'}));});
+ const click=label=>act(async()=>view.root.findAllByType('button').find(b=>words(b)===label).props.onClick());
+ await click('Preview Public Listing');
+ await click('Copy Next Game Link');
+ assert.equal(reads,2);
+ assert.deepEqual(copied,[]);
+ assert.match(words(view.toJSON()),/Availability Changed/);
+ await act(async()=>view.unmount());
 });

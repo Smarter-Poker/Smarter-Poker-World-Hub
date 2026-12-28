@@ -10,14 +10,8 @@ const empty = value => value == null || String(value).trim() === '';
 const whole = (value, min, max) => ['number', 'string'].includes(typeof value)
   && !empty(value) && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
 
-// Mirror Commander on card text, event details and host templates. This
-// warning supplements the server's general-area-only location projection.
-const residential = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){1,5}(?:street|st|avenue|ave|lane|ln|road|rd|drive|dr|blvd|boulevard|court|ct|way|terrace|place|pl)\b|(?:maps\.app\.goo\.gl|maps\.google\.|google\.com\/maps|maps\.apple\.com|goo\.gl\/maps|waze\.com\/)/i;
-export function locationProblem(...texts) {
-  return texts.some(text => typeof text === 'string' && residential.test(text))
-    ? 'Remove Street Addresses And Map Links. Players Contact The Host Directly For The Address.'
-    : null;
-}
+export {locationProblem} from './memberPrivacy.mjs';
+import {locationProblem} from './memberPrivacy.mjs';
 
 export function startProblem(date, time, zone, now = Date.now()) {
   if (!isIsoCalendarDate(date)) return 'Choose A Valid Game Date.';
