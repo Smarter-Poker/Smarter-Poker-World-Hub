@@ -1481,7 +1481,9 @@ test('Forensic Hardening #3: Pages, ?lesson= non-snap-back, exam/[examId] guards
   assert.doesNotMatch(academyIndex, /phase-5\/course-5-4\?tab=lab/, 'Academy index must never link Mastery Strip to locked Phase 5 Course 5-4 lab');
   assert.match(academyIndex, /handleCloseDuel/, 'Academy index must clear ?duel=/?challenge= query params on close');
   assert.match(academyIndex, /bestScoresByTarget/, 'Academy index must pass bestScoresByTarget to Attempt History');
-  assert.match(academyIndex, /Chapter 5 Quiz/, 'Wall Tracker must include the Chapter 5 Quiz');
+  assert.match(academyIndex, /studyDays\.map[\s\S]*?exams\.map\(exam =>[\s\S]*?\{exam\.title\}/, 'Print the titles from the study calendar');
+  assert.equal(studyDays.at(-1).exams.find(exam => exam.id === 'phase-5')?.title, 'Chapter 5 Quiz',
+    'Wall Tracker must include the Chapter 5 Quiz');
 
   // 4. Verify page fixes
   const verifySrc = read('pages/hub/training/academy/verify/[code].js');
