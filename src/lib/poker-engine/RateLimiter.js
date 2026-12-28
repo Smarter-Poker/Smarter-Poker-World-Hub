@@ -46,7 +46,6 @@ const ENDPOINT_LIMITS = {
 
   // ─── Club Arena — Write Operations (moderate) ──────────────
   'club-arena/join-club': 10,
-  'club-arena/leave-club': 10,
   'club-arena/buyin': 30,
   'club-arena/approve-cashout': CASHOUT_DECISION_LIMIT.max,
   'club-arena/request-cashout': 10,
@@ -59,7 +58,6 @@ const ENDPOINT_LIMITS = {
   'club-arena/mint-chips': 10,
   'club-arena/clawback-chips': 10,
   'club-arena/settle-period': 5,
-  'club-arena/delete-club': 3,
   'club-arena/create-club': 5,
 };
 

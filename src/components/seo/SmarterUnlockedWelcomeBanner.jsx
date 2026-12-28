@@ -28,7 +28,7 @@ export function buildMemberShareReferralUrl({ userId, playerNumber, siteUrl = 'h
   const isValidNumeric = /^\d+$/.test(rawCode) && Number(rawCode) > 0;
   const cleanCode = isValidNumeric ? String(Number(rawCode)) : '';
   if (cleanCode) {
-    return `${base}/auth/signup?ref=${encodeURIComponent(cleanCode)}&utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite`;
+    return `${base}/join/${encodeURIComponent(cleanCode)}?utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite`;
   }
   void userId;
   return `${base}/auth/signup?src=member-share&utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite`;

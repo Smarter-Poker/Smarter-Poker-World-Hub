@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 979,
-  "liveVerifiedTableCount": 979,
+  "tableCount": 980,
+  "liveVerifiedTableCount": 980,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -6170,6 +6170,14 @@
         "scenario_id",
         "score",
         "updated_at",
+        "user_id"
+      ]
+    },
+    "growth_city_welcome": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "saved_at",
+        "skipped_at",
         "user_id"
       ]
     },

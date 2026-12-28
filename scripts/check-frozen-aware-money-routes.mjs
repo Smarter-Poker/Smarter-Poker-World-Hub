@@ -68,21 +68,15 @@ const BASELINE = new Set([
   'clawback-chips.js',
   'club-analytics.js',
   'club-leaderboard.js',
-  'create-club.js',
-  'delete-club.js',
   'distribute-chips.js',
   'horse-launch.js',
   'join-club.js',
-  'leave-club.js',
   'manage-union.js',
   'mint-chips.js',
   'player-chip-flow.js',
   'player-sessions.js',
-  'rakeback.js',
-  'request-cashout.js',
   'settle-period.js',
   'smart-recommendations.js',
-  'spin-activation.js',
 ]);
 
 if (!existsSync(ROUTE_DIR)) {

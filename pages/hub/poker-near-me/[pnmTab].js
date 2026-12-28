@@ -1644,6 +1644,31 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     setVenues([]);
     setNearestDistance(null);
   }, []);
+  const [gpsError, setGpsError] = useState('');
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
+    onPending(_explicit, precise) {
+      gpsGeneration.current++;
+      setGpsError(precise ? '' : 'Still Locating. Trying Standard Accuracy…');
+      setGpsLoading(true);
+      setShowLocationModal(false);
+    },
+    onFix(position, explicit) {
+      setGpsError('');
+      setShowLocationModal(false);
+      handleGpsSuccess(position, !explicit);
+      if (explicit && preferencesRef.current.locationEnabled === false) updatePreference('locationEnabled', true);
+    },
+    onFailure(message, denied, interactive) {
+      gpsGeneration.current++;
+      setGpsLoading(false);
+      setGpsError(message);
+      forgetDeniedFix();
+      if (interactive) {
+        window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
+        setShowLocationModal(true);
+      }
+    },
+  });
   const gpsAutoRequestedRef = useRef(false);
   useEffect(() => {
     if (gpsAutoRequestedRef.current) return;
@@ -1749,7 +1774,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             // Safari asks again on every navigation unless a grant is confirmed.
             let permission;
             try {
-              if (localStorage.getItem('pnm_location_mode') === 'manual') return;
+              if (localStorage.getItem('pnm_location_mode') === 'manual' || localStorage.getItem('pnm_location_enabled') === '0') return;
               permission = await navigator.permissions?.query({ name: 'geolocation' });
             } catch { return; }
             if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
@@ -1760,7 +1785,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             travel.start(false);
           }
         },
-        2000
+        // Guests have no account preference to load. Attach the granted
+        // watch during navigation, just as the lobby does.
+        userId ? 2000 : 0
       );
     }
 
@@ -1811,6 +1838,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    // GeofenceService starts its own browser watch. A restored point must
+    // never start that watch before the current page has a live position.
+    if (!liveGps) return;
     if (!userLocation || userLocation.source === 'safari') return;
     if (allVenuesForMap.length === 0) return;
     // STUB FIX: honour the "Geofence Alerts" hamburger toggle. Turning it off used
@@ -1895,7 +1925,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         geofenceRef.current.stop();
       }
     };
-  }, [userLocation, allVenuesForMap, preferences.geofenceAlerts]);
+  }, [liveGps, userLocation, allVenuesForMap, preferences.geofenceAlerts]);
 
   useEffect(() => {
     if (router.isReady && router.query.q) {
@@ -2505,31 +2535,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     [reverseGeocode]
   ); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [gpsError, setGpsError] = useState('');
-  const [travel, liveGps, gpsBlocked] = useTravelGps({
-    onPending(_explicit, precise) {
-      gpsGeneration.current++;
-      setGpsError(precise ? '' : 'Still Locating. Trying Standard Accuracy…');
-      setGpsLoading(true);
-      setShowLocationModal(false);
-    },
-    onFix(position, explicit) {
-      setGpsError('');
-      setShowLocationModal(false);
-      handleGpsSuccess(position, !explicit);
-      if (explicit && preferencesRef.current.locationEnabled === false) updatePreference('locationEnabled', true);
-    },
-    onFailure(message, denied, interactive) {
-      gpsGeneration.current++;
-      setGpsLoading(false);
-      setGpsError(message);
-      forgetDeniedFix();
-      if (interactive) {
-        window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
-        setShowLocationModal(true);
-      }
-    },
-  });
   const requestGpsLocation = () => {
     haptic('light');
     if (!gpsLoading) travel.start(true);

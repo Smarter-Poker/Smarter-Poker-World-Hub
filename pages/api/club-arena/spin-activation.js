@@ -27,6 +27,7 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 
@@ -192,6 +193,11 @@ export default async function handler(req, res) {
     ) {
       return res.status(400).json({ success: false, error: 'A UUID idempotency key is required' });
     }
+
+    // The service key is exempt from the freeze triggers. fn_spin_owner_command
+    // asks too, but its refusal reached the owner as a bare 500 (issue 1307).
+    // 503 leaves the request unresolved, so the same request id is retried.
+    if (await refuseWhileFrozen(supabaseAdmin, res, { route: 'spin-activation' })) return;
 
     if (action === 'activate') {
       const rawSeed = req.body.seedAmount;

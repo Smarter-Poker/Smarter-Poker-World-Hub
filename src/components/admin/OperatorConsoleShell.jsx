@@ -13,6 +13,7 @@ const MFA_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const CONSOLE_NAV_ITEMS = [
   { href: '/admin/signup-health', label: 'Signup Health' },
+  { href: '/admin/signup-attribution', label: 'Where Signups Come From' },
   { href: '/admin/arena-onboarding', label: 'Arena Onboarding' },
   { href: '/admin/hub-navigation', label: 'Where Players Go' },
   { href: '/admin/auth-health', label: 'Auth Health' },

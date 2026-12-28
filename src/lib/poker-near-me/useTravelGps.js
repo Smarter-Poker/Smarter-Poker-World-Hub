@@ -22,7 +22,9 @@ export function useTravelGps(callbacks) {
   }, []);
   const controls = useMemo(() => ({
     start: explicit => controller.current?.start(explicit),
-    stop: () => { controller.current?.stop(); setBlocked(false); setLive(false); },
+    // Permission cleanup also calls stop. Preserve a denial until the next
+    // acquisition, so the recovery dialog cannot lose its reload action.
+    stop: () => { controller.current?.stop(); setLive(false); },
   }), []);
   return [controls, live, blocked];
 }
