@@ -555,6 +555,84 @@ export const COMMANDER_PAGES = [
       },
     ],
   },
+  {
+    slug: 'vs-pokerbros',
+    category: 'Compare',
+    title: 'Club Commander Vs. PokerBROS',
+    heading: 'Club Commander Vs. PokerBROS (Live Felt Home Games Vs. Virtual Club Apps)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. PokerBROS: Zero-Rake Live In-Person Felt Home Games, Smart TV Clocks, Mobile Waitlists, And Printable Host Tools.',
+    lead:
+      'Virtual Club Apps Focus On Online Phone Tables And In-App Club Chips, Whereas Club Commander & Smarter.Poker Home Games Are Built For Live In-Person Felt Tables, Bar Poker Leagues, And Charity Rooms With Browser Smart TV Clocks, QR Check-In, And Local Discovery. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Purpose-Built For Real-World Felt Home Games, Bar Poker Leagues, And Multi-Table Charity Tournaments.',
+      'Zero Rake And Zero Virtual Chip Agent Fees For Listing Your Live Home Game.',
+      'Free Browser Blind Clock (/tools/home-game-director), Physical Chip Calculator (/tools/home-game-kit), And Printable QR Posters.',
+      'Public City And State Discovery On Smarter.Poker With Exact Street Addresses Hidden Until Host Approval.',
+    ],
+    faqs: [
+      {
+        q: 'How Does Club Commander Differ From Virtual Club Poker Apps?',
+        a: 'Club Commander And Smarter.Poker Home Games Manage Live In-Person Felt Games With Synchronized Smart TV Clocks, Mobile Seat Requests, Waitlists, Physical Chip Calculators, And Printable QR Table Tents.',
+      },
+      {
+        q: 'Does Smarter.Poker Charge Rake Or Handle Player Buy-Ins?',
+        a: 'Never. Smarter.Poker Takes No Rake And Handles No Money. Listing A Home Game In The Directory Is Free For Hosts And Players; Club Commander Home Game Software Is $49 A Month After A $1 First Month.',
+      },
+    ],
+  },
+  {
+    slug: 'vs-clubgg',
+    category: 'Compare',
+    title: 'Club Commander Vs. ClubGG',
+    heading: 'Club Commander Vs. ClubGG (Live Home Game & League Software)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. ClubGG: Purpose-Built Live In-Person Home Game Rosters, Smart TV Blind Clocks, Waitlists, And Free Local Discovery.',
+    lead:
+      'Subscription Online Club Apps Focus On Virtual Online Play, Whereas Club Commander & Smarter.Poker Home Games Power Live In-Person Poker Nights, Bar Leagues, And Social Cardrooms With Smart TV Clocks, QR Check-In, Privacy-First RSVPs, And Printable Rules. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Live In-Person Table Operations: Smart TV Blind Clocks, Automated Waitlists, And Season League Standings.',
+      'Free Local Discovery By City And State On Smarter.Poker With Private Address Protection.',
+      'Includes Free Browser Calculators, Printable Rules Sheets, And 1-Page QR Table Posters.',
+      'Players Never Pay A Subscription To Find Local Home Games Or Request A Seat.',
+    ],
+    faqs: [
+      {
+        q: 'Do Players Need A Paid Subscription To Join A Home Game On Smarter.Poker?',
+        a: 'No. Finding Local Home Games, Reading Stakes And House Rules, And Requesting A Seat Are Free For Players.',
+      },
+      {
+        q: 'What Does Club Commander Cost For Recurring Home Games And Leagues?',
+        a: 'Club Commander Home Game Software Starts At $49 A Month After A $1 First Month (Charity $199, Club $299; Free For Players).',
+      },
+    ],
+  },
+  {
+    slug: 'corporate-and-office-poker-nights',
+    category: 'Feature',
+    title: 'Corporate & Office Poker Night Software',
+    heading: 'Corporate & Office Poker Night Tournament Software',
+    description:
+      'Run Company Team-Building Poker Nights, Executive Fundraisers, And Multi-Table Office Tournaments In Any Browser With Club Commander Smart TV Clocks, QR Check-In, And Printable Rules.',
+    lead:
+      'Turn Any Conference Room Or Banquet Hall Into A Pro Poker Event With Zero Hardware Setup. Cast Synchronized Smart TV Blind Clocks, Check Guests In Via QR Poster, Balance Multi-Table Seating, And Print Beginner-Friendly Hand Rankings Sheets In Minutes. Home Game Plan Is $49 A Month After A $1 First Month (Charity $199; Free For Players).',
+    bullets: [
+      'Zero Software Installs: Cast Synchronized Blind Clocks To Any Conference Room Screen Or Smart TV.',
+      'Beginner-Friendly Printable Hand Rankings, House Rules Templates, And 1-Page Event QR Posters.',
+      'Fast QR Guest Check-In And Automated Rebuy / Payout Tracking For 18 To 100+ Coworkers.',
+      'Zero Rake And Zero Money Handling By Smarter.Poker For Clean Corporate Compliance.',
+    ],
+    faqs: [
+      {
+        q: 'Can We Run A One-Time Corporate Team-Building Poker Night In A Browser?',
+        a: 'Yes. Start With Our Free Browser Home Game Tournament Director (/tools/home-game-director) And Printable Host Templates (/club-commander/home-game-templates), Or Upgrade To Club Commander For $1 For The First Month ($49 A Month After For Up To 5 Tables, Charity $199 For Larger Multi-Table Events).',
+      },
+      {
+        q: 'Do Corporate Guests Need To Download An App To Check In?',
+        a: 'No. Guests Scan Your Printable Event QR Poster From Any Mobile Browser To View Event Details And Join The Roster.',
+      },
+    ],
+  },
 ];
 
 export function findCommanderPage(slug) {
