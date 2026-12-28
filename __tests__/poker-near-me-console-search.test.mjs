@@ -545,6 +545,7 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     if (name === '../../../lib/poker-near-me/lobbyGames.mjs') return require('../src/lib/poker-near-me/lobbyGames.mjs');
     if (name === '../PokerIdentityMark') return () => null;
     if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
+    if (name === './ManualSearch.module.css') return { search: 'manual-search' };
     if (name === '../pnm-utils') return {getVenueLogoUrl: v => v.logo_url};
     return require(name);
   };
@@ -580,6 +581,15 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
       await renderer.act(async () => link.props.onClick({ button: 0, preventDefault() {} }));
     }
     assert.deepEqual(destinations, ['livegames', 'calendar', 'nearme']);
+    const chosen = [];
+    await renderer.act(async () => tree.update(React.createElement(module.exports.default, {
+      manual:true, onGpsClick:assert.fail, onPin:()=>chosen.push('pin'), onManualLocation:()=>chosen.push('zip'),
+    })));
+    assert.doesNotMatch(JSON.stringify(tree.toJSON()), /GPS|Use My Location/);
+    for (const label of ['Enter ZIP Code','Drop A Pin']) {
+      tree.root.findAllByType('button').find(button => button.props.children === label).props.onClick();
+    }
+    assert.deepEqual(chosen, ['zip','pin']);
     const center = {lat:41.71,lng:-87.75};
     const rooms = [
       {id:45, name:'Local Room', stakes_cash:['$2/$5'], latitude:41.72, longitude:-87.75},

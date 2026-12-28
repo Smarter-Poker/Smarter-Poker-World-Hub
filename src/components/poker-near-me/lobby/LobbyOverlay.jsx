@@ -1,3 +1,4 @@
+import styles from './ManualSearch.module.css';
 import React from 'react';
 import { localRows, milesFrom } from '../../../lib/poker-near-me/localDiscovery.mjs';
 import { cashPicks, upcomingPicks } from '../../../lib/poker-near-me/lobbyGames.mjs';
@@ -74,7 +75,7 @@ export default function LobbyOverlay({
       </p>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
-      {!center && manual ? <div className="pnm-feature">
+      {!center && manual ? <div className={`pnm-feature ${styles.search}`}>
         <strong>Find Nearby Poker</strong>
         <button type="button" onClick={onManualLocation}>Enter ZIP Code</button>
         <button type="button" onClick={onPin}>Drop A Pin</button>
