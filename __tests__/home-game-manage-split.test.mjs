@@ -565,3 +565,36 @@ test('a device copy overwritten in another window must be offered again before r
   assert.equal(copy,null);
   await act(async()=>p.view.unmount());
 });
+
+test('expanded group branding and schedule settings validate residential leaks, display Co-Host history, and lock visibility to Owner', async () => {
+  assert.match(
+    rules.settingsError(base, { city: '123 Oak Lawn', state: 'IL' }),
+    /Without Street Numbers Or ZIP Codes/
+  );
+  assert.equal(
+    rules.settingsError(base, {
+      city: 'Oak Lawn',
+      state: 'IL',
+      frequency: 'weekly',
+      typical_day: 'Monday,Friday',
+      typical_time: '19:00',
+      profile_photo_url: 'https://smarter.poker/images/logo.png',
+      cover_photo_url: 'https://smarter.poker/images/cover.png',
+    }),
+    ''
+  );
+  const cohostHistory = [{
+    created_at: '2026-12-28T12:00:00Z',
+    actor: 'Co-Host',
+    fields: ['max_players'],
+    before: { max_players: 8 },
+    after: { max_players: 9 },
+  }];
+  const ownerView = await mount(empty, { history: cohostHistory, isGroupOwner: true });
+  assert.match(ownerView.text(), /Co-Host/);
+  assert.equal(ownerView.field('visibility').props.disabled, false);
+
+  const cohostView = await mount(empty, { isGroupOwner: false, canEdit: true });
+  assert.equal(cohostView.field('visibility').props.disabled, true);
+  assert.match(cohostView.text(), /Only The Group Owner Can Change Group Visibility/);
+});

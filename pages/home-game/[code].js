@@ -638,7 +638,7 @@ export default function HomeGamePage() {
       <SEOHead
         title={`${group.name} - Home Game`}
         description={group.description || `${group.name} - Home Game Group In ${group.city}, ${group.state}. Join The Group On Smarter.Poker.`}
-        canonical={`/home-game/${group.club_code || code}`}
+        canonical={group.slug && !group.is_private ? `/hub/home-games/${group.slug}` : `/home-game/${group.club_code || code}`}
         ogImage={group.cover_photo_url || undefined}
         /*
           INDEXING (parity with ../hub/home-games/[slug].js, audit finding C-3).

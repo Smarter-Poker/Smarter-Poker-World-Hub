@@ -7,6 +7,8 @@ export const fields = Object.freeze({
   typical_buyin_min: 'Minimum Buy-In', typical_buyin_max: 'Maximum Buy-In', max_players: 'Capacity',
   timezone: 'Time Zone', contact_phone: 'Public Phone', website_url: 'Public Link',
   requires_approval: 'Member Approval', visibility: 'Group Visibility',
+  city: 'City', state: 'State', frequency: 'Schedule Cadence',
+  typical_day: 'Game Days', typical_time: 'Start Time', profile_photo_url: 'Group Logo URL', cover_photo_url: 'Cover Banner URL',
 });
 
 function normalize(key, value) {
@@ -31,11 +33,30 @@ export function settingsError(base, changes) {
   if ('visibility' in changes && !['private','public'].includes(changes.visibility)) return 'Choose A Visibility Setting.';
   if ('requires_approval' in changes && typeof changes.requires_approval !== 'boolean') return 'Choose A Membership Rule.';
   if (!base.updated_at) return 'Refresh To Verify The Current Settings Before Saving.';
-  const location = locationProblem(changes.name,changes.description,changes.website_url,changes.contact_phone,changes.default_game_type,changes.stakes);
+  const location = locationProblem(changes.name,changes.description,changes.website_url,changes.contact_phone,changes.default_game_type,changes.stakes,changes.city,changes.state);
   if (location) return location;
+  if (/\d/.test(changes.city || '') || /\d/.test(changes.state || '')) return 'Use City And State Only Without Street Numbers Or ZIP Codes.';
   const listing = listingFieldsProblem(changes);
   if (listing) return listing.problem;
   if (!row.name?.trim()) return 'Enter A Group Name.';
+  if ('frequency' in changes && changes.frequency != null && !['weekly','biweekly','monthly','irregular'].includes(changes.frequency))
+    return 'Choose A Valid Schedule Cadence.';
+  if ('typical_time' in changes && changes.typical_time != null && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(changes.typical_time))
+    return 'Choose A Valid Start Time.';
+  if ('typical_day' in changes && changes.typical_day != null) {
+    const days = String(changes.typical_day).split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+    if (!days.length || !days.every((d) => /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/.test(d)))
+      return 'Use Valid Weekday Names Separated By Commas.';
+  }
+  for (const mediaKey of ['profile_photo_url', 'cover_photo_url']) {
+    if (changes[mediaKey]) {
+      try {
+        const mediaUrl = new URL(changes[mediaKey]);
+        if (!/^https?:\/\//i.test(changes[mediaKey]) || mediaUrl.username || mediaUrl.password || !mediaUrl.hostname)
+          return 'Use A Public Http Or Https Image URL.';
+      } catch { return 'Use A Valid Http Or Https Image URL.'; }
+    }
+  }
   if ('max_players' in changes && (!Number.isInteger(row.max_players) || row.max_players < 2 || row.max_players > 100)) return 'Choose A Capacity From 2 To 100.';
   const {typical_buyin_min: min, typical_buyin_max: max} = row;
   if ('typical_buyin_min' in changes || 'typical_buyin_max' in changes) {
@@ -206,7 +227,7 @@ export function recoverableChoices(raw) {
     } else if (['number','string'].includes(typeof value) && /^\d{1,7}$/.test(String(value)) &&
         (key==='max_players' ? value>=2 && value<=100 : value<=1000000)) out[key]=value;
   }
-  if (typeof raw?.default_game_type==='string' && /^(NLHE?|PLO[56]?|Mixed)$/i.test(raw.default_game_type))
+  if (typeof raw?.default_game_type==='string' && /^(NLHE?|PLO[4568]?|Big O|HORSE|Stud|Short Deck|Mixed)$/i.test(raw.default_game_type))
     out.default_game_type=raw.default_game_type;
   if (safeZone(raw?.timezone)) out.timezone=raw.timezone;
   return out;
@@ -233,7 +254,9 @@ export function roomHealth(group, upcoming, members, status, stale, now=Date.now
     if (missing.length) issues.push(['Complete '+missing.map(k=>fields[k]).join(', '),'profile']);
     if (!upcoming.length) issues.push(['No Upcoming Game','events']);
     if (group?.visibility==='public' && lifecycle!=='Listed') issues.push(['Review Public Discovery','listing']);
-    if (!members.some(m=>m.status==='approved' && m.user_id && m.user_id!==group.owner_id && ['admin','co_host'].includes(m.role)))
+    const pendingRequests = members.filter(m => m.status === 'pending').length;
+    if (pendingRequests > 0) issues.push([`Review ${pendingRequests} Pending Member ${pendingRequests === 1 ? 'Request' : 'Requests'}`, 'members']);
+    if (!members.some(m=>m.status==='approved' && m.user_id && m.user_id!==group.owner_id && (['admin','co_host'].includes(m.role) || m.can_host===true)))
       issues.push(['Review Backup Host Coverage','members']);
   }
   let waiting=0,known=true,closed=0;

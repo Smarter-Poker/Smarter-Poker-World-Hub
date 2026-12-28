@@ -12,6 +12,9 @@ import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { bridgeRequest, mapRpcError, LIMITS } from '../../../src/lib/home-games/rpcBridge';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+const RECENT_ROSTER_ADDS = new Map();
+const DEDUP_WINDOW_MS = 5000;
+
 export default async function handler(req, res) {
   try {
     const method = req.method;
@@ -22,7 +25,7 @@ export default async function handler(req, res) {
       if (bridge._alreadyResponded) return;
       return res.status(bridge.status).json(bridge.body);
     }
-    const { supabase } = bridge;
+    const { supabase, user } = bridge;
 
     if (method === 'GET') {
       const groupId = String(req.query.groupId || '').trim();
@@ -49,16 +52,36 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'INVALID_DISPLAY_NAME' });
     }
 
-    const { data, error } = await supabase.rpc('rpc_hg_host_add_roster_member', {
-      p_group_id:     groupId,
-      p_display_name: displayName,
-      p_phone:        phone
-    });
-    if (error) {
-      const m = mapRpcError(error);
+    const now = Date.now();
+    for (const [k, v] of RECENT_ROSTER_ADDS) {
+      if (now - v.at > DEDUP_WINDOW_MS) RECENT_ROSTER_ADDS.delete(k);
+    }
+    const idemHeader = String(req.headers?.['x-idempotency-key'] || body.idempotencyKey || '').trim().slice(0, 120);
+    const dedupKey = `${user.id}:${groupId}:${idemHeader || `${displayName.toLowerCase()}:${phone || ''}`}`;
+    const existing = RECENT_ROSTER_ADDS.get(dedupKey);
+    if (existing && now - existing.at <= DEDUP_WINDOW_MS) {
+      const memberId = await existing.promise;
+      return res.status(200).json({ success: true, memberId, deduplicated: true });
+    }
+
+    const createPromise = (async () => {
+      const { data, error } = await supabase.rpc('rpc_hg_host_add_roster_member', {
+        p_group_id:     groupId,
+        p_display_name: displayName,
+        p_phone:        phone
+      });
+      if (error) throw error;
+      return data;
+    })();
+    RECENT_ROSTER_ADDS.set(dedupKey, { at: now, promise: createPromise });
+    try {
+      const data = await createPromise;
+      return res.status(201).json({ success: true, memberId: data });
+    } catch (rpcErr) {
+      RECENT_ROSTER_ADDS.delete(dedupKey);
+      const m = mapRpcError(rpcErr);
       return res.status(m.status).json({ success: false, ...m });
     }
-    return res.status(201).json({ success: true, memberId: data });
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     reportApiError?.(err, req);

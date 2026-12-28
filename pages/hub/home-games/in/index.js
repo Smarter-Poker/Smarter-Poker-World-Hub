@@ -129,6 +129,7 @@ export async function getServerSideProps({ req, res, query }) {
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
+    if (visibleTotal === 0) res.setHeader('X-Robots-Tag', 'noindex, follow');
     res.write(md);
     res.end();
     return { props: {} };
@@ -162,6 +163,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
         title={pageTitle}
         description={pageDescription}
         canonical="https://smarter.poker/hub/home-games/in"
+        noindex={totalGames === 0 || directoryUnavailable}
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(pageTitle)}&statLabel=STATES&statValue=${encodeURIComponent(`${states.length || 50} ACTIVE`)}`}
       />
       <Head>

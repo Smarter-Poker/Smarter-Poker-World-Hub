@@ -225,6 +225,7 @@ export function RoomCompanion({ mode, base, clockOwner, authorize, floor, title,
     const old = connection.current;
     connection.current = null;
     clearTimeout(old?.timer);
+    clearTimeout(old?.reconnectTimer);
     old?.room?.removeAllListeners();
     old?.room?.disconnect();
     setPair('');
@@ -257,14 +258,23 @@ export function RoomCompanion({ mode, base, clockOwner, authorize, floor, title,
         if (attempt !== connection.current || !room.remoteParticipants.has(peer)) return;
         setTvRemote(peer === 'tv');
         clearTimeout(attempt.timer);
+        clearTimeout(attempt.reconnectTimer);
         setPair('');
         setStatus('Paired');
       };
       const disconnected = () => {
         if (connection.current === attempt) unlink('Disconnected');
       };
+      const peerTemporarilyLeft = () => {
+        if (connection.current !== attempt) return;
+        setStatus('Reconnecting');
+        clearTimeout(attempt.reconnectTimer);
+        attempt.reconnectTimer = setTimeout(() => {
+          if (connection.current === attempt && !room.remoteParticipants.has(peer)) unlink('Disconnected');
+        }, 8000);
+      };
       room.on(RoomEvent.ParticipantConnected, connected);
-      room.on(RoomEvent.ParticipantDisconnected, disconnected);
+      room.on(RoomEvent.ParticipantDisconnected, peerTemporarilyLeft);
       room.on(RoomEvent.Disconnected, disconnected);
       room.on(RoomEvent.Reconnecting, () => setStatus('Reconnecting'));
       room.on(RoomEvent.Reconnected, () => {

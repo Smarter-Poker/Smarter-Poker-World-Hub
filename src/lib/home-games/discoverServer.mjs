@@ -1,5 +1,6 @@
 import { homeListingHidden } from './publicVenueProjection.mjs';
 import { offeredGames, gameMatches } from './venueSchedule.mjs';
+import { jitterCoord as sharedJitterCoord, haversineMiles as sharedHaversineMiles } from './geoPrivacy.js';
 // The core of public Home Games discovery: what is publicly listed right now.
 //
 // GET /api/public/home-games/discover (pages/api/public/home-games/discover.js)
@@ -32,48 +33,12 @@ function escapeIlike(s) {
     .replace(/[(),.]/g, '_');
 }
 
-// Coarse coordinate for public display. The ORIGINAL design used a hash
-// of groupId to jitter the real coord by ±0.005°. That was security-
-// through-obscurity: the hash function lives in public source, so any
-// attacker could recompute the offset for any visible groupId and
-// subtract it out to recover the EXACT host address from a single
-// discover response.
-//
-// Real design (F33): snap the real coord to a 0.005° grid (~0.3 mi
-// cell). What we return is the CELL ANCHOR — a single point shared by
-// every real location inside that cell. No reverse-engineering recovers
-// the sub-cell position, because that information was genuinely thrown
-// away when we snapped. Attack surface is bounded at cell size.
-//
-// A small stable in-cell offset (±0.002°) is added so multiple groups
-// inside the same cell don't stack on top of each other on the map. The
-// offset is derived from groupId — publicly computable, but it only
-// scatters pins within the already-privacy-preserved cell, so knowing
-// the offset gives an attacker zero additional information about the
-// real location.
-//
-// Bounds: 0.005° lat ≈ 0.35 mi at US latitudes; 0.005° lng ≈ 0.25 mi at
-// 45°N and 0.4 mi at 30°N. Close enough to the original privacy target.
-function jitterCoord(groupId, lat, lng) {
-  if (lat == null || lng == null) return { lat: null, lng: null };
-  const nLat = Number(lat);
-  const nLng = Number(lng);
-  // Snap to 0.005° grid — the real coord is somewhere inside this cell.
-  const cellLat = Math.round(nLat * 200) / 200;
-  const cellLng = Math.round(nLng * 200) / 200;
-  if (!groupId) return { lat: cellLat, lng: cellLng };
-  // Stable in-cell offset for map-pin scatter only. Max ±0.002° so
-  // the returned point stays inside the privacy cell.
-  let a = 0, b = 0;
-  const s = String(groupId);
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    a = (a * 31 + c) >>> 0;
-    b = (b * 37 + c * 7) >>> 0;
-  }
-  const dLat = ((a % 10000) / 10000 - 0.5) * 0.004;
-  const dLng = ((b % 10000) / 10000 - 0.5) * 0.004;
-  return { lat: cellLat + dLat, lng: cellLng + dLng };
+function jitterCoord(val, groupId, salt) {
+  return sharedJitterCoord(val, groupId, salt);
+}
+
+function haversineMiles(lat1, lng1, lat2, lng2) {
+  return sharedHaversineMiles(lat1, lng1, lat2, lng2);
 }
 
 export async function discoverHomeGames(db, params = {}) {
@@ -122,18 +87,6 @@ export async function discoverHomeGames(db, params = {}) {
   const parsedRadius = hasGps
     ? Math.min(Math.max(parseFloat(radiusMiles) || 50, 1), 500)
     : null;
-
-  // Haversine on real (unjittered) coordinates.
-  function haversineMiles(lat1, lng1, lat2, lng2) {
-    const R = 3958.8; // Earth radius in miles
-    const toRad = (d) => (d * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
-  }
 
   // ── 1. Query public+active home groups joined with their social pages.
   //      We go group-first because commander_home_groups holds the live
@@ -537,7 +490,7 @@ export async function discoverHomeGames(db, params = {}) {
   return respond(200, {
     success: true,
     groups: out,
-    filters: { state, city, game_type, frequency },
+    filters: { state, city, game_type, frequency, amenities: listingFilter.amenities, styles: listingFilter.styles },
     count: out.length,
     pagination: {
       limit,

@@ -3,6 +3,7 @@ import { Check, MessageSquare, UserMinus, Users, X } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
+import { supabase } from '../../../lib/supabase';
 import HomeCommunity from '../HomeCommunity';
 import MembershipCheck from '../MembershipCheck';
 import HomeRoster from '../HomeRoster';
@@ -10,9 +11,11 @@ import { FlagUnderage } from '../HostTools';
 import ReputationChip from '../ReputationChip';
 import { startDirectMessage } from './requests';
 
-function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId }) {
+function MemberRow({ member, isHost, isOwnerViewing, onApprove, onRemove, onToggleCoHost, onMessage, flagGroupId }) {
   const isPending = member.status === 'pending';
+  const isCoHost = !isHost && member.role === 'admin';
   const [approving, setApproving] = useState(false);
+  const [roleBusy, setRoleBusy] = useState(false);
   const memberName = member.profiles?.display_name || 'Member';
 
   return (
@@ -44,8 +47,26 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
           Host
         </span>
       )}
+      {isCoHost && (
+        <span className="px-2 py-1 bg-[#86DAFF]/15 text-[#86DAFF] text-xs font-medium rounded mr-2">
+          Co-Host
+        </span>
+      )}
 
       <div className="hg-member-actions flex flex-wrap gap-2">
+      {!isPending && !isHost && isOwnerViewing && member.user_id && !member.is_roster_only && onToggleCoHost && (
+        <button
+          type="button"
+          disabled={roleBusy}
+          onClick={async () => {
+            setRoleBusy(true);
+            try { await onToggleCoHost(member, !isCoHost); } finally { setRoleBusy(false); }
+          }}
+          className="px-3 min-h-[44px] bg-[#132240] rounded-lg text-xs font-semibold text-[#86DAFF] hover:bg-[#1E3A5F] transition-colors"
+        >
+          {isCoHost ? 'Remove Co-Host Access' : 'Make Co-Host'}
+        </button>
+      )}
       {onMessage && (
         <button
           type="button"
@@ -103,7 +124,28 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
 export default function MembersTab({
   id, group, pendingMembers, approvedMembers, currentUserId, isGroupStaff, router, fetchData, requestAction,
 }) {
+  const isOwnerViewing = Boolean(currentUserId && group?.owner_id && currentUserId === group.owner_id);
   const handleStartDm = (userId) => startDirectMessage(id, userId, router);
+
+  async function handleToggleCoHost(member, promote) {
+    if (!isOwnerViewing || !member?.user_id) return;
+    try {
+      const action = promote ? 'promote_admin' : 'demote_member';
+      const { data, error } = await supabase.rpc('hg_night', {
+        p_group: id,
+        p_action: action,
+        p_data: { id: member.user_id },
+      });
+      if (error || !data?.success) {
+        throw new Error(promote ? 'Could Not Grant Co-Host Access.' : 'Could Not Remove Co-Host Access.');
+      }
+      busEmit.dataMutated('home-games');
+      toast.success(promote ? 'Co-Host Access Granted' : 'Co-Host Access Removed');
+      await fetchData();
+    } catch (err) {
+      toast.error(err?.message || 'Could Not Update Co-Host Role.');
+    }
+  }
 
   async function handleApproveMember(member) {
     try {
@@ -209,6 +251,17 @@ export default function MembersTab({
             // 2026-07-25 audit fix: commander_home_groups rows have
             // owner_id, not host_id - host badge never rendered.
             isHost={member.user_id === group?.owner_id}
+            isOwnerViewing={isOwnerViewing}
+            onToggleCoHost={(m, promote) => requestAction({
+              eyebrow: 'Co-Host Access',
+              title: promote ? `Make ${m.profiles?.display_name || 'This Member'} A Co-Host?` : `Remove Co-Host Access For ${m.profiles?.display_name || 'This Member'}?`,
+              message: promote
+                ? 'Co-Hosts Can Manage Games, Tables, Check-Ins And Announcements. Only The Owner Can Change Group Visibility Or Delete The Group.'
+                : 'This Player Will Remain An Approved Member Without Floor Or Management Controls.',
+              confirmLabel: promote ? 'Make Co-Host' : 'Remove Co-Host Access',
+              destructive: !promote,
+              action: () => handleToggleCoHost(m, promote),
+            })}
             onRemove={(member) => requestAction({
               eyebrow: 'Roster Control',
               title: `Remove ${member.profiles?.display_name || 'This Member'}?`,

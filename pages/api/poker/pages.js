@@ -22,6 +22,8 @@ import tourSeriesData from '../../../data/poker-tour-series-2026.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { fetchLiveSnapshotsForPages } from '../../../src/lib/social/clubLiveSnapshot.mjs';
+import { homeListingHidden } from '../../../src/lib/home-games/publicVenueProjection.mjs';
+import { isGroupPubliclyVisible } from '../../../src/lib/home-games/locationUtils.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -146,13 +148,39 @@ async function buildSocialPages(pageType) {
             .limit(100);
         if (error || !data) return [];
 
+        let rows = data.filter((p) => {
+            if (p.page_type === 'home_game' || p.linked_entity_type === 'home_group') {
+                return !homeListingHidden({ is_public: p.is_public, home_listing: p.metadata?.home_listing });
+            }
+            return true;
+        });
+
+        const homeGroupIds = rows
+            .filter((p) => (p.page_type === 'home_game' || p.linked_entity_type === 'home_group') && p.linked_entity_id)
+            .map((p) => String(p.linked_entity_id));
+        if (homeGroupIds.length > 0) {
+            const { data: groups } = await getSupabase()
+                .from('commander_home_groups')
+                .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+                .in('id', homeGroupIds);
+            const visibleGroupIds = new Set(
+                (groups || []).filter((g) => isGroupPubliclyVisible(g)).map((g) => String(g.id))
+            );
+            rows = rows.filter((p) => {
+                if (p.page_type === 'home_game' || p.linked_entity_type === 'home_group') {
+                    return Boolean(p.linked_entity_id && visibleGroupIds.has(String(p.linked_entity_id)));
+                }
+                return true;
+            });
+        }
+
         const CATEGORY_LABELS = {
             poker_room: 'Poker Room', casino: 'Casino', card_club: 'Card Club',
             charity: 'Charity Organization', league: 'League / Tour',
             home_game: 'Home Game', other: 'Other'
         };
 
-        return data.map(p => {
+        return rows.map(p => {
             const effectiveType = p.metadata?.page_type || p.page_type || 'club';
             const locationStr = [p.location_city, p.location_state].filter(Boolean).join(', ');
             const categoryLabel = CATEGORY_LABELS[p.category] || p.category || 'Club';

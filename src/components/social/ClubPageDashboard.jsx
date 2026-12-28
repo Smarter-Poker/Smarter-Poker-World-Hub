@@ -1194,32 +1194,36 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
               fontFamily: 'inherit',
             }}
           />
-          <label
-            style={{
-              display: 'block',
-              fontSize: 12,
-              fontWeight: 600,
-              color: C.textSec,
-              marginBottom: 4,
-            }}
-          >
-            Street Address
-          </label>
-          <input
-            value={editAddress}
-            onChange={(e) => setEditAddress(e.target.value)}
-            placeholder="123 Main St"
-            style={{
-              width: '100%',
-              padding: '8px 12px',
-              border: '1px solid #CCD0D5',
-              borderRadius: 8,
-              fontSize: 14,
-              marginBottom: 10,
-              boxSizing: 'border-box',
-              fontFamily: 'inherit',
-            }}
-          />
+          {!homeGroup && (
+            <>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: C.textSec,
+                  marginBottom: 4,
+                }}
+              >
+                Street Address
+              </label>
+              <input
+                value={editAddress}
+                onChange={(e) => setEditAddress(e.target.value)}
+                placeholder="123 Main St"
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #CCD0D5',
+                  borderRadius: 8,
+                  fontSize: 14,
+                  marginBottom: 10,
+                  boxSizing: 'border-box',
+                  fontFamily: 'inherit',
+                }}
+              />
+            </>
+          )}
           <div style={{ display: 'flex', gap: 10 }}>
             <div style={{ flex: 1 }}>
               <label

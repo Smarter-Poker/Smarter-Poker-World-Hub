@@ -33,13 +33,36 @@ const replaying = new Map();
 // An answer can arrive just as storage becomes read-only. A remount in this
 // tab must acknowledge the same entry before trying to send anything again.
 const acknowledged = new WeakMap();
-function sessionStore() {
-  try { return globalThis.sessionStorage; } catch { return null; }
+const QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
+function persistentStore() {
+  try {
+    const local = globalThis.localStorage;
+    const session = globalThis.sessionStorage;
+    if (!local) return session || null;
+    return {
+      getItem(k) {
+        const val = local.getItem(k);
+        if (val != null) return val;
+        const legacy = session?.getItem(k) ?? null;
+        if (legacy != null) {
+          try { local.setItem(k, legacy); session.removeItem(k); } catch { /* ignore */ }
+        }
+        return legacy;
+      },
+      setItem(k, v) { local.setItem(k, v); },
+      removeItem(k) {
+        try { local.removeItem(k); } catch { /* ignore */ }
+        try { session?.removeItem(k); } catch { /* ignore */ }
+      },
+    };
+  } catch {
+    try { return globalThis.sessionStorage; } catch { return null; }
+  }
 }
 
 const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : 'idem-' + Date.now() + '-' + Math.random().toString(36).slice(2));
 
-export function createOfflineQueue({ storage = sessionStore(), groupId, userId = '', makeKey = newKey }) {
+export function createOfflineQueue({ storage = persistentStore(), groupId, userId = '', makeKey = newKey }) {
   // Kept per account: one host's waiting changes are never sent as another's.
   const owner = groupId + (userId ? ':' + userId : '');
   const key = 'hg-offline-queue:' + owner;
@@ -49,11 +72,12 @@ export function createOfflineQueue({ storage = sessionStore(), groupId, userId =
   const read = () => {
     try {
       if (!storage) return null;
-      const list = JSON.parse(storage.getItem(key) ?? '[]');
-      if (!Array.isArray(list) || list.length > MAX_QUEUE ||
-          list.some(e=>!e?.id || !e.game || !QUEUEABLE.includes(e.action)) ||
-          new Set(list.map(e=>e.id)).size !== list.length) return null;
-      return list;
+      const raw = JSON.parse(storage.getItem(key) ?? '[]');
+      if (!Array.isArray(raw) || raw.length > MAX_QUEUE ||
+          raw.some(e=>!e?.id || !e.game || !QUEUEABLE.includes(e.action)) ||
+          new Set(raw.map(e=>e.id)).size !== raw.length) return null;
+      const cutoff = Date.now() - QUEUE_TTL_MS;
+      return raw.filter(e => !Number.isFinite(e.at) || e.at >= cutoff);
     } catch { return null; }
   };
   const write = list => {

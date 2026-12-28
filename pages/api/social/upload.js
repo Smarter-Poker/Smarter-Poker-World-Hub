@@ -143,6 +143,15 @@ export default async function handler(req, res) {
               verifiedMime = validation.mime;
               canonicalExt = validation.ext;
               const cleaned = await stripImageExif(rawBuffer, verifiedMime);
+              if (cleaned.unstrippedHeif) {
+                  return res.status(415).json({
+                      success: false,
+                      code: 'HEIF_EXIF_STRIP_UNAVAILABLE',
+                      error: 'Please Upload JPEG, PNG Or WebP So Location Metadata Can Be Removed.',
+                  });
+              }
+              if (cleaned.mime) verifiedMime = cleaned.mime;
+              if (cleaned.ext) canonicalExt = cleaned.ext;
               uploadBuffer = cleaned.buffer;
           } finally {
               try { fs.unlinkSync(file.filepath); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }

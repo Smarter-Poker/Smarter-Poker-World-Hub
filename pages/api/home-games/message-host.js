@@ -142,6 +142,18 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, error: 'host_id Does Not Match Game' });
         }
 
+        if (gameRow.group_id) {
+            const { data: memberRow } = await getSupabase()
+                .from('commander_home_members')
+                .select('status')
+                .eq('group_id', gameRow.group_id)
+                .eq('user_id', userId)
+                .maybeSingle();
+            if (memberRow?.status === 'banned') {
+                return res.status(403).json({ success: false, error: 'You Cannot Message The Host Of This Group.' });
+            }
+        }
+
         // Sanitize the user-supplied message here. 2000 char cap mirrors the
         // broadcast endpoint and is above fn_send_message's own ceiling.
         if (message != null && (typeof message !== 'string' || message.length > 2000)) {

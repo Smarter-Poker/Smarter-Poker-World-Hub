@@ -4,18 +4,27 @@ import { getFreshAccessToken } from '../../lib/authUtils';
 
 const Standings = dynamic(() => import('./CommunityBoards').then(m=>m.Leaderboard), { ssr:false });
 const valid = value => typeof value === 'string' && /^[0-9A-F]{32}$/.test(value);
+function parseScannedProof(raw) {
+  const clean = String(raw || '').trim();
+  const tagged = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([0-9A-F]{32})$/i.exec(clean);
+  if (tagged) return { memberId: tagged[1].toLowerCase(), code: tagged[2].toUpperCase() };
+  const compact = clean.toUpperCase().replace(/[\s-]/g, '');
+  if (valid(compact)) return { memberId: null, code: compact };
+  return null;
+}
 const field = 'cmd-input w-full min-w-0 min-h-[44px]';
 const action = 'cmd-btn cmd-btn-primary min-h-[44px] w-full';
 const failure = 'Membership Not Confirmed. Check The Roster And Ask For A Fresh Code.';
 
 // No token in a link, analytics, local storage, message draft or clipboard.
 // Switching the selected player discards all proof and any unfinished scan.
-function Proof({groupId, membershipId, verify, player}) {
+function Proof({groupId, membershipId, verify, player, initialCode = '', onAutoSelectMember}) {
   const [result,setResult] = useState(null);
-  const [code,setCode] = useState('');
+  const [code,setCode] = useState(initialCode);
   const [canScan,enableScan] = useState(false);
   const revision = useRef(0);
   const busy = result?.busy;
+  useEffect(()=>{ if (initialCode && valid(initialCode)) setCode(initialCode); },[initialCode]);
   useEffect(()=>{
     const reset=()=>{ revision.current++; setResult(null); setCode(''); };
     enableScan(typeof window.BarcodeDetector === 'function' && typeof window.createImageBitmap === 'function');
@@ -67,7 +76,10 @@ function Proof({groupId, membershipId, verify, player}) {
       if (!verify) {
         try {
           const qr=await import('qrcode');
-          image=await (qr.default||qr).toDataURL(data.code,{margin:4,width:224});
+          const qrPayload = membershipId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(membershipId)
+            ? `${membershipId}:${data.code}`
+            : data.code;
+          image=await (qr.default||qr).toDataURL(qrPayload,{margin:4,width:224});
         } catch { /* The short-lived text code works without the image. */ }
       }
       if (until<=Date.now()) throw Error();
@@ -91,8 +103,16 @@ function Proof({groupId, membershipId, verify, player}) {
       if (bitmap.width*bitmap.height>20000000) throw Error();
       const reader=new window.BarcodeDetector({formats:['qr_code']});
       const values=await reader.detect(bitmap);
-      if (values.length!==1 || !valid(values[0].rawValue)) throw Error();
-      if (id===revision.current) { setCode(values[0].rawValue);setResult(null); }
+      const parsed = values.length === 1 ? parseScannedProof(values[0].rawValue) : null;
+      if (!parsed) throw Error();
+      if (id===revision.current) {
+        if (parsed.memberId && parsed.memberId !== membershipId && onAutoSelectMember) {
+          onAutoSelectMember(parsed.memberId, parsed.code);
+          return;
+        }
+        setCode(parsed.code);
+        setResult(null);
+      }
     } catch {
       if (id===revision.current) setResult({message:'Could Not Read One Code. Enter The Code By Hand.'});
     } finally { bitmap?.close(); }
@@ -100,8 +120,16 @@ function Proof({groupId, membershipId, verify, player}) {
   return <div className="min-w-0 space-y-2 mt-2">
     {verify && <>
       <label className="block">Member Code
-        <input className={field} disabled={busy} value={code} autoComplete="off" maxLength={47} spellCheck={false}
-          onChange={e=>{setResult(null);setCode(e.target.value.toUpperCase().replace(/[\s-]/g,''));}}/>
+        <input className={field} disabled={busy} value={code} autoComplete="off" maxLength={85} spellCheck={false}
+          onChange={e=>{
+            setResult(null);
+            const parsed = parseScannedProof(e.target.value);
+            if (parsed?.memberId && parsed.memberId !== membershipId && onAutoSelectMember) {
+              onAutoSelectMember(parsed.memberId, parsed.code);
+              return;
+            }
+            setCode(parsed ? parsed.code : e.target.value.toUpperCase().replace(/[\s-]/g,'').slice(0, 47));
+          }}/>
       </label>
       {canScan && <label className="block">Scan QR On This Device
         <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="block w-full min-h-[44px]"
@@ -115,6 +143,9 @@ function Proof({groupId, membershipId, verify, player}) {
       {result?.message}
       {result?.proof && <>
         {result.image && <img className="mx-auto max-w-full" alt="Temporary Membership QR Code" src={result.image} width={188} height={188}/>}
+        {typeof membershipId === 'string' && membershipId.length >= 8 && (
+          <p className="text-center text-xs text-[#86DAFF]">Roster Reference · {membershipId.slice(-8).toUpperCase()}</p>
+        )}
         <code className="block text-center text-white">{result.proof.match(/.{4}/g).join(' ')}</code>
         <p>Show Only To Your Host. Expires In Two Minutes. Membership Does Not Guarantee A Seat.</p>
       </>}
@@ -125,6 +156,7 @@ function Proof({groupId, membershipId, verify, player}) {
 
 export default function MembershipCheck({groupId, membershipId, members}) {
   const [selected,select]=useState('');
+  const [scannedCode,setScannedCode]=useState('');
   const [standings,showStandings]=useState(false);
   if (!members) return <>
     <Proof groupId={groupId} membershipId={membershipId}/>
@@ -137,15 +169,22 @@ export default function MembershipCheck({groupId, membershipId, members}) {
   if (!roster.length) return null;
   const current=roster.find(m=>m.id===selected);
   const label=m=>(m.profiles?.display_name||'Member')+' · '+m.id.slice(-8).toUpperCase();
-  return <details className="cmd-panel p-3 min-w-0" onToggle={e=>{if (!e.currentTarget.open) select('');}}>
+  const handleAutoSelect = (targetMemberId, nextCode) => {
+    const hit = roster.find(m => String(m.id).toLowerCase() === String(targetMemberId).toLowerCase());
+    if (hit) {
+      setScannedCode(nextCode);
+      select(hit.id);
+    }
+  };
+  return <details className="cmd-panel p-3 min-w-0" onToggle={e=>{if (!e.currentTarget.open) { select(''); setScannedCode(''); }}}>
     <summary className="min-h-[44px] cursor-pointer py-2 font-bold text-white">Check A Membership Card</summary>
     <p>Compare The Player With Their Profile. Removing A Member Invalidates Their Code. A Match Does Not Check Anyone In.</p>
     <label className="block">Approved Member
-      <select className={field} onChange={e=>select(e.target.value)} value={current?.id||''}>
+      <select className={field} onChange={e=>{ setScannedCode(''); select(e.target.value); }} value={current?.id||''}>
         <option value="">Select A Member</option>
         {roster.map(m=><option key={m.id} value={m.id}>{label(m)}</option>)}
       </select>
     </label>
-    {current && <Proof key={current.id+current.user_id} verify groupId={groupId} membershipId={current.id} player={label(current)}/>}
+    {current && <Proof key={current.id+current.user_id} verify groupId={groupId} membershipId={current.id} player={label(current)} initialCode={scannedCode} onAutoSelectMember={handleAutoSelect}/>}
   </details>;
 }

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase';
+import {getSafeUser} from '../../lib/authUtils';
 import {nextGame} from '../../lib/home-games/playerSchedule.mjs';
 import {transferCandidates} from '../../lib/home-games/hostTools.mjs';
 import {hostTopics,diagnose} from '../../lib/home-games/hostHelp.mjs';
@@ -33,13 +34,27 @@ function HostAcademy({userId}) {
   const [retry,mark]=useState(false);
   useEffect(()=>{
     if (!key) return;
+    let active=true;
+    let localLoaded=false;
     try {
       const state=JSON.parse(window.localStorage.getItem(key));
-      if (!state || !Number.isInteger(state.step) || state.step<1 || state.step>lessons.length ||
-          !Number.isSafeInteger(state.at) || state.at<=0 || state.at>Date.now()) return;
-      advance(state.step);setSaved(true);
-      if (state.step===lessons.length) finish(state.at);
+      if (state && Number.isInteger(state.step) && state.step>=1 && state.step<=lessons.length &&
+          Number.isSafeInteger(state.at) && state.at>0 && state.at<=Date.now()) {
+        advance(state.step);setSaved(true);localLoaded=true;
+        if (state.step===lessons.length) finish(state.at);
+      }
     } catch { setSaved(false); }
+    if (!localLoaded && typeof getSafeUser === 'function') {
+      getSafeUser(supabase).then((user) => {
+        if (!active) return;
+        const remote = user?.user_metadata?.hg_host_academy_v2;
+        if (!remote || !Number.isInteger(remote.step) || remote.step<1 || remote.step>lessons.length ||
+            !Number.isSafeInteger(remote.at) || remote.at<=0 || remote.at>Date.now()) return;
+        advance(remote.step); setSaved(true);
+        if (remote.step===lessons.length) finish(remote.at);
+      }).catch(() => {});
+    }
+    return () => { active=false; };
   },[key]);
   function record(next) {
     const at=Date.now();
@@ -50,6 +65,9 @@ function HostAcademy({userId}) {
       else window.localStorage.removeItem(key);
       setSaved(!!next);
     } catch { setSaved(false); }
+    if (typeof supabase?.auth?.updateUser === 'function') {
+      supabase.auth.updateUser({ data: { hg_host_academy_v2: next ? { step: next, at } : null } }).catch(() => {});
+    }
   }
   function download() {
     const date=new Date(completed).toISOString().slice(0,10);
