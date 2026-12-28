@@ -761,3 +761,12 @@ test('a map given no centre and no radius frames the rows it was handed', async 
   // A caller that owns its own view keeps it.
   assert.match(venueMap, /const center = centerLocation \|\| userLocation;/);
 });
+
+test('narrow map frames reserve a full title row above the radius toolbar', async () => {
+  const styles = await source('src/styles/worlds/poker-near-me-console-map.css');
+  const compact = styles.split('@container (max-width: 350px)')[1]?.split('@media')[0];
+  assert.ok(compact);
+  assert.match(compact, /\.pnm-map-surface__header:has\(\.pnm-map-radius-control\)\s*\{[^}]*flex-direction: column;/);
+  assert.match(compact, /\.pnm-map-surface__identity\s*\{[^}]*flex: none;[^}]*align-self: stretch;/);
+  assert.match(await source('src/components/poker-near-me/MapTabPanel.jsx'), /className="pnm-map-radius-control"/);
+});
