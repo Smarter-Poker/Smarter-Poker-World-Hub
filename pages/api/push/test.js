@@ -10,6 +10,7 @@
  * and the whole diagnostic is worthless. They are still gated by mute_all and
  * push_enabled, because those are the user saying "stop" outright.
  */
+import { randomUUID } from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -77,7 +78,9 @@ export default async function handler(req, res) {
         if (error || !device?.is_active) {
             return res.status(error ? 503 : 409).json({ error: 'Device enrollment could not be confirmed.' });
         }
-        const testId = String(Date.now()).slice(-5);
+        // The short label is for a person. Correlate only by the full unique tag.
+        const testTag = 'lock-test-' + randomUUID();
+        const testId = String(parseInt(testTag.slice(-8), 16) % 1000000).padStart(6, '0');
         const delaySeconds = 40;
         waitUntil((async () => {
             await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000));
@@ -85,11 +88,11 @@ export default async function handler(req, res) {
             const outcome = await enqueuePush(supabase, {
                 userId: user.id, event: 'self_test', testEndpoint: deviceEndpoint,
                 title: 'Smarter Poker', body: 'Lock Screen Test ' + testId,
-                tag: 'lock-test-' + testId, url: '/hub/settings/notifications',
+                tag: testTag, url: '/hub/settings/notifications',
             });
             console.info('[push-lock-test]', testId, outcome.sent ? 'provider accepted' : 'unconfirmed');
         })());
-        return res.status(202).json({ testId, delaySeconds, deviceReceiptUnknown: true, presentationUnknown: true });
+        return res.status(202).json({ testId, testTag, delaySeconds, deviceReceiptUnknown: true, presentationUnknown: true });
     }
 
     const startedAt = new Date(Date.now() - 1000).toISOString();
