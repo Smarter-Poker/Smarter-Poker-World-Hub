@@ -37,16 +37,16 @@ export function roomEvidence(board){
 // Only structured room requests and exact known formats are comparable.
 // Never infer a game from a title, an address, a reminder or a user's locale.
 const formats=new Map([
-  ['Hold’em Cash',['nlhe','holdem','holdem cash','no limit holdem','lhe']],
-  ['Omaha Cash',['omaha','omaha cash','plo','plo4','plo5','plo6','big o','pot limit omaha']],
-  ['Mixed Games',['mixed','mixed games','horse','dealers choice']],
-  ['Tournament',['tournament','mtt','nlhe tournament','plo tournament','tourney']],
-].flatMap(([label,values])=>values.map(v=>[v,label])));
+  ['Hold’em Cash',['nlhe','holdem','Holdem Cash','No Limit Holdem','lhe']],
+  ['Omaha Cash',['omaha','Omaha Cash','plo','plo4','plo5','plo6','Big O','Pot Limit Omaha']],
+  ['Mixed Games',['mixed','Mixed Games','horse','Dealers Choice']],
+  ['Tournament',['tournament','mtt','NLHE Tournament','PLO Tournament','tourney']],
+].flatMap(([label,values])=>values.map(v=>[key(v),label])));
 
 function scheduleSlot(game){
   if(!['scheduled','confirmed'].includes(game?.status))return null;
   const day=weekday(game.scheduled_date);
-  const format=formats.get(key(game.game_type).replace(/['’]/g,'').replace(/[- ]+/g,' '));
+  const format=key(game.format)==='tournament'?'Tournament':formats.get(key(game.game_type).replace(/['’]/g,'').replace(/[- ]+/g,' '));
   if(!day||!format)return null;
   const time=typeof game.start_time==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(game.start_time);
   const hour=time?Number(game.start_time.slice(0,2)):null;

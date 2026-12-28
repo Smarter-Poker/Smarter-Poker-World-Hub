@@ -420,6 +420,8 @@ describe('selected-room history and demand',()=>{
     assert.equal(inspect({start_time:'21:59:59'}).selected,3);
     for(const start_time of ['16:59','22:00','25:00',null]) assert.equal(inspect({start_time}).selected,1);
     assert.equal(inspect({scheduled_date:'2027-01-03'}).selected,1);
+    assert.equal(inspect({game_type:'pot-limit omaha'}).selected,result.selected);
+    assert.equal(inspect({game_type:'plo',format:'tournament'}).selected,0);
     assert.equal(inspect({game_type:'Custom',title:'Omaha Cash'}).selected,null);
     assert.equal(inspect({status:'completed'}).selected,null);
     assert.equal(requestMatches(room.requests,null,[{...game,status:'cancelled'},other]).unmatched,3);
