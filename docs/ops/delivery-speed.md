@@ -111,6 +111,12 @@ the same crash; their machines kept no such log. A build from before the Matte S
 frames (#4863) did not crash in 36 tries, a later one crashed 3 times in about 61: too few to blame the
 design. If it fails a third time, look at Playwright's WebKit version first.
 
+**Settled on December 27.** The check always meant to run with motion off, and said so where Playwright does not
+read it: `reducedMotion` counts only inside `contextOptions`, and beside them it is dropped in silence. With motion on,
+8 of 360 openings crashed; with it off, 0 of 360. The setting moved, and the check now asks the page itself whether
+motion is off. The change of that morning (one reduced-motion hook, #4996) was right for players who ask for no motion
+and did not cause or cure this.
+
 ## 9. First tries failed on something the author's machine could have said
 
 **What happened.** From December 24 to 27, 67 runs of the Build Safety Gate failed on tests of this
