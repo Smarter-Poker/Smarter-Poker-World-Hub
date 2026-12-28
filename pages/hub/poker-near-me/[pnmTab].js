@@ -2509,7 +2509,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   const [travel, liveGps] = useTravelGps({
     onPending(_explicit, precise) {
       gpsGeneration.current++;
-      setGpsError(precise ? 'Locating…' : 'Still Locating. Trying Standard Accuracy…');
+      setGpsError(precise ? '' : 'Still Locating. Trying Standard Accuracy…');
       setGpsLoading(true);
       setShowLocationModal(false);
     },
@@ -4030,7 +4030,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               <PnmImageHeader route={canonicalSlug} />
               <div className="pnm-sd-status">
               {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
-              {gpsLoading && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
+              {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
                   <strong>{liveGps ? 'Live GPS · ' : ''}{gpsLocationLabel || selectedCity?.name || 'Current Location'}</strong>
