@@ -814,8 +814,8 @@ body.world-poker-near-me .pnm-map-surface .pnm-painted-marker .pnm-map-marker-la
   background:#061730f5!important;border-radius:10px!important;
   box-shadow:0 3px 8px #0009!important;pointer-events:auto;
 }
-body.world-poker-near-me .pnm-map-surface .pnm-painted-marker:has(.pnm-painted-marker__machine:empty) .pnm-map-marker-label {
-  top:0!important;min-height:44px;
+body.world-poker-near-me .pnm-map-surface .pnm-painted-marker--venue:has(.pnm-painted-marker__machine:empty) .pnm-map-marker-label {
+  display:flex!important;top:0!important;min-height:44px;
 }
 body.world-poker-near-me .pnm-map-surface :is(.leaflet-marker-icon:focus,.leaflet-marker-icon:hover) .pnm-painted-marker__machine {box-shadow:0 0 0 3px #339cff,0 0 18px #44afff!important}
 @media(max-width:720px){

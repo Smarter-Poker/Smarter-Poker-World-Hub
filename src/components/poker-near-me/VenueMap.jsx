@@ -26,6 +26,7 @@ import {
   addPokerMapLayers,
   createPokerMapSession,
   createPokerMarkerLayer,
+  POKER_MAP_DETAIL_ZOOM,
   loadPokerMapRuntime,
   resetPokerMapRuntime,
 } from '../../lib/poker-near-me/mapRuntime';
@@ -433,7 +434,6 @@ export default function VenueMap({
       clusteringAvailable,
       disableClustering,
       iconCreateFunction: (cluster) => createPokerClusterIcon(L, cluster),
-      disableClusteringAtZoom: 8,
     });
     clusterGroupRef.current = clusterGroup;
 
@@ -470,7 +470,7 @@ export default function VenueMap({
       const zoom = map.getZoom();
       const container = mapContainerRef.current;
       if (!container) return;
-      if (zoom >= 8) {
+      if (zoom >= POKER_MAP_DETAIL_ZOOM) {
         container.classList.remove('venue-labels-hidden');
       } else {
         container.classList.add('venue-labels-hidden');
