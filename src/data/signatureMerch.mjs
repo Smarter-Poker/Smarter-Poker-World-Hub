@@ -70,9 +70,26 @@ const premiumCrewnecks = [
   };
 });
 
+const hustleBackpacks = [
+  ['Black', 'Sapphire', 'blue', 'white and blue'],
+  ['Castlerock', 'Onyx', 'black and white', 'black'],
+  ['Midnight Navy', 'Platinum', 'silver-tone', 'white and grey'],
+].map(([fabric, finish, spade, lettering]) => {
+  const key = `backpack-${fabric}-${finish}`.toLowerCase().replace(' ', '-');
+  return {
+    key,
+    name: `Smarter.Poker Hustle Backpack · ${fabric} ${finish}`,
+    category: 'accessories',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${fabric} Under Armour Team Hustle Backpack 6.0 with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Front embroidery. The 27.4 L bag has a soft-lined pocket for a 16-inch laptop. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 99,
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 
 // Publication requires both design approval here and an active catalog row.
