@@ -1880,7 +1880,7 @@
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/training/tool-records.js": {
-      "limitGroup": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap limitGroup; its timed callers reach a budgeted method of this route"
+      "scopedLimit": "Sized for one person per tool (a verified sign-in is counted by account and toolId, anyone else by address) calling it by hand; typed cap scopedLimit (TOOL_RECORDS_SAVE.limit on writes, LIMITS.read on reads); its timed callers reach a budgeted method of this route"
     },
     "pages/api/training/tournaments.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: refresh every 15 s (worst 4 a minute)"

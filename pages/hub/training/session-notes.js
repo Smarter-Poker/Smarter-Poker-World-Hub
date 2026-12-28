@@ -154,7 +154,9 @@ export default function SessionNotesPage() {
 
   const notesSaverRef = useRef(null);
   if (!notesSaverRef.current) {
-    notesSaverRef.current = createToolRecordSnapshotSaver();
+    notesSaverRef.current = createToolRecordSnapshotSaver({
+      fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+    });
   }
 
   useEffect(() => {

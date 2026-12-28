@@ -129,7 +129,8 @@ export function createAcademyTelemetryHandler(deps = {}) {
       body = req.body;
     }
 
-    const rawEvents = Array.isArray(body.events)
+    const isBatch = Array.isArray(body.events);
+    const rawEvents = isBatch
       ? body.events
       : [body];
     if (rawEvents.length === 0 || rawEvents.length > MAX_BATCH_EVENTS) {
@@ -174,7 +175,7 @@ export function createAcademyTelemetryHandler(deps = {}) {
       return res.status(200).json({
         success: true,
         skipped: 'synthetic',
-        count: validatedMetrics.length,
+        ...(isBatch ? { count: validatedMetrics.length } : {}),
       });
     }
 
@@ -222,7 +223,7 @@ export function createAcademyTelemetryHandler(deps = {}) {
     return res.status(200).json({
       success: true,
       recorded: true,
-      count: validatedMetrics.length,
+      ...(isBatch ? { count: validatedMetrics.length } : {}),
       persisted,
     });
   } catch (error) {

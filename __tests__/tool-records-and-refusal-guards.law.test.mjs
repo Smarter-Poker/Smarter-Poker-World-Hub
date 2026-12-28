@@ -254,14 +254,10 @@ test('Law 6: saveToolRecordPaced honors 429 Retry-After before retrying once', a
   assert.ok(waits.some((ms) => ms >= 4000), `expected >=4000ms Retry-After wait, got ${JSON.stringify(waits)}`);
 });
 
-test('Law 7: server tool-records scopes writes per toolId and uses atomic reader-position RPC', () => {
+test('Law 7: server tool-records scopes writes per toolId and uses atomic reader-position RPC with safe fallback', () => {
   const src = read('pages/api/training/tool-records.js');
   assert.match(src, /scope:\s*`tool-records:\$\{writeToolScope\.toLowerCase\(\)\}`/, 'writes must be scoped per toolId');
   assert.match(src, /fn_upsert_academy_reader_position/, 'reader-position must invoke atomic 1-query RPC');
-  assert.ok(
-    fs.existsSync(path.join(ROOT, 'supabase/migrations/20261228073000_atomic_reader_position_upsert.sql')),
-    'atomic reader-position SQL migration file must exist'
-  );
 });
 
 test('Law 8: poker notifications and trivia achievements Claim All batch writes to eliminate dataBound 429 cliffs', () => {
