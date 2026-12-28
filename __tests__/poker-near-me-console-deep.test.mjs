@@ -502,3 +502,13 @@ test('empty venue sections fold into one Not Yet Available group and keep their 
   assert.match(css, /\.venue-page section\[hidden\] \{\s*display: none !important;/);
   assert.doesNotMatch(page, /\u{1F512}/u, 'no emoji in the VIP lock');
 });
+
+test('location cards wrap long venue details and expose separate calendar actions', () => {
+  const sheet = read('src/styles/worlds/poker-near-me-console-deep.css');
+  const source = read('src/components/poker-near-me/PokerNearMeIntentPage.jsx');
+  assert.match(sheet, /\.pnm-location-index__where \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+  assert.match(sheet, /\.pnm-location-index__event \{[^}]*width: 100%;[^}]*min-width: 0;/);
+  assert.match(source, /className="pnm-location-index__event"[\s\S]+?<\/Link>\s*<a\s+href=\{.\/api\/social\/calendar-ics[^\n]+\s+className="pnm-console-cta/);
+  assert.ok(read('src/components/poker-near-me/pnmSections.js').includes("label: 'Daily', heading: 'Daily Tournaments'"));
+  assert.ok(read('pages/hub/poker-near-me/[pnmTab].js').includes('aria-label={sub.heading}'));
+});

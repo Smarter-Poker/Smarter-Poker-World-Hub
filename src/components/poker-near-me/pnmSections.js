@@ -23,7 +23,7 @@ export const PRIMARY_SECTIONS = [
 ];
 
 export const EVENT_SECTIONS = [
-  { key: 'daily', label: 'Daily Tournaments', heading: 'Daily Tournaments' },
+  { key: 'daily', label: 'Daily', heading: 'Daily Tournaments' },
   { key: 'tours', label: 'Tours', heading: 'Poker Tours' },
   { key: 'series', label: 'Series', heading: 'Poker Series' },
   { key: 'calendar', label: 'Calendar', heading: 'Events Calendar' },
