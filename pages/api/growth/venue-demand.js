@@ -8,9 +8,9 @@
  */
 
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
-import { applyRateLimit } from '../../../src/lib/apiRateLimit.js';
+import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
-import { VENUE_DEMAND_SEARCH } from '../../../src/lib/growth/venueDemandBudget.mjs';
+import { VENUE_SEARCH, countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 function sanitizeSearchTerm(raw) {
   return String(raw || '')
@@ -27,7 +27,8 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
-  if (!applyRateLimit(req, res, VENUE_DEMAND_SEARCH.limit)) return;
+  const caller = countedCaller(req, VENUE_SEARCH, verifiedAccountId(req));
+  if (!applyRateLimit(caller.request, res, caller.limit)) return;
 
   try {
     const adm = getServiceSupabase();

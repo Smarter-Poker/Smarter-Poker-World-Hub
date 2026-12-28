@@ -255,17 +255,13 @@ export default function StartCharityPokerPage() {
   return (
     <>
       <Head>
-        <title>
-          {isEs
-            ? 'Planificador Gratis De Torneo De Poker Benefico Y Pagina De Patrocinadores | Smarter.Poker'
-            : 'Free Charity Poker Fundraiser Revenue Planner And Sponsor RSVP Page | Smarter.Poker'}
-        </title>
+        <title>{isEs ? 'Planificador De Torneo Benefico | Smarter.Poker' : 'Charity Poker Fundraiser Planner | Smarter.Poker'}</title>
         <meta
           name="description"
           content={
             isEs
               ? 'Calcula Recaudacion Neta, Patrocinios De Mesa, Estructura De Ciegas De 3.5 Horas Y Crea Tu Pagina Publica De Registro Para Donantes.'
-              : '100% Free Charity Poker Fundraiser Calculator, Guaranteed 3.5-Hour Blind Schedule, Projector Clock, Printable Table-Tents, And Public Donor And Table-Sponsor RSVP Page.'
+              : 'No-Cost Charity Poker Fundraiser Calculator, 3.5-Hour Blind Structure, Projector Clock, Printable Table-Tents, And Public Donor And Table-Sponsor RSVP Page.'
           }
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -365,7 +361,7 @@ export default function StartCharityPokerPage() {
                   textTransform: 'uppercase',
                 }}
               >
-                {isEs ? 'Kit 100% Gratis Para Recaudacion Benefica' : '100% Free Nonprofit Fundraiser Suite'}
+                {isEs ? 'Kit Sin Costo Para Recaudacion Benefica' : 'No-Cost Nonprofit Fundraiser Suite'}
               </span>
               {isVendorMode && (
                 <span

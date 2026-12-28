@@ -292,17 +292,13 @@ export default function StartHomeGamePage() {
   return (
     <>
       <Head>
-        <title>
-          {isEs
-            ? 'Calculadora De Fichas Y Reloj De Torneo Gratis Para TV | Smarter.Poker'
-            : 'Free Home Game Chip Calculator And Live TV Tournament Blind Clock | Smarter.Poker'}
-        </title>
+        <title>{isEs ? 'Reloj De Torneo Y Fichas | Smarter.Poker' : 'Home Game Clock And Chip Planner | Smarter.Poker'}</title>
         <meta
           name="description"
           content={
             isEs
-              ? 'Calculadora Interactiva De Fichas, Estructura De Ciegas, Reloj De Torneo En Pantalla Completa Con Codigo QR Y Lista De Espera Gratis.'
-              : '100% Free Interactive Poker Chip Breakdown Calculator, Blind Schedule Generator, Live TV Tournament Clock With QR Seat Check-In, And Printable Table-Tents.'
+              ? 'Calculadora Interactiva De Fichas, Estructura De Ciegas, Reloj De Torneo En Pantalla Completa Con Codigo QR Y Lista De Espera.'
+              : 'Interactive Poker Chip Breakdown Calculator, Blind Structure Generator, Live TV Tournament Clock With QR Seat Check-In, And Printable Table-Tents.'
           }
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -406,7 +402,7 @@ export default function StartHomeGamePage() {
                     textTransform: 'uppercase',
                   }}
                 >
-                  {isEs ? 'Software 100% Gratis Para Torneos' : '100% Free Event Tournament Software'}
+                  {isEs ? 'Herramientas Sin Costo Para Torneos' : 'No-Cost Event Tournament Suite'}
                 </span>
                 {isCampus && (
                   <span
@@ -806,7 +802,7 @@ export default function StartHomeGamePage() {
                       : 'Keep Your Regular Crew Playing Between Live Nights With Free Private NLH And PLO Tables.'}
                   </div>
                 </div>
-                <Link
+                <a
                   href="/hub/club-arena"
                   style={{
                     display: 'inline-flex',
@@ -823,7 +819,7 @@ export default function StartHomeGamePage() {
                   }}
                 >
                   {isEs ? 'Abrir Mesa En Club Arena' : 'Launch Club Arena Table'}
-                </Link>
+                </a>
               </div>
             </section>
           )}
@@ -847,7 +843,7 @@ export default function StartHomeGamePage() {
                 }}
               >
                 <h2 style={{ margin: '0 0 16px', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-                  {isEs ? '1. Configura Tu Torneo En Vivo' : '1. Live Chip And Blind Schedule Calculator'}
+                  {isEs ? '1. Configura Tu Torneo En Vivo' : '1. Live Chip And Blind Structure Calculator'}
                 </h2>
 
                 <div style={{ display: 'grid', gap: '16px' }}>
@@ -1536,7 +1532,7 @@ export default function StartHomeGamePage() {
                           {isEs ? 'Abrir Carpa QR Imprimible De Mesa' : 'Open 1-Click Printable QR Table-Tent'}
                         </Link>
 
-                        <Link
+                        <a
                           href="/hub/club-arena"
                           style={{
                             display: 'flex',
@@ -1557,7 +1553,7 @@ export default function StartHomeGamePage() {
                           {isEs
                             ? 'Partida Cancelada? Abrir Mesa Privada Online En Club Arena'
                             : 'Game Short-Handed Or Rained Out? Launch Private Online Club Arena Table'}
-                        </Link>
+                        </a>
                       </div>
                     </div>
                   </form>

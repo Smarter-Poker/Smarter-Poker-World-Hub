@@ -75,11 +75,7 @@ export default function PrintableTableTentPage() {
   return (
     <>
       <Head>
-        <title>
-          {isEs
-            ? `Carpa QR Imprimible De Mesa (${activeCode}) | Smarter.Poker`
-            : `Printable Poker Table-Tent And QR Poster (${activeCode}) | Smarter.Poker`}
-        </title>
+        <title>{isEs ? 'Carpa QR De Mesa | Smarter.Poker' : 'Printable Poker QR Table-Tent | Smarter.Poker'}</title>
         <meta
           name="description"
           content={
@@ -396,8 +392,8 @@ export default function PrintableTableTentPage() {
               <span>Smarter.Poker</span>
               <span>
                 {isEs
-                  ? 'Software 100% Gratis De Reloj De Torneo Y Lista De Espera'
-                  : '100% Free Live Tournament Clock, Waitlist & GTO Suite'}
+                  ? 'Reloj De Torneo En Vivo Y Lista De Espera'
+                  : 'Live Tournament Clock And Seat Check-In'}
               </span>
             </div>
           </article>

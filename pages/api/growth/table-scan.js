@@ -74,7 +74,7 @@ export default async function handler(req, res) {
 
       const { data: hostLead, error: hostErr } = await adm
         .from('growth_captured_leads')
-        .select('table_code, vertical, display_name, organization_name, city, state, preferred_game, tool_config')
+        .select('table_code, vertical, display_name, organization_name, preferred_game, tool_config')
         .eq('table_code', code)
         .maybeSingle();
 
@@ -94,8 +94,8 @@ export default async function handler(req, res) {
             title: hostLead.organization_name || (hostLead.display_name ? `${hostLead.display_name}'s Poker Table` : 'Verified Live Poker Table'),
             hostName: hostLead.display_name || hostLead.organization_name || 'Verified Host',
             cobrandVendorName: cfg.cobrandVendorName || null,
-            city: hostLead.city || null,
-            state: hostLead.state || null,
+            city: null,
+            state: null,
             vertical: hostLead.vertical,
             preferredGame: hostLead.preferred_game || 'NLH',
             checkedInPlayers: cntErr ? 0 : Number(scannedCount || 0),

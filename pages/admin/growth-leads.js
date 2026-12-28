@@ -562,7 +562,7 @@ export default function AdminGrowthLeadsConsole() {
   return (
     <div style={S.page}>
       <Head>
-        <title>Multi-Vertical Growth Leads CRM - Smarter.Poker Admin</title>
+        <title>Growth Leads CRM - Smarter.Poker Admin</title>
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
@@ -808,6 +808,11 @@ export default function AdminGrowthLeadsConsole() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearchQuery('');
+              }}
+              autoComplete="off"
+              spellCheck={false}
               placeholder="Search Handle, City, Venue, Or Quote"
               aria-label="Search Growth Leads"
               style={S.searchInput}
@@ -1464,7 +1469,7 @@ const S = {
     border: '1px solid #334155',
     borderRadius: 6,
     padding: '7px 12px',
-    fontSize: 13,
+    fontSize: 16,
     flex: 1,
     minWidth: 230,
   },

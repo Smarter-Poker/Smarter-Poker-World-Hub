@@ -3,7 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
-import { VENUE_DEMAND_SEARCH, pacedTimeout } from '../../src/lib/growth/venueDemandBudget.mjs';
+import { VENUE_SEARCH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 export default function StartPokerClubPage() {
   const router = useRouter();
@@ -81,7 +81,7 @@ export default function StartPokerClubPage() {
   useEffect(() => {
     if (!router.isReady) return undefined;
     const handle = pacedTimeout(
-      VENUE_DEMAND_SEARCH,
+      VENUE_SEARCH,
       () => {
         fetchVenues(searchQuery.trim());
       },
@@ -231,17 +231,13 @@ export default function StartPokerClubPage() {
   return (
     <>
       <Head>
-        <title>
-          {isEs
-            ? 'Reclama Tu Sala De Poker Y Lista De Espera Club Commander | Smarter.Poker'
-            : 'Claim Your Verified Poker Room And Club Commander Waitlist Suite | Smarter.Poker'}
-        </title>
+        <title>{isEs ? 'Reclama Tu Sala De Poker | Smarter.Poker' : 'Claim Your Poker Room Listing | Smarter.Poker'}</title>
         <meta
           name="description"
           content={
             isEs
-              ? 'Consulta La Demanda Local De Jugadores, Verifica El Perfil De Tu Sala De Poker Gratis Y Prueba La Lista De Espera Club Commander Para iPad.'
-              : 'View Live Local Player Demand Signals In Your Area, Claim Your Free Verified Poker Room Directory Profile, And Demo Club Commander iPad Floor Waitlists.'
+              ? 'Consulta La Demanda Local De Jugadores, Reclama El Perfil De Tu Sala De Poker Y Prueba La Lista De Espera Club Commander Para iPad.'
+              : 'View Live Local Player Demand Signals In Your Area, Claim Your Poker Room Directory Profile, And Demo Club Commander iPad Floor Waitlists.'
           }
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -344,7 +340,7 @@ export default function StartPokerClubPage() {
             >
               {isEs
                 ? 'Directorio Verificado De Salas + Club Commander OS'
-                : 'Verified Poker Room Directory + Club Commander Floor OS'}
+                : 'Listed Poker Room Directory + Club Commander Floor OS'}
             </div>
 
             <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
@@ -436,6 +432,11 @@ export default function StartPokerClubPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchQuery('');
+                  }}
+                  autoComplete="off"
+                  spellCheck={false}
                   placeholder="Search Poker Room Or City (Austin, Houston, Las Vegas)"
                   aria-label="Search Poker Room Or City"
                   style={{

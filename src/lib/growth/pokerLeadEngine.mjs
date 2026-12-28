@@ -80,7 +80,7 @@ export const VERTICAL_CONFIG = Object.freeze({
       'reloj de torneo de poker gratis',
       'busco partida de poker amigos',
     ],
-    offerHookEn: '100% Free TV Tournament Blind Clock, Chip Breakdown Calculator, And Two-Way SMS Seat Waitlist',
+    offerHookEn: 'No-Cost TV Tournament Blind Clock, Chip Breakdown Calculator, And Two-Way SMS Seat Waitlist',
     offerHookEs: 'Reloj De Torneo Gratis Para TV, Calculadora De Fichas Y Lista De Espera Por SMS',
   },
   poker_clubs: {
@@ -103,7 +103,7 @@ export const VERTICAL_CONFIG = Object.freeze({
       'software para club de poker',
       'lista de espera sala de poker',
     ],
-    offerHookEn: 'Free Verified Poker Room Directory Claim Plus Club Commander Live Waitlist And Floor Console',
+    offerHookEn: 'Listed Poker Room Directory Claim Plus Club Commander Live Waitlist And Floor Console',
     offerHookEs: 'Perfil Verificado Gratis De Sala De Poker Y Consola Club Commander',
   },
   charities: {
@@ -567,8 +567,8 @@ export function draftLeadMessages({
 
   return {
     prebuiltAssetPath: assetPath,
-    publicKeywordReply: `${quoteClause}We built a 100% free tool for this (${cfg.offerHookEn}). Reply or DM @Smarter.Poker the word ${cfg.keyword} so it lands in your main inbox with the setup link.`,
-    outreachMessage: `${quoteClause}${localClause}We built a free tool on Smarter.Poker for this exact setup: ${cfg.offerHookEn}. Want me to send over your pre-built link?`,
+    publicKeywordReply: `${quoteClause}We built a no-cost tool for this (${cfg.offerHookEn}). Reply or DM @Smarter.Poker the word ${cfg.keyword} so it lands in your main inbox with the setup link.`,
+    outreachMessage: `${quoteClause}${localClause}We built a ready-to-use setup on Smarter.Poker for this (${cfg.offerHookEn}). Want me to send over your pre-built link?`,
   };
 }
 

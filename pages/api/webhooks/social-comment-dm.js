@@ -165,7 +165,7 @@ export default async function handler(req, res) {
       const refCode = generateRefCode();
       const cfg = VERTICAL_CONFIG[match.vertical] || VERTICAL_CONFIG.home_games;
       const assetPath = buildPrebuiltAssetPath({ vertical: match.vertical, refCode });
-      const dmText = `Here is your 100% free Smarter.Poker setup link (${cfg.offerHookEn}): ${siteOrigin}${assetPath}`;
+      const dmText = `Here is your Smarter.Poker setup link (${cfg.offerHookEn}): ${siteOrigin}${assetPath}`;
 
       let dmStatus = 'queued_dry_run';
       let errorDetail = null;

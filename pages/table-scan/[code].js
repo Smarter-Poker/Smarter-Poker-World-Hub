@@ -116,11 +116,7 @@ export default function TableScanCheckInPage() {
   return (
     <>
       <Head>
-        <title>
-          {isEs
-            ? `Check-In De Mesa Y Ciegas En Vivo (${activeCode || 'QR'}) | Smarter.Poker`
-            : `Live Table Seat Check-In And Blind Structure (${activeCode || 'QR'}) | Smarter.Poker`}
-        </title>
+        <title>{isEs ? 'Check-In De Mesa En Vivo | Smarter.Poker' : 'Live Table Seat Check-In | Smarter.Poker'}</title>
         <meta
           name="description"
           content={

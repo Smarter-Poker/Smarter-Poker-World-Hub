@@ -8,7 +8,7 @@ const PRIMARY_CARDS = [
   {
     key: 'home_games',
     href: '/start/home-game',
-    badgeEn: '100% Free Host Suite',
+    badgeEn: 'No-Cost Host Suite',
     badgeEs: 'Suite Gratis Para Anfitriones',
     titleEn: 'Run A Better Home Poker Game',
     titleEs: 'Organiza Tu Partida De Poker En Casa',
@@ -28,7 +28,7 @@ const PRIMARY_CARDS = [
     titleEn: 'Claim Your Poker Club Or Card Room',
     titleEs: 'Reclama Tu Club O Sala De Poker',
     descEn:
-      'Check Live Local Player Demand Signals In Your City, Claim Your Verified Poker Room Listing, And Demo Club Commander iPad Waitlist Tools.',
+      'Check Live Local Player Demand Signals In Your City, Claim Your Poker Room Listing, And Demo Club Commander iPad Waitlist Tools.',
     descEs:
       'Consulta La Demanda Local De Jugadores En Tu Ciudad, Verifica Tu Sala De Poker Y Prueba La Lista De Espera Club Commander En iPad.',
     ctaEn: 'Check Local Player Demand',
@@ -131,11 +131,11 @@ export default function StartHubPage() {
   };
 
   const pageTitle = isEs
-    ? 'Herramientas Gratis De Torneos, Reloj De Ciegas Y Directorio De Clubes | Smarter.Poker'
-    : 'Free Poker Tournament Clock, Chip Calculator, And Verified Club Tools | Smarter.Poker';
+    ? 'Reloj De Torneo Y Suite De Poker | Smarter.Poker'
+    : 'Poker Tournament Clocks And Room Tools | Smarter.Poker';
   const pageDesc = isEs
-    ? 'Software 100% Gratis Para Partidas En Casa, Torneos Beneficos, Clubes De Poker Verificados, Entrenamiento GTO Y Freerolls.'
-    : '100% Free Poker Event Software, Live TV Blind Clocks, Chip Calculators, Verified Club Directories, GTO AI Training, And Free-Entry Freerolls.';
+    ? 'Herramientas Para Partidas En Casa, Torneos Beneficos, Directorio De Salas De Poker Y Freerolls.'
+    : 'Poker Event Tools, Live TV Blind Clocks, Chip Calculators, Listed Poker Room Directory, And Free-Entry Freerolls.';
 
   return (
     <>
@@ -260,8 +260,8 @@ export default function StartHubPage() {
               }}
             >
               {isEs
-                ? 'Software 100% Gratis Para Eventos Y Entrenamiento De Poker'
-                : '100% Free Poker Event Software, Directories, And GTO Training'}
+                ? 'Suite De Eventos, Directorio Y Freerolls De Poker'
+                : 'Poker Event Tools, Room Directory, And Daily Freerolls'}
             </div>
 
             <h1
@@ -288,8 +288,8 @@ export default function StartHubPage() {
               }}
             >
               {isEs
-                ? 'Relojes De Torneo Para TV, Calculadoras De Fichas, Codigos QR Imprimibles Para Mesas, Directorio Verificado De Salas Y Entrenamiento Con Inteligencia Artificial.'
-                : 'Instant TV Tournament Blind Clocks, Chip Breakdown Calculators, Printable Table-Tent QR Check-Ins, Verified Poker Room Claims, And Free Daily Freerolls.'}
+                ? 'Relojes De Torneo Para TV, Calculadoras De Fichas, Codigos QR Imprimibles Para Mesas, Directorio De Salas Y Freerolls Diarios.'
+                : 'Instant TV Tournament Blind Clocks, Chip Breakdown Calculators, Printable Table-Tent QR Check-Ins, Poker Room Claims, And Free Daily Freerolls.'}
             </p>
           </section>
 
@@ -459,8 +459,8 @@ export default function StartHubPage() {
             }}
           >
             {isEs
-              ? 'Smarter.Poker Ofrece Software 100% Gratis De Gestion De Torneos, Relojes De Ciegas, Directorios De Salas Y Entrenamiento GTO.'
-              : 'Smarter.Poker Provides 100% Free Event Management Software, Blind Clocks, Verified Club Directories, GTO Training, And Free-Entry Freerolls.'}
+              ? 'Smarter.Poker Ofrece Relojes De Torneo, Calculadoras De Fichas, Directorios De Salas De Poker Y Freerolls Sin Costo De Entrada.'
+              : 'Smarter.Poker Provides Event Management Tools, Tournament Blind Clocks, Listed Poker Room Directories, And Free-Entry Freerolls.'}
           </footer>
         </div>
       </div>

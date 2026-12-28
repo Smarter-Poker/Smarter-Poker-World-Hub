@@ -29,7 +29,7 @@ import {
   issueProgressiveCaptureToken,
 } from '../src/lib/growth/pokerLeadTokens.server.mjs';
 import { buildQrMatrix, renderQrSvgString } from '../src/lib/growth/qrSvg.mjs';
-import { VENUE_DEMAND_SEARCH } from '../src/lib/growth/venueDemandBudget.mjs';
+import { VENUE_SEARCH } from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import { auditMigration } from '../scripts/ci/check-explicit-table-access.mjs';
 
 const REPO_ROOT = process.cwd();
@@ -272,10 +272,10 @@ test('browser-imported growth modules stay 100% pure isomorphic JS (no node: imp
   }
 });
 
-test('poker-club room search uses shared VENUE_DEMAND_SEARCH paced budget instead of raw setTimeout', () => {
-  assert.ok(VENUE_DEMAND_SEARCH.minGapMs >= 600);
-  assert.equal(VENUE_DEMAND_SEARCH.limit.max, VENUE_DEMAND_SEARCH.ceiling + VENUE_DEMAND_SEARCH.direct);
+test('poker-club room search uses shared VENUE_SEARCH paced budget instead of raw setTimeout', () => {
+  assert.ok(VENUE_SEARCH.minGapMs >= 600);
+  assert.equal(VENUE_SEARCH.limit.max, VENUE_SEARCH.ceiling + VENUE_SEARCH.direct);
   const clubPageSrc = readFileSync(join(REPO_ROOT, 'pages/start/poker-club.js'), 'utf8');
   assert.equal(clubPageSrc.includes('pacedTimeout('), true);
-  assert.equal(clubPageSrc.includes('VENUE_DEMAND_SEARCH'), true);
+  assert.equal(clubPageSrc.includes('VENUE_SEARCH'), true);
 });

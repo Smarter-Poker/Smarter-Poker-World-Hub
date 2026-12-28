@@ -342,9 +342,7 @@ export default function CharityPokerBlindStructureTemplatePage() {
   return (
     <div style={S.page}>
       <Head>
-        <title>
-          Free 3.5-Hour Charity Poker Tournament Blind Structure, Chip Count, And Payout Template
-        </title>
+        <title>Charity Poker Blind Structure | Smarter.Poker</title>
         <meta
           name="description"
           content="Copy-Paste 60-Player 3.5-Hour Charity Poker Tournament Blind Schedule, Starting Chip Count Table, And 55/45 Nonprofit Revenue + Table Sponsorship Calculator."

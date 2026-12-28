@@ -307,11 +307,7 @@ export default function StartPlayOnlinePage() {
   return (
     <>
       <Head>
-        <title>
-          {isEs
-            ? 'Quiz GTO De 3 Manos NLH Y PLO + Pase Gratis A Freerolls Diarios | Smarter.Poker'
-            : '3-Hand NLH And PLO EV Spot Quiz + Free Daily Freeroll Pass | Smarter.Poker'}
-        </title>
+        <title>{isEs ? 'Quiz EV De 3 Manos Y Freerolls | Smarter.Poker' : '3-Hand EV Spot Quiz And Freerolls | Smarter.Poker'}</title>
         <meta
           name="description"
           content={
@@ -395,7 +391,7 @@ export default function StartPlayOnlinePage() {
                   textTransform: 'uppercase',
                 }}
               >
-                {isEs ? 'Entrenamiento GTO Gratis + Freerolls Sin Costo' : '100% Free GTO Spot Quiz + Free-Entry Freerolls'}
+                {isEs ? 'Quiz EV De 3 Manos + Freerolls Sin Costo' : 'No-Cost 3-Hand EV Spot Quiz + Daily Freerolls'}
               </span>
 
               <span
@@ -824,7 +820,7 @@ export default function StartPlayOnlinePage() {
                       {isEs ? 'Ver Calendario De Freerolls Gratis' : 'Browse Free Daily Freeroll Schedule'}
                     </Link>
 
-                    <Link
+                    <a
                       href="/hub/club-arena"
                       style={{
                         display: 'flex',
@@ -841,7 +837,7 @@ export default function StartPlayOnlinePage() {
                       }}
                     >
                       {isEs ? 'Reservar Handle Online En Club Arena' : 'Launch Club Arena Online Tables'}
-                    </Link>
+                    </a>
                   </div>
 
                   {/* GIVE-TO-GET VIRAL REWARD BOX */}
