@@ -3421,6 +3421,12 @@
       "sha256": "961c155369d6cf5cd17a58b6576aed2a5827ed8ca980161f02894f42c43ada78",
       "installedVersion": "20261228164804",
       "installedName": "poker_growth_lead_engine"
+    },
+    {
+      "path": "supabase/migrations/20261228193952_notice_board_payouts_are_for_club_management.sql",
+      "sha256": "166138d8496d10f337cdf62ef4bea50b5cb249d518acdd719573f2984f751620",
+      "installedVersion": "20261228194514",
+      "installedName": "notice_board_payouts_are_for_club_management"
     }
   ]
 }
