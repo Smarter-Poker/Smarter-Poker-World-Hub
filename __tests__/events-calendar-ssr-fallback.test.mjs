@@ -28,9 +28,10 @@ async function calendarHarness() {
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': await import('../src/lib/poker-near-me/constants.mjs'),
     '../../src/lib/poker-near-me/localDiscovery.mjs': require('../src/lib/poker-near-me/localDiscovery.mjs'),
-    '../../src/lib/poker-near-me/manualOrigin.mjs': await import('../src/lib/poker-near-me/manualOrigin.mjs'),
     '../../src/lib/poker-near-me/mapPoint.mjs': await import('../src/lib/poker-near-me/mapPoint.mjs'),
-    '../../src/components/poker-near-me/useOriginPicker': () => ({ manual: false, open() {}, picker: null }),
+    // A computer, where the calendar still asks the browser. A phone enters a ZIP or drops a pin (#5071).
+    '../../src/lib/poker-near-me/manualOrigin.mjs': { manualOnly: () => false },
+    '../../src/components/poker-near-me/useOriginPicker': () => ({ manual: false, picker: null, open() {} }),
     '../../src/hooks/useAccessibleDialog': () => ({ dialogRef: { current: null }, initialFocusRef: { current: null } }),
     '../../src/components/poker-near-me/PokerNearMeConsole': { PokerNearMePanelShell: passthrough, PokerNearMeConsoleIcon: () => null },
     '../../src/data/city-coordinates': await import('../src/data/city-coordinates.js'),
