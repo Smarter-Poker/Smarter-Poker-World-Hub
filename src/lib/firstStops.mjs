@@ -45,7 +45,7 @@ export function isBonusClaimPath(path) {
 export function isInvitedDestination(path) {
     if (!isSafeRedirectPath(path)) return false;
     const url = new URL(path, 'https://same.origin.invalid');
-    return /^\/(?:hub\/club-arena\/invite|club-invite|i)\//.test(url.pathname)
+    return /^\/(?:hub\/club-arena\/invite|club-invite|i|join)\//.test(url.pathname)
         || ['ref', 'invite', 'i', 'join', 'pt'].some((key) => url.searchParams.has(key));
 }
 

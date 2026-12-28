@@ -21,11 +21,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { ShieldCheck, X } from 'lucide-react';
 import { capture } from '../../lib/analytics';
+import { CITY_WELCOME_PATH } from '../../lib/growth/cityWelcome.mjs';
 
 const SESSION_KEY = 'sp_welcome_nudge_shown';
 const SNOOZE_KEY = 'sp_welcome_nudge_snoozed_until';
 const KINGS_CLUB_SESSION_KEY = 'sp_kings_club_nudge_shown';
 const KINGS_CLUB_SNOOZE_KEY = 'sp_kings_club_nudge_snoozed_until';
+const CITY_SESSION_KEY = 'sp_city_nudge_shown';
+const CITY_SNOOZE_KEY = 'sp_city_nudge_snoozed_until';
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const KINGS_CLUB_SNOOZE_MS = 72 * 60 * 60 * 1000;
 const VISIBLE_MS = 8000;
@@ -37,6 +40,7 @@ export default function WelcomePackageNudge({
     phoneUnverified = false,
     decemberChips = false,
     unclubbedKingsClub = false,
+    cityMissing = false,
     step2Pending = false,
     step2ClubName = '',
 }) {
@@ -44,16 +48,19 @@ export default function WelcomePackageNudge({
     const [open, setOpen] = useState(false);
 
     const kingsClubMode = !step2Pending && !isVip && !phoneUnverified && unclubbedKingsClub === true;
-    const sessionKey = kingsClubMode ? KINGS_CLUB_SESSION_KEY : SESSION_KEY;
-    const snoozeKey = kingsClubMode ? KINGS_CLUB_SNOOZE_KEY : SNOOZE_KEY;
-    const snoozeMs = kingsClubMode ? KINGS_CLUB_SNOOZE_MS : SNOOZE_MS;
-    const modeRef = useRef({ kingsClubMode, sessionKey, snoozeKey });
-    modeRef.current = { kingsClubMode, sessionKey, snoozeKey };
+    // Last in line: every other reminder comes before a player's city.
+    const cityMode = !step2Pending && !isVip && !phoneUnverified && !kingsClubMode && cityMissing === true;
+    const sessionKey = kingsClubMode ? KINGS_CLUB_SESSION_KEY : (cityMode ? CITY_SESSION_KEY : SESSION_KEY);
+    const snoozeKey = kingsClubMode ? KINGS_CLUB_SNOOZE_KEY : (cityMode ? CITY_SNOOZE_KEY : SNOOZE_KEY);
+    const snoozeMs = kingsClubMode || cityMode ? KINGS_CLUB_SNOOZE_MS : SNOOZE_MS;
+    const eventName = kingsClubMode ? 'kings_club_nudge' : (cityMode ? 'city_nudge' : 'welcome_nudge');
+    const modeRef = useRef({ eventName, sessionKey, snoozeKey });
+    modeRef.current = { eventName, sessionKey, snoozeKey };
 
     useEffect(() => {
         setOpen(false);
         if (eligible !== true || !userId) return undefined;
-        const { kingsClubMode: isKc, sessionKey: sKey, snoozeKey: snKey } = modeRef.current;
+        const { sessionKey: sKey, snoozeKey: snKey } = modeRef.current;
         try {
             if (sessionStorage.getItem(`${sKey}:${userId}`) === '1') return undefined;
             const until = Number(localStorage.getItem(`${snKey}:${userId}`) || 0);
@@ -61,11 +68,11 @@ export default function WelcomePackageNudge({
         } catch (_e) { /* storage unavailable: show once, never persist */ }
 
         const show = setTimeout(() => {
-            const { kingsClubMode: showKc, sessionKey: showKey } = modeRef.current;
+            const { eventName: showEvent, sessionKey: showKey } = modeRef.current;
             setOpen(true);
             try { sessionStorage.setItem(`${showKey}:${userId}`, '1'); } catch (_e) { /* ignore */ }
             try {
-                capture(showKc ? 'kings_club_nudge_shown' : 'welcome_nudge_shown', { surface: 'hub' });
+                capture(`${showEvent}_shown`, { surface: 'hub' });
             } catch (_e) { /* best-effort */ }
         }, 2500);
         return () => clearTimeout(show);
@@ -83,7 +90,7 @@ export default function WelcomePackageNudge({
         setOpen(false);
         try { localStorage.setItem(`${snoozeKey}:${userId}`, String(Date.now() + snoozeMs)); } catch (_e) { /* ignore */ }
         try {
-            capture(kingsClubMode ? 'kings_club_nudge_dismissed' : 'welcome_nudge_dismissed', { surface: 'hub' });
+            capture(`${eventName}_dismissed`, { surface: 'hub' });
         } catch (_e) { /* best-effort */ }
     };
 
@@ -99,6 +106,11 @@ export default function WelcomePackageNudge({
             window.location.assign('/hub/club-arena');
             return;
         }
+        if (cityMode) {
+            try { capture('city_nudge_tapped', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
+            router.push(CITY_WELCOME_PATH);
+            return;
+        }
         try { capture('welcome_nudge_tapped', { surface: 'hub', pendingVipChips: isVip }); } catch (_e) { /* best-effort */ }
         router.push(isVip ? '/hub/verify-phone?choice=phone' : '/hub/verify-phone');
     };
@@ -110,19 +122,19 @@ export default function WelcomePackageNudge({
         ? 'Pick Your Poker Alias & Avatar'
         : (isVip
             ? 'Claim Your 25 VIP Signup Chips'
-            : (kingsClubMode ? 'Join KINGS CLUB Free In Poker Arena' : (oneStep ? '1 Step Left: 25 Free Chips' : 'Claim Your 500 Free Diamonds')));
+            : (kingsClubMode ? 'Join KINGS CLUB Free In Poker Arena' : cityMode ? 'Find Poker Games Near You' : (oneStep ? '1 Step Left: 25 Free Chips' : 'Claim Your 500 Free Diamonds')));
     const sub = step2Pending
         ? `Tap To Finish Joining ${clubLabel} & Claim Your Ticket`
         : (isVip
             ? 'Verify Your Phone Number To Unlock Your 25 Chips'
-            : (kingsClubMode ? 'Tap To Enter Live Cash & Tournament Tables' : (oneStep ? 'Verify Your Phone For 25 Chips And 500 Diamonds' : 'Verify Your Phone For 500 Free Diamonds')));
+            : (kingsClubMode ? 'Tap To Enter Live Cash & Tournament Tables' : cityMode ? 'Pick Your City To See Rooms And Tournaments' : (oneStep ? 'Verify Your Phone For 25 Chips And 500 Diamonds' : 'Verify Your Phone For 500 Free Diamonds')));
     const aria = step2Pending
         ? `Pick Your Poker Alias And Avatar To Finish Joining ${clubLabel}`
         : (isVip
             ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
             : (kingsClubMode
                 ? 'Join KINGS CLUB Free In Poker Arena: Tap To Enter Live Cash And Tournament Tables'
-                : (oneStep
+                : cityMode ? 'Find Poker Games Near You: Pick Your City' : (oneStep
                     ? '1 Step Left: Verify Your Phone Number For 25 Free Chips And 500 Diamonds'
                     : 'Claim Your 500 Free Diamonds: Verify Your Phone Number')));
 

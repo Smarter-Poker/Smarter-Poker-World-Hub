@@ -23,6 +23,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { REFERRAL } from '../../../src/config/diamondRewards';
+import { playerInviteUrl } from '../../../src/lib/growth/playerInviteLink.mjs';
 
 // Lazy-init Supabase client (RAT-AUTH-NUCLEAR compliant)
 let _supabase = null;
@@ -50,7 +51,7 @@ function generateCode(username) {
 /** The link a player shares. The sign-up page reads ref= and records it on the new account. */
 function shareUrlFor(playerNumber, referralCode) {
     const ref = playerNumber || referralCode;
-    return ref ? `https://smarter.poker/auth/signup?ref=${encodeURIComponent(ref)}` : 'https://smarter.poker/auth/signup';
+    return playerInviteUrl(ref);
 }
 
 export default async function handler(req, res) {

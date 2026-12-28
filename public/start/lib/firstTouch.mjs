@@ -25,6 +25,8 @@ export const FIRST_TOUCH_KEY = 'sp_first_touch_v1';
 export const FIRST_LANDING_KEY = 'sp_first_landing_v1';
 export const FIRST_TOUCH_COOKIE = 'sp_ft_v1';
 export const FIRST_LANDING_COOKIE = 'sp_fl_v1';
+export const FIRST_REF_KEY = 'sp_first_ref_v1';
+export const FIRST_REF_COOKIE = 'sp_fr_v1';
 export const UNLOCK_INTENT_KEY = 'sp_unlock_intent_v1';
 const FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 const CLICK_IDS = ['fbclid', 'gclid', 'rdt_cid'];
@@ -60,6 +62,7 @@ export const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
   'pt',
   'sitemap',
   'search',
+  'join',
 ]);
 export const PUBLIC_LANDING_HUB_PREFIXES = new Set([
   ...SEO_HUB_PREFIXES,
@@ -208,6 +211,7 @@ function sanitizeLandingPath(pathname) {
   const first = rawSegments[0];
   const isSeoSingle = PUBLIC_LANDING_SINGLE_PREFIXES.has(first);
   const isSeoHub = first === 'hub' && rawSegments.length >= 2 && PUBLIC_LANDING_HUB_PREFIXES.has(rawSegments[1]);
+  if (first === 'join') return '/join';
   if (isSeoSingle || isSeoHub) {
     const kept = [];
     for (const seg of rawSegments.slice(0, 3)) {
@@ -428,10 +432,60 @@ function readStoredLandingCookie(win, now) {
   return { landing_path: sanitizeLandingPath(rec.landing_path), captured_at: rec.captured_at };
 }
 
+function cleanRefCode(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const code = String(value).trim().toUpperCase();
+  if (/^[0-9]{1,9}$/.test(code) && Number(code) > 0) return String(Number(code));
+  if (/^[A-Z0-9]{1,16}-[A-Z0-9]{1,16}$/.test(code)) return code;
+  return null;
+}
+
+function refFromLocation(win) {
+  try {
+    const params = new URLSearchParams(win.location?.search || '');
+    const fromQuery = cleanRefCode(params.get('ref'));
+    if (fromQuery) return fromQuery;
+    const path = String(win.location?.pathname || '');
+    const join = /^\/join\/([^/?#]+)/.exec(path);
+    if (join) return cleanRefCode(decodeURIComponent(join[1]));
+  } catch (_) { /* ignore */ }
+  return null;
+}
+
+function referrerHost(referrer) {
+  if (typeof referrer !== 'string' || !referrer.trim()) return null;
+  try {
+    const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, '');
+    return host && host !== 'smarter.poker' && !host.endsWith('.smarter.poker') ? host.slice(0, 80) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** The first invite code and the first outside site, each kept once; a later link never replaces either. */
+function rememberFirstRef(win, now) {
+  const clean = (rec) => ({ ref_code: cleanRefCode(rec?.ref_code), referrer_host: rec?.referrer_host || null });
+  let kept = clean(null);
+  try { kept = clean(JSON.parse(win.localStorage.getItem(FIRST_REF_KEY))); } catch (_) { /* ignore */ }
+  if (!kept.ref_code && !kept.referrer_host) kept = clean(readFirstPartyCookieJson(win, FIRST_REF_COOKIE));
+  const next = {
+    ref_code: kept.ref_code || refFromLocation(win),
+    referrer_host: kept.referrer_host || referrerHost(win.document?.referrer),
+  };
+  if (!next.ref_code && !next.referrer_host) return null;
+  if (next.ref_code !== kept.ref_code || next.referrer_host !== kept.referrer_host) {
+    const rec = { ...next, captured_at: new Date(now).toISOString() };
+    try { win.localStorage.setItem(FIRST_REF_KEY, JSON.stringify(rec)); } catch (_) { /* ignore */ }
+    writeFirstPartyCookie(win, FIRST_REF_COOKIE, rec);
+  }
+  return next;
+}
+
 /** Record the first tagged or organic/AI landing. Never overwrites an unexpired record. */
 export function recordFirstTouch(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
     if (!win || !win.localStorage || !win.location) return null;
+    rememberFirstRef(win, now);
     // Always capture where the visit began, even with no utm tag and no referrer
     // (typed address, iOS Safari, Google App, dark social). Every path is kept as
     // sanitizeLandingPath leaves it: public pages whole, anything else as its
@@ -525,6 +579,9 @@ export function firstTouchMetadata(win = typeof window !== 'undefined' ? window 
       if (unlock.experiment_variant) out.experiment_variant = unlock.experiment_variant;
       if (unlock.acquisition_ai_engine) out.acquisition_ai_engine = unlock.acquisition_ai_engine;
     }
+    const firstRef = rememberFirstRef(win, now);
+    if (firstRef?.ref_code) out.acquisition_ref_code = firstRef.ref_code;
+    if (firstRef?.referrer_host) out.acquisition_referrer = firstRef.referrer_host;
     return out;
   } catch (_) {
     return {};

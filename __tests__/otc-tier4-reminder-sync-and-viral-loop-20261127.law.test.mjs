@@ -364,12 +364,12 @@ test('OTC-T4 LAW 2: SmarterUnlockedWelcomeBanner exports buildMemberShareReferra
   const withNum = mod.buildMemberShareReferralUrl({ playerNumber: 42019 });
   assert.equal(
     withNum,
-    'https://smarter.poker/auth/signup?ref=42019&utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite',
+    'https://smarter.poker/join/42019?utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite',
   );
   const withPaddedString = mod.buildMemberShareReferralUrl({ playerNumber: '00881', siteUrl: 'https://smarter.poker/' });
   assert.equal(
     withPaddedString,
-    'https://smarter.poker/auth/signup?ref=881&utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite',
+    'https://smarter.poker/join/881?utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite',
   );
   const withoutNum = mod.buildMemberShareReferralUrl({ userId: '11111111-2222-3333-4444-555555555555', playerNumber: null });
   assert.equal(
@@ -457,7 +457,7 @@ test('OTC-T4 LAW 2: SmarterUnlockedWelcomeBanner exports buildMemberShareReferra
     assert.equal(copiedTexts.length, 1);
     assert.equal(
       copiedTexts[0],
-      'https://smarter.poker/auth/signup?ref=7712&utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite',
+      'https://smarter.poker/join/7712?utm_source=member_share&utm_medium=referral&utm_campaign=day0_invite',
     );
     assert.ok(
       funnelEvents.some((e) => e.event === 'seo_member_referral_link_copied' && e.props?.has_player_number === true),
