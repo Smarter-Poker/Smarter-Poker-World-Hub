@@ -89,7 +89,7 @@ export function RewardShow({ onFinish }) {
       summary();
     } else {
       const image = new Image();
-      image.src = '/images/vip-spade.png';
+      image.src = '/images/vip-spade.webp';
       const font =
         getComputedStyle(canvas.current).getPropertyValue('--font-orbitron').trim() || 'Orbitron';
       Promise.all([import('./vipCinema'), image.decode(), document.fonts.load('900 32px ' + font)])
@@ -130,7 +130,7 @@ export function RewardShow({ onFinish }) {
       className="arrival"
       data-act={scene}
     >
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
  .arrival{--flare:0;--tint:245,173,88;position:fixed;inset:0;z-index:2147483000;text-align:center;color:white;font:700 17px/1.25 var(--font-rajdhani,Rajdhani);isolation:isolate}
  .arrival[data-act="1"]{--tint:64,170,255}
  .arrival:before,.arrival:after{content:"";position:absolute;inset:var(--sp-header-height,58px) 0 0;z-index:-2;background:radial-gradient(ellipse at 50% 46%,rgba(var(--tint),.6),transparent 38%),radial-gradient(ellipse at 50% 47%,#302018,#080709 57%,#010204)}
@@ -153,7 +153,7 @@ export function RewardShow({ onFinish }) {
  @media(max-height:740px){.arrival h2{top:106px}.arrival section{top:66%}.arrival strong{font-size:45px!important}.arrival p{margin:2px}.arrival button:not(.vipSound){bottom:1%;padding:4px 15px}}
  @keyframes reveal-reward{from{opacity:0;transform:translateY(17px)}}
  @media(max-height:610px){.arrival h2{top:65px}.arrival section{top:66%}.arrival strong{font-size:34px}.arrival button{bottom:1%;left:auto;right:1%;transform:none}}
- `}</style>
+ ` }} />
       <canvas ref={canvas} />
       <audio
         ref={track}

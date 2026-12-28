@@ -326,12 +326,12 @@ export default function FirstRunNotificationPrompt({ userId, accountCreatedAt = 
                 }}
             >
                 <style>{promptInteractionCss}</style>
-                <style>{`
+                <style dangerouslySetInnerHTML={{ __html: `
                     @media (prefers-reduced-motion: no-preference) {
                         [data-startup-prompt="notifications"] [data-alert-art="ready"] { animation: spAlertLight 3s ease-in-out infinite; }
                         @keyframes spAlertLight { 45% { filter: brightness(1.26); background-position: center, center 51%; } }
                     }
-                `}</style>
+                ` }} />
                 <div aria-hidden="true" data-alert-art={state === 'blocked' ? 'blocked' : 'ready'} style={{ background: 'linear-gradient(90deg,#031328,transparent 37%,transparent 63%,#031328), center 54% / cover url(/images/welcome-alerts.webp)', height: 'clamp(108px,22vh,212px)', margin: '-20px -20px 16px', borderRadius: '12px 12px 0 0', boxShadow: 'inset 0 -3px 7px #35adff,0 2px 0 #b5d9f1', filter: state === 'blocked' ? 'grayscale(.8)' : 'none' }} />
                 <div style={promptEyebrow}>Your Game. Your Alerts.</div>
                 {state === 'success' ? (

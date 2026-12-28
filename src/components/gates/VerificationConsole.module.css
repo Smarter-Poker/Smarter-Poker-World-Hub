@@ -136,7 +136,7 @@
 .issue a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 10px; color: #fff; background: linear-gradient(#284768,#021228); border-radius: 10px; border: 1px solid #b3c8d8; box-shadow: inset 0 2px 3px #b7deff55; }
 .issue { background: linear-gradient(90deg,transparent 8%,#181d31 32%,#140f19), left center/33% auto no-repeat url('/images/welcome-phone.webp'), #020913; }
 .choiceBar[data-welcome-pick="vip"] { background-image: linear-gradient(90deg,transparent 14%,#051628 32%,#0c2948), url('/images/vip-card.webp'); }
-.choiceBar[data-welcome-pick="both"] { background-image: linear-gradient(90deg,transparent 10%,#051628 32%,#0c2948), url('/images/smarterdesign/headers/diamond-club-scene.webp'); }
+.choiceBar[data-welcome-pick="both"] { background-image: linear-gradient(90deg,transparent 10%,#051628 32%,#0c2948), url('/images/smarterdesign/headers/diamond-club.webp'); }
 .channelBtn small, .choiceBarNote { font-size: 12px; color: #c1d4e7; }
 .channelBtnActive small { color: #fff; }
 .channelBtn { gap: 4px; min-height: 3.5rem; }

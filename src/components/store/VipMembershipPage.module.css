@@ -182,7 +182,7 @@
 }
 .diamondClub:before {
   content:'';position:absolute;inset:0 0 auto;height:clamp(350px,62vw,590px);
-  background:url('/images/smarterdesign/headers/diamond-club-scene.webp') center 49% / min(94vw,810px) auto no-repeat;
+  background:url('/images/smarterdesign/headers/diamond-club.webp') center 49% / min(94vw,810px) auto no-repeat;
   box-shadow:inset 0 -45px 46px #071422,inset 0 35px 36px #081728;z-index:-1;
 }
 .diamondClub header {height:clamp(227px,42vw,370px);text-transform:uppercase}
