@@ -57,7 +57,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       (github.event.deployment_status.state == 'success' &&
-       contains(github.event.deployment_status.environment, 'Production'))
+       contains(github.event.deployment_status.environment, 'Production') &&
+       contains(github.event.deployment_status.environment_url, '.vercel.app'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

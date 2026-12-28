@@ -52,7 +52,8 @@ jobs:
       github.event_name == 'push' ||
       (github.event_name == 'deployment_status' &&
        github.event.deployment_status.state == 'success' &&
-       contains(github.event.deployment_status.environment, 'Production'))
+       contains(github.event.deployment_status.environment, 'Production') &&
+       contains(github.event.deployment_status.environment_url, '.vercel.app'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
