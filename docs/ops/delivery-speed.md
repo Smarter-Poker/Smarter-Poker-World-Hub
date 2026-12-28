@@ -100,7 +100,7 @@ has a limit of about three times its slowest normal run.
 answer, how many pushes failed a required check, and which checks failed most. Of 24 merges on December
 26, 17 passed first time (71%).
 
-## 8. Found on the way, not fixed: the test browser itself sometimes crashes
+## 8. The test browser itself sometimes crashed
 
 "Browser: Personal Assistant" failed twice on December 27, on two branches, with "Target crashed" while
 opening Hand Replay in WebKit. Repeating that one test about 140 times against saved builds crashed 3
