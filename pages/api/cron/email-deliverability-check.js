@@ -32,7 +32,7 @@
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { resendApiKey, resendFrom, resendSendingDomain, checkBulkMailDnsForDomain } from '../../../src/lib/email/resendAccount.mjs';
+import { resendApiKey, resendSendingDomain, checkBulkMailDnsForDomain } from '../../../src/lib/email/resendAccount.mjs';
 
 
 let _admin = null;
@@ -341,22 +341,9 @@ async function handler(req, res) {
     }
 
     if (failures.length > 0) {
-
-        // Email alert
-        if (resendApiKey() && process.env.OPS_ALERT_EMAIL) {
-            try {
-                await fetch('https://api.resend.com/emails', {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${resendApiKey()}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        from: resendFrom(process.env.RESEND_FROM_EMAIL || 'alerts@smarter.poker'),
-                        to: process.env.OPS_ALERT_EMAIL,
-                        subject: `[smarter.poker] Email deliverability check FAILED - ${failures.length}/4`,
-                        text: JSON.stringify({ failures, allResults: results }, null, 2),
-                    }),
-                });
-            } catch (_) { /* swallow — alerting failure shouldn't fail the cron */ }
-        }
+        // Standalone OPS_ALERT_EMAIL emails retired (2026-12-28): deliverability
+        // failures are recorded in probe_heartbeats and rolled up into the single Daily Digest email.
+        console.warn(`[email-deliverability] ${failures.length}/4 check(s) failed; recorded for daily digest`);
     }
 
     return res.status(failures.length === 0 ? 200 : 503).json({

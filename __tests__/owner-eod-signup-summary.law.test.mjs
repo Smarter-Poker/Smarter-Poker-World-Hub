@@ -146,9 +146,8 @@ test('Law 3: runOwnerEndOfDaySignupSummary computes exact totals, lists all non-
   assert.match(pushed[0].title, /2 No Kings Club/);
   assert.match(pushed[0].body, /lee999/);
   assert.match(pushed[0].body, /house4934/);
-  assert.equal(emails.length, 1);
-  assert.ok(emails[0].html.includes('Lee &lt;script&gt;'));
-  assert.ok(!emails[0].html.includes('Lee <script>'));
+  assert.equal(emails.length, 0, 'EOD signup summary must not send a second standalone daily email (consolidated into Daily Digest)');
+  assert.equal(first.emailOk, false);
 
   // Idempotency: second run for the same day skips without pushing again
   const second = await runOwnerEndOfDaySignupSummary(fakeSb, {
@@ -160,7 +159,7 @@ test('Law 3: runOwnerEndOfDaySignupSummary computes exact totals, lists all non-
   assert.equal(second.skipped, true);
   assert.equal(second.reason, 'already_sent');
   assert.equal(pushed.length, 1);
-  assert.equal(emails.length, 1);
+  assert.equal(emails.length, 0);
 });
 
 test('Law 4: payload stays within notify.js 120/500 char bounds even with 50 non-Kings-Club players', () => {

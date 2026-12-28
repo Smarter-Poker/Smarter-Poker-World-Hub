@@ -24,7 +24,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 
 
 let _admin = null;
@@ -82,23 +81,10 @@ async function handler(req, res) {
             });
         } catch (_) { /* heartbeat is best-effort */ }
 
-        // Alert on real orphans
+        // Standalone OPS_ALERT_EMAIL emails retired (2026-12-28): real orphans
+        // are recorded in probe_heartbeats and rolled up into the single Daily Digest email.
         if (realCount > 0) {
-
-            if (resendApiKey() && process.env.OPS_ALERT_EMAIL) {
-                try {
-                    await fetch('https://api.resend.com/emails', {
-                        method: 'POST',
-                        headers: { Authorization: `Bearer ${resendApiKey()}`, 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            from: resendFrom(process.env.RESEND_FROM_EMAIL || 'alerts@smarter.poker'),
-                            to: process.env.OPS_ALERT_EMAIL,
-                            subject: `[smarter.poker] Auth integrity: ${realCount} real orphan(s)`,
-                            text: JSON.stringify({ audit: auditData, heal: healResult }, null, 2),
-                        }),
-                    });
-                } catch (_) { /* ignore */ }
-            }
+            console.warn(`[auth-integrity-audit] ${realCount} real orphan(s) recorded for daily digest`);
         }
 
         return res.status(200).json({

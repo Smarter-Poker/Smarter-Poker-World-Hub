@@ -831,6 +831,22 @@ export function dailyUpdateRows(digest, opts = {}) {
     // Dan 2026-11-13: Real Player Signups is the first line under Needs Your Attention.
     return [
         ['Real Player Signups', fmtInt(get(m, 'growth.signups')), `${fmtInt(get(m, 'growth.active_humans'))} active real players`],
+        ...(digest?.independent_signups && Number(digest.independent_signups.total_signups) > 0
+            ? (() => {
+                const s = digest.independent_signups;
+                const names = Array.isArray(s.non_kings_club_usernames) ? s.non_kings_club_usernames.filter(Boolean) : [];
+                const preview = names.slice(0, 8).join(', ');
+                const extra = Math.max(0, Number(s.non_kings_club_count || 0) - Math.min(names.length, 8));
+                const sub = Number(s.non_kings_club_count || 0) === 0
+                    ? `All ${fmtInt(s.kings_club_count)} joined KINGS CLUB`
+                    : `${fmtInt(s.kings_club_count)} joined KINGS CLUB; independent: ${preview}${extra > 0 ? ` (+${fmtInt(extra)} more)` : ''}`;
+                return [[
+                    'Independent Signups (No KINGS CLUB)',
+                    `${fmtInt(s.non_kings_club_count)} of ${fmtInt(s.total_signups)}`,
+                    sub,
+                ]];
+            })()
+            : []),
         ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), revenueBreakdownSub(m.sales, digest?.stripe_summary)],
         vipSignupsRenewalsRow(m),
         ...(watchRow ? [watchRow] : []),
