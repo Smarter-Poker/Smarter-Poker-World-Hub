@@ -64,11 +64,27 @@ function recipients(env) {
     return String(env.DAILY_DIGEST_TO || '').split(',').map(s => s.trim()).filter(Boolean);
 }
 
+const recentAlertSentAt = new Map();
+
+function isWithinRollingCooldown(claimKey, nowMs) {
+    const prev = recentAlertSentAt.get(claimKey);
+    return prev !== undefined && (nowMs - prev) < ALERT_WINDOW_SECONDS * 1000;
+}
+
+function recordAlertSent(claimKey, nowMs) {
+    if (recentAlertSentAt.size > 500) recentAlertSentAt.clear();
+    recentAlertSentAt.set(claimKey, nowMs);
+}
+
+export function resetAlertCooldownForTest() {
+    recentAlertSentAt.clear();
+}
+
 /**
  * Send at most MAX_ALERTS_PER_BATCH emails for one recorded batch. Resolves to
  * the number sent. Never throws.
  */
-export async function alertOnRefusals(rows, { env = globalThis.process?.env || {}, fetch: send = globalThis.fetch, url, key } = {}) {
+export async function alertOnRefusals(rows, { env = globalThis.process?.env || {}, fetch: send = globalThis.fetch, url, key, now = Date.now } = {}) {
     try {
         const worthy = alertWorthy(rows);
         const to = recipients(env);
@@ -76,10 +92,13 @@ export async function alertOnRefusals(rows, { env = globalThis.process?.env || {
         if (!worthy.length || !to.length || !mailKey || !url || !key || typeof send !== 'function') return 0;
         let sent = 0;
         for (const row of worthy) {
+            const claimKey = `refusal-alert:${row.route}`.slice(0, 240);
+            const nowMs = now();
+            if (isWithinRollingCooldown(claimKey, nowMs)) continue;
             const claim = await send(`${url}/rest/v1/rpc/check_rate_limit_strict`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-                body: JSON.stringify({ p_key: `refusal-alert:${row.route}`.slice(0, 240), p_limit: 1, p_window_seconds: ALERT_WINDOW_SECONDS }),
+                body: JSON.stringify({ p_key: claimKey, p_limit: 1, p_window_seconds: ALERT_WINDOW_SECONDS }),
             });
             if (!claim?.ok || (await claim.json().catch(() => null)) !== true) continue;
             const { subject, text } = alertText(row);
@@ -89,7 +108,10 @@ export async function alertOnRefusals(rows, { env = globalThis.process?.env || {
                 headers: { Authorization: `Bearer ${mailKey}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ from, to, subject, text }),
             });
-            if (mail?.ok) sent += 1;
+            if (mail?.ok) {
+                recordAlertSent(claimKey, nowMs);
+                sent += 1;
+            }
         }
         return sent;
     } catch {
@@ -133,7 +155,7 @@ export function playerAlertText(row) {
 }
 
 /** At most MAX_ALERTS_PER_BATCH emails, one per account per hour across all servers. Never throws. */
-export async function alertOnPlayerRefusals(answer, { env = globalThis.process?.env || {}, fetch: send = globalThis.fetch, url, key } = {}) {
+export async function alertOnPlayerRefusals(answer, { env = globalThis.process?.env || {}, fetch: send = globalThis.fetch, url, key, now = Date.now } = {}) {
     try {
         const worthy = playerAlertWorthy(answer);
         const to = recipients(env);
@@ -141,10 +163,13 @@ export async function alertOnPlayerRefusals(answer, { env = globalThis.process?.
         if (!worthy.length || !to.length || !mailKey || !url || !key || typeof send !== 'function') return 0;
         let sent = 0;
         for (const row of worthy) {
+            const claimKey = `refusal-alert:player:${row.account.toLowerCase()}`;
+            const nowMs = now();
+            if (isWithinRollingCooldown(claimKey, nowMs)) continue;
             const claim = await send(`${url}/rest/v1/rpc/check_rate_limit_strict`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-                body: JSON.stringify({ p_key: `refusal-alert:player:${row.account.toLowerCase()}`, p_limit: 1, p_window_seconds: ALERT_WINDOW_SECONDS }),
+                body: JSON.stringify({ p_key: claimKey, p_limit: 1, p_window_seconds: ALERT_WINDOW_SECONDS }),
             });
             if (!claim?.ok || (await claim.json().catch(() => null)) !== true) continue;
             const { subject, text } = playerAlertText(row);
@@ -154,7 +179,10 @@ export async function alertOnPlayerRefusals(answer, { env = globalThis.process?.
                 headers: { Authorization: `Bearer ${mailKey}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ from, to, subject, text }),
             });
-            if (mail?.ok) sent += 1;
+            if (mail?.ok) {
+                recordAlertSent(claimKey, nowMs);
+                sent += 1;
+            }
         }
         return sent;
     } catch {

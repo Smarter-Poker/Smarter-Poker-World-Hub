@@ -3403,6 +3403,12 @@
       "sha256": "871a25ec1142a4da214b13bed140754285a3161f858e1b8af82f3bd70339e3db",
       "installedVersion": "20261228101533",
       "installedName": "pnm_tournament_digests"
+    },
+    {
+      "path": "supabase/migrations/20261228140349_atomic_reader_position_upsert.sql",
+      "sha256": "011a4eb7a8051a55d9a488827e9f9c6e3f0a7d2ea66d13cce5bc0d54ca114dfe",
+      "installedVersion": "20261228140349",
+      "installedName": "atomic_reader_position_upsert"
     }
   ]
 }
