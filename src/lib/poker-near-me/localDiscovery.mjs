@@ -119,3 +119,12 @@ export function discardDeniedGps(target = window) {
   } catch { /* Still clear component state if iOS blocks storage. */ }
   return true;
 }
+
+// A directory selection takes precedence over the lobby when entering Home Games.
+export function homeGameRadius(requested, saved) {
+  for (const value of [requested, saved?.radius]) {
+    const miles = Number(value);
+    if (miles >= 1 && miles <= 500) return miles;
+  }
+  return 50;
+}
