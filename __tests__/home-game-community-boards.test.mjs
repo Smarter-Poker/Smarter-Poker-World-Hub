@@ -50,3 +50,106 @@ test('the community page has Leaderboards, Season Calendar and recap cards', () 
   assert.match(boards, /canvas\.toBlob/);
   assert.doesNotMatch(boards, /\.address\b|location_name/);
 });
+
+import { composeExchange, readExchange, exchangeRows, resources } from '../src/lib/home-games/communityExchange.mjs';
+import { world, load, mount } from './helpers/home-game-screen.mjs';
+
+const wanted={format:'Omaha Cash',day:'Friday',time:'Evening',pace:'Social'};
+const requestBody='Game Request · Omaha Cash · Friday · Evening · Social';
+const hand={variant:'Hold’em',hero:'as 10h',opponent:'7d6s',board:'AH2s5d',decision:'Fold Or Call'};
+
+test('exchange posts carry only chosen fields, with no arbitrary metadata or instructions',()=>{
+  assert.equal(composeExchange('requests',{...wanted,phone:'5555555555'}),requestBody);
+  assert.equal(composeExchange('items',{status:'Lost',item:'Keys',address:'1 Main St'}),'Lost And Found · Lost · Keys');
+  assert.equal(composeExchange('items',{status:'Lost',item:'Gate Code 1111'}),null);
+  assert.equal(composeExchange('requests',{...wanted,day:'Friday At 1 Main St'}),null);
+  assert.equal(readExchange(requestBody+' · Private Text'),null);
+  assert.equal(readExchange('Hand Review · Hold’em · https://example.com · Unknown · Preflop · Fold Or Call'),null);
+  const rows=exchangeRows([{id:'a',content:requestBody,likes_count:1},{id:'b',content:'Hidden'},
+    {id:'c',content:requestBody,likes_count:5},{id:'d',content:requestBody,is_pinned:true}],'requests');
+  assert.deepEqual(rows.map(row=>row.post.id),['d','c','a']);
+});
+
+test('only legal, distinct cards can become equity calculator inputs',()=>{
+  const text=composeExchange('hands',hand);
+  assert.equal(text,'Hand Review · Hold’em · As Th · 7d 6s · Ah 2s 5d · Fold Or Call');
+  const url=new URL(readExchange(text).calculator,'https://smarter.poker');
+  assert.equal(url.pathname,'/hub/training/equity-calculator');
+  assert.deepEqual(Object.fromEntries(url.searchParams),{variant:'holdem',hero:'As Th',villain:'7d 6s',board:'Ah 2s 5d'});
+  for (const patch of [{board:'2s'},{board:'2s3h4s5d6c7s'},{opponent:'As6s'},{hero:'As As'},{hero:'As Th 1 Main St'},{hero:'2S3S4S'},{variant:'Omaha'}])
+    assert.equal(composeExchange('hands',{...hand,...patch}),null);
+  const omaha=readExchange(composeExchange('hands',{variant:'Omaha',hero:'As2s3c4d',decision:'Bet Sizing'}));
+  assert.equal(omaha.calculator,'/hub/training/equity-calculator?variant=plo4&hero=As%202s%203c%204d');
+  assert.ok(resources.every(([,link])=>/^\/hub\/[a-z/-]+$/.test(link)));
+});
+
+function memberView({staff=false,posts=[],manage=false,exchangeOnly=false}={}) {
+  const data={staff,posts,people:[],upcoming:[],history:[],polls:[]};
+  const env=world({server:({args})=>{
+    if (args?.p_action==='post') data.posts.push({id:'created',mine:true,author:'Ann',content:args.p_data.body,replies:[]});
+    return {status:200,body:args?.p_action?{success:true}:data};
+  }});
+  const Community=load('src/components/home-games/HomeCommunity.jsx',env).default;
+  return mount(Community,{groupId:'room',userId:'ana',manage,exchangeOnly},env).then(view=>({env,view,
+    click:label=>view.do(()=>view.button(label).props.onClick())}));
+}
+
+test('Commander member board opens on demand, writes through the existing room and rejects repeated own requests',async()=>{
+  const {env,view,click}=await memberView({exchangeOnly:true});
+  try {
+    assert.equal(env.requests.length,0);
+    await click('Game Requests, Hands And Lost Items');
+    assert.doesNotMatch(view.text(),/Offer To Host|Schedule A Game In Commander/);
+    let resets=0;
+    const form={elements:Object.fromEntries(Object.entries(wanted).map(([k,value])=>[k,{value}])),reset:()=>resets++};
+    const submit=()=>view.do(()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:form}));
+    await submit();
+    const writes=()=>env.requests.filter(r=>r.args?.p_action);
+    assert.equal(writes().length,1);
+    assert.equal(writes()[0].rpc,'hg_night');
+    assert.equal(writes()[0].args.p_group,'room');
+    assert.equal(writes()[0].args.p_action,'post');
+    assert.equal(writes()[0].args.p_data.body,requestBody);
+    assert.equal(resets,1);
+    assert.match(view.text(),/Omaha Cash · Friday · Evening · Social/);
+    await submit();
+    assert.match(view.text(),/Already Here/);
+    assert.equal(writes().length,1);
+    await click('Interested');
+    assert.equal(writes()[1].args.p_action,'like');
+    assert.equal(writes()[1].args.p_data.id,'created');
+    await click('Remove Post');
+    assert.equal(writes().length,2,'removal requires confirmation');
+    await click('Cancel');
+    env.failing=403;
+    await click('Refresh');
+    assert.doesNotMatch(view.text(),/Omaha Cash|Hand Review|Toke Tracker/);
+  } finally { await view.close(); }
+});
+
+test('host responses, tools and lost items stay inside the approved room without exposing additional private fields',async()=>{
+  const posts=[{id:'r',author:'Ann',content:requestBody,replies:[]},
+    {id:'i',author:'Ben',content:'Lost And Found · Lost · Keys',replies:[{id:'c',content:'1 Main St'}]},
+    {id:'h',author:'Cal',content:composeExchange('hands',hand),replies:[]}];
+  const {view,env,click}=await memberView({staff:true,manage:true,posts});
+  try {
+    await click('Game Requests');
+    assert.match(view.text(),/Schedule A Game In Commander/);
+    await click('Offer To Host');
+    const write=env.requests.find(r=>r.args?.p_action);
+    assert.equal(write.args.p_action,'comment');
+    assert.equal(write.args.p_data.id,'r');
+    assert.match(write.args.p_data.body,/Check Upcoming Games/);
+    await click('Lost And Found');
+    assert.match(view.text(),/Lost · Keys/);
+    assert.doesNotMatch(view.text(),/1 Main St|Omaha Cash/);
+    await click('Hand Review');
+    assert.match(view.text(),/As Th/);
+    const links=view.root.findAllByType('a').map(n=>n.props.href);
+    assert.ok(links.includes('/hub/video-library?q=Fold%20Or%20Call'));
+    assert.ok(links.includes(readExchange(posts[2].content).calculator));
+    assert.ok(links.every(link=>!link.includes('room')));
+    await env.connect(false);
+    assert.equal(view.button('Share Hand').props.disabled,true);
+  } finally { await view.close(); }
+});

@@ -82,8 +82,9 @@ export default function SettingsTab({
     if (lock.current) return;
     setNotice('');
     const values = { ...draft?.values, [key]: value };
-    forget();
-    setDraft(Object.keys(values).some(k => String(values[k] ?? '') !== String(base[k] ?? ''))
+    const dirty = Object.keys(values).some(k => String(values[k] ?? '') !== String(base[k] ?? ''));
+    if (recovery || !dirty) forget();
+    setDraft(dirty
       ? {id, user:currentUserId, base, values} : null);
   }
   function restore(values) {
@@ -271,7 +272,7 @@ export default function SettingsTab({
               <p className="text-sm text-[#9FB3C8]">New Members Must Be Approved Before Joining</p>
             </div>
             <input
-              type="checkbox"
+              type="checkbox" id="hg-setting-approval"
               checked={group?.requires_approval ?? true}
               onChange={(e) => edit('requires_approval',e.target.checked)}
               className="w-5 h-5 text-[#22D3EE] border-[#445E77] rounded focus:ring-[#22D3EE]"
@@ -350,7 +351,7 @@ export default function SettingsTab({
               LIVE
             </span>
           </div>
-          <div className="flex flex-col md:flex-row gap-4 items-stretch">
+          <div className="flex flex-col gap-4 items-stretch">
             <div className="flex-1 min-w-0 flex flex-col gap-3">
               <div className="flex items-center gap-2">
                 <code className="flex-1 px-4 py-3 bg-[#0D192E] rounded-lg font-mono text-sm text-[#E2E8F0] overflow-hidden text-ellipsis whitespace-nowrap" title={`https://smarter.poker/hub/home-games/${pageSlug}`}>
@@ -411,10 +412,7 @@ export default function SettingsTab({
                 Share Only The Public Listing. Send Arrival Details Privately.
               </p>
             </div>
-            <div className="flex flex-col items-center gap-2 bg-white p-3 rounded-lg self-start">
-              <PublicCode url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
-              <span className="text-[10px] font-bold text-[#0D192E] tracking-wide">SCAN TO VIEW</span>
-            </div>
+            <PublicCode promotionGroupId={group.id} url={`https://smarter.poker/hub/home-games/${pageSlug}`} />
           </div>
         </div>
       )}

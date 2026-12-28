@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {clockReading,clockSnapshot,planLevels,publicFloor,restoreClock,tableAdvice} from '../../lib/home-games/hostPreparation.mjs';
+import {levelTransfer,clockReading,clockSnapshot,planLevels,publicFloor,restoreClock,tableAdvice} from '../../lib/home-games/hostPreparation.mjs';
 import { QUEUEABLE, applyLocally, createOfflineQueue, isRefusal, lineupSender } from '../../lib/home-games/offlineQueue.mjs';
 import { MAY_HAVE_CHANGED, isNoAnswer } from '../../lib/home-games/keepLastRead.mjs';
 import { t } from '../../lib/home-games/i18n.mjs';
@@ -274,14 +274,22 @@ function useLevelClock(host, userId, gameId) {
     setSession(null);
     tell('');
     if (!key) return;
-    try {
+    function sync(event) {
+      if (event.key!==key || event.storageArea!==window.localStorage) return;
+      setSession(restoreClock(event.newValue,Date.now()));
+      tell('Clock Updated In Another Tab.');
+    }
+    function restore() {
       const raw = window.localStorage.getItem(key);
       if (!raw) return;
       const recovered = restoreClock(raw,Date.now());
       if (!recovered) { window.localStorage.removeItem(key); return; }
       setSession(recovered);
       tell('Restored This Device’s Clock. Check The Level Before Play.');
-    } catch { tell('Device Storage Unavailable. Keep This Tab Open.'); }
+    }
+    try { restore(); } catch { tell('Device Storage Unavailable. Keep This Tab Open.'); }
+    window.addEventListener('storage',sync);
+    return ()=>window.removeEventListener('storage',sync);
   },[key]);
   function change(action, plan=session?.plan) {
     if (!key) return;
@@ -324,7 +332,7 @@ function LevelReadout({timer}) {
   </div>;
 }
 
-function LevelTools({timer, entries, showTV}) {
+function LevelTools({timer, entries, showTV, groupId}) {
   const {session,notice,change} = timer;
   const [clear,confirmClear] = useState(false);
   return <details className={styles.host}>
@@ -348,6 +356,12 @@ function LevelTools({timer, entries, showTV}) {
         <ol>{session.plan.segments.map(s=><li key={s.start}>{s.label}{s.small?' · '+s.small+' / '+s.big:''} · {(s.end-s.start)/60000} Min</li>)}</ol>
       </details>
       <button type="button" onClick={showTV}>Show Clock On TV</button>
+      <details><summary>Use A Paired TV</summary>
+        <p>Pause Here Before Moving The Clock. Open TV Companion On The Display And Pair Your Phone. Enter The Timing Code Under TV Controls And Press Start There.</p>
+        {session.clock.since!==null ? <button type="button" onClick={()=>change('pause')}>Pause For Transfer</button> :
+          <p role="status">Timing Code · {levelTransfer(session) || 'Schedule Finished'}</p>}
+        <a target="_blank" rel="noopener noreferrer" href={'/room-live?group='+encodeURIComponent(groupId)+'&mode=tv'}>Open TV Companion</a>
+      </details>
       {clear ? <div><p>Discard This Clock And Schedule?</p>
         <button type="button" onClick={()=>confirmClear(false)}>Keep Clock</button>
         <button type="button" onClick={()=>{change('clear');confirmClear(false);}}>Discard Clock</button>
@@ -500,7 +514,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       {intent==='late' && <p role="status">{own?.status==='reserved' && !own.late && !own.arrival ? 'Review Your Ticket And Choose Running Late Below.' : 'A Late Extension Is Not Available For This Seat.'}</p>}
       {['accept','decline'].includes(intent) && <p role="status">{!offered || expired ? 'This Offer Is No Longer Available.' : 'Review The Current Seat Offer Below Before You '+(intent==='accept'?'Accept.':'Decline.')}</p>}
       {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV} gameNight={gameNight}/>}
-      {host && gameNight && <LevelTools timer={timer} entries={game.coming} showTV={showTV}/>}
+      {host && gameNight && <LevelTools groupId={groupId} timer={timer} entries={game.coming} showTV={showTV}/>}
       <PlayerTicket arrival={intent==='eta'} game={game} own={own} act={act} confirm={confirm}/>
       {!host && (own || game.response==='yes') && <GameNightSafety game={game} area={area} locale={locale}/>}
       {managed && !own && <p>Standby · {policies[game.allocation]}{game.paused?' · Offers Paused':''}</p>}

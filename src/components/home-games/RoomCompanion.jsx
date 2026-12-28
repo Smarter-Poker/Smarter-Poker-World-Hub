@@ -1,3 +1,4 @@
+import {clockReading,levelAction,levelTransfer,receiveLevels} from '../../lib/home-games/hostPreparation.mjs';
 import { useEffect, useRef, useState } from 'react';
 
 const button = 'sd-button max-w-full break-words disabled:opacity-50';
@@ -110,7 +111,13 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState('');
   const [clock, setClock] = useState({ duration: 1200, left: 1200, end: 0 });
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const [levels,setLevels] = useState(null);
+  const [code,setCode] = useState('');
+  const [invalid,markInvalid] = useState(false);
+  const readout = levels && clockReading(levels.plan,levels.clock,now);
+  const segment = readout?.current;
+  const levelText = segment ? segment.label + (segment.big ? ' · '+segment.small+' / '+segment.big : '') + ' · ' + format(readout.seconds) : 'Levels Complete';
   const [confirmStop, setConfirmStop] = useState(false);
   const connection = useRef(null);
   const latest = useRef(null);
@@ -126,12 +133,15 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
   function sendStatus() {
     const peer = connection.current;
     if (remote || !peer?.room) return;
-    peer.room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ activity })), { reliable: true })
+    peer.room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ activity,
+      levels:tv ? levelTransfer(levels) : '', ticking:!!levels && levels.clock.since!==null,
+      seconds:Math.max(0,clock.end ? Math.ceil((clock.end-Date.now())/1000) : clock.left), duration:clock.duration, running:!!clock.end
+    })), { reliable: true })
       .catch(() => { if (peer === connection.current) unlink('Disconnected'); });
   }
   useEffect(() => {
     if (linked && !remote) sendStatus();
-  }, [activity, linked, remote]);
+  }, [activity, linked, remote, levels, clock]);
   const move = direction => setPanel(n => (n + direction + panels.length) % panels.length);
   useEffect(() => {
     if (!rotate) return;
@@ -139,10 +149,10 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     return () => clearInterval(timer);
   }, [rotate]);
   useEffect(() => {
-    if (!running) return;
+    if (!running && !(segment && levels.clock.since!==null)) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running,segment,levels]);
 
   function receive({ action, value }) {
     if (action === 'Status') return sendStatus();
@@ -160,7 +170,16 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       setNotice(value.trim().slice(0, 120));
       setPanel(5);
     }
+    if (action === 'Levels') {
+      const next=receiveLevels(value,false);
+      if (next) {
+        setNow(Date.now()); setLevels(next); setPanel(4);
+        setClock({duration:1200,left:1200,end:0});
+      }
+      return;
+    }
     if (action === 'Timer' && [5, 10, 15, 20, 30, 60].includes(value)) {
+      setLevels(null);
       setClock({ duration: value * 60, left: value * 60, end: 0 });
       setPanel(4);
     }
@@ -168,6 +187,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       const time = Date.now();
       setNow(time);
       setPanel(4);
+      if (levels) return setLevels(previous=>levelAction(previous,action,time));
       setClock(previous => {
         if (action === 'Reset') return { ...previous, end: 0, left: previous.duration };
         if (action === 'Pause' && previous.end) return { ...previous, end: 0, left: Math.max(0, Math.ceil((previous.end - time) / 1000)) };
@@ -223,13 +243,26 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       room.on(RoomEvent.ParticipantDisconnected, disconnected);
       room.on(RoomEvent.Disconnected, disconnected);
       room.on(RoomEvent.Reconnecting, () => setStatus('Reconnecting'));
-      room.on(RoomEvent.Reconnected, connected);
+      room.on(RoomEvent.Reconnected, () => {
+        connected();
+        if (!remote && connection.current===attempt) latest.current({action:'Status'});
+      });
       room.on(RoomEvent.DataReceived, (payload, participant) => {
         if (participant?.identity !== peer || payload.length > 1024 || connection.current !== attempt) return;
         let command;
         try { command = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
         if (remote) {
-          if (states.includes(command?.activity)) setDevice(command.activity);
+          if (states.includes(command?.activity)) {
+            setDevice(command.activity);
+            if (peer==='tv') {
+              const time=Date.now();
+              setNow(time);
+              setLevels(receiveLevels(command.levels,command.ticking,time));
+              const {seconds,duration}=command;
+              if ([300,600,900,1200,1800,3600].includes(duration) && Number.isInteger(seconds) && seconds>=0 && seconds<=duration)
+                setClock({duration,left:seconds,end:command.running===true && seconds ? time+seconds*1000 : 0});
+            }
+          }
         } else if (typeof command?.action === 'string') latest.current(command);
       });
       await room.connect(auth.url, auth.token, { autoSubscribe: false });
@@ -279,7 +312,8 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
         {panel === 1 && floor && <>{floor.waiting} Waiting<br/><span className="text-xl">{floor.games.join(' · ')}</span></>}
         {panel === 2 && floor && (floor.schedule?.length ? floor.schedule.map((s, i) => <p key={i} className="text-2xl">{s}</p>) : 'No Upcoming Games')}
         {panel === 3 && (floor?.join ? <Code path={floor.join} label="Open Game" /> : 'No Join Link Available')}
-        {panel === 4 && <>{left ? format(left) : 'Time Up'}<p className="text-xl">{clock.duration / 60} Minutes · {running ? 'Running' : 'Stopped'}</p></>}
+        {panel === 4 && levels && <>{levelText}<p className="text-xl">{levels.clock.since===null ? 'Paused' : segment ? 'Running' : ''}</p></>}
+        {panel === 4 && !levels && <>{left ? format(left) : 'Time Up'}<p className="text-xl">{clock.duration / 60} Minutes · {running ? 'Running' : 'Stopped'}</p></>}
         {panel === 5 && (notice || 'No Announcement')}
       </div>
       <div className={row + ' justify-center'}>
@@ -313,7 +347,18 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     {(tv || remote && tvRemote && linked) && <details>
       <summary className="cursor-pointer py-3 text-sky-100">TV Controls</summary>
       <div className={row}>{panels.map((a, i) => <button key={a} className={button} aria-pressed={tv ? panel === i : undefined} onClick={() => send(a)}>{a}</button>)}</div>
-      <p className="py-3">Manual Level Timer · Display Only</p>
+      {remote && <p className="text-xl tabular-nums">{levels ? levelText : format(left)} · {(levels ? segment && levels.clock.since!==null : running) ? 'Running' : 'Stopped'}</p>}
+      <details>
+        <summary className="cursor-pointer py-3">Use Tournament Levels From Game Night</summary>
+        <label>Timing Code<input className="block w-full rounded-lg p-3 bg-slate-950" value={code} maxLength={12}
+          placeholder="180-10-0" onChange={e=>{setCode(e.target.value);markInvalid(false);}}/></label>
+        <button className={button} onClick={()=>{
+          if (!receiveLevels(code.trim(),false)) {markInvalid(true);return;}
+          send('Levels',code.trim()); setCode(''); markInvalid(false);
+        }}>Replace Timer With Paused Levels</button>
+        {invalid && <p role="alert">Check The Timing Code In Game Night.</p>}
+      </details>
+      <p className="py-3">Manual Level Timer · Choosing Minutes Replaces The Schedule</p>
       <div className={row}>
         {[5, 10, 15, 20, 30, 60].map(n => <button key={n} className={button} onClick={() => send('Timer', n)}>{n} Min</button>)}
         {['Start','Pause','Reset'].map(a => <button key={a} className={button} onClick={() => send(a)}>{a}</button>)}

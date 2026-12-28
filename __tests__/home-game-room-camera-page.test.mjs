@@ -300,3 +300,57 @@ test("a co-host's TV has the join link of a publicly listed game, and only of on
   assert.equal(owner.calls.length, 2);
   assert.equal((await floor({ hg_board: board, hg_listing: { data: { listed: false, private: false, slug: 'friday-game' } } })).result.join, null);
 });
+
+test('paired phone controls TV levels without sharing the floor or accepting another peer',async()=>{
+  const React=require('react'), {create,act}=require('react-test-renderer');
+  const preparation=await import('../src/lib/home-games/hostPreparation.mjs');
+  const peers={},messages=[];
+  class Room {
+    events={};
+    remoteParticipants=new Map();
+    on(name,handler){this.events[name]=handler;}
+    disconnect(){}
+    removeAllListeners(){this.events={};}
+    async connect(_url,who){
+      peers[who]=this;
+      this.who=who;
+      this.other=who==='tv'?'remote':'tv';
+      if(peers[this.other]){
+        this.remoteParticipants.set(this.other,{});
+        peers[this.other].remoteParticipants.set(who,{});
+        peers[this.other].events.ParticipantConnected();
+      }
+    }
+    localParticipant={publishData:async payload=>{
+      messages.push(new TextDecoder().decode(payload));
+      peers[this.other].events.DataReceived(payload,{identity:this.who});
+    }};
+  }
+  const module={exports:{}};
+  const stub=new Proxy({},{get:(_,key)=>key==='__esModule'?true:()=>null});
+  const events=new Proxy({},{get:(_,key)=>key});
+  const window=Object.assign(new EventTarget(),{location:{hash:'#ticket'}});
+  new Function('require','module','exports','navigator','document','window',compile(read('src/components/home-games/RoomCompanion.jsx')))(
+    key=>key.startsWith('react')?require(key):key.includes('hostPreparation')?preparation:
+      key==='livekit-client'?{Room,RoomEvent:events}:stub,module,module.exports,{},new EventTarget(),window);
+  const device=mode=>React.createElement(module.exports.RoomCompanion,{mode,base:'room',title:'Private Room',
+    authorize:async()=>({target:'tv',token:mode,ticket:'ticket'}),activity:'Ready'});
+  let tv,phone;
+  const click=(tree,label)=>act(async()=>tree.root.find(n=>n.type==='button'&&n.props.children===label).props.onClick());
+  const output=tree=>JSON.stringify(tree.toJSON());
+  try {
+    await act(async()=>{tv=create(device('tv'));phone=create(device('remote'));});
+    await click(tv,'Pair Phone');
+    await click(phone,'Connect Remote');
+    await act(async()=>phone.root.find(n=>n.props.placeholder==='180-10-0').props.onChange({target:{value:'180-10-0'}}));
+    await click(phone,'Replace Timer With Paused Levels');
+    for(const tree of [tv,phone]) assert.match(output(tree),/Level 1 ·/);
+    await click(phone,'Start');
+    assert.match(output(tv),/Running/);
+    await act(async()=>peers.tv.events.DataReceived(new TextEncoder().encode('{"action":"Timer","value":5}'),{identity:'other'}));
+    assert.match(output(tv),/Level 1 ·/);
+    await click(phone,'Pause');
+    assert.match(output(tv),/Paused/);
+    assert.doesNotMatch(messages.join(''),/Private Room|ticket/);
+  } finally { await act(async()=>{tv?.unmount();phone?.unmount();}); }
+});

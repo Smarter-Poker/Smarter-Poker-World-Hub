@@ -54,6 +54,8 @@ const LOADERS = [
 
 // Reads again in the background, but is not a loader of what a player sees.
 const NOT_LOADERS = {
+  'src/components/home-games/MembershipCheck.jsx': 'clears codes when hidden or offline, only explicit actions contact the server',
+  'src/components/home-games/manage/SettingsOverview.jsx': 'updates cutoff time on visibility, listing preview requires an explicit click',
   'src/components/home-games/RoomCompanion.jsx': 'asks for the screen lock again when the page returns; reads nothing',
   'src/components/home-games/listenToLineup.js': 'the shared subscription; it holds no data',
   'src/components/home-games/manage/tabChunk.jsx': 'downloads code, not data, and retries by itself',

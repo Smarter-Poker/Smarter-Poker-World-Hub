@@ -1,5 +1,5 @@
 import test, { describe } from 'node:test';
-import {attendanceGuide,hostSuggestion,planLevels,clockReading,clockSnapshot,restoreClock,publicFloor,tableAdvice} from '../src/lib/home-games/hostPreparation.mjs';
+import {attendanceGuide,hostSuggestion,levelTransfer,receiveLevels,levelAction,planLevels,clockReading,clockSnapshot,restoreClock,publicFloor,tableAdvice} from '../src/lib/home-games/hostPreparation.mjs';
 import {createOfflineQueue,applyLocally} from '../src/lib/home-games/offlineQueue.mjs';
 import {world,load,mount} from './helpers/home-game-screen.mjs';
 import assert from 'node:assert/strict';
@@ -69,7 +69,7 @@ test('every fix is a link inside this group or the room camera, and no answer is
 
 test('GameDesk shows Help And Troubleshooting to staff with the manage page data', () => {
   const desk = readFileSync(new URL('../src/components/home-games/GameDesk.jsx', import.meta.url), 'utf8');
-  assert.match(desk, /\{canManage&&<HostHelp groupId=\{groupId\} row=\{row\} gameId=\{gameId\} events=\{events\} members=\{members\}\/>\}/);
+  assert.match(desk, /\{canManage&&<HostHelp groupId=\{groupId\} userId=\{userId\} row=\{row\} gameId=\{gameId\} events=\{events\} members=\{members\}\/>\}/);
   const manage = readFileSync(new URL('../pages/hub/commander/home-games/[id]/manage.js', import.meta.url), 'utf8');
   assert.match(manage, /<GameDesk manage key=\{id\+currentUserId\} groupId=\{id\} userId=\{currentUserId\} events=\{events\} members=\{members\}/);
   const help = readFileSync(new URL('../src/components/home-games/HostHelp.jsx', import.meta.url), 'utf8');
@@ -243,16 +243,27 @@ describe('Host preparation and game night guidance', () => {
   test('host practice and local questions never publish or grant verification',async()=>{
     const env=world();
     const Help=load('src/components/home-games/HostHelp.jsx',env).default;
-    const view=await mount(Help,{row,gameId:'g1',groupId:'group'},env);
+    const data=new Map();
+    env.window.localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+    const view=await mount(Help,{row,gameId:'g1',groupId:'group',userId:'host'},env);
     try {
       await view.do(()=>view.button('Who Has Not Replied?').props.onClick());
       assert.match(view.text(),/5 Approved Members/);
       await view.do(()=>view.button('A Public Street Address').props.onClick());
       assert.match(view.text(),/Try Again/);
       for (const label of ['House Rules And A Real Schedule','Use The Waiting List','Review The Audience','Pause Play',
-        'No Host Fees','The Host Before Play','Directly From The Host','A Summary Without Personal Details'])
+        'No Host Fees','The Host Before Play','Directly From The Host','A Summary Without Personal Details',
+        'Level Times, Blind Increases','Explain The Action','Support Their Decision','Discuss Accommodations','Check Pending Changes'])
         await view.do(()=>view.button(label).props.onClick());
       assert.match(view.text(),/Practice Complete/);
+      assert.match(view.text(),/Progress Saved On This Device/);
+      assert.match(view.text(),/Download Completion Record/);
+      const restored=await mount(Help,{row,gameId:'g1',groupId:'group',userId:'host'},env);
+      assert.match(restored.text(),/Practice Complete/);
+      await restored.close();
+      const other=await mount(Help,{row,gameId:'g1',groupId:'group',userId:'other'},env);
+      assert.doesNotMatch(other.text(),/Practice Complete/);
+      await other.close();
       assert.match(view.text(),/Does Not Verify Identity/);
       assert.equal(env.requests.length,0);
     } finally {await view.close();}
@@ -288,4 +299,46 @@ describe('Host preparation and game night guidance', () => {
       assert.equal(env.requests.length,0);
     } finally {await view.close();}
   });
+});
+
+test('TV transfer contains timing only and cannot import an expired clock',()=>{
+  const phone={plan:planLevels(180,8,10),name:'Private',clock:{elapsed:6000,since:1000}};
+  const code=levelTransfer(phone,5000);
+  assert.equal(code,'180-10-10');
+  const tv=receiveLevels(code,false,9000);
+  assert.equal(levelTransfer(tv,12000),code);
+  const started=levelAction(tv,'Start',12000);
+  assert.equal(levelTransfer(levelAction(started,'Pause',14000),24000),'180-10-12');
+  assert.equal(levelTransfer(levelAction(started,'Reset',14000),24000),'180-10-0');
+  assert.equal(levelTransfer(receiveLevels(code,true,9000),11000),'180-10-12');
+  for(const bad of ['180-10-10800','180-11-10','180-10-10-name',{},null]) assert.equal(receiveLevels(bad,false),null);
+});
+
+test('private invitations require a valid ticket and a fresh owner read and disappear offline',async()=>{
+  const env=world();
+  const row={staff:true,owner:true,games:[game],messages:[],links:[],active:false,visits:0};
+  let ticket='invalid';
+  const Planner=load('src/components/home-games/HomePlanner.jsx',env,{
+    HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{}},
+    plannerRpc:{planner:async(_group,_game,action)=>action==='invite'?{ticket}:row},
+    FriendInvitation:{__esModule:true,default:()=>null},
+  }).default;
+  const view=await mount(Planner,{groupId:'group',initialGame:'e1'},env);
+  const links=()=>view.root.findAll(n=>n.props['aria-label']==='Private Invitation');
+  const submit=()=>view.do(()=>view.root.find(n=>n.type==='select'&&n.props.name==='hours').parent.parent.props.onSubmit({
+    preventDefault(){},currentTarget:{elements:{hours:{value:'1'}}}
+  }));
+  try {
+    await submit();
+    assert.equal(links().length,0);
+    ticket='11111111-1111-4111-8111-111111111111';
+    await submit();
+    assert.ok(links()[0].props.value.endsWith('#pass='+ticket));
+    await env.connect(false);
+    assert.equal(links().length,0);
+    await env.connect(true);
+    row.owner=false;
+    await submit();
+    assert.equal(links().length,0);
+  } finally {await view.close();}
 });

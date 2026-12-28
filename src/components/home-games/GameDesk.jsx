@@ -507,7 +507,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
       {canManage&&<Insights key={gameId} row={row} groupId={groupId} gameId={gameId}/>}
-      {canManage&&<HostHelp groupId={groupId} row={row} gameId={gameId} events={events} members={members}/>}
+      {canManage&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members}/>}
     </fieldset>}
     {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}
   </section>;

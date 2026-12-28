@@ -76,6 +76,12 @@ function harness({ claimStatus = 201, alert = true, swept = true } = {}) {
     if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
     if (route === '/api/home-games/seats/r-1/release') { mine = false; return reply(200, { success: true }); }
     if (route === '/api/commander/home-games/events/game-1') return reply(200, { success: true });
+    if (route === '/api/commander/home-games/groups/group-1') return reply(200, {my_membership:{id:'m',status:'approved'}});
+    if (route === '/api/home-games/membership-proof') {
+      const body = JSON.parse(init.body);
+      if (body.action === 'issue') return reply(200,{success:true,code:'A'.repeat(32),validMs:100000});
+      return init.headers.Authorization.endsWith('host') && body.code === 'A'.repeat(32) ? reply(200,{success:true,membershipId:'m'}) : reply(403,{});
+    }
     if (route === '/api/live/room-camera') return reply(200, { host: init.headers.Authorization.endsWith('host'), live: false });
     return reply(404, {});
   };
@@ -108,7 +114,11 @@ test('a full night passes and cancels the game', async () => {
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.equal(report.cancelled, true);
   assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-1'));
-  assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
+  assert.deepEqual(h.calls.slice(-5), [
+    'hg_remove_saved_search', 'GET /api/commander/home-games/groups/group-1',
+    ...Array(3).fill('POST /api/home-games/membership-proof'),
+  ]);
+  assert.ok(!JSON.stringify(report).includes("A".repeat(32)));
   assert.ok(report.steps.some((s) => s.name === 'the player\'s Seat Reserved alert arrives' && s.ok));
   assert.ok(h.calls.includes('POST /api/live/room-camera'));
 });

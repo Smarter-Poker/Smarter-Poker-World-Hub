@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {nextGame} from '../../lib/home-games/playerSchedule.mjs';
 import {transferCandidates} from '../../lib/home-games/hostTools.mjs';
@@ -16,27 +16,70 @@ const lessons=[
   ['law','Who Checks Local Age And Hosting Rules?','The Host Before Play','Players After The Game',0],
   ['safety','Where Should Players Get The Address?','The Group Feed','Directly From The Host',1],
   ['after','What Should A Public Recap Include?','Private Messages','A Summary Without Personal Details',1],
+  ['seats','What Belongs In A Tournament Plan?','Level Times, Blind Increases And Scheduled Breaks','An Unannounced Midgame Rule Change',0],
+  ['rules','How Can A New Player Learn Table Etiquette?','Assume Everyone Knows The Rules','Explain The Action And Invite Questions',1],
+  ['safety','A Player Wants To Stop. What Should You Do?','Support Their Decision And Offer A Break','Encourage One More Buy-In',0],
+  ['start','A Player Asks About Accessibility. What Comes Next?','Post Their Needs Publicly','Discuss Accommodations In Private',1],
+  ['alerts','What If The Connection Drops During Check-In?','Check Pending Changes Before Repeating A Move','Repeat Every Action Immediately',0],
 ];
-function HostAcademy() {
+
+function HostAcademy({userId}) {
+  const key=userId ? 'hg.host-course.v2:'+userId : null;
+  const [saved,setSaved]=useState(false);
+  const [completed,finish]=useState(null);
   const [step,advance]=useState(0);
   const [retry,mark]=useState(false);
+  useEffect(()=>{
+    if (!key) return;
+    try {
+      const state=JSON.parse(window.localStorage.getItem(key));
+      if (!state || !Number.isInteger(state.step) || state.step<1 || state.step>lessons.length ||
+          !Number.isSafeInteger(state.at) || state.at<=0 || state.at>Date.now()) return;
+      advance(state.step);setSaved(true);
+      if (state.step===lessons.length) finish(state.at);
+    } catch { setSaved(false); }
+  },[key]);
+  function record(next) {
+    const at=Date.now();
+    advance(next);mark(false);finish(next===lessons.length?at:null);
+    if (!key) return;
+    try {
+      if (next) window.localStorage.setItem(key,JSON.stringify({step:next,at}));
+      else window.localStorage.removeItem(key);
+      setSaved(!!next);
+    } catch { setSaved(false); }
+  }
+  function download() {
+    const date=new Date(completed).toISOString().slice(0,10);
+    const text=['Smarter.Poker · Home Games Host Academy','Personal Course Completion Record',date,
+      lessons.length+' Lessons Completed',...lessons.map(([id,title],i)=>(i+1)+'. '+title),
+      'Self-Study Only. This Record Does Not Certify Identity, Safety Or Legal Compliance.'].join('\n');
+    const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    const link=document.createElement('a');
+    try {link.href=url;link.download='host-academy-'+date+'.txt';document.body.appendChild(link);link.click();}
+    finally {link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  }
   const lesson=lessons[step];
   const topic=HOST_GUIDE_SECTIONS.find(s=>s.id===lesson?.[0]);
   return <details>
     <summary>Host Academy · {step} Of {lessons.length}</summary>
+    <progress aria-label="Host Course Progress" value={step} max={lessons.length}/>
+    {step>0 && <p>{saved?'Progress Saved On This Device':'Progress Available In This Session Only'}</p>}
     {lesson ? <>
       <h3>{topic?.heading}</h3>
       <p aria-live="polite">{lesson[1]}</p>
       <nav>{lesson.slice(2,4).map((answer,i)=><button type="button" key={answer} onClick={()=>{
         if(i!==lesson[4]) {mark(true);return;}
-        mark(false);advance(step+1);
+        record(step+1);
       }}>{answer}</button>)}</nav>
       {retry&&<p role="status">Review This Lesson And Try Again.</p>}
       {topic?.points.map(point=><p key={point}>{point}</p>)}
     </> : <>
-      <strong role="status">Host Practice Complete · This Session Only</strong>
+      <strong role="status">Host Practice Complete</strong>
       <p>This Exercise Does Not Verify Identity Or Guarantee Safety.</p>
-      <button type="button" onClick={()=>advance(0)}>Practice Again</button>
+      <p>Self-Study · {new Date(completed).toLocaleDateString()}</p>
+      <button type="button" onClick={download}>Download Completion Record</button>
+      <button type="button" onClick={()=>record(0)}>Practice Again</button>
     </>}
     <a href={HOST_GUIDE_PATH}>Read The Host Guide</a>
   </details>;
@@ -45,7 +88,7 @@ function HostAcademy() {
 // Help And Troubleshooting: each question is answered by checking this
 // group's own data (see diagnose in hostHelp.mjs), read when the section opens.
 export default function HostHelp(props){
-  return <><HelpForGame key={props.groupId+':'+props.gameId+':'+props.row.owner} {...props}/><HostAcademy/></>;
+  return <><HelpForGame key={props.groupId+':'+props.gameId+':'+props.row.owner} {...props}/><HostAcademy key={props.userId} userId={props.userId}/></>;
 }
 function HelpForGame({groupId,row,gameId,events=[],members=[]}){
   const [facts,setFacts]=useState(null);

@@ -149,7 +149,8 @@ export default function HomePlanner({groupId,initialGame}) {
   const verified=useRef(null);
   const [stale,mark]=useState('');
   const [away,hide]=useState(false);
-  const read=useCallback(async()=>{
+  const read=useCallback(async(ticket)=>{
+    show('');
     const id=++generation.current;
     if (document.hidden) {show('');hide(true);return;}
     if (!navigator.onLine) {
@@ -163,6 +164,8 @@ export default function HomePlanner({groupId,initialGame}) {
       if (generation.current!==id) return;
       if (!game && result.games.length) { choose(result.games[0].id);return; }
       verified.current=game;
+      if (typeof ticket==='string' && result.owner && !document.hidden && navigator.onLine)
+        show(location.origin+'/hub/commander/home-games/join?pass=1#pass='+ticket);
       set(result);mark('');hide(false);
     } catch (failure) {
       if (generation.current!==id) return;
@@ -175,7 +178,7 @@ export default function HomePlanner({groupId,initialGame}) {
   useEffect(()=>{
     verified.current=null;
     set(null);mark('');show('');tell('');setConfirmState(null);
-    const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
+    const update=()=>{tell('');read();};
     update();
     document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
     let pending;
@@ -198,15 +201,20 @@ export default function HomePlanner({groupId,initialGame}) {
       return;
     }
     setConfirmState(null);
-    locked.current=true;setBusy(true);tell('');generation.current++;
+    locked.current=true;setBusy(true);tell('');show('');
+    const revision=++generation.current;
+    let ticket;
     try {
       const result=await planner(groupId,game,action,data);
-      if (action==='invite'&&!document.hidden) show(location.origin+'/hub/commander/home-games/join?pass=1#pass='+result.ticket);
-      if (action==='revoke') show('');
+      if (generation.current!==revision) return;
+      if (action==='invite') {
+        if (typeof result.ticket!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(result.ticket)) throw Error();
+        ticket=result.ticket;
+      }
       form?.reset();
       tell('Saved');
-    } catch {tell('Change Unconfirmed. Review The Latest Details Before Retrying.');}
-    finally {locked.current=false;setBusy(false);await read();}
+    } catch {if (generation.current===revision) tell('Change Unconfirmed. Review The Latest Details Before Retrying.');}
+    finally {locked.current=false;setBusy(false);if (generation.current===revision) await read(ticket);}
   }
   return <section className={styles.night} aria-label="Game Planner">
     <header><h2>Game Planner</h2><button type="button" disabled={busy} onClick={()=>{tell('');read();}}>Refresh Planner</button></header>

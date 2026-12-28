@@ -359,3 +359,24 @@ test('the shared fetch wrapper keeps anonymous previews anonymous and still auth
   assert.equal(await window.fetch('/api/commander/home-games/groups'),'Bearer test-only');
   assert.equal(await window.fetch('/api/commander/home-games/groups',{headers:{Authorization:'Bearer explicit'}}),'Bearer explicit');
 });
+
+test('room readiness never implies fresh discovery or known demand from stale records',()=>{
+ const event={waitlist_count:3,rsvp_closes_at:'2025-01-01'};
+ const stale=rules.roomHealth(base,[event],[],'Listed',true);
+ assert.equal(stale.lifecycle,'Refresh Required');
+ assert.equal(stale.waiting,null);
+ assert.deepEqual(stale.issues,[]);
+ const paused=rules.roomHealth(base,[event],[],'Paused',false,Date.parse('2026-01-01'));
+ assert.equal(paused.closed,1);
+ assert.equal(paused.waiting,3);
+ for(const tab of ['members','events','listing']) assert.ok(paused.issues.some(x=>x[1]===tab));
+ const ready=rules.roomHealth(base,[{}],[{user_id:'other',status:'approved',role:'admin'}],'Listed',false);
+ assert.equal(ready.waiting,null);
+ assert.ok(!ready.issues.some(x=>x[1]==='members'));
+ const effects=(group,edit)=>Object.fromEntries(rules.impactSummary(group,'Listed',edit));
+ assert.equal(effects(base,true)['Poker Near Me'],'Verify After Saving');
+ assert.equal(effects({...base,visibility:'private'})['Public Search'],'Hidden');
+ assert.equal(effects({...base,requires_approval:false}).Membership,'Open');
+ assert.equal(effects(base).Membership,'Approval Required');
+ assert.match(effects(base)['Exact Address'],/Contact Host/);
+});
