@@ -512,7 +512,7 @@ function MerchProductCard({
       className={`${merchStyles.productCard} ${soldOut ? merchStyles.productCardUnavailable : ''}`}
     >
       {/* Only reviewed product photography may represent a sellable item. */}
-      <div className={merchStyles.mediaBay} data-multiple={Boolean(product.rightSleeveImage)}>
+      <div className={merchStyles.mediaBay} data-multiple={product.rightSleeveImage ? true : undefined}>
         {product.atlasPosition && !imageFailed ? (
           <div
             role="img"
@@ -528,19 +528,19 @@ function MerchProductCard({
           />
         ) : product.image && !imageFailed ? (
           <img
+            className={merchStyles.productImage}
             src={sleeve ? product.rightSleeveImage : product.image}
             alt={sleeve ? product.name + ' · Right sleeve' : product.name}
             loading={mediaPriority ? 'eager' : 'lazy'}
             decoding="async"
             onError={() => sleeve ? selectView(false) : setImageFailed(true)}
-            className={merchStyles.productImage}
           />
         ) : (
           <div className={merchStyles.mediaUnavailable} role="status">
             Product Artwork Requires Review
           </div>
         )}
-        {!detailMode && <PhotoPicker item={product} sleeve={sleeve} select={selectView} />}
+        {!detailMode && product.rightSleeveImage && <PhotoPicker item={product} sleeve={sleeve} select={selectView} />}
         {soldOut && (
           <div className={`${merchStyles.mediaBadge} ${merchStyles.mediaBadgeUnavailable}`}>
             {availabilityReason}
