@@ -295,7 +295,7 @@ function LiveGamesFeed({
     const [internalFilterState, setInternalFilterState] = useState(savedFilters.filterState || 'all');
     const [internalFilterRadius, setInternalFilterRadius] = useState(() => {
         // Cap any persisted radius at 150 miles — old localStorage may hold stale values (250, 500)
-        const raw = savedFilters.filterRadius;
+        const raw = savedDiscovery()?.radius ?? savedFilters.filterRadius;
         if (!raw || raw === 'any') {
             const saved = savedDiscovery();
             return saved ? String(Math.min(saved.radius, 150)) : userLocation ? '50' : 'any';

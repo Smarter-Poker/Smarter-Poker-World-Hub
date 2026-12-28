@@ -1,5 +1,5 @@
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
-import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
+import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { localRows, localEvents, localTours, discardDeniedGps, savedDiscovery } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
@@ -999,10 +999,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     maxBuyin: '',
     selectedState: 'all',
   });
+  const [filtersReady, setFiltersReady] = useState(false);
   useEffect(() => {
     try {
       const saved = localStorage.getItem('poker-near-me-search-filters');
-      if (!saved) return;
+      const area = manualOnly() && manualArea();
+      if (!saved && !area) return;
       const parsed = parseSanitizedPersistedFilters(saved, {});
       // ENFORCE venueType=all so tour pins + all venues always show on map
       // Also sanitize stale 'undefined' string values from the ?filter=undefined bug
@@ -1030,6 +1032,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       // BUG FIX: clamp saved 200/500/'any' radii down to the server's real 150mi
       // ceiling so the select shows a value the option list actually contains and
       // "Load More" stops expanding into tiers the API silently truncates.
+      if (area) parsed.radius = area.radius;
       if (!parsed.radius) parsed.radius = DEFAULT_RADIUS_MILES;
       else parsed.radius = normalizeRadiusMiles(parsed.radius);
       parsed.gameType = parsed.gameType || 'all';
@@ -1046,6 +1049,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       setFilters((prev) => ({ ...prev, ...sanitizedParsed }));
     } catch (e) {
       console.warn(e);
+    } finally {
+      setFiltersReady(true);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1115,6 +1120,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const filterSyncPrevStrRef = useRef(null);
   useEffect(() => {
+    if (!filtersReady) return;
     if (typeof window !== 'undefined') {
       const safeFilters = sanitizePersistedFilterObject(filters);
       const currentStr = JSON.stringify(safeFilters);
@@ -1132,7 +1138,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         filterSyncPrevStrRef.current = currentStr;
       }
     }
-  }, [filters]);
+  }, [filters, filtersReady]);
 
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
@@ -1671,7 +1677,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       }
     },
   });
-  const {manual, open, picker} = useOriginPicker(discoveryCenter, point => {
+  const {manual, open, picker, rememberRadius} = useOriginPicker(discoveryCenter, point => {
     travel.stop();
     setSelectedCity(null);
     gpsStateRef.current = point.state || '';
@@ -1679,13 +1685,24 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     setUserLocation(point);
     setGpsLocationLabel(point.label);
     setHasSearched(true);
-  });
+  }, filters.radius);
+  useEffect(() => {
+    if (filtersReady) rememberRadius(filters.radius);
+  }, [filtersReady, filters.radius, rememberRadius]);
   const gpsAutoRequestedRef = useRef(false);
   useEffect(() => {
     if (gpsAutoRequestedRef.current) return;
 
-    if (manualOnly() && !savedDiscovery()) {
+    if (manualOnly()) {
       gpsAutoRequestedRef.current = true;
+      const scope = savedDiscovery();
+      if (scope) {
+        const area = manualArea();
+        gpsStateRef.current = area.state || '';
+        setUserLocation(scope);
+        setGpsLocationLabel(area.label);
+        setHasSearched(true);
+      }
       return;
     }
     const deepSearch = new URLSearchParams(window.location.search).has('q');
@@ -3320,6 +3337,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     setGpsLoading(false);
     gpsGeneration.current++;
     try {
+      localStorage.removeItem('pnm_manual_area_v1');
       localStorage.removeItem('sp-user-gps');
       localStorage.removeItem('pnm_last_location');
       localStorage.removeItem('pnm_last_city');
@@ -3730,6 +3748,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       </div>
       <TabErrorBoundary>
         <MoreTabPanel
+          searchRadius={manual && userLocation ? filters.radius : undefined}
+          onSearchRadiusChange={radius => setFilters(prev => ({...prev,radius}))}
           activeMoreTab={activeMoreTab}
           setActiveMoreTab={navigateActiveMoreTab}
           entrySlug={entrySlug}

@@ -172,7 +172,7 @@ test('Round 4 APIs, UI wiring, offline read, itinerary, passport, ops health & E
 
   const alerts = read('src/components/poker-near-me/TournamentAlerts.jsx');
   assert.match(alerts, /fetch\('\/api\/poker\/tournament-alerts'/);
-  assert.match(alerts, /\[25, 50, 100, 150\]/);
+  assert.match(alerts, /\[10, 25, 50, 100, 150\]/);
   assert.match(alerts, /\/api\/poker\/calendar-feed\?venue_id=/);
 
   const healthUi = read('src/components/poker-near-me/ScraperHealthDashboard.jsx');

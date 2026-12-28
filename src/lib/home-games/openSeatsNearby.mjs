@@ -20,7 +20,7 @@ export function savedLocation(raw, now = Date.now()) {
 }
 
 /** Discovery request for games around a fix. Two decimals is ample for whole-mile results. */
-export function nearbyDiscoverUrl({ lat, lng }, radiusMiles = NEARBY_RADIUS_MILES) {
+export function nearbyDiscoverUrl({ lat, lng, radius }, radiusMiles = radius ?? NEARBY_RADIUS_MILES) {
   const params = new URLSearchParams({
     lat: Number(lat).toFixed(2), lng: Number(lng).toFixed(2),
     radius_miles: String(radiusMiles), limit: '50',

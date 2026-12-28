@@ -36,6 +36,7 @@ const TOOL_CARDS = [
 const SUB_ANCHORS = MORE_TOOL_SECTIONS;
 
 export default function MoreTabPanel({
+    searchRadius, onSearchRadiusChange,
     activeMoreTab,
     setActiveMoreTab,
     entrySlug = null,
@@ -203,6 +204,7 @@ export default function MoreTabPanel({
                         </div>
                     )}
                     <TournamentAlerts
+                        searchRadius={searchRadius} onSearchRadiusChange={onSearchRadiusChange}
                         dailyTournaments={dailyTournaments}
                         venues={effectiveVenues}
                         userId={userId}
@@ -219,7 +221,7 @@ export default function MoreTabPanel({
                     <h3 className="pnm-subsection__title">Near Me Now</h3>
                 </PokerNearMePanelShell>
                 <LazyPanel eager={leadingToolKey === 'nearmenow'} minHeight={260}>
-                    <NearMeNowFeed userLocation={userLocation} venues={effectiveVenues} onRequestGPS={requestGpsLocation} onSwitchTab={setActiveTab} onNavigateVenue={(venueId) => { if (openVenueModal) openVenueModal(`/hub/venues/${venueId}`); else if (typeof window !== 'undefined') window.location.href = `/hub/venues/${venueId}`; }} />
+                    <NearMeNowFeed searchRadius={searchRadius} onSearchRadiusChange={onSearchRadiusChange} userLocation={userLocation} venues={effectiveVenues} onRequestGPS={requestGpsLocation} onSwitchTab={setActiveTab} onNavigateVenue={(venueId) => { if (openVenueModal) openVenueModal(`/hub/venues/${venueId}`); else if (typeof window !== 'undefined') window.location.href = `/hub/venues/${venueId}`; }} />
                 </LazyPanel>
             </div>
         ),

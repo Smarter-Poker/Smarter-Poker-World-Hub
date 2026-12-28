@@ -150,7 +150,7 @@ function adaptHomeGameToVenueShape(g) {
 }
 
 export default function PodHomeGames({
-  filters, setFilters,
+  filters, setFilters, manual, onRadius,
   venues, podHomeGames, setPodHomeGames,
   userId,
   userLocation,
@@ -252,7 +252,7 @@ export default function PodHomeGames({
     // coordinates switches it to the bounding-box + haversine + nearest-first
     // path, which is what "Find Home Games" is supposed to mean.
     //
-    // ONLY for the unscoped browse, though: discover.js applies `state` /
+    // Desktop only: discover.js applies `state` /
     // `search` AND the GPS bounding box + radius filter together (see the GEO
     // PRE-FILTER block), so attaching coordinates to an explicit "state = NY"
     // or "search = Austin" query from a user sitting in California returns zero
@@ -260,11 +260,11 @@ export default function PodHomeGames({
     // by State" — an explicit state/search is a request to look somewhere else,
     // and it must not be silently intersected with the user's own location.
     const hasExplicitScope = (hgState && hgState !== 'all') || !!(hgSearch && hgSearch.trim());
-    if (!hasExplicitScope && userLocation?.lat != null && userLocation?.lng != null) {
+    if ((!hasExplicitScope || manual) && userLocation?.lat != null && userLocation?.lng != null) {
       params.set('lat', String(userLocation.lat));
       params.set('lng', String(userLocation.lng));
       // Sparse listings use the widest PNM radius until the player chooses one.
-      const parsedRadius = parseInt(filters.hgRadius, 10);
+      const parsedRadius = parseInt(manual ? filters.radius || 50 : filters.hgRadius, 10);
       params.set('radius_miles', String(!parsedRadius || isNaN(parsedRadius) ? 150 : Math.min(parsedRadius, 150)));
     }
     const request = { params: params.toString(), rows: [], offsets: new Set(), next: null, busy: false };
@@ -274,7 +274,7 @@ export default function PodHomeGames({
     setNextOffset(null);
     setDiscoverTotal(null);
     void fetchPage(request, 0);
-  }, [hgSearch, hgState, filters.hgRadius, userLocation, setFilters, setPodHomeGames, fetchPage]);
+  }, [hgSearch, hgState, filters.hgRadius, filters.radius, manual, userLocation, setFilters, setPodHomeGames, fetchPage]);
 
   const handleLoadMore = useCallback(() => {
     const request = requestRef.current;
@@ -289,7 +289,7 @@ export default function PodHomeGames({
 
   const { controls, matches, loading, failed, reset } = useNightDirectory(podHomeGames, userId, undefined, discoverQuery);
   useEffect(() => { if (!hgHasSearched) reset(); }, [hgHasSearched]);
-  const byLocation = !hgSearch.trim() && hgState === 'all' && userLocation?.lat != null && userLocation?.lng != null;
+  const byLocation = (manual || (!hgSearch.trim() && hgState === 'all')) && userLocation?.lat != null && userLocation?.lng != null;
   return (
     <LobbyPodConsole className="pnm-lobby-pod--home-games">
       <LobbyPodControlPanel
@@ -321,8 +321,12 @@ export default function PodHomeGames({
             </select>
           </LobbyPodField>
           {byLocation && <LobbyPodField label="Distance" icon="filter">
-            <select aria-label="Distance In Miles" value={filters.hgRadius || 150}
-              onChange={e => setFilters(prev => ({ ...prev, hgRadius: Number(e.target.value) }))}>
+            <select aria-label="Distance In Miles" value={manual ? filters.radius || 50 : filters.hgRadius || 150}
+              onChange={e => {
+                const radius = Number(e.target.value);
+                if (manual) onRadius(radius);
+                setFilters(prev => ({ ...prev, hgRadius:radius, ...(manual ? {radius,nmRadius:String(radius)} : {}) }));
+              }}>
               {[5, 10, 25, 50, 100, 150].map(n => <option key={n} value={n}>Within {n} Miles</option>)}
             </select>
           </LobbyPodField>}

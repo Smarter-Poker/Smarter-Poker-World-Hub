@@ -246,7 +246,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         if (type && ['major','circuit','high_roller','regional','grassroots','charity'].includes(type)) {
             setSelectedType(type);
         }
-        if (distance && ['10','25','50','100','150','250','500','1000'].includes(distance)) {
+        if (!(manualOnly() && savedDiscovery()) && distance && ['10','25','50','100','150','250','500','1000'].includes(distance)) {
             setDistanceFilter(distance);
         }
         if (buyin && ['low','mid','high','super'].includes(buyin)) {
@@ -314,9 +314,10 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     // ─── Distance filter: auto-request geolocation when radius selected ───
     const origin = useOriginPicker(userLocation, point => {
         setUserLocation(point);
-        if (distanceFilter === 'all') setDistanceFilter(String(savedDiscovery()?.radius || 50));
-    });
+        setDistanceFilter(String(point.radius));
+    }, distanceFilter === 'all' ? undefined : distanceFilter);
     const handleDistanceChange = useCallback((val) => {
+        if (manualOnly()) origin.rememberRadius(val);
         if (val === 'all') {
             setDistanceFilter(val);
             return;
@@ -346,7 +347,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             setGeoNotice('This browser does not support geolocation. You can still browse tours by date, type, region, and buy-in.');
             setDistanceFilter(val);
         }
-    }, [userLocation, origin.open]);
+    }, [userLocation, origin.open, origin.rememberRadius]);
 
     // ─── Haversine distance calculation (miles) ───
 
@@ -356,7 +357,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         if (!scope && manualOnly()) return;
         if (scope) {
             setUserLocation(scope);
-            setDistanceFilter(new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
+            setDistanceFilter(manualOnly() ? String(scope.radius) : new URLSearchParams(window.location.search).get('distance') || String(scope.radius));
             return;
         }
 
@@ -1060,15 +1061,15 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 onChange={e => handleDistanceChange(e.target.value)}
                                 aria-label="Filter by distance"
                             >
-                                <option value="all">Any Distance</option>
+                                {(!origin.manual || !userLocation) && <option value="all">Any Distance</option>}
                                 <option value="10">Within 10 Miles</option>
                             <option value="25">Within 25 Miles</option>
                             <option value="150">Within 150 Miles</option>
                             <option value="50">Within 50 Miles</option>
                                 <option value="100">Within 100 Miles</option>
-                                <option value="250">Within 250 Miles</option>
-                                <option value="500">Within 500 Miles</option>
-                                <option value="1000">Within 1,000 Miles</option>
+                                {(!origin.manual || !userLocation) && <option value="250">Within 250 Miles</option>}
+                                {(!origin.manual || !userLocation) && <option value="500">Within 500 Miles</option>}
+                                {(!origin.manual || !userLocation) && <option value="1000">Within 1,000 Miles</option>}
                             </select>
                         {distanceFilter !== 'all' && !userLocation && (
                             <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>
@@ -1135,7 +1136,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 {activeFilterCount > 0 && (
                                     <button
                                         className="tours-clear-all-btn"
-                                        onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setSelectedState('all'); setMinGuaranteed(''); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
+                                        onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setSelectedState('all'); setMinGuaranteed(''); setBuyinFilter('all'); setDistanceFilter(manualOnly() && savedDiscovery() ? String(savedDiscovery().radius) : 'all'); setLiveOnly(false); setSortBy('distance'); }}
                                     >
                                         Clear All ({activeFilterCount})
                                     </button>
@@ -1222,7 +1223,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 <p>No Tours Match Your Current Filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}{distanceFilter !== 'all' ? ` within ${distanceFilter} miles` : ''}.</p>
                                 <button
                                     className="tours-empty-reset"
-                                    onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setSelectedState('all'); setMinGuaranteed(''); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
+                                    onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setSelectedState('all'); setMinGuaranteed(''); setBuyinFilter('all'); setDistanceFilter(manualOnly() && savedDiscovery() ? String(savedDiscovery().radius) : 'all'); setLiveOnly(false); setSortBy('distance'); }}
                                 >
                                     Reset All Filters
                                 </button>

@@ -34,7 +34,7 @@ const PodVenueSearchEngine = ({
   series,
   userLocation,
   gpsLoading,
-  manual, handleGpsClick,
+  manual, onRadius, handleGpsClick,
   liveGps,
   gpsError,
   loading,
@@ -56,7 +56,7 @@ const PodVenueSearchEngine = ({
   const pGameType = filters[`${prefix}GameType`] || 'all';
   const pCommanderOnly = Boolean(filters[`${prefix}CommanderOnly`]);
   // Cap radius from filters state at 150mi — guards against stale localStorage values
-  const rawPRadius = filters[`${prefix}Radius`] || '100';
+  const rawPRadius = manual ? filters.radius || '50' : filters[`${prefix}Radius`] || '100';
   const pRadius = rawPRadius === 'any' ? 'any' : String(Math.min(parseInt(rawPRadius) || 100, 150));
   const pSort = filters[`${prefix}Sort`] || (userLocation ? 'distance' : 'trust');
   const pSearched = filters[`${prefix}Searched`] || false;
@@ -174,7 +174,12 @@ const PodVenueSearchEngine = ({
             <select
               aria-label="Search Radius"
               value={pRadius}
-              onChange={(e) => setFilters(prev => ({ ...prev, [`${prefix}Radius`]: e.target.value }))}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (manual) onRadius(value);
+                setFilters(prev => ({ ...prev, [`${prefix}Radius`]: value,
+                  ...(manual ? {radius:Number(value),nmRadius:value} : {}) }));
+              }}
             >
               <option value="5">5 Miles</option>
               <option value="10">10 Miles</option>
@@ -182,7 +187,7 @@ const PodVenueSearchEngine = ({
               <option value="50">50 Miles</option>
               <option value="100">100 Miles</option>
               <option value="150">150 Miles</option>
-              <option value="any">Any Distance</option>
+              {!manual && <option value="any">Any Distance</option>}
             </select>
           </LobbyPodField>
           <LobbyPodField label="State" icon="filter">
