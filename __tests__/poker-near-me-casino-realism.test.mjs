@@ -312,11 +312,16 @@ test('map fullscreen and location dialogs transfer one accessible interaction ow
   const dialogHook = read('src/hooks/useAccessibleDialog.js');
   const venueDetail = read('pages/hub/venues/[id].js');
 
+  // All failures now use the same handler. Every opening must release
+  // fullscreen first, including failures that used to own separate branches.
+  const openings = primary.match(/setShowLocationModal\(true\)/g) || [];
+  assert.ok(openings.length > 0);
   assert.equal(
-    (primary.match(/dispatchEvent\(new Event\('pnm:close-map-fullscreen'\)\);[\s\S]{0,160}?setShowLocationModal\(true\)/g) || []).length,
-    3,
-    'unsupported, high-accuracy denial, and fallback failure must all retire fullscreen first'
+    (primary.match(/dispatchEvent\(new Event\('pnm:close-map-fullscreen'\)\);\s*setShowLocationModal\(true\)/g) || []).length,
+    openings.length,
+    'every GPS recovery path must retire fullscreen first'
   );
+  assert.match(primary, /onFailure\(message, denied, interactive\)[\s\S]{0,400}if \(interactive\)[\s\S]{0,140}setShowLocationModal\(true\)/);
   assert.match(lobby, /const openManualLocation = useCallback\(\(\) => \{[\s\S]*?pnm:close-map-fullscreen[\s\S]*?setShowManualLocation\(true\)/);
   assert.match(lobby, /const openEnableLocation = useCallback\(\(\) => \{[\s\S]*?pnm:close-map-fullscreen[\s\S]*?setShowEnablePopup\(true\)/);
   assert.doesNotMatch(lobby, /onKeyDown=\{handlePanelKeyDown\}/);

@@ -304,3 +304,86 @@ test('Safari export and installed import require explicit actions, keep radius, 
     }
   }
 });
+
+import { travelGps } from '../src/lib/poker-near-me/travelGps.mjs';
+function gpsFixture() {
+  const target = new EventTarget();
+  const calls = [], errors = [], fixes = [], cleared = [], timers = new Map();
+  target.document = new EventTarget();
+  target.setTimeout = (fn,ms) => { timers.set(fn,ms); return fn; };
+  target.clearTimeout = fn => timers.delete(fn);
+  target.navigator = {geolocation:{
+    watchPosition(ok,fail,options) { calls.push({ok,fail,options}); return calls.length-1; },
+    clearWatch(id) { cleared.push(id); },
+  }};
+  const controller = travelGps({target,onPending(){},onFailure:(...args)=>errors.push(args),
+    onFix:(pos,explicit,valid)=>fixes.push({lat:pos.coords.latitude,explicit,valid})});
+  return {target,controller,calls,errors,fixes,cleared,timers};
+}
+const position = latitude => ({coords:{latitude,longitude:-87},timestamp:Date.now()});
+test('foreground travel follows movement, refreshes on return and rejects callbacks after stop',()=>{
+  const {target,controller,calls,errors,fixes,cleared,timers} = gpsFixture();
+  target.dispatchEvent(new Event('pageshow'));
+  assert.equal(calls.length,0);
+  controller.start();
+  assert.equal(calls[0].options.maximumAge,0);
+  calls[0].ok(position(41));
+  assert.equal(timers.size,0);
+  calls[0].ok(position(41.00001));
+  calls[0].ok(position(42));
+  assert.equal(fixes[0].valid(),false);
+  assert.equal(fixes[1].valid(),true);
+  target.document.hidden=true;
+  target.document.dispatchEvent(new Event('visibilitychange'));
+  calls[0].ok(position(43));
+  target.document.hidden=false;
+  target.document.dispatchEvent(new Event('visibilitychange'));
+  target.dispatchEvent(new Event('pageshow'));
+  assert.equal(calls.length,2);
+  calls[1].ok(position(44));
+  controller.stop();
+  calls[1].ok(position(45));
+  target.dispatchEvent(new Event('pageshow'));
+  assert.deepEqual(fixes.map(f=>[f.lat,f.explicit]),[[41,true],[42,false],[44,false]]);
+  assert.deepEqual(cleared,[0,1]);
+  assert.deepEqual(errors,[]);
+  controller.dispose();
+});
+test('missing API, denied permission, invalid reading and no callback all produce actionable GPS errors',()=>{
+  for(const reason of ['missing','denied','throw','invalid','timeout']){
+    const {controller,calls,errors,fixes,target,timers}=gpsFixture();
+    if(reason==='missing') delete target.navigator.geolocation;
+    if(reason==='throw') target.navigator.geolocation.watchPosition=()=>{throw new DOMException('blocked','SecurityError');};
+    controller.start();
+    if(reason==='denied') calls[0].fail({code:1});
+    if(reason==='invalid') calls[0].ok(position(91));
+    if(reason==='timeout'){
+      calls[0].ok({...position(41),timestamp:Date.now()-120000});
+      const [[expire,ms]]=timers;
+      assert.equal(ms,20000);
+      expire();
+    }
+    calls[0]?.ok(position(42));
+    assert.equal(errors.length,1);
+    assert.match(errors[0][0],/Retry|Choose A City/);
+    assert.equal(errors[0][1],['denied','throw'].includes(reason));
+    assert.equal(errors[0][2],true);
+    assert.equal(fixes.length,0);
+    assert.equal(timers.size,0);
+    controller.dispose();
+  }
+});
+
+test('sensor fallback is bounded and the previous watch cannot override a denial',()=>{
+  const {controller,calls,errors,fixes,cleared}=gpsFixture();
+  controller.start();
+  calls[0].fail({code:2});
+  assert.equal(calls[1].options.enableHighAccuracy,false);
+  calls[0].ok(position(41));
+  calls[1].fail({code:1});
+  assert.deepEqual(cleared,[0,1]);
+  assert.equal(fixes.length,0);
+  assert.equal(errors.length,1);
+  assert.equal(errors[0][1],true);
+  controller.dispose();
+});

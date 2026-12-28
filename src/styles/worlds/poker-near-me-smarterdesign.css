@@ -1262,3 +1262,22 @@ body.world-poker-near-me .pnm-console-card--tour [aria-label="Local Tour Stops"]
   min-height: 44px;
   margin-top: 10px;
 }
+
+body.world-poker-near-me .pnm-gps-status {
+  margin: 6px 0;
+  padding: 6px 10px;
+  color: #adedff;
+  font: 650 14px/1.4 var(--pnm-type);
+  overflow-wrap: anywhere;
+}
+body.world-poker-near-me .pnm-gps-status[role='alert'] { color: #f2f8ff; }
+body.world-poker-near-me .pnm-gps-status button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #4aa6dd;
+  border-radius: 14px;
+  background: linear-gradient(#174f82, #091f37);
+  color: #f2f8ff;
+  box-shadow: inset 0 1px 1px #ffffff42, 0 3px 8px #0006;
+  font: inherit;
+}
