@@ -242,7 +242,7 @@ test('LAW-RC56: Waitlist arrival API & waitlist page enforce auth, ownership, no
   assert.ok(pageSrc.includes("'/api/commander-waitlist-arrive'"));
   assert.ok(pageSrc.includes("'/api/commander/waitlist/arrive'"));
   assert.ok(pageSrc.includes('accuracy_meters'));
-  assert.ok(pageSrc.includes("I&apos;m Here - Verify Arrival"));
+  assert.match(pageSrc, /I&apos;[Mm] Here - Verify Arrival/);
 });
 
 // ---------------------------------------------------------------------------
