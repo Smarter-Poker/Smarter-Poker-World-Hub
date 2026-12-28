@@ -6,10 +6,11 @@ test('fresh', async ({ page, context, baseURL }) => {
   const css: Record<string, string> = {
     blur: '*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
     hints: '*,*::before,*::after{will-change:auto!important}',
+    css: '*,*::before,*::after{animation:none!important;transition:none!important}',
     motion: '*,*::before,*::after{animation:none!important;transition:none!important}',
   };
   await page.addInitScript(({ v, text }) => {
-    if (v === 'motion') delete (Element.prototype as { animate?: unknown }).animate;
+    if (v === 'motion' || v === 'waapi') delete (Element.prototype as { animate?: unknown }).animate;
     if (!text) return;
     const add = () => { const s = document.createElement('style'); s.textContent = text; document.head.append(s); };
     if (document.head) add(); else document.addEventListener('DOMContentLoaded', add);
