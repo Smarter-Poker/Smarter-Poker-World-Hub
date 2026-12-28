@@ -261,6 +261,10 @@ jobs:
           node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-rpcs.mjs
           node scripts/ci/only-new-problems.mjs scripts/ci/check-rpc-contract.mjs
 
+      - name: Every changed picture and data file opens
+        timeout-minutes: 4
+        run: node scripts/ci/changed-files-open.mjs
+
       - name: Words follow the house rules, and links reach a page
         timeout-minutes: 3
         run: |
@@ -400,6 +404,10 @@ jobs:
       - *restore-node-modules
 
       - *install-node-modules
+
+      - name: Every changed picture and data file opens
+        timeout-minutes: 4
+        run: node scripts/ci/changed-files-open.mjs
 
       # CHECK 28 (incident 86bcafc1 / VercelDeploymentFailed): Full-tree AST
       # parse, duplicate-binding/export, case-exact local import, local ESM
@@ -2611,9 +2619,10 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
+    # EVERY MERGE, WHATEVER IT TOUCHES (owner, 2026-12-27). The compile below blocks.
+    # Only the leftover tests at the end stand down, for the exact answer "simple".
     needs: change
-    # A failed or missing answer runs this job: only the word simple excuses it.
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.change.outputs.tier != 'simple'
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # Ten minutes before 2026-12-22; the leftover tests below take three to six.
     timeout-minutes: 20
@@ -2706,35 +2715,25 @@ jobs:
             npm install --ignore-scripts
           }
 
-      - name: "CHECK: TypeScript compilation (advisory)"
-        timeout-minutes: 4
-        continue-on-error: true
-        run: |
-          echo "Running TypeScript check (advisory — does not block deploy)..."
-          # setup-node paints every tsc line as an error of this job. These are
-          # advice: on December 25 to 27 they were the first thing shown on every
-          # failed run, above the test that had really failed.
-          echo "::remove-matcher owner=tsc::"
-          npx tsc --noEmit 2>&1 | grep "error TS" > /tmp/ts-errors.txt || true
-          TS_ERRORS=$(wc -l < /tmp/ts-errors.txt | tr -d ' ')
-          if [ "$TS_ERRORS" -gt 0 ]; then
-            echo "::warning::TypeScript found $TS_ERRORS type error(s) — review recommended"
-            head -20 /tmp/ts-errors.txt
-          else
-            echo "✓ TypeScript compilation passed — zero errors"
-          fi
+      # This was advice until 2026-12-27: it listed the errors, passed, and the push
+      # hook was what stopped a new one. main now has none, so any error is new.
+      - name: "CHECK: TypeScript has no errors"
+        timeout-minutes: 6
+        run: npx tsc --noEmit
 
       # Every test no workflow lists. 932 test files were run by nothing on
       # 2026-12-22, among them the law for the referral bug. It lives in this
       # required job because Pre-Deploy Safety Checks already runs 22 of its 30
       # minutes, and a new job would not be a required one.
       - name: Setup Node.js 22 for the leftover tests
+        if: needs.change.outputs.tier != 'simple'
         timeout-minutes: 3
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.x'
 
       - name: Every Test No Workflow Lists
+        if: needs.change.outputs.tier != 'simple'
         timeout-minutes: 17
         run: node scripts/ci/run-unlisted-tests.mjs
 

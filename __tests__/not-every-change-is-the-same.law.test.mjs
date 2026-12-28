@@ -9,7 +9,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { brokenFiles } from '../scripts/ci/changed-files-open.mjs';
 import { needsABuild, partsFor, reachesABrowser, tierOf } from '../scripts/ci/change-tier.mjs';
 import { requiredGate } from './helpers/required-gate.mjs';
 
@@ -75,6 +79,30 @@ test('the simple job asks for everything a simple change can break', () => {
     for (const need of ['gitleaks-pr-scan', 'check-module-parse-and-bindings', 'check-phantom-columns', 'check-phantom-rpcs', 'check-ui-text', 'check-title-case', 'check-internal-links', 'first-try-checks.mjs']) assert.ok(run.includes(need), need);
     const browser = read('.github/workflows/global-footer-e2e.yml');
     assert.match(browser, /id: production_build\n\s+if: steps\.scope\.outputs\.build == 'true'/, 'a page that cannot be built never merges');
+});
+
+// Dan, the same evening: "NO MERGE SHOULD EVER HAVE ZERO CHECKS!" The basics never stand down.
+test('every merge is compiled, and every changed picture and data file is opened', async () => {
+    const compile = workflow.jobs['type-check'];
+    assert.equal(compile.name, 'TypeScript Check', 'the ruleset matches this exact name');
+    assert.doesNotMatch(compile.if, /tier|parts/);
+    const tsc = compile.steps.find((step) => /tsc --noEmit/.test(step.run ?? ''));
+    assert.equal(tsc.run, 'npx tsc --noEmit');
+    assert.equal(tsc.if ?? tsc['continue-on-error'], undefined);
+    for (const part of ['safety-simple', 'safety-source']) assert.ok(workflow.jobs[part].steps.some((step) => step.run === 'node scripts/ci/changed-files-open.mjs' && !step.if), part);
+    assert.ok(partsFor('simple', ['docs/a.md']).length > 0);
+
+    const dir = mkdtempSync(join(tmpdir(), 'opens-'));
+    try {
+        const sharp = createRequire(import.meta.url)('sharp');
+        const whole = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#123456', noise: { type: 'gaussian', mean: 100, sigma: 40 } } }).png().toBuffer();
+        const put = { 'good.png': whole, 'cut.png': whole.subarray(0, whole.length / 2), 'page.webp': '<html>Not Found</html>', 'other.jpg': whole, 'empty.svg': '', 'good.json': '{"a":1}', 'bad.json': '{"a":1,}' };
+        for (const [name, bytes] of Object.entries(put)) writeFileSync(join(dir, name), bytes);
+        const broken = await brokenFiles(dir, [...Object.keys(put), 'removed.png']);
+        assert.deepEqual(broken.map((line) => line.split(':')[0]), ['cut.png', 'page.webp', 'other.jpg', 'empty.svg', 'bad.json']);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 // The push. Nothing here may read or run the whole repository on the author's drive.
