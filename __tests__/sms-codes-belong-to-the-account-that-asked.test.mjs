@@ -37,7 +37,7 @@ const dbAs = (tables, userId, limiter) => fakeSupabase({
     authUsers: { [userId]: { id: userId, email: `${userId.slice(0, 4)}@example.invalid`, user_metadata: {} } },
 });
 
-async function phoneRoutes() {
+async function phoneRoutes(claim = async () => ({ status: 'not_eligible' })) {
     const stack = await loadSmsStack();
     const tables = sharedTables();
     const limiter = strictLimiter();
@@ -55,7 +55,7 @@ async function phoneRoutes() {
         welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid: true, reason: 'test' }) },
         promoSignupToken: { isValidDeviceUuid: () => false, verifyPromoSignupToken: () => ({ valid: false }) },
         sendEmailVerification: { sendEmailVerification: async () => ({ ok: true }) },
-        vipSignupPromo: { requestVipSignupChips: async () => ({ status: 'not_eligible' }) },
+        vipSignupPromo: { requestVipSignupChips: () => claim(tables) },
     };
     const send = await loadModule('pages/api/sms/send-otp.js', common, stack.context);
     const verify = await loadModule('pages/api/sms/verify-otp.js', common, stack.context);
@@ -124,4 +124,43 @@ test('second factor: sendMfaCode records the account, checkSmsCode matches it an
     const nobody = await sms.checkSmsCode(db, PHONE, code, sent.challengeId);
     assert.equal(nobody.ok, false, 'no account is not a pass');
     assert.equal((await sms.checkSmsCode(db, PHONE, code, sent.challengeId, { userId: ALICE })).ok, true);
+});
+
+test('verification counts a newly posted signup credit once, including when VIP was paid first', async () => {
+    const award = { user_id: ALICE, op_id: 'free', amount: 25, status: 'awarded', club_id: 'kings' };
+    const leg = { id: 'l1', to_entity_id: ALICE, correlation_id: 'free', status: 'posted', to_type: 'player_wallet', club_id: 'kings', category: 'promo_send', amount: 25 };
+    for (const [name, history, posted, claim, expected] of [
+        ['phone trigger after paid VIP', [], [leg], { status: 'already_granted', amount: 0 }, 25],
+        ['same free claim', [], [leg], { status: 'granted', amount: 25, operation: 'free' }, 25],
+        ['separate paid and free claims', [], [leg, { ...leg, id: 'l2', correlation_id: 'paid' }], { status: 'granted', amount: 25, operation: 'paid', clubId: 'kings' }, 50],
+        ['missing paid posting', [], [leg], { status: 'granted', amount: 25, operation: 'paid', clubId: 'kings' }, 25],
+        ['previous award', [award], [leg], { status: 'already_granted' }, 0],
+        ['no ledger posting', [], [], { status: 'already_granted' }, 0],
+        ['wrong player', [], [{ ...leg, to_entity_id: BOB }], { status: 'already_granted' }, 0],
+        ['unrelated operation', [], [{ ...leg, correlation_id: 'paid' }], { status: 'already_granted' }, 0],
+        ['reversed', [], [{ ...leg, status: 'reversal' }], { status: 'already_granted' }, 0],
+        ['ambiguous', [], [leg, leg], { status: 'already_granted' }, 0],
+    ]) {
+        const r = await phoneRoutes((tables) => {
+            tables.sp_signup_welcome_back_awards = [award];
+            tables.chip_ledger = posted;
+            return claim;
+        });
+        r.tables.sp_signup_welcome_back_awards = history;
+        await r.send(ALICE, { phone: PHONE });
+        const result = await r.verify(ALICE, { phone: PHONE, code: r.lastCodeTo(PHONE) });
+        assert.equal(result.statusCode, 200, name);
+        assert.equal(result.body.promoChipsGranted, expected, name);
+        if (expected) assert.equal(result.body.promoChipsStatus, 'granted', name);
+    }
+});
+
+test('ownership changing after a code is sent still refuses the final verification', async () => {
+    const r = await phoneRoutes();
+    await r.send(ALICE, { phone: PHONE });
+    Object.assign(r.tables.profiles.find(p => p.id === BOB), { phone: PHONE, phone_verified: true });
+    const result = await r.verify(ALICE, { phone: PHONE, code: r.lastCodeTo(PHONE) });
+    assert.equal(result.statusCode, 409);
+    assert.equal(result.body.reason, 'phone_taken');
+    assert.equal(r.tables.profiles.find(p => p.id === ALICE).phone_verified, false);
 });

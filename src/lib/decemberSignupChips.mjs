@@ -1,5 +1,5 @@
 /**
- * THE DEC 23 TO 31 SIGNUP CHIPS, AS A PAGE MAY SAY THEM (Dan, 2026-12-23).
+ * THE DEC 23 TO FEB 28 SIGNUP CHIPS, AS A PAGE MAY SAY THEM (Dan, 2026-12-23).
  *
  * Who gets them is decided by WHEN THE ACCOUNT WAS MADE, never by today's date:
  * an older account that verifies on Dec 28 earns no free chips and must not be
@@ -9,7 +9,7 @@
  */
 export const DECEMBER_SIGNUP_CHIPS = 25;
 export const DECEMBER_SIGNUP_FROM = Date.parse('2026-12-23T06:00:00Z');
-export const DECEMBER_SIGNUP_TO = Date.parse('2027-01-01T06:00:00Z');
+export const DECEMBER_SIGNUP_TO = Date.parse('2027-03-01T06:00:00Z');
 
 export function isDecemberSignup(createdAt) {
     if (createdAt === null || createdAt === undefined || createdAt === '') return false;

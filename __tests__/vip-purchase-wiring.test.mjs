@@ -210,7 +210,8 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
     committedStoreAccountId: accountId,
     activeStoreAccountRef: { current: accountId },
     showStoreToast: (...args) => messages.push(args),
-    router: { push: (href) => destinations.push(href) },
+    router: { query: { next: '/hub/club-arena/clubs/demo/lobby' }, push: (href) => destinations.push(href) },
+    rememberVipOrigin: (owner, session, next, user) => events.push(['origin', owner, session, next, user.id]),
     vipSignInHref: VIP_NAV.vipSignInHref,
     vipProduct,
     vipProductPath: plan => `/hub/vip-membership/${plan}`,
@@ -232,7 +233,7 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
           ? { success: true }
           : { success: false, error: { message: 'Checkout Is Temporarily Unavailable.' } } };
     },
-    normalizeVerifiedCheckoutSession: () => ({ url: 'https://checkout.stripe.com/c/pay/isolated-fixture' }),
+    normalizeVerifiedCheckoutSession: () => ({ sessionId: 'cs_test_session', url: 'https://checkout.stripe.com/c/pay/isolated-fixture' }),
     leaveForCheckout: (href) => { destinations.push(href); return true; },
     checkoutRequestReplacementRequired: () => false,
     replaceCommerceRequestId: () => { throw new Error('Must Preserve Protected Request'); },
@@ -266,6 +267,8 @@ test('each selected card plan reaches checkout with the correct server-owned pla
     assert.deepEqual(h.requests[0].body.items, [{ plan: id }]);
     assert.equal(h.requests[0].body.type, oneTime ? 'vip_lifetime' : 'subscription');
     assert.equal(h.destinations.length, 1);
+    assert.deepEqual(h.events.filter(([name]) => name === 'origin'), id === 'vip-monthly'
+      ? [['origin', 'vip-checkout-fixture', 'cs_test_session', '/hub/club-arena/clubs/demo/lobby', 'vip-checkout-fixture']] : []);
     assert.match(h.destinations[0], /^https:\/\/checkout\.stripe\.com\//);
     assert.equal(h.processingRef.current, false);
   }
@@ -372,4 +375,26 @@ test('store profile refreshes cannot apply an old account or superseded VIP snap
   reads[6](old);
   await late;
   assert.deepEqual(writes, expected, 'removed subscriptions must ignore in-flight reads');
+});
+
+test('VIP arrival requires both posted rewards and a matching complete checkout', async () => {
+  const { arrivalSession, vipLanding } = await import('../src/lib/store/vipArrival.mjs');
+  const vipSignup = { action: 'none', vipThrough: '2027-01-28', chips: 25, diamonds: 500 };
+  const receipt = { accountId: 'player', sessionId: 'checkout', vipSignup };
+  const state = { status: 'complete', sessionId: 'checkout', receipt };
+  assert.equal(arrivalSession(state, 'player'), 'checkout');
+  assert.equal(arrivalSession(state, 'other'), null);
+  assert.equal(arrivalSession({ ...state, sessionId: 'stale' }, 'player'), null);
+  assert.equal(arrivalSession({ ...state, status: 'pending' }, 'player'), null);
+  for (const partial of [{ chips: 0 }, { diamonds: 0 }, { vipThrough: null }, { action: 'support' }]) {
+    assert.equal(arrivalSession({ ...state, receipt: { ...receipt, vipSignup: { ...vipSignup, ...partial } } }, 'player'), null);
+  }
+  const path = '/hub/club-arena/clubs/demo/lobby';
+  const source = { account: 'player', path };
+  assert.deepEqual(vipLanding(source, 'player'), { destination: path, tour: false });
+  assert.deepEqual(vipLanding({ ...source, welcome: true }, 'player'), { destination: '/hub', tour: true });
+  assert.deepEqual(vipLanding(source, 'other'), { destination: '/hub', tour: false });
+  for (const blocked of ['//elsewhere', '/hub/verify-phone', '/hub/vip-membership/monthly', '/hub/diamond-store?success=true']) {
+    assert.equal(vipLanding({ ...source, path: blocked }, 'player').destination, '/hub');
+  }
 });

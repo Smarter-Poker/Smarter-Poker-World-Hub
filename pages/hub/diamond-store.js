@@ -102,6 +102,7 @@ import PageTransition from '../../src/components/transitions/PageTransition';
 import ClubPackRedemption from '../../src/components/diamond-store/ClubPackRedemption';
 import collections from '../../src/components/diamond-store/DiamondCollections.module.css';
 import shellStyles from '../../src/components/diamond-store/DiamondStoreShell.module.css';
+import { SD_HEADER_HELP_ICON } from '../../src/components/smarterdesign/headerHelp';
 import vipStyles from '../../src/components/store/VipMembershipPage.module.css';
 import { vipSignInHref } from '../../src/lib/store/vipNavigation.mjs';
 
@@ -131,6 +132,7 @@ import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs'
 import { readVipSignupEntry } from '../../src/lib/store/vipMenuOffer.mjs';
 import SmarterStoreShowcase, { SECTION_HEADERS } from '../../src/components/diamond-store/SmarterStoreShowcase';
 import { hasPhoneHeaderScene } from '../../src/components/diamond-store/StoreImageHeader';
+import { VipArrival, rememberVipOrigin } from '../../src/components/diamond-store/VipArrival';
 import CheckoutStatusPanel from '../../src/components/diamond-store/CheckoutStatusPanel';
 import MarketplaceCommerceNav from '../../src/components/store/MarketplaceCommerceNav';
 import {
@@ -2390,6 +2392,9 @@ export default function DiamondStorePage({
       // A refusal returns null and navigates nothing. Swallowed, the shopper
       // saw a redirect toast, a re-enabled Buy button and no redirect, with the
       // durable request still claimed. It is an error, so it takes the error path.
+      if (plan.interval === 'month') {
+        rememberVipOrigin(expectedAccountId, checkoutSession.sessionId, router.query.next, authUser);
+      }
       if (!leaveForCheckout(checkoutSession.url)) {
         throw new Error('The Checkout Page Could Not Be Opened. Please Try Again.');
       }
@@ -3625,6 +3630,7 @@ export default function DiamondStorePage({
   }, [clubShopClubId, clubShopSnapshotOwned, committedStoreAccountId, visibleClubShopItems]);
 
   const lifetimeSelected = selectedVIPPlan?.interval === 'lifetime';
+  const diamondClub = vipProduct?.plan === 'monthly' && !vipProduct.gift;
   const selectedVipIntro = selectedVIPPlan?.interval === 'month' && vipIntro.display;
   const rewardsVipIntroState = vipIntro.display ? 'intro' : vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular';
   const vipCardReady = selectedVIPPlan?.cardCheckoutReady === true;
@@ -3797,6 +3803,7 @@ export default function DiamondStorePage({
             data-marketplace-route={TAB_ROUTES[activeTab]}
             data-title-case-strategy="css"
           >
+            <VipArrival state={checkoutReturn} account={committedStoreAccountId} />
             <CheckoutStatusPanel
               state={checkoutReturn}
               onDismiss={() => {
@@ -3832,7 +3839,32 @@ export default function DiamondStorePage({
               {/* ═══════════════════════════════════════════════════════════════════ */}
               {activeTab === 'vip' && (
                 <>
-                  <section className={vipStyles.hero} aria-labelledby="vip-page-title">
+                  {diamondClub ? (
+                    <section className={vipStyles.diamondClub} aria-labelledby="vip-page-title">
+                      <a className="sd-header-help" data-focus-custom="" href="#vip-faq" aria-label="VIP Membership Help And Frequently Asked Questions">
+                        <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
+                      </a>
+                      <header>
+                        <span>Diamond Club</span>
+                        <h1 id="vip-page-title">Monthly VIP</h1>
+                      </header>
+                      <div className={vipStyles.bounty}>
+                        <div><strong>{selectedVipIntro ? '$1' : '$20'}</strong><span>{selectedVipIntro ? 'First Month' : 'Per Month'}</span></div>
+                        <div><b>{selectedVipIntro ? 25 : 20} Promo Chips</b><b>500 Diamonds</b></div>
+                      </div>
+                      {selectedVipIntro && !warnSavedCard && !isVip && !vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation ?
+                        <button type="button" disabled={isProcessing || vipPrimaryBlocked} onClick={handleVIPSubscribe}>{isProcessing ? 'Processing...' : 'Join VIP For $1'}</button> :
+                        <a className={vipStyles.review} href="#vip-plans">Review Monthly Plan</a>}
+                      <p>{selectedVipIntro ? 'Then $20/Month' : 'Renews Monthly'} · Cancel Anytime</p>
+                      {selectedVipIntro && <small>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</small>}
+                      <nav aria-label="Explore VIP Benefits">
+                        {[[ 'training', 'Training', 'training-achievements' ],[ 'table', 'Table Tools', 'bankroll' ],[ 'rewards', 'Daily Rewards', 'store-rewards' ]].map(([id,label,art]) =>
+                          <a key={id} href={'#vip-perks-' + id} style={{backgroundImage:'url(/images/smarterdesign/headers/'+art+'-scene.webp)'}}>{label}</a>
+                        )}
+                      </nav>
+                      <Link href="/hub/vip-membership">All VIP Options</Link>
+                    </section>
+                  ) : <section className={vipStyles.hero} aria-labelledby="vip-page-title">
                     <VipMasthead
                       parent="Smarter.Poker VIP"
                       title={vipProductCopy ? vipProductCopy.heading : 'VIP Membership'}
@@ -3845,7 +3877,7 @@ export default function DiamondStorePage({
                       <a href={vipProduct.gift ? '#gifts' : '#vip-plans'} className={vipStyles.heroAction}>{vipProduct.gift ? 'Send This VIP Gift' : 'Get This Membership'}</a>
                       <Link href="/hub/vip-membership" className={vipStyles.heroAction}>All VIP Options</Link>
                     </div>}
-                  </section>
+                  </section>}
 
                   {!vipProduct && (
                     <VipWall

@@ -5,6 +5,7 @@
   if (window.SmarterFirstTable) return;
   const base = new URL('.', document.currentScript.src);
   const file = (name) => new URL(name, base).href;
+  const speech = (key) => file(key + '.mp3' + (key === 'chooseCash' || key === 'toMtt' ? '?v=2' : ''));
   const voiceLines = {
     welcome: [
       'Welcome To Smarter.Poker. The Only Poker App On The Planet That Has Literally Everything A Poker Player Ever Needs, All Inside Of One App.',
@@ -24,7 +25,7 @@
       'Your Club Link Brought You Here. Tap Game Lobby At The Bottom Whenever You Want To Come Back.',
       4996,
     ],
-    chooseCash: ['For A Cash Game, Choose Cash Games On The Left.', 3012],
+    chooseCash: ['For A Cash Game, Choose Cash Games.', 2297],
     classic: ['In Classic, You Stay At Your Table. If You Fold, You Wait For That Hand To Finish.', 4719],
     lightning: [
       'Lightning Games Use A Player Pool. When Lightning Fold Is Available, Tap It To Move On To The Next Available Hand, With A Fresh Mix Of Players.',
@@ -35,7 +36,7 @@
     openSeat: ['If You’re Watching, Tap An Open Seat Marked With A Plus.', 3439],
     buyDemo: ['Here’s Your Seat Offer. Slide To Choose Your Buy-In, Then Tap Buy Chips.', 4356],
     cashResult: ['You’re Seated. Your Stack Appears Just Below Your Name.', 3375],
-    toMtt: ['Let’s Try A Tournament. Back In The Game Lobby, Tap Tournaments On The Right.', 4463],
+    toMtt: ['Let’s Try A Tournament. Back In The Game Lobby, Tap Tournaments.', 3788],
     chooseMtt: ['You’ll Find Multi-Table Tournaments Under MTTs. Let’s Open The Daily Main Event.', 5871],
     registerDemo: ['Check The Buy-In And Start Time. Then Tap Register.', 3460],
     verifyDemo: ['Review The Entry Fee And Your Remaining Balance. To Enter, Tap Confirm.', 4719],
@@ -71,7 +72,10 @@ nav button{min-width:44px;height:44px;border-radius:22px;font-size:14px;padding:
 nav button:active{background:#1264a8}
 nav button:disabled{opacity:.32;cursor:default}
 nav .turn{font-size:26px;line-height:1}
-#sound{width:96px;padding:0 4px;color:#9adfff}
+#sound{width:100px;padding:0 4px;color:#9adfff}
+#sound[data-retry]{background:linear-gradient(#1269dc,#00336e);color:white;box-shadow:inset 0 0 0 1px #8bd8ff}
+.lobby-tabs{position:absolute;left:20px;width:350px;height:56px;pointer-events:none;display:flex;overflow:hidden;border-radius:12px;box-shadow:inset 0 0 0 2px #b4c2cd;background:#081320}
+.lobby-tabs span{margin:5px 1px;height:46px;width:173px;background-size:390px 844px;border-radius:8px}
 button.spot,.mark{position:absolute;border-radius:8px}
 .spot::before{content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max(100%,44px);height:max(100%,44px)}
 .lit{outline:2px solid #b2eaff;outline-offset:-2px;background:#359fff12;box-shadow:0 0 0 2px #0060eb,0 0 14px 1px #0182ff,inset 0 0 12px #2d9aff88}
@@ -85,7 +89,7 @@ aside.words{background:#010d20f5;border-radius:12px;font-size:16px}
 .slide{clip-path:inset(58px 0 61px)}
 .slide>div{position:absolute;inset:0}
 .slide img:first-child{top:276px}
-.slide img:last-child{clip-path:inset(58px 0 61px)}
+.slide img:last-of-type{clip-path:inset(58px 0 61px)}
 #again{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom));right:16px;z-index:2147483647;height:46px;padding:0 20px;border:1px solid #8bd8ff;border-radius:24px;background:linear-gradient(#1269dc,#00336e);font:700 16px system-ui;color:white;box-shadow:0 4px 16px #0009}
 #amount{appearance:none;position:absolute;left:74px;top:369px;height:122px;width:44px;margin:0;direction:rtl;writing-mode:vertical-lr;cursor:pointer;touch-action:none;background:linear-gradient(#0a1726,#091421);border-radius:7px}
 #amount::-webkit-slider-runnable-track{background:linear-gradient(to top,#65beff var(--fill),#102438 var(--fill));width:8px;border-radius:6px;box-shadow:0 0 6px #0a99ff}
@@ -104,8 +108,8 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
 .help{background:#03172ded;border:1px solid #3579b5;border-radius:24px}
 .close{background:#0b1e32;border:2px solid #42648a}
 `;
-  const cash = [25, 351, 169, 46],
-    tournaments = [196, 351, 169, 46];
+  const tournaments = [25, 351, 169, 46],
+    cash = [196, 351, 169, 46];
   const classic = [4, 321, 382, 142],
     lightning = [4, 477, 382, 142];
   const eventRow = [4, 347, 382, 237];
@@ -131,7 +135,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       if (claim) {
         // Never spend first login when the intro cannot be displayed.
         const cover = new Image();
-        cover.src = file('arrival.webp');
+        cover.src = file('hub.webp');
         await cover.decode();
         if (signal?.aborted || document.hidden || !(await claim())) return false;
       }
@@ -222,11 +226,14 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       index = 0,
       line = '',
       clock = 0,
-      started = 0,
+      progressAt = 0,
       last = 0,
       duration = 0,
       tasks = [],
       raf = 0;
+    let voiceAttempt = 0,
+      position = 0,
+      playing = false;
     let released = false,
       muted = false,
       denied = false,
@@ -244,6 +251,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       card.style.setProperty('--zoom', Math.min(r.width / 390, r.height / 844));
     });
     const pause = () => {
+      ++voiceAttempt;
       player.pause();
       scene.querySelector('video')?.pause();
       cancelAnimationFrame(raf);
@@ -298,11 +306,14 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       // Keep the demonstration with the spoken cue across buffering. Captions
       // continue on their own clock when audible autoplay is unavailable.
       if (!muted && !denied && !released && !player.ended) {
-        if (now - started - clock > 4500) {
-          player.pause();
-          denied = true;
-          captions();
-        } else clock = Math.min(clock, player.currentTime * 1000 + 150);
+        if (player.currentTime > position) {
+          position = player.currentTime;
+          progressAt = now;
+        }
+        // A single sustained stall triggers captions. Several short buffers
+        // over the same sentence must not silence the rest of the tutorial.
+        if (now - progressAt > 4500) voiceUnavailable(voiceAttempt);
+        else clock = Math.min(clock, player.currentTime * 1000 + 150);
       }
       last = now;
       while (tasks.length && tasks[0].at <= clock) {
@@ -318,36 +329,39 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       else raf = requestAnimationFrame(tick);
     }
     function captions() {
-      const showText = muted || denied || quiet;
+      const showText = muted || !playing || quiet;
       caption.className = showText ? 'words' : '';
       caption.textContent = showText ? lesson?.steps[index].words || voiceLines[line][0] : notice;
       caption.hidden = !caption.textContent;
       caption.style.top = (showText ? Math.min(753, Math.max(94, noticeY || 635)) : noticeY) + 'px';
-      sound.textContent = denied ? 'Play Voice' : muted ? 'Sound Off' : 'Sound On';
-      sound.setAttribute('aria-pressed', String(!muted && !denied));
+      sound.textContent = muted ? 'Sound Off' : denied ? 'Hear Geeves' : playing ? 'Sound On' : 'Loading Voice';
+      sound.toggleAttribute('data-retry', denied && !muted);
+      sound.setAttribute('aria-pressed', String(playing && !muted));
     }
     function announce(text, y = 640) {
       notice = text;
       noticeY = y;
       captions();
     }
+    function voiceUnavailable(id) {
+      if (id !== voiceAttempt || muted || document.hidden || released) return;
+      ++voiceAttempt;
+      player.pause();
+      playing = false;
+      denied = true;
+      captions();
+    }
     function narrate() {
-      if (muted || document.hidden) return;
-      const id = seq;
-      player
-        .play()
-        .then(() => {
-          if (seq === id) {
-            denied = false;
-            captions();
-          }
-        })
-        .catch(() => {
-          if (id === seq && !muted && !document.hidden) {
-            denied = true;
-            captions();
-          }
-        });
+      if (muted || document.hidden || released) return;
+      const id = ++voiceAttempt;
+      position = player.currentTime;
+      progressAt = performance.now();
+      player.play().then(() => {
+        if (id !== voiceAttempt || muted || document.hidden || released || player.paused) return;
+        playing = true;
+        denied = false;
+        captions();
+      }).catch(() => voiceUnavailable(id));
     }
     function chime() {
       if (muted || denied || !window.AudioContext) return;
@@ -442,9 +456,24 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       img.draggable = false;
       return img;
     }
+    // Reuse the painted inlays in the captures. Both the stationary frame
+    // and its moving scroll layer must show the same lobby order.
+    function lobbyTabs(parent, key, y) {
+      const tabs = document.createElement('div');
+      tabs.className = 'lobby-tabs';
+      tabs.style.top = y + 'px';
+      tabs.setAttribute('aria-hidden', 'true');
+      for (const x of [195, 21]) {
+        const tab = document.createElement('span');
+        tab.style.backgroundImage = 'url("' + file(key + '.webp') + '")';
+        tab.style.backgroundPosition = '-' + x + 'px -75px';
+        tabs.append(tab);
+      }
+      parent.append(tabs);
+    }
     function picture(key) {
       clearCue();
-      const img = photo(key);
+      const img = photo(key === 'board' ? 'mtt-top' : key);
       img.onerror = () => {
         if (!img.isConnected) return;
         const retry = document.createElement('button');
@@ -455,6 +484,8 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
         captions();
       };
       scene.replaceChildren(img);
+      const y = { board: 346, cash: 70, mtt: 70, spin: 286, sng: 286, sat: 252 }[key];
+      if (y) lobbyTabs(scene, key === 'cash' ? 'cash' : 'mtt', y);
       if (!quiet) img.animate([{ opacity: 0.64 }, { opacity: 1 }], { duration: 225 });
     }
     function scroll(key) {
@@ -463,6 +494,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
         track = document.createElement('div');
       rail.className = 'slide';
       track.append(photo(key), photo(key + '-top'));
+      lobbyTabs(track, key, 346);
       rail.append(track);
       scene.append(rail);
       scene.inert = true;
@@ -630,19 +662,10 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
         return;
       }
       switch (line) {
-        case 'welcome': {
-          picture('arrival');
-          if (quiet) break;
-          const movie = document.createElement('video');
-          movie.src = file('arrival.mp4');
-          movie.muted = true;
-          movie.playsInline = true;
-          movie.disablePictureInPicture = true;
-          movie.poster = file('arrival.webp');
-          scene.append(movie);
-          movie.play().catch(() => movie.remove());
+        case 'welcome':
+          // Sign-in owns the spade explosion. Geeves starts in the Hub.
+          picture('hub');
           break;
-        }
         case 'arenaGuide':
           picture('hub');
           tap([78, 281, 234, 351], 'Tap Poker Arena', 195, 2450);
@@ -817,7 +840,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       scene.className = '';
       index = n;
       line = override || steps[n];
-      released = changed = dragging = false;
+      playing = denied = released = changed = dragging = false;
       if (line === 'joinCash') offered = true;
       clock = 0;
       duration =
@@ -829,19 +852,19 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       captions();
       dialog.dataset.scene = line;
       run();
-      player.src = file(line + '.mp3');
+      player.src = speech(line);
       narrate();
       const following = steps[n + 1];
       if (following) {
         upcoming.preload = 'auto';
-        upcoming.src = file(following + '.mp3');
+        upcoming.src = speech(following);
         const image = lesson
           ? '../lessons/' + lesson.steps[n + 1].img
           : {
               arenaGuide: 'hub',
-              arrived: 'board',
+              arrived: 'mtt-top',
               kings: 'home',
-              firstLobby: 'board',
+              firstLobby: 'mtt-top',
               classic: 'cash-top',
               joinCash: 'panel',
               buyDemo: 'amount',
@@ -854,7 +877,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
             }[following];
         if (image) photo(image);
       }
-      started = last = performance.now();
+      last = performance.now();
       raf = requestAnimationFrame(tick);
     }
     again.onclick = begin;
@@ -868,13 +891,23 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       finish();
     };
     sound.onclick = () => {
-      muted = !denied && !muted;
-      denied = false;
-      if (muted) player.pause();
-      else {
-        player.currentTime = clock / 1000;
-        narrate();
+      if (!muted && playing) {
+        muted = true;
+        playing = false;
+        ++voiceAttempt;
+        player.pause();
+        captions();
+        return;
       }
+      // Browser autoplay can be blocked after checkout. Play the whole cue
+      // inside the tap, even when captions have advanced beyond its audio.
+      muted = false;
+      if (denied || !Number.isFinite(player.duration) || clock >= player.duration * 1000) {
+        go(index, line);
+        return;
+      }
+      player.currentTime = clock / 1000;
+      narrate();
       captions();
     };
     document.addEventListener(
@@ -883,7 +916,6 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
         if (!dialog.open) return;
         if (document.hidden) pause();
         else {
-          started += performance.now() - last;
           last = performance.now();
           if (!released && !player.ended) narrate();
           scene

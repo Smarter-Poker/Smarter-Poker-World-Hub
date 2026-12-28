@@ -28,7 +28,7 @@ import {
             when the $1 invoice is paid (src/lib/store/vipPromoAwards.mjs).
      phone  verify the phone for 500 free Diamonds, nothing else.
      skip   no offer today.
-   ?choice=vip|phone opens straight on that path (the hamburger's item opens
+   ?choice=vip|phone|both opens straight on that path (the hamburger's item opens
    phone).
 
    PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17):
@@ -66,10 +66,10 @@ import {
 
 const RESEND_COOLDOWN_S = OTP_RESEND_SECONDS;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';
-const WELCOME_CHOICES = ['vip', 'phone'];
+const WELCOME_CHOICES = ['vip', 'phone', 'both'];
 const CHOICE_KEY = 'sp_verify_welcome_choice';
 
-/** The pick from ?choice=, or null. Only 'vip' and 'phone' are picks. */
+/** The pick from ?choice=, or null. VIP, Phone and Both are the only valid picks. */
 export function readWelcomeChoice(raw) {
     const value = Array.isArray(raw) ? raw[0] : raw;
     return WELCOME_CHOICES.includes(value) ? value : null;
@@ -703,6 +703,14 @@ export default function VerifyPhonePage() {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) {
+                if (data.reason === 'phone_taken') {
+                    clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+                    deliveryWatch.current += 1;
+                    setCode('');
+                    setSentPhone('');
+                    setStage('phone');
+                    setCooldown(0);
+                }
                 if (data.suggestedChannel) setCooldown(0);
                 throw new Error(data.error || 'Failed To Send Code');
             }
@@ -751,6 +759,14 @@ export default function VerifyPhonePage() {
             });
             if (res.status === 401) throw new Error('Your Session Expired. Please Sign In Again.');
             const data = await res.json().catch(() => ({}));
+            if (data.reason === 'phone_taken') {
+                deliveryWatch.current += 1;
+                clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+                setCode('');
+                setSentPhone('');
+                setStage('phone');
+                setCooldown(0);
+            }
             if (!res.ok || !data.success) throw new Error(data.error || 'Verification Failed');
             clearPendingPhoneVerification(phoneChallengeStorage(), user.id);
             if (typeof clearPrefillPhone === 'function') clearPrefillPhone();
@@ -884,10 +900,22 @@ export default function VerifyPhonePage() {
     }, [granted, stage, user?.id]);
     const currentRewards = rewards?.user_id === user?.id ? rewards : null;
     const wheelPath = currentRewards && afterPhoneReward(currentRewards, nextPath, choice, granted, promoChips);
+    const rememberVipJourney = useCallback(() => {
+        if (!user?.id) return;
+        // An unverified returning player can also reach ?welcome=1. Use the
+        // first sign-in timestamp, just like the acquisition attribution rule.
+        const firstSession = Math.abs(Date.parse(user.last_sign_in_at) - Date.parse(user.created_at)) <= 60_000;
+        try {
+            const key = 'vip-welcome:' + user.id;
+            if ((isWelcome || toFirstStop) && firstSession) sessionStorage.setItem(key, '1');
+            else sessionStorage.removeItem(key);
+            sessionStorage.setItem('phone_prompt_shown', '1');
+        } catch (_e) { /* optional navigation state */ }
+    }, [user?.id, user?.created_at, user?.last_sign_in_at, isWelcome, toFirstStop]);
     const goHub = useCallback(() => {
-        try { sessionStorage.setItem('just_authenticated', 'true'); } catch (_e) { /* ignore */ }
         // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
-        if (choice === 'vip') {
+        if (choice === 'vip' || choice === 'both') {
+            rememberVipJourney();
             const vipUrl = nextPath
                 ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}`
                 : VIP_MONTHLY_PURCHASE_PATH;
@@ -905,7 +933,7 @@ export default function VerifyPhonePage() {
         else if (promoChips > 0) window.location.replace(TAKE_A_SEAT_PATH);
         else if (nextPath) window.location.replace(nextPath);
         else router.replace(fromRewards ? '/hub/new-player-rewards' : '/hub');
-    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards, emailOfferUnlocked, result]);
+    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards, emailOfferUnlocked, result, rememberVipJourney]);
 
     const adOfferResult = result?.adOffer || null;
     const waitingEmailForAdOffer = Boolean(
@@ -1061,10 +1089,10 @@ export default function VerifyPhonePage() {
                     ? 'Phone Verified! Final Step: Enter The 6-Digit Code We Just Emailed You Below (Or Tap The Email Link) To Auto-Unlock Your 35 Free Tournament Ticket.'
                     : waitingEmailForAdOffer && activeAdOfferType === 'chips25'
                         ? 'Phone Verified! Final Step: Enter The 6-Digit Code We Just Emailed You Below (Or Tap The Email Link) To Auto-Unlock Your 25 Free Bankroll Builder Chips.'
-                        : choice === 'vip'
+                        : (choice === 'vip' || choice === 'both')
                             ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
-                            : isDecFreeChipsPromo
-                                ? 'Your Phone Number Is Verified! Your 25 Free Chips Reach Your KINGS CLUB Wallet Within A Few Minutes. Join VIP For $1 To Get Another 25 Chips.'
+                            : result?.promoChipsStatus === 'unconfirmed'
+                                ? 'Your Phone Number Is Verified. Check Your Player Wallet To Confirm Your Chips.'
                                 : 'Your Phone Number Is Verified.';
 
     return (
@@ -1527,7 +1555,14 @@ export default function VerifyPhonePage() {
                     signedUpAt={user?.created_at}
                     destinationLabel={pendingDestinationLabel}
                     busy={busy}
-                    onChooseVip={() => pickWelcome('vip')}
+                    onChooseBoth={() => pickWelcome('both')}
+                    onChooseVip={() => {
+                        if (busy) return;
+                        rememberVipJourney();
+                        rememberWelcomeChoice(user?.id, 'vip');
+                        try { capture('vip_welcome_choice_picked', { choice: 'vip', welcome: isWelcome }); } catch (_e) { /* best-effort */ }
+                        window.location.assign(nextPath ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}` : VIP_MONTHLY_PURCHASE_PATH);
+                    }}
                     onChoosePhone={() => pickWelcome('phone')}
                     onSkip={skip}
                 />
@@ -1557,7 +1592,7 @@ export default function VerifyPhonePage() {
                 skip={skip} goHub={goHub} doneLead={doneLead}
                 welcomeDiamonds={welcomeDiamonds} bonusDiamonds={bonusDiamonds} promoChips={promoChips} packageStatus={packageStatus}
                 continueLabel={
-                    choice === 'vip'
+                    (choice === 'vip' || choice === 'both')
                         ? 'Continue To VIP Checkout'
                         : toFirstStop
                         ? 'Choose Your First Stop'
@@ -1575,6 +1610,7 @@ export default function VerifyPhonePage() {
                 changePhone={() => { if (!busy) { deliveryWatch.current += 1; setCode(''); clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
                 choice={choice}
                 onChangeChoice={changePick}
+                onVipCheckout={rememberVipJourney}
                 checkoutHref={nextPath ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}` : VIP_MONTHLY_PURCHASE_PATH}
                 showVipUpgradeNudge={choice === 'phone' && (introState === 'intro' || introState === 'verify')}
                 canInstallPwa={!isStandalonePwa && !pwaDismissed && Boolean(deferredInstallPrompt)}
