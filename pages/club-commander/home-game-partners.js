@@ -427,6 +427,79 @@ export default function HomeGamesPartnersPage() {
           </div>
         </section>
 
+        {/* 3. Live Embeddable Iframe Widgets */}
+        <section aria-labelledby="iframe-widgets-heading" data-testid="home-game-iframe-embeds" style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.28)', padding: 22, marginBottom: 24 }}>
+          <h2 id="iframe-widgets-heading" style={{ margin: '0 0 10px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>
+            3. Embed Live Home Game Calculators On Your Website (Free Iframes)
+          </h2>
+          <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
+            Paste Either Zero-Cookie Iframe Below Into WordPress, Squarespace, Wix, Or Your Bar League Website To Give Players A Live Blind Clock Or Chip Calculator Powered By Smarter.Poker.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+            {[
+              {
+                id: 'iframe-director',
+                label: 'Embed Live Blind Clock & Payout Splitter',
+                code: '<iframe src="https://smarter.poker/tools/home-game-director?embed=1" title="Smarter.Poker Home Game Blind Clock" width="100%" height="680" style="border:1px solid #1e3a5f;border-radius:8px;" loading="lazy"></iframe>\n<p style="font-size:12px;">Powered By <a href="https://smarter.poker/tools/home-game-director" rel="noopener">Smarter.Poker Home Game Director</a></p>',
+              },
+              {
+                id: 'iframe-kit',
+                label: 'Embed Chip Set & Starting Stack Calculator',
+                code: '<iframe src="https://smarter.poker/tools/home-game-kit?embed=1" title="Smarter.Poker Home Game Chip Calculator" width="100%" height="680" style="border:1px solid #1e3a5f;border-radius:8px;" loading="lazy"></iframe>\n<p style="font-size:12px;">Powered By <a href="https://smarter.poker/tools/home-game-kit" rel="noopener">Smarter.Poker Home Game Chip Calculator</a></p>',
+              },
+            ].map((w) => (
+              <div key={w.id} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.24)', padding: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#f8fafc', marginBottom: 8 }}>{w.label}</div>
+                <pre style={{ margin: '0 0 10px', padding: 10, background: '#040812', border: '1px solid rgba(148,184,224,0.2)', overflowX: 'auto', fontSize: 11, color: '#93c5fd', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                  {w.code}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => copyText(w.code, w.id)}
+                  style={{ minHeight: 38, padding: '0 14px', background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}
+                >
+                  {copiedMode === w.id ? 'Copied Iframe Code!' : 'Copy Iframe Code'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 4. Copy-Paste Recruit Players Share Pack */}
+        <section aria-labelledby="recruit-pack-heading" data-testid="home-game-recruit-share-pack" style={{ background: '#0a1628', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
+          <h2 id="recruit-pack-heading" style={{ margin: '0 0 10px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>
+            4. Copy-Paste &ldquo;Recruit Players&rdquo; Templates (Meetup, Discord, Facebook &amp; Reddit)
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+            {[
+              {
+                id: 'share-meetup',
+                title: 'Meetup & Facebook Group Description',
+                text: `Join ${safeName}! View Our Weekly Schedule, Stakes, House Rules, And Request A Seat Free On Smarter.Poker (Exact Address Shared Only With Approved Players): https://smarter.poker/hub/home-games`,
+              },
+              {
+                id: 'share-discord',
+                title: 'Discord & Reddit Announcement',
+                text: `**${safeName} - Weekly Poker Night** | Friendly Zero-Rake Table. Check Stakes, Blind Clock & Request A Seat Free: https://smarter.poker/hub/home-games (Powered By Club Commander: https://smarter.poker/club-commander/home-game-and-league-software)`,
+              },
+            ].map((tpl) => (
+              <div key={tpl.id} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.2)', padding: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#f8fafc', marginBottom: 6 }}>{tpl.title}</div>
+                <pre style={{ margin: '0 0 10px', padding: 10, background: '#040812', border: '1px solid rgba(148,184,224,0.18)', fontSize: 11.5, color: '#cbd5e1', whiteSpace: 'pre-wrap' }}>
+                  {tpl.text}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => copyText(tpl.text, tpl.id)}
+                  style={{ minHeight: 38, padding: '0 14px', background: '#0f2744', color: '#f8fafc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}
+                >
+                  {copiedMode === tpl.id ? 'Copied Invite Post!' : 'Copy Invite Post'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* FAQ */}
         <section aria-labelledby="partner-faq-heading" style={{ background: '#0a1628', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
           <h2 id="partner-faq-heading" style={{ margin: '0 0 14px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>

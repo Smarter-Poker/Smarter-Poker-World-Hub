@@ -1,4 +1,5 @@
 import React from 'react';
+import Head from 'next/head';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
 import ProductVideo from '../../src/components/seo/ProductVideo';
@@ -41,6 +42,14 @@ function HomePokerGamesPage() {
 
   return (
     <>
+      <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Smarter.Poker Home Poker Games Features RSS Feed"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
+      </Head>
       <FeatureLanderLayout
         title="Home Poker Game Directory And Host Tools"
         metaTitle="Home Poker Game Directory And Host Tools | Smarter.Poker"
