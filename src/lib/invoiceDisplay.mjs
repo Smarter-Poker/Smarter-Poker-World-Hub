@@ -112,6 +112,18 @@ export function remainingAmount(row) {
     return finite(row?.remaining) ? Number(row.remaining) : null;
 }
 
+// Compact promo-credit and carryover offset figures for the invoice card face.
+export function invoicePromoOffsetSummary(row) {
+    const collection = row?.calculation?.weekly_collection;
+    if (!collection || typeof collection !== 'object') return { promoCredit: 0, promoCarried: 0 };
+    const promoCredit = finite(collection.union_promo_credit) ? Number(collection.union_promo_credit) : 0;
+    const promoCarried = finite(collection.promo_credit_carried) ? Number(collection.promo_credit_carried) : 0;
+    return {
+        promoCredit: promoCredit > 0 ? promoCredit : 0,
+        promoCarried: promoCarried > 0 ? promoCarried : 0,
+    };
+}
+
 export function canMarkInvoicePaid(row) {
     const remaining = remainingAmount(row);
     return row?.can_mark_paid === true && remaining !== null && remaining > 0
