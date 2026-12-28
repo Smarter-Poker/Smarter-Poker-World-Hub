@@ -92,7 +92,7 @@ export default async function handler(req, res) {
     // club-promoted home games with page_type='club' also accept seat requests).
     const { data: page, error: pageErr } = await supabase
       .from('social_pages')
-      .select('id, linked_entity_id, linked_entity_type, is_public, page_type')
+      .select('id, linked_entity_id, linked_entity_type, is_public, page_type, home_listing:metadata->home_listing')
       .eq('slug', slug)
       // in-list: bounded 2 page types
       .in('page_type', ['home_game', 'club'])
@@ -106,7 +106,7 @@ export default async function handler(req, res) {
     // nothing ever checked it — unlisted pages still accepted seat requests,
     // notified the host and inserted pending members. 404 (not 403) so an
     // unlisted page stays indistinguishable from a missing one.
-    if (page.is_public !== true) {
+    if (page.is_public !== true || page.home_listing?.paused === true) {
       return res.status(404).json({ success: false, error: 'Home Game Not Found' });
     }
 

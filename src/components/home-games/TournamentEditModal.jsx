@@ -18,10 +18,13 @@
  *  This component imports supabase lazily so the modal doesn't block first
  *  paint on pages that may never open it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { X, Trophy } from 'lucide-react';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 import { hostErrorMessage } from '../../lib/home-games/hostErrors.mjs';
+
+import { addDaysToIsoDate, scheduleTimeZoneForVenue, venueTodayIso } from '../../lib/poker-near-me/pnmToday.mjs';
+import { tournamentProblem, startProblem } from '../../lib/home-games/hostSchedule.mjs';
 
 const STRUCTURES = [
   { value: 'standard', label: 'Standard' },
@@ -31,31 +34,14 @@ const STRUCTURES = [
   { value: 'rebuy',    label: 'Rebuy' },
 ];
 
-// audit F-20: these dates are compared against a <input type="date"> value,
-// which is the user's LOCAL calendar date. toISOString() is UTC, so from
-// ~17:00 local onward in US timezones the UTC date is already tomorrow — an
-// evening host was told they "cannot schedule in the past" for today, and the
-// default start date landed a day late. Format from local parts instead.
-function localISODate(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function todayPlus(days) {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return localISODate(d);
-}
-
-function emptyForm() {
+// Use the host's room date even when the browser is in a different zone.
+function emptyForm(zone) {
   return {
     name: '',
     buy_in: '',
     starting_stack: '',
     structure: 'standard',
-    scheduled_date: todayPlus(7),
+    scheduled_date: addDaysToIsoDate(venueTodayIso({ timezone: zone }), 7),
     scheduled_time: '19:00',
     entries_cap: '',
     description: '',
@@ -69,11 +55,14 @@ function timeToHHMM(t) {
 }
 
 export default function TournamentEditModal({
-  open, mode, groupId, tournament, onClose, onSaved,
+  open, mode, groupId, group, tournament, onClose, onSaved, onReview,
 }) {
-  const [form, setForm] = useState(emptyForm());
+  const zone = scheduleTimeZoneForVenue(group);
+  const busy = useRef(false);
+  const [form, setForm] = useState(() => emptyForm(zone));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [review, setReview] = useState(false);
   const tournamentDialog = useAccessibleDialog({
     open,
     onClose,
@@ -89,17 +78,18 @@ export default function TournamentEditModal({
         buy_in:         String(tournament.buy_in ?? tournament.buyin_min ?? ''),
         starting_stack: tournament.starting_stack != null ? String(tournament.starting_stack) : '',
         structure:      tournament.structure || 'standard',
-        scheduled_date: tournament.scheduled_date || todayPlus(7),
+        scheduled_date: tournament.scheduled_date || addDaysToIsoDate(venueTodayIso({ timezone: zone }), 7),
         scheduled_time: timeToHHMM(tournament.start_time) || '19:00',
         entries_cap:    tournament.entries_cap != null ? String(tournament.entries_cap)
                         : (tournament.max_players != null ? String(tournament.max_players) : ''),
         description:    tournament.description || '',
       });
     } else {
-      setForm(emptyForm());
+      setForm(emptyForm(zone));
     }
     setError(null);
-  }, [open, mode, tournament]);
+    setReview(false);
+  }, [open, mode, tournament, zone]);
 
   if (!open) return null;
 
@@ -109,30 +99,19 @@ export default function TournamentEditModal({
 
   async function handleSubmit(e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (busy.current || review) return;
     setError(null);
 
-    // Client-side validation
-    if (!form.name.trim()) return setError('Name Is Required');
-    if (form.name.length > 120) return setError('Name Must Be 120 Characters Or Less');
-    // audit F-21: Number('') === 0, so an EMPTY buy-in passed this check and
-    // the tournament was published advertising "Free" entry. Reject the blank
-    // before coercing.
-    if (String(form.buy_in).trim() === '') return setError('Buy-In Is Required');
+    // A name/stack correction must not reschedule an active tournament,
+    // overwrite a concurrent time change or discard seconds from its start.
+    const reschedule = mode === 'create' || form.scheduled_date !== tournament?.scheduled_date
+      || form.scheduled_time !== timeToHHMM(tournament?.start_time);
+    const problem = tournamentProblem(form) || (reschedule && startProblem(form.scheduled_date, form.scheduled_time, zone));
+    if (problem) return setError(problem);
     const buyIn = Number(form.buy_in);
-    if (!Number.isFinite(buyIn) || buyIn < 0) return setError('Buy-In Must Be A Non-Negative Number');
     const startingStack = form.starting_stack === '' ? null : Number(form.starting_stack);
-    if (startingStack != null && (!Number.isFinite(startingStack) || startingStack < 0)) {
-      return setError('Starting Stack Must Be A Non-Negative Number');
-    }
-    if (!form.scheduled_date || !form.scheduled_time) return setError('Date And Time Are Required');
-    if (form.scheduled_date < localISODate()) {
-      return setError('Cannot Schedule A Tournament In The Past');
-    }
     const entriesCap = form.entries_cap === '' ? null : Number(form.entries_cap);
-    if (entriesCap != null && (!Number.isFinite(entriesCap) || entriesCap < 2)) {
-      return setError('Entries Cap, If Set, Must Be At Least 2');
-    }
-
+    busy.current = true;
     setSubmitting(true);
     try {
       const { supabase: sb } = await import('../../lib/supabase');
@@ -146,12 +125,12 @@ export default function TournamentEditModal({
         ({ data: result, error: err } = await sb.rpc('rpc_hg_create_tournament', {
           p_group_id:       groupId,
           p_name:           form.name.trim().slice(0, 120),
-          p_buy_in:         Math.max(0, Math.floor(buyIn)),
-          p_starting_stack: startingStack == null ? null : Math.max(0, Math.floor(startingStack)),
+          p_buy_in:         buyIn,
+          p_starting_stack: startingStack == null ? null : startingStack,
           p_structure:      form.structure,
           p_scheduled_date: form.scheduled_date,
           p_scheduled_time: timeStr,
-          p_entries_cap:    entriesCap == null ? null : Math.max(2, Math.floor(entriesCap)),
+          p_entries_cap:    entriesCap,
           p_description:    form.description || null,
         }));
       } else {
@@ -160,24 +139,32 @@ export default function TournamentEditModal({
         ({ data: result, error: err } = await sb.rpc('rpc_hg_update_tournament', {
           p_tournament_id:  tournament.id,
           p_name:           form.name.trim().slice(0, 120),
-          p_buy_in:         Math.max(0, Math.floor(buyIn)),
+          p_buy_in:         buyIn,
           // NULL means "leave as it is" to this function, so an emptied field
           // changed nothing. 0 clears the stack and '' the description.
-          p_starting_stack: startingStack == null ? 0 : Math.max(0, Math.floor(startingStack)),
+          p_starting_stack: startingStack == null ? 0 : startingStack,
           p_structure:      form.structure,
-          p_scheduled_date: form.scheduled_date,
-          p_scheduled_time: timeStr,
-          p_entries_cap:    entriesCap == null ? null : Math.max(2, Math.floor(entriesCap)),
+          p_scheduled_date: reschedule ? form.scheduled_date : null,
+          p_scheduled_time: reschedule ? timeStr : null,
+          p_entries_cap:    entriesCap,
           p_description:    form.description.trim(),
           p_clear_entries_cap: entriesCap == null,
         }));
       }
 
       if (err) throw err;
+      const confirmed = mode === 'create'
+        ? typeof result === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(result)
+        : result?.success === true && result.tournament_id === tournament?.id;
+      if (!confirmed) return setReview(true);
       onSaved && onSaved(result);
     } catch (ex) {
-      setError(hostErrorMessage(ex, 'Failed To Save Tournament'));
+      // An explicit PostgreSQL error means the transaction rolled back.
+      // A lost response can follow a committed save.
+      if (ex?.code) setError(hostErrorMessage(ex, 'Failed To Save Tournament'));
+      else setReview(true);
     } finally {
+      busy.current = false;
       setSubmitting(false);
     }
   }
@@ -218,7 +205,7 @@ export default function TournamentEditModal({
         </div>
 
         <div onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmit(e); }}>
-          <div className="p-4 space-y-3">
+          <fieldset disabled={review || submitting} className="min-w-0 p-4 space-y-3">
             <div>
               <label htmlFor="tournament-editor-name" className="block text-sm font-medium text-white mb-1">Tournament Name *</label>
               <input
@@ -276,6 +263,7 @@ export default function TournamentEditModal({
               </select>
             </div>
 
+            <p className="text-sm text-[#BDD0E2]">Room Time Zone · {zone}</p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="tournament-editor-date" className="block text-sm font-medium text-white mb-1">Date *</label>
@@ -284,7 +272,7 @@ export default function TournamentEditModal({
                   type="date"
                   value={form.scheduled_date}
                   onChange={(e) => update('scheduled_date', e.target.value)}
-                  min={localISODate()}
+                  min={venueTodayIso({ timezone: zone })}
                   className="cmd-input w-full h-11 px-3"
                   disabled={submitting}
                 />
@@ -336,7 +324,8 @@ export default function TournamentEditModal({
                 {error}
               </div>
             )}
-          </div>
+          </fieldset>
+          {review && <p role="alert" className="px-4 py-2 text-sm text-[#D9EEFF]">Saving Is Unconfirmed. Review Your Tournament Schedule Before Trying Again.</p>}
 
           <div className="sticky bottom-0 flex gap-2 px-4 py-3 border-t"
                style={{ background: '#0D192E', borderColor: '#4A5E78' }}>
@@ -350,11 +339,11 @@ export default function TournamentEditModal({
             </button>
             <button
               type="button"
-              onClick={handleSubmit}
+              onClick={review ? () => { onClose?.(); onReview?.(); } : handleSubmit}
               className="cmd-btn cmd-btn-primary h-11 flex-1"
               disabled={submitting}
             >
-              {submitting
+              {review ? 'Review Schedule' : submitting
                 ? (mode === 'create' ? 'Creating…' : 'Saving…')
                 : (mode === 'create' ? 'Create Tournament' : 'Save Changes')}
             </button>

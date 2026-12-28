@@ -40,7 +40,7 @@ async function resolveUser(req) {
 async function resolvePage(slug) {
     const { data, error } = await getSupabase()
         .from('social_pages')
-        .select('id, page_type, is_public, slug, name, linked_entity_id')
+        .select('id, page_type, is_public, slug, name, linked_entity_id, home_listing:metadata->home_listing')
         .eq('slug', slug)
         // Match the page API (pages/api/public/home-games/[slug].js), which
         // resolves with .in('page_type', ['home_game', 'club']). Filtering on
@@ -71,7 +71,7 @@ export default async function handler(req, res) {
         if (!slug) return res.status(400).json({ success: false, error: 'Slug Required' });
 
         const page = await resolvePage(slug);
-        if (!page || page.is_public !== true) return res.status(404).json({ success: false, error: 'Home Game Not Found' });
+        if (!page || page.is_public !== true || page.home_listing?.paused === true) return res.status(404).json({ success: false, error: 'Home Game Not Found' });
         if (!page.linked_entity_id) return res.status(400).json({ success: false, error: 'Home Game Not Fully Initialized' });
 
         const supabase = getSupabase();

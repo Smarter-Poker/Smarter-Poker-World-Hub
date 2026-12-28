@@ -1,3 +1,4 @@
+import { homeListingHidden } from './publicVenueProjection.mjs';
 import { offeredGames, gameMatches } from './venueSchedule.mjs';
 // The core of public Home Games discovery: what is publicly listed right now.
 //
@@ -379,7 +380,7 @@ export async function discoverHomeGames(db, params = {}) {
   const unlistedGroups = new Set();
   (pages || []).forEach((p) => {
     pageByGroupId[p.linked_entity_id] = p;
-    if (p.is_public !== true || p.home_listing?.paused === true) unlistedGroups.add(String(p.linked_entity_id));
+    if (homeListingHidden(p)) unlistedGroups.add(String(p.linked_entity_id));
   });
   // Keep raw offsets/has_more: removing unlisted rows must not skip the next
   // database page, including when an entire page is hidden. Consumers already

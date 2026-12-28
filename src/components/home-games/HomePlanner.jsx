@@ -3,6 +3,7 @@ import {supabase} from '../../lib/supabase';
 import {listenToLineup} from './HomeGameLineup';
 import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
+import {locationProblem} from '../../lib/home-games/hostSchedule.mjs';
 import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
 import {MAY_HAVE_CHANGED,isNoAnswer} from '../../lib/home-games/keepLastRead.mjs';
@@ -100,7 +101,7 @@ function HostPlanning({row,save,invite,groupId}) {
       <ul>
         {!row.games.some(g=>['scheduled','confirmed','in_progress'].includes(g.status)) && <li>Schedule Your Next Game In Events Before Inviting Players.</li>}
         {!row.rules && <li>Add House Rules So New Players Know What To Expect.</li>}
-        {row.active && !row.setup?.address && <li>Set Private Arrival Details And Check Who Can See Them.</li>}
+        {row.owner && row.active && !row.setup?.address && <li>Keep Arrival Details Private. Players Contact You For The Address.</li>}
         {row.active && !row.setup?.helper && <li>Choose A Backup Host To Post Updates During Play.</li>}
         {stats.cancelled>0 && <li>Review Confirmations Before Opening A Second Table.</li>}
         <li>Check The Guest List And Waitlist Before Sending A Seat Alert.</li>
@@ -164,6 +165,10 @@ export default function HomePlanner({groupId,initialGame}) {
   },[read,groupId]);
   async function save(action,data,form,confirmed=false) {
     if (locked.current || !row) return;
+    if (action==='rules' || (action==='say' && data.channel!=='hosts')) {
+      const privacy=locationProblem(data.welcome,data.rules,data.body);
+      if (privacy) {tell(privacy);return;}
+    }
     if (!navigator.onLine) {tell('You Are Offline. Nothing Was Saved. Your Text Is Still Here.');return;}
     if (['delete','revoke','forget_venue'].includes(action) && !confirmed) {
       setConfirmState({ message: 'Confirm This Removal?', action, data, form });
@@ -196,7 +201,7 @@ export default function HomePlanner({groupId,initialGame}) {
       {row.rules && <details><summary>House Rules</summary><p>{row.rules}</p></details>}
       <p>Your Check-Ins · {row.visits}{row.visits>=100?' · Century Club':row.visits>=50?' · 50 Games':row.visits>=10?' · Regular':row.visits?' · First Game':''}</p>
       {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{set(null);choose(e.target.value);}}>
-        {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
+        {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date}{g.start_time ? ' · '+g.start_time.slice(0,5)+' Room Time' : ''} · {g.title} · {g.status}</option>)}
       </select></label>}
       {row.helper && <p>You Are The Backup For This Game. Use Announcements To Update Players.</p>}
       {!row.owner && row.active && <p>General Location Only. Contact The Host Directly For The Address.</p>}

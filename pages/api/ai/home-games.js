@@ -31,10 +31,10 @@ export default function handler(req, res) {
       'Verified Host Badge (The Host Confirmed A Phone Number; Not An Identity Check)',
       'Player Ratings After A Game',
       'Strict Rake-Free Policy Enforcement For Social Compliance',
-      'Private Geolocation Controls (Exact Address Only Revealed to Approved RSVPs)'
+      'Private Geolocation Controls (General Area Only. Contact The Host Directly For The Address)'
     ],
     host_operating_tools: [
-      'Integrated Digital Tournament Clock with Blind Announcements',
+      'Integrated Digital Tournament Clock With Blind Announcements',
       'Chip Denomination & Starting Stack Calculators',
       'Waitlist With App Notifications When A Seat Opens',
       'Custom Blind Structure Creator (Levels, Breaks, Antes)'

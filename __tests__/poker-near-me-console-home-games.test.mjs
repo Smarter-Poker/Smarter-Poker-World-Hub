@@ -249,7 +249,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
 }
 
 const publicGroupFixture = {
-  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', is_private: false,
+  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), is_private: false,
   is_active: true, owner: { id: 'host-a', display_name: 'Host' },
 };
 const publicPageFixture = {
@@ -326,6 +326,43 @@ test('a code share link honors the linked page unlisting and bypasses schedule r
   assert.equal(res.body.data.group.is_private, true);
   assert.equal(res.body.data.upcoming_games.length, 0);
   assert.match(res.headers['Cache-Control'], /no-store/);
+});
+
+test('revoked listings expose only the invitation identity through either public profile', async () => {
+  for (const [path, query] of [
+    ['pages/api/public/home-game/[code].js', { code: 'SHARE1' }],
+    ['pages/api/public/home-games/[slug].js', { slug: 'scoped-game' }],
+  ]) {
+    for (const blocked of [{ is_public: null }, { is_public: false }, { home_listing: { paused: true } }, { expired: true }]) {
+      const result = await runPublicHomeGameHandler(path, {
+        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, created_at: '2001-01-01' } : publicGroupFixture],
+        social_pages: [{ ...publicPageFixture, ...blocked, description: 'Unlisted details' }],
+        commander_home_games: { error: { message: 'schedule must not be read' } },
+      }, query);
+      assert.equal(result.statusCode, 200);
+      assert.equal(result.body.data.group.is_private, true);
+      assert.equal(result.body.data.group.club_code, 'SHARE1');
+      assert.equal(result.body.data.upcoming_games.length, 0);
+      assert.doesNotMatch(JSON.stringify(result.body), /Unlisted details/);
+    }
+  }
+});
+
+test('past starts cannot fill the public profile window before future games are selected', async () => {
+  const event = { group_id: 'group-a', status: 'scheduled', start_time: '19:00', timezone: 'UTC' };
+  const atDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const games = Array.from({ length: 51 }, (_, i) => ({ ...event, id: 'old' + i, scheduled_date: atDay(-1) }));
+  games.push(...Array.from({ length: 23 }, (_, i) => ({ ...event, id: 'live' + i, scheduled_date: atDay(i + 1) })));
+  for (const [path, query] of [
+    ['pages/api/public/home-game/[code].js', { code: 'SHARE1' }],
+    ['pages/api/public/home-games/[slug].js', { slug: 'scoped-game' }],
+  ]) {
+    const result = await runPublicHomeGameHandler(path, {
+      commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture], commander_home_games: games,
+    }, query);
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(Array.from(result.body.data.upcoming_games, (g) => g.id), games.slice(51, 71).map(g => g.id));
+  }
 });
 
 test('both public profile APIs distinguish missing groups from dependency failures', async () => {
@@ -435,9 +472,10 @@ test('creation distinguishes confirmed, unconfirmed and undated tournament plans
 
 test('public social page/author reads cannot reveal Home Games posts after privacy or unlisting changes', async () => {
   const file = 'pages/api/social/pages/posts.js';
-  for (const restriction of ['private', 'unlisted', 'inactive']) {
+  for (const restriction of ['private', 'unlisted', 'inactive', 'paused', 'unknown']) {
     const tables = {
-      social_pages: [{ ...publicPageFixture, is_public: restriction !== 'unlisted' }],
+      social_pages: [{ ...publicPageFixture, is_public: restriction === 'unknown' ? null : restriction !== 'unlisted',
+        home_listing: { paused: restriction === 'paused' } }],
       commander_home_groups: [{ ...publicGroupFixture, is_private: restriction === 'private', is_active: restriction !== 'inactive' }],
       social_page_posts: [{ id: 'post-a', page_id: 'page-a', author_id: 'host-a', visibility: 'public', is_approved: true, content: 'Restricted Content' }],
     };

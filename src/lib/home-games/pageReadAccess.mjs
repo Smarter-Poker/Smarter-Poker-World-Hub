@@ -1,3 +1,8 @@
+import { jitterCoord } from './geoPrivacy.js';
+import { publicGameWindow } from './publicScheduleServer.mjs';
+import { gameStart } from './playerSchedule.mjs';
+import { offeredGames, tournamentCard } from './venueSchedule.mjs';
+import { publicHomeGameSettings } from './publicVenueProjection.mjs';
 import { isHomeGameSocialPage } from './socialPrivacyServer.mjs';
 import { homeGameFollowContext } from './socialFollowPrivacy.mjs';
 
@@ -17,7 +22,7 @@ import { homeGameFollowContext } from './socialFollowPrivacy.mjs';
 // `resolveUserId` must return an id taken from a verified session, or null.
 // A failed lookup is treated as private: a missing group is not proof that
 // the game is public.
-export async function homeGamePageReadAccess(supabase, page, resolveUserId) {
+export async function homeGamePageReadAccess(supabase, page, resolveUserId, options) {
   if (!isHomeGameSocialPage(page)) return { homeGame: false, restricted: false };
   let userId = null;
   try {
@@ -26,13 +31,15 @@ export async function homeGamePageReadAccess(supabase, page, resolveUserId) {
     console.warn('[home-game-read] caller lookup failed:', authError?.message || authError);
     userId = null;
   }
-  const host = Boolean(userId) && page.owner_id === userId;
   try {
-    const context = await homeGameFollowContext(supabase, page, userId);
-    return { homeGame: true, restricted: !(context.public || context.approved || host) };
+    const context = await homeGameFollowContext(supabase, page, userId, options);
+    if (context.public || context.approved) {
+      return { homeGame: true, restricted: false, ...(options?.venue ? { group: context.group } : {}) };
+    }
+    return { homeGame: true, restricted: true };
   } catch (lookupError) {
     console.warn('[home-game-read] group lookup failed:', lookupError?.message || lookupError);
-    return { homeGame: true, restricted: !host };
+    return { homeGame: true, restricted: true };
   }
 }
 
@@ -95,6 +102,41 @@ export function privateHomeGameVenuePayload(page) {
       waitlist_join: null,
     },
   };
+}
+
+// The public venue link is never an address channel, even after approval.
+// Use only the same Commander row that granted access. Never enrich a home
+// game by matching another venue's name, page geocoder or social metadata.
+export async function homeGameVenuePayload(db, page, group) {
+  const result = privateHomeGameVenuePayload(page);
+  const { lat, lng } = jitterCoord(group.id, group.latitude, group.longitude);
+  const settings = publicHomeGameSettings(group.settings);
+  const stakes = [group.default_stakes, ...(settings.tables || []).map(table => table.stakes)];
+  const now = Date.now();
+  const from = new Date(now - 48 * 3600000).toISOString().slice(0, 10);
+  const games = await publicGameWindow((first, last) => db.from('commander_home_games')
+    .select('id, group_id, title, format, scheduled_date, start_time, timezone, status, buyin_min')
+    .eq('group_id', group.id).eq('format', 'tournament')
+    .in('status', ['scheduled', 'confirmed']).gte('scheduled_date', from)
+    .order('scheduled_date').order('start_time').order('id').range(first, last),
+  rows => rows.flatMap(game => tournamentCard(group, game, now).map(card => ({
+    id: card.id, name: card.tournament_name, buy_in_amount: card.buy_in,
+    scheduled_start: new Date(gameStart(game, group.timezone)).toISOString(), status: game.status,
+  }))));
+  delete result.venue.is_private;
+  Object.assign(result.venue, {
+    city: group.city || null, state: group.state || null,
+    latitude: lat, longitude: lng, location_precision: 'approximate',
+    about: 'Contact The Host Directly For The Address.',
+    follower_count: page.follower_count || 0,
+    games_offered: offeredGames(group),
+    stakes_cash: [...new Set(stakes.filter(value => typeof value === 'string' && value.trim()))],
+    poker_tables: Number(settings.tables_count) || null,
+    has_tournaments: games.length > 0,
+  });
+  result.upcoming_tournaments = games;
+  if (page.slug) result.links.smarter_poker = 'https://smarter.poker/hub/home-games/' + encodeURIComponent(page.slug);
+  return result;
 }
 
 // The same for the live floor route: an empty floor and the page's name.

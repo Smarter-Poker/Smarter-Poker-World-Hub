@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { homeGamePostAccess } from '../src/lib/home-games/socialPostAccessServer.mjs';
-import { publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../src/lib/home-games/publicVenueProjection.mjs';
+import { isGroupPubliclyVisible } from '../src/lib/home-games/locationUtils.js';
+import { homeListingHidden, publicVenueSocialPage, publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../src/lib/home-games/publicVenueProjection.mjs';
 import { homeGameSocialWriteAccess } from '../src/lib/home-games/socialPrivacyServer.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
@@ -21,11 +22,11 @@ const source = process.env.HG_PRIVACY_BEFORE === '1'
   ? execFileSync('git', ['show', 'HEAD:pages/api/social/pages/engage.js'], { encoding: 'utf8' })
   : fs.readFileSync(new URL('../pages/api/social/pages/engage.js', import.meta.url), 'utf8');
 
-function fixture({ games = [], privateGroup = true, active = true, member = null, bannedAt = null, generic = false, error = null, listed = true } = {}) {
+function fixture({ games = [], privateGroup = true, active = true, member = null, bannedAt = null, generic = false, error = null, listed = true, paused = false } = {}) {
   const reads = [];
   const rows = {
     social_page_posts: [{ id: 'private-post', page_id: 'home-page' }, { id: 'public-post', page_id: 'public-page' }],
-    social_pages: [{ id: 'home-page', page_type: generic ? 'club' : 'home_game', linked_entity_type: generic ? 'club' : 'home_group', linked_entity_id: 'group', is_public: listed }, { id: 'public-page', page_type: 'club' }],
+    social_pages: [{ id: 'home-page', page_type: generic ? 'club' : 'home_game', linked_entity_type: generic ? 'club' : 'home_group', linked_entity_id: 'group', is_public: listed, home_listing: { paused } }, { id: 'public-page', page_type: 'club' }],
     commander_home_games: games,
     commander_home_groups: [{ id: 'group', owner_id: 'host', is_active: active, is_private: privateGroup }],
     commander_home_members: member ? [{ group_id: 'group', user_id: 'viewer', status: member, banned_at: bannedAt, role: 'member' }] : [],
@@ -107,6 +108,13 @@ test('comment-like uses the actual comment parent, not an unrelated claimed publ
   assert.equal(result.statusCode, 403);
 });
 
+test('a stale public mirror cannot reopen paused Home Game comments', async () => {
+  for (const state of [{ paused: true }, { listed: null }]) {
+    const result = await run(load(fixture({ privateGroup: false, ...state })));
+    assert.equal(result.statusCode, 403);
+  }
+});
+
 test('public group strangers cannot bypass canonical membership for engagement writes', async () => {
   for (const action of ['like', 'comment', 'bookmark']) {
     const result = await run(load(fixture({ privateGroup: false }), 'viewer'), 'POST', { action, post_id: 'private-post', content: 'test' });
@@ -137,6 +145,31 @@ test('public venue settings project only published schedule fields, never arbitr
   ]), [{ id: 'b' }, { id: 'c' }]);
 });
 
+test('promoted Home Game pages use Commander location and visibility, never ordinary club geocoding', () => {
+  const page = { id: 'page', is_public: true, page_type: 'club', linked_entity_type: 'home_group', linked_entity_id: 'group',
+    linked_venue_id: 88, location_city: 'Private Lane', metadata: { geocoded_locations: { lat: 10.123456 }, run_schedule: { door: 7 } } };
+  const groups = new Map([['group', { id: 'group', social_page_id: 'page', name: 'Friday', city: 'Austin', state: 'TX', slug: 'friday' }]]);
+  assert.equal(publicVenueSocialPage(page, new Map()), null);
+  assert.equal(publicVenueSocialPage({ ...page, is_public: false }, groups), null);
+  assert.equal(publicVenueSocialPage({ ...page, metadata: { home_listing: { paused: true } } }, groups), null);
+  for (const page_type of ['club', 'home_game']) {
+    const result = publicVenueSocialPage({ ...page, page_type }, groups);
+    assert.equal(result.page_type, 'home_game');
+    assert.equal(result.location_city, 'Austin');
+    assert.equal(result.linked_venue_id, undefined);
+    assert.equal(result.metadata, undefined);
+    assert.doesNotMatch(JSON.stringify(result), /Private Lane|10.123456/);
+  }
+  const ordinary = { ...page, linked_entity_type: 'club' };
+  assert.equal(publicVenueSocialPage(ordinary, groups), ordinary);
+});
+
+test('the venue list excludes paused and undecided linked pages', () => {
+  for (const decision of [{ is_public: null }, { is_public: true, home_listing: { paused: true } }]) {
+    assert.deepEqual(publicHomeGroupsByLinkedPages([{ id: 'g' }], [{ linked_entity_id: 'g', ...decision }]), []);
+  }
+});
+
 test('actual venue UUID branch withholds private/unlisted groups and projects eligible settings', async () => {
   const venueSource = process.env.HG_PRIVACY_BEFORE === '1'
     ? execFileSync('git', ['show', 'HEAD:pages/api/poker/venues.js'], { encoding: 'utf8' })
@@ -146,18 +179,21 @@ test('actual venue UUID branch withholds private/unlisted groups and projects el
   assert.ok(start > 0 && end > start);
   // Execute the actual UUID branch in isolation, preserving its DB predicates,
   // response decisions and complete public projection. No rewritten adapter.
-  const execute = new Function('sb', 'req', 'res', 'id', 'jitterCoord', 'publicHomeGameSettings', 'venues', 'offeredGames', 'tournamentCard', 'venueTournaments',
+  const execute = new Function('isGroupPubliclyVisible', 'homeListingHidden', 'sb', 'req', 'res', 'id', 'jitterCoord', 'publicHomeGameSettings', 'venues', 'offeredGames', 'tournamentCard', 'venueTournaments',
     `return (async () => { ${venueSource.slice(start, end)}; return venues; })();`);
-  for (const [isPrivate, listed, expected] of [[true, true, 404], [false, false, 404], [false, true, 200]]) {
-    const group = { id: 'group', is_active: true, is_private: isPrivate, settings: { full_address: 'Secret', tables: [{ game_type: 'NLH', stakes: '1/2' }] } };
+  for (const [isPrivate, listed, expected, paused = false, stale = false] of [
+    [true, true, 404], [false, false, 404], [false, true, 200], [false, null, 404],
+    [false, true, 404, true], [false, true, 404, false, true],
+  ]) {
+    const group = { id: 'group', created_at: stale ? '2001-01-01' : new Date().toISOString(), is_active: true, is_private: isPrivate, settings: { full_address: 'Secret', tables: [{ game_type: 'NLH', stakes: '1/2' }] } };
     const sb = { from(table) {
       const filters = [];
-      const rows = table === 'commander_home_groups' ? [group] : [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: 'group', is_public: listed }];
+      const rows = table === 'commander_home_groups' ? [group] : [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: 'group', is_public: listed, home_listing: { paused } }];
       const q = { select() { return q; }, eq(key, value) { filters.push(row => row[key] === value); return q; }, async maybeSingle() { return { data: rows.find(row => filters.every(filter => filter(row))) || null, error: null }; } };
       return q;
     } };
     const res = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, status(n) { this.statusCode = n; return this; }, json(body) { this.body = body; return this; } };
-    const value = await execute(sb, {}, res, 'group', () => ({ lat: 10, lng: 20 }), publicHomeGameSettings, [], offeredGames, tournamentCard, async () => new Map());
+    const value = await execute(isGroupPubliclyVisible, homeListingHidden, sb, {}, res, 'group', () => ({ lat: 10, lng: 20 }), publicHomeGameSettings, [], offeredGames, tournamentCard, async () => new Map());
     assert.equal(res.statusCode || 200, expected);
     if (expected === 200) {
       assert.equal(value.length, 1);
@@ -177,11 +213,11 @@ const GROUP_ID = '00000000-0000-4000-8000-000000000001';
 const REPORT_ID = '00000000-0000-4000-8000-000000000002';
 const NATIVE_POST_ID = '00000000-0000-4000-8000-000000000003';
 
-async function publicNativePosts({ privateGroup = false, active = true, listed = true, groupError = null, pageError = null, postError = null, offset = 0, limit = 20 } = {}) {
+async function publicNativePosts({ expired = false, paused = false, privateGroup = false, active = true, listed = true, groupError = null, pageError = null, postError = null, offset = 0, limit = 20 } = {}) {
   const reads = [];
   const rows = {
-    commander_home_groups: [{ id: GROUP_ID, club_code: 'SHARE', is_active: active, is_private: privateGroup }],
-    social_pages: [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: GROUP_ID, is_public: listed }],
+    commander_home_groups: [{ id: GROUP_ID, club_code: 'SHARE', created_at: expired ? '2000-01-01' : new Date().toISOString(), is_active: active, is_private: privateGroup }],
+    social_pages: [{ id: 'page', linked_entity_type: 'home_group', linked_entity_id: GROUP_ID, is_public: listed, home_listing: { paused } }],
     commander_home_posts: [
       { id: 'visible', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: false },
       { id: 'legacy-null', group_id: GROUP_ID, is_published: true, visible_to: 'public', is_hidden: null },
@@ -214,6 +250,8 @@ async function publicNativePosts({ privateGroup = false, active = true, listed =
     : fs.readFileSync(new URL('../pages/api/public/home-game/[code]/posts.js', import.meta.url), 'utf8');
   const module = { exports: {} };
   const mocks = {
+    '../../../../../src/lib/home-games/locationUtils.js': { isGroupPubliclyVisible },
+    '../../../../../src/lib/home-games/publicVenueProjection.mjs': { homeListingHidden },
     '../../../../../src/lib/supabaseServerClient': { createClient: () => sb },
     '../../../../../src/lib/apiRateLimit': { LIMITS: { read: {} }, applyRateLimit: () => true },
     '../../../../../src/lib/apiErrorHandler': { reportApiError() {} },
@@ -231,6 +269,14 @@ async function publicNativePosts({ privateGroup = false, active = true, listed =
   }
   return { ...res, reads };
 }
+
+test('a paused native feed cannot publish posts even with a stale public bit', async () => {
+  for (const fields of [{ paused: true }, { listed: null }, { expired: true }]) {
+    const result = await publicNativePosts(fields);
+    assert.equal(result.statusCode, 404);
+    assert.ok(!result.reads.includes('commander_home_posts'));
+  }
+});
 
 test('public native feed excludes hidden/draft/member/foreign posts and keeps legacy NULL visibility', async () => {
   const result = await publicNativePosts();

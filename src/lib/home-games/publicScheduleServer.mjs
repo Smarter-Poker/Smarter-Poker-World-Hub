@@ -1,5 +1,34 @@
-import { fetchAllHomeGameDirectoryRows, markHomeGameDirectoryUnavailable } from './geoDirectoryServer.mjs';
+import { HOME_GAME_DIRECTORY_MAX_ROWS, fetchAllHomeGameDirectoryRows, markHomeGameDirectoryUnavailable } from './geoDirectoryServer.mjs';
 import { nextGame } from './playerSchedule.mjs';
+import { homeListingHidden } from './publicVenueProjection.mjs';
+
+export async function publicCalendarPage(db, groupId) {
+  const { data, error } = await db.from('social_pages')
+    .select('slug, is_public, home_listing:metadata->home_listing')
+    .eq('linked_entity_type', 'home_group')
+    .eq('linked_entity_id', String(groupId));
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error('Home Game Publication Unavailable');
+  if (data.some(homeListingHidden)) return { listed: false };
+  return { listed: true, slug: data[0]?.slug || null };
+}
+
+// A 48-hour timezone overlap can contain more than twenty already-started
+// games. Cap what we publish only after applying the room clock. Read the
+// next ordered page only while we still need upcoming games.
+export async function publicGameWindow(fetchPage, selectAhead) {
+  const limit = 20;
+  const pageSize = 50;
+  const upcoming = [];
+  for (let start = 0; start < HOME_GAME_DIRECTORY_MAX_ROWS; start += pageSize) {
+    const { data, error } = await fetchPage(start, start + pageSize - 1);
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error('Incomplete Upcoming Schedule');
+    upcoming.push(...selectAhead(data));
+    if (upcoming.length >= limit || data.length < pageSize) return upcoming.slice(0, limit);
+  }
+  throw new Error('Incomplete Upcoming Schedule');
+}
 
 // Shared public projection only. Placement and authorization stay in the
 // caller-scoped RSVP RPC; this never returns player identities or addresses.

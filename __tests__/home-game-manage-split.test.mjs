@@ -60,10 +60,11 @@ test('the first load stays inside its budget', () => {
 });
 
 test('state that must survive a tab switch is held by the page', () => {
-  for (const name of ['group', 'stale', 'expandedEventId', 'eventRsvps', 'deleteError', 'activeTab']) {
+  for (const name of ['group', 'settingsDraft', 'listingDraft', 'stale', 'expandedEventId', 'eventRsvps', 'deleteError', 'activeTab']) {
     assert.match(page, new RegExp(`const \\[${name}, set`), name);
   }
-  assert.match(read(MANAGE_DIR + 'SettingsTab.jsx'), /onChange=\{\(e\) => setGroup\(prev => \(\{ \.\.\.prev, description: e\.target\.value \}\)\)\}/);
+  assert.ok(read(MANAGE_DIR + 'SettingsTab.jsx').includes("edit('description',e.target.value)"));
+  assert.match(page, /setDraft=\{setSettingsDraft\}/);
 });
 
 function loadChunk() {
@@ -136,4 +137,152 @@ test('a part that still fails with a signal offers a page reload, pressed by the
 test('HomePlanner still exports planner for its existing importers', () => {
   assert.match(read('src/components/home-games/HomePlanner.jsx'), /import \{planner\} from '\.\.\/\.\.\/lib\/home-games\/plannerRpc';\nexport \{planner\};/);
   assert.match(read(MANAGE_DIR + 'ScheduleEventModal.jsx'), /import \{ planner \} from '\.\.\/\.\.\/\.\.\/lib\/home-games\/plannerRpc';/);
+});
+
+import {changesFor,confirmedGroup,discoveryState,rebaseDraft,settingsError} from '../src/lib/home-games/hostSettings.mjs';
+import * as zone from '../src/lib/poker-near-me/pnmToday.mjs';
+import * as rules from '../src/lib/home-games/hostSettings.mjs';
+import * as schedule from '../src/lib/home-games/playerSchedule.mjs';
+
+{
+  const base={id:'a',name:'Friday',visibility:'public',is_private:false,updated_at:'v1',max_players:9,requires_approval:true,typical_buyin_min:0};
+  test('a save sends only changed editor fields without erasing zero or false',()=>{
+   assert.deepEqual(changesFor(base,{max_players:'9',name:' Friday ',owner_id:'x',settings:{},requires_approval:false,typical_buyin_min:'0',typical_buyin_max:'90'}),{requires_approval:false,typical_buyin_max:90});
+   assert.deepEqual(changesFor({...base,contact_phone:'555'},{contact_phone:' '}),{contact_phone:null});
+  });
+  test('a timed out save can be reconciled without reapplying it or losing another edit',()=>{
+   const draft={name:'Thursday',max_players:10};
+   assert.deepEqual(rebaseDraft(base,draft,{...base,name:'Thursday',max_players:11}),{draft:{max_players:10},conflicts:['max_players']});
+   assert.deepEqual(rebaseDraft(base,draft,{...base,id:'b'}),{draft:{},conflicts:[]});
+   assert.deepEqual(rebaseDraft(base,draft,{...base,description:'new'}),{draft,conflicts:[]});
+  });
+  test('only an authoritative matching response confirms a save',()=>{
+   const ok={success:true,group:base};
+   assert.ok(confirmedGroup(ok,'a',{max_players:9}));
+   for(const result of [null,{group:base},{...ok,group:{...base,updated_at:null}},{...ok,group:{...base,id:'b'}}]) assert.equal(confirmedGroup(result,'a',{max_players:9}),false);
+   assert.equal(confirmedGroup(ok,'a',{max_players:8}),false);
+   assert.equal(confirmedGroup(ok,'a',{description:null}),false);
+  });
+  test('capacity, money range, time zone and stale inputs must be reviewed before publication',()=>{
+   for(const changes of [{max_players:null},{max_players:101},{typical_buyin_min:100,typical_buyin_max:0},{name:null},{timezone:'Invalid/Zone'},{website_url:'javascript:void(0)'},{website_url:'https://maps.apple.com/secret'},{description:'Meet at 234 Main Street'}])assert.ok(settingsError(base,changes));
+   assert.ok(settingsError({...base,updated_at:null},{}));
+   assert.equal(settingsError(base,{timezone:'America/Chicago',max_players:100,typical_buyin_max:0}),'');
+  });
+  test('a public link alone never proves an active public listing',()=>{
+   const listing={listed:true,fresh:true};
+   assert.equal(discoveryState(base,listing,'fri'),'Listed');
+   for(const g of [{...base,is_private:true},{...base,is_active:false},{...base,is_private:undefined}])assert.equal(discoveryState(g,listing,'fri'),'Private');
+   for(const l of [null,{...listing,private:true},{...listing,fresh:false},{...listing,listed:false}])assert.notEqual(discoveryState(base,l,'fri'),'Listed');
+   assert.equal(discoveryState(base,listing,null),'Unconfirmed');
+  });
+}
+
+// Mount the actual Commander tab and public preview. Replace only network and unrelated controls.
+
+const ts = require('typescript');
+const React = require('react');
+const {act,create} = require('react-test-renderer');
+const h = React.createElement;
+const empty = ()=>null;
+function load(name, imports, net) {
+  const source = readFileSync(new URL('../src/components/home-games/'+name+'.jsx',import.meta.url),'utf8');
+  const js = ts.transpileModule(source,{compilerOptions:{jsx:2,target:9,module:1,esModuleInterop:true}}).outputText;
+  const exports = {};
+  vm.runInNewContext(js,{React, exports, fetch:net, console, require:(name)=>{
+    if (name==='react') return React;
+    if (name.endsWith('.css')) return {};
+    const key=Object.keys(imports).find(k=>name.endsWith(k));
+    if (!key) throw Error('Unexpected module '+name);
+    return imports[key];
+  }});
+  return exports;
+}
+const base = {id:'a',name:'Friday',visibility:'public',is_private:false,updated_at:'v1',timezone:'America/Chicago',requires_approval:true,owner_id:'user',max_players:9,invite_code:'SECRET'};
+const words = node=>typeof node==='string'?node:(node?.children||[]).map(words).join(' ');
+async function mount(net,extra={}) {
+  const overview=load('manage/SettingsOverview',{'playerSchedule.mjs':schedule,'pnmToday.mjs':zone,'hostSettings.mjs':rules});
+  const Tab=load('manage/SettingsTab',{
+    'lucide-react':{Users:empty,AlertCircle:empty,Megaphone:empty},
+    'toastStore':{toast:{success:()=>{}}},EventBus:{},authUtils:{getAccessToken:()=> 'fixture'},
+    clipboard:{},PublicListingCode:empty,HomeListing:empty,HostTools:{ExportRoster:empty,TransferGroup:empty},
+    'hostSettings.mjs':rules,'pnmToday.mjs':zone,SettingsOverview:overview
+  },net).default;
+  let view, refreshes=0;
+  function Parent(){
+    const [draft,setDraft]=React.useState(null);
+    const [group,onGroupSaved]=React.useState(base);
+    return h(Tab,{group,onGroupSaved,draft,setDraft,id:group.id,currentUserId:'user',canEdit:true,
+      members:[],events:[],pageSlug:'friday',isGroupOwner:true,fetchData:()=>{refreshes++},...extra});
+  }
+  await act(async()=>{view=create(h(Parent));});
+  return {view, text:()=>words(view.toJSON()), refreshes:()=>refreshes,
+    field:key=>view.root.findByProps({id:'hg-setting-'+key}),
+    submit:()=>view.root.findByType('form').props.onSubmit({preventDefault(){}})};
+}
+test('typing changes only a scoped draft, submit sends a single conditional write',async()=>{
+  const requests=[];
+  const p=await mount(async(url,req)=>{
+    requests.push([url,req.method,JSON.parse(req.body)]);
+    return {ok:true,json:async()=>({success:true,group:{...base,name:'New Game',updated_at:'v2'}})};
+  });
+  await act(async()=>p.field('name').props.onChange({target:{value:'New Game'}}));
+  assert.deepEqual(requests,[]);
+  await act(async()=>{p.submit();p.submit();});
+  assert.deepEqual(requests,[['/api/commander/home-games/groups/a','PATCH',{name:'New Game',expected_updated_at:'v1'}]]);
+  assert.match(p.text(),/Settings Saved/);
+  assert.equal(p.field('name').props.value,'New Game');
+});
+test('conflicts and unknown responses retain the edited name and refresh without replay',async()=>{
+  for(const response of [{ok:false,status:409,json:async()=>({})},{ok:true,json:async()=>({success:true,group:base})},null]){
+    let requests=0;
+    const p=await mount(async()=>{requests++;if (!response)throw Error('offline');return response;});
+    await act(async()=>p.field('name').props.onChange({target:{value:'Edited'}}));
+    await act(async()=>p.submit());
+    assert.equal(requests,1);
+    assert.equal(p.refreshes(),1);
+    assert.equal(p.field('name').props.value,'Edited');
+    assert.doesNotMatch(p.text(),/Settings Saved/);
+  }
+});
+test('an unconfirmed Social Page never creates a QR or share action and cohosts cannot delete',async()=>{
+  const p=await mount(()=>assert.fail('write'),{isGroupOwner:false,canEdit:false});
+  assert.doesNotMatch(p.text(),/Open Live|Delete Group|Share On X/);
+  assert.equal(p.view.root.findByType('fieldset').props.disabled,true);
+  const preview=p.view.root.findByProps({'aria-label':'Group Overview'});
+  assert.doesNotMatch(words(preview),/SECRET/);
+  assert.match(words(preview),/Contact The Host Directly/);
+});
+
+import { publicPosterUrl, posterFromProfile, posterTextSafe } from '../src/lib/home-games/publicPoster.mjs';
+test('posters only encode public profiles, never private invitation tokens or residential details',()=>{
+  assert.equal(publicPosterUrl('/hub/home-games/river-club'),'https://smarter.poker/hub/home-games/river-club');
+  for(const url of ['https://other.invalid/hub/home-games/room','/hub/home-games/room?invite=secret','/hub/commander/home-games/join','/hub/home-games/../member','/hub/home-games/room#private']) assert.equal(publicPosterUrl(url),null);
+  assert.equal(posterFromProfile({group:{is_private:true}}),null);
+  const group={name:'River Club',city:'Chicago',state:'IL',address:'42 North St',invite_code:'x',default_stakes:'1/2',default_game_type:'NLH'};
+  assert.deepEqual(posterFromProfile({group}),{name:'River Club',area:'Chicago, IL',format:'1/2 · NLH'});
+  assert.equal(posterFromProfile({page:{city:'Oak Lawn',state:'IL'},group:{name:'Club'}}).area,'Oak Lawn, IL');
+  assert.equal(posterFromProfile({page:{city:'123 Main St',state:'IL'},group:{name:'Club'}}).area,'IL');
+  for(const text of ['42 North St','Friday, 800 N Main Road','Gate code 123','42.021,-87.831','https://example.org'])assert.equal(posterTextSafe(text),false);
+  assert.equal(posterTextSafe('Friday at 7 PM · $1/$2 NLH'),true);
+});
+test('host resources and public descriptions require direct host contact',()=>{
+  for(const f of ['src/lib/poker-near-me/tournamentValue.mjs','pages/api/ai/home-games.js','pages/club-commander/home-game-templates.js','pages/club-commander/home-game-partners.js','pages/club-commander/home-game-qr-poster.js']){
+    assert.match(read(f),/contact the host directly for the address/i);
+    assert.doesNotMatch(read(f),/exact address shared only after|revealed only to approved|automatic reminders and the game address/i);
+  }
+  assert.doesNotMatch(read(MANAGE_DIR+'SettingsTab.jsx'),/api\.qrserver\.com/);
+  assert.doesNotMatch(read('src/components/social/ClubPageDashboard.jsx'),/handleSavePnmDetails/);
+  assert.match(read('src/components/social/ClubPageDashboard.jsx'),/manage\?tab=settings/);
+});
+
+test('history records public policy and capacity changes without showing private metadata',async()=>{
+ const change={fields:['name','invite_code','max_players','is_private','__proto__','contact_phone'],before:{max_players:8,is_private:false,name:'SECRET'},after:{max_players:9,is_private:true,contact_phone:'SECRET'}};
+ const lines=rules.historyLines(change).join(' ');
+ assert.match(lines,/8 → 9/);
+ assert.match(lines,/Off → On/);
+ assert.doesNotMatch(lines,/SECRET|invite_code|__proto__/);
+ const owner=await mount(empty,{history:[change]});
+ assert.match(owner.text(),/8 → 9/);
+ const admin=await mount(empty,{history:[change],isGroupOwner:false});
+ assert.doesNotMatch(admin.text(),/Recent Settings Changes|8 → 9/);
 });

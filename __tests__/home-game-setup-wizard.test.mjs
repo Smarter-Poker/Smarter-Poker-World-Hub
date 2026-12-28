@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIRST_SESSION, nextSetupSession, WIZARD_STEPS, RESULT_STEP, serverDraftFields, chooseDraft, readSetup, writeSetup } from '../src/lib/home-games/createDraft.mjs';
+import * as schedule from '../src/lib/home-games/hostSchedule.mjs';
+import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../src/lib/home-games/tournamentPublication.mjs';
+import { setupFields, FIRST_SESSION, nextSetupSession, WIZARD_STEPS, RESULT_STEP, serverDraftFields, chooseDraft, readSetup, writeSetup } from '../src/lib/home-games/createDraft.mjs';
 
 const source = readFileSync(new URL('../pages/hub/commander/home-games/create.js', import.meta.url), 'utf8');
 const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -96,4 +98,112 @@ test('the form starts over only when a signed-in account leaves, never when the 
   assert.equal(nextSetupSession(out, 'b').form, out.form);
   assert.match(source, /<SetupWizard key=\{form\} owner=\{owner\}\/>/);
   assert.doesNotMatch(source, /key=\{owner/);
+});
+
+const date = '2027-01-04';
+const now = Date.parse('2027-01-05T02:30:00Z');
+const zone = 'America/Los_Angeles';
+const event = { scheduled_date: date, scheduled_time: '19:00', game_type: 'plo', max_players: 6, min_players: 3, allow_guests: true, guest_limit: 1 };
+const setup = { state: 'CA', recurring: true, schedule_days: ['monday'], first_date: date, start_time: '19:00' };
+
+test('both setup drafts keep an explicit room zone and still omit private location fields', () => {
+  for (const clean of [setupFields, serverDraftFields]) {
+    const draft = clean({ timezone: zone, approximate_lat: 0, address: 'Private', zip_code: '90210' });
+    assert.equal(draft.timezone, zone);
+    assert.doesNotMatch(JSON.stringify(draft), /Private|90210|approximate_lat/);
+  }
+});
+
+test('setup validates the first occurrence in room time and requires weekly preferences', () => {
+  const problem = values => schedule.setupScheduleProblem({ ...setup, ...values }, now);
+  assert.equal(problem({}), null);
+  assert.match(problem({ timezone: 'America/New_York' }), /future/i);
+  assert.match(problem({ timezone: 'Typo/Timezone' }), /zone/i);
+  assert.match(problem({ schedule_days: [] }), /day/i);
+  assert.match(problem({ first_date: '2027-02-30' }), /date/i);
+  assert.equal(problem({ recurring: false, schedule_days: [], first_date: '' }), null);
+  assert.equal(problem({ end_time: '02:00' }), null, 'an overnight game is valid');
+  assert.match(problem({ first_date: '2027-03-14', start_time: '02:30' }), /exist/i);
+});
+
+test('dated tournament rows cannot be silently lost, duplicated or partially published', () => {
+  const plan = { name: 'Open', buy_in: 0, scheduled_date: date, scheduled_time: '21:00' };
+  const problem = (...tournaments) => schedule.setupScheduleProblem({ ...setup, first_date: '', schedules_tournaments: true, tournaments }, now);
+  assert.match(problem(), /tournament/i);
+  assert.match(problem({ ...plan, name: ' ' }), /name/i);
+  assert.match(problem({ ...plan, scheduled_time: '' }), /time/i);
+  assert.match(problem({ ...plan, recurring: true, recurring_days: [] }), /day/i);
+  assert.match(problem({ ...plan, entries_cap: 1 }), /entr/i);
+  assert.match(problem({ ...plan, buy_in: -1 }), /buy-in/i);
+  assert.match(problem({ ...plan, starting_stack: 3.5 }), /stack/i);
+  assert.match(problem(plan, plan), /duplicate/i);
+  assert.equal(problem({ ...plan, scheduled_date: '' }), null, 'undated plans remain supported');
+  assert.equal(problem(plan), null);
+});
+
+test('templates omit the date check, not the table and guest limits', () => {
+  const problem = values => schedule.eventProblem({ ...event, ...values }, zone, now);
+  assert.equal(problem({}), null);
+  assert.match(problem({ scheduled_time: '18:29' }), /future/i);
+  assert.match(problem({ scheduled_time: '24:00' }), /time/i);
+  assert.match(problem({ max_players: 101 }), /players/i);
+  assert.match(problem({ min_players: 7 }), /minimum/i);
+  assert.match(problem({ guest_limit: 6 }), /guest/i);
+  assert.match(problem({ max_players: 20, guest_limit: 11 }), /guest/i);
+  assert.equal(problem({ max_players: 20, guest_limit: 10 }), null);
+  assert.equal(problem({ allow_guests: false, guest_limit: 12 }), null);
+  assert.equal(schedule.templateProblem({ ...event, scheduled_date: '' }), null);
+  assert.match(schedule.templateProblem({ ...event, guest_limit: 0 }), /guest/i);
+});
+
+test('one active game per room date includes the first game alongside tournament plans', () => {
+  const plan = { name: 'Open', buy_in: 100, scheduled_date: date, scheduled_time: '22:00' };
+  assert.match(schedule.setupScheduleProblem({ ...setup, schedules_tournaments: true, tournaments: [plan] }, now), /Duplicate Date/);
+});
+
+test('a missing buy-in cannot silently publish a free tournament, but explicit zero can', async () => {
+  const sent = [];
+  const sb = { rpc: async (_name, args) => {
+    sent.push(args);
+    return { data: owner };
+  } };
+  const plan = { name: 'Blank', scheduled_date: date, scheduled_time: '19:00', buy_in: '' };
+  const result = await publishPlannedHomeGameTournaments(sb, owner, [plan, { ...plan, name: 'Free', buy_in: 0, scheduled_date: '2027-01-05' }]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].p_buy_in, 0);
+  assert.deepEqual(result.unconfirmed, [{ name: 'Blank' }]);
+  assert.equal(result.confirmed[0].date, '2027-01-05');
+});
+
+test('saved game with no confirmed host seat is never reported as a failed save', async () => {
+  const result = await submitHomeGameOccurrence(async () => ({
+    ok: true, json: async () => ({ event: { id: owner }, host_seat_confirmed: false }),
+  }), {}, 'token', 'operation');
+  assert.equal(result.status, 'confirmed');
+  assert.equal(result.host_seat_confirmed, false);
+});
+
+test('the Commander wizard rechecks its schedule at Launch and carries the room into the first game', () => {
+  const submit = source.slice(source.indexOf('async function handleSubmit'));
+  assert.ok(submit.indexOf('setupScheduleProblem(formData)') >= 0);
+  assert.ok(submit.indexOf('setupScheduleProblem(formData)') < submit.indexOf('await acceptHomeGameTerms'));
+  assert.match(submit, /timezone: roomZone,/);
+  assert.match(submit, /timezone=\{createdGroup.timezone \|\| roomZone\}/);
+  assert.match(submit, /startProblem\(eventData.event_date, eventData.start_time, createdGroup.timezone/);
+  assert.match(submit, /result.host_seat_confirmed === false/);
+  assert.match(submit, /previewTable\?\.game_type === 'tournament'/);
+});
+
+test('direct host contact applies to wizard, templates, events and tournament notes', () => {
+  const address = 'Come to 234 W 2nd Ave';
+  for (const input of [address, 'https://maps.app.goo.gl/example', 'maps.apple.com/?q=here', 'google.com/maps/place']) {
+    assert.match(schedule.locationProblem(null, input), /Contact The Host/);
+    assert.match(schedule.tournamentProblem({ name: 'Weekly', buy_in: 0, description: input }), /Contact The Host/);
+    assert.match(schedule.templateProblem({ ...event, notes: input }), /Contact The Host/);
+    assert.match(schedule.eventProblem({ ...event, food_drinks: input }, zone, now), /Contact The Host/);
+  }
+  assert.match(schedule.setupScheduleProblem({ ...setup, city: address }, now), /City And State/);
+  assert.match(schedule.setupScheduleProblem({ ...setup, state: '3A' }, now), /City And State/);
+  assert.equal(schedule.locationProblem('Oak Lawn', '$100 Friday Buy-In', '4th place earns $25'), null);
+  assert.match(source, /locationProblem\(eventData.title, eventData.description, eventData.stakes, eventData.notes\)/);
 });

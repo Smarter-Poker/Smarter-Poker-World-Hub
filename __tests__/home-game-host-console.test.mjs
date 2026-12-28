@@ -20,8 +20,8 @@ const GROUP = '11111111-1111-4111-8111-111111111111';
 const DAY = 86400000;
 const day = (n) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
 
-const libs = {};
-for (const name of ['hostErrors', 'hostConsole', 'playerSchedule', 'trustMessages']) {
+const libs = { pnmToday: await import(pathToFileURL(path.join(root, 'src/lib/poker-near-me/pnmToday.mjs')).href) };
+for (const name of ['hostErrors', 'hostConsole', 'playerSchedule', 'trustMessages', 'hostSchedule']) {
   const file = path.join(root, `src/lib/home-games/${name}.mjs`);
   if (existsSync(file)) libs[name] = await import(pathToFileURL(file).href);
 }
@@ -57,7 +57,7 @@ const words = (node) => (node == null || typeof node === 'boolean' ? '' : Array.
 const text = (view) => words(view.toJSON()).replace(/\s+/g, ' ');
 const button = (view, label) => view.root.findAllByType('button').find((b) => words(b.props.children && b.children.map((c) => (typeof c === 'string' ? c : ''))).includes(label));
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const toasts = () => { const said = []; const push = (kind) => (message) => said.push(`${kind}: ${message}`); const toast = { error: push('error'), success: push('success') }; return { said, module: { __esModule: true, default: toast, toast } }; };
+const toasts = () => { const said = []; const push = (kind) => (message) => said.push(`${kind}: ${message}`); const toast = { error: push('error'), success: push('success'), warning: push('warning') }; return { said, module: { __esModule: true, default: toast, toast } }; };
 const answer = (status, body) => ({ ok: status < 300, status, json: async () => { if (body === undefined) throw new SyntaxError('Unexpected token <'); return body; } });
 
 /* ------------------------------------------------ the manage page */
@@ -128,10 +128,12 @@ test('a first read that fails still says so', async () => {
 test('somebody else taking a seat does not erase what the host is typing', async () => {
   const page = managePage();
   await page.open();
-  await act(async () => { page.tabs.SettingsTab.setGroup((prev) => ({ ...prev, description: 'Cash And Snacks, Star' })); });
+  await act(async () => { const tab = page.tabs.SettingsTab;
+    tab.setDraft({ id: GROUP, user: tab.currentUserId, base: tab.group, values: { description: 'Cash And Snacks, Star' } }); });
   page.net['/groups/'] = () => answer(200, { group: { id: GROUP, name: 'Renamed By The Co-Host', owner_id: 'host', description: 'Cash' } });
   await page.changed();
-  assert.equal(page.tabs.SettingsTab.group.description, 'Cash And Snacks, Star');
+  assert.equal(page.tabs.SettingsTab.draft.values.description, 'Cash And Snacks, Star');
+  assert.equal(page.tabs.SettingsTab.group.description, 'Cash', 'other tabs only see saved settings');
   assert.equal(page.tabs.SettingsTab.group.name, 'Renamed By The Co-Host');
 });
 
@@ -324,4 +326,131 @@ test('the operations report outlives a token refresh in another tab and a failed
     await store();
     assert.doesNotMatch(text(view), /Games Today/);
   }
+});
+
+test('the tournament editor rejects nonexistent local times, fractional stacks and malformed save receipts', async () => {
+  const editor = tournamentEditor({ mode: 'edit', tournament, group: { timezone: 'America/Chicago' } });
+  const year = new Date().getUTCFullYear() + 2;
+  const day = 8 + (7 - new Date(Date.UTC(year, 2, 8)).getUTCDay()) % 7;
+  assert.match(editor.text(), /America\/Chicago/);
+  editor.type('tournament-editor-date', year + '-03-' + String(day).padStart(2, '0'));
+  editor.type('tournament-editor-time', '02:30');
+  await editor.save();
+  assert.match(editor.text(), /Does Not Exist/);
+  editor.type('tournament-editor-time', '16:00');
+  editor.type('tournament-editor-stack', '123.4');
+  await editor.save();
+  assert.match(editor.text(), /Whole Starting Stack/);
+  assert.equal(editor.sent.length, 0);
+  editor.type('tournament-editor-stack', '123');
+  await editor.save();
+  assert.equal(editor.sent.length, 1);
+  assert.match(editor.text(), /Saving Is Unconfirmed/);
+});
+
+async function scheduleDialog(reply, templates = {}) {
+  const requests = [];
+  const { said, module: toastStore } = toasts();
+  const Modal = load('src/components/home-games/manage/ScheduleEventModal.jsx', {
+    'stores/toastStore': toastStore, 'lib/authUtils': { getAccessToken: () => 'scoped' },
+    'plannerRpc': { planner: async () => ({ templates }) }, requests: { makeIdemKey: () => 'scoped-key' },
+  }, { fetch: async (url, init) => { requests.push({ url, init }); return reply; } }).default;
+  const group = { id: GROUP, max_players: 9, timezone: 'America/Los_Angeles' };
+  let view;
+  const saved = [];
+  await act(async () => { view = create(h(Modal, { isOpen: true, onSubmit: (game) => saved.push(game), onClose: nothing, group, events: [] })); });
+  const change = (id, value) => act(() => view.root.findByProps({ id }).props.onChange({ target: { value } }));
+  const submit = () => view.root.findAllByType('button').at(-1).props.onClick();
+  return { view, requests, said, saved, change, submit };
+}
+
+test('Schedule Game uses room time and guards rapid double taps even before a rerender', async () => {
+  const editor = await scheduleDialog(answer(201, { event: { id: GROUP }, host_seat_confirmed: false }));
+  assert.match(text(editor.view), /America\/Los_Angeles/);
+  editor.change('schedule-home-game-date', day(-2));
+  await act(async () => { await editor.submit(); });
+  assert.match(editor.said[0], /Future Start/);
+  assert.equal(editor.requests.length, 0);
+  editor.change('schedule-home-game-date', day(4));
+  editor.change('schedule-seat-limit', '21');
+  await act(async () => { await Promise.all([editor.submit(), editor.submit()]); });
+  assert.equal(editor.requests.length, 1);
+  assert.equal(JSON.parse(editor.requests[0].init.body).max_players, 21);
+  assert.equal(editor.saved.length, 1);
+  assert.match(editor.said.at(-1), /Game Saved.*Host Seat/);
+  assert.equal(editor.view.root.findByProps({ id: 'schedule-home-game-date' }).props.value, '');
+});
+
+test('missing save acknowledgments require schedule review before permitting another submission', async () => {
+  for (const reply of [answer(201, { event: { id: 'malformed' } }), answer(429, {}), answer(503)]) {
+    const editor = await scheduleDialog(reply);
+    editor.change('schedule-home-game-date', day(4));
+    await act(async () => { await editor.submit(); });
+    assert.match(text(editor.view), /Saving Is Unconfirmed/);
+    assert.equal(editor.saved.length, 0);
+    await act(async () => { await editor.submit(); });
+    assert.equal(editor.requests.length, 1);
+  }
+});
+
+test('applying a legacy template preserves the selected date without leaking old notes', async () => {
+  const editor = await scheduleDialog(answer(201, { event: { id: GROUP } }), {
+    Classic: { title: null, game_type: 'plo', notes: null, food_drinks: null, scheduled_time: '18:00', scheduled_date: day(-2) },
+  });
+  const date = day(5);
+  editor.change('schedule-home-game-date', date);
+  editor.change('schedule-home-game-notes', 'Old game notes');
+  act(() => editor.view.root.findAllByType('select')[0].props.onChange({ target: { value: 'Classic' } }));
+  assert.equal(editor.view.root.findByProps({ id: 'schedule-home-game-notes' }).props.value, '');
+  await act(async () => { await editor.submit(); });
+  assert.equal(editor.requests.length, 1);
+  const payload = JSON.parse(editor.requests[0].init.body);
+  assert.equal(payload.scheduled_date, date);
+  assert.equal(payload.special_rules, undefined);
+  assert.equal(payload.start_time, '18:00');
+});
+
+test('planner shows the room wall time and stops street addresses before sharing rules or chat', async () => {
+  const writes = [];
+  const row = { games: [{ id: 'g1', title: 'Open', scheduled_date: '2027-04-01', start_time: '00:15:00', status: 'scheduled' }],
+    active: true, staff: true, messages: [], visits: 0 };
+  const planner = async (group, game, action, data) => { if (action) writes.push({ action, data }); return row; };
+  const observer = { addEventListener: nothing, removeEventListener: nothing };
+  const Planner = load('src/components/home-games/HomePlanner.jsx', {
+    plannerRpc: { planner }, HomeGameLineup: { listenToLineup: () => nothing },
+  }, { window: observer, document: observer, navigator: { onLine: true }, setInterval: nothing, clearInterval: nothing,
+    FormData: class { constructor(values) { return Object.entries(values); } } }).default;
+  let view;
+  await act(async () => { view = create(h(Planner, { groupId: GROUP, initialGame: 'g1' })); });
+  assert.match(text(view), /2027-04-01 · 00:15 Room Time/);
+  const submit = (field, values) => act(async () => {
+    view.root.findByProps({ name: field }).parent.parent.props.onSubmit({ preventDefault: nothing, currentTarget: values });
+  });
+  await submit('rules', { welcome: 'Meet at 123 Main Street' });
+  assert.match(text(view), /Contact The Host/);
+  await submit('message', { elements: { message: { value: 'google.com/maps/123' } } });
+  assert.equal(writes.length, 0);
+  await submit('rules', { rules: 'Contact the host for directions' });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].action, 'rules');
+  act(() => view.unmount());
+});
+
+test('a tournament correction preserves the original clock and unconfirmed writes require review', async () => {
+  const reviewed = [], saved = [];
+  const props = { mode: 'edit', tournament: { ...tournament, scheduled_date: day(-1), start_time: '23:59:45' },
+    onReview: () => reviewed.push(true), onSaved: () => saved.push(true) };
+  const editor = tournamentEditor(props, { error: { code: '', message: 'Failed to fetch' } });
+  editor.type('tournament-editor-name', 'Corrected name');
+  await editor.save();
+  assert.equal(editor.sent[0].args.p_scheduled_date, null);
+  assert.equal(editor.sent[0].args.p_scheduled_time, null);
+  assert.match(editor.text(), /Review Schedule/);
+  await editor.save();
+  assert.equal(editor.sent.length, 1);
+  assert.equal(saved.length, 0);
+  assert.equal(reviewed.length, 1);
+  const accepted = tournamentEditor(props, { data: { success: true, tournament_id: tournament.id } });
+  await accepted.save();
+  assert.equal(saved.length, 1);
 });

@@ -11,8 +11,7 @@
  *      `venue/[id].js`, and `commander/index.js` with zero PII and silent empty fallback.
  *   3. P5-20 & P5-21: `HomeGameMatchmakerCard` -> `GET /api/commander/home-games/matchmaker`
  *      (429 rate-limit handling + Exact-Address Privacy Shield) and privacy-shielded Host RSVP
- *      approval (`submitHomeGameRsvpDecision` + `HomeGameHostRsvpShieldPanel` ->
- *      `POST /api/commander/home-games/approve-rsvp`) wired on `pages/hub/home-games.js`.
+ *      approval in the existing Commander Events tab with directory handoff.
  *   4. P5-22: Complete 5-locale (`EN`/`ES`/`VI`/`ZH`/`KO`) parity across all 13 secondary
  *      `/hub/commander/*` sub-pages using `usePlayerLocale` + `PlayerLocaleSwitcher` + `tPlayer`.
  *   5. P5-23: `src/content/product/facts/club-commander.mjs`, `pages/features/club-commander.js`,
@@ -369,11 +368,15 @@ test('P5-19: VenueLiveSnapshotBadges wires into venues/index.js, venue/[id].js &
 
 // ── 3. P5-20 & P5-21: Home Games Matchmaker + Privacy-Shielded Host RSVP ────
 
-test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmaker) & privacy-shielded Host RSVP approval (/api/commander/home-games/approve-rsvp) wire into pages/hub/home-games.js', async (t) => {
+test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmaker) & host-only RSVP approval in Club Commander with a directory link', async (t) => {
   const homeGamesPageSrc = read('pages/hub/home-games.js');
   assert.match(homeGamesPageSrc, /HomeGameMatchmakerCard/);
-  assert.match(homeGamesPageSrc, /HomeGameHostRsvpShieldPanel/);
-  assert.match(homeGamesPageSrc, /submitHomeGameRsvpDecision/);
+  assert.doesNotMatch(homeGamesPageSrc, /HomeGameHostRsvpShieldPanel|submitHomeGameRsvpDecision/);
+  assert.ok(homeGamesPageSrc.includes('href="/hub/commander/home-games"'));
+  const consoleEvents = read('src/components/home-games/manage/EventsTab.jsx');
+  assert.match(consoleEvents, /<RSVPManager/);
+  assert.match(consoleEvents, /isHost=\{isGroupStaff\}/);
+  assert.match(consoleEvents, /handleRsvpAction\(rsvpId, 'yes'\)/);
 
   const storage = createMemoryStorage();
   const win = createDomEventTarget();
@@ -427,27 +430,15 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
     action: 'approve',
   });
 
-  // 3b. Verify HomeGameHostRsvpShieldPanel renders Exact-Address Privacy Shield & calls approve-rsvp
-  const shieldPanelMod = evalModule(
-    'src/components/commander/home-games/HomeGameHostRsvpShieldPanel.jsx',
-    {
-      '@smarter-poker/commander-shared/components/commander/home-games/RSVPManager': rsvpManagerMod,
-      '../../../lib/commander/usePlayerLocale': usePlayerLocaleMod,
-      '../../../lib/authUtils': {
-        getAccessToken: () => 'host-bearer-jwt',
-        getFreshAccessToken: async () => 'host-bearer-jwt',
-      },
-    },
-    { localStorage: storage, window: win }
-  );
-
+  // 3b. Run the shared manager used by the Commander Events tab.
   const panelDecisions = [];
   let shieldTree;
   await renderer.act(async () => {
     shieldTree = renderer.create(
-      React.createElement(shieldPanelMod.default, {
-        initialEvent: { id: 'ev-1', max_players: 9 },
-        initialRsvps: [
+      React.createElement(rsvpManagerMod.default, {
+        isHost: true,
+        event: { id: 'ev-1', max_players: 9 },
+        rsvps: [
           {
             id: '11111111-2222-4333-8444-555555555555',
             game_id: 'ev-1',
@@ -457,8 +448,8 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
             player_name: 'Sam Trickett',
           },
         ],
-        onDecision: async (args) => {
-          panelDecisions.push(args);
+        onApprove: async (id) => {
+          panelDecisions.push({ id });
           return { ok: true, status: 200, message: 'Guest Seat Approved. Contact The Host For The Address' };
         },
       })
@@ -474,7 +465,7 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
     await shieldTree.root.findByProps({ 'data-testid': 'rsvp-approve-11111111-2222-4333-8444-555555555555' }).props.onClick();
   });
   assert.equal(panelDecisions.length, 1);
-  assert.equal(panelDecisions[0].action, 'approve');
+  assert.equal(panelDecisions[0].id, '11111111-2222-4333-8444-555555555555');
 
   // 3c. Verify HomeGameMatchmakerCard -> GET /api/commander/home-games/matchmaker, strips address, handles 429
   let simulate429 = false;
@@ -512,7 +503,7 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
               matches: [
                 {
                   type: 'game',
-                  id: 'hg-77',
+                  id: 'hg-77', group_id: 'room-42',
                   name: 'Austin Friday 1/2 NLH',
                   score: 94,
                   reason: 'Matches Your 1/2 NLH Evening Sessions In Austin.',
@@ -535,6 +526,10 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
   });
   assert.equal('address' in stripped[0], false, 'normalizeMatchmakerMatches must strip private address fields');
 
+  const destination = matchmakerMod.matchDestination;
+  assert.equal(destination(stripped[0]), '/hub/commander/home-games/g-1');
+  assert.equal(destination({type:'game',id:'event'}), '/hub/home-games');
+  assert.equal(destination({type:'game',id:'event',group_id:'..'}), '/hub/home-games');
   let mmTree;
   await renderer.act(async () => {
     mmTree = renderer.create(
@@ -548,6 +543,7 @@ test('P5-20 & P5-21: HomeGameMatchmakerCard (/api/commander/home-games/matchmake
   assert.match(matchmakerUrls[0], /game_type=nlhe/);
   assert.match(matchmakerUrls[0], /city=Austin/);
   assert.match(matchmakerUrls[0], /state=TX/);
+  assert.ok(mmTree.root.findAllByProps({href:'/hub/commander/home-games/room-42?lineupEvent=hg-77'}).length);
   const renderedText = nodeText(mmTree.root);
   assert.match(renderedText, /Exact-Address Privacy Shield/);
   assert.match(renderedText, /Austin Friday 1\/2 NLH/);
@@ -662,7 +658,6 @@ test('P5-24: Phase 5 adds +0 new files under pages/ and zero U+2013/U+2014 dashe
     'src/components/commander/player/PlayerSeatPreferencesCard.jsx',
     'src/components/commander/player/VenueLiveSnapshotBadges.jsx',
     'src/components/commander/home-games/HomeGameMatchmakerCard.jsx',
-    'src/components/commander/home-games/HomeGameHostRsvpShieldPanel.jsx',
     'src/components/commander/home-games/RSVPManager.jsx',
     'vendor/commander-shared/package.json',
     'vendor/commander-shared/src/lib/commander/playerLocaleCatalog.js',

@@ -18,7 +18,7 @@ import { orderDiscoverySchedules } from '../../../../src/lib/poker-near-me/sched
 import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { fetchLiveClubFloorDetail } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { homeGamePageReadAccess, privateHomeGameVenuePayload } from '../../../../src/lib/home-games/pageReadAccess.mjs';
+import { homeGamePageReadAccess, homeGameVenuePayload, privateHomeGameVenuePayload } from '../../../../src/lib/home-games/pageReadAccess.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -138,7 +138,10 @@ export default async function handler(req, res) {
         console.warn('[venue-detail] poker_venues lookup failed:', venueError.message);
       }
 
-      if (venueError || !venue) {
+      // A legacy home-game venue row is not proof of publication. Resolve
+      // the linked page and its Commander group instead of returning its address.
+      const homeVenue = venue?.venue_type === 'home_game';
+      if (venueError || !venue || homeVenue) {
         // Fallback: check social_pages by UUID (clubs, charities, home games)
         //
         // Three lookups, run TOGETHER instead of one-after-the-other. They
@@ -170,7 +173,7 @@ export default async function handler(req, res) {
 
         const socialPage = spById || spByLinked || spBySlug || null;
 
-        if (!socialPage) {
+        if (!socialPage || (homeVenue && socialPage.page_type !== 'home_game' && socialPage.linked_entity_type !== 'home_group')) {
           return res.status(404).json({
             success: false,
             error: { code: 'NOT_FOUND', message: 'Page not found' }
@@ -183,19 +186,22 @@ export default async function handler(req, res) {
         // floor answered anyone who had the link. Identity comes from the
         // verified session only; a request with no session, an invalid one,
         // or a player the host has not approved gets the reduced answer.
-        // Clubs, charities, unlisted non-Home-Game pages and public Home
-        // Games are untouched.
         const readAccess = await homeGamePageReadAccess(getSupabase(), socialPage, async () => {
           if (!req.headers?.authorization) return null;
           const { user } = await getServerUserWithFallback(req, getSupabase());
           return user?.id || null;
-        });
+        }, { venue: true });
         if (readAccess.homeGame) {
           // The answer now depends on who asked; a shared cache must not keep it.
           res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         }
         if (readAccess.restricted) {
           return res.status(200).json({ success: true, data: privateHomeGameVenuePayload(socialPage) });
+        }
+
+        if (readAccess.homeGame) {
+          const data = await homeGameVenuePayload(getSupabase(), socialPage, readAccess.group);
+          return res.status(200).json({ success: true, data });
         }
 
         // Bridge: look up linked poker_venue to get Commander data
@@ -212,12 +218,7 @@ export default async function handler(req, res) {
         // code only checks `if (lv)` the whole Commander bridge (live games,
         // tournaments, trust score, hours, followers) silently never rendered.
         // Errors are logged now so the next drift is visible.
-        //
-        // The linked-venue lookup and the home-group lookup are independent —
-        // run them in the same wave rather than back to back.
-        const [lvById, homeGroupRow] = await Promise.all([
-          (async () => {
-            if (!linkedVenueId) return null;
+        if (linkedVenueId) {
             const { data: lv, error: lvErr } = await getSupabase()
               .from('poker_venues')
               .select('id, commander_enabled, games_offered, stakes_cash, poker_tables, hours_weekday, hours_weekend, trust_score, is_featured, cover_photo_url, profile_photo_url, tagline, about, follower_count, social_links, has_tournaments')
@@ -225,21 +226,8 @@ export default async function handler(req, res) {
               .eq('is_active', true)
               .maybeSingle();
             if (lvErr) console.warn('[venue-detail] linked venue lookup failed:', lvErr.message);
-            return lv || null;
-          })(),
-          (async () => {
-            // Bridge: if it's a home game, grab its home group to extract
-            // settings for games/stakes/tournaments.
-            if (socialPage.page_type !== 'home_game' || !socialPage.linked_entity_id) return null;
-            const { data: hg } = await getSupabase()
-              .from('commander_home_groups')
-              .select('id, settings, default_game_type, default_stakes')
-              .eq('id', socialPage.linked_entity_id)
-              .maybeSingle();
-            return hg || null;
-          })(),
-        ]);
-        if (lvById) linkedVenue = lvById;
+            if (lv) linkedVenue = lv;
+        }
 
         if (!linkedVenue) {
           // Fallback: find poker_venue by name match
@@ -257,7 +245,7 @@ export default async function handler(req, res) {
           }
         }
 
-        const homeGroup = homeGroupRow;
+
 
         const commanderEnabled = linkedVenue?.commander_enabled || false;
         const venueIdForCommander = linkedVenueId;
@@ -373,36 +361,6 @@ export default async function handler(req, res) {
             }
           : null;
 
-        // Extract home game settings if available
-        let hgGames = linkedVenue?.games_offered || [];
-        let hgStakes = linkedVenue?.stakes_cash || [];
-        let hgTournaments = [];
-        
-        if (homeGroup && homeGroup.settings) {
-          const settings = homeGroup.settings;
-          if (Array.isArray(settings.tables)) {
-             settings.tables.forEach(t => {
-                const gameName = t.game_type ? t.game_type.toUpperCase() : 'POKER';
-                if (!hgGames.includes(gameName)) hgGames.push(gameName);
-                if (t.stakes && !hgStakes.includes(t.stakes)) hgStakes.push(t.stakes);
-             });
-          } else if (homeGroup.default_game_type && homeGroup.default_stakes) {
-             hgGames = [homeGroup.default_game_type.toUpperCase()];
-             hgStakes = [homeGroup.default_stakes];
-          }
-          if (Array.isArray(settings.tournaments)) {
-             settings.tournaments.forEach((t, i) => {
-                hgTournaments.push({
-                   id: 'hg-t-' + i,
-                   name: (t.buy_in ? `$${t.buy_in} ` : '') + (t.name || t.tournament_name || 'Bounty Tournament'),
-                   buy_in_amount: t.buy_in || 0,
-                   scheduled_start: t.scheduled_date && t.scheduled_time ? `${t.scheduled_date}T${t.scheduled_time}:00` : new Date().toISOString(),
-                   status: 'scheduled'
-                });
-             });
-          }
-        }
-
         // Extract coordinates from geocoded_locations metadata
         const geocoded = meta.geocoded_locations || {};
         const primaryLocStr = socialPage.location_city + (socialPage.location_state ? ', ' + socialPage.location_state : '');
@@ -435,14 +393,14 @@ export default async function handler(req, res) {
               commander_enabled: commanderEnabled,
               linked_venue_id: venueIdForCommander,
               amenities: meta.amenities || {},
-              games_offered: hgGames,
-              stakes_cash: hgStakes,
-              poker_tables: linkedVenue?.poker_tables || (homeGroup?.settings?.tables_count || null),
+              games_offered: linkedVenue?.games_offered || [],
+              stakes_cash: linkedVenue?.stakes_cash || [],
+              poker_tables: linkedVenue?.poker_tables || null,
               hours_weekday: linkedVenue?.hours_weekday || null,
               hours_weekend: linkedVenue?.hours_weekend || null,
               trust_score: linkedVenue?.trust_score || null,
               is_featured: linkedVenue?.is_featured || false,
-              has_tournaments: linkedVenue?.has_tournaments || hgTournaments.length > 0,
+              has_tournaments: linkedVenue?.has_tournaments || false,
               photos: meta.photos || [],
               run_schedule: meta.run_schedule || null,
               social_links: meta.social_links || {},
@@ -454,7 +412,7 @@ export default async function handler(req, res) {
             active_tournaments: liveFloor?.active_tournaments || [],
             club_logo_url: liveFloor?.club_logo_url || socialPage?.avatar_url || linkedVenue?.logo_url || null,
             room_open: liveFloor?.room_open ?? liveGames.length > 0,
-            upcoming_tournaments: upcomingTournaments.length > 0 ? upcomingTournaments : hgTournaments,
+            upcoming_tournaments: upcomingTournaments,
             daily_schedule: [],
             promotions: [],
             waitlist_stats: waitlistStats,
