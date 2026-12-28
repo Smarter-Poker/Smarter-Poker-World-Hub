@@ -2143,6 +2143,10 @@ const nextConfig = {
       { source: '/hub/jarvis/:path*', destination: '/hub/personal-assistant/leaks', permanent: false },
       // Legacy /hub/sandbox links route cleanly to the Personal Assistant Sandbox boundary.
       { source: '/hub/sandbox/:path*', destination: '/hub/personal-assistant/sandbox', permanent: false },
+      // Legacy Club Commander player URLs -> canonical routes (+0 new pages/ files)
+      { source: '/hub/commander/lobby/:venueId', destination: '/hub/commander/venues/:venueId', permanent: false },
+      { source: '/hub/commander/venue/:id/lobby', destination: '/hub/commander/venues/:id', permanent: false },
+      { source: '/hub/commander/tournament/:id', destination: '/hub/commander/tournament-hub?id=:id', permanent: false },
       // My Clubs is the Managed tab of Social Pages. It was a page file until 2026-12-28
       // (issue 1587); saved bookmarks still arrive here.
       { source: '/hub/my-clubs', destination: '/hub/social-pages?tab=managed', permanent: false },

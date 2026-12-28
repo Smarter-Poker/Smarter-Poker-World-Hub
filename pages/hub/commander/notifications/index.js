@@ -129,7 +129,8 @@ function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate?.(normalized)}
-                  className="px-2 py-1 text-xs font-bold text-[#86DAFF] hover:text-white rounded border border-[#2A4560] hover:border-[#86DAFF] transition-colors"
+                  aria-label="Open Linked Notification"
+                  className="min-h-[44px] min-w-[44px] px-3 py-2 text-xs font-bold text-[#86DAFF] hover:text-white rounded-lg border border-[#2A4560] hover:border-[#86DAFF] inline-flex items-center justify-center transition-colors"
                   title="Open Linked Item"
                 >
                   Open
@@ -139,7 +140,8 @@ function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onMarkRead?.(normalized)}
-                  className="p-1.5 text-[#9FB3C8] hover:text-[#10B981] hover:bg-[#10B981]/10 rounded transition-colors"
+                  aria-label="Mark Notification As Read"
+                  className="min-h-[44px] min-w-[44px] p-2 text-[#9FB3C8] hover:text-[#10B981] hover:bg-[#10B981]/10 rounded-lg inline-flex items-center justify-center transition-colors"
                   title="Mark As Read"
                 >
                   <Check className="w-4 h-4" />
@@ -148,7 +150,8 @@ function NotificationCard({ notification, onMarkRead, onDelete, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onDelete?.(normalized)}
-                className="p-1.5 text-[#9FB3C8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded transition-colors"
+                aria-label="Delete Notification"
+                className="min-h-[44px] min-w-[44px] p-2 text-[#9FB3C8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg inline-flex items-center justify-center transition-colors"
                 title="Delete"
               >
                 <Trash2 className="w-4 h-4" />
@@ -427,7 +430,7 @@ export default function PlayerNotificationsPage() {
                   <button
                     type="button"
                     onClick={handleMarkAllRead}
-                    className="text-sm font-bold text-[#22D3EE] hover:text-white uppercase tracking-wide transition-colors"
+                    className="min-h-[44px] px-3 py-2 text-sm font-bold text-[#22D3EE] hover:text-white uppercase tracking-wide inline-flex items-center transition-colors"
                   >
                     Mark All Read
                   </button>
@@ -471,7 +474,7 @@ export default function PlayerNotificationsPage() {
                   key={value}
                   type="button"
                   onClick={() => setFilter(value)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
                     filter === value ? 'cmd-tab cmd-tab--active' : 'cmd-tab'
                   }`}
                 >

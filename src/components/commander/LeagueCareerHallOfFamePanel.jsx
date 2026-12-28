@@ -24,6 +24,7 @@ import {
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
+import { usePlayerLocale } from '../../lib/commander/usePlayerLocale';
 
 function sanitizeAsciiText(val, fallback = '') {
   if (val === null || val === undefined) return fallback;
@@ -175,11 +176,11 @@ async function fetchCareerHallOfFame(url) {
 }
 
 const CAREER_TABS = [
-  { id: 'points', label: 'Points Leaders', icon: Trophy },
-  { id: 'titles', label: 'Titles & Championships', icon: Crown },
-  { id: 'earnings', label: 'Career Earnings', icon: DollarSign },
-  { id: 'final_tables', label: 'Final Tables', icon: Layers },
-  { id: 'hall_of_fame', label: 'Season Hall Of Fame', icon: Award },
+  { id: 'points', labelKey: 'career_tab_points', label: 'Points Leaders', icon: Trophy },
+  { id: 'titles', labelKey: 'career_tab_titles', label: 'Titles & Championships', icon: Crown },
+  { id: 'earnings', labelKey: 'career_tab_earnings', label: 'Career Earnings', icon: DollarSign },
+  { id: 'final_tables', labelKey: 'career_tab_final_tables', label: 'Final Tables', icon: Layers },
+  { id: 'hall_of_fame', labelKey: 'career_tab_hof', label: 'Season Hall Of Fame', icon: Award },
 ];
 
 export default function LeagueCareerHallOfFamePanel({
@@ -193,6 +194,11 @@ export default function LeagueCareerHallOfFamePanel({
   collapsible = false,
   limit = 25,
 }) {
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
   const [open, setOpen] = useState(defaultOpen);
   const [activeTab, setActiveTab] = useState('points');
 
@@ -296,7 +302,7 @@ export default function LeagueCareerHallOfFamePanel({
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{tab.label}</span>
+              <span>{tr(tab.labelKey, tab.label)}</span>
             </button>
           );
         })}
@@ -323,7 +329,7 @@ export default function LeagueCareerHallOfFamePanel({
             className="min-h-[44px] px-4 rounded-xl bg-[#1054AE] border border-[#F2F7FF]/30 text-xs font-bold text-[#F2F7FF] inline-flex items-center gap-1.5 shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Retry</span>
+            <span>{tr('career_retry', 'Retry')}</span>
           </button>
         </div>
       ) : activeTab === 'hall_of_fame' ? (
@@ -332,7 +338,9 @@ export default function LeagueCareerHallOfFamePanel({
             data-testid="career-hof-empty-seasons"
             className="rounded-xl bg-[#0A192F] border border-[#445E77] p-6 text-center space-y-1"
           >
-            <p className="text-sm font-semibold text-[#F2F7FF]">No Archived Season Champions Yet</p>
+            <p className="text-sm font-semibold text-[#F2F7FF]">
+              {tr('career_empty_seasons', 'No Archived Season Champions Yet')}
+            </p>
             <p className="text-xs text-[#9FB3C8]">
               Completed League Seasons Appear Here Permanently Once Finalized By The Tournament Director.
             </p>
@@ -394,7 +402,9 @@ export default function LeagueCareerHallOfFamePanel({
           data-testid="career-hof-empty-leaders"
           className="rounded-xl bg-[#0A192F] border border-[#445E77] p-6 text-center space-y-1"
         >
-          <p className="text-sm font-semibold text-[#F2F7FF]">No Career Leaders Recorded Yet</p>
+          <p className="text-sm font-semibold text-[#F2F7FF]">
+            {tr('career_empty_leaders', 'No Career Leaders Recorded Yet')}
+          </p>
           <p className="text-xs text-[#9FB3C8]">
             All-Time League Points, Titles, Earnings, And Final Tables Populate Automatically As Events Complete.
           </p>
@@ -464,8 +474,8 @@ export default function LeagueCareerHallOfFamePanel({
             <Crown className="w-5 h-5 text-[#F2F7FF]" aria-hidden="true" />
             <span>
               {cleanVenueLabel
-                ? `All-Time Career & Hall Of Fame (${cleanVenueLabel})`
-                : 'All-Time Career & Hall Of Fame'}
+                ? `${tr('career_hof_title', 'All-Time Career & Hall Of Fame')} (${cleanVenueLabel})`
+                : tr('career_hof_title', 'All-Time Career & Hall Of Fame')}
             </span>
           </span>
           <ChevronDown
@@ -477,7 +487,7 @@ export default function LeagueCareerHallOfFamePanel({
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold text-[#F2F7FF] flex items-center gap-2">
             <Crown className="w-5 h-5 text-[#F2F7FF]" aria-hidden="true" />
-            <span>All-Time Career &amp; Hall Of Fame</span>
+            <span>{tr('career_hof_title', 'All-Time Career & Hall Of Fame')}</span>
           </h2>
           {cleanVenueLabel && (
             <span className="text-xs text-[#9FB3C8] truncate max-w-[180px]">{cleanVenueLabel}</span>

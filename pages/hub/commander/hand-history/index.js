@@ -39,17 +39,20 @@ export function formatHandProfitDisplay(profit) {
   return { text: '$0', className: 'text-[#9FB3C8]' };
 }
 
-function CardDisplay({ cards }) {
-  if (!cards || cards.length === 0) return null;
+export function CardDisplay({ cards }) {
+  if (!Array.isArray(cards) || cards.length === 0) return null;
 
   function getCardColor(card) {
-    const suit = card.slice(-1);
+    const str = String(card ?? '');
+    const suit = str.slice(-1);
     return suit === 'h' || suit === 'd' ? '#DC2626' : '#FFFFFF';
   }
 
   function formatCard(card) {
-    const rank = card.slice(0, -1);
-    const suit = card.slice(-1);
+    const str = String(card ?? '');
+    if (!str) return '-';
+    const rank = str.slice(0, -1);
+    const suit = str.slice(-1);
     const suitSymbols = { h: '\u2665', d: '\u2666', c: '\u2663', s: '\u2660' };
     return rank + (suitSymbols[suit] || suit);
   }
@@ -69,12 +72,13 @@ function CardDisplay({ cards }) {
   );
 }
 
-function HandCard({ hand, onClick }) {
+function HandCard({ hand, onClick, tr }) {
   const isWinner = hand.result === 'won';
   const profitDisplay = formatHandProfitDisplay(hand.profit);
   const isRfidStream = Boolean(hand.rfid_captured) && hand.embargo_cleared !== false;
   const showdownCards = Array.isArray(hand.showdown_cards) ? hand.showdown_cards : [];
   const hasShowdownBadge = isRfidStream && (Boolean(hand.has_showdown_cards) || showdownCards.length > 0);
+  const translate = typeof tr === 'function' ? tr : (_k, fb) => fb;
 
   return (
     <button
@@ -88,7 +92,7 @@ function HandCard({ hand, onClick }) {
             <span className="text-sm font-medium text-[#9FB3C8]">Hand #{hand.hand_number}</span>
             {isWinner && (
               <span className="px-2 py-0.5 bg-[#10B981]/15 text-[#10B981] text-xs font-medium rounded border border-[#10B981]/30">
-                Won
+                {translate('hh_filter_won', 'Won')}
               </span>
             )}
             {isRfidStream && (
@@ -96,7 +100,7 @@ function HandCard({ hand, onClick }) {
                 data-testid="rfid-stream-hand-badge"
                 className="px-2 py-0.5 bg-[#1054AE]/30 text-[#F2F7FF] text-xs font-bold rounded border border-[#1054AE]"
               >
-                RFID Stream
+                {translate('hh_rfid_stream_badge', 'RFID Stream')}
               </span>
             )}
             {hasShowdownBadge && (
@@ -104,7 +108,7 @@ function HandCard({ hand, onClick }) {
                 data-testid="rfid-showdown-badge"
                 className="px-2 py-0.5 bg-[#10B981]/15 text-[#10B981] text-xs font-bold rounded border border-[#10B981]/40"
               >
-                Hole-Card Showdown
+                {translate('hh_showdown_badge', 'Hole-Card Showdown')}
               </span>
             )}
           </div>
@@ -119,9 +123,9 @@ function HandCard({ hand, onClick }) {
       </div>
 
       {/* Player Cards */}
-      {hand.player_cards && hand.player_cards.length > 0 && (
+      {Array.isArray(hand.player_cards) && hand.player_cards.length > 0 && (
         <div className="mb-3">
-          <p className="text-xs text-[#9FB3C8] mb-1">Your Hand</p>
+          <p className="text-xs text-[#9FB3C8] mb-1">{translate('hh_detail_your_hand', 'Your Hand')}</p>
           <CardDisplay cards={hand.player_cards} />
         </div>
       )}
@@ -147,9 +151,9 @@ function HandCard({ hand, onClick }) {
       )}
 
       {/* Board */}
-      {hand.board && hand.board.length > 0 && (
+      {Array.isArray(hand.board) && hand.board.length > 0 && (
         <div className="mb-3">
-          <p className="text-xs text-[#9FB3C8] mb-1">Board</p>
+          <p className="text-xs text-[#9FB3C8] mb-1">{translate('hh_detail_board', 'Board')}</p>
           <CardDisplay cards={hand.board} />
         </div>
       )}
@@ -222,6 +226,10 @@ function SessionCard({ session, onSelect }) {
 export default function HandHistoryPage() {
   const router = useRouter();
   const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
 
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState([]);
@@ -396,10 +404,10 @@ export default function HandHistoryPage() {
               {/* Filters */}
               <div className="flex flex-wrap gap-2">
                 {[
-                  { id: 'all', label: 'All Hands' },
-                  { id: 'rfid', label: 'RFID Stream Hands' },
-                  { id: 'won', label: 'Won' },
-                  { id: 'lost', label: 'Lost' }
+                  { id: 'all', label: tr('hh_filter_all', 'All Hands') },
+                  { id: 'rfid', label: tr('hh_rfid_stream_hands', 'RFID Stream Hands') },
+                  { id: 'won', label: tr('hh_filter_won', 'Won') },
+                  { id: 'lost', label: tr('hh_filter_lost', 'Lost') }
                 ].map(f => (
                   <button
                     key={f.id}
@@ -428,6 +436,7 @@ export default function HandHistoryPage() {
                       key={hand.id}
                       hand={hand}
                       onClick={handleHandClick}
+                      tr={tr}
                     />
                   ))}
                 </div>
@@ -444,11 +453,11 @@ export default function HandHistoryPage() {
             /* Sessions List */
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h2 className="font-semibold text-white">Recent Sessions</h2>
+                <h2 className="font-semibold text-white">{tr('hh_recent_sessions', 'Recent Sessions')}</h2>
                 <div className="flex gap-2">
                   {[
-                    { id: 'all', label: 'All Sessions' },
-                    { id: 'rfid', label: 'RFID Stream Hands' },
+                    { id: 'all', label: tr('hh_all_sessions', 'All Sessions') },
+                    { id: 'rfid', label: tr('hh_rfid_stream_hands', 'RFID Stream Hands') },
                   ].map((pill) => (
                     <button
                       key={pill.id}
@@ -480,7 +489,7 @@ export default function HandHistoryPage() {
                   <div className="cmd-icon-box mx-auto mb-3">
                     <FileText className="w-12 h-12 text-[#9FB3C8]" />
                   </div>
-                  <p className="text-[#9FB3C8]">No Sessions With Hand History</p>
+                  <p className="text-[#9FB3C8]">{tr('hh_empty_sessions', 'No Sessions With Hand History')}</p>
                   <p className="text-sm text-[#9FB3C8] mt-1">
                     Play At A Venue With RFID Tables To Capture Hands
                   </p>

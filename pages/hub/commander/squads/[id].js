@@ -85,7 +85,7 @@ function MemberCard({ member, leaderId, onRemove, canRemove }) {
           type="button"
           aria-label={`Remove ${displayName}`}
           onClick={() => onRemove(memberIdentity, displayName)}
-          className="p-2 text-[#9FB3C8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg transition-colors"
+          className="min-h-[44px] min-w-[44px] p-2 flex items-center justify-center text-[#9FB3C8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -324,6 +324,44 @@ export default function SquadDetailPage() {
     });
   }
 
+  async function handleRespondInvitation(decision) {
+    if (!squadId || actionLoading) return;
+    const isAccept = decision === 'accept';
+    const endpoint = isAccept
+      ? `/api/commander/squads/${encodeURIComponent(squadId)}/join`
+      : `/api/commander/squads/${encodeURIComponent(squadId)}/decline`;
+
+    setActionLoading(true);
+    setError(null);
+    try {
+      const token = await resolveBearerToken();
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.success === false) {
+        showTransientError(
+          data?.error?.message
+          || (typeof data?.error === 'string' ? data.error : '')
+          || (isAccept ? 'Failed To Accept Squad Invitation' : 'Failed To Decline Squad Invitation')
+        );
+        return;
+      }
+      busEmit.dataMutated('squads');
+      await fetchSquad();
+    } catch (err) {
+      console.warn('Respond squad invitation failed:', err);
+      showTransientError(isAccept ? 'Failed To Accept Squad Invitation' : 'Failed To Decline Squad Invitation');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   function requestLeaveSquad() {
     if (!squadId) return;
     setConfirmModal({
@@ -408,7 +446,20 @@ export default function SquadDetailPage() {
   const squadStatus = squad?.status || squad?.group_status || 'forming';
   const leaderId = squad?.leader_id || squad?.created_by || null;
   const isLeader = Boolean(squad?.is_leader || (viewerId && leaderId && String(leaderId) === String(viewerId)));
-  const isMember = members.some((m) => viewerId && String(m.player_id || m.user_id || m.id) === String(viewerId));
+  const viewerMember = members.find(
+    (m) => viewerId && String(m.player_id || m.user_id || m.id) === String(viewerId)
+  ) || null;
+  const isMember = Boolean(viewerMember);
+  const hasPendingInvitation = Boolean(
+    viewerMember
+    && !isLeader
+    && (
+      String(viewerMember.status || '').toLowerCase() === 'pending'
+      || String(viewerMember.status || '').toLowerCase() === 'invited'
+      || String(viewerMember.member_status || '').toLowerCase() === 'invited'
+      || String(viewerMember.member_status || '').toLowerCase() === 'pending'
+    )
+  );
   const canJoinWaitlist = squadStatus === 'forming' && confirmedCount >= 2;
   const hasInviteCode = Boolean(squad?.invite_code);
 
@@ -462,7 +513,7 @@ export default function SquadDetailPage() {
                   type="button"
                   onClick={handleShare}
                   aria-label="Share Squad Invite"
-                  className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
+                  className="min-h-[44px] min-w-[44px] p-2 flex items-center justify-center hover:bg-[#132240] rounded-lg transition-colors"
                 >
                   <Share2 className="w-5 h-5 text-[#9FB3C8]" />
                 </button>
@@ -516,7 +567,7 @@ export default function SquadDetailPage() {
                   type="button"
                   onClick={handleCopyCode}
                   aria-label="Copy Invite Code"
-                  className="cmd-btn cmd-btn-primary p-3"
+                  className="cmd-btn cmd-btn-primary min-h-[44px] min-w-[44px] p-3 flex items-center justify-center"
                 >
                   {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
                 </button>
@@ -588,13 +639,51 @@ export default function SquadDetailPage() {
               </div>
             )}
 
-            {/* Leave Squad Button - for non-leaders */}
-            {isMember && !isLeader && squadStatus === 'forming' && (
+            {/* Invited / Pending Member Accept & Decline Controls */}
+            {hasPendingInvitation && (
+              <div
+                data-testid="squad-pending-invitation-actions"
+                className="cmd-panel p-4 space-y-3 border border-[#1054AE]"
+              >
+                <p className="text-sm font-semibold text-[#F2F7FF]">
+                  You Have Been Invited To Join This Waitlist Squad
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    data-testid="accept-squad-invitation-btn"
+                    disabled={actionLoading}
+                    onClick={() => handleRespondInvitation('accept')}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#F2F7FF] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    {actionLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Check className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>Accept Invitation</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="decline-squad-invitation-btn"
+                    disabled={actionLoading}
+                    onClick={() => handleRespondInvitation('decline')}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0D192E] hover:bg-[#EF4444]/15 border border-[#EF4444] text-[#EF4444] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                    <span>Decline</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Leave Squad Button - for confirmed non-leaders */}
+            {isMember && !isLeader && !hasPendingInvitation && squadStatus === 'forming' && (
               <button
                 type="button"
                 onClick={requestLeaveSquad}
                 disabled={actionLoading}
-                className="cmd-btn cmd-btn-secondary w-full h-12"
+                className="cmd-btn cmd-btn-secondary w-full min-h-[44px] h-12"
               >
                 Leave Squad
               </button>

@@ -690,20 +690,28 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
                         )}
                       </div>
                     )}
-                    {['registering', 'running'].includes(String(tourn.status || '').toLowerCase()) && (
-                      <button
-                        type="button"
-                        data-testid={`microsite-express-preregister-btn-${tourn.id}`}
-                        onClick={() => {
-                          setExpressEntryType('initial');
-                          setExpressModalTournament(tourn);
-                        }}
-                        className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0C55C0] hover:bg-[#1054AE] text-xs font-extrabold text-[#F2F7FF] inline-flex items-center gap-1.5 transition-colors"
-                      >
-                        <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Express Pre-Register (Cage Fast-Lane QR)</span>
-                      </button>
-                    )}
+                    {(() => {
+                      const tournStatus = String(tourn.status || '').trim().toLowerCase();
+                      const canExpress =
+                        ['registration', 'scheduled', 'registering'].includes(tournStatus)
+                        || (['running', 'paused'].includes(tournStatus) && tourn.late_reg_open !== false);
+                      if (!canExpress) return null;
+                      return (
+                        <button
+                          type="button"
+                          aria-label="Express Cage Pre-Register"
+                          data-testid={`microsite-express-preregister-btn-${tourn.id}`}
+                          onClick={() => {
+                            setExpressEntryType('initial');
+                            setExpressModalTournament(tourn);
+                          }}
+                          className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#0C55C0] hover:bg-[#1054AE] text-xs font-extrabold text-[#F2F7FF] inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Express Pre-Register (Cage Fast-Lane QR)</span>
+                        </button>
+                      );
+                    })()}
                     <Link
                       href={`/hub/commander/tournament/${encodeURIComponent(tourn.id)}/clock`}
                       className="min-h-[40px] px-4 py-2 rounded-lg bg-[#132A42] hover:bg-[#0C55C0] border border-[#1E3A5F] text-xs font-bold text-[#F2F7FF] inline-flex items-center transition-colors"

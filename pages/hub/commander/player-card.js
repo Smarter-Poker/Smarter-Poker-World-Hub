@@ -563,7 +563,7 @@ export default function PlayerCard() {
           </div>
         </header>
 
-        <div style={{ padding: '0 16px 24px', maxWidth: 420, margin: '0 auto' }}>
+        <main style={{ padding: '0 16px 24px', maxWidth: 420, margin: '0 auto' }}>
           <div className="flex justify-end pt-3 mb-3">
             <PlayerLocaleSwitcher />
           </div>
@@ -677,7 +677,7 @@ export default function PlayerCard() {
                       data-testid="max-scan-contrast-toggle"
                       aria-pressed={maxScanContrast}
                       onClick={() => setMaxScanContrast((prev) => !prev)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 border ${
+                      className={`min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 border ${
                         maxScanContrast
                           ? 'bg-[#040D18] border-[#0C55C0] text-[#F2F7FF]'
                           : 'bg-[#132A42] border-[#1E3A5F] text-[#F2F7FF]'
@@ -690,7 +690,8 @@ export default function PlayerCard() {
                       type="button"
                       onClick={() => fetchSignedQr()}
                       disabled={qrLoading}
-                      className="px-3 py-1.5 rounded-lg bg-[#0C55C0] text-[#F2F7FF] text-xs font-extrabold inline-flex items-center gap-1.5"
+                      aria-label="Retry Live Sync"
+                      className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg bg-[#0C55C0] text-[#F2F7FF] text-xs font-extrabold inline-flex items-center gap-1.5"
                     >
                       <RefreshCw size={13} className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
                       <span>Retry Live Sync</span>
@@ -713,22 +714,24 @@ export default function PlayerCard() {
                           height={maxScanContrast ? 204 : 180}
                           style={{ display: 'block' }}
                         />
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 6 }}>
+                        <div className="flex items-center justify-center gap-2 mt-2">
                           <button
                             type="button"
                             onClick={() => fetchSignedQr()}
                             disabled={qrLoading}
-                            aria-label="Refresh Code"
-                            style={{ background: '#0A1829', border: '1px solid #445E77', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                            aria-label="Refresh QR Code"
+                            className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[#0A1829] border border-[#445E77] flex items-center justify-center cursor-pointer"
                           >
-                            <RefreshCw size={14} color="#3B82F6" className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
+                            <RefreshCw size={16} color="#3B82F6" className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             data-testid="max-scan-contrast-toggle"
                             aria-pressed={maxScanContrast}
                             onClick={() => setMaxScanContrast((prev) => !prev)}
-                            style={{ background: maxScanContrast ? '#040D18' : '#132A42', color: '#F2F7FF', border: '1px solid #0C55C0', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                            className={`min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg border border-[#0C55C0] text-[#F2F7FF] text-xs font-bold inline-flex items-center justify-center cursor-pointer ${
+                              maxScanContrast ? 'bg-[#040D18]' : 'bg-[#132A42]'
+                            }`}
                           >
                             Max Scan Contrast
                           </button>
@@ -744,7 +747,7 @@ export default function PlayerCard() {
                           type="button"
                           onClick={() => fetchSignedQr()}
                           disabled={qrLoading}
-                          style={{ background: '#0C55C0', color: '#F2F7FF', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                          className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#0C55C0] text-[#F2F7FF] text-xs font-bold inline-flex items-center justify-center cursor-pointer"
                         >
                           Try Again
                         </button>
@@ -913,7 +916,7 @@ export default function PlayerCard() {
               </div>
             </section>
           )}
-        </div>
+        </main>
       </div>
     </>
     </CommanderPageShell>

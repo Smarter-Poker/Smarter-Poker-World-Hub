@@ -3,8 +3,11 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
+import { ScannableQrSvg } from '../../src/components/commander/player/TournamentExpressAndMysteryBounty.jsx';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/qr-posters';
+const POSTER_QR_TARGET_URL = 'https://smarter.poker/hub/commander';
+const POSTER_QR_DISPLAY_URL = 'smarter.poker/hub/commander';
 const PAGE_TITLE = 'Poker Room Waitlist QR Posters';
 const PAGE_DESC =
   'Generate Print-Ready Poker Room Lobby Posters And Table Tents So Players Can Scan To Join Live Waitlists And View Daily Tournaments On Smarter.Poker.';
@@ -101,7 +104,7 @@ export default function ClubCommanderQrPostersPage() {
         </header>
 
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: 22, marginBottom: 24 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16, marginBottom: 18 }}>
             <div>
               <label htmlFor="poster-room" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 6 }}>
                 Poker Room Name
@@ -128,14 +131,21 @@ export default function ClubCommanderQrPostersPage() {
             </div>
           </div>
 
-          <div style={{ background: '#ffffff', color: '#04101d', padding: 28, textAlign: 'center', border: '4px solid #00d4ff', marginBottom: 18 }}>
-            <div style={{ fontSize: 13, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#0284c7', marginBottom: 6 }}>
+          <div data-testid="qr-poster-preview-card" style={{ background: '#ffffff', color: '#04101d', padding: 28, textAlign: 'center', border: '4px solid #1054AE', marginBottom: 18 }}>
+            <div style={{ fontSize: 13, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#1054AE', marginBottom: 6 }}>
               Powered By Club Commander On Smarter.Poker
             </div>
             <div style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>{roomName || 'Your Poker Room'}</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>{headline}</div>
-            <div style={{ display: 'inline-block', padding: '14px 24px', background: '#04101d', color: '#00d4ff', fontWeight: 900, fontSize: 16 }}>
-              Visit Smarter.Poker/Hub/Commander
+            <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 18 }}>{headline}</div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
+              <ScannableQrSvg
+                value="https://smarter.poker/hub/commander"
+                pixelSize={188}
+                ariaLabel="Scan To Open Club Commander Player Hub"
+              />
+            </div>
+            <div style={{ display: 'inline-block', maxWidth: '100%', wordBreak: 'break-all', padding: '14px 24px', background: '#04101d', color: '#F2F7FF', fontWeight: 900, fontSize: 16 }}>
+              Scan Or Visit {POSTER_QR_DISPLAY_URL}
             </div>
           </div>
 

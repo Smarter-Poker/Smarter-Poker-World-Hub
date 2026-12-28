@@ -728,6 +728,9 @@ test('Item #26: GameStarterInterestPoolsCard mounted on venues/[id] & waitlist/[
         getFreshAccessToken: async () => 'tok-pools',
       };
     }
+    if (name.endsWith('/usePlayerLocale')) {
+      return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
+    }
     return require(name);
   };
 
@@ -762,7 +765,7 @@ test('Item #26: GameStarterInterestPoolsCard mounted on venues/[id] & waitlist/[
   await renderer.act(async () => {
     await tree.root.findByProps({ 'data-testid': 'join-interest-pool-btn-pool-open-1' }).props.onClick();
   });
-  assert.equal(mutations[0].body.action, 'join');
+  assert.equal(mutations[0].body.action, 'commit');
   assert.equal(mutations[0].body.pool_id, 'pool-open-1');
 
   // Withdraw pool-joined-2
@@ -788,7 +791,7 @@ test('Item #26: GameStarterInterestPoolsCard mounted on venues/[id] & waitlist/[
   await renderer.act(async () => {
     await tree.root.findByProps({ 'data-testid': 'propose-interest-pool-form' }).props.onSubmit({ preventDefault: () => {} });
   });
-  assert.equal(mutations[3].body.action, 'propose');
+  assert.equal(mutations[3].body.action, 'create_pool');
   assert.equal(mutations[3].body.game_type, 'PLO');
   assert.equal(mutations[3].body.stakes, '5/5');
   assert.equal(mutations[3].body.target_players, 8);
