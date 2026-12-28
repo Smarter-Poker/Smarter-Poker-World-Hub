@@ -59,3 +59,14 @@ test('English and Spanish drills agree about board timing, blinds and chip value
     }
   }
 });
+
+test('the tournament slider keeps its Spanish denominations after English typography changes', () => {
+  const source = readFileSync(new URL('../src/components/training/academy/AcademyInlineWidgets.jsx', import.meta.url), 'utf8');
+  const labels = [...source.matchAll(/<span>((?:5|12|20|25) BB \([^)]+\))<\/span>/g)].map(match => match[1]);
+  assert.deepEqual(labels.map(spanishPracticeText), [
+    '5 ciegas (pocas fichas)',
+    '12 ciegas (transición del ejemplo)',
+    '20 ciegas (resubida all-in)',
+    '25 ciegas (apertura normal)',
+  ]);
+});
