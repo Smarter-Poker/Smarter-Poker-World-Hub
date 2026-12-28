@@ -3625,6 +3625,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               key={sub.key}
               type="button"
               className={'pnm-sub-tab' + (selected ? ' active' : '')}
+              aria-label={sub.heading}
               aria-current={selected ? 'true' : undefined}
               onClick={() => {
                 haptic('light');
