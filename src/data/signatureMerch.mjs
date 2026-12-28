@@ -1,6 +1,6 @@
 import { spadeDeskMats } from './spadeDeskMats.mjs';
 import { spadeTumblers } from './spadeTumblers.mjs';
-import { signatureApparel, premiumPolos } from './signatureApparel.mjs';
+import { signatureApparel, premiumPolos, longSleeveTees } from './signatureApparel.mjs';
 import { facetedSnapbacks } from './facetedSnapbacks.mjs';
 
 export const spadeDecks = ['Sapphire', 'Platinum', 'Onyx'].flatMap((finish) => [false, true].map((wordmark) => {
@@ -179,17 +179,23 @@ const kingShorts = [
 });
 
 const windbreakers = [
+  ['04', 'Graphite Silver King', null],
+  ['05', 'Navy Silver King', null],
+  ['06', 'Black Silver King', null],
   ['01', 'Graphite Onyx', 'black'],
   ['02', 'Navy Platinum', 'white and grey'],
   ['03', 'Black Sapphire', 'white and blue'],
 ].map(([id, finish, thread]) => {
   const key = 'windbreaker-' + id;
+  const detail = thread
+    ? `Smarter.Poker embroidered in ${thread} on one line on the wearer’s left chest.`
+    : 'A simplified Silver King crest on the wearer’s left chest, 3.76 × 4 inches in flat, unlimited-color embroidery.';
   return {
     key,
     name: 'Smarter.Poker Windbreaker · ' + finish,
     category: 'apparel',
     image: `/images/merch/printful/${key}-front.webp`,
-    description: `Smarter.Poker embroidered in ${thread} on one line on the wearer’s left chest. The Champion CO200 is a wind- and rain-resistant hooded pullover that packs into its own zippered pocket. Sizes S–2XL. Printful mockup. Thread colors and placement may vary.`,
+    description: `${detail} The Champion CO200 is a wind- and rain-resistant hooded pullover that packs into its own zippered pocket. Sizes S–2XL. Printful mockup. Thread colors and placement may vary.`,
     preview: true,
     launchUsd: 89,
   };
@@ -204,7 +210,8 @@ export function alternateMerchPhoto(item) {
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...kingShorts, ...windbreakers, ...fleeceShorts, ...fleeceJoggers, ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
+  ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
+  ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 
