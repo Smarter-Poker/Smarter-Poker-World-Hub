@@ -556,18 +556,19 @@ function RoomProfile({ data, serverError, currentUserId }) {
   // is already following this home game. Silent failure for anonymous users —
   // the Follow button just shows the "follow" state and gates auth on click.
   const slugForFollow = data?.page?.slug;
+  const groupIsPrivate = Boolean(data?.group?.is_private);
   const [mutualRegulars, setMutualRegulars] = useState(0);
   const encodedSlug = slugForFollow ? encodeURIComponent(slugForFollow) : '';
   useEffect(() => {
-    if (!currentUserId || !group?.id || group?.is_private) return undefined;
+    if (!currentUserId || !groupIdForMemberCheck || groupIsPrivate) return undefined;
     let active = true;
     const src = typeof window !== 'undefined' ? readAttributionSource(window.location.search, document.referrer) : 'direct';
-    supabase.rpc('hg_record_attribution', { p_group: group.id, p_source: src, p_stage: 'view' }).then(() => {}, () => {});
-    supabase.rpc('hg_mutual_regulars', { p_group: group.id }).then(({ data, error }) => {
-      if (active && !error && data?.ok && Number.isInteger(data.mutual_count)) setMutualRegulars(data.mutual_count);
+    supabase.rpc('hg_record_attribution', { p_group: groupIdForMemberCheck, p_source: src, p_stage: 'view' }).then(() => {}, () => {});
+    supabase.rpc('hg_mutual_regulars', { p_group: groupIdForMemberCheck }).then(({ data: resData, error }) => {
+      if (active && !error && resData?.ok && Number.isInteger(resData.mutual_count)) setMutualRegulars(resData.mutual_count);
     }, () => {});
     return () => { active = false; };
-  }, [currentUserId, group?.id, group?.is_private]);
+  }, [currentUserId, groupIdForMemberCheck, groupIsPrivate]);
   useEffect(() => {
     if (currentUserId === undefined || !encodedSlug) return;
     let cancelled = false;
