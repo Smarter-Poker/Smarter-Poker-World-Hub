@@ -318,7 +318,7 @@ const PodVenueSearchEngine = ({
             onClick={handleGpsClick}
             disabled={gpsLoading}
           >
-            {manual ? 'ZIP or Pin' : gpsLoading ? 'Locating' : liveGps ? 'Refresh GPS' : 'Enable GPS'}
+            {manual ? 'ZIP Or Pin' : gpsLoading ? 'Locating' : liveGps ? 'Refresh GPS' : 'Enable GPS'}
           </LobbyPodAction>
           <LobbyPodAction variant="primary" onClick={handleSearch} disabled={loading}>
             {loading ? 'Searching' : title}

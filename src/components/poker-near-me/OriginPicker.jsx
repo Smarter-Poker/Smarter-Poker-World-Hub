@@ -32,7 +32,7 @@ function PinMap({ center, onPick }) {
   }, [center, onPick]);
   return <>
     <div ref={container} className={styles.map} aria-label="Tap the map to place your pin" />
-    {failure && <p role="alert">Map unavailable. Try a ZIP code.</p>}
+    {failure && <p role="alert">Map Unavailable. Try A ZIP Code.</p>}
   </>;
 }
 
@@ -55,45 +55,45 @@ export default function OriginPicker({ center, initialMode, onClose, onSelect })
     let point = pin;
     setError('');
     if (mode === 'zip') {
-      if (!/^\d{5}$/.test(zip)) return setError('Enter a five-digit US ZIP code.');
+      if (!/^\d{5}$/.test(zip)) return setError('Enter A Five-Digit US ZIP Code.');
       const controller = new AbortController();
       request.current = controller;
       setBusy(true);
       try {
         const res = await fetch('/api/poker/zip?zip=' + zip, {signal:controller.signal});
-        if (res.status === 404) return setError('ZIP code not found. Try another or drop a pin.');
+        if (res.status === 404) return setError('ZIP Code Not Found. Try Another Or Drop A Pin.');
         if (!res.ok) throw new Error();
         point = await res.json();
         if (controller.signal.aborted) return;
       } catch {
-        if (!controller.signal.aborted) setError('ZIP lookup unavailable. Try again or drop a pin.');
+        if (!controller.signal.aborted) setError('ZIP Lookup Unavailable. Try Again Or Drop A Pin.');
         return;
       } finally { setBusy(false); }
     }
-    if (!point) return setError('Tap the map to drop a pin.');
+    if (!point) return setError('Tap The Map To Drop A Pin.');
     try { saveManualPoint(point); }
-    catch { return setError('Could not save this location. Check site storage and retry.'); }
+    catch { return setError('Could Not Save This Location. Check Site Storage And Retry.'); }
     onSelect(point);
     onClose();
   }
   return <dialog className={styles.sheet} ref={dialog} onCancel={onClose} aria-labelledby="pnm-choose">
     <form onSubmit={submit}>
-      <header><strong id="pnm-choose">Search area</strong><button type="button" onClick={onClose}>Cancel</button></header>
+      <header><strong id="pnm-choose">Search Area</strong><button type="button" onClick={onClose}>Cancel</button></header>
       <div className={styles.tabs}>
         {['zip','pin'].map(key => <button key={key} type="button" disabled={busy} aria-pressed={mode === key}
-          onClick={() => { setMode(key); setError(''); setPin(null); }}>{key === 'zip' ? 'ZIP code' : 'Drop a pin'}</button>)}
+          onClick={() => { setMode(key); setError(''); setPin(null); }}>{key === 'zip' ? 'ZIP Code' : 'Drop A Pin'}</button>)}
       </div>
-      {mode === 'zip' ? <label>US ZIP code
-        <input type="text" inputMode="numeric" autoComplete="postal-code" placeholder="5 digits" disabled={busy}
+      {mode === 'zip' ? <label>US ZIP Code
+        <input type="text" inputMode="numeric" autoComplete="postal-code" placeholder="5 Digits" disabled={busy}
           value={zip} onChange={e => { setZip(e.target.value.trim()); setError(''); }} />
       </label> : <>
-        <p>Pinch to zoom. Tap to place or move your pin.</p>
+        <p>Pinch To Zoom. Tap To Place Or Move Your Pin.</p>
         <PinMap center={center} onPick={setPin} />
         {pin && <output>{pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}</output>}
       </>}
       {error && <p role="alert">{error}</p>}
       <button className={styles.submit} disabled={busy || (mode === 'pin' && !pin)}>
-        {busy ? 'Looking up ZIP…' : mode === 'pin' ? 'Use this pin' : 'Find nearby games'}
+        {busy ? 'Looking Up ZIP…' : mode === 'pin' ? 'Use This Pin' : 'Find Nearby Games'}
       </button>
     </form>
   </dialog>;

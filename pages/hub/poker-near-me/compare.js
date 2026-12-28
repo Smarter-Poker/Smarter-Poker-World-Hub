@@ -548,7 +548,7 @@ export default function PokerRoomComparePage({
               {gpsBlocked && <button type="button" className="pnm-cmp-tool-btn" onClick={() => window.location.reload()}>Reload After Permission Change</button>}
               {!liveGps && (
                 <button type="button" disabled={gpsStatus === 'loading'} onClick={handleRequestGps} className="pnm-cmp-tool-btn">
-                  {manual ? 'Enter ZIP or Drop a Pin' : gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}
+                  {manual ? 'Enter ZIP Or Drop A Pin' : gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}
                 </button>
               )}
               {liveGps && <button type="button" className="pnm-cmp-tool-btn" onClick={() => {

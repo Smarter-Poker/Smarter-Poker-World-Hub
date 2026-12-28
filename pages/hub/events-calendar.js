@@ -1351,7 +1351,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           {loading ? 'Loading Poker Events' : `${(dayOfWeek ? dateGroups.totalFiltered : totalCount).toLocaleString()} Poker Events Found`}
         </span>
         {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
-          {userLocation ? 'Change Area' : 'Enter ZIP or Drop a Pin'}
+          {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
         </button>}
         <details className="ec-map-filter-disclosure">
           <summary>Filters And Location{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}</summary>
@@ -1379,7 +1379,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
               id="ec-location-btn"
             >
               <PokerNearMeConsoleIcon name="location" className="ec-control-icon" />
-              {origin.manual ? 'Enter ZIP or Drop a Pin' : 'Set Location'}
+              {origin.manual ? 'Enter ZIP Or Drop A Pin' : 'Set Location'}
             </button>
           )}
         </PokerNearMePanelShell>

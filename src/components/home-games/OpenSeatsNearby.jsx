@@ -91,7 +91,9 @@ function OpenSeatsNearbyList({ exclude = [] }) {
     </article>)}
     <div className={styles.groups}>
       {origin.picker}
-      {status === 'idle' && <button type="button" onClick={locate}>{origin.manual ? 'ZIP or Pin' : 'Use My Location'}</button>}
+      {status === 'idle' && (origin.manual
+        ? <button type="button" onClick={origin.open}>ZIP Or Pin</button>
+        : <button type="button" onClick={locate}>Use My Location</button>)}
       <a href="/hub/home-games/near-me">Find More Games</a>
     </div>
   </section>;

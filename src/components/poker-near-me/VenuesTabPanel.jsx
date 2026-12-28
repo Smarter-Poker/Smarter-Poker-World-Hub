@@ -109,7 +109,7 @@ export default function VenuesTabPanel({
                         onClick={requestGpsLocation}
                         style={{ marginTop: 16, padding: '12px 24px', background: 'linear-gradient(180deg, rgba(255,255,255,0.15) 0%, rgba(200,214,229,0.1) 100%)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 8, color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
                     >
-                        {manual ? 'Enter ZIP or Drop a Pin' : 'Use My Location'}
+                        {manual ? 'Enter ZIP Or Drop A Pin' : 'Use My Location'}
                     </button>
                 )}
             </div>

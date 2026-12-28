@@ -4053,7 +4053,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               {gpsError && <p role={gpsLoading ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
               {gpsLoading && !gpsError && <div role="status" className="pnm-gps-status">Finding Your Location…</div>}
               {manual && <button type="button" className="pnm-local-summary" onClick={open}>
-                {discoveryCenter ? 'Change Area' : 'Enter ZIP or Drop a Pin'} · {filters.radius} Mi
+                {discoveryCenter ? 'Change Area' : 'Enter ZIP Or Drop A Pin'} · {filters.radius} Mi
               </button>}
               {discoveryCenter ? (
                 <div className="pnm-local-summary" role="status">
@@ -4219,7 +4219,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       <circle cx="12" cy="12" r="3" />
                       <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
                     </svg>
-                    {manual ? 'ZIP or Pin' : gpsLoading ? 'Locating...' : 'Enable GPS'}
+                    {manual ? 'ZIP Or Pin' : gpsLoading ? 'Locating...' : 'Enable GPS'}
                   </button>
                 )}
               </div>

@@ -1233,6 +1233,9 @@
     "pages/api/poker/venue-tournament-calendar.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/poker/zip.js": {
+      "LIMITS.read": "Sized for one player submitting a five-digit ZIP by hand. One lookup per submission with the button disabled during the request. No polling, typing requests or automatic retries. The shared read cap permits 120 per minute."
+    },
     "pages/api/posts/delete.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; route's timed caller, settled in the timed-callers law: one delete 5 s after the tap, when Undo was not used (worst 12 a minute)"
     },

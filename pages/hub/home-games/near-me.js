@@ -546,7 +546,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                   className={`${homeGameStyles.paintedAction} ${homeGameStyles.locationAction}`}
                 >
                   <PokerNearMeConsoleIcon name="location" />
-                  {origin.manual ? 'Enter ZIP or Drop a Pin' : 'Use My Location'}
+                  {origin.manual ? 'Enter ZIP Or Drop A Pin' : 'Use My Location'}
                 </button>
               </div>
             )}

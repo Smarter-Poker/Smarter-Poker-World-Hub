@@ -1431,7 +1431,7 @@ export default function DailyTournaments() {
                         </select>
                         {origin.picker}
                         {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
-                            {userLocation ? 'Change Area' : 'Enter ZIP or Drop a Pin'}
+                            {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
                         </button>}
                         {distanceFilter !== 'all' && !userLocation && (
                             <span role="status">Choose An Area To See Matches, Or Choose Any Distance.</span>

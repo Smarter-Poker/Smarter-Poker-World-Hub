@@ -720,7 +720,7 @@ export default function HomeGamesPage() {
                             </form>                    </header>
 
         {origin.manual && <button type="button" className="pnm-console-cta" onClick={origin.open}>
-          {userLocation ? 'Change Area' : 'Enter ZIP or Drop a Pin'}
+          {userLocation ? 'Change Area' : 'Enter ZIP Or Drop A Pin'}
         </button>}
                     <div className="hgd-layout">
                         <details className="pnm-map-directory-filters">
@@ -745,7 +745,7 @@ export default function HomeGamesPage() {
                                     disabled={gpsLoading}
                                 >
                                     <PokerNearMeConsoleIcon name="location" />
-                                    <span>{origin.manual ? 'ZIP or Pin' : gpsLoading ? 'Locating...' : 'Enable GPS'}</span>
+                                    <span>{origin.manual ? 'ZIP Or Pin' : gpsLoading ? 'Locating...' : 'Enable GPS'}</span>
                                 </button>
                             ) : null}
 

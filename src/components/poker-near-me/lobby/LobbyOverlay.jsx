@@ -77,7 +77,7 @@ export default function LobbyOverlay({
       {!center && manual ? <div className="pnm-feature">
         <strong>Find Nearby Poker</strong>
         <button type="button" onClick={onManualLocation}>Enter ZIP Code</button>
-        <button type="button" onClick={onPin}>Drop a Pin</button>
+        <button type="button" onClick={onPin}>Drop A Pin</button>
       </div> : !center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
         <strong>{gpsLoading ? 'Finding Games…' : 'Find Nearby Poker'}</strong>
         Use GPS Or Choose A City Above
