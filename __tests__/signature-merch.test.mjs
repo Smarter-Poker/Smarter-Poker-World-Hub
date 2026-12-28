@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 57);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 57);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 57);
+  assert.equal(signatureMerch.length, 60);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 60);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 60);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -42,10 +42,26 @@ test('premium crewnecks use three approved Printful fronts at $69', () => {
   assert.equal(images.size, 3);
 });
 
+test('Hustle backpacks pair the three approved fronts with the $99 Accessories previews', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('backpack-'));
+  assert.deepEqual(items.map(item => item.key), ['backpack-black-sapphire', 'backpack-castlerock-onyx', 'backpack-midnight-navy-platinum']);
+  const images = new Set();
+  for (const item of items) {
+    assert.equal(item.category, 'accessories');
+    assert.equal(item.launchUsd, 99);
+    assert.match(item.description, /Under Armour Team Hustle Backpack 6\.0.*Smarter\.Poker .*on one line.*Front embroidery.*27\.4 L.*16-inch laptop/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
+});
+
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
   const concept = { preview: true, priceUsd: 1 };
   const rows = [concept, ...signatureMerch, { priceUsd: 60 }, { priceUsd: 30 }];
-  for (const [mode, prices] of [['price-low', [30, 60, 25, 79]], ['price-high', [60, 30, 79, 25]]]) {
+  for (const [mode, prices] of [['price-low', [30, 60, 25, 99]], ['price-high', [60, 30, 99, 25]]]) {
     const sorted = sortMerch(rows, mode);
     assert.equal(sorted.at(-1), concept);
     assert.deepEqual([sorted[0].priceUsd, sorted[1].priceUsd, sorted[2].launchUsd, sorted.at(-2).launchUsd], prices);
