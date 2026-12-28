@@ -225,4 +225,46 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Host Bachelor Party And Private Event Poker Tournaments With Pro Smart TV Blind Clocks, Chip Setup Guides, And Automatic Payout Splits.',
   },
+  {
+    slug: 'vs-poker-timer-pro',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. Poker Timer Pro',
+    summary:
+      'Compare Browser Smart TV Blind Clocks, Cash-Game Settlement Ledgers, Mobile Waitlists, And Free Local Discovery Against Mobile Timer Apps.',
+  },
+  {
+    slug: 'vs-easy-poker',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. EasyPoker (Live Felt Games)',
+    summary:
+      'Compare Real-World In-Person Physical Chip Home Game Software, Smart TV Clocks, And Cash Ledgers Against Digital Phone-Dealt Apps.',
+  },
+  {
+    slug: 'home-game-cash-settlement-and-ledger-software',
+    category: 'Feature',
+    cardHeading: 'Home Game Cash Settlement & Ledger',
+    summary:
+      'Track Home Cash Game Buy-Ins, Rebuys, And Final Chip Counts With Exact Zero-Sum Verification And Minimum-Transfer Venmo/Zelle Settlements.',
+  },
+  {
+    slug: 'weekly-home-poker-league-points-and-standings',
+    category: 'Feature',
+    cardHeading: 'Weekly Home Poker League Standings',
+    summary:
+      'Run A Recurring Weekly Or Monthly Home Poker League With Attendance Points, Finish-Position Leaderboards, And Smart TV Displays.',
+  },
+  {
+    slug: 'home-game-poker-rules-and-variants',
+    category: 'Feature',
+    cardHeading: 'Home Game Poker Rules & Variants',
+    summary:
+      'Printable Home Game Floor Rules Plus Complete Guides For Double-Board Bomb Pots, The 7-2 Game, Stand-Up Game, And Dealer\'s Choice.',
+  },
+  {
+    slug: '2027-home-game-benchmark',
+    category: 'Feature',
+    cardHeading: '2027 Home Poker Games Benchmark',
+    summary:
+      'Open-Data 2027 Benchmark Covering Optimal Home Game Blind Pacing, 300 Vs. 500 Chip Set Standards, Big Blind Ante Adoption, And Buy-In Tiers.',
+  },
 ];

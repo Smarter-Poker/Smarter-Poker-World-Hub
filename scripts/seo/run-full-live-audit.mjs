@@ -100,9 +100,22 @@ const PHASE59_PROBES = [
   { path: '/club-commander/college-and-fraternity-poker-nights.md', type: 'text/markdown' },
   { path: '/club-commander/bachelor-party-and-private-event-poker', type: 'text/html' },
   { path: '/club-commander/bachelor-party-and-private-event-poker.md', type: 'text/markdown' },
+  { path: '/club-commander/vs-poker-timer-pro', type: 'text/html' },
+  { path: '/club-commander/vs-poker-timer-pro.md', type: 'text/markdown' },
+  { path: '/club-commander/vs-easy-poker', type: 'text/html' },
+  { path: '/club-commander/vs-easy-poker.md', type: 'text/markdown' },
+  { path: '/club-commander/home-game-cash-settlement-and-ledger-software', type: 'text/html' },
+  { path: '/club-commander/home-game-cash-settlement-and-ledger-software.md', type: 'text/markdown' },
+  { path: '/club-commander/weekly-home-poker-league-points-and-standings', type: 'text/html' },
+  { path: '/club-commander/weekly-home-poker-league-points-and-standings.md', type: 'text/markdown' },
+  { path: '/club-commander/home-game-poker-rules-and-variants', type: 'text/html' },
+  { path: '/club-commander/home-game-poker-rules-and-variants.md', type: 'text/markdown' },
+  { path: '/club-commander/2027-home-game-benchmark', type: 'text/html' },
+  { path: '/club-commander/2027-home-game-benchmark.md', type: 'text/markdown' },
   { path: '/es/juegos-poker-caseros.md', type: 'text/markdown' },
   { path: '/pt/jogos-poker-caseiros.md', type: 'text/markdown' },
   { path: '/api/feeds/home-games.xml', type: 'application/rss+xml' },
+  { path: '/api/feeds/home-games.json', type: 'application/feed+json' },
   { path: '/es/juegos-poker-caseros', type: 'text/html' },
   { path: '/pt/jogos-poker-caseiros', type: 'text/html' },
   { path: '/api/ai/home-games', type: 'application/json' },
@@ -218,16 +231,75 @@ async function main() {
     process.exit(1);
   }
   console.log('[full-live-audit] /api/mcp plan_home_game_tournament: OK (prizePoolUsd=1000)');
+  const settleMcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'settle_home_game_cash_ledger',
+        arguments: {
+          currency: 'USD',
+          players: [
+            { name: 'Alice', buyIn: 100, cashOut: 250 },
+            { name: 'Bob', buyIn: 100, cashOut: 25 },
+            { name: 'Cara', buyIn: 100, cashOut: 25 },
+          ],
+        },
+      },
+    }),
+  });
+  const settleMcpJson = await settleMcpRes.json();
+  const settlePayload = settleMcpJson?.result?.content?.[0]?.text ? JSON.parse(settleMcpJson.result.content[0].text) : null;
+  if (!settleMcpRes.ok || settleMcpJson?.error || !settlePayload?.balanced || settlePayload?.transferCount !== 2) {
+    console.error('[full-live-audit] FAIL /api/mcp settle_home_game_cash_ledger:', JSON.stringify(settleMcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp settle_home_game_cash_ledger: OK (balanced=true, transfers=2)');
+  const inviteMcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: {
+        name: 'generate_home_game_invite_kit',
+        arguments: { gameName: 'Friday Felt', cityState: 'Austin, TX', maxSeats: 9, buyIn: 50 },
+      },
+    }),
+  });
+  const inviteMcpJson = await inviteMcpRes.json();
+  const invitePayload = inviteMcpJson?.result?.content?.[0]?.text ? JSON.parse(inviteMcpJson.result.content[0].text) : null;
+  if (!inviteMcpRes.ok || inviteMcpJson?.error || !invitePayload?.smsWhatsappText?.includes('Friday Felt')) {
+    console.error('[full-live-audit] FAIL /api/mcp generate_home_game_invite_kit:', JSON.stringify(inviteMcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp generate_home_game_invite_kit: OK');
   const rssRes = await fetch(`${BASE_URL}/api/feeds/home-games.xml`);
   const rssBody = await rssRes.text();
   const rssItems = (rssBody.match(/<item>/g) || []).length;
-  if (!rssRes.ok || !rssBody.includes('<rss version="2.0"') || rssItems < 20) {
+  if (!rssRes.ok || !rssBody.includes('<rss version="2.0"') || rssItems < 26) {
     console.error(`[full-live-audit] FAIL /api/feeds/home-games.xml: status=${rssRes.status} items=${rssItems}`);
+    process.exit(1);
+  }
+  const jfeedRes = await fetch(`${BASE_URL}/api/feeds/home-games.json`);
+  const jfeedJson = await jfeedRes.json();
+  if (!jfeedRes.ok || jfeedJson?.version !== 'https://jsonfeed.org/version/1.1' || (jfeedJson?.items?.length || 0) !== rssItems) {
+    console.error(`[full-live-audit] FAIL /api/feeds/home-games.json: status=${jfeedRes.status} items=${jfeedJson?.items?.length}`);
+    process.exit(1);
+  }
+  const esHtml = await (await fetch(`${BASE_URL}/es/juegos-poker-caseros`)).text();
+  const ptHtml = await (await fetch(`${BASE_URL}/pt/jogos-poker-caseiros`)).text();
+  if (!esHtml.includes('hreflang="pt"') || !ptHtml.includes('hreflang="es"')) {
+    console.error('[full-live-audit] FAIL ES/PT hreflang reciprocity check');
     process.exit(1);
   }
   const aiHgRes = await fetch(`${BASE_URL}/api/ai/home-games`);
   const aiHgJson = await aiHgRes.json();
-  if (!aiHgRes.ok || !aiHgJson?.success || !aiHgJson?.rss_feed_url) {
+  if (!aiHgRes.ok || !aiHgJson?.success || !aiHgJson?.rss_feed_url || !aiHgJson?.json_feed_url) {
     console.error(`[full-live-audit] FAIL /api/ai/home-games: status=${aiHgRes.status}`);
     process.exit(1);
   }
@@ -237,7 +309,7 @@ async function main() {
     console.error(`[full-live-audit] FAIL /.well-known/mcp-registry.json: status=${mcpRegRes.status}`);
     process.exit(1);
   }
-  console.log(`[full-live-audit] Home Games RSS (${rssItems} items), /api/ai/home-games & mcp-registry.json: OK`);
+  console.log(`[full-live-audit] Home Games RSS & JSON Feed (${rssItems} items), ES/PT hreflang, /api/ai/home-games & mcp-registry.json: OK`);
   console.log('[full-live-audit] ALL CHECKS PASSED (100%)');
 }
 

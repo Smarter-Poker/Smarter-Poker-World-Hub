@@ -19,6 +19,7 @@
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
 import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
+import { settleHomeGameCashLedger, buildHomeGameInviteKit } from '../home-games/homeGameSolvers.mjs';
 import {
   bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
 } from '../../content/product/productFacts.mjs';
@@ -2752,6 +2753,61 @@ export const MCP_TOOLS = [
       type: 'object',
       properties: {
         state: { type: 'string', description: 'Optional two-letter US state code (e.g. "TX", "NV").' },
+      },
+    },
+  },
+  {
+    name: 'settle_home_game_cash_ledger',
+    description: 'Solves a poker home cash game buy-in and cash-out ledger using exact integer-cent arithmetic: verifies zero-sum chip integrity, computes net profit/loss per player, outputs the minimum number of peer-to-peer Venmo/Zelle/CashApp transfers, and formats a copy-ready SMS/WhatsApp settlement summary.',
+    annotations: {
+      title: 'Settle Poker Home Cash Game Ledger (Minimum Transfers)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      required: ['players'],
+      properties: {
+        currency: { type: 'string', description: 'Currency code: USD, CAD, GBP, EUR, or AUD (default USD).' },
+        players: {
+          type: 'array',
+          description: 'List of players with name, buyIn (total buy-ins + rebuys), and cashOut (final chip value).',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              buyIn: { type: 'number' },
+              cashOut: { type: 'number' },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'generate_home_game_invite_kit',
+    description: 'Generates a privacy-safe (zero street addresses) poker home game invite pack with formatted SMS/WhatsApp text, Discord Markdown, and direct Smarter.Poker blind-clock and seat-request links.',
+    annotations: {
+      title: 'Generate Privacy-Safe Poker Home Game Invite Kit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        gameName: { type: 'string', description: 'Name of the home game or poker league.' },
+        cityState: { type: 'string', description: 'City and state only (never a street address).' },
+        schedule: { type: 'string', description: 'Day and time (e.g. "Fridays At 7:30 PM").' },
+        stakes: { type: 'string', description: 'Stakes or buy-in label (e.g. "$1/$2 NLH" or "$50 Freezeout").' },
+        format: { type: 'string', description: 'Game format (e.g. "No-Limit Hold\'em", "PLO", "Dealer\'s Choice").' },
+        maxSeats: { type: 'number', description: 'Maximum seats (2-200, default 9).' },
+        buyIn: { type: 'number', description: 'Numeric buy-in amount (default 50).' },
+        currency: { type: 'string', description: 'Currency code: USD, CAD, GBP, EUR, or AUD (default USD).' },
+        listingUrl: { type: 'string', description: 'Optional public https://smarter.poker/hub/home-games/... URL.' },
       },
     },
   },
@@ -8849,7 +8905,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           barLeagueSoftware: `${base}/club-commander/bar-poker-league-software`,
           charitySoftware: `${base}/club-commander/charity-poker-tournament-software`,
           migrationGuide: `${base}/club-commander/migrate-home-game-to-club-commander`,
+          cashLedgerGuide: `${base}/club-commander/home-game-cash-settlement-and-ledger-software`,
+          weeklyLeagueGuide: `${base}/club-commander/weekly-home-poker-league-points-and-standings`,
+          homeGameRulebook: `${base}/club-commander/home-game-poker-rules-and-variants`,
+          homeGameBenchmark2027: `${base}/club-commander/2027-home-game-benchmark`,
           rssFeed: `${base}/api/feeds/home-games.xml`,
+          jsonFeed: `${base}/api/feeds/home-games.json`,
           aiJsonApi: `${base}/api/ai/home-games`,
         },
         comparisons: {
@@ -8860,6 +8921,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           vsPokerBros: `${base}/club-commander/vs-pokerbros`,
           vsClubGG: `${base}/club-commander/vs-clubgg`,
           vsPPPoker: `${base}/club-commander/vs-pppoker`,
+          vsPokerTimerPro: `${base}/club-commander/vs-poker-timer-pro`,
+          vsEasyPoker: `${base}/club-commander/vs-easy-poker`,
         },
         eventGuides: {
           corporateEvents: `${base}/club-commander/corporate-and-office-poker-nights`,
@@ -8873,6 +8936,48 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'settle_home_game_cash_ledger': {
+      const result = settleHomeGameCashLedger({
+        players: args.players,
+        currency: args.currency || 'USD',
+      });
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            tool: 'Smarter.Poker Home Game Cash Ledger & Minimum-Transfer Settlement Solver',
+            url: `${base}/tools/home-game-director#cash-ledger`,
+            guideUrl: `${base}/club-commander/home-game-cash-settlement-and-ledger-software`,
+            ...result,
+          }, null, 2),
+        }],
+      };
+    }
+
+    case 'generate_home_game_invite_kit': {
+      const kit = buildHomeGameInviteKit({
+        gameName: args.gameName,
+        cityState: args.cityState,
+        schedule: args.schedule,
+        stakes: args.stakes,
+        format: args.format,
+        maxSeats: args.maxSeats,
+        buyIn: args.buyIn,
+        currency: args.currency || 'USD',
+        listingUrl: args.listingUrl,
+      });
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            tool: 'Smarter.Poker Privacy-Safe Home Game Invite Kit',
+            posterBuilderUrl: `${base}/club-commander/home-game-qr-poster`,
+            ...kit,
+          }, null, 2),
+        }],
       };
     }
 

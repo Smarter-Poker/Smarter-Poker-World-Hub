@@ -230,6 +230,12 @@ export default function HomeGamesPartnersPage() {
           title="Home Game Partner & Backlink Updates - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Home Game Partner & Backlink JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -538,6 +544,38 @@ export default function HomeGamesPartnersPage() {
                 </button>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* 5. Two-Way Partner Backlink Flywheel: Embed Widget -> Get Featured */}
+        <section
+          aria-labelledby="featured-flywheel-heading"
+          data-testid="home-game-partner-featured-flywheel"
+          style={{ background: '#0a1628', border: '1px solid rgba(56,189,248,0.32)', padding: 22, marginBottom: 24 }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+            Two-Way League Growth Loop
+          </div>
+          <h2 id="featured-flywheel-heading" style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>
+            5. Embed A Free Widget &amp; Get Featured On Smarter.Poker Near Me
+          </h2>
+          <p style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.6, color: '#cbd5e1', maxWidth: 820 }}>
+            Bar Poker Leagues, Charity Organizers, And Recurring Home Games That Embed Our Free Blind Clock Or Verified Partner Badge Can List Their Public Schedule In Our State And City Directory Free So Local Players Discover Your Game Every Week.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <Link
+              href="https://commander.smarter.poker/commander/register?tier=home_game&source=home-game-partner-embed&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
+              onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&source=home-game-partner-embed&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 42, padding: '0 16px', background: '#0284c7', color: '#fff', fontWeight: 800, fontSize: 13.5, textDecoration: 'none' }}
+            >
+              Submit Your League For Free Directory Listing
+            </Link>
+            <Link
+              href="/club-commander/2027-home-game-benchmark"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 42, padding: '0 16px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, fontSize: 13.5, textDecoration: 'none' }}
+            >
+              Read 2027 Home Game Benchmark
+            </Link>
           </div>
         </section>
 

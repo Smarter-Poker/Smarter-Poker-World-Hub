@@ -10,6 +10,8 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../src/components/home-games/HomeGameSeoFooterKit';
+import { buildHomeGameInviteKit } from '../../src/lib/home-games/homeGameSolvers.mjs';
+import { safeCopyToClipboard } from '../../src/lib/clipboard';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/home-game-qr-poster';
 const PAGE_TITLE = 'Printable Home Game QR Table Tent & Bar League Poster';
@@ -83,7 +85,15 @@ export default function HomeGameQrPosterPage() {
   const [attempt, retry] = useState(0);
   const printing = useRef(null);
   const [problem, setProblem] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState('');
   const shareUrl = publicPosterUrl(gameSlug);
+  const inviteKit = buildHomeGameInviteKit({
+    gameName: gameName || 'Friday Night Poker Home Game',
+    cityState: locationLabel || 'Local Area',
+    schedule: scheduleLabel || 'Weekly Game Night',
+    stakes: stakesLabel || '$1/$2 NLH Or $50 Freezeout',
+    listingUrl: shareUrl || 'https://smarter.poker/hub/home-games',
+  });
   useEffect(() => {
     if (typeof slug === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(slug)) setGameSlug('hub/home-games/' + slug);
   }, [slug]);
@@ -206,6 +216,12 @@ export default function HomeGameQrPosterPage() {
           title="Home Game QR Poster & Printables Updates - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Home Game QR Poster & Printables JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -316,6 +332,38 @@ export default function HomeGameQrPosterPage() {
             >
               {verified?.nextStartMs ? 'Download .ICS Calendar Invite' : 'Schedule An Upcoming Game For .ICS Invite'}
             </button>
+            <div data-testid="home-game-invite-copy-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+              <button
+                type="button"
+                disabled={!safe}
+                onClick={async () => {
+                  if (!safe) return;
+                  const ok = await safeCopyToClipboard(inviteKit.smsWhatsappText);
+                  if (ok) {
+                    setCopiedInvite('sms');
+                    setTimeout(() => setCopiedInvite(''), 2500);
+                  }
+                }}
+                style={{ flex: '1 1 140px', minHeight: 40, padding: '0 12px', background: '#06101f', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}
+              >
+                {copiedInvite === 'sms' ? 'Copied SMS/WhatsApp!' : 'Copy SMS / WhatsApp Invite'}
+              </button>
+              <button
+                type="button"
+                disabled={!safe}
+                onClick={async () => {
+                  if (!safe) return;
+                  const ok = await safeCopyToClipboard(inviteKit.discordMarkdown);
+                  if (ok) {
+                    setCopiedInvite('discord');
+                    setTimeout(() => setCopiedInvite(''), 2500);
+                  }
+                }}
+                style={{ flex: '1 1 140px', minHeight: 40, padding: '0 12px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}
+              >
+                {copiedInvite === 'discord' ? 'Copied Discord Invite!' : 'Copy Discord Invite'}
+              </button>
+            </div>
           </div>
 
           <style>{`@media print {body *:not(:has(#hg-printable)):not(#hg-printable):not(#hg-printable *) {display:none!important} body *:has(#hg-printable){display:block!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important} #hg-printable{width:100%;break-inside:avoid}}`}</style>
