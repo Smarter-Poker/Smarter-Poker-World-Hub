@@ -197,7 +197,12 @@ function loadTranspiledModule(relPath, customMocks = {}) {
           getFreshAccessToken: customMocks.getFreshAccessToken || (async () => 'jwt-phase4-player'),
         };
       }
-      if (spec.endsWith('/expressPayQr') || spec.endsWith('/expressPayQr.js')) {
+      if (
+        spec.endsWith('/expressPayQr')
+        || spec.endsWith('/expressPayQr.js')
+        || spec.endsWith('/mysteryBountyClientHelpers')
+        || spec.endsWith('/mysteryBountyClientHelpers.js')
+      ) {
         return {
           EXPRESS_PAY_TOKEN_PREFIX,
           EXPRESS_PAY_HOLD_TTL_MS,

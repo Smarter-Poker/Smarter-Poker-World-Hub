@@ -381,6 +381,29 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
       }
       if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
       if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
+      if (name.includes('TournamentExpressAndMysteryBounty')) {
+        return {
+          __esModule: true,
+          ExpressPreRegisterModal: () => null,
+          MysteryBountyRevealFeed: () => null,
+          ScannableQrSvg: () => null,
+        };
+      }
+      if (name.includes('prepaidTimeTopUpHelpers')) {
+        return {
+          PREPAID_TIME_LOW_THRESHOLD_MINUTES: 15,
+          resolvePrepaidTimeLowState: () => ({ isLow: false, remainingMinutes: null, compBalance: 0 }),
+          buildPrepaidTimeServicePayload: () => ({}),
+        };
+      }
+      if (name.includes('offlineMemberPassCache')) {
+        return {
+          saveOfflineMemberPass: () => true,
+          loadOfflineMemberPass: () => null,
+          clearOfflineMemberPass: () => {},
+          clearAllOfflineMemberPasses: () => {},
+        };
+      }
       if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
       if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
       if (name.endsWith('/activeYieldUtils')) return activeYieldExports;
@@ -441,6 +464,29 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
       if (name.endsWith('/safeExternalHttpUrl.mjs')) return { safeExternalHttpUrl: () => null };
       if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
       if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
+      if (name.includes('TournamentExpressAndMysteryBounty')) {
+        return {
+          __esModule: true,
+          ExpressPreRegisterModal: () => null,
+          MysteryBountyRevealFeed: () => null,
+          ScannableQrSvg: () => null,
+        };
+      }
+      if (name.includes('prepaidTimeTopUpHelpers')) {
+        return {
+          PREPAID_TIME_LOW_THRESHOLD_MINUTES: 15,
+          resolvePrepaidTimeLowState: () => ({ isLow: false, remainingMinutes: null, compBalance: 0 }),
+          buildPrepaidTimeServicePayload: () => ({}),
+        };
+      }
+      if (name.includes('offlineMemberPassCache')) {
+        return {
+          saveOfflineMemberPass: () => true,
+          loadOfflineMemberPass: () => null,
+          clearOfflineMemberPass: () => {},
+          clearAllOfflineMemberPasses: () => {},
+        };
+      }
       if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
       if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
       if (name.includes('playerApiContracts')) return playerApiContracts;
@@ -534,6 +580,22 @@ test('Item #2: /hub/commander/player-card displays PassKit APNs Auto-Update & Pa
     if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
     if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
     if (name.includes('playerApiContracts')) return playerApiContracts;
+    if (name.includes('TournamentExpressAndMysteryBounty')) {
+      return {
+        __esModule: true,
+        ExpressPreRegisterModal: () => null,
+        MysteryBountyRevealFeed: () => null,
+        ScannableQrSvg: () => null,
+      };
+    }
+    if (name.includes('offlineMemberPassCache')) {
+      return {
+        saveOfflineMemberPass: () => true,
+        loadOfflineMemberPass: () => null,
+        clearOfflineMemberPass: () => {},
+        clearAllOfflineMemberPasses: () => {},
+      };
+    }
     return require(name);
   };
 

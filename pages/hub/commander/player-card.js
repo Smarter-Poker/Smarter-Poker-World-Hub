@@ -46,7 +46,7 @@ const QR_REFRESH_MS = 4 * 60 * 1000; // Refresh signed QR every 4 minutes while 
 const TIER_COLORS = {
   standard: { bg: 'linear-gradient(135deg, #0A1829, #0C55C0)', text: '#F2F7FF' },
   bronze: { bg: 'linear-gradient(135deg, #132A42, #1054AE)', text: '#F2F7FF' },
-  silver: { bg: 'linear-gradient(135deg, #334155, #64748B)', text: '#F9FAFB' },
+  silver: { bg: 'linear-gradient(135deg, #334155, #9FB3C8)', text: '#F9FAFB' },
   gold: { bg: 'linear-gradient(135deg, #132A42, #2563EB)', text: '#F2F7FF' },
   vip: { bg: 'linear-gradient(135deg, #0C55C0, #1054AE)', text: '#F2F7FF' },
   platinum: { bg: 'linear-gradient(135deg, #1E3A5F, #3B82F6)', text: '#EBF5FF' },

@@ -23,7 +23,7 @@ import { getAccessToken, getFreshAccessToken } from '../../../lib/authUtils';
 import {
   isMysteryBountyTournament,
   normalizeMysteryBountyReveals,
-} from '../../../lib/commander/expressPayQr';
+} from '../../../lib/commander/mysteryBountyClientHelpers';
 
 export function buildQrSvgPathData(text) {
   const clean = String(text || '').trim();
