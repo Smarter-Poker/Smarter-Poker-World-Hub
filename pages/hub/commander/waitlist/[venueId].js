@@ -1091,7 +1091,7 @@ export default function PlayerWaitlistPage() {
                   ) : (
                     <Navigation style={{ width: 15, height: 15 }} />
                   )}
-                  <span>I&apos;m Here - Verify Arrival</span>
+                  <span>I&apos;M Here - Verify Arrival</span>
                 </button>
               ) : null}
 

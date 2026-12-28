@@ -21,7 +21,7 @@ export default function VerifiedCommanderSeal({
       } ${className}`}
     >
       <ShieldCheck className={compact ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
-      <span>Verified by Club Commander</span>
+      <span>Verified By Club Commander</span>
     </span>
   );
 }
