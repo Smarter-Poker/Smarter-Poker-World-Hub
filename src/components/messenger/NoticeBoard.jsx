@@ -363,7 +363,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
         if (s.deltaTimer) { clearTimeout(s.deltaTimer); s.deltaTimer = null; }
         s.pendingDeltaIds?.clear();
         setRows([]); setPins([]); setScheduledNotices([]); setScheduledExpanded(false);
-        setCanManage(false); setViewerRole(null);
+        setCanManage(false); setViewerRole(null); setFilterKind('all');
         setMembers([]); setMemberCount(0); setRoleCounts(normalizeRoleCounts(null, 0));
         setOverduePayouts([]); setAlertSettings({ ...DEFAULT_ALERT_SETTINGS });
         setPreviousLastReadAt(null); setInitialUnreadCount(0); setHasMore(false); setNewItemsCount(0);
@@ -2418,7 +2418,9 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                 {[
                     { id: 'all', label: `All (${feedCounts.all})` },
                     { id: 'notices', label: `Notices (${feedCounts.notices})` },
-                    { id: 'payouts', label: `Payouts (${feedCounts.payouts})` },
+                    // Payouts are for the owner, co-owners and admins (Dan, 2026-12-28).
+                    // The database withholds them from agents; the tab follows it.
+                    ...(canManage ? [{ id: 'payouts', label: `Payouts (${feedCounts.payouts})` }] : []),
                     { id: 'pinned', label: `Pinned (${feedCounts.pinned})` },
                 ].map(tab => (
                     <button
