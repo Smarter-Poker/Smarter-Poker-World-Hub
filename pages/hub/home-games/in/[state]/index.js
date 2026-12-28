@@ -504,6 +504,27 @@ export default function HomeGamesByState({
           title={`Poker Home Games In ${stateName} RSS - Smarter.Poker`}
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title={`Poker Home Games In ${stateName} JSON Feed - Smarter.Poker`}
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: `Poker Home Games In ${stateName}`,
+              url: canonical,
+              speakable: {
+                '@type': 'SpeakableSpecification',
+                cssSelector: ['[data-testid="state-home-games-direct-answer"]'],
+              },
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
         <script
           type="application/ld+json"
           // F119: g.name is user-authored. See [slug].js for threat model.
@@ -623,6 +644,12 @@ export default function HomeGamesByState({
                   List Yours Now - It Is 100% Free.
                 </>
               )}
+            </p>
+            <p
+              data-testid="state-home-games-direct-answer"
+              className="mt-3 text-sm text-[#cbd5e1] max-w-3xl bg-[#0f223d]/70 border border-[#38bdf8]/25 rounded-lg px-4 py-3 leading-relaxed"
+            >
+              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Verified, Zero-Rake Social Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link

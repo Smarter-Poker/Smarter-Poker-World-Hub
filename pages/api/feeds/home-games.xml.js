@@ -131,6 +131,42 @@ const FEED_ITEMS = [
     guid: 'sp-bachelor-party-private-event-poker',
     description: 'Cast A Pro Smart TV Blind Clock, Calculate Starting Chip Stacks, And Split Payouts Automatically For Private Poker Events.',
   },
+  {
+    title: 'Club Commander Vs. Poker Timer Pro (Cloud Smart TV Clock & Roster Suite)',
+    link: `${SITE}/club-commander/vs-poker-timer-pro`,
+    guid: 'sp-vs-poker-timer-pro',
+    description: 'Compare Browser Smart TV Blind Clocks, Cash-Game Payout Calculators, Mobile Waitlists, And Free Local Discovery.',
+  },
+  {
+    title: 'Club Commander Vs. EasyPoker (Real Felt Home Games)',
+    link: `${SITE}/club-commander/vs-easy-poker`,
+    guid: 'sp-vs-easy-poker',
+    description: 'Purpose-Built Software For Real-World In-Person Physical Chip Home Games, Smart TV Clocks, And Cash Ledgers.',
+  },
+  {
+    title: 'Home Game Cash-Game Settlement & Buy-In Ledger Software',
+    link: `${SITE}/club-commander/home-game-cash-settlement-and-ledger-software`,
+    guid: 'sp-home-game-cash-settlement-ledger',
+    description: 'Exact Integer-Cent Zero-Sum Verification And Minimum-Transfer Venmo/Zelle Settlements For Home Cash Games.',
+  },
+  {
+    title: 'Weekly Home Poker League Points Formula & Standings',
+    link: `${SITE}/club-commander/weekly-home-poker-league-points-and-standings`,
+    guid: 'sp-weekly-home-poker-league-standings',
+    description: 'Run Weekly Or Monthly Home Poker Leagues With Attendance Points, Season Leaderboards, And Smart TV Displays.',
+  },
+  {
+    title: 'Printable Home Game Poker Rules & Variants (Bomb Pots, 7-2, Stand-Up)',
+    link: `${SITE}/club-commander/home-game-poker-rules-and-variants`,
+    guid: 'sp-home-game-poker-rules-variants',
+    description: 'Official Home Game Floor Rules Plus Complete Guides For Double-Board Bomb Pots, The 7-2 Game, Stand-Up Game, And Dealer Choice.',
+  },
+  {
+    title: '2027 State Of Home Poker Games Open-Data Benchmark Report',
+    link: `${SITE}/club-commander/2027-home-game-benchmark`,
+    guid: 'sp-2027-home-game-benchmark',
+    description: 'Open-Data Benchmark Covering Optimal Blind Pacing, 300 Vs. 500 Chip Set Allocations, Big Blind Ante Adoption, And Buy-In Tiers.',
+  },
 ];
 
 function escapeXml(str) {

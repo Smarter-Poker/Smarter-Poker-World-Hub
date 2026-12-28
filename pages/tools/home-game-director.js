@@ -38,6 +38,12 @@ import {
   normalizeDirectorInputs,
 } from '../../src/lib/poker/tools/home-game-director.mjs';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
+import {
+  HOME_GAME_CURRENCIES,
+  formatHomeGameMoney,
+  settleHomeGameCashLedger,
+} from '../../src/lib/home-games/homeGameSolvers.mjs';
+import { safeCopyToClipboard } from '../../src/lib/clipboard';
 
 const BLIND_LEVELS = HOME_GAME_DIRECTOR_BLIND_LEVELS;
 const DEFAULTS = HOME_GAME_DIRECTOR_DEFAULTS;
@@ -144,6 +150,37 @@ export default function HomeGameDirectorPage({
     }
   };
   const [activePresetId, setActivePresetId] = useState('single_table_9p_50');
+  const [currency, setCurrency] = useState('USD');
+  const [ledgerRows, setLedgerRows] = useState([
+    { name: 'Alex', buyIn: 100, cashOut: 240 },
+    { name: 'Jordan', buyIn: 100, cashOut: 60 },
+    { name: 'Taylor', buyIn: 150, cashOut: 50 },
+    { name: 'Morgan', buyIn: 50, cashOut: 50 },
+  ]);
+  const [copiedSettlement, setCopiedSettlement] = useState(false);
+
+  const cashSettlement = useMemo(
+    () => settleHomeGameCashLedger({ players: ledgerRows, currency }),
+    [ledgerRows, currency]
+  );
+
+  const updateLedgerRow = (idx, field, value) => {
+    setLedgerRows((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: field === 'name' ? value : value } : row))
+    );
+  };
+
+  const addLedgerRow = () => {
+    setLedgerRows((prev) => [...prev, { name: `Player ${prev.length + 1}`, buyIn: 100, cashOut: 100 }]);
+  };
+
+  const handleCopySettlement = async () => {
+    const ok = await safeCopyToClipboard(cashSettlement.summaryText);
+    if (ok) {
+      setCopiedSettlement(true);
+      setTimeout(() => setCopiedSettlement(false), 2500);
+    }
+  };
 
   useSolvedSpotUrlSync(
     { players, buyin, rebuys, addons, stack, levelMins },
@@ -300,6 +337,12 @@ export default function HomeGameDirectorPage({
           title="Home Game Tournament Director RSS - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Home Game Tournament Director JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
       </Head>
 
       <ToolPageShell
@@ -388,9 +431,23 @@ export default function HomeGameDirectorPage({
           </div>
 
           <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Display Currency</span>
+              <select
+                className="sd-input"
+                aria-label="Display Currency"
+                data-testid="home-game-currency-select"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                {Object.values(HOME_GAME_CURRENCIES).map((c) => (
+                  <option key={c.code} value={c.code}>{c.label}</option>
+                ))}
+              </select>
+            </label>
             {[
-              { label: 'Initial Players Seated', val: players, set: setPlayers, step: 1 },
-              { label: 'Buy-In / Rebuy Amount ($)', val: buyin, set: setBuyin, step: 5 },
+              { label: `Initial Players Seated`, val: players, set: setPlayers, step: 1 },
+              { label: `Buy-In / Rebuy Amount (${HOME_GAME_CURRENCIES[currency]?.symbol || '$'})`, val: buyin, set: setBuyin, step: 5 },
               { label: 'Total Rebuys Logged', val: rebuys, set: setRebuys, step: 1 },
               { label: 'Total Add-Ons Logged', val: addons, set: setAddons, step: 1 },
               { label: 'Starting Chip Stack', val: stack, set: setStack, step: 5000 },
@@ -413,7 +470,7 @@ export default function HomeGameDirectorPage({
           <div className="sd-tool-metrics">
             <div className="sd-metric">
               <span className="sd-metric-label">Live Total Prize Pool</span>
-              <span className="sd-metric-value sd-emphasis">{formatDirectorDollars(metrics.totalPrizePool)}</span>
+              <span className="sd-metric-value sd-emphasis">{formatHomeGameMoney(metrics.totalPrizePool, currency)}</span>
               <span className="sd-metric-note">{metrics.safePlayers} Entries + {metrics.safeRebuys} Rebuys + {metrics.safeAddons} Add-Ons</span>
             </div>
 
@@ -430,7 +487,7 @@ export default function HomeGameDirectorPage({
               <ul className={r3.ladder}>
                 {metrics.payouts.map((p) => (
                   <li key={p.place}>
-                    <span>{p.place}:</span> <strong>{formatDirectorDollars(p.amount)}</strong>
+                    <span>{p.place}:</span> <strong>{formatHomeGameMoney(p.amount, currency)}</strong>
                   </li>
                 ))}
               </ul>
@@ -457,9 +514,137 @@ export default function HomeGameDirectorPage({
               <span className="sd-tool-note">
                 Prints Clean Table Sheet With Blind Levels, Prize Pool &amp; Payout Ladder (Powered By Smarter.Poker)
               </span>
+              <Link
+                href={`/tools/icm-calculator?pool=${metrics.totalPrizePool}&players=${metrics.safeRem}`}
+                data-testid="final-table-icm-chop-bridge"
+                className="sd-button"
+              >
+                Final-Table ICM Chop Bridge
+              </Link>
+              <Link
+                href={`/tools/payout-calculator?players=${metrics.safePlayers}&buyin=${metrics.safeBuyin}`}
+                className="sd-button"
+              >
+                Custom Payout Splitter
+              </Link>
+              <Link
+                href={`/auth/signup?redirect=${encodeURIComponent(`/tools/home-game-director?players=${metrics.safePlayers}&buyin=${metrics.safeBuyin}&rebuys=${metrics.safeRebuys}&addons=${metrics.safeAddons}&stack=${metrics.safeStack}&levelMins=${metrics.safeLevelMins}`)}&source=home-games&intent=save-setup`}
+                data-testid="save-setup-next-week-cta"
+                className="sd-button"
+              >
+                Save &amp; Reuse Next Week Free
+              </Link>
             </div>
           )}
-          <style jsx global>{`
+        </section>
+
+        {!isEmbed && (
+          <section
+            id="cash-ledger"
+            data-testid="home-game-cash-settlement-ledger"
+            className="sd-panel sd-tool-panel"
+            aria-label="Home Cash Game Buy-In Ledger & Minimum-Transfer Settlement Calculator"
+          >
+            <h2 className="sd-section-title">
+              Cash-Game Buy-In Ledger &amp; Minimum-Transfer Settlement Calculator ({currency})
+            </h2>
+            <p className="sd-tool-note">
+              Enter Each Player Total Buy-Ins And Final Cash-Out Stack To Verify Zero-Sum Chip Integrity And Compute The Fewest Possible Venmo, Zelle, Or Cash Transfers.
+            </p>
+            <div className="sd-tool-table-frame">
+              <table className="sd-tool-table sd-stack">
+                <thead>
+                  <tr>
+                    <th scope="col">Player</th>
+                    <th scope="col">Total Buy-Ins ({HOME_GAME_CURRENCIES[currency]?.symbol || '$'})</th>
+                    <th scope="col">Final Cash-Out ({HOME_GAME_CURRENCIES[currency]?.symbol || '$'})</th>
+                    <th scope="col">Net Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledgerRows.map((row, idx) => (
+                    <tr key={`ledger-${idx}`}>
+                      <td data-label="Player">
+                        <input
+                          className="sd-input"
+                          type="text"
+                          aria-label={`Player ${idx + 1} Name`}
+                          value={row.name}
+                          onChange={(e) => updateLedgerRow(idx, 'name', e.target.value)}
+                        />
+                      </td>
+                      <td data-label="Total Buy-Ins">
+                        <input
+                          className="sd-input"
+                          type="number"
+                          inputMode="decimal"
+                          aria-label={`Player ${idx + 1} Buy-In`}
+                          value={row.buyIn}
+                          onChange={(e) => updateLedgerRow(idx, 'buyIn', e.target.value)}
+                        />
+                      </td>
+                      <td data-label="Final Cash-Out">
+                        <input
+                          className="sd-input"
+                          type="number"
+                          inputMode="decimal"
+                          aria-label={`Player ${idx + 1} Cash-Out`}
+                          value={row.cashOut}
+                          onChange={(e) => updateLedgerRow(idx, 'cashOut', e.target.value)}
+                        />
+                      </td>
+                      <td className="sd-cell-emphasis" data-label="Net Result">
+                        {cashSettlement.players[idx]?.formattedNet || formatHomeGameMoney(0, currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="sd-tool-metrics">
+              <div className="sd-metric">
+                <span className="sd-metric-label">Zero-Sum Bank Check</span>
+                <span className="sd-metric-value sd-emphasis">
+                  {cashSettlement.balanced
+                    ? `Balanced (${formatHomeGameMoney(cashSettlement.totalBuyIn, currency)})`
+                    : `Off By ${formatHomeGameMoney(cashSettlement.discrepancy, currency)}`}
+                </span>
+                <span className="sd-metric-note">
+                  {formatHomeGameMoney(cashSettlement.totalBuyIn, currency)} In / {formatHomeGameMoney(cashSettlement.totalCashOut, currency)} Out
+                </span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Minimum Peer-To-Peer Transfers ({cashSettlement.transferCount})</span>
+                <ul className={r3.ladder}>
+                  {cashSettlement.transfers.length > 0 ? (
+                    cashSettlement.transfers.map((t, i) => (
+                      <li key={`tx-${i}`}>
+                        <strong>{t.formatted}</strong>
+                      </li>
+                    ))
+                  ) : (
+                    <li>All Players Are Even.</li>
+                  )}
+                </ul>
+              </div>
+            </div>
+            <div className="sd-tool-links">
+              <button type="button" className="sd-button" onClick={addLedgerRow}>
+                + Add Player Row
+              </button>
+              <button
+                type="button"
+                data-testid="copy-cash-settlement-btn"
+                className="sd-button sd-primary"
+                onClick={handleCopySettlement}
+              >
+                {copiedSettlement ? 'Copied WhatsApp/SMS Settlement!' : 'Copy WhatsApp/SMS Settlement'}
+              </button>
+            </div>
+          </section>
+        )}
+
+        <style jsx global>{`
             @media print {
               header, nav, footer, .sd-tool-related, [data-testid="home-games-seo-footer-kit"] {
                 display: none !important;
@@ -470,7 +655,6 @@ export default function HomeGameDirectorPage({
               }
             }
           `}</style>
-        </section>
 
         {!isEmbed && (
           <>

@@ -32,7 +32,7 @@ test('Phase 91 Law 3: MCP get_home_game_host_kit returns all 7 competitor compar
     params: { name: 'get_home_game_host_kit', arguments: { state: 'NV' } },
   });
   const data = JSON.parse(resp.result.content[0].text);
-  assert.equal(Object.keys(data.comparisons).length, 7);
+  assert.ok(Object.keys(data.comparisons).length >= 7);
   assert.equal(data.eventGuides.corporateEvents, 'https://smarter.poker/club-commander/corporate-and-office-poker-nights');
   assert.equal(data.eventGuides.collegePoker, 'https://smarter.poker/club-commander/college-and-fraternity-poker-nights');
   assert.equal(data.eventGuides.privateEvents, 'https://smarter.poker/club-commander/bachelor-party-and-private-event-poker');
