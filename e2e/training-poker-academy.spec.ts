@@ -957,7 +957,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     // Pre-Session Ritual card on Command Center
     await expect(page.getByText(/60-Second Pre-Session Ritual/i)).toBeVisible();
-    await expect(page.getByText(/Lock Your Stop-Loss/i)).toBeVisible();
+    await expect(page.getByText('Step 1: Review An Example Session Limit', { exact: true })).toBeVisible();
+    await expect(page.getByText(/This Reminder Does Not Enforce A Table Limit/i)).toBeVisible();
 
     await page.getByText('Glossary & Study Tools', { exact: true }).click();
     const glossaryTrigger = page.getByRole('button', { name: 'Poker Glossary' });
@@ -1408,7 +1409,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     expect(res?.status()).toBe(200);
 
     await expect(
-      page.getByText(/Does Villain Story Make Sense\? 3-Street Range-Narrowing Lab/i)
+      page.getByText('Does The Opponent’s Story Make Sense? 3-Street Range-Narrowing Lab', { exact: true })
     ).toBeVisible({ timeout: 15000 });
 
     const board = page.locator('[data-arena-board] [data-arena-card]');
