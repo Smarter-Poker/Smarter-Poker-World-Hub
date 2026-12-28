@@ -18,6 +18,11 @@ import GameStarterInterestPoolsCard from '../../../../src/components/commander/p
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { resolveWaitlistGameEtaLabel, normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
+import {
+  acknowledgeWaitlistSeatCall,
+  isWaitlistEntryAcked,
+  markWaitlistEntryAcked,
+} from '../../../../src/lib/commander/seatCallAck.mjs';
 
 const WAIT_GAME_ALIASES = {
   nlhe: 'nlh',
@@ -173,6 +178,7 @@ export default function PlayerWaitlistPage() {
   const [geofenceVerified, setGeofenceVerified] = useState(false);
   const [geofenceBusy, setGeofenceBusy] = useState(false);
   const [callActionBusy, setCallActionBusy] = useState(null);
+  const [ackedEntryMap, setAckedEntryMap] = useState({});
   const [holdNowMs, setHoldNowMs] = useState(() => Date.now());
   const debounceRef = useRef(null);
   const receiptOwner = useRef(null);
@@ -314,6 +320,76 @@ export default function PlayerWaitlistPage() {
     return () => clearInterval(timer);
   }, [hasCalledEntry]);
 
+  // P6-16: Auto-acknowledge active 'called' waitlist entries with single-flight deduplication
+  // as soon as a signed-in player views their seat-called banner, suppressing redundant SMS failover.
+  useEffect(() => {
+    const calledList = myEntries.filter((e) => e && e.status === 'called' && e.id);
+    if (calledList.length === 0) return undefined;
+    if (typeof document !== 'undefined' && document.hidden) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      const token = await getAuthToken();
+      if (cancelled || !token) return;
+      for (const entry of calledList) {
+        if (entry.webpush_ack_at) {
+          markWaitlistEntryAcked(entry.id);
+          if (!cancelled) {
+            setAckedEntryMap((prev) => (prev[entry.id] ? prev : { ...prev, [entry.id]: entry.webpush_ack_at }));
+          }
+          continue;
+        }
+        if (isWaitlistEntryAcked(entry.id)) continue;
+        const ackRes = await acknowledgeWaitlistSeatCall({
+          waitlistId: entry.id,
+          venueId: Number(venueId) || entry.venue_id || null,
+          token,
+        });
+        if (!cancelled && ackRes?.ok) {
+          setAckedEntryMap((prev) => ({
+            ...prev,
+            [entry.id]: ackRes.webpush_ack_at || new Date().toISOString(),
+          }));
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [myEntries, venueId]);
+
+  async function handleAcknowledgeSeatCallOnly(entry) {
+    if (!entry?.id || callActionBusy) return;
+    const key = `${entry.id}:ack`;
+    setCallActionBusy(key);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
+        return;
+      }
+      const ackRes = await acknowledgeWaitlistSeatCall({
+        waitlistId: entry.id,
+        venueId: Number(venueId) || entry.venue_id || null,
+        token,
+      });
+      if (!ackRes?.ok) {
+        throw new Error(ackRes?.error || 'Could Not Acknowledge Seat Call');
+      }
+      setAckedEntryMap((prev) => ({
+        ...prev,
+        [entry.id]: ackRes.webpush_ack_at || new Date().toISOString(),
+      }));
+      setSuccess('Seat Call Seen - Brush Desk Notified');
+    } catch (err) {
+      setError(err?.message || 'Could Not Acknowledge Seat Call');
+    } finally {
+      setCallActionBusy(null);
+    }
+  }
+
   function formatHoldRemaining(entry) {
     const rawDeadline = entry?.call_expires_at || entry?.hold_expires_at;
     const targetMs = rawDeadline ? Date.parse(rawDeadline) : NaN;
@@ -338,6 +414,12 @@ export default function PlayerWaitlistPage() {
         router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
         return;
       }
+      // Ensure webpush_ack_at receipt is recorded idempotently alongside any called seat-call response
+      void acknowledgeWaitlistSeatCall({
+        waitlistId: entry.id,
+        venueId: Number(venueId) || entry.venue_id || null,
+        token,
+      });
       const res = await fetch('/api/commander/waitlist/call-action', {
         method: 'POST',
         headers: {
@@ -393,6 +475,14 @@ export default function PlayerWaitlistPage() {
       if (!token) {
         router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
         return;
+      }
+      // Ensure webpush_ack_at receipt is recorded idempotently alongside any called seat-call response
+      if (targetEntry?.id && targetEntry?.status === 'called') {
+        void acknowledgeWaitlistSeatCall({
+          waitlistId: targetEntry.id,
+          venueId: Number(venueId) || targetEntry.venue_id || null,
+          token,
+        });
       }
       if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
         setError('Location Services Unavailable On This Device - Check In At The Floor Desk');
@@ -819,6 +909,11 @@ export default function PlayerWaitlistPage() {
               {/* Actionable 1-Tap Seat-Call Response Panel */}
               {calledEntries.map((calledEntry) => {
                 const holdLabel = formatHoldRemaining(calledEntry);
+                const isSeen = Boolean(
+                  calledEntry.webpush_ack_at
+                  || ackedEntryMap[calledEntry.id]
+                  || isWaitlistEntryAcked(calledEntry.id)
+                );
                 return (
                   <div
                     key={`call-panel-${calledEntry.id}`}
@@ -827,31 +922,54 @@ export default function PlayerWaitlistPage() {
                       marginBottom: 10,
                       padding: '12px',
                       borderRadius: 8,
-                      background: 'rgba(12, 85, 192, 0.22)',
-                      border: '1.5px solid #86DAFF',
+                      background: 'rgba(16, 84, 174, 0.24)',
+                      border: '1.5px solid #1054AE',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 13, fontWeight: 800, color: '#F2F7FF' }}>
-                        Seat Ready: {GAME_LABELS[calledEntry.game_type] || calledEntry.game_type} {calledEntry.stakes}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: '#F2F7FF' }}>
+                          Seat Ready: {GAME_LABELS[calledEntry.game_type] || calledEntry.game_type} {calledEntry.stakes}
+                        </span>
+                        {isSeen && (
+                          <span
+                            data-testid={`seat-call-seen-badge-${calledEntry.id}`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: 'rgba(16, 185, 129, 0.18)',
+                              border: '1px solid #10B981',
+                              color: '#10B981',
+                              fontSize: 11,
+                              fontWeight: 800,
+                            }}
+                          >
+                            <CheckCircle style={{ width: 12, height: 12 }} />
+                            Seat Call Seen
+                          </span>
+                        )}
+                      </div>
                       {holdLabel && (
                         <span
                           data-testid={`seat-call-hold-countdown-${calledEntry.id}`}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 800, color: '#86DAFF', fontVariantNumeric: 'tabular-nums' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 800, color: '#F2F7FF', fontVariantNumeric: 'tabular-nums' }}
                         >
                           <Clock style={{ width: 13, height: 13 }} />
                           {holdLabel}
                         </span>
                       )}
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 6 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
                       <button
                         type="button"
                         data-testid="seat-call-on-my-way-btn"
                         disabled={Boolean(callActionBusy)}
                         onClick={() => handleSeatCallAction(calledEntry, 'on_my_way')}
                         style={{
+                          minHeight: 44,
                           padding: '9px 10px',
                           borderRadius: 6,
                           border: '1.5px solid #10B981',
@@ -862,19 +980,41 @@ export default function PlayerWaitlistPage() {
                           cursor: 'pointer',
                         }}
                       >
-                        On My Way (10m)
+                        On My Way / Acknowledge Seat Call
                       </button>
+                      {!isSeen && (
+                        <button
+                          type="button"
+                          data-testid="seat-call-ack-only-btn"
+                          disabled={Boolean(callActionBusy)}
+                          onClick={() => handleAcknowledgeSeatCallOnly(calledEntry)}
+                          style={{
+                            minHeight: 44,
+                            padding: '9px 10px',
+                            borderRadius: 6,
+                            border: '1.5px solid #1054AE',
+                            background: 'rgba(16, 84, 174, 0.25)',
+                            color: '#F2F7FF',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Acknowledge Seat Call
+                        </button>
+                      )}
                       <button
                         type="button"
                         data-testid="seat-call-slide-back-btn"
                         disabled={Boolean(callActionBusy)}
                         onClick={() => handleSeatCallAction(calledEntry, 'slide_back')}
                         style={{
+                          minHeight: 44,
                           padding: '9px 10px',
                           borderRadius: 6,
-                          border: '1.5px solid #86DAFF',
-                          background: 'rgba(134, 218, 255, 0.12)',
-                          color: '#86DAFF',
+                          border: '1.5px solid #445E77',
+                          background: 'rgba(10, 25, 47, 0.9)',
+                          color: '#F2F7FF',
                           fontSize: 12,
                           fontWeight: 800,
                           cursor: 'pointer',
@@ -888,6 +1028,7 @@ export default function PlayerWaitlistPage() {
                         disabled={Boolean(callActionBusy)}
                         onClick={() => handleSeatCallAction(calledEntry, 'pass')}
                         style={{
+                          minHeight: 44,
                           padding: '9px 10px',
                           borderRadius: 6,
                           border: '1px solid rgba(239, 68, 68, 0.5)',

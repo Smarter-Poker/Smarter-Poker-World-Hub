@@ -148,6 +148,89 @@ function formatUsd(amount, signed = false) {
   return `$${absFormatted}`;
 }
 
+export function normalizePromo1099MiscYtd(rawPromo, fallbackYear) {
+  const src = rawPromo && typeof rawPromo === 'object' && !Array.isArray(rawPromo) ? rawPromo : {};
+  const thresholdRaw = Number(src.threshold_usd);
+  const thresholdUsd = Number.isFinite(thresholdRaw) && thresholdRaw > 0 ? thresholdRaw : 600;
+
+  let totalUsd = 0;
+  if (src.total_cents !== undefined && src.total_cents !== null && Number.isFinite(Number(src.total_cents))) {
+    totalUsd = Math.max(0, Number(src.total_cents) / 100);
+  } else if (src.total_usd !== undefined && src.total_usd !== null && Number.isFinite(Number(src.total_usd))) {
+    totalUsd = Math.max(0, Number(src.total_usd));
+  }
+  const totalCents = Math.round(totalUsd * 100);
+  const tinOnFile = Boolean(src.tin_on_file ?? src.w9_on_file);
+  const requiresTin = src.requires_tin !== undefined && src.requires_tin !== null
+    ? Boolean(src.requires_tin)
+    : totalUsd >= thresholdUsd;
+
+  const formatCategoryLabel = (key) =>
+    sanitizeTaxAscii(String(key || 'Promotional Award'))
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const breakdown = [];
+  if (Array.isArray(src.breakdown)) {
+    src.breakdown.forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const amt = item.amount_cents != null && Number.isFinite(Number(item.amount_cents))
+        ? Math.max(0, Number(item.amount_cents) / 100)
+        : Math.max(0, Number(item.amount_usd ?? item.total_usd ?? item.amount ?? 0) || 0);
+      const label = sanitizeTaxAscii(item.label || item.category_label || formatCategoryLabel(item.category || item.type || `Category ${idx + 1}`));
+      breakdown.push({
+        id: sanitizeTaxAscii(item.category || item.type || `cat-${idx + 1}`),
+        label,
+        amount_usd: amt,
+        count: Math.max(0, Math.trunc(Number(item.count ?? item.awards_count ?? 0) || 0)),
+      });
+    });
+  } else if (src.breakdown && typeof src.breakdown === 'object') {
+    for (const [catKey, val] of Object.entries(src.breakdown)) {
+      if (SENSITIVE_TIN_KEYS.includes(catKey)) continue;
+      if (val && typeof val === 'object') {
+        const amt = val.amount_cents != null && Number.isFinite(Number(val.amount_cents))
+          ? Math.max(0, Number(val.amount_cents) / 100)
+          : Math.max(0, Number(val.amount_usd ?? val.total_usd ?? val.amount ?? 0) || 0);
+        breakdown.push({
+          id: sanitizeTaxAscii(catKey),
+          label: sanitizeTaxAscii(val.label || formatCategoryLabel(catKey)),
+          amount_usd: amt,
+          count: Math.max(0, Math.trunc(Number(val.count ?? 0) || 0)),
+        });
+      } else if (Number.isFinite(Number(val))) {
+        breakdown.push({
+          id: sanitizeTaxAscii(catKey),
+          label: formatCategoryLabel(catKey),
+          amount_usd: Math.max(0, Number(val)),
+          count: 0,
+        });
+      }
+    }
+  }
+
+  const progressPct = Math.min(100, Math.max(0, Math.round((totalUsd / thresholdUsd) * 1000) / 10));
+  const remainingUsd = Math.max(0, Math.round((thresholdUsd - totalUsd) * 100) / 100);
+
+  return {
+    year: Number(src.year ?? fallbackYear) || fallbackYear,
+    total_usd: totalUsd,
+    total_cents: totalCents,
+    threshold_usd: thresholdUsd,
+    progress_pct: progressPct,
+    remaining_usd: remainingUsd,
+    threshold_reached: totalUsd >= thresholdUsd,
+    requires_tin: requiresTin,
+    tin_on_file: tinOnFile,
+    w9_badge_label: tinOnFile
+      ? 'W-9 Verified On File'
+      : 'W-9 Required At Cage Before $600 Payout',
+    breakdown,
+  };
+}
+
 export function normalizeTaxStatement(raw, fallbackYear) {
   const root = raw?.data && typeof raw.data === 'object' ? raw.data : (raw || {});
   const summary = (root.summary && typeof root.summary === 'object')
@@ -265,9 +348,14 @@ export function normalizeTaxStatement(raw, fallbackYear) {
       ? Math.round(Number(root.totals.net_cents))
       : Math.round(netWinLoss * 100);
   const resolvedPlayerId = root.player_id || summary.player_id || null;
+  const resolvedYear = Number(root.year ?? fallbackYear) || fallbackYear;
+  const promo1099MiscYtd = normalizePromo1099MiscYtd(
+    root.promo_1099_misc_ytd ?? summary.promo_1099_misc_ytd,
+    resolvedYear
+  );
 
   return {
-    year: Number(root.year ?? fallbackYear) || fallbackYear,
+    year: resolvedYear,
     player_id: resolvedPlayerId,
     player_name: root.player_name || root.display_name || null,
     generated_at: root.generated_at || null,
@@ -295,6 +383,7 @@ export function normalizeTaxStatement(raw, fallbackYear) {
     net_win_loss: netWinLoss,
     venues,
     w2g_events: w2gEvents,
+    promo_1099_misc_ytd: promo1099MiscYtd,
     vouchers,
   };
 }
@@ -790,6 +879,136 @@ export default function PlayerTaxCenterPage() {
                     </div>
                   )}
                 </section>
+
+                {/* IRS Form 1099-MISC Promotional Winnings (YTD) Tracker (P6-17) */}
+                {(() => {
+                  const promo = activeStatement.promo_1099_misc_ytd
+                    || normalizePromo1099MiscYtd(null, selectedYear);
+                  const w9Verified = promo.tin_on_file;
+                  const nearOrOverThreshold = promo.requires_tin || promo.total_usd >= promo.threshold_usd * 0.75;
+                  return (
+                    <section
+                      className="cmd-panel overflow-hidden"
+                      data-testid="promo-1099-misc-ytd-card"
+                      aria-labelledby="promo-1099-misc-heading"
+                    >
+                      <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <DollarSign className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
+                          <div>
+                            <h2 id="promo-1099-misc-heading" className="font-semibold text-[#F2F7FF]">
+                              IRS Form 1099-MISC Promotional Winnings (YTD)
+                            </h2>
+                            <p className="text-xs text-[#9FB3C8]">
+                              {`High Hands, Splash Pots & Freeroll Awards Tracked Toward $${promo.threshold_usd.toFixed(2)} Threshold`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          data-testid="promo-1099-w9-status-badge"
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${
+                            w9Verified
+                              ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                              : nearOrOverThreshold
+                                ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
+                                : 'bg-[#1054AE]/25 border-[#1054AE] text-[#F2F7FF]'
+                          }`}
+                        >
+                          {w9Verified ? (
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{promo.w9_badge_label}</span>
+                        </span>
+                      </div>
+
+                      <div className="p-4 space-y-4">
+                        <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                          <div>
+                            <div className="text-xs text-[#9FB3C8]">
+                              {`${promo.year} Promotional Winnings YTD`}
+                            </div>
+                            <div
+                              data-testid="promo-1099-total-usd"
+                              className="text-2xl font-extrabold text-[#F2F7FF] tabular-nums mt-0.5"
+                            >
+                              {formatUsd(promo.total_usd)}
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <div className="text-xs text-[#9FB3C8]">IRS 1099-MISC Threshold</div>
+                            <div className="text-sm font-bold text-[#BDD0E2] tabular-nums mt-0.5">
+                              {promo.threshold_reached
+                                ? `${formatUsd(promo.threshold_usd)} Threshold Reached`
+                                : `${formatUsd(promo.remaining_usd)} Below ${formatUsd(promo.threshold_usd)} Threshold`}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Progress Bar Toward $600.00 Threshold */}
+                        <div className="space-y-1.5">
+                          <div
+                            role="progressbar"
+                            aria-label="IRS Form 1099-MISC Threshold Progress"
+                            aria-valuemin={0}
+                            aria-valuemax={promo.threshold_usd}
+                            aria-valuenow={Math.min(promo.threshold_usd, Math.round(promo.total_usd * 100) / 100)}
+                            className="w-full h-3 rounded-full bg-[#040D18] border border-[#445E77] overflow-hidden"
+                          >
+                            <div
+                              data-testid="promo-1099-progress-fill"
+                              className={`h-full transition-all ${
+                                promo.threshold_reached && !w9Verified
+                                  ? 'bg-[#EF4444]'
+                                  : 'bg-[#10B981]'
+                              }`}
+                              style={{ width: `${promo.progress_pct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-[#9FB3C8] tabular-nums">
+                            <span>$0.00</span>
+                            <span>{`${promo.progress_pct.toFixed(1)}% Of ${formatUsd(promo.threshold_usd)}`}</span>
+                            <span>{formatUsd(promo.threshold_usd)}</span>
+                          </div>
+                        </div>
+
+                        {/* Category Breakdown */}
+                        {promo.breakdown.length > 0 ? (
+                          <div
+                            data-testid="promo-1099-breakdown-list"
+                            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"
+                          >
+                            {promo.breakdown.map((cat) => (
+                              <div
+                                key={cat.id}
+                                className="cmd-inset rounded-xl p-3 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-[#F2F7FF] truncate">{cat.label}</div>
+                                  {cat.count > 0 && (
+                                    <div className="text-[11px] text-[#9FB3C8]">
+                                      {`${cat.count} ${cat.count === 1 ? 'Award' : 'Awards'}`}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-sm font-extrabold text-[#10B981] tabular-nums shrink-0">
+                                  {formatUsd(cat.amount_usd)}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#9FB3C8]">
+                            No Reportable Promotional Awards Recorded In {promo.year} Yet.
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 {/* W-2G Reported Tax Events */}
                 <section className="cmd-panel overflow-hidden" aria-labelledby="w2g-events-heading">

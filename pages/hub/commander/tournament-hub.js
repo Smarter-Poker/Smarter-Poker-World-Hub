@@ -25,6 +25,7 @@ import {
 import SEOHead from '../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import TournamentLiveMediaCard from '../../../src/components/commander/player/TournamentLiveMediaCard';
+import CalendarSubscribeButton from '../../../src/components/commander/CalendarSubscribeButton';
 import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
 import { getAccessToken } from '../../../src/lib/authUtils';
@@ -232,6 +233,14 @@ export default function TournamentOverviewPage() {
                     );
                   })}
                 </section>
+
+                {cleanId && (
+                  <CalendarSubscribeButton
+                    tournamentId={cleanId}
+                    venueId={tournament?.venue_id || null}
+                    label="Add Tournament To Calendar (.ICS)"
+                  />
+                )}
 
                 {cleanId && (
                   <div id="tournament-live-media-section">

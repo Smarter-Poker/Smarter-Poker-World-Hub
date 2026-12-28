@@ -24,6 +24,9 @@ import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUti
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import VenueLiveSnapshotBadges from '../../../../src/components/commander/player/VenueLiveSnapshotBadges';
+import ExpressDoorPassModal from '../../../../src/components/commander/ExpressDoorPassModal';
+import CalendarSubscribeButton from '../../../../src/components/commander/CalendarSubscribeButton';
+import LeagueCareerHallOfFamePanel from '../../../../src/components/commander/LeagueCareerHallOfFamePanel';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 
@@ -290,6 +293,13 @@ export default function VenueDetail() {
 
           <VenueLiveSnapshotBadges venueId={venue.id || id} />
 
+          <ExpressDoorPassModal venueId={venue.id || id} venueName={venue.name} />
+
+          <CalendarSubscribeButton
+            venueId={venue.id || id}
+            label="Venue Tournament Calendar (.ICS)"
+          />
+
           {/* Live Games */}
           <section>
             <h2 className="text-lg font-semibold text-white mb-3">{t('hub_venues')}</h2>
@@ -422,6 +432,14 @@ export default function VenueDetail() {
               </div>
             </section>
           )}
+
+          <LeagueCareerHallOfFamePanel
+            venueId={venue.id || id}
+            venueName={venue.name}
+            mounted={true}
+            collapsible={true}
+            defaultOpen={true}
+          />
         </main>
       </div>
     </>

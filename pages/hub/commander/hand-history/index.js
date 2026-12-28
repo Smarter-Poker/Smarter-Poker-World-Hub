@@ -72,26 +72,45 @@ function CardDisplay({ cards }) {
 function HandCard({ hand, onClick }) {
   const isWinner = hand.result === 'won';
   const profitDisplay = formatHandProfitDisplay(hand.profit);
+  const isRfidStream = Boolean(hand.rfid_captured) && hand.embargo_cleared !== false;
+  const showdownCards = Array.isArray(hand.showdown_cards) ? hand.showdown_cards : [];
+  const hasShowdownBadge = isRfidStream && (Boolean(hand.has_showdown_cards) || showdownCards.length > 0);
 
   return (
     <button
       type="button"
       onClick={() => onClick(hand)}
-      className="w-full cmd-panel p-4 text-left hover:shadow-[0_0_15px_rgba(34,211,238,0.15)] hover:border-[#22D3EE]/50 transition-all"
+      className="w-full cmd-panel p-4 text-left hover:border-[#1054AE] transition-all"
     >
-      <div className="flex items-start justify-between mb-3">
+      <div className="flex items-start justify-between mb-3 gap-2">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="text-sm font-medium text-[#9FB3C8]">Hand #{hand.hand_number}</span>
             {isWinner && (
               <span className="px-2 py-0.5 bg-[#10B981]/15 text-[#10B981] text-xs font-medium rounded border border-[#10B981]/30">
                 Won
               </span>
             )}
+            {isRfidStream && (
+              <span
+                data-testid="rfid-stream-hand-badge"
+                className="px-2 py-0.5 bg-[#1054AE]/30 text-[#F2F7FF] text-xs font-bold rounded border border-[#1054AE]"
+              >
+                RFID Stream
+              </span>
+            )}
+            {hasShowdownBadge && (
+              <span
+                data-testid="rfid-showdown-badge"
+                className="px-2 py-0.5 bg-[#10B981]/15 text-[#10B981] text-xs font-bold rounded border border-[#10B981]/40"
+              >
+                Hole-Card Showdown
+              </span>
+            )}
           </div>
           <p className="text-sm text-[#9FB3C8]">{hand.game_type}</p>
         </div>
-        <div className="text-right">
+        <div className="text-right shrink-0">
           <p className={`font-semibold ${profitDisplay.className}`}>
             {profitDisplay.text}
           </p>
@@ -100,10 +119,32 @@ function HandCard({ hand, onClick }) {
       </div>
 
       {/* Player Cards */}
-      <div className="mb-3">
-        <p className="text-xs text-[#9FB3C8] mb-1">Your Hand</p>
-        <CardDisplay cards={hand.player_cards} />
-      </div>
+      {hand.player_cards && hand.player_cards.length > 0 && (
+        <div className="mb-3">
+          <p className="text-xs text-[#9FB3C8] mb-1">Your Hand</p>
+          <CardDisplay cards={hand.player_cards} />
+        </div>
+      )}
+
+      {/* Embargo-Cleared RFID Showdown Hole Cards */}
+      {hasShowdownBadge && showdownCards.length > 0 && (
+        <div className="mb-3" data-testid="rfid-showdown-cards-preview">
+          <p className="text-xs text-[#BDD0E2] mb-1">Stream Showdown Cards (Delay Cleared)</p>
+          <div className="flex flex-wrap gap-2">
+            {showdownCards.slice(0, 4).map((sd, sIdx) => (
+              <div
+                key={`sd-${sd.seat || sIdx}`}
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#040D18] border border-[#445E77]"
+              >
+                {sd.seat && (
+                  <span className="text-[11px] font-semibold text-[#9FB3C8]">{`S${sd.seat}`}</span>
+                )}
+                <CardDisplay cards={sd.cards} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Board */}
       {hand.board && hand.board.length > 0 && (
@@ -137,9 +178,19 @@ function SessionCard({ session, onSelect }) {
       <div className="absolute bottom-3 left-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
       <div className="absolute bottom-3 right-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
 
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-semibold text-white">{session.venue_name}</h3>
-        <ChevronRight className="w-5 h-5 text-[#9FB3C8]" />
+      <div className="flex items-center justify-between mb-2 gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h3 className="font-semibold text-white">{session.venue_name}</h3>
+          {Boolean(session.has_rfid_stream || (Number(session.rfid_hands_count) || 0) > 0) && (
+            <span
+              data-testid="session-rfid-stream-badge"
+              className="px-2 py-0.5 rounded bg-[#1054AE]/30 border border-[#1054AE] text-xs font-bold text-[#F2F7FF]"
+            >
+              RFID Stream
+            </span>
+          )}
+        </div>
+        <ChevronRight className="w-5 h-5 text-[#9FB3C8] shrink-0" />
       </div>
 
       <p className="text-sm text-[#9FB3C8] mb-3">{session.game_type}</p>
@@ -180,18 +231,20 @@ export default function HandHistoryPage() {
   const { filters: _hf, setFilter: _setHF } = usePersistedFilters('commander-hand-history', { filter: 'all' });
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState(_hf.filter);
+  const [sessionSourceFilter, setSessionSourceFilter] = useState('all');
   // Sync non-text filter changes to localStorage; clear search when switching filter tab
   useEffect(() => { _setHF('filter', filter); setSearchQuery(''); }, [filter, _setHF]);
 
   useEffect(() => {
-    fetchSessions();
-  }, []);
+    fetchSessions(sessionSourceFilter);
+  }, [sessionSourceFilter]);
 
-  async function fetchSessions(signal) {
+  async function fetchSessions(sourceMode = 'all') {
     setLoading(true);
     try {
       const token = getAccessToken();
-      const res = await fetch('/api/commander/hands/sessions', {
+      const qs = sourceMode === 'rfid' ? '?source=rfid' : '';
+      const res = await fetch(`/api/commander/hands/sessions${qs}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
@@ -207,11 +260,12 @@ export default function HandHistoryPage() {
     }
   }
 
-  async function fetchHands(gameId) {
+  async function fetchHands(gameId, sourceMode = 'all') {
     setHandsLoading(true);
     try {
       const token = getAccessToken();
-      const res = await fetch(`/api/commander/hands/game/${gameId}?limit=50`, {
+      const sourceQs = sourceMode === 'rfid' ? '&source=rfid' : '';
+      const res = await fetch(`/api/commander/hands/game/${gameId}?limit=50${sourceQs}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
@@ -229,7 +283,20 @@ export default function HandHistoryPage() {
 
   function handleSelectSession(session) {
     setSelectedSession(session);
-    fetchHands(session.game_id);
+    const initialMode = filter === 'rfid' || sessionSourceFilter === 'rfid' ? 'rfid' : 'all';
+    if (sessionSourceFilter === 'rfid' && filter !== 'rfid') {
+      setFilter('rfid');
+    }
+    fetchHands(session.game_id, initialMode);
+  }
+
+  function handleFilterChange(nextFilter) {
+    const prevWasRfid = filter === 'rfid';
+    const nextIsRfid = nextFilter === 'rfid';
+    setFilter(nextFilter);
+    if (selectedSession && prevWasRfid !== nextIsRfid) {
+      fetchHands(selectedSession.game_id, nextIsRfid ? 'rfid' : 'all');
+    }
   }
 
   function handleHandClick(hand) {
@@ -242,6 +309,9 @@ export default function HandHistoryPage() {
   }
 
   const filteredHands = hands.filter(hand => {
+    // Never render any un-elapsed embargoed RFID hand client-side either
+    if (hand.embargo_cleared === false) return false;
+    if (filter === 'rfid' && !hand.rfid_captured) return false;
     if (filter === 'won' && hand.result !== 'won') return false;
     if (filter === 'lost' && hand.result !== 'lost') return false;
     return true;
@@ -324,16 +394,19 @@ export default function HandHistoryPage() {
               </div>
 
               {/* Filters */}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {[
                   { id: 'all', label: 'All Hands' },
+                  { id: 'rfid', label: 'RFID Stream Hands' },
                   { id: 'won', label: 'Won' },
                   { id: 'lost', label: 'Lost' }
                 ].map(f => (
                   <button
                     key={f.id}
-                    onClick={() => setFilter(f.id)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${filter === f.id
+                    type="button"
+                    data-testid={`hand-filter-pill-${f.id}`}
+                    onClick={() => handleFilterChange(f.id)}
+                    className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium transition-colors ${filter === f.id
                       ? 'cmd-tab cmd-tab--active'
                       : 'cmd-tab'
                       }`}
@@ -370,7 +443,27 @@ export default function HandHistoryPage() {
           ) : (
             /* Sessions List */
             <div className="space-y-4">
-              <h2 className="font-semibold text-white">Recent Sessions</h2>
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <h2 className="font-semibold text-white">Recent Sessions</h2>
+                <div className="flex gap-2">
+                  {[
+                    { id: 'all', label: 'All Sessions' },
+                    { id: 'rfid', label: 'RFID Stream Hands' },
+                  ].map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      data-testid={`session-filter-pill-${pill.id}`}
+                      onClick={() => setSessionSourceFilter(pill.id)}
+                      className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
+                        sessionSourceFilter === pill.id ? 'cmd-tab cmd-tab--active' : 'cmd-tab'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {sessions.length > 0 ? (
                 <div className="space-y-3">
