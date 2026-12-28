@@ -8,11 +8,15 @@ import { readAlongPlan, voiceHashFromUrl } from '../../../lib/academy/readAlong.
 // environment assets out of the server compilation and the normal movie path.
 import { loadFilmStudio } from './loadFilmStudio.mjs';
 import { masterUrl } from './masterUrl.mjs';
+import dynamic from 'next/dynamic';
 import styles from './PageFilm.module.css';
+
+const AcademySeatView = dynamic(() => import('./AcademySeatView'), { ssr: false });
 
 function LiveScene({ topic, page, index, lang }) {
   const canvas = useRef(null);
   const audio = useRef(null);
+  const [diagram, setDiagram] = useState(null);
   const [beat, setBeat] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -66,6 +70,7 @@ function LiveScene({ topic, page, index, lang }) {
           const { filmPlan, studio } = await loadFilmStudio();
           if (signal.aborted) return;
           const plan = filmPlan(page,language,url,track.duration,timings,topic);
+          if (plan.seats) setDiagram({ seats: plan.seats, active: plan.active });
           draw = await studio(surface,plan,'/images/smarterdesign/headers/'+scenes[topic]+'-scene.webp',signal);
           paint();
         } catch { fail(); }
@@ -82,7 +87,8 @@ function LiveScene({ topic, page, index, lang }) {
     };
   },[lesson,topic,language,page,index,attempt]);
   return <div className={styles.player}>
-    <div className={styles.stage} hidden={failed}>
+    {diagram && beat && !beat.cards.length && !beat.count && !failed && <AcademySeatView {...diagram} />}
+    <div className={styles.stage} hidden={failed || Boolean(diagram && beat && !beat.cards.length && !beat.count)}>
       <canvas ref={canvas} aria-hidden="true" />
       {!beat && <span role="status">{es ? 'Preparando la escena…' : 'Preparing the scene…'}</span>}
       {beat && <div className={beat.cards.length ? styles.cards : styles.copy} aria-hidden="true">

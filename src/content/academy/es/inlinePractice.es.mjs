@@ -24,7 +24,7 @@ const TEXT = {
   "Shortcut": "Aproximación",
   "Mental Estimate": "Estimación mental",
   "Exact Deck Math": "Cálculo exacto con la baraja",
-  "Hit By River (2 Cards)": "Completar antes de acabar el river (2 cartas)",
+  "Hit By River (2 Cards)": "Completar en el turn o en el river (2 cartas)",
   "Hit On River (1 Card)": "Completar en el river (1 carta)",
   "Break-Even Pot Odds": "Equidad necesaria para igualar",
   ":1 Pot Price": ":1 ofrecido por el bote",
@@ -48,20 +48,21 @@ const TEXT = {
   "Underdog Hand": "Mano no favorita",
   "Win:": "Victoria:",
   "Chop / Tie:": "Empate:",
-  "100BB Net EV Edge": "Valor esperado neto de la favorita en un bote de 100 BB (50 BB por jugador)",
+  "Net EV In A 100 BB Pot": "Valor esperado neto en un bote de 100 BB",
   "Underdog Crack Rate": "Frecuencia con la que pierde la favorita",
   "Underdog Break-Even Odds": "Relación mínima entre el bote y el costo de igualar para la mano no favorita",
   "Domination & Equity Takeaway:": "Qué nos dicen el dominio y la equidad:",
-  "100BB Deep Note:": "Con 100 ciegas grandes:",
+  "All-In Equity And Stack Depth:": "Equidad en un all-in y profundidad de las pilas:",
+  "With 50 BB each in a 100 BB pot and no fees, the net EV shown is for the first hand. Deeper stacks change how much you risk, but the same two hands keep the same preflop all-in equity.": "El valor esperado neto corresponde a la primera mano. Cada jugador aporta 50 BB al bote de 100 BB y no hay comisión. Con más fichas cambia la cantidad que arriesgas. La equidad de estas dos manos en un all-in preflop sigue siendo la misma.",
   "Play-Credit Educational Math Simulation Of 100-Session Variance": "Simulación educativa de 100 sesiones con créditos de práctica",
   "100-Session Variance & Bankroll Simulator": "Simulador de variación y banca durante 100 sesiones",
   "Play-Credit Educational Math Simulation (30,000 Hands / 100 Sessions)": "Simulación con créditos de práctica (30 000 manos en 100 sesiones)",
-  "Run Sample #": "Ver muestra n.º",
+  "Run Sample #": "Ver muestra #",
   "True Win Rate": "Ritmo real de ganancias",
   "Session Bankroll": "Banca de la sesión",
   "Buy-In": "entrada",
   "Session 1": "Sesión 1",
-  "Session 50 (Sample #": "Sesión 50 (muestra n.º",
+  "Session 50 (Sample #": "Sesión 50 (muestra #",
   "Session 100": "Sesión 100",
   "100-Session Result": "Resultado de 100 sesiones",
   "Buy-Ins": "entradas",
@@ -123,7 +124,7 @@ const TEXT = {
   "Interactive 10-Hand Rankings Ladder": "Clasificación interactiva de las diez manos",
   "Hide Kicker & Tie-Breaker Proof": "Ocultar el ejemplo de desempate",
   "Kicker & Tie-Breaker Proof": "Ver cómo se rompe un empate",
-  "Rank #": "Puesto n.º",
+  "Rank #": "Puesto #",
   "Of 10": "de 10",
   "Rarity:": "Frecuencia:",
   "5-Card Freq:": "Frecuencia con cinco cartas:",
@@ -158,13 +159,7 @@ const TEXT = {
   "Chips Increment": "fichas de incremento",
   "New Pot Size": "Nuevo tamaño del bote",
   "Blinds (": "Ciegas (",
-  "Chip Stack Visual For Your": "Fichas para tu subida de",
-  "-Chip Raise": "fichas",
   "Short All-In (TDA Rule 49):": "All-in corto (regla 49 de la TDA):",
-  "If A Short-Stacked Opponent Goes All-In For": "Si un rival con pocas fichas va all-in por",
-  "Chips (A Smaller Increase Than The": "fichas (un aumento menor que las",
-  "-Chip Increment Needed To Reach": "fichas de incremento necesarias para alcanzar",
-  "Chips), The All-In Stands But Does": "fichas), el all-in es válido pero",
   "Not Re-Open Betting": "no reabre las apuestas",
   "For You If Nobody Else Raises. The Original Opener Still Faces Your Full Raise.": "para ti si nadie más sube. Quien abrió aún se enfrenta a tu resubida completa.",
   "Raise To 45 With 100-Value Chip": "Subir a 45 con una ficha de 100",
@@ -407,8 +402,6 @@ const TEXT = {
   "Turn & River Decision Matrix": "Decisiones en el turn y el river",
   "Facing Bet Sizing": "Tamaño de la apuesta rival",
   "Minimum Defense (MDF)": "Frecuencia mínima de defensa (MDF)",
-  "Defend Vs": "Defender frente a",
-  "Bet": "apuesta",
   "Bluff Break-Even (Alpha)": "Punto de equilibrio del farol",
   "Fold Rate Bluffs Need": "Porcentaje de retiradas que necesita el farol",
   "Call Pot Odds Needed": "Precio necesario para igualar",
@@ -417,7 +410,7 @@ const TEXT = {
   "River Action Plan (": "Plan para el river (",
   "Inhale (4s)": "Inhala (4 s)",
   "Breathe Slowly In Through Your Nose": "Inhala despacio por la nariz",
-  "Hold (4s)": "Mantén el aire (4 s)",
+  "Hold (4s)": "Pausa (4 s)",
   "Hold Gently With Relaxed Shoulders": "Mantén el aire suavemente y relaja los hombros",
   "Exhale (4s)": "Exhala (4 s)",
   "Exhale Smoothly Through Your Mouth": "Exhala despacio por la boca",
@@ -465,8 +458,6 @@ const TEXT = {
   "Players": "jugadores",
   "Interactive MTT Push Fold And ICM Bubble Simulator": "Simulador de all-in, retirada y presión de premios en torneos",
   "MTT Short-Stack Push/Fold & ICM Simulator": "Decisiones con pocas fichas e ICM en torneos",
-  "Seat ·": "Asiento ·",
-  "BB Effective ·": "ciegas efectivas ·",
   "Left To Act · Example Range Divisor": "por actuar · Divisor del ejemplo",
   "Example Shove %": "Porcentaje de all-in del ejemplo",
   "Approx. Active Range %": "% aproximado del rango jugable",
@@ -516,9 +507,14 @@ const TEXT = {
 
 // The numbered placeholders refer to the calculated values, even when Spanish reorders them.
 const TEMPLATES = {
+  "CALL (+EV) - Your {0} Exact Equity Beats The {1} Break-Even Threshold By {2} Percentage Point.": "IGUALAR (+EV). Tu equidad de {0} supera el mínimo de {1} por {2} punto porcentual.",
+  "FOLD (Call Is -EV) - Your {0} Exact Equity Falls Short Of The {1} Break-Even Threshold By {2} Percentage Point.": "RETIRARSE. Igualar pierde valor. Tu equidad de {0} queda {2} punto porcentual por debajo del mínimo de {1}.",
   "CALL (+EV) - Your {0} Exact Equity Beats The {1} Break-Even Threshold By {2} Percentage Points.": "IGUALAR (+EV). Tu equidad de {0} supera el mínimo de {1} por {2} puntos porcentuales.",
   "FOLD (Call Is -EV) - Your {0} Exact Equity Falls Short Of The {1} Break-Even Threshold By {2} Percentage Points.": "RETIRARSE. Igualar pierde valor. Tu equidad de {0} queda {2} puntos porcentuales por debajo del mínimo de {1}.",
-  "{0} - {1}s": "{0} · {1} s",
+  "Defend Vs {0} Bet": "Defensa ante una apuesta del {0}",
+  "{0} Seat · {1} BB Effective · {2}": "Posición {0} · {1} ciegas grandes efectivas · {2}",
+  "Chip Stack Visual For Your {0}-Chip Raise": "Fichas para tu subida a {0}",
+  "If A Short-Stacked Opponent Goes All-In For {0} Chips (A Smaller Increase Than The {1}-Chip Increment Needed To Reach {2} Chips), The All-In Stands But Does": "Si un rival con pocas fichas va all-in por {0} fichas, el aumento es menor que las {1} fichas necesarias para llegar a {2} fichas. El all-in es válido, pero",
   "CALL (+EV) - Your {0} Exact Equity Beats The {1} Break-Even Threshold By +{2}%.": "IGUALAR (+EV). Tu equidad exacta de {0} supera el mínimo de {1} por {2} puntos porcentuales.",
   "FOLD (-EV) - Your {0} Exact Equity Falls Short Of The {1} Break-Even Threshold By {2}% (Needs Implied Odds To Continue).": "RETIRARSE. Igualar pierde valor. Tu equidad exacta de {0} queda {2} puntos por debajo del mínimo de {1}. Necesitarías ganar más fichas después para justificar igualar.",
   "{0} {1}% versus {2} {3}%": "{0} {1}% contra {2} {3}%",
@@ -529,16 +525,14 @@ const TEMPLATES = {
   "Below Min Legal Raise ({0} Chips)": "Menos de la subida mínima ({0} fichas)",
   "Postflop position advantage {0} out of 5": "Ventaja de posición después del flop: {0} de 5",
   "{0} Checked. Protect Your Bankroll Today - Close The Table, Run The 60-Second Reset, And Review 2 Key Hands Calmly.": "{0}. Cierra la mesa, haz la pausa de un minuto y revisa dos manos con calma para proteger tu presupuesto.",
-  "From {0} At {1}BB With {2} {3} Behind, The Example Starts At {4}%. More Players Behind Increase The Chance Of Facing A Strong Hand.": "Desde {0} con {1} ciegas y {2} {3} por hablar, el ejemplo empieza en {4}%. Cuantos más rivales queden, más probable es encontrar una mano fuerte.",
-  "At {0} With {1}BB, This Bubble Example Cuts The Range By {2} Percentage Points, From {3}% To {4}%. Covering Opponents Can Change Which Hands You Play.": "Desde {0} con {1} ciegas, el ejemplo de burbuja reduce el rango en {2} puntos porcentuales, del {3}% al {4}%. Cubrir a los rivales puede cambiar tu decisión.",
-  "At {0} With {1}BB This Example Narrows The Range From {2}% To {3}%. Actual Final Table Decisions Depend On The Payouts And Every Remaining Stack.": "Desde {0} con {1} ciegas, el ejemplo reduce el rango del {2}% al {3}%. En una mesa final importan los premios y todas las pilas restantes.",
+  "From {0} At {1}BB With {2} {3} Behind, The Example Starts At {4}%. More Players Behind Increase The Chance Of Facing A Strong Hand.": "Desde {0} con {1} ciegas grandes y {2} {3} por hablar, el ejemplo empieza en {4}%. Cuantos más rivales queden por actuar, más probable es que alguno tenga una mano fuerte.",
+  "At {0} With {1}BB, This Bubble Example Cuts The Range By {2} Percentage Points, From {3}% To {4}%. Covering Opponents Can Change Which Hands You Play.": "Desde {0} con {1} ciegas grandes, el ejemplo de burbuja reduce el rango en {2} puntos porcentuales, del {3}% al {4}%. Cubrir a los rivales puede cambiar tu decisión.",
+  "At {0} With {1}BB This Example Narrows The Range From {2}% To {3}%. Actual Final Table Decisions Depend On The Payouts And Every Remaining Stack.": "Desde {0} con {1} ciegas grandes, el ejemplo reduce el rango del {2}% al {3}%. En una mesa final importan los premios y todas las pilas restantes.",
   "Push / Shove: {0}%": "Ir all-in: {0}%",
   "Playable Open / Shove: {0}%": "Abrir o ir all-in: {0}%",
   "(Example Reduction Of {0} Percentage Points)": "(reducción de {0} puntos porcentuales en el ejemplo)",
   "1 In {0}": "1 de cada {0}",
-  "Classic Coin-Flip Race ({0})": "Enfrentamiento casi igualado ({0})",
-  "{0} Gains Implied Odds Deep-Stacked In Position, Realizing Stronger Playability When Hitting Two-Pair, Set, Or Straight Outs.": "Con muchas fichas y posición, {0} gana potencial para cobrar más cuando completa doble pareja, trío o escalera.",
-  "{0} Relies On Strict Implied-Odds Discipline Deep-Stacked, Continuing Only When Stack-To-Call Ratios Exceed {1}:1.": "{0} necesita ganancias futuras suficientes. En este ejemplo continúa si las fichas restantes superan {1} veces el coste de igualar."
+  "Classic Coin-Flip Race ({0})": "Enfrentamiento casi igualado ({0})"
 };
 
 const escapePattern = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -564,7 +558,10 @@ const COUNTED_UNITS = {
 
 function translate(value) {
   if (Object.hasOwn(TEXT, value)) return TEXT[value];
-  const count = /^(\d[\d,]*(?:\.\d+)?) (Chips?|Buy-Ins?|Seconds?|Outs?|Cards?|Bars?|Tilt Triggers?)$/i.exec(value);
+  // Only the breathing exercise has a countdown. Suited ranges also end in “s”.
+  const timer = /^((?:Inhale|Hold|Exhale) \(4s\)) - (\d+)s$/.exec(value);
+  if (timer) return TEXT[timer[1]] + ' · ' + timer[2] + ' s';
+  const count = /^([+-]?\d[\d,]*(?:\.\d+)?) (Chips?|Buy-Ins?|Seconds?|Outs?|Cards?|Bars?|Tilt Triggers?)$/i.exec(value);
   if (count) {
     return count[1] + ' ' + COUNTED_UNITS[count[2].toLowerCase()];
   }

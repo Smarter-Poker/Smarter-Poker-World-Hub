@@ -91,7 +91,7 @@ test('the queue labels say when a card comes back', () => {
   assert.equal(reviewIntervalLabel(1), '1 Day');
   assert.equal(reviewIntervalLabel(2), '1 Week');
   assert.equal(reviewIntervalLabel(3), '3 Weeks');
-  assert.equal(reviewIntervalLabel(4), '2 Months');
+  assert.equal(reviewIntervalLabel(4), '60 Days');
   assert.equal(reviewDueLabel(new Date(NOW.getTime() - 1000).toISOString(), NOW), 'Due Now');
   assert.equal(reviewDueLabel(new Date(NOW.getTime() + DAY / 2).toISOString(), NOW), 'Tomorrow');
   assert.equal(reviewDueLabel(new Date(NOW.getTime() + 5 * DAY).toISOString(), NOW), 'In 5 Days');

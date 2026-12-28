@@ -2231,7 +2231,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'd',
       explanation:
-        `Blockers matter. Holding As reduces opponent's AA from ${combosWithDead('AA')} combos to ${combosWithDead('AA', ['As'])} combos and AK from ${combosWithDead('AK')} to ${combosWithDead('AK', ['As'])}. Add nut-flush and wheel-straight playability, and A5s becomes a standard light 3-bet hand.`,
+        `Blockers matter. Holding A♠ cuts an opponent’s AA from ${combosWithDead('AA')} combos to ${combosWithDead('AA', ['As'])} combos and AK from ${combosWithDead('AK')} to ${combosWithDead('AK', ['As'])}. A5s can also make a nut flush or a five-high straight. That makes it a candidate for a light 3-bet against an opener who folds often enough.`,
     },
     {
       id: 'c33-q5',
@@ -2858,7 +2858,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         { id: 'd', label: `${pct(bluffBreakEven(10, 30), 0)}` },
       ],
       correctOptionId: 'd',
-      explanation: `Bluff break-even = Bet / (Pot + Bet) = 10 / (30 + 10) = ${pct(bluffBreakEven(10, 30), 0)}. The BB misses A-8-3 rainbow often and has few draws, so a small C-bet should get more than ${pct(bluffBreakEven(10, 30), 0)} folds while risking little when the BB does have an Ace.`,
+      explanation: `Bluff break-even = Bet / (Pot + Bet) = 10 / (30 + 10) = ${pct(bluffBreakEven(10, 30), 0)}. If the big blind folds once in four attempts, you win 30 once and lose 10 three times. That is the break-even point for this pure bluff. How often the big blind actually folds depends on their range and how they play it.`,
     },
     {
       id: 'c42-q4',
@@ -3280,7 +3280,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c44-q2',
-      prompt: `You hold As 8s on a flop of Qs 7s 3d (9 clean flush outs = ${pct(hitByRiver(9), 1)} by the river, plus overcard Ace). Villain bets and you decide to check-raise as a semi-bluff. What makes this a good semi-bluff?`,
+      prompt: `You hold As 8s on a flop of Qs 7s 3d (nine unseen spades give you a ${pct(hitByRiver(9), 1)} chance to complete a flush by the river, and your ace is an overcard). You check, your opponent bets and you raise as a semi-bluff. What makes this a good semi-bluff?`,
       category: 'postflop',
       conceptTag: 'nut_flush_draw_semi_bluff',
       reviewTopic: 'bluff-with-a-draw',
@@ -4979,7 +4979,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
     },
     {
       id: 'ex3-q11',
-      prompt: `You flop a big combo draw: Qh Jh on Th 9h 2c (9 heart flush outs + 6 non-heart straight outs: Kc, Kd, Ks, 8c, 8d, 8s = 15 outs to a straight or flush). Why does the Rule of 4 (15 x 4 = ${pct(ruleOfFour(15), 0)}) slightly overestimate your true flop-to-river hit chance (${pct(hitByRiver(15), 1)})?`,
+      prompt: `You flop a big combo draw: Qh Jh on Th 9h 2c (9 heart flush outs + 6 non-heart straight outs: Kc, Kd, Ks, 8c, 8d, 8s = 15 outs to a straight or flush). Why does the Rule of 4 (15 x 4 = ${pct(ruleOfFour(15), 0)}) overestimate your actual flop-to-river hit chance (${pct(hitByRiver(15), 1)})?`,
       category: 'math',
       conceptTag: 'combo_draw_15_outs_exact_vs_rule4',
       reviewTopic: 'estimate-a-draw',
@@ -5008,7 +5008,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         type: 'math',
         heroCards: ['Ac', 'Jd'],
         board: ['Ks', 'Qs', '4c'],
-        caption: `3 clean Tens / 47 unseen flop cards ≈ ${pct(hitOnTurn(3), 1)} (Rule of 2 = ${pct(ruleOfTwo(3), 0)})`,
+        caption: `3 clean tens / 47 unseen cards ≈ ${pct(hitOnTurn(3), 1)} (Rule of 2 = ${pct(ruleOfTwo(3), 0)})`,
       },
       options: [
         { id: 'a', label: '8.5%' },
@@ -5017,7 +5017,7 @@ export const PHASE_EXAM_BANKS = Object.freeze({
         { id: 'd', label: '17.0%' },
       ],
       correctOptionId: 'b',
-      explanation: `Discounting the dirty Ts leaves 3 clean Tens (Th, Td, Tc) out of 47 unseen cards ≈ ${pct(hitOnTurn(3), 1)} on the turn. Calling big flop bets with only a gutshot loses chips quickly.`,
+      explanation: `Discounting the dirty Ts leaves 3 clean Tens (Th, Td, Tc) out of 47 unseen cards ≈ ${pct(hitOnTurn(3), 1)} on the turn. Compare that chance with the price of a call, allowing for any extra chips you might win or lose later.`,
     },
     {
       id: 'ex3-q13',
@@ -6172,7 +6172,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
       { id: 'd', label: 'About 150 extra chips on flush rivers to break even' },
     ],
     correctOptionId: 'c',
-    explanation: `At ${pct(hitOnRiver(9), 1)} (9/46), calling 50 into 150 requires winning about ${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)} extra chips on the river (about 28% of the opponent's 200-chip stack). Against an opponent with 200 behind who pays off flushes, that is very likely.`,
+    explanation: `At ${pct(hitOnRiver(9), 1)} (9/46), calling 50 into 150 requires winning about ${num(impliedOddsNeeded(50, 150, hitOnRiver(9)), 0)} extra chips on the river (about 28% of the opponent's 200-chip stack). You need that much on average across all flush rivers, including the ones where your opponent folds. Having 200 chips left makes the payoff possible, but you still need to estimate how often they will call.`,
   },
   {
     id: 'cap-q14',
@@ -6434,7 +6434,7 @@ export const ALL_ACADEMY_QUESTIONS = Object.freeze([
 
 // The release identifier is part of every saved attempt. Changes to wording, keys
 // or diagrams must ship under a new catalog ID; the integrity suite pins the manifest.
-export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-27-v1';
+export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-28-v1';
 
 for (const question of ALL_ACADEMY_QUESTIONS) {
   // Questions name the lesson they review by topic; the slot id comes from

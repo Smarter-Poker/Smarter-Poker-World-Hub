@@ -493,7 +493,7 @@ function generateEndlessChipDrill(roundNum) {
   });
 
   const breakdown = stacks
-    .map((s) => `${s.count} x ${s.denomination} = ${(s.count * s.denomination).toLocaleString('en-US')} Chips`)
+    .map((s) => `(${s.count} × ${s.denomination})`)
     .join(' + ');
   const bbDepth = (total / blind.bb).toFixed(1);
 
@@ -506,7 +506,7 @@ function generateEndlessChipDrill(roundNum) {
     stacks,
     options,
     correctId,
-    explanation: `Count biggest denomination down: ${breakdown} = ${total.toLocaleString('en-US')} Chips total (${bbDepth} BB at ${blind.label}).`,
+    explanation: `Start with the highest denomination. ${breakdown} = ${total.toLocaleString('en-US')} chips (${bbDepth} BB at ${blind.label}).`,
   };
 }
 
@@ -934,7 +934,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
           <span>
             {isEndless
-              ? `Endless Round #${rushRound} · Procedural Casino Stacks`
+              ? `Chip Rush · Round ${rushRound}`
               : `Drill ${(index % filteredDrills.length) + 1} Of ${filteredDrills.length}`}
           </span>
           <span>
@@ -962,7 +962,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         </div>
       </div>
 
-      {completedSent && (
+      {activeAnswered >= ROUND_TARGET && (
         <div
           role="status"
           style={{
@@ -981,8 +981,8 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           <Award size={16} aria-hidden="true" />
           <span>
             {isEndless
-              ? 'Endless Milestone Reached! Every 5 Rounds Auto-Saves Your Casino Chip Rush Run.'
-              : `Lab Goal Complete! Keep Drilling All ${countLabel(DRILLS.length, 'Scenario')} To Build Instant Live Chip-Reading Reflexes.`}
+              ? 'Endless Goal Reached! Sign In To Save Your Results.'
+              : `Goal Reached! Try All ${countLabel(DRILLS.length, 'Scenario')} To Practice Counting Chips.`}
           </span>
         </div>
       )}

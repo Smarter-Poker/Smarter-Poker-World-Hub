@@ -718,8 +718,10 @@ export default function AcademyCoursePlayerPage({
   );
   const courseGlobalIdx = ALL_COURSES.findIndex((c) => c.id === course.id);
   const nextCourseMeta = courseGlobalIdx >= 0 ? ALL_COURSES[courseGlobalIdx + 1] || null : null;
-  const academyPage = ALL_LESSONS.findIndex(lesson => lesson.id === activeLessonMeta.id) + 1;
+  const lessonNumber = ALL_LESSONS.findIndex(lesson => lesson.id === activeLessonMeta.id) + 1;
   const previousUnit = orderedCourse.previousUnit(activeLessonMeta.id);
+  const quizAvailable = orderedCourse.canTakeAssessment(courseQuizId);
+  const lockedQuiz = courseLang === 'es' ? 'Cuestionario Del Curso · Bloqueado' : 'Course Quiz · Locked';
 
   const courseUrl = `https://smarter.poker/hub/training/academy/${phase.id}/${course.id}`;
   const courseDescription =
@@ -1035,7 +1037,9 @@ export default function AcademyCoursePlayerPage({
                   );
                 })}
                 <div data-course-outline-quiz="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', minHeight: 44 }}>
-                  <Link href={`/hub/training/academy/exam/${courseQuizId}`} data-close-reader-menu="">{courseLang === 'es' ? 'Cuestionario Del Curso' : 'Course Quiz'}</Link>
+                  {quizAvailable
+                    ? <Link href={`/hub/training/academy/exam/${courseQuizId}`} data-close-reader-menu="">{courseLang === 'es' ? 'Cuestionario Del Curso' : 'Course Quiz'}</Link>
+                    : <span aria-disabled="true">{lockedQuiz}</span>}
                   <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
                 </div>
 
@@ -1047,15 +1051,17 @@ export default function AcademyCoursePlayerPage({
               {completedSet.has(activeLessonMeta.id) && <details className={lessonStyles.disclosure}>
                 <summary>{courseLang === 'es' ? 'Recursos Del Curso' : 'Course Resources'}</summary>
                 <div className={lessonStyles.resourceLinks}>
-                  <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
+                  <span>{courseLang === 'es' ? 'Progreso Del Curso' : 'Course Progress'}: {doneInCourse}/{course.lessons.length} {courseLang === 'es' ? 'Lecciones' : 'Lessons'}</span>
                   {verifiedPhase && verifiedPhase === phase?.id && <span data-offline-ready="true">Offline Ready</span>}
                   {shieldActivated && <span role="status">Streak Shield Activated</span>}
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <Link href={`/hub/training/academy/exam/${courseQuizId}`}>{courseLang === 'es' ? 'Tomar El Cuestionario Del Curso' : 'Take Course Quiz'}</Link>
+                    {quizAvailable
+                      ? <Link href={`/hub/training/academy/exam/${courseQuizId}`}>{courseLang === 'es' ? 'Tomar El Cuestionario Del Curso' : 'Take Course Quiz'}</Link>
+                      : <span aria-disabled="true">{lockedQuiz}</span>}
                     <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
                   </span>
-                  <Link href={`/hub/training/academy/exam/${phase.examId}`}>{courseLang === 'es' ? 'Tomar El Examen De La Fase' : 'Take Phase Boss Exam'}</Link>
-                  {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>{courseLang === 'es' ? 'Continuar Al Siguiente Curso' : 'Continue To Next Course'}</Link>}
+                  {orderedCourse.canTakeAssessment(phase.examId) && <Link href={`/hub/training/academy/exam/${phase.examId}`}>{courseLang === 'es' ? 'Tomar El Examen Del Capítulo' : 'Take Chapter Quiz'}</Link>}
+                  {nextCourseMeta && orderedCourse.canReadLesson(nextCourseMeta.lessons[0].id) && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>{courseLang === 'es' ? 'Continuar Al Siguiente Curso' : 'Continue To Next Course'}</Link>}
                   {(coursePct === 100 || phase.number >= 3) && Object.keys(bridgeGameNames).map(gid => (
                     <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{bridgeGameNames[gid] || gid}</Link>
                   ))}
@@ -1114,7 +1120,7 @@ export default function AcademyCoursePlayerPage({
                 {progressFailed && <button className="sd-button" type="button" onClick={() => setProgressRequest(n => n + 1)}>Try Again</button>}
               </> : <>
                 <h1>Complete The Previous Lesson First</h1>
-                <p>Your Next Page Is {orderedCourse.next.title}.</p>
+                <p>Your Next Step Is {orderedCourse.next.title}.</p>
                 <Link className="sd-button sd-primary" href={orderedCourse.next.href}>Go To My Next Page</Link>
               </>}
             </section>
@@ -1367,7 +1373,7 @@ export default function AcademyCoursePlayerPage({
                   <>
                     <LessonCanvas
                       readerPage={readerPage} offlineStudy={offlineStudy} onReaderPageChange={changeReaderPage} onReaderPageVisible={offlineStudy ? undefined : rememberVisiblePage}
-                      onGuestReaderProofInvalid={resetGuestPreview} readerToolsHost={readerToolsHost} lessonNumber={academyPage} totalLessons={ALL_LESSONS.length}
+                      onGuestReaderProofInvalid={resetGuestPreview} readerToolsHost={readerToolsHost} lessonNumber={lessonNumber} totalLessons={ALL_LESSONS.length}
                       readerUserId={authUser?.id || null} readerAccountPending={readerAccountPending}
                       readerCompleted={completedSet.has(activeLessonMeta.id)}
                       readerMaxPage={progress?.readerPages?.[activeLessonMeta.id] || 1}

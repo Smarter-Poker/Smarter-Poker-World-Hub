@@ -74,14 +74,14 @@ test('every Academy surface that draws a card names it with the shared builder',
   assert.match(lessonCard, /<span aria-hidden="true" style=\{\{ display: 'contents' \}\}>\s*<TableCard/);
 
   const exam = read('pages/hub/training/academy/exam/[examId].js');
-  assert.match(exam, /role="img" aria-label=\{cardAccessibleName\(card\)\}[\s\S]{0,160}<span aria-hidden="true"[\s\S]{0,80}<TableCard card=\{card\}/);
+  assert.match(exam, /role="img" aria-label=\{cardAccessibleName\(card, undefined, lang\)\}[\s\S]{0,160}<span aria-hidden="true"[\s\S]{0,80}<TableCard card=\{card\}/);
 
   const diagram = read(A + 'AcademyHandDiagram.jsx');
   assert.match(diagram, /handDiagramAccessibleName\(/);
   assert.match(diagram, /<div role="img" aria-label=\{label\}[\s\S]{0,120}<div aria-hidden="true">/);
 
   const canvas = read(A + 'LessonCanvas.jsx');
-  assert.match(canvas, /role="img"\s+aria-label=\{cardAccessibleName\(rank, suit\)\}/);
+  assert.match(canvas, /role="img"\s+aria-label=\{cardAccessibleName\(rank, suit, lang\)\}/);
 
   for (const file of ['CheatSheetDrawer.jsx', 'CheatSheetEquityTab.jsx']) {
     assert.match(read(A + file), /role="img"\s+aria-label=\{cardAccessibleName\(tok\)\}/, file);
@@ -235,8 +235,8 @@ const CONTRAST_PAIRS = [
   { what: 'anatomy suit word', fg: '#ff7d87', layers: ['#123d58'], inFile: A + 'LessonReader.module.css' },
   { what: 'card captions', fg: '#cedeeb', layers: ['#123d58'], inFile: A + 'LessonReader.module.css' },
   { what: 'calculation steps', fg: '#b9cfdc', layers: ['#123d58'], inFile: A + 'LessonReader.module.css' },
-  { what: 'table seat', fg: '#d4e2e9', layers: ['#152c3b'], inFile: A + 'LessonReader.module.css' },
-  { what: 'active table seat', fg: '#ffffff', layers: ['#125079'], inFile: A + 'LessonReader.module.css' },
+  { what: 'table seat', fg: '#ffffff', layers: ['#091827'], inFile: A + 'AcademySeatView.jsx' },
+  { what: 'active table seat', fg: '#051322', layers: ['#ffda82'], inFile: A + 'AcademySeatView.jsx' },
   { what: 'answer option', fg: '#edf7ff', layers: ['#193145'], inFile: A + 'LessonReader.module.css' },
   { what: 'answer option, correct', fg: '#edf7ff', layers: ['#123b32'], inFile: A + 'LessonReader.module.css' },
   { what: 'answer option, retry', fg: '#edf7ff', layers: ['#3c2b27'], inFile: A + 'LessonReader.module.css' },

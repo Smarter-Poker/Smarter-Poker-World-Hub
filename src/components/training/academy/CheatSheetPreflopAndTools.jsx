@@ -227,9 +227,9 @@ const RAKE_STAKES = Object.freeze([
 ]);
 
 const VPIP_PRESETS = Object.freeze([
-  { id: 'loose-45', vpip: 45, label: '45% Loose Limper' },
-  { id: 'splashy-32', vpip: 32, label: '32% Splashy Caller' },
-  { id: 'tag-22', vpip: 22, label: '22% Disciplined TAG' },
+  { id: 'loose-45', vpip: 45, label: '45% VPIP' },
+  { id: 'splashy-32', vpip: 32, label: '32% VPIP' },
+  { id: 'tag-22', vpip: 22, label: '22% VPIP' },
 ]);
 
 export function calculateLiveRakeReality({ stakesId = 'live-1-2', userVpip = 45, baselineVpip = 22 }) {
@@ -650,7 +650,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           </h3>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. Actual Fees And Results Vary.
+          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. VPIP alone does not tell you how often a player raises. Actual fees and results vary.
         </p>
 
         {/* Stakes Selector */}
@@ -688,8 +688,8 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         {/* VPIP Presets */}
         <div style={{ display: 'grid', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Compare Playing Style (VPIP):</span>
-            <strong style={{ fontSize: 12.5, color: '#00D4FF' }}>{userVpip}% VPIP Vs 22% TAG</strong>
+            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Hands Played Voluntarily (VPIP)</span>
+            <strong style={{ fontSize: 12.5, color: '#00D4FF' }}>{userVpip}% VPIP Vs 22% Baseline</strong>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
             {VPIP_PRESETS.map((preset) => {
@@ -722,19 +722,19 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         {/* Rake Outputs */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
-            <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>Est. Rake / Hr</div>
+            <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>Est. Cost / Hr</div>
             <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
               {rakeResult.userHourlyRake.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
             </strong>
           </div>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <div style={{ fontSize: 12, color: '#BAE6FD', fontWeight: 700 }}>100-Hr Drag</div>
+            <div style={{ fontSize: 12, color: '#BAE6FD', fontWeight: 700 }}>Est. Cost Over 100 Hours</div>
             <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
               {rakeResult.drag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}
             </strong>
           </div>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.4)' }}>
-            <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Saved By TAG</div>
+            <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Difference At 22% VPIP</div>
             <strong style={{ fontSize: 16, color: '#4ADE80' }}>
               {rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
             </strong>
@@ -746,7 +746,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
             <>
               Tightening From <strong>{userVpip}%</strong> To <strong>22%</strong> Reduces Estimated Costs By{' '}
               <strong style={{ color: '#4ADE80' }}>{rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> (
-              <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours) In Estimated Fees And Tips.
+              <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours).
             </>
           ) : (
             <>

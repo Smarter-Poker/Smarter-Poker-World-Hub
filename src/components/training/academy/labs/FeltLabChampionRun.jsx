@@ -9,12 +9,15 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { academyRewardReceiptText } from '../../../../lib/academy/rewardReceipts.mjs';
 
 export const CHAMPION_RUN_API = '/api/training/academy/felt-champion-run';
 
 const SUITS = { s: '♠', h: '♥', d: '♦', c: '♣' };
+const SUIT_NAMES = {s:'spades', h:'hearts', d:'diamonds', c:'clubs'};
+const RANK_NAMES = {A:'Ace', K:'King', Q:'Queen', J:'Jack'};
 const RED = new Set(['h', 'd']);
 const ACTION_NAMES = { fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise' };
 
@@ -22,7 +25,7 @@ function Card({ code }) {
   const rank = code.slice(0, -1).replace('T', '10');
   const suit = code.slice(-1);
   return (
-    <span
+    <span role="img" aria-label={`${RANK_NAMES[rank] || rank} of ${SUIT_NAMES[suit]}`}
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 40, height: 52,
         padding: '0 6px', borderRadius: 6, background: '#F8FAFC', fontWeight: 800, fontSize: 18,
@@ -36,7 +39,7 @@ function Card({ code }) {
 
 function CardRow({ cards, label }) {
   return (
-    <div aria-label={label} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <div role="group" aria-label={label} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       {cards.map((code) => <Card key={code} code={code} />)}
     </div>
   );
@@ -159,8 +162,8 @@ export default function FeltLabChampionRun({ onComplete }) {
               <strong style={{ color: row.correct ? '#86EFAC' : '#FCA5A5' }}>
                 {row.correct ? 'Right' : 'Missed'}
               </strong>
-              {' · '}Your Action: {ACTION_NAMES[row.answer] || 'None'}
-              {!row.correct && <> · Best: {row.bestActions.map((a) => ACTION_NAMES[a] || a).join(' Or ')}</>}
+              {' · '}Your Action: {run?.spots?.[row.index]?.options.find(option => option.action === row.answer)?.label || ACTION_NAMES[row.answer] || 'None'}
+              {!row.correct && <> · Best: {row.bestActions.map(a => run?.spots?.[row.index]?.options.find(option => option.action === a)?.label || ACTION_NAMES[a] || a).join(' Or ')}</>}
               <div style={{ fontSize: 13, color: '#CBD5E1' }}>{row.feedback}</div>
             </li>
           ))}
@@ -188,7 +191,7 @@ export default function FeltLabChampionRun({ onComplete }) {
       <CardRow cards={spot.heroCards} label="Your Cards" />
       {spot.board.length > 0 && <CardRow cards={spot.board} label="Shared Cards" />}
       <p style={{ margin: 0, lineHeight: 1.5 }}>{spot.situation}</p>
-      {spot.toCall > 0 && <p style={{ margin: 0, fontWeight: 700 }}>To Call: {spot.toCall} Chips</p>}
+      {spot.toCall > 0 && <p style={{ margin: 0, fontWeight: 700 }}>To Call: {countLabel(spot.toCall, 'Chip')}</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {spot.options.map((option) => (
           <button key={option.action} type="button" className="sd-button" data-champion-action={option.action}

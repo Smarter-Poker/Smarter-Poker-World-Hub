@@ -1,3 +1,4 @@
+import { OPENING_RANGES } from './openingRanges.mjs';
 import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
 import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
@@ -38,16 +39,8 @@ export const SEAT_CONFIGS = [
     targetLabel: 'About 15%',
     accent: '#F87171',
     summary:
-      'First to act with five players behind you. Stick to pairs 55+, suited Aces, suited broadways, AKo-AJo/KQo, and top suited connectors while folding KJo, QJo, and ATo out of position.',
-    hands: new Set([
-      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55',
-      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
-      'KQs', 'KJs', 'KTs', 'K9s',
-      'QJs', 'QTs', 'Q9s',
-      'JTs', 'J9s',
-      'T9s', '98s',
-      'AKo', 'AQo', 'AJo', 'KQo',
-    ]),
+      'First to act with five players behind you. Stick to pairs 55+, suited Aces, suited broadways, AKo-AJo/KQo, and top suited connectors while folding KJo, QJo, and ATo in this seat.',
+    hands: OPENING_RANGES.UTG,
   },
   {
     id: 'HJ',
@@ -57,18 +50,7 @@ export const SEAT_CONFIGS = [
     accent: '#60A5FA',
     summary:
       'One seat closer to the Button. Expand cleanly by adding 44-33, suited K8s-K7s/Q8s/J8s/T8s, the suited gapper 97s and suited connectors 87s through 54s, and offsuit broadways ATo, KJo, and QJo.',
-    hands: new Set([
-      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33',
-      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
-      'KQs', 'KJs', 'KTs', 'K9s', 'K8s', 'K7s',
-      'QJs', 'QTs', 'Q9s', 'Q8s',
-      'JTs', 'J9s', 'J8s',
-      'T9s', 'T8s',
-      '98s', '97s', '87s', '76s', '65s', '54s',
-      'AKo', 'AQo', 'AJo', 'ATo',
-      'KQo', 'KJo',
-      'QJo',
-    ]),
+    hands: OPENING_RANGES.HJ,
   },
   {
     id: 'CO',
@@ -78,23 +60,7 @@ export const SEAT_CONFIGS = [
     accent: '#38BDF8',
     summary:
       'Only the Button and Blinds remain behind you. Open every pocket pair (22+), suited Kings down to K5s, suited Queens down to Q7s, suited gappers, and A9o/KTo/QTo/JTo.',
-    hands: new Set([
-      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33', '22',
-      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
-      'KQs', 'KJs', 'KTs', 'K9s', 'K8s', 'K7s', 'K6s', 'K5s',
-      'QJs', 'QTs', 'Q9s', 'Q8s', 'Q7s',
-      'JTs', 'J9s', 'J8s', 'J7s',
-      'T9s', 'T8s', 'T7s',
-      '98s', '97s',
-      '87s', '86s',
-      '76s', '75s',
-      '65s', '64s',
-      '54s',
-      'AKo', 'AQo', 'AJo', 'ATo', 'A9o',
-      'KQo', 'KJo', 'KTo',
-      'QJo', 'QTo',
-      'JTo',
-    ]),
+    hands: OPENING_RANGES.CO,
   },
   {
     id: 'BTN',
@@ -104,26 +70,7 @@ export const SEAT_CONFIGS = [
     accent: '#4ADE80',
     summary:
       'Guaranteed postflop position against the blinds. Your range widens dramatically to capture dead blinds with all suited Kings, suited Queens down to Q4s, all offsuit Aces, and connected offsuit hands while still folding K8o, Q7o, and 84o.',
-    hands: new Set([
-      'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55', '44', '33', '22',
-      'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
-      'KQs', 'KJs', 'KTs', 'K9s', 'K8s', 'K7s', 'K6s', 'K5s', 'K4s', 'K3s', 'K2s',
-      'QJs', 'QTs', 'Q9s', 'Q8s', 'Q7s', 'Q6s', 'Q5s', 'Q4s',
-      'JTs', 'J9s', 'J8s', 'J7s', 'J6s',
-      'T9s', 'T8s', 'T7s', 'T6s',
-      '98s', '97s', '96s',
-      '87s', '86s', '85s',
-      '76s', '75s',
-      '65s', '64s',
-      '54s', '53s',
-      '43s',
-      'AKo', 'AQo', 'AJo', 'ATo', 'A9o', 'A8o', 'A7o', 'A6o', 'A5o', 'A4o', 'A3o', 'A2o',
-      'KQo', 'KJo', 'KTo', 'K9o',
-      'QJo', 'QTo', 'Q9o',
-      'JTo', 'J9o',
-      'T9o', 'T8o',
-      '98o', '87o',
-    ]),
+    hands: OPENING_RANGES.BTN,
   },
 ];
 
@@ -229,7 +176,7 @@ function describeHand(code, seatConfig) {
     } else {
       playability = gap <= 2
         ? 'These suited ranks can work together in straights, flushes and combination draws.'
-        : 'These cards can make a flush. The gap between them limits the straights you can make using both.';
+        : 'These cards can make a flush. To make a straight with both, the ranks must fit inside five consecutive ranks.';
       dominanceNote = 'A higher flush can beat you. If you make one pair, compare your kicker with the hands likely to call.';
     }
   } else if (r2Idx <= 4) {
@@ -441,11 +388,6 @@ export const ALL_169_HANDS = (() => {
   return list;
 })();
 
-const SB_EXCLUDED_FROM_BTN = new Set([
-  'A3o', 'A2o', 'T8o', '87o',
-  '96s', '85s', '53s', '43s',
-]);
-
 export const SB_SEAT_CONFIG = {
   id: 'SB',
   label: 'SB',
@@ -454,7 +396,7 @@ export const SB_SEAT_CONFIG = {
   accent: '#22D3EE',
   summary:
     'Only the big blind remains, but you will act first after the flop. This practice chart opens roughly 40% of all starting combinations from the small blind. It leaves out button opens such as A-3 offsuit and 9-6 suited.',
-  hands: new Set([...SEAT_CONFIGS[3].hands].filter((h) => !SB_EXCLUDED_FROM_BTN.has(h))),
+  hands: OPENING_RANGES.SB,
 };
 
 export const SNAP_POSITIONS = [
@@ -779,7 +721,7 @@ function dealSnapDrillHand(roundNum = 1) {
       headline = `Fold From ${seatCfg.id} - Save ${code} For ${openSeats.join(' / ')}`;
     }
   } else {
-    headline = `Pure Fold From Every Seat - Avoid Reverse Implied Odds`;
+    headline = `This Chart Folds ${code} From Every Listed Seat`;
   }
 
   return {
@@ -1872,7 +1814,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     data-allow-small="true"
                     aria-label={
                       matrixZoom === 'top_left'
-                        ? 'Top left 7 by 7 pairs and broadways starting hand matrix'
+                        ? 'Top left 7 by 7 starting hand matrix, aces through eights'
                         : '13 by 13 starting hand matrix'
                     }
                   >
@@ -2228,7 +2170,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                     <AlertTriangle size={18} color="#F87171" />
                   )}
                   <span style={{ fontWeight: 800, fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
-                    {selectedAnswer === currentQuestion.correct ? 'Spot On · ' : 'Watch That Domination · '}
+                    {selectedAnswer === currentQuestion.correct ? 'Spot On · ' : 'Review The Range · '}
                     {currentQuestion.headline}
                   </span>
                 </div>
@@ -2594,7 +2536,7 @@ export default function HandMatrixTierLab({ initialMode = 'explore', onComplete,
                   >
                     {snapSpot.openSeats.length > 0
                       ? `Opens From: ${snapSpot.openSeats.join(', ')}`
-                      : 'Opens From: None (Fold All Seats)'}
+                      : 'Fold From Every Listed Seat'}
                   </span>
                 </div>
 

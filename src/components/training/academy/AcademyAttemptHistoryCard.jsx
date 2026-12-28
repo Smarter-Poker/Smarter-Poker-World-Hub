@@ -52,11 +52,11 @@ function formatAttemptLabel(attempt) {
   }
   if (type === 'phase_exam' || SHAREABLE_PHASE_SLUGS.has(targetId)) {
     const phase = getPhaseById(targetId);
-    return phase ? `Phase ${phase.number} Boss Exam: ${phase.examTitle}` : `Boss Exam (${targetId})`;
+    return phase ? `Chapter ${phase.number}: ${phase.examTitle}` : `Boss Exam (${targetId})`;
   }
   const course = getCourseById(targetId);
   if (course) {
-    const suffix = type === 'course_testout' ? 'Rapid Test-Out' : 'Course Quiz';
+    const suffix = type === 'course_testout' ? 'Rapid Test-Out' : 'Quiz';
     return `Course ${course.number} ${suffix}: ${course.title}`;
   }
   return targetId || 'Academy Assessment';

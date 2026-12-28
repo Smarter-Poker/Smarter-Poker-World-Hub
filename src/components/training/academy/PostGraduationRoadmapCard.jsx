@@ -7,6 +7,7 @@
  * ===========================================================================
  */
 
+import { buildDays31To60Roadmap } from '../../../lib/academy/academyRoadmap.mjs';
 import { reviewedGameId } from '../../../lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
 import Link from 'next/link';
@@ -26,193 +27,6 @@ const CHAPTER_BRIDGE_PHASES = [1, 2, 3, 4, 5];
 
 const PRACTICE_SESSION_PHASES = [1, 2, 3, 4];
 
-const DEFAULT_ROADMAPS = {
-  live_cash: {
-    trackTitle: 'Live 1/2 & 1/3 Cash Game Transition',
-    summary: 'Move From Zero-To-Hero Fundamentals Into Confident 100bb Live Cash Execution.',
-    weeks: [
-      {
-        week: 5,
-        days: 'Days 31-37',
-        title: 'Preflop Discipline & Isolation Raises',
-        focus: 'Punish Multiway Limpers In Position And Defend Your Big Blind Profitably.',
-        gameId: 'cash-001',
-        toolHref: '/tools/iso-calculator',
-        toolLabel: 'Iso-Raise Calculator',
-        dailyGoal: '15 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 6,
-        days: 'Days 38-44',
-        title: 'Flop C-Betting & Multiway Survival',
-        focus: 'Separate High-Frequency Dry Flops From Check-Heavy Wet Multiway Boards.',
-        gameId: 'cash-002',
-        toolHref: '/tools/board-texture-analyzer',
-        toolLabel: 'Board Texture Analyzer',
-        dailyGoal: '15 Hands/Day + 1 Felt Lab Tier 4 Run',
-      },
-      {
-        week: 7,
-        days: 'Days 45-51',
-        title: 'Big Blind Defense & 3-Bet Pots',
-        focus: 'Stop Over-Folding To Button Raises And Navigate Smaller SPR 3-Bet Pots.',
-        gameId: 'cash-003',
-        toolHref: '/tools/3bet-calculator',
-        toolLabel: '3-Bet Sizing Calculator',
-        dailyGoal: '20 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 8,
-        days: 'Days 52-60',
-        title: 'River Value Betting & Session Logging',
-        focus: 'Extract Thin Value From Calling Stations And Log Every Live Session.',
-        gameId: 'cash-012',
-        toolHref: '/hub/training/session-notes',
-        toolLabel: 'Session Notes Journal',
-        dailyGoal: '20 Hands/Day + Clear Felt Lab Tier 5',
-      },
-    ],
-  },
-  home_game: {
-    trackTitle: 'Home Game & Friendly Cash Mastery',
-    summary: 'Beat Loose, Splashy Home Games With Tight-Aggressive Value And Clean Hosting.',
-    weeks: [
-      {
-        week: 5,
-        days: 'Days 31-37',
-        title: 'Crushing Multiway Limped Pots',
-        focus: 'Size Up Isolation Raises And Protect Top Pair Against Sticky Callers.',
-        gameId: 'cash-006',
-        toolHref: '/tools/home-game-kit',
-        toolLabel: 'Home Game Kit & Chip Planner',
-        dailyGoal: '15 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 6,
-        days: 'Days 38-44',
-        title: 'Value Betting Thick & Avoiding Hero Bluffs',
-        focus: 'Win Chips With Big Hands Instead Of Running Fancy Bluffs Into Calling Stations.',
-        gameId: 'cash-002',
-        toolHref: '/tools/pot-odds-calculator',
-        toolLabel: 'Pot Odds Calculator',
-        dailyGoal: '15 Hands/Day + 10 Chip Stack Speed Reps',
-      },
-      {
-        week: 7,
-        days: 'Days 45-51',
-        title: 'Deep-Stack Turn & River Control',
-        focus: 'Keep Medium Hands In Small Pots And Build Big Pots With Sets And Flushes.',
-        gameId: 'cash-024',
-        toolHref: '/tools/spr-calculator',
-        toolLabel: 'SPR Strategy Calculator',
-        dailyGoal: '15 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 8,
-        days: 'Days 52-60',
-        title: 'Run & Win Your Own Home Game',
-        focus: 'Manage Blinds, Payouts, And Side Pots Like A Seasoned Tournament Director.',
-        gameId: 'cash-012',
-        toolHref: '/tools/home-game-director',
-        toolLabel: 'Home Game Director',
-        dailyGoal: '20 Hands/Day + Clear Felt Lab Tier 5',
-      },
-    ],
-  },
-  online_cash: {
-    trackTitle: 'Online Micro-Stakes 6-Max Grinder',
-    summary: 'Sharpen Tight 6-Max Ranges, Fast Pot-Odds Math, And Structured Study Sessions.',
-    weeks: [
-      {
-        week: 5,
-        days: 'Days 31-37',
-        title: '6-Max Opening & Position Discipline',
-        focus: 'Lock In Clean UTG-Through-BTN Opening Charts Without Hesitation.',
-        gameId: 'cash-001',
-        toolHref: '/tools/preflop-ranges',
-        toolLabel: 'Preflop Range Charts',
-        dailyGoal: '20 Hands/Day At 82% Accuracy',
-      },
-      {
-        week: 6,
-        days: 'Days 38-44',
-        title: '3-Betting & Facing 3-Bets',
-        focus: 'Build Linear Value 3-Bets And Stop Cold-Calling Dominated Offsuit Broadways.',
-        gameId: 'cash-007',
-        toolHref: '/tools/3bet-calculator',
-        toolLabel: '3-Bet Sizing Calculator',
-        dailyGoal: '20 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 7,
-        days: 'Days 45-51',
-        title: 'Flop & Turn Continuation Strategy',
-        focus: 'Identify High-Equity Turn Barrels And Discipline Checks On Bad Runouts.',
-        gameId: 'cash-024',
-        toolHref: '/tools/variance-calculator',
-        toolLabel: 'Variance Simulator',
-        dailyGoal: '20 Hands/Day + Review Mistake Vault',
-      },
-      {
-        week: 8,
-        days: 'Days 52-60',
-        title: 'River Bluff-Catching & Leak Review',
-        focus: 'Use Blockers And Pot Odds To Make Calm River Calls And Disciplined Folds.',
-        gameId: 'cash-012',
-        toolHref: '/hub/training/study-plan',
-        toolLabel: 'Weekly Study Plan Generator',
-        dailyGoal: '25 Hands/Day + Clear Felt Lab Tier 5',
-      },
-    ],
-  },
-  mtt: {
-    trackTitle: 'Multi-Table Tournament (MTT) Transition',
-    summary: 'Master Short-Stack Push/Fold, Ante Theft, Bubble ICM, And Deep Run Patience.',
-    weeks: [
-      {
-        week: 5,
-        days: 'Days 31-37',
-        title: '10bb-20bb Push/Fold Mastery',
-        focus: 'Compare Short-Stack Shoves By Position, Stack Size And Payout Pressure.',
-        gameId: 'mtt-001',
-        toolHref: '/tools/push-fold-calculator',
-        toolLabel: 'Push/Fold Calculator',
-        dailyGoal: '20 Hands/Day At 85% Accuracy',
-      },
-      {
-        week: 6,
-        days: 'Days 38-44',
-        title: 'Ante Theft & Late-Position Pressure',
-        focus: 'Attack Tight Stacks When Antes Enter Play To Keep Your Stack Healthy.',
-        gameId: 'mtt-011',
-        toolHref: '/tools/m-ratio-calculator',
-        toolLabel: 'M-Ratio Calculator',
-        dailyGoal: '20 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 7,
-        days: 'Days 45-51',
-        title: 'Bounty & Bubble ICM Awareness',
-        focus: 'Adjust Calling Ranges Around Pay Jumps And Progressive Knockout Bounties.',
-        gameId: 'mtt-005',
-        toolHref: '/tools/icm-calculator',
-        toolLabel: 'ICM Payout Calculator',
-        dailyGoal: '20 Hands/Day At 80% Accuracy',
-      },
-      {
-        week: 8,
-        days: 'Days 52-60',
-        title: 'Final Table Aggression & Endurance',
-        focus: 'Apply Pressure In Key River Spots While Protecting Your Tournament Life.',
-        gameId: 'mtt-024',
-        toolHref: '/tools/mtt-grind-planner',
-        toolLabel: 'MTT Session Planner',
-        dailyGoal: '25 Hands/Day + Clear Felt Lab Tier 5',
-      },
-    ],
-  },
-};
-
 export default function PostGraduationRoadmapCard({
   roadmap = null,
   goalTrack = 'live_cash',
@@ -227,7 +41,7 @@ export default function PostGraduationRoadmapCard({
   const activeRoadmap =
     roadmap && Array.isArray(roadmap.weeks) && roadmap.weeks.length > 0
       ? roadmap
-      : DEFAULT_ROADMAPS[goalTrack] || DEFAULT_ROADMAPS.live_cash;
+      : buildDays31To60Roadmap(goalTrack);
   const chapters = CHAPTER_BRIDGE_PHASES.filter(phase => reviewedGameId(getTrainingBridgeForPhase(phase).gameId));
   const firstTwentyHref = buildDiamondArenaFirstTwentyHref({
     goalTrack,
@@ -466,7 +280,7 @@ export default function PostGraduationRoadmapCard({
                 }}
               >
                 <Play size={13} aria-hidden="true" />
-                <span>{DRILL_CTA_LABEL}</span>
+                <span>{w.gameLabel || DRILL_CTA_LABEL}</span>
               </Link>}
 
               <Link

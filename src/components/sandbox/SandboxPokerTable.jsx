@@ -459,6 +459,7 @@ export default function SandboxPokerTable({
     onSwipeRight,
     readOnly = false,
     diagramOnly = false,
+    positionsOnly = false,
     showDiagramPot = false,
     renderSeatLabel = null,
     selectedBetPreset = null,
@@ -1300,7 +1301,7 @@ export default function SandboxPokerTable({
                                             side={slot.x > 50 ? 'left' : 'right'}
                                             deckStyle={deckStyle}
                                         />
-                                    ) : !seat.folded && (
+                                    ) : !positionsOnly && !seat.folded && (
                                         <ArenaCardBackFan
                                             cardBackUrl={resolvedCardBackUrl}
                                             avatarSize={avSize}

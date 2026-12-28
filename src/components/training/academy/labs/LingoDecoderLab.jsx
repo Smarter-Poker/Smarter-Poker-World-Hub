@@ -382,7 +382,6 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
     const [curatedAnswered, setCuratedAnswered] = useState(0);
     const [streak, setStreak] = useState(0);
     const [bestStreak, setBestStreak] = useState(0);
-    const [completedBanner, setCompletedBanner] = useState(false);
     const completedRef = useRef(false);
     const curatedPersistedRef = useRef(false);
     const runStartRef = useRef(Date.now());
@@ -476,7 +475,6 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
 
             if (nextMastered >= COMPLETE_TARGET && !completedRef.current) {
                 completedRef.current = true;
-                setCompletedBanner(true);
                 playSfx('mastery');
                 if (!curatedPersistedRef.current) {
                     curatedPersistedRef.current = true;
@@ -623,7 +621,6 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
 
         if (masteredNow) {
             completedRef.current = true;
-            setCompletedBanner(true);
             playSfx('mastery');
 
         }
@@ -1052,7 +1049,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                         <>
                             <span className="ld-stat-pill">
                                 <Trophy size={14} color="#38BDF8" />
-                                Mastered {mastered}/{COMPLETE_TARGET}
+                                {mastered} Correct · Goal {COMPLETE_TARGET}
                             </span>
                             <span className="ld-stat-pill">
                                 <Flame size={14} color="#60A5FA" />
@@ -1071,10 +1068,10 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = 
                 </div>
             </div>
 
-            {completedBanner && (
+            {(mode === 'blitz' ? blitzScore : mastered) >= COMPLETE_TARGET && (
                 <div className="ld-complete-banner" role="status">
                     <Award size={18} />
-                    Fluent In Poker Lingo! You Mastered {countLabel(Math.max(mastered, blitzScore), 'Round')} - Keep Practicing Across All Modes.
+                    Goal Reached · {countLabel(mode === 'blitz' ? blitzScore : mastered, 'Correct Answer')}
                 </div>
             )}
 

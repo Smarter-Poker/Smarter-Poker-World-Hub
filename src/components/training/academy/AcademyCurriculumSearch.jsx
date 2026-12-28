@@ -361,7 +361,7 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
                       >
                         <div style={{ display: 'grid', gap: 3 }}>
                           <span style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>
-                            Course {course.number} · Day {course.days.join('-')}
+                            Course {course.number} · {course.days.length === 1 ? 'Day' : 'Days'} {course.days.join('-')}
                           </span>
                           <strong style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.35 }}>
                             {course.title}

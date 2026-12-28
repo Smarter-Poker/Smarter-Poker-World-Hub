@@ -90,7 +90,7 @@ export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = 
         )}
       </div>
       <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-        Every Reward Is Paid Once, By The Server, The First Time You Earn It. Retakes Never Cost You Anything.
+        Each reward pays once. If payment is pending, use Collect My Diamonds when it appears here. Retakes are free.
       </p>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
         {rows.map(row => (
@@ -102,7 +102,7 @@ export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = 
       </ul>
       {signedIn && userId && owed > 0 && (
         <div data-academy-diamonds-owed style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, color: '#BAE6FD' }}>{owed} Earned Diamonds Are Waiting To Be Paid</span>
+          <span style={{ fontSize: 13, color: '#BAE6FD' }}>{owed} {owed === 1 ? "Diamond Is" : "Diamonds Are"} Pending</span>
           <button type="button" className="sd-button sd-primary" onClick={collect} disabled={collecting} style={{ minHeight: 44 }}>
             {collecting ? 'Collecting' : 'Collect My Diamonds'}
           </button>

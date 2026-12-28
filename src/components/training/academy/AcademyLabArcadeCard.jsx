@@ -311,7 +311,7 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
                       }}
                     >
                       <Lock size={12} aria-hidden="true" />
-                      <span>Unlocks Phase {lab.phaseNumber}</span>
+                      <span>Phase {lab.phaseNumber} Preview</span>
                     </span>
                   ) : (
                     <span

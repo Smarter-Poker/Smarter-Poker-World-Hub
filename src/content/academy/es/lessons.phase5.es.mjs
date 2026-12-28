@@ -399,7 +399,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       feedback: 'Divide las mismas 2,000 fichas entre la nueva ciega grande de 200 fichas. Las ciegas que suben reducen tu stack medido en ciegas grandes.',
     },
     transferExample: {
-      prompt: 'Con 1,200 fichas, las ciegas suben de 30/60 a 60/120. ¿Cuántas ciegas grandes te quedan?',
+      prompt: 'Tienes 1,200 fichas y las ciegas son de 30 y 60. Al subir el nivel pasan a 60 y 120. ¿Cuántas ciegas grandes te quedan?',
       options: [
         '20',
         '10',

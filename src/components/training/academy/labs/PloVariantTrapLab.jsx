@@ -975,10 +975,10 @@ export default function PloVariantTrapLab({
               {ploScore} / {PLO_TRAP_SPOTS.length} PLO Traps Spotted
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-              PLO 2-Card Rule Mastery Complete
+              PLO Hand Review
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              You Now Recognize The Classic 1-Card Flush, 3-Card Straight, Double-Paired Board, And Phantom Full House Traps. Next, Drill Bomb Pots &amp; Straddles Or Jump Into Live Play Inside Club Arena.
+              Use exactly two hole cards and three board cards. Try the hands again and identify all five cards before choosing an answer.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
               <button
@@ -1227,13 +1227,13 @@ export default function PloVariantTrapLab({
           >
             <Award size={32} color="#4ADE80" />
             <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
-              {varScore} / {VARIANT_SCENARIOS.length} Live Variant Spots Mastered
+              {varScore} / {VARIANT_SCENARIOS.length} Correct Variant Decisions
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-              Bomb Pots, Straddles &amp; Run-It-Twice Ready
+              Live Variant Review
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              You Now Know How To Protect Your Stack In Double-Board Bomb Pots, Measure Stack Depth In Live Straddles, And Use Run-It-Twice To Smooth Variance.
+              Read each board separately in a double-board bomb pot. Count stack depth in live straddles. Running it twice can reduce variance without changing the expected share of the pot.
             </p>
             <button
               type="button"

@@ -76,3 +76,50 @@ export function filigree({world,own,gold,silver,lights},shot,setup){
     }
   };
 }
+
+// Three depths of cut metal. The material catches the travelling key light,
+// with independent spin, parallax and drag after the spade breaks apart.
+export function bullion({world,own,gold,lights},shot,setup) {
+  const stamp=new T.Object3D();
+  const pieces=own(new T.InstancedMesh(own(new T.IcosahedronGeometry(1,0)),gold,104));
+  pieces.frustumCulled=false;
+  world.add(pieces);
+  const highlights=[];
+  const gleam=own(new T.SpriteMaterial({map:lights,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0xffdb9c}));
+  for(let n=0;n<12;n++){
+    const glint=new T.Group();
+    for(const [x,y] of [[1,1],[1.9,.073],[.067,1.4]]){
+      const sprite=new T.Sprite(gleam);
+      sprite.scale.set(x,y,1);
+      glint.add(sprite);
+    }
+    highlights.push(glint);
+    world.add(glint);
+  }
+  const [truck,tilt,spin]=shot.lens;
+  const seed=Array.from(shot.name).reduce((s,c)=>(31*s+c.charCodeAt(0))%997,0)/997;
+  const tau=2*Math.PI;
+  return (time,burst,shine)=>{
+    for(let i=0;i<pieces.count;i++){
+      const radius=3.8+3.4*((i*.754878+seed)%1);
+      const angle=tau*(i*.618034+seed)+spin*(.73*burst+time*setup.speed*(.36+i%5*.14));
+      const d=i%3;
+      const x=truck+radius*Math.cos(angle),y=tilt+radius*.8*Math.sin(angle);
+      const z=-1.45-1.7*d+.63*Math.sin(angle*2.3);
+      stamp.position.set(burst*x,.17+burst*y,z);
+      stamp.rotation.set(i+.83*time,i*.7+angle*2,angle+time*.51);
+      const size=(.029+.078*((i*.347+seed)%1))*(1.3-.21*d)*(.24+.76*burst);
+      stamp.scale.set(size,1.5*size,.76*size);
+      stamp.updateMatrix();
+      pieces.setMatrixAt(i,stamp.matrix);
+      if(i<highlights.length){
+        const glint=highlights[i];
+        glint.position.copy(stamp.position);
+        glint.position.z+=.14;
+        const reflection=Math.pow(Math.max(0,Math.cos(i*7.1+time*1.77+angle)),16);
+        glint.scale.setScalar((1.32*reflection+.34*shine)*burst);
+      }
+    }
+    pieces.instanceMatrix.needsUpdate=true;
+  };
+}

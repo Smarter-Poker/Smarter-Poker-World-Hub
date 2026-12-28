@@ -438,7 +438,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
           'Descartar ases y reyes débiles de distinto palo reduce el riesgo de perder un bote grande con un kicker peor.',
         ],
         bullets: [
-          'En 6-max, abrir cerca del 15% significa aproximadamente 200 de las 1,326 combinaciones iniciales totales.',
+          'En una mesa de 6 jugadores, abrir el 15% de las manos desde la primera posición equivale a subir con unas 200 combinaciones. En total hay 1,326 combinaciones iniciales.',
           'Si enfrentas un 3-bet después de abrir desde UTG, un núcleo fuerte significa que tienes muchas manos que pueden igualar con comodidad o hacer 4-bet (resubir el 3-bet) sin adivinar.',
         ],
       },
@@ -841,7 +841,7 @@ export const LESSONS_ES_PHASE_3 = Object.freeze({
         bullets: [
           'Contra una apertura amplia de 2.5BB desde el botón: defiende con amplitud (cerca del 45%-55% en total entre calls y 3-bets), incluida la mayoría de las cartas suited y las manos offsuit conectadas (T9o, 98o).',
           'Contra una apertura ajustada de 3BB desde UTG: ajusta mucho. Tira broadways offsuit débiles como KTo y QTo y ases offsuit débiles como A9o y defiende sobre todo con cartas suited, pares y 3-bets de valor fuertes.',
-          'No dejes que «ya puse 1BB» te arrastre a un call por costo hundido. Esa 1BB ahora pertenece al bote; ante una apertura a 2.5BB, decide si vale la pena pagar las 1.5BB que faltan.',
+          'No dejes que «ya puse 1BB» te arrastre a un call por costo hundido. La apuesta obligatoria de 1BB ya está en el bote. Ante una apertura a 2.5BB, decide si vale la pena pagar 1.5BB más.',
         ],
         tableHighlight: {
           label: 'Descuento Y Cierre De La Acción En La Ciega Grande',

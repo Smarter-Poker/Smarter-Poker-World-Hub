@@ -22,6 +22,7 @@
 
 import { SUPPORTED_LAB_OVERRIDES, lastPractice } from '../src/lib/academy/courseContinuation.mjs';
 import test from 'node:test';
+import { studyDays } from '../src/components/training/academy/studyCalendar.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1534,7 +1535,8 @@ test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, Lesson
   assert.match(read('src/components/training/academy/AcademyDailyMissionBar.jsx'), /#daily-hand-of-the-day/);
   assert.match(read('src/components/training/academy/AcademyHubBanner.jsx'), /Open Graduation Hub/);
   assert.doesNotMatch(read('src/components/training/academy/BeginnerLeakRadarCard.jsx'), /phase-5\/course-5-4\?tab=lab/);
-  assert.match(read('src/components/training/academy/ThirtyDayCalendarStrip.jsx'), /['"]phase-5['"]/);
+  assert.match(read('src/components/training/academy/ThirtyDayCalendarStrip.jsx'), /studyDays\.map/);
+  assert.deepEqual(studyDays.at(-1).exams.map(exam => exam.id), ['course-5-4', 'phase-5', 'capstone']);
 });
 
 test('Forensic Hardening #5: Audio integrity, evaluator guards, Felt Lab poker math, curated lab persistence, Duel & Hero Hook', async () => {

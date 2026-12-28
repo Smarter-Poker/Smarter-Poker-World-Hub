@@ -52,6 +52,20 @@ const SIX_MAX = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 const SEVEN_SEATS = ['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 const NINE_MAX = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 
+// Menu labels are nouns. In a sentence, some hands need an article
+// (a flush) and others stand on their own (two pair).
+function handInSentence(label, lang) {
+  if (lang === 'es') {
+    if (label === 'Carta alta') return 'una mano de carta alta';
+    if (['Pareja', 'Escalera', 'Escalera de color', 'Escalera real'].includes(label)) return 'una ' + label.toLowerCase();
+    if (['Trío', 'Full'].includes(label)) return 'un ' + label.toLowerCase();
+    return label.toLowerCase();
+  }
+  if (label === 'High Card') return 'a high-card hand';
+  if (['One Pair', 'Two Pair', 'Three Of A Kind', 'Four Of A Kind'].includes(label)) return label.toLowerCase();
+  return 'a ' + label.toLowerCase();
+}
+
 const COPY = Object.freeze({
   en: Object.freeze({
     title: 'Quick Activity',
@@ -67,17 +81,17 @@ const COPY = Object.freeze({
     tapPrompt: name => `Tap the ${name}.`,
     tapExplain: (name, code) => `The ${name} shows ${code}: read the rank first, then the suit.`,
     suitCountPrompt: 'How many different suits appear in these cards?',
-    suitCountExplain: (suits, count) => `The suits shown are ${suits}: ${count} different ${count === 1 ? 'suit' : 'suits'}.`,
+    suitCountExplain: (suits, count) => count === 1 ? `Only one suit appears: ${suits}.` : `The ${count} suits shown are ${suits}.`,
     notationPrompt: 'How is this starting hand written?',
     notationExplain: {
-      pair: (label) => `Two cards of the same rank make a pocket pair, written ${label} with no letter.`,
+      pair: (label) => `Two cards of the same rank make a pocket pair, written ${label} without a suited or offsuit suffix.`,
       suited: (label) => `Both cards share a suit, so the hand is written ${label}, with "s" for suited.`,
       offsuit: (label) => `The suits are different, so the hand is written ${label}, with "o" for offsuit.`,
     },
     bestHandPrompt: 'What is your best five-card hand?',
-    bestHandOmahaPrompt: 'In Omaha you must use exactly two of your four cards. What is your best five-card hand?',
+    bestHandOmahaPrompt: 'In Omaha, use exactly two hole cards and three board cards. What is your best five-card hand?',
     boardHandPrompt: 'What is the best five-card hand these cards make?',
-    bestHandExplain: (cards, category) => `The best five cards are ${cards}. That makes ${category}.`,
+    bestHandExplain: (cards, category) => `The best five cards are ${cards}. Together they make ${handInSentence(category)}.`,
     categories: ['High Card', 'One Pair', 'Two Pair', 'Three Of A Kind', 'Straight', 'Flush', 'Full House',
       'Four Of A Kind', 'Straight Flush', 'Royal Flush'],
     showdownPrompt: 'Both hands are shown. Who wins the pot?',
@@ -86,8 +100,8 @@ const COPY = Object.freeze({
       const verdict = winner === 'hero' ? 'Your hand is better, so you win the pot.'
         : winner === 'villain' ? 'Your opponent’s hand is better, so they win the pot.'
           : 'Both players have the same five-card hand, so the pot is split.';
-      const kicker = sameType && winner !== 'split' ? ' Both hands are the same type, so the higher cards decide.' : '';
-      return `You have ${hero}. Your opponent has ${villain}.${kicker} ${verdict}`;
+      const kicker = sameType && winner !== 'split' ? ' Both hands are in the same category. Compare the ranks that make each hand first, then any kickers in order.' : '';
+      return `You have ${handInSentence(hero)}. Your opponent has ${handInSentence(villain)}.${kicker} ${verdict}`;
     },
     chipsPrompt: 'Add up every chip shown. What are they worth in total?',
     chipsExplain: (sum, total) => `${sum} = ${total}.`,
@@ -95,9 +109,9 @@ const COPY = Object.freeze({
     mathExplain: result => `The page works it out: ${result}`,
     mathPartsPrompt: 'Which line is the result of this calculation?',
     buttonPrompt: 'Which seat has the dealer button?',
-    buttonExplain: 'BTN is the button. The two seats after it, clockwise, post the small blind and the big blind.',
+    buttonExplain: 'BTN is the button. With three or more players, the next two players clockwise usually post the small and big blinds. Heads-up, the button posts the small blind.',
     lastPrompt: 'Which of these seats acts last after the flop?',
-    lastExplain: (seat, name) => `After the flop the small blind acts first and the button acts last. In that order, ${seat} (${name}) comes last of these seats.`,
+    lastExplain: (seat, name) => `After the flop, start with the first player who can act clockwise from the button. Of these seats, ${seat} (${name}) acts last.`,
     situationPrompt: label => `Match the situation: “${label}”. Which goes with it?`,
     situationExplain: (label, action) => `${label}: ${action}.`,
     figurePrompt: 'Which statement matches this page?',
@@ -143,17 +157,17 @@ const COPY = Object.freeze({
     tapPrompt: name => `Toca ${name}.`,
     tapExplain: (name, code) => `${name.charAt(0).toUpperCase() + name.slice(1)} se ve como ${code}: primero el valor y después el palo.`,
     suitCountPrompt: '¿Cuántos palos distintos aparecen en estas cartas?',
-    suitCountExplain: (suits, count) => `Los palos son ${suits}: ${count} ${count === 1 ? 'palo distinto' : 'palos distintos'}.`,
+    suitCountExplain: (suits, count) => count === 1 ? `El único palo es ${suits}.` : `Los ${count} palos son ${suits}.`,
     notationPrompt: '¿Cómo se escribe esta mano inicial?',
     notationExplain: {
-      pair: (label) => `Dos cartas del mismo valor forman un par en mano, que se escribe ${label} sin letra.`,
+      pair: (label) => `Dos cartas del mismo valor forman un par en mano, que se escribe ${label} sin sufijo.`,
       suited: (label) => `Las dos cartas son del mismo palo, así que la mano se escribe ${label}, con "s" de suited.`,
       offsuit: (label) => `Los palos son distintos, así que la mano se escribe ${label}, con "o" de offsuit.`,
     },
     bestHandPrompt: '¿Cuál es tu mejor mano de cinco cartas?',
-    bestHandOmahaPrompt: 'En Omaha debes usar exactamente dos de tus cuatro cartas. ¿Cuál es tu mejor mano de cinco cartas?',
+    bestHandOmahaPrompt: 'En Omaha debes usar exactamente dos cartas propias y tres comunitarias. ¿Cuál es tu mejor mano de cinco cartas?',
     boardHandPrompt: '¿Cuál es la mejor mano de cinco cartas que forman estas cartas?',
-    bestHandExplain: (cards, category) => `Las mejores cinco cartas son ${cards}. Eso forma: ${category}.`,
+    bestHandExplain: (cards, category) => `Las mejores cinco cartas son ${cards}. El resultado es ${handInSentence(category, 'es')}.`,
     categories: ['Carta alta', 'Pareja', 'Doble pareja', 'Trío', 'Escalera', 'Color', 'Full',
       'Póker', 'Escalera de color', 'Escalera real'],
     showdownPrompt: 'Se muestran las dos manos. ¿Quién gana el bote?',
@@ -162,8 +176,8 @@ const COPY = Object.freeze({
       const verdict = winner === 'hero' ? 'Tu mano es mejor, así que ganas el bote.'
         : winner === 'villain' ? 'La mano de tu rival es mejor, así que gana el bote.'
           : 'Los dos tienen la misma mano de cinco cartas, así que el bote se divide.';
-      const kicker = sameType && winner !== 'split' ? ' Las dos manos son del mismo tipo, así que deciden las cartas más altas.' : '';
-      return `Tú tienes: ${hero}. Tu rival tiene: ${villain}.${kicker} ${verdict}`;
+      const kicker = sameType && winner !== 'split' ? ' Las dos manos son del mismo tipo. Compara primero los valores que forman la jugada y luego las cartas de desempate en orden.' : '';
+      return `Tienes ${handInSentence(hero, 'es')}. Tu rival tiene ${handInSentence(villain, 'es')}.${kicker} ${verdict}`;
     },
     chipsPrompt: 'Suma todas las fichas que ves. ¿Cuánto valen en total?',
     chipsExplain: (sum, total) => `${sum} = ${total}.`,
@@ -171,9 +185,9 @@ const COPY = Object.freeze({
     mathExplain: result => `La página lo calcula así: ${result}`,
     mathPartsPrompt: '¿Qué línea es el resultado de este cálculo?',
     buttonPrompt: '¿Qué asiento tiene el botón del crupier?',
-    buttonExplain: 'BTN es el botón. Los dos asientos siguientes, en el sentido de las agujas del reloj, ponen la ciega pequeña y la ciega grande.',
+    buttonExplain: 'BTN es el botón. Con tres o más jugadores, los dos siguientes en sentido horario suelen poner la ciega pequeña y la grande. Con dos jugadores, el botón pone la ciega pequeña.',
     lastPrompt: '¿Cuál de estos asientos actúa último después del flop?',
-    lastExplain: (seat, name) => `Después del flop la ciega pequeña actúa primero y el botón actúa último. En ese orden, ${seat} (${name}) es el último de estos asientos.`,
+    lastExplain: (seat, name) => `Después del flop empieza quien pueda actuar primero a la izquierda del botón, en sentido horario. De estos asientos, ${seat} (${name}) actúa al final.`,
     situationPrompt: label => `Relaciona la situación: «${label}». ¿Qué le corresponde?`,
     situationExplain: (label, action) => `${label}: ${action}.`,
     figurePrompt: '¿Qué frase coincide con esta página?',
@@ -198,7 +212,7 @@ const COPY = Object.freeze({
     scenarioLabel: 'La Situación',
     scenario: { position: 'Posición', hero: 'Tu Mano', board: 'Mesa', villain: 'Tu Rival Muestra', pot: 'Bote', toCall: 'Para Igualar', stack: 'Tu Stack' },
     noBoard: 'Preflop',
-    streak: (right, tried, streak) => `Puntaje De La Lección: ${right} De ${tried} Correctas` + (streak > 1 ? ` · Racha ${streak}` : ''),
+    streak: (right, tried, streak) => `Puntaje De La Lección: ${right} De ${tried} ${right === 1 ? 'Correcta' : 'Correctas'}` + (streak > 1 ? ` · Racha ${streak}` : ''),
   }),
 });
 

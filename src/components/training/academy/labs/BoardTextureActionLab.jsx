@@ -1054,7 +1054,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             }}
           >
             {completionFired && <Award size={14} />}
-            {completedSpotIds.size} / 5 Spots To Complete ({correctTotal} Accurate)
+            {Math.min(completedSpotIds.size, 5)} / 5 To Reach The Goal · {correctTotal} Of {completedSpotIds.size} Correct
           </span>
         </div>
 
@@ -1723,7 +1723,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {mwChoice === mwSpot.correct
                       ? 'Suggested Multiway Adjustment'
-                      : 'Tighten Up Your Multi-Way Survival Line'}
+                      : 'Review This Multiway Decision'}
                   </strong>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>

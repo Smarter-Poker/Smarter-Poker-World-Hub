@@ -70,7 +70,7 @@ function loadTranspiledModule(relPath, customStubs = {}) {
   const mod = { exports: {} };
   const localRequire = (specifier) => {
     if (specifier in customStubs) return customStubs[specifier];
-    if (specifier.endsWith('/learnerPractice.mjs')) return createRequire(absPath)(specifier);
+    if (specifier === './openingRanges.mjs' || specifier.endsWith('/learnerPractice.mjs')) return createRequire(absPath)(specifier);
     if (specifier.endsWith('/authUtils')) return { getAuthUser: () => null };
     if (specifier === 'react') return React;
     if (specifier === 'next/link') {

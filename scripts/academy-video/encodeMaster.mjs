@@ -58,7 +58,7 @@ export async function encode(data){
   }
 }
 
-async function encodePass({plan,frames,backdrop,title,topic,index},paced){
+async function encodePass({plan,frames,backdrop,title,topic,index,arena},paced){
   const controller=new AbortController();
   const parts=[];
   let error;
@@ -74,12 +74,39 @@ async function encodePass({plan,frames,backdrop,title,topic,index},paced){
     const shot=direction(topic,index);
     const draw=await studio(screen,plan,backdrop,controller.signal,lightStage(shot,plan.beats,frames/30,exposureFor(topic,index)));
     encoder.configure({codec:'avc1.640028',width:1920,height:1080,framerate:30,bitrate:paced?8200000:5400000,hardwareAcceleration:'prefer-hardware',latencyMode:'realtime',avc:{format:'annexb'}});
+    const plates=await Promise.all((arena?.plates||[]).map(async ({src,active})=>{
+      const image=new Image();
+      image.src=src;
+      await image.decode();
+      return {image,active};
+    }));
+    const opening=Math.min(1.34,(plan.beats[1]?.start||frames/30)*.88);
     let previous;
     for(let i=0;i<frames;i++){
       const beat=draw((i+.01)/30,false);
       if(previous!==beat&&topic!=='supplement')caption(beat,title,shot);
       previous=beat;
       ctx.drawImage(screen,0,0);
+      const view=plates[arena?.keys[i]];
+      if(view){
+        const reveal=Math.min(1,Math.max(0,(i/30/opening-.18)*2.4));
+        const h=topic==='supplement'?830:748;
+        const w=h*view.image.width/view.image.height;
+        ctx.save();
+        ctx.globalAlpha=reveal;
+        ctx.shadowBlur=36;ctx.shadowColor='#02050b';
+        ctx.drawImage(view.image,960-w/2,24,w,h);
+        // Repeat highlighted seats at phone size, never a guessed action.
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 66px system-ui';
+        ctx.fillStyle='#ffe5ae';
+        view.active.forEach((label,k)=>{
+          const left=k<Math.ceil(view.active.length/2);
+          const group=left?Math.ceil(view.active.length/2):Math.floor(view.active.length/2);
+          const offset=left?k:k-Math.ceil(view.active.length/2);
+          ctx.fillText(label,left?415:1505,h/2+24+(offset-(group-1)/2)*101,430);
+        });
+        ctx.restore();
+      }
       if(topic!=='supplement')ctx.drawImage(plate,0,0);
       const frame=new VideoFrame(film,{timestamp:Math.round(i*1e6/30),duration:33333});
       try{encoder.encode(frame,{keyFrame:i%60===0})}finally{frame.close()}
