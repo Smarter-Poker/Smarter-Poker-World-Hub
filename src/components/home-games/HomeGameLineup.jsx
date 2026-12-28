@@ -17,7 +17,8 @@ import { personalText } from './sendAnnouncement.mjs';
 import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
 import styles from './HomeGameLineup.module.css';
 import HomePokerTable from './HomePokerTable';
-import SeatSwapAndRollCall from './SeatSwapAndRollCall';
+import dynamic from 'next/dynamic';
+const SeatSwapAndRollCall = dynamic(() => import('./SeatSwapAndRollCall'), { ssr: false });
 import { playClockChime } from '../../lib/home-games/powerPack.mjs';
 
 import { listenToLineup, lineupConnected } from './listenToLineup';

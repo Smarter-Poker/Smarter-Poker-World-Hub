@@ -17,7 +17,8 @@ import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
 import {MAY_HAVE_CHANGED} from '../../lib/home-games/keepLastRead.mjs';
 import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
 import {loadDeskDisplayPrefs,saveDeskDisplayPrefs} from '../../lib/home-games/powerPack.mjs';
-import GameNightPowerPack from './GameNightPowerPack';
+import dynamic from 'next/dynamic';
+const GameNightPowerPack = dynamic(() => import('./GameNightPowerPack'), { ssr: false });
 
 // The last few page errors travel with a host's support report (cleaned and
 // bounded on the device and again on the server).

@@ -22,7 +22,11 @@ import Link from 'next/link';
 import Head from 'next/head';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { HouseRulesSummary } from '../../../src/components/home-games/HouseRulesPanel';
+import dynamic from 'next/dynamic';
+const HouseRulesSummary = dynamic(
+  () => import('../../../src/components/home-games/HouseRulesPanel').then((m) => m.HouseRulesSummary),
+  { ssr: false },
+);
 import { readAttributionSource } from '../../../src/lib/home-games/powerPack.mjs';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
@@ -558,10 +562,10 @@ function RoomProfile({ data, serverError, currentUserId }) {
     if (!currentUserId || !group?.id || group?.is_private) return undefined;
     let active = true;
     const src = typeof window !== 'undefined' ? readAttributionSource(window.location.search, document.referrer) : 'direct';
-    supabase.rpc('hg_record_attribution', { p_group: group.id, p_source: src, p_stage: 'view' }).catch(() => {});
+    supabase.rpc('hg_record_attribution', { p_group: group.id, p_source: src, p_stage: 'view' }).then(() => {}, () => {});
     supabase.rpc('hg_mutual_regulars', { p_group: group.id }).then(({ data, error }) => {
       if (active && !error && data?.ok && Number.isInteger(data.mutual_count)) setMutualRegulars(data.mutual_count);
-    }).catch(() => {});
+    }, () => {});
     return () => { active = false; };
   }, [currentUserId, group?.id, group?.is_private]);
   useEffect(() => {
