@@ -44,9 +44,9 @@ const SENDERS = {
         'pages/api/auth/password-changed-notice.js', 'pages/api/store/webhooks/stripe.js', 'src/lib/store/vipLifecycleNotices.mjs', 'src/lib/push/sms-backup.mjs', 'src/config/smsBackupNotices.mjs',
         'src/lib/emailService.js', 'src/lib/emailTemplates.js', 'pages/api/email/send-welcome.js', 'pages/api/internal/commander-email.js', 'pages/api/internal/commander-sms.js'],
     // Mail to ourselves, and probes that send nothing.
-    staff: ['pages/api/admin/sms-diagnostics.js', 'pages/api/cron/auth-integrity-audit.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js', 'pages/api/cron/email-deliverability-check.js',
-        'pages/api/cron/login-probe.js', 'pages/api/cron/meta-oauth-canary.js', 'pages/api/cron/table-socket-probe.js', 'pages/api/cron/trigger-audit.js', 'pages/api/live-help/report-bug.js',
-        'src/lib/acquisition/ownerEndOfDaySignupSummary.mjs', 'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
+    staff: ['pages/api/admin/sms-diagnostics.js', 'pages/api/cron/critical-pager.js', 'pages/api/cron/daily-digest.js',
+        'pages/api/cron/meta-oauth-canary.js', 'pages/api/live-help/report-bug.js',
+        'src/lib/meta/capiReceipts.mjs', 'src/lib/ops/textChannel.mjs', 'src/lib/rateLimitRefusalAlert.mjs', 'src/lib/security/credentialWatch.mjs',
         'src/lib/offerwall/runWeeklyOwnerSummary.mjs'],
 };
 const CAN_SEND = /api\.resend\.com\/emails|api\.twilio\.com|\bsendSms(?:Fn)?\b|\bsendBulkEmail\b|\bsendTransactionalEmail\b|\.(?:emails|batch)\.send\(|\bsendEmail(?:Fn)?\(|\bnew Resend\(|messages\.create\(/;
