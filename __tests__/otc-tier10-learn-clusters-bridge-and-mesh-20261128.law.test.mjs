@@ -106,3 +106,22 @@ test('OTC TIER 10B LAW 3: SmarterLearnBridgeCard enforces signed-in auth check, 
   assert.doesNotMatch(src, /&apos;/, 'zero &apos; entities allowed');
   assert.doesNotMatch(src, /#(?:d4af37|f59e0b|eab308|fbbf24|ffd700)/i, 'zero banned gold hexes allowed');
 });
+
+// 2026-12-28. The big blind lesson linked /tools/preflop-ranges/bb, a page that does not exist. The
+// link is put together from the lesson's own address, so the reader of written links never saw it.
+test('every position lesson links a chart that exists', async () => {
+  const { RFI } = await import('../src/config/solverRanges.js');
+  const { POKER_POSITIONS } = await import('../src/content/learn/positions.js');
+  const served = new Set(Object.keys(RFI).map((seat) => `/tools/preflop-ranges/${seat.toLowerCase()}`));
+  assert.ok(served.size >= 6 && POKER_POSITIONS.length >= 9, 'the seats and the lessons were read');
+  const linked = new Set();
+  for (const { slug } of POKER_POSITIONS) {
+    const { href } = resolveLearnClusterConversionBridge('positions', slug).primaryTool;
+    assert.ok(href === '/tools/preflop-ranges' || served.has(href), `${slug} -> ${href}`);
+    if (served.has(`/tools/preflop-ranges/${slug}`)) assert.equal(href, `/tools/preflop-ranges/${slug}`, 'a seat with a chart links its own');
+    linked.add(href);
+  }
+  for (const href of served) assert.ok(linked.has(href), `no lesson links ${href}`);
+  const route = fs.readFileSync(path.join(process.cwd(), 'pages/tools/preflop-ranges/[position].js'), 'utf8');
+  for (const href of served) assert.ok(route.includes(`'${href.split('/').pop().toUpperCase()}'`), href);
+});
