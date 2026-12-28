@@ -766,7 +766,7 @@ export const COMMANDER_PAGES = [
   {
     slug: 'home-game-cash-settlement-and-ledger-software',
     category: 'Feature',
-    title: 'Home Game Cash Settlement & Ledger Software',
+    title: 'Home Game Cash Settlement Ledger',
     heading: 'Home Game Cash-Game Buy-In Tracker & Minimum-Transfer Settlement Software',
     description:
       'Track Home Cash Game Buy-Ins, Rebuys, And Final Chip Counts With Exact Zero-Sum Verification And Minimum-Transfer Venmo/Zelle Settlements Free On Smarter.Poker.',
@@ -792,7 +792,7 @@ export const COMMANDER_PAGES = [
   {
     slug: 'weekly-home-poker-league-points-and-standings',
     category: 'Feature',
-    title: 'Weekly Home Poker League Points & Standings',
+    title: 'Weekly Home Poker League Standings',
     heading: 'Weekly Home Poker League Points Formula, Leaderboards & Championship Standings',
     description:
       'Run A Recurring Weekly Or Monthly Home Poker League With Attendance Points, Finish-Position Leaderboards, Championship Qualification, And Club Commander Smart TV Displays.',

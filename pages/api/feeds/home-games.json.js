@@ -19,7 +19,6 @@ export default function handler(req, res) {
 
   res.setHeader('Content-Type', 'application/feed+json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   if (req.method === 'HEAD') {
     return res.status(200).end();
   }

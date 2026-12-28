@@ -620,7 +620,7 @@ test('Schema.org JSON-LD & Google Scholar citation structured data pass rich-res
   const { resolveToolWikidataLinks } = await import('../src/lib/seo/wikidataRegistry.mjs');
   assert.ok(resolveToolWikidataLinks('/tools/plo-bet-calculator').some((u) => u.includes('Q649282')), 'PLO tool resolves Omaha Holdem Q649282');
   assert.ok(resolveToolWikidataLinks('/tools/payout-calculator').some((u) => u.includes('Q1156823')), 'Payout tool resolves Prize Money Q1156823');
-  assert.ok(resolveToolWikidataLinks('/tools/3bet-calculator').some((u) => u.includes('Q131478')), '3-Bet tool resolves Game Theory Q131478');
+  assert.ok(resolveToolWikidataLinks('/tools/3bet-calculator').some((u) => u.includes('Q131476')), '3-Bet tool resolves Game Theory Q131476');
 });
 
 test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press Kit, Search & AI Agent Protocols Suite', async () => {
@@ -761,7 +761,7 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
 
   const calcOembed = buildOembedPayload({
     url: 'https://smarter.poker/tools/poker-odds-calculator',
-    maxwidth: 780,
+    maxwidth: 760,
     partner: 'rec.poker',
   });
   assert.equal(calcOembed.status, 200);

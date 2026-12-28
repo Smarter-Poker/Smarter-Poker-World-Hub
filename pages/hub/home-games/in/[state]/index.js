@@ -649,7 +649,7 @@ export default function HomeGamesByState({
               data-testid="state-home-games-direct-answer"
               className="mt-3 text-sm text-[#cbd5e1] max-w-3xl bg-[#0f223d]/70 border border-[#38bdf8]/25 rounded-lg px-4 py-3 leading-relaxed"
             >
-              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Verified, Zero-Rake Social Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Settlement Ledgers, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
+              <strong className="text-[#86DAFF]">Quick Answer ({stateName} Home Games):</strong> Browse Verified, Zero-Rake Social Poker Home Games In {stateName} Free On Smarter.Poker. Public Listings Show City And Stakes Only While Keeping Host Street Addresses Private Until Approved. Hosts Can Run Free Blind Clocks, Cash-Game Payout Calculators, And Printable QR Posters Or Upgrade To Club Commander ($49/Mo After $1 First Month).
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
