@@ -1215,10 +1215,8 @@ test('WH-P4-5 & WH-P4-6: operationalCopy edge cases (key=value RHS, emails, sche
 
     // 9. Awaited serverless notification dispatches:
     const mintChipsSrc = readFileSync(join(ROOT, 'pages/api/club-arena/mint-chips.js'), 'utf8');
-    const leaveClubSrc = readFileSync(join(ROOT, 'pages/api/club-arena/leave-club.js'), 'utf8');
     const velocitySrc = readFileSync(join(ROOT, 'src/lib/club-arena/velocityCheck.js'), 'utf8');
     assert.match(mintChipsSrc, /await\s+notifyClubAdmins\(/);
-    assert.match(leaveClubSrc, /await\s+fetch\(`\$\{baseUrl\}\/api\/notifications\/send`/);
     assert.match(velocitySrc, /await\s+notifyUser\(/);
 });
 

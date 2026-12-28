@@ -160,7 +160,7 @@ test('every money action is behind that gate', () => {
   assert.ok(gate < deactivate, 'deactivate must be behind the manage gate');
 });
 
-// Execute the complete route, substituting only its three imported transports.
+// Execute the complete route, substituting only its imported transports.
 // SQL replies below are fixtures, never execution of fn_spin_activate or proof
 // of wallet, coverage, ledger, lock or deployment behavior.
 const buildHandler = new Function(
@@ -169,6 +169,7 @@ const buildHandler = new Function(
   'LIMITS',
   'reportApiError',
   'requirePlatformAuthoritySecondFactor',
+  'refuseWhileFrozen',
   route
     .replace(/^import .*;\n/gm, '')
     .replace('export default async function handler', 'async function handler') +
@@ -231,7 +232,9 @@ async function invoke(body = {}, options = {}) {
         return false;
       }
       return true;
-    }
+    },
+    // The break is not on here; __tests__/club-arena-money-routes-ask-the-freeze.law.test.mjs runs it on.
+    async () => false
   );
   const res = {
     status(n) {

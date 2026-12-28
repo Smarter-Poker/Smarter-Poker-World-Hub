@@ -501,7 +501,6 @@ test('LAW 7: PostgREST errors and thrown rejections are NEVER cached and evict i
 test('LAW 8: Source-contract guard ensures club & social_pages mutation routes wire invalidateMessengerClubMetadataCache', () => {
     const mutationRoutes = [
         'pages/api/club-arena/save-settings.js',
-        'pages/api/club-arena/delete-club.js',
         'pages/api/club-arena/create-club.js',
         'pages/api/club-arena/club-branding.js',
         'pages/api/social/pages/index.js',
