@@ -234,11 +234,13 @@ test('LAW-RC56: Waitlist arrival API & waitlist page enforce auth, ownership, no
   assert.ok(apiSrc.includes("Cache-Control', 'private, no-store'"));
   assert.ok(apiSrc.includes('supabase.auth.getUser(token)'));
   assert.ok(apiSrc.includes('evaluateGeofenceArrival'));
-  assert.ok(apiSrc.includes('web_checked_in_at'));
+  assert.ok(apiSrc.includes('arrival_verified_at'));
+  assert.ok(apiSrc.includes("arrival_method: 'geofence'"));
   assert.ok(apiSrc.includes('geofence_verified: true'));
   assert.ok(apiSrc.includes('String(entry.player_id || \'\') !== String(user.id)'));
 
   assert.ok(pageSrc.includes("'/api/commander-waitlist-arrive'"));
+  assert.ok(pageSrc.includes("'/api/commander/waitlist/arrive'"));
   assert.ok(pageSrc.includes('accuracy_meters'));
   assert.ok(pageSrc.includes("I&apos;m Here - Verify Arrival"));
 });

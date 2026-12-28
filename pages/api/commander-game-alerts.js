@@ -126,7 +126,7 @@ export default async function handler(req, res) {
         loadUserRgState(supabase, user.id, null),
         supabase
           .from('commander_game_start_alerts')
-          .select('id, user_id, venue_id, alert_type, game_type, stakes, min_players, friend_user_id, is_active, created_at')
+          .select('id, user_id, venue_id, alert_kind, game_type, stakes, min_players, friend_user_id, is_active, created_at')
           .eq('user_id', user.id)
           .order('created_at', { ascending: false })
           .limit(50),
@@ -165,6 +165,7 @@ export default async function handler(req, res) {
         const friend = a.friend_user_id ? friendProfilesById[String(a.friend_user_id)] : null;
         return {
           ...a,
+          alert_type: a.alert_kind,
           friend_display_name: friend?.display_name || friend?.username || null,
           friend_avatar_url: friend?.avatar_url || null,
         };
@@ -186,7 +187,7 @@ export default async function handler(req, res) {
         ? JSON.parse(req.body || '{}')
         : (req.body && typeof req.body === 'object' ? req.body : {});
 
-      const alertType = String(body.alert_type || 'game_start').trim().toLowerCase();
+      const alertType = String(body.alert_kind || body.alert_type || 'game_start').trim().toLowerCase();
       if (!ALLOWED_ALERT_TYPES.has(alertType)) {
         return res.status(400).json({
           success: false,
@@ -230,7 +231,7 @@ export default async function handler(req, res) {
         insertRow = {
           user_id: user.id,
           venue_id: venueId,
-          alert_type: 'game_start',
+          alert_kind: 'game_start',
           game_type: gameType,
           stakes,
           min_players: minPlayers,
@@ -259,7 +260,7 @@ export default async function handler(req, res) {
         insertRow = {
           user_id: user.id,
           venue_id: venueId,
-          alert_type: 'mutual_friend_seated',
+          alert_kind: 'mutual_friend_seated',
           game_type: null,
           stakes: null,
           min_players: null,
@@ -271,7 +272,7 @@ export default async function handler(req, res) {
       const { data: created, error: insertErr } = await supabase
         .from('commander_game_start_alerts')
         .insert(insertRow)
-        .select('id, user_id, venue_id, alert_type, game_type, stakes, min_players, friend_user_id, is_active, created_at')
+        .select('id, user_id, venue_id, alert_kind, game_type, stakes, min_players, friend_user_id, is_active, created_at')
         .maybeSingle();
 
       if (insertErr) {

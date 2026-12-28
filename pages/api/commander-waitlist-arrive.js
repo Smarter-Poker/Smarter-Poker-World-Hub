@@ -98,7 +98,7 @@ export default async function handler(req, res) {
     if (waitlistId) {
       const { data: entry, error: entryErr } = await supabase
         .from('commander_waitlist')
-        .select('id, venue_id, player_id, status, game_type, stakes, checked_in_at, web_checked_in_at, arrival_verified_at')
+        .select('id, venue_id, player_id, status, game_type, stakes, checked_in_at, arrival_verified_at, arrival_method')
         .eq('id', waitlistId)
         .maybeSingle();
 
@@ -122,7 +122,7 @@ export default async function handler(req, res) {
       // in-list: bounded to 2 active waitlist statuses
       const { data: entries, error: entriesErr } = await supabase
         .from('commander_waitlist')
-        .select('id, venue_id, player_id, status, game_type, stakes, checked_in_at, web_checked_in_at, arrival_verified_at')
+        .select('id, venue_id, player_id, status, game_type, stakes, checked_in_at, arrival_verified_at, arrival_method')
         .eq('venue_id', venueId)
         .eq('player_id', user.id)
         .in('status', ACTIVE_STATUSES.slice(0, 2))
@@ -177,12 +177,13 @@ export default async function handler(req, res) {
     // 4. Update owned waitlist entries to verified on-property
     const nowIso = new Date().toISOString();
     const entryIds = targetEntries.map((e) => e.id).filter(Boolean).slice(0, 20);
+    const roundedDist = Math.round(evaluation.distanceMeters);
 
     const updatePayload = {
       checked_in_at: nowIso,
-      web_checked_in_at: nowIso,
       arrival_verified_at: nowIso,
-      geofence_verified: true,
+      arrival_method: 'geofence',
+      notes: `Geofence arrival verified (${roundedDist}m / ${evaluation.radiusMeters}m)`,
     };
 
     // in-list: bounded to 20 owned active entries
@@ -196,30 +197,17 @@ export default async function handler(req, res) {
       return res.status(500).json({ success: false, error: 'Could Not Record Geofenced Arrival' });
     }
 
-    // 5. Log audit metadata (best-effort non-fatal if optional audit table is absent)
     const auditRecord = {
       venue_id: resolvedVenueId,
       player_id: user.id,
       waitlist_ids: entryIds,
       event_type: 'geofence_arrival_verified',
-      distance_meters: Math.round(evaluation.distanceMeters),
+      arrival_method: 'geofence',
+      distance_meters: roundedDist,
       radius_meters: evaluation.radiusMeters,
       accuracy_meters: evaluation.accuracyMeters,
       verified_at: nowIso,
     };
-
-    try {
-      await supabase.from('commander_waitlist_audit').insert({
-        venue_id: resolvedVenueId,
-        player_id: user.id,
-        waitlist_id: entryIds[0] || null,
-        action: 'geofence_arrival_verified',
-        metadata: auditRecord,
-        created_at: nowIso,
-      });
-    } catch {
-      // Optional audit table write should not block confirmed player check-in
-    }
 
     return res.status(200).json({
       success: true,
@@ -228,7 +216,8 @@ export default async function handler(req, res) {
         geofence_verified: true,
         web_checked_in_at: nowIso,
         arrival_verified_at: nowIso,
-        distance_meters: Math.round(evaluation.distanceMeters),
+        arrival_method: 'geofence',
+        distance_meters: roundedDist,
         radius_meters: evaluation.radiusMeters,
         accuracy_meters: evaluation.accuracyMeters,
         entries_updated: entryIds.length,

@@ -509,20 +509,30 @@ export default function PlayerWaitlistPage() {
         throw new Error('Invalid GPS Coordinates Returned - Check In At The Floor Desk');
       }
 
-      const res = await fetch('/api/commander-waitlist-arrive', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          waitlist_id: targetEntry?.id || undefined,
-          venue_id: Number(venueId),
-          lat,
-          lng,
-          accuracy_meters: Number.isFinite(accuracyMeters) ? accuracyMeters : undefined,
-        }),
+      const arrivalPayload = JSON.stringify({
+        waitlist_id: targetEntry?.id || undefined,
+        venue_id: Number(venueId),
+        lat,
+        lng,
+        ...(Number.isFinite(accuracyMeters) ? { accuracy_meters: accuracyMeters } : {}),
       });
+      const arrivalHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      };
+
+      let res = await fetch('/api/commander/waitlist/arrive', {
+        method: 'POST',
+        headers: arrivalHeaders,
+        body: arrivalPayload,
+      });
+      if ([404, 502, 503].includes(res.status)) {
+        res = await fetch('/api/commander-waitlist-arrive', {
+          method: 'POST',
+          headers: arrivalHeaders,
+          body: arrivalPayload,
+        });
+      }
       const result = await res.json().catch(() => null);
       if (activeVenue.current !== venueId) return;
       if (res.status === 401) {

@@ -38,6 +38,7 @@ import {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_SLUG_RE = /^[a-zA-Z0-9_-]{1,120}$/;
+const MAX_CART_EVENTS = 10;
 
 function formatCurrency(val) {
   const n = Number(val) || 0;
@@ -106,19 +107,20 @@ export async function getServerSideProps({ params, res }) {
     const seriesQuery = supabase
       .from('commander_tournament_series')
       .select(
-        'id, venue_id, name, description, slug, start_date, end_date, status, total_guaranteed, total_prize_pool, poy_enabled, banner_url, is_published'
+        'id, venue_id, name, description, slug, start_date, end_date, total_guaranteed_dollars, tournament_ids, banner_url, is_published, metadata'
       );
 
     const { data: series } = UUID_RE.test(seriesId)
       ? await seriesQuery.eq('id', seriesId).maybeSingle()
       : await seriesQuery.eq('slug', seriesId).maybeSingle();
 
-    const seriesStatus = String(series?.status || '').trim().toLowerCase();
+    const seriesMeta = series?.metadata && typeof series.metadata === 'object' ? series.metadata : {};
+    const seriesStatus = String(seriesMeta.status || (series?.is_published ? 'published' : 'draft')).trim().toLowerCase();
     if (!series || series.is_published === false || seriesStatus === 'draft' || seriesStatus === 'cancelled') {
       return { notFound: true };
     }
 
-    const [venueRes, eventsRes, poyRes] = await Promise.all([
+    const [venueRes, eventsRes] = await Promise.all([
       series.venue_id
         ? supabase
             .from('poker_venues')
@@ -129,27 +131,38 @@ export async function getServerSideProps({ params, res }) {
       supabase
         .from('commander_tournaments')
         .select(
-          'id, venue_id, series_id, event_number, name, status, game_type, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, scheduled_start, late_reg_ends_at, flight_label, is_multi_day, entries_count, max_entries'
+          'id, venue_id, series_id, name, status, variant, tournament_type, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, scheduled_start, late_reg_open, flight_label, is_multi_day, current_entries, max_entries, settings'
         )
         .eq('series_id', series.id)
         .order('scheduled_start', { ascending: true })
         .limit(100),
-      supabase
-        .from('commander_series_poy_standings')
-        .select('player_id, points, cashes, wins, events_played, total_payout')
-        .eq('series_id', series.id)
-        .order('points', { ascending: false })
-        .limit(50),
     ]);
 
     const events = (Array.isArray(eventsRes?.data) ? eventsRes.data : []).map((ev) =>
       shapePublicSeriesEvent(ev, series.id)
     );
-    const standingsRows = Array.isArray(poyRes?.data) ? poyRes.data : [];
+
+    let entryRows = [];
+    if (events.length > 0) {
+      const eventIds = events.map((e) => e.id).filter(Boolean).slice(0, 50);
+      if (eventIds.length > 0) {
+        // in-list: bounded to 50 series events
+        const { data: entries } = await supabase
+          .from('commander_tournament_entries')
+          .select('player_id, finish_position, payout_amount, metadata')
+          .in('tournament_id', eventIds.slice(0, 50))
+          .not('player_id', 'is', null)
+          .limit(500);
+        entryRows = (Array.isArray(entries) ? entries : []).map((row) => ({
+          ...row,
+          poy_points: row?.metadata?.poy_points ?? null,
+        }));
+      }
+    }
 
     const playerIds = [
       ...new Set(
-        standingsRows
+        entryRows
           .map((r) => r?.player_id)
           .filter((id) => typeof id === 'string' && UUID_RE.test(id))
       ),
@@ -169,7 +182,8 @@ export async function getServerSideProps({ params, res }) {
     }
 
     const poyStandings = consolidateSeriesPoyStandings({
-      standingsRows,
+      standingsRows: [],
+      entryRows,
       profilesById,
       limit: 50,
     });
@@ -178,7 +192,10 @@ export async function getServerSideProps({ params, res }) {
       props: {
         clubSlug: slug,
         seriesId: series.id,
-        initialSeries: series,
+        initialSeries: {
+          ...series,
+          total_guaranteed: Number(series.total_guaranteed_dollars) || 0,
+        },
         initialVenue: venueRes?.data || null,
         initialEvents: events,
         initialPoy: poyStandings,
@@ -222,9 +239,14 @@ export default function ClubSeriesFestivalHubPage({
 
   const toggleCartEvent = useCallback((eventId) => {
     setCartError(null);
-    setSelectedEventIds((prev) =>
-      prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
-    );
+    setSelectedEventIds((prev) => {
+      if (prev.includes(eventId)) return prev.filter((id) => id !== eventId);
+      if (prev.length >= MAX_CART_EVENTS) {
+        setCartError(`Select Up To ${MAX_CART_EVENTS} Events Per Express Cart Checkout`);
+        return prev;
+      }
+      return [...prev, eventId];
+    });
   }, []);
 
   const handleCheckoutCart = useCallback(async () => {
@@ -241,7 +263,7 @@ export default function ClubSeriesFestivalHubPage({
       }
 
       const outcomes = [];
-      for (const ev of selectedEvents) {
+      for (const ev of selectedEvents.slice(0, MAX_CART_EVENTS)) {
         const res = await fetch('/api/commander-express-register', {
           method: 'POST',
           headers: {

@@ -238,23 +238,24 @@ export function consolidateSeriesPoyStandings({
 export function shapePublicSeriesEvent(ev, seriesId) {
   const status = String(ev?.status || 'scheduled').trim().toLowerCase();
   const expressEligible = status === 'registering' || status === 'running';
+  const settings = ev?.settings && typeof ev.settings === 'object' ? ev.settings : {};
   return {
     id: ev.id,
     venue_id: ev.venue_id,
     series_id: ev.series_id || seriesId,
-    event_number: ev.event_number ?? null,
+    event_number: ev.event_number ?? settings.event_number ?? null,
     name: String(ev.name || 'Series Event').trim(),
     status,
-    game_type: String(ev.game_type || 'NLH').toUpperCase(),
+    game_type: String(ev.game_type || ev.variant || ev.tournament_type || 'NLH').toUpperCase(),
     buyin_amount: Number(ev.buyin_amount) || 0,
     buyin_fee: Number(ev.buyin_fee) || 0,
     guaranteed_pool: Number(ev.guaranteed_pool) || 0,
     starting_chips: Number(ev.starting_chips) || null,
     scheduled_start: ev.scheduled_start || null,
-    late_reg_ends_at: ev.late_reg_ends_at || null,
+    late_reg_open: Boolean(ev.late_reg_open),
     flight_label: ev.flight_label || null,
     is_multi_day: Boolean(ev.is_multi_day),
-    entries_count: Number(ev.entries_count) || 0,
+    entries_count: Number(ev.current_entries ?? ev.entries_count) || 0,
     max_entries: ev.max_entries != null ? Number(ev.max_entries) : null,
     express_eligible: expressEligible,
     express_register_url: '/api/commander-express-register',

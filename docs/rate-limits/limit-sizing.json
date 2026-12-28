@@ -2085,6 +2085,21 @@
     },
     "src/lib/trivia/pvpApiHandler.js": {
       "limit": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; no cap given (60 a minute); no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/bankroll/auto-sync-commander.js": {
+      "req.method === 'POST' ? LIMITS.write : LIMITS.read": "Sized for one signed-in player viewing or toggling Commander bankroll auto-sync and syncing completed sessions by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/commander-game-alerts.js": {
+      "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player viewing, creating or deleting game-start and mutual-friend alerts by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/commander-waitlist-arrive.js": {
+      "LIMITS.write": "Sized for one signed-in player tapping geofenced arrival check-in by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/public/commander-series/[seriesId]/calendar.ics.js": {
+      "LIMITS.read": "Sized for one player or calendar client downloading a tournament series ICS feed by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/public/commander-series/[seriesId].js": {
+      "LIMITS.read": "Sized for one visitor opening a public tournament series festival hub page by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     }
   }
 }

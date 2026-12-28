@@ -55,7 +55,7 @@ export default async function handler(req, res) {
     const seriesQuery = supabase
       .from('commander_tournament_series')
       .select(
-        'id, venue_id, name, description, slug, start_date, end_date, status, total_guaranteed, total_prize_pool, poy_enabled, poy_rules, banner_url, is_published, created_at'
+        'id, venue_id, name, description, slug, start_date, end_date, total_guaranteed_dollars, tournament_ids, banner_url, is_published, metadata, created_at'
       );
 
     const { data: series, error: seriesErr } = UUID_RE.test(seriesId)
@@ -66,12 +66,13 @@ export default async function handler(req, res) {
       return res.status(500).json({ success: false, error: 'Unable To Load Tournament Series' });
     }
 
-    const seriesStatus = String(series?.status || '').trim().toLowerCase();
+    const seriesMeta = series?.metadata && typeof series.metadata === 'object' ? series.metadata : {};
+    const seriesStatus = String(seriesMeta.status || (series?.is_published ? 'published' : 'draft')).trim().toLowerCase();
     if (!series || series.is_published === false || seriesStatus === 'draft' || seriesStatus === 'cancelled') {
       return res.status(404).json({ success: false, error: 'Tournament Series Not Found' });
     }
 
-    const [venueRes, eventsRes, poyRes] = await Promise.all([
+    const [venueRes, eventsRes] = await Promise.all([
       series.venue_id
         ? supabase
             .from('poker_venues')
@@ -82,45 +83,38 @@ export default async function handler(req, res) {
       supabase
         .from('commander_tournaments')
         .select(
-          'id, venue_id, series_id, event_number, name, status, game_type, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, scheduled_start, late_reg_ends_at, flight_label, is_multi_day, entries_count, max_entries'
+          'id, venue_id, series_id, name, status, variant, tournament_type, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, scheduled_start, late_reg_open, flight_label, is_multi_day, current_entries, max_entries, settings'
         )
         .eq('series_id', series.id)
         .order('scheduled_start', { ascending: true })
         .limit(100),
-      supabase
-        .from('commander_series_poy_standings')
-        .select('player_id, points, cashes, wins, events_played, total_payout')
-        .eq('series_id', series.id)
-        .order('points', { ascending: false })
-        .limit(50),
     ]);
 
     const rawEvents = Array.isArray(eventsRes?.data) ? eventsRes.data : [];
     const events = rawEvents.map((ev) => shapePublicSeriesEvent(ev, series.id));
 
-    let standingsRows = Array.isArray(poyRes?.data) ? poyRes.data : [];
     let entryRows = [];
-
-    if (standingsRows.length === 0 && events.length > 0) {
+    if (events.length > 0) {
       const eventIds = events.map((e) => e.id).filter(Boolean).slice(0, 50);
       if (eventIds.length > 0) {
         // in-list: bounded to 50 series events
         const { data: entries } = await supabase
           .from('commander_tournament_entries')
-          .select('player_id, finish_position, payout_amount, poy_points')
+          .select('player_id, finish_position, payout_amount, metadata')
           .in('tournament_id', eventIds.slice(0, 50))
           .not('player_id', 'is', null)
           .limit(500);
-        entryRows = Array.isArray(entries) ? entries : [];
+        entryRows = (Array.isArray(entries) ? entries : []).map((row) => ({
+          ...row,
+          poy_points: row?.metadata?.poy_points ?? null,
+        }));
       }
     }
 
     const candidatePlayerIds = [
       ...new Set(
-        [
-          ...standingsRows.map((r) => r?.player_id),
-          ...entryRows.map((r) => r?.player_id),
-        ]
+        entryRows
+          .map((r) => r?.player_id)
           .filter((id) => typeof id === 'string' && UUID_RE.test(id))
       ),
     ].slice(0, 100);
@@ -140,7 +134,7 @@ export default async function handler(req, res) {
     }
 
     const poyStandings = consolidateSeriesPoyStandings({
-      standingsRows,
+      standingsRows: [],
       entryRows,
       profilesById,
       limit: 50,
@@ -160,10 +154,10 @@ export default async function handler(req, res) {
           start_date: series.start_date || null,
           end_date: series.end_date || null,
           status: seriesStatus || 'published',
-          total_guaranteed: Number(series.total_guaranteed) || 0,
-          total_prize_pool: Number(series.total_prize_pool) || 0,
-          poy_enabled: series.poy_enabled !== false,
-          poy_rules: series.poy_rules || null,
+          total_guaranteed: Number(series.total_guaranteed_dollars) || 0,
+          total_prize_pool: Number(seriesMeta.total_prize_pool) || 0,
+          poy_enabled: seriesMeta.poy_enabled !== false,
+          poy_rules: seriesMeta.poy_rules || null,
           banner_url: series.banner_url || null,
         },
         venue: venueRes?.data || null,

@@ -61,23 +61,14 @@ export default async function handler(req, res) {
 
     const supabase = getSupabase();
 
-    // Load user's auto-sync preference (non-private profile columns only)
+    // Load user's auto-sync preference from safe `settings` JSONB (non-private column only)
     const loadProfilePref = async () => {
-      const { data: prof, error: profErr } = await supabase
-        .from('profiles')
-        .select('id, settings, commander_bankroll_auto_sync')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (!profErr && prof) return prof;
-
-      // Fallback when dedicated column hasn't been added yet — read safe `settings` JSONB
-      const { data: fallbackProf } = await supabase
+      const { data: prof } = await supabase
         .from('profiles')
         .select('id, settings')
         .eq('id', user.id)
         .maybeSingle();
-      return fallbackProf || null;
+      return prof || null;
     };
 
     const loadSyncedSummary = async () => {
@@ -137,25 +128,14 @@ export default async function handler(req, res) {
 
       const { error: updateErr } = await supabase
         .from('profiles')
-        .update({
-          commander_bankroll_auto_sync: Boolean(targetEnabled),
-          settings: nextSettings,
-        })
+        .update({ settings: nextSettings })
         .eq('id', user.id);
 
       if (updateErr) {
-        // Fallback if dedicated column is not present yet — persist inside settings JSONB
-        const { error: fallbackErr } = await supabase
-          .from('profiles')
-          .update({ settings: nextSettings })
-          .eq('id', user.id);
-
-        if (fallbackErr) {
-          return res.status(500).json({
-            success: false,
-            error: 'Could Not Update Commander Bankroll Auto-Sync Preference',
-          });
-        }
+        return res.status(500).json({
+          success: false,
+          error: 'Could Not Update Commander Bankroll Auto-Sync Preference',
+        });
       }
       autoSyncEnabled = Boolean(targetEnabled);
     }

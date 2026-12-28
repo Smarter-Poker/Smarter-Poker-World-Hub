@@ -47,7 +47,7 @@ export default async function handler(req, res) {
 
     const seriesQuery = supabase
       .from('commander_tournament_series')
-      .select('id, venue_id, name, slug, start_date, end_date, status, is_published');
+      .select('id, venue_id, name, slug, start_date, end_date, is_published, metadata');
 
     const { data: series, error: seriesErr } = UUID_RE.test(seriesId)
       ? await seriesQuery.eq('id', seriesId).maybeSingle()
@@ -57,7 +57,8 @@ export default async function handler(req, res) {
       return res.status(500).json({ success: false, error: 'Unable To Load Series Calendar' });
     }
 
-    const seriesStatus = String(series?.status || '').trim().toLowerCase();
+    const seriesMeta = series?.metadata && typeof series.metadata === 'object' ? series.metadata : {};
+    const seriesStatus = String(seriesMeta.status || (series?.is_published ? 'published' : 'draft')).trim().toLowerCase();
     if (!series || series.is_published === false || seriesStatus === 'draft' || seriesStatus === 'cancelled') {
       return res.status(404).json({ success: false, error: 'Tournament Series Not Found' });
     }
@@ -73,17 +74,23 @@ export default async function handler(req, res) {
       supabase
         .from('commander_tournaments')
         .select(
-          'id, venue_id, series_id, event_number, name, status, game_type, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, scheduled_start'
+          'id, venue_id, series_id, name, status, variant, tournament_type, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, scheduled_start, settings'
         )
         .eq('series_id', series.id)
         .order('scheduled_start', { ascending: true })
         .limit(100),
     ]);
 
+    const normalizedEvents = (Array.isArray(eventsRes?.data) ? eventsRes.data : []).map((ev) => ({
+      ...ev,
+      event_number: ev?.settings?.event_number ?? null,
+      game_type: ev.variant || ev.tournament_type || 'NLH',
+    }));
+
     const icsBody = buildSeriesCalendarIcs({
       series,
       venue: venueRes?.data || null,
-      events: Array.isArray(eventsRes?.data) ? eventsRes.data : [],
+      events: normalizedEvents,
       siteOrigin: process.env.NEXT_PUBLIC_SITE_URL || 'https://smarter.poker',
     });
 
