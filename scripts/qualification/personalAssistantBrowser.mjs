@@ -85,7 +85,9 @@ try {
     fullyParallel: false, workers: 1, retries: 0, forbidOnly: true, timeout: 60000, globalTimeout: 600000,
     reporter: [['list'], ['json', { outputFile: join(evidence, 'browser-results.json') }]],
     outputDir: join(evidence, 'browser-artifacts'),
-    use: { baseURL: url, serviceWorkers: 'block', reducedMotion: 'reduce', storageState: { cookies: [], origins: [] }, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+    // Playwright reads reducedMotion only inside contextOptions. Beside them it is dropped without
+    // a word, and with motion on, the check's Linux WebKit crashed in 2 openings of 100.
+    use: { baseURL: url, serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, storageState: { cookies: [], origins: [] }, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
     projects: [
       { name: 'pa-chromium1440', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, launchOptions: chromium } },
       { name: 'pa-mobile-chromium390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, launchOptions: chromium } },
