@@ -90,3 +90,9 @@ test('the numbers CLAUDE.md states are the numbers this repository has', () => {
         /MAX_CRON_FILES=(\d+)/.exec(gate)?.[1]);
     assert.doesNotMatch(claude, /~:57 engine restart/);
 });
+
+// Owner, 2026-12-28: an agent held a welcome-chips fix for "the 1:10 PM window".
+test('every file an agent starts from says nothing here waits for the engine', () => {
+    for (const file of ['AGENTS.md', 'AGENT-PLAYBOOK.md', 'PUBLISHING.md', 'CLAUDE.md'])
+        assert.match(read(file), /^\*\*Nothing in this repository waits for the poker engine/m, file);
+});
