@@ -318,6 +318,7 @@ const SURFACES = [
     },
     pacedRow(paced.GIF_SEARCH, 'pages/api/messenger/gif-search.js', '/api/messenger/gif-search'),
     pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
+    pacedRow(paced.VENUE_SEARCH, 'pages/api/growth/venue-demand.js', '/api/growth/venue-demand', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
     pacedRow(paced.USERNAME_CHECK, 'pages/api/profile/check-username.js', '/api/profile/check-username'),
     // A room since 2026-12-21: people signing up in a card room are signed out.
     pacedRow(paced.SIGNUP_ALIAS_CHECK, 'pages/api/profile/signup-alias.js', '/api/profile/signup-alias', room(paced.SIGNUP_ALIAS_CHECK, 'SIGNUP_ALIAS_CHECK.room')),

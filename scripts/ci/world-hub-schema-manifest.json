@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 983,
-  "liveVerifiedTableCount": 983,
+  "tableCount": 989,
+  "liveVerifiedTableCount": 987,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -3578,6 +3578,23 @@
         "winner_recap_payload"
       ]
     },
+    "commander_game_start_alerts": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "alert_kind",
+        "created_at",
+        "friend_user_id",
+        "game_type",
+        "id",
+        "is_active",
+        "last_triggered_at",
+        "min_players",
+        "stakes",
+        "updated_at",
+        "user_id",
+        "venue_id"
+      ]
+    },
     "commander_game_types": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -5062,6 +5079,25 @@
         "updated_at"
       ]
     },
+    "commander_tournament_series": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "banner_url",
+        "created_at",
+        "description",
+        "end_date",
+        "id",
+        "is_published",
+        "metadata",
+        "name",
+        "slug",
+        "start_date",
+        "total_guaranteed_dollars",
+        "tournament_ids",
+        "updated_at",
+        "venue_id"
+      ]
+    },
     "commander_tournament_templates": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -6281,12 +6317,160 @@
         "user_id"
       ]
     },
+    "growth_captured_leads": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "capture_token_hash",
+        "city",
+        "contact_key",
+        "created_at",
+        "display_name",
+        "email",
+        "event_date",
+        "event_month",
+        "expected_players",
+        "id",
+        "invite_count",
+        "landing_path",
+        "language",
+        "online_opt_in",
+        "organization_name",
+        "parent_table_code",
+        "phone_e164",
+        "postal_code",
+        "preferred_game",
+        "role_type",
+        "sms_opt_in",
+        "source_ref_code",
+        "state",
+        "step_completed",
+        "table_code",
+        "table_count",
+        "tool_config",
+        "updated_at",
+        "utm_campaign",
+        "utm_content",
+        "utm_medium",
+        "utm_source",
+        "vertical"
+      ]
+    },
+    "growth_charity_events": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "blind_structure",
+        "city",
+        "cobrand_vendor_name",
+        "created_at",
+        "duration_hours",
+        "event_date",
+        "event_month",
+        "event_title",
+        "expected_players",
+        "id",
+        "is_public",
+        "online_warmup_enabled",
+        "organization_name",
+        "organizer_lead_id",
+        "rsvp_player_count",
+        "slug",
+        "sponsor_pledge_count",
+        "state",
+        "suggested_buyin_dollars",
+        "table_code",
+        "table_sponsor_dollars",
+        "target_raise_dollars",
+        "updated_at"
+      ]
+    },
     "growth_city_welcome": {
       "source": "live-supabase-gen-types",
       "columns": [
         "saved_at",
         "skipped_at",
         "user_id"
+      ]
+    },
+    "growth_comment_dm_receipts": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "comment_id",
+        "commenter_handle",
+        "commenter_id",
+        "created_at",
+        "dm_status",
+        "error_detail",
+        "keyword_matched",
+        "media_id",
+        "platform",
+        "ref_code",
+        "vertical"
+      ]
+    },
+    "growth_social_leads": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "admin_notes",
+        "author_handle",
+        "author_url",
+        "captured_at",
+        "captured_lead_id",
+        "city",
+        "clicked_at",
+        "converted_at",
+        "created_at",
+        "event_month",
+        "id",
+        "language",
+        "lead_tier",
+        "matched_venue_name",
+        "matched_venue_slug",
+        "messaged_at",
+        "next_anniversary_remind_at",
+        "normalized_handle",
+        "outreach_message",
+        "platform",
+        "post_url",
+        "prebuilt_asset_path",
+        "public_keyword_reply",
+        "quote_objection",
+        "quote_problem",
+        "quote_wish",
+        "raw_text",
+        "ref_code",
+        "search_query",
+        "source_kind",
+        "state",
+        "status",
+        "updated_at",
+        "vertical",
+        "whale_score",
+        "why_fit"
+      ]
+    },
+    "growth_suppressions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "created_at",
+        "id",
+        "normalized_value",
+        "reason",
+        "suppression_type"
+      ]
+    },
+    "growth_venue_demand": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "city",
+        "claim_alert_ready",
+        "created_at",
+        "id",
+        "last_requested_at",
+        "player_request_count",
+        "state",
+        "venue_key",
+        "venue_name",
+        "venue_slug"
       ]
     },
     "hand_audit_decisions": {
@@ -17461,42 +17645,6 @@
         "surface",
         "verification_status",
         "video_id"
-      ]
-    },
-    "commander_game_start_alerts": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "alert_kind",
-        "created_at",
-        "friend_user_id",
-        "game_type",
-        "id",
-        "is_active",
-        "last_triggered_at",
-        "min_players",
-        "stakes",
-        "updated_at",
-        "user_id",
-        "venue_id"
-      ]
-    },
-    "commander_tournament_series": {
-      "source": "live-supabase-gen-types",
-      "columns": [
-        "banner_url",
-        "created_at",
-        "description",
-        "end_date",
-        "id",
-        "is_published",
-        "metadata",
-        "name",
-        "slug",
-        "start_date",
-        "total_guaranteed_dollars",
-        "tournament_ids",
-        "updated_at",
-        "venue_id"
       ]
     }
   }
