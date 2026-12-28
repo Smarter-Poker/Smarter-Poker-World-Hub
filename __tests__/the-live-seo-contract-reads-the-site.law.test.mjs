@@ -199,7 +199,8 @@ test('a live check starts for a finished Vercel release and for no other deploym
   for (const name of listening) {
     const wf = readFileSync(new URL(name, dir), 'utf8');
     const production = wf.match(/contains\(github\.event\.deployment_status\.environment, 'Production'\)/g) || [];
-    const vercel = wf.match(/contains\(github\.event\.deployment_status\.environment, 'Production'\) &&\n\s+contains\(github\.event\.deployment_status\.environment_url, '\.vercel\.app'\)/g) || [];
+    // Either wording: the address is Vercel's, or there is an address at all (a dispatcher run has none).
+    const vercel = wf.match(/contains\(github\.event\.deployment_status\.environment, 'Production'\)(?: &&)?\s+(?:&& )?(?:contains\()?github\.event\.deployment_status\.environment_url(?:, '\.vercel\.app'\)| != '')/g) || [];
     assert.equal(vercel.length, production.length, name);
     if (production.length && /cancel-in-progress: true/.test(wf)) assert.match(wf, /&& 'live' \|\| github\.run_id/, `${name}: a skipped run cancels nothing`);
   }
