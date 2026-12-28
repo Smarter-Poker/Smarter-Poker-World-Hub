@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { loadAcademyPrefs, normalizeCourseLangPref, resolveCourseLang, subscribeAcademyPrefs, useAcademyPrefs } from './academyPrefs';
 import { courseLangQueryRewrite } from './academyHeaderSettings.mjs';
-import { syncAcademyExtendedState } from './studyNotesSync';
 import { authedFetch, getAccessToken } from '../authUtils';
 
 // One address rewrite per language change, however many controls (the global
@@ -56,7 +55,9 @@ export function useCourseLanguage(router) {
     const next = normalizeCourseLangPref(value);
     if (!next) return;
     const nextPrefs = updatePrefs({ courseLang: next });
-    syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken });
+    void import('./studyNotesSync')
+      .then((mod) => mod.syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }))
+      .catch(() => {});
     followCourseLang(router, next);
   }, [router, updatePrefs]);
   return [lang, setLang];

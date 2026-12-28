@@ -12,6 +12,7 @@ import { useRouter } from 'next/router';
 import { Home, Calendar, Globe, UserPlus, Search, Filter, QrCode } from 'lucide-react';
 import GroupCard from '../../../../src/components/commander/home-games/GroupCard';
 import GameCalendar from '../../../../src/components/commander/home-games/GameCalendar';
+import HomeGameMatchmakerCard from '../../../../src/components/commander/home-games/HomeGameMatchmakerCard';
 import { supabase } from '../../../../src/lib/supabase';
 import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
 import PlayerSchedule from '../../../../src/components/home-games/PlayerSchedule';
@@ -471,7 +472,9 @@ export default function PlayerHomeGamesHub() {
               />
             )
           ) : activeTab === 'discover' ? (
-            discoverLoading ? (
+            <div className="space-y-6">
+            <HomeGameMatchmakerCard defaultGameType={filters.gameType} />
+            {discoverLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[1, 2, 3, 4, 5, 6].map(i => (
                   <div key={i} className="h-64 rounded-xl animate-pulse bg-[#132240]" />
@@ -503,7 +506,8 @@ export default function PlayerHomeGamesHub() {
                   />
                 ))}
               </div>
-            )
+            )}
+            </div>
           ) : isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3, 4, 5, 6].map(i => (
@@ -549,8 +553,8 @@ export default function PlayerHomeGamesHub() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredGames.map(game => (
+                <div key={game.id} className="min-w-0">
                 <GroupCard
-                  key={game.id}
                   group={{
                     ...game,
                     // B2: prefer server member_count; rsvp_count is a different field
@@ -558,6 +562,13 @@ export default function PlayerHomeGamesHub() {
                   }}
                   onClick={() => handleJoinGame(game)}
                 />
+                {user?.id && !stale && (user.id === game.owner_id ||
+                  (game.my_membership?.status === 'approved' && ['admin','owner','co_host'].includes(game.my_membership.role))) &&
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    <a className="cmd-btn flex items-center justify-center min-h-[44px]" href={'/hub/commander/home-games/'+encodeURIComponent(game.id)+'/manage?tab=events'}>Seat Requests</a>
+                    <a className="cmd-btn cmd-btn-primary flex items-center justify-center min-h-[44px]" href={'/hub/commander/home-games/'+encodeURIComponent(game.id)+'/manage?tab=settings'}>Settings</a>
+                  </div>}
+                </div>
               ))}
             </div>
           )}

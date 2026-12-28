@@ -132,6 +132,7 @@ async function sendSources(send, url, key) {
 // the rows 14 days and answers each account's refusals this hour.
 const MAX_ACCOUNT_KEYS = 400;
 const accounts = new Map();
+const accountPages = new Map(); // account -> Map<page, count> for top_page in player refusal alerts
 const ACCOUNT_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAMPLED = ':sampled';
 
@@ -174,10 +175,25 @@ async function sendAccounts(send, url, key, deps) {
     if (accounts.size === 0) return;
     const batch = takeBatch(accounts);
     const rows = batch.map(([name, n]) => { const [account, route, cap] = name.split(SEPARATOR); return { account, route, cap, n }; });
+    const topPageByAccount = new Map();
+    for (const { account } of rows) {
+        const pages = accountPages.get(account);
+        if (pages && pages.size > 0) {
+            const [topPage] = [...pages.entries()].sort((a, b) => b[1] - a[1])[0];
+            if (topPage && topPage !== 'unknown') topPageByAccount.set(account, topPage);
+        }
+    }
     try {
         const response = await post(send, url, key, 'fn_record_rate_limit_account_refusals', rows);
         if (!response?.ok) throw new Error(`account refusal record answered ${response?.status}`);
-        const answer = await response.json().catch(() => null);
+        for (const { account } of rows) accountPages.delete(account);
+        const rawAnswer = await response.json().catch(() => null);
+        const answer = Array.isArray(rawAnswer)
+            ? rawAnswer.map((entry) => {
+                const topPage = entry?.account ? topPageByAccount.get(String(entry.account).toLowerCase()) : null;
+                return topPage && !entry.top_page ? { ...entry, top_page: topPage } : entry;
+            })
+            : rawAnswer;
         await (deps.playerAlert || alertOnPlayerRefusals)(answer, { env: deps.env || globalThis.process?.env || {}, fetch: send, url, key });
     } catch {
         putBack(accounts, batch, MAX_ACCOUNT_KEYS);
@@ -269,8 +285,15 @@ export function noteRefusal(route, cap, deps = {}, source = null) {
         }
         // A proven account only, and never a sampled beacon.
         if (source && slot === name && typeof source.account === 'string' && ACCOUNT_SHAPE.test(source.account) && !cleanCap.endsWith(SAMPLED)) {
-            const who = `${source.account.toLowerCase()}${SEPARATOR}${name}`;
+            const acct = source.account.toLowerCase();
+            const who = `${acct}${SEPARATOR}${name}`;
             if (accounts.has(who) || accounts.size < MAX_ACCOUNT_KEYS) accounts.set(who, (accounts.get(who) || 0) + 1);
+            const page = refusalOrigin(source);
+            if (page && page !== 'unknown' && (accountPages.has(acct) || accountPages.size < MAX_ACCOUNT_KEYS)) {
+                const map = accountPages.get(acct) || new Map();
+                if (map.has(page) || map.size < 20) map.set(page, (map.get(page) || 0) + 1);
+                accountPages.set(acct, map);
+            }
         }
         scheduleFlush(deps);
     } catch { /* counting a refusal must never break the answer */ }
@@ -281,4 +304,4 @@ export const pendingRefusals = () => new Map([...state.pending].map(([name, n]) 
 export const pendingRefusalSources = () => new Map([...sources].map(([name, n]) => [name.split(SEPARATOR).join(' '), n]));
 export const pendingAccountRefusals = () => new Map([...accounts].map(([name, n]) => [name.split(SEPARATOR).join(' '), n]));
 export const pendingNearMisses = () => new Map([...nearMisses].map(([name, n]) => [name.split(SEPARATOR).join(' '), n]));
-export function resetRefusalsForTest() { state.pending.clear(); sources.clear(); accounts.clear(); nearMisses.clear(); state.scheduled = false; state.lastFlushAt = 0; }
+export function resetRefusalsForTest() { state.pending.clear(); sources.clear(); accounts.clear(); accountPages.clear(); nearMisses.clear(); state.scheduled = false; state.lastFlushAt = 0; }

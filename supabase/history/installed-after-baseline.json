@@ -3333,10 +3333,76 @@
       "installedName": "micro_task_set_partner_kill"
     },
     {
-      "path": "supabase/migrations/20261227192500_weekly_games_digest.sql",
-      "sha256": "faccbae398e71906a365a704a82e35d3167082c579ac075a10706cb3ec671ea8",
+      "path": "supabase/migrations/20261227192608_club_page_posts_realtime.sql",
+      "sha256": "e9cf65f9e6adf76cd258b27b16212ca676f7d2cf093f16767749464b3d03d159",
+      "installedVersion": "20261227192608",
+      "installedName": "club_page_posts_realtime"
+    },
+    {
+      "path": "supabase/migrations/20261228024207_merch_reservation_isolated_fixtures.sql",
+      "sha256": "d1d9a804bd35509d38727d2654a3c6d7db52bb559215c46653e16b77597bc18d",
+      "installedVersion": "20261228024207",
+      "installedName": "merch_reservation_isolated_fixtures"
+    },
+    {
+      "path": "supabase/migrations/20261228051459_micro_task_diamonds_to_chips_one_door.sql",
+      "sha256": "6729bf442c8475e75fdc1abb1c695a840748c69f34eb3e34ddcaedca185d62f5",
+      "installedVersion": "20261228051459",
+      "installedName": "micro_task_diamonds_to_chips_one_door"
+    },
+    {
+      "path": "supabase/migrations/20261227174300_micro_task_owner_ops_tables_probe.sql",
+      "sha256": "3cef8ce8458adfe842cbc887f7f2893718bd6986c75cb14f5fe34133d37dc278",
+      "installedVersion": "20261227174300",
+      "installedName": "micro_task_owner_ops_tables_probe"
+    },
+    {
+      "path": "supabase/migrations/20261227174310_micro_task_owner_ops_kill_function.sql",
+      "sha256": "0a0d0c441087793d1993dcd3cefacfd361cd5f02c801ba66aa06528366e1fd71",
+      "installedVersion": "20261227174310",
+      "installedName": "micro_task_owner_ops_kill_function"
+    },
+    {
+      "path": "supabase/migrations/20261227174325_micro_task_owner_ops_do_probe.sql",
+      "sha256": "8cd130b6f986d02211814495f5e12b7174f2b45d3293c05b18f33514d58ee6df",
+      "installedVersion": "20261227174325",
+      "installedName": "micro_task_owner_ops_do_probe"
+    },
+    {
+      "path": "supabase/migrations/20261227174331_micro_task_owner_ops_drop_do_probe.sql",
+      "sha256": "dbedb593389c9e142e261c1ac6301b24e9ced50c65d1863c15a82bcde96ad53c",
+      "installedVersion": "20261227174331",
+      "installedName": "micro_task_owner_ops_drop_do_probe"
+    },
+    {
+      "path": "supabase/migrations/20261227183617_growth_tables_enable_rls.sql",
+      "sha256": "50b0d57d99108e1b7530b835cdf307d8cef70d6f641cd302e6ea261e721cead0",
+      "installedVersion": "20261227183617",
+      "installedName": "growth_tables_enable_rls"
+    },
+    {
+      "path": "supabase/migrations/20261227184552_growth_referral_tables_rls.sql",
+      "sha256": "c2a307478c4eeaef5b68829aa343b4c703b4c153385a41df36f3db9647ba3a90",
+      "installedVersion": "20261227184552",
+      "installedName": "growth_referral_tables_rls"
+    },
+    {
+      "path": "supabase/migrations/20261227184610_growth_referral_functions.sql",
+      "sha256": "69364255719abd54fd6e1438c6ecf41673b89818ea4ac0828f08f067e43c2459",
+      "installedVersion": "20261227184610",
+      "installedName": "growth_referral_functions"
+    },
+    {
+      "path": "supabase/migrations/20261227192111_weekly_games_digest.sql",
+      "sha256": "00c879ab520f17974e93917b2a9e51d12dfa2f4501cf18e322ffbdd55b59261b",
       "installedVersion": "20261227192111",
       "installedName": "weekly_games_digest"
+    },
+    {
+      "path": "supabase/migrations/20261228070240_pnm_tournament_digests.sql",
+      "sha256": "871a25ec1142a4da214b13bed140754285a3161f858e1b8af82f3bd70339e3db",
+      "installedVersion": "20261228101533",
+      "installedName": "pnm_tournament_digests"
     }
   ]
 }

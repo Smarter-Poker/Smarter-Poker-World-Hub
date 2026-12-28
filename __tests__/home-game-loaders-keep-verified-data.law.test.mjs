@@ -54,6 +54,8 @@ const LOADERS = [
 
 // Reads again in the background, but is not a loader of what a player sees.
 const NOT_LOADERS = {
+  'src/components/home-games/MembershipCheck.jsx': 'clears codes when hidden or offline, only explicit actions contact the server',
+  'src/components/home-games/manage/SettingsOverview.jsx': 'updates cutoff time on visibility, listing preview requires an explicit click',
   'src/components/home-games/RoomCompanion.jsx': 'asks for the screen lock again when the page returns; reads nothing',
   'src/components/home-games/listenToLineup.js': 'the shared subscription; it holds no data',
   'src/components/home-games/manage/tabChunk.jsx': 'downloads code, not data, and retries by itself',
@@ -62,7 +64,12 @@ const NOT_LOADERS = {
 
 async function open(row) {
   const env = world({ server: row.server });
-  const screen = load(row.screen || row.file, env);
+  // The lineup view re-exports the real subscription. A generic JSX stub
+  // cannot return its unsubscribe function when the planner or desk closes.
+  const sub = load('src/components/home-games/listenToLineup.js', env);
+  const screen = load(row.screen || row.file, env, {
+    HomeGameLineup: {__esModule: true, default: () => null, listenToLineup: sub.listenToLineup},
+  });
   Object.assign(env.router.query, row.query);
   const view = await mount(screen.default, row.props || {}, env);
   const shows = () => (typeof row.marker === 'string' ? view.find(row.marker).length > 0 : row.marker.test(view.text()));

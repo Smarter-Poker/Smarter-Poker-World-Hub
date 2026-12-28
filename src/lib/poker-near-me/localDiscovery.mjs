@@ -107,3 +107,24 @@ export function comparisonRooms(rooms, center) {
   return localRows(rooms, center, center.radius)
     .slice().sort((a, b) => milesFrom(center, a) - milesFrom(center, b));
 }
+
+// Permission belongs to this device. A denied GPS refresh must never erase
+// a city that the player deliberately picked or disable another device.
+export function discardDeniedGps(target = window) {
+  try {
+    const store = target.localStorage;
+    if (store.getItem('pnm_location_mode') === 'manual') return false;
+    for (const key of ['sp-user-gps', 'pnm_last_location', 'pnm_last_city', 'pnm_last_state']) store.removeItem(key);
+    target.dispatchEvent(new Event('sp_user_gps_updated'));
+  } catch { /* Still clear component state if iOS blocks storage. */ }
+  return true;
+}
+
+// A directory selection takes precedence over the lobby when entering Home Games.
+export function homeGameRadius(requested, saved) {
+  for (const value of [requested, saved?.radius]) {
+    const miles = Number(value);
+    if (miles >= 1 && miles <= 500) return miles;
+  }
+  return 50;
+}

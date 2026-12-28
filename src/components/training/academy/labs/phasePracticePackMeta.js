@@ -19,8 +19,8 @@ export const PHASE_PRACTICE_PACKS = Object.freeze([
       'Twenty hands on action order and showdown. Check when it is free, act when it is your turn, and know who wins when the cards are shown.',
     terms: [
       { term: 'Check', meaning: 'Passing the action when nobody has bet. It costs nothing.' },
-      { term: 'Showdown', meaning: 'Showing the hands after the last bet. The best five cards win the pot.' },
-      { term: 'Kicker', meaning: 'The highest card that is not part of the pair. It breaks ties.' },
+      { term: 'Showdown', meaning: 'Comparing the remaining hands after betting ends. The best five cards win, and tied winners split the pot.' },
+      { term: 'Kicker', meaning: 'A side card in your best five. Compare kickers from highest to lowest when the pairs match.' },
     ],
   },
   {
@@ -33,7 +33,7 @@ export const PHASE_PRACTICE_PACKS = Object.freeze([
       'Twenty hands on live cardroom rules. Announce your raises, act in turn, protect your cards and show both cards at showdown.',
     terms: [
       { term: 'One chip rule', meaning: 'Silently putting out one large chip when facing a bet counts as a call.' },
-      { term: 'Limp', meaning: 'Calling the big blind before the flop instead of raising.' },
+      { term: 'Limp', meaning: 'Entering an unraised pot by calling the big blind before the flop.' },
       { term: 'Straddle', meaning: 'An optional extra blind posted before the cards are dealt.' },
     ],
   },
@@ -46,7 +46,7 @@ export const PHASE_PRACTICE_PACKS = Object.freeze([
     summary:
       'Twenty hands on starting hands, opening raises and the price of a call. Choose hands by seat and compare your outs with the price.',
     terms: [
-      { term: 'Open', meaning: 'Being the first player to raise before the flop.' },
+      { term: 'Open', meaning: 'Raising first into a pot that nobody has voluntarily entered.' },
       { term: 'Outs', meaning: 'Unseen cards that improve your hand to a likely winner.' },
       { term: 'Price', meaning: 'Your call divided by the pot after your call.' },
     ],
@@ -58,7 +58,7 @@ export const PHASE_PRACTICE_PACKS = Object.freeze([
     title: 'Phase 4 Practice Session',
     tableLabel: '6-Seat Table',
     summary:
-      'Twenty hands on the flop, turn and river. Give each bet a purpose, keep medium hands small and decide on the river with the price in mind.',
+      'Twenty hands on the flop, turn and river. Give each bet a purpose, control the pot with medium-strength hands and decide on the river with the price in mind.',
     terms: [
       { term: 'Value bet', meaning: 'A bet that weaker hands can call.' },
       { term: 'Semi-bluff', meaning: 'A bet with a draw that can win now or improve later.' },

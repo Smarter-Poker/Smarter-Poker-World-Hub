@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAuthUser } from '../../lib/authUtils';
 import { activePokerSeats, createRefreshGate } from './activePokerSeats.mjs';
@@ -169,11 +169,57 @@ export default function ActivePokerSeatLink() {
       ++returnIntent;
     };
   }, []);
-  if (!state.actor || (!state.failed && !state.notice && !state.seats.length)) return null;
-  return <aside className={styles.dock} aria-label="Return To Your Poker Seat">
-    <span aria-live="polite">{state.failed ? 'Could Not Check Your Active Seats' : state.notice || 'Your Game Is Still Open'}</span>
-    {state.failed
-      ? <button type="button" onClick={() => refreshRef.current()}>Retry</button>
-      : <>{state.seats.map(seat => <button type="button" key={seat.id} disabled={Boolean(state.following)} aria-busy={state.following === seat.id} onClick={() => followRef.current(seat)}>{state.following === seat.id ? 'Checking Seat...' : `Sit Down: ${seat.name}`}</button>)}{state.notice && <button type="button" onClick={() => refreshRef.current()}>Retry</button>}</>}
-  </aside>;
+
+  const visible = Boolean(state.actor && (state.failed || state.notice || state.seats.length));
+  const dockRef = useRef(null);
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const style = document.documentElement.style;
+    const property = '--sp-active-seat-clearance';
+    // The fixed dock sits 8px above the footer. Leave the same gap above it.
+    const measure = () => {
+      const height = Math.ceil(dock.getBoundingClientRect().height);
+      style.setProperty(property, `${height + 16}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(dock);
+    return () => {
+      observer?.disconnect();
+      style.removeProperty(property);
+    };
+  }, [visible]);
+  if (!visible) return null;
+  const message = state.failed ? 'Could Not Check Your Active Seats' : state.notice;
+  return (
+    <aside ref={dockRef} className={styles.dock} aria-label="Return To Your Poker Seat" aria-live="polite">
+      {message && (
+        <div className={styles.notice}>
+          {message}
+          <button type="button" onClick={() => refreshRef.current()}>Retry</button>
+        </div>
+      )}
+      {!state.failed && state.seats.map(seat => {
+        const [game, table] = seat.name.split(/\s+-\s+(Table \d+)$/i);
+        return (
+          <button
+            className={styles.seat}
+            type="button"
+            key={seat.id}
+            disabled={Boolean(state.following)}
+            aria-busy={state.following === seat.id}
+            onClick={() => followRef.current(seat)}
+          >
+            <span>Your Game Is Still Open</span>
+            <strong>{game}</strong>
+            {table && <span>{table}</span>}
+            <span className={styles.action}>
+              {state.following === seat.id ? 'Checking Seat...' : 'Return to Table'}
+            </span>
+          </button>
+        );
+      })}
+    </aside>
+  );
 }

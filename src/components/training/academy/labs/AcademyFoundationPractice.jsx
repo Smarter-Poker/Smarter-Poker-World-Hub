@@ -29,6 +29,7 @@ export default function AcademyFoundationPractice() {
   const state = foundationDrillState(id, step, answer);
   if (!state) return null;
   const { drill, options, result, compare, isShowdown, replay, board, pot, showOpponent, winningCards, correct } = state;
+  const explanation = !correct && drill.alternative ? drill.alternative : drill.reason;
   const lesson = getLessonMetaById(query.lesson) || getLessonMetaById(drill.lesson);
   const href = (nextId, nextStep, nextAnswer) => {
     const params = new URLSearchParams({ drill: nextId });
@@ -66,13 +67,13 @@ export default function AcademyFoundationPractice() {
           </> : <>
             <div role="status">
               <h3>{correct ? id === 'fold' ? 'Good Fold' : 'That’s Right' : 'Review Your Choice'}</h3>
-              <p>{!correct && drill.alternative ? drill.alternative : drill.reason}</p>
+              <p>{explanation}</p>
               {id === 'fold' && <p>{answer === 'fold' ? 'The unmatched 60 goes back to your opponent. They collect the original 20.' :
                 'After your call, 20 + 60 + 60 makes a pot of 140.'}</p>}
               {replay && id === 'fold' && <p>{answer === 'fold' ?
                 'In a real hand the river stays undealt after a fold. This example river would have made your flush. You could not know that when you chose.' :
                 'This river gives you a flush. Their aces lose. Winning this time does not improve the price you were offered.'}</p>}
-              {winningCards && <p><strong>Winning Five</strong><br />{winningCards.map(cardName).join(', ')}.</p>}
+              {winningCards && <p><strong>{id === 'fold' && answer === 'fold' ? 'What You Would Have Made' : 'Winning Five'}</strong><br />{winningCards.map(cardName).join(', ')}.</p>}
             </div>
             <div className="choices">
               {id === 'fold' && !replay && <Link href={href(id, 'replay', answer)} scroll={false} className="sd-button sd-primary">
@@ -86,7 +87,7 @@ export default function AcademyFoundationPractice() {
               id === 'check' ? 'Check adds 0 chips. A raise to 4 adds 2 to your posted 2. The smallest full raise here is 2 more than the previous bet of 2.' :
               id === 'fold' ? 'Fold adds 0 chips and ends your hand. Call adds 60 to the 80 already in the middle. The opponent is all-in, so there is nobody left to raise.' :
               'An uncalled bet has no matching chips from another player. Return that bet before awarding the pot.'}</p>
-            <AcademySpotReport label={drill.title} href={currentHref} excerpt={result ? drill.reason : drill.prompt} />
+            <AcademySpotReport label={drill.title} href={currentHref} excerpt={result ? explanation : drill.prompt} />
           </details>
           <Link className="sd-button" href={practiceLessonHref(lesson.id, query.path)}>Back To Lesson · {lesson.title}</Link>
         </div>

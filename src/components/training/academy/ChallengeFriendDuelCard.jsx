@@ -306,14 +306,14 @@ const FLOOR_POOL = [
   },
   {
     id: 'duel-fl-2',
-    ruleRef: 'TDA Rule 44 · Forward Motion',
+    ruleRef: 'TDA Rules 44 And 58 · String Raises',
     title: 'The Two-Motion String Raise',
     incident:
       'Facing a 25-chip bet, Seat 6 says nothing, pushes 25 chips forward, pauses, and reaches back to grab 50 more.',
     options: [
       'Only the first 25-chip call stands; the extra 50 chips must be pulled back',
       'The full 75-chip raise stands because Seat 6 clearly wanted to raise',
-      'Seat 6 hand is declared dead immediately',
+      'The dealer kills the hand immediately',
       'The dealer splits the pot and redeals the turn',
     ],
     correctText: 'Only the first 25-chip call stands; the extra 50 chips must be pulled back',
@@ -322,7 +322,7 @@ const FLOOR_POOL = [
   },
   {
     id: 'duel-fl-3',
-    ruleRef: 'TDA Rule 46 · Verbal Declarations',
+    ruleRef: 'TDA Rule 46 · Declared Raise With One Chip',
     title: 'Verbal Raise Plus One Chip',
     incident:
       'Facing a 20-chip bet, Seat 3 clearly says "Raise" in turn and places a single 100-value chip forward without stating a smaller total.',
@@ -341,7 +341,7 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 55 · Action Out Of Turn',
     title: 'Betting Out Of Turn Then Check',
     incident:
-      'Only Seats 3 and 5 remain. Seat 5 jumps ahead of Seat 3 and announces "Bet 40." Action backs up to Seat 3, who checks.',
+      'Seats 3, 5 and 7 are still in the hand. Seat 5 jumps ahead of Seat 3 and announces "Bet 40." Action backs up to Seat 3, who checks.',
     options: [
       'The bet of 40 stands because Seat 3 checked',
       'Seat 5 takes the 40 chips back and chooses freely again',
@@ -350,7 +350,7 @@ const FLOOR_POOL = [
     ],
     correctText: 'The bet of 40 stands because Seat 3 checked',
     rationale:
-      'TDA Rule 55 makes this out-of-turn bet binding because the check did not change the action.',
+      'With three players still in the hand, TDA Rule 55A makes this bet binding. The check did not change the action.',
   },
   {
     id: 'duel-fl-5',
@@ -373,7 +373,7 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 18 · Showdown Order',
     title: 'Who Tables First At Showdown',
     incident:
-      'On the river, Seat 7 bets 60 chips and Seat 2 calls. Both wait for the other to reveal cards first.',
+      'On the river, Seat 7 bets 60 chips and Seat 2 calls. Neither player is all-in. Both wait for the other to reveal cards first.',
     options: [
       'Seat 7 shows first as the last aggressor on the final street',
       'Seat 2 shows first because Seat 2 sits closer to the left of the Button',
@@ -575,7 +575,7 @@ export default function ChallengeFriendDuelCard({
             setCopied(false);
             setShareNotice('');
           } else {
-            setInboundNotice('Verified Duel Receipt Was Not Found - Playing A Fresh 5-Hand Seed.');
+            setInboundNotice('Verified Duel Receipt Was Not Found - Playing A Fresh 5-Round Seed.');
           }
         } catch {
           if (active) {
@@ -874,10 +874,10 @@ export default function ChallengeFriendDuelCard({
 
     setActiveShareUrl(shareUrl);
 
-    const shareTitle = 'Smarter.Poker 5-Hand Friend Duel';
+    const shareTitle = 'Smarter.Poker 5-Round Friend Duel';
     const shareText = `I scored ${score}/${total} on the Smarter.Poker Zero-To-Hero ${
       mode === 'showdown' ? 'Showdown Judge' : 'TDA Floor Ruling'
-    } Duel (Seed ${seed}). Beat my score on the exact same ${total} hands:`;
+    } Duel (Seed ${seed}). Beat my score on the same ${total} ${mode === 'floor' ? 'floor rulings' : 'showdown hands'}:`;
 
     const result = await shareOrCopy({
       title: shareTitle,
@@ -926,7 +926,7 @@ export default function ChallengeFriendDuelCard({
       return {
         outcome: 'Tie',
         headline: <>Tie Game! Matched <span data-user-content="true">{inboundChallenge.name}</span> At {score}/{total}{pctSuffix}</>,
-        detail: <>Dead Heat On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Hand Seed To Settle The Rematch!</>,
+        detail: <>Dead Heat On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Round Seed To Settle The Rematch!</>,
         border: 'rgba(0, 212, 255, 0.5)',
         bg: 'rgba(0, 212, 255, 0.14)',
         color: '#BAE6FD',
@@ -935,7 +935,7 @@ export default function ChallengeFriendDuelCard({
     return {
       outcome: 'Rematch',
       headline: <>Rematch Needed! <span data-user-content="true">{inboundChallenge.name}</span> Leads {challengerScore}/{challengerTotal} To Your {score}/{total}{pctSuffix}</>,
-      detail: <><span data-user-content="true">{inboundChallenge.name}</span> Took This Round On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Hand Seed And Challenge Them To A Rematch!</>,
+      detail: <><span data-user-content="true">{inboundChallenge.name}</span> Took This Round On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Round Seed And Challenge Them To A Rematch!</>,
       border: 'rgba(248, 113, 113, 0.45)',
       bg: 'rgba(248, 113, 113, 0.14)',
       color: '#FCA5A5',
@@ -987,7 +987,7 @@ export default function ChallengeFriendDuelCard({
             }}
           >
             <Swords size={14} aria-hidden="true" />
-            <span>Zero-Login 5-Hand Friend Duel · Seed: <span data-preserve-case="true">{seed}</span></span>
+            <span>Zero-Login 5-Round Friend Duel · Seed: <span data-preserve-case="true">{seed}</span></span>
           </div>
           <h2 id="friend-duel-h" style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}>
             {mode === 'showdown' ? 'Showdown Judge 5-Hand Duel' : 'TDA Floor Ruling 5-Spot Duel'}
@@ -1244,10 +1244,10 @@ export default function ChallengeFriendDuelCard({
             <Trophy size={24} color="#74dfff" aria-hidden="true" />
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-                {total}-Hand Duel Complete · Seed <span data-preserve-case="true">{seed}</span>
+                {total}-Round Duel Complete · Seed <span data-preserve-case="true">{seed}</span>
               </div>
               <h3 style={{ margin: '2px 0 0', fontSize: 21, fontWeight: 900, color: '#F8FAFC' }}>
-                You Scored {score}/{total} ({Math.round((score / total) * 100)}%) - {countLabel(score, 'Correct Call')}
+                You Scored {score}/{total} ({Math.round((score / total) * 100)}%) - {countLabel(score, 'Correct Answer')}
               </h3>
             </div>
           </div>
@@ -1488,7 +1488,7 @@ export default function ChallengeFriendDuelCard({
               }}
             >
               <RefreshCw size={14} aria-hidden="true" />
-              <span>{inboundChallenge ? 'Deal Rematch Seed' : 'Deal New 5-Hand Seed'}</span>
+              <span>{inboundChallenge ? 'Deal Rematch Seed' : 'Deal New 5-Round Seed'}</span>
             </button>
           </div>
           {showOgPreview && (

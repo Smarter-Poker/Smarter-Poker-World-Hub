@@ -145,3 +145,34 @@ test('Social Home Game retries cannot override approval or send duplicate reques
   assert.equal(pushes.length,1);
   assert.equal(pushes[0].url,'https://smarter.poker/hub/commander/home-games/g1/manage?tab=saves');
 });
+
+test('follow lists use only the pause flag, exclude paused games and never return the flag', async () => {
+  const client = { from(table) {
+    return { select(columns) {
+      if (table === 'social_pages') {
+        assert.ok(columns.split(', ').includes('listing_paused:metadata->home_listing->paused'));
+        assert.ok(!columns.split(', ').includes('metadata'));
+      }
+      return this;
+    }, eq(){return this;}, in(){return this;}, limit(){
+      return {data: table === 'social_pages'
+        ? [{id:'hidden',is_public:true,listing_paused:true},{id:'visible',is_public:true,listing_paused:false}]
+        : ['hidden','visible'].map(page_id=>({page_id,status:'approved'}))};
+    }};
+  }};
+  const {default:handler} = await loadRoute('pages/api/social/pages/follow.js', {
+    imports: {
+      supabaseServerClient:{createClient:()=>client},
+      'auth-middleware':{optionalAuth:async()=>({id:'viewer'}),requireAuth:async()=>null},
+      apiRateLimit:{applyRateLimit:()=>true,LIMITS:{read:1}},
+      apiErrorHandler:{reportApiError:()=>{}},
+      socialFollowPrivacy:{homeGameFollowContext:async(_db,p)=>({homeGame:true,public:p.is_public}),publicHomeGameFollowPage:p=>p},
+    },
+    globals:{process:{env:{SUPABASE_SERVICE_ROLE_KEY:'fixture',NEXT_PUBLIC_SUPABASE_URL:'https://fixture.invalid'}}},
+  });
+  const res = {setHeader(){},status(n){this.code=n;return this;},json(body){this.body=body;}};
+  await handler({method:'GET',headers:{},query:{user_id:'other'}},res);
+  assert.equal(res.code,200);
+  assert.deepEqual(Array.from(res.body.data,row=>row.page_id),['visible']);
+  assert.equal('listing_paused' in res.body.data[0].page,false);
+});

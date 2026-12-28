@@ -134,7 +134,7 @@ jobs:
     # the same tree. Club Arena made the same call on 2026-08-23.
     # always(): without it a failed part would SKIP this job, and GitHub counts
     # a skipped required check as passed.
-    needs: [safety-source, safety-tests, safety-training, safety-postgres, safety-scrapers]
+    needs: [change, safety-simple, safety-source, safety-tests, safety-training, safety-postgres, safety-scrapers]
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -145,16 +145,143 @@ jobs:
           PARTS: ${{ toJSON(needs) }}
         run: |
           echo "$PARTS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
-          echo "$PARTS" | jq -e 'length == 5 and all(.[]; .result == "success")' >/dev/null || {
+          echo "$PARTS" | jq -e 'length == 7 and .change.result == "success"
+            and ((.change.outputs.parts | fromjson) as $due | ($due | length) > 0
+              and (del(.change) | to_entries
+                | (map(select(.value.result == "success") | .key) | sort) == ($due | sort)
+                  and all(.[]; .value.result == "success" or .value.result == "skipped")))' >/dev/null || {
             echo "::error::A part of the safety gate did not pass. Open the part named above; this job only adds them up."
             exit 1
           }
+
+  # NOT EVERY CHANGE IS THE SAME (2026-12-27, owner order; scripts/ci/change-tier.mjs).
+  # Money, sign-in, the database or part of every page is "full": the parts it can break run.
+  # Anything else is "simple", and only safety-simple runs.
+  change:
+    name: What this change touches
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 11
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
+      parts: ${{ steps.tier.outputs.parts }}
+    steps:
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: scripts/ci
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: scripts/ci
+      - name: Simple or full
+        id: tier
+        run: node scripts/ci/change-tier.mjs
+
+  safety-simple:
+    name: "Safety: a simple change"
+    needs: change
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.change.outputs.parts), 'safety-simple')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        id: source
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Every commit, but only this revision's files: the secret scan reads the commits.
+          fetch-depth: 0
+          filter: blob:none
+      # A download that hangs or drops gets one fresh try. Law: a-silent-download-is-asked-for-again
+      - name: Check out once more when the first try did not finish
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Every commit, but only this revision's files: the secret scan reads the commits.
+          fetch-depth: 0
+          filter: blob:none
+
+      - &setup-node
+        name: Setup Node.js For Training Authority
+        timeout-minutes: 3
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.12.0'
+          cache: 'npm'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@smarter-poker'
+          always-auth: true
+
+      - &restore-node-modules
+        name: Restore node_modules For Training Authority
+        timeout-minutes: 3
+        id: training-authority-nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - &install-node-modules
+        name: Install Dependencies For Training Authority
+        timeout-minutes: 10
+        if: steps.training-authority-nm-cache.outputs.cache-hit != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+        run: npm ci --ignore-scripts
+
+      - name: No secret in the commits this pull request adds
+        timeout-minutes: 5
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: bash scripts/ci/gitleaks-pr-scan.sh "$PR_BASE_SHA" "$PR_HEAD_SHA"
+
+      - name: Every module parses, and the live database has what the code names
+        timeout-minutes: 5
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+        run: |
+          node scripts/ci/check-module-parse-and-bindings.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-columns.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-phantom-rpcs.mjs
+          node scripts/ci/only-new-problems.mjs scripts/ci/check-rpc-contract.mjs
+
+      - name: Every changed picture and data file opens
+        timeout-minutes: 4
+        run: node scripts/ci/changed-files-open.mjs
+
+      - name: Words follow the house rules, and links reach a page
+        timeout-minutes: 3
+        run: |
+          node scripts/ci/check-ui-text.mjs
+          node scripts/ci/check-title-case.mjs
+          node --no-warnings scripts/ci/check-internal-links.mjs
+
+      - name: The tests that read what this change touches
+        timeout-minutes: 9
+        run: node scripts/ci/first-try-checks.mjs
 
   # Reads the source, the merge with main and the live contracts. The only part
   # that needs git history.
   safety-source:
     name: "Safety: source and live contracts"
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: change
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.change.outputs.parts), 'safety-source')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 
@@ -193,16 +320,7 @@ jobs:
       # intentionally disabled. Several authority tests parse and transform
       # source through Babel, so a clean checkout must restore the lockfile-
       # exact dependency tree before this check runs.
-      - &setup-node
-        name: Setup Node.js For Training Authority
-        timeout-minutes: 3
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '24.12.0'
-          cache: 'npm'
-          registry-url: 'https://npm.pkg.github.com'
-          scope: '@smarter-poker'
-          always-auth: true
+      - *setup-node
 
       # SUPPLY CHAIN AND SENSITIVE-PATH GUARDRAILS (2026-12-11). Dependency-free,
       # so they sit before any install. Every `uses:` must be a full commit SHA
@@ -283,23 +401,13 @@ jobs:
       - name: Signup Funnel Alerts Are True And Go To The Store
         run: node --test __tests__/signup-funnel-alerts-go-to-the-store.law.test.mjs
 
-      - &restore-node-modules
-        name: Restore node_modules For Training Authority
-        timeout-minutes: 3
-        id: training-authority-nm-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: node_modules
-          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+      - *restore-node-modules
 
-      - &install-node-modules
-        name: Install Dependencies For Training Authority
-        timeout-minutes: 10
-        if: steps.training-authority-nm-cache.outputs.cache-hit != 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
-        run: npm ci --ignore-scripts
+      - *install-node-modules
+
+      - name: Every changed picture and data file opens
+        timeout-minutes: 4
+        run: node scripts/ci/changed-files-open.mjs
 
       # CHECK 28 (incident 86bcafc1 / VercelDeploymentFailed): Full-tree AST
       # parse, duplicate-binding/export, case-exact local import, local ESM
@@ -344,7 +452,7 @@ jobs:
         run: node --test __tests__/poker-near-me-tour-calendar-truth.test.mjs __tests__/poker-near-me-tour-db-schedule.test.mjs __tests__/poker-near-me-tour-stop-scope.test.mjs __tests__/poker-near-me-data-truth.test.mjs __tests__/poker-near-me-coordinate-repair.test.mjs __tests__/poker-near-me-schedule-artifact-truth.test.mjs
 
       - name: Poker Near Me Discovery Search Maps And Schedule Contracts
-        run: node --test __tests__/poker-near-me-console-search.test.mjs __tests__/poker-near-me-console-map.test.mjs __tests__/poker-near-me-phase-2.test.mjs __tests__/events-calendar-ssr-fallback.test.mjs __tests__/poker-near-me-phase-17.test.mjs __tests__/pnm-local-discovery.test.mjs __tests__/pnm-dates-and-tournament-feeds.test.mjs
+        run: node --test __tests__/poker-near-me-console-search.test.mjs __tests__/poker-near-me-console-map.test.mjs __tests__/poker-near-me-phase-2.test.mjs __tests__/events-calendar-ssr-fallback.test.mjs __tests__/poker-near-me-phase-17.test.mjs __tests__/pnm-local-discovery.test.mjs __tests__/pnm-dates-and-tournament-feeds.test.mjs __tests__/pnm-automatic-alerts.test.mjs
 
       - name: Poker Near Me Launch Certification And Bounded Map Recovery
         run: node --test __tests__/pnm-map-area-deadline.test.mjs __tests__/pnm-map-tile-recovery.test.mjs __tests__/pnm-location-picker-recovery.test.mjs __tests__/pnm-launch-phase6-qualification-safety.test.mjs __tests__/pnm-launch-freshness.test.mjs __tests__/pnm-mobile-budget-evidence.test.mjs __tests__/poker-near-me-console-discovery.test.mjs __tests__/poker-near-me-console-deep.test.mjs
@@ -443,6 +551,8 @@ jobs:
           __tests__/world-hub-phase82-bar-league-and-ai-home-games.law.test.mjs
           __tests__/world-hub-phase83-charity-qr-intl-home-games.law.test.mjs
           __tests__/world-hub-phase84-home-games-rss-migration-crosslink-fortress.law.test.mjs
+          __tests__/world-hub-phase85-home-games-vs-md-rss-presets.law.test.mjs
+          __tests__/world-hub-phase86-home-games-competitors-rss-charity-presets.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -1578,7 +1688,8 @@ jobs:
   # --test-shard, so a new file needs no line here beyond the CHECK 8 list.
   safety-tests:
     name: "Safety: tests ${{ matrix.shard }}/2"
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: change
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.change.outputs.parts), 'safety-tests')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
@@ -1740,6 +1851,8 @@ jobs:
           # one file at a time: 12 minutes for this step alone (2026-12-22).
           node --experimental-vm-modules --test --test-concurrency="$(nproc)" \
             --test-shard="${{ matrix.shard }}/2" \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./scripts/ci/name-the-failing-test.mjs --test-reporter-destination=stdout \
             __tests__/_test-guards-exist.test.mjs \
             __tests__/shared-run/part-2.mjs \
             __tests__/shared-run/part-3.mjs \
@@ -1762,6 +1875,8 @@ jobs:
             __tests__/signup-location-reaches-the-profile.test.mjs \
             __tests__/a-signup-code-is-never-dropped.law.test.mjs \
             __tests__/every-referral-is-paid.law.test.mjs \
+            __tests__/weekly-games-digest.law.test.mjs \
+            __tests__/weekly-games-digest.test.mjs \
             __tests__/build-2-deliverables.test.mjs \
             __tests__/retired-error-provider.test.mjs \
             __tests__/notification-feed-recovery.test.mjs \
@@ -2050,7 +2165,8 @@ jobs:
 
   safety-training:
     name: "Safety: training authority and React rules"
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: change
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.change.outputs.parts), 'safety-training')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 
@@ -2104,7 +2220,8 @@ jobs:
 
   safety-postgres:
     name: "Safety: PostgreSQL 17"
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: change
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.change.outputs.parts), 'safety-postgres')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 
@@ -2336,7 +2453,7 @@ jobs:
             env:
               PNM_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
               TMPDIR: ${{ runner.temp }}
-            run: node --test __tests__/pnm-player-planning-postgres.test.mjs
+            run: node --test __tests__/pnm-player-planning-postgres.test.mjs __tests__/pnm-tournament-digests-postgres.test.mjs
 
           - name: Social Horse Real Name PostgreSQL 17 Contract
             env:
@@ -2419,7 +2536,8 @@ jobs:
 
   safety-scrapers:
     name: "Safety: PokerAtlas and scraper runtime"
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: change
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.change.outputs.parts), 'safety-scrapers')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 
@@ -2504,7 +2622,10 @@ jobs:
     # that ran in 0.2-2.1 minutes waited 8-14 minutes for a runner. The
     # ruleset enforces this check on the pull request; the merge commit is
     # the same tree. Club Arena made the same call on 2026-08-23.
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    # EVERY MERGE, WHATEVER IT TOUCHES (owner, 2026-12-27). The compile below blocks.
+    # Only the leftover tests at the end stand down, for the exact answer "simple".
+    needs: change
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # Ten minutes before 2026-12-22; the leftover tests below take three to six.
     timeout-minutes: 20
@@ -2597,35 +2718,25 @@ jobs:
             npm install --ignore-scripts
           }
 
-      - name: "CHECK: TypeScript compilation (advisory)"
-        timeout-minutes: 4
-        continue-on-error: true
-        run: |
-          echo "Running TypeScript check (advisory — does not block deploy)..."
-          # setup-node paints every tsc line as an error of this job. These are
-          # advice: on December 25 to 27 they were the first thing shown on every
-          # failed run, above the test that had really failed.
-          echo "::remove-matcher owner=tsc::"
-          npx tsc --noEmit 2>&1 | grep "error TS" > /tmp/ts-errors.txt || true
-          TS_ERRORS=$(wc -l < /tmp/ts-errors.txt | tr -d ' ')
-          if [ "$TS_ERRORS" -gt 0 ]; then
-            echo "::warning::TypeScript found $TS_ERRORS type error(s) — review recommended"
-            head -20 /tmp/ts-errors.txt
-          else
-            echo "✓ TypeScript compilation passed — zero errors"
-          fi
+      # This was advice until 2026-12-27: it listed the errors, passed, and the push
+      # hook was what stopped a new one. main now has none, so any error is new.
+      - name: "CHECK: TypeScript has no errors"
+        timeout-minutes: 6
+        run: npx tsc --noEmit
 
       # Every test no workflow lists. 932 test files were run by nothing on
       # 2026-12-22, among them the law for the referral bug. It lives in this
       # required job because Pre-Deploy Safety Checks already runs 22 of its 30
       # minutes, and a new job would not be a required one.
       - name: Setup Node.js 22 for the leftover tests
+        if: needs.change.outputs.tier != 'simple'
         timeout-minutes: 3
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.x'
 
       - name: Every Test No Workflow Lists
+        if: needs.change.outputs.tier != 'simple'
         timeout-minutes: 17
         run: node scripts/ci/run-unlisted-tests.mjs
 
@@ -2643,7 +2754,8 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════
   vercel-build-parity:
     name: Vercel Build Parity (webpack)
-    if: github.event_name == 'pull_request'
+    needs: change
+    if: github.event_name == 'pull_request' && needs.change.outputs.tier == 'full'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 

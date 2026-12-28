@@ -1,6 +1,7 @@
 /**
- * Hub relay for Club Commander's two cashier jobs (2026-12-18): the hourly
- * cashier probe and the nightly cage reconciliation.
+ * Hub relay for Club Commander's internal scheduled jobs (2026-12-27):
+ * cashier-probe, cage-reconciliation, telemetry-retention,
+ * credential-expiry-watch, and sandbox-lifecycle-canary.
  *
  * The same shape as pages/api/internal/login-bridge-probe.js: Open Claw calls
  * this host with the CRON_SECRET bearer every job uses, and this host calls
@@ -14,7 +15,14 @@ import { mintProbeTicket } from './probeTicket.js';
 import { validateCronAuth } from '../utils/cron-auth.js';
 
 const COMMANDER_ORIGIN = 'https://commander.smarter.poker';
-export const COMMANDER_CASHIER_JOBS = Object.freeze(['cashier-probe', 'cage-reconciliation']);
+export const COMMANDER_CASHIER_JOBS = Object.freeze([
+  'cashier-probe',
+  'cage-reconciliation',
+  'telemetry-retention',
+  'credential-expiry-watch',
+  'sandbox-lifecycle-canary',
+]);
+export const COMMANDER_INTERNAL_JOBS = COMMANDER_CASHIER_JOBS;
 
 function resolveRequestId(req) {
   const raw = req?.headers?.['x-request-id'];

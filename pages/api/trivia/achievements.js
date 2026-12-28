@@ -74,6 +74,46 @@ export default async function handler(req, res) {
         }
 
         if (req.method === 'POST') {
+            if (Array.isArray(req.body?.achievementIds)) {
+                const rawIds = req.body.achievementIds.map((id) => sanitizeAchievementId(id)).filter(Boolean);
+                const uniqueIds = [...new Set(rawIds)].slice(0, 50);
+                if (uniqueIds.length === 0) {
+                    return res.status(400).json({ success: false, error: 'invalid_achievement_id' });
+                }
+                const items = [];
+                const results = [];
+                for (const id of uniqueIds) {
+                    const { data, error } = await client.rpc('trivia_achievement_claim_v2', {
+                        p_user_id: user.id,
+                        p_achievement_id: id,
+                    });
+                    if (error) {
+                        safeReport(error, { route: 'trivia/achievements', operation: 'batch_claim', userId: user.id, achievementId: id });
+                        results.push({ id, ok: false, error: 'award_failed' });
+                        continue;
+                    }
+                    if (!data || data.success === false) {
+                        const code = data?.error || 'award_failed';
+                        let item = null;
+                        try { item = data?.item ? normalizeAchievementItem(data.item) : null; } catch (_) {}
+                        if (item) items.push(item);
+                        results.push({ id, ok: false, error: code, ...(item ? { item } : {}) });
+                        continue;
+                    }
+                    const item = normalizeAchievementItem(data.item);
+                    items.push(item);
+                    results.push({ id, ok: true, item });
+                }
+                res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
+                return res.status(200).json({
+                    success: true,
+                    contract: ACHIEVEMENT_CONTRACT,
+                    version: ACHIEVEMENT_VERSION,
+                    items,
+                    results,
+                });
+            }
+
             const achievementId = sanitizeAchievementId(req.body?.achievementId);
             if (!achievementId) {
                 return res.status(400).json({ success: false, error: 'invalid_achievement_id' });

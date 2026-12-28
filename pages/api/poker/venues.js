@@ -36,7 +36,8 @@ async function venueTournaments(db, groups) {
     return readNextHomeGames(db, groups, { format: 'tournament', select: 'title, format, buyin_min' });
 }
 import { homeGameUrl } from '../../../src/lib/home-games/urls';
-import { publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../../../src/lib/home-games/publicVenueProjection.mjs';
+import { isGroupPubliclyVisible } from '../../../src/lib/home-games/locationUtils.js';
+import { homeListingHidden, publicVenueSocialPage, publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../../../src/lib/home-games/publicVenueProjection.mjs';
 import { redactPublicVenue, redactPublicVenues } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { isVenueWithinPokerMapBounds, parsePokerMapBounds } from '../../../src/lib/poker-near-me/mapBounds';
 import { applyVenueIntegrity } from '../../../src/lib/poker-near-me/venueIntegrityServer';
@@ -221,7 +222,7 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
         try {
             const { data: pages, error: pagesError } = await sb
                 .from('social_pages')
-                .select('id, slug, linked_entity_id, follower_count, avatar_url, cover_url, is_public')
+                .select('id, slug, linked_entity_id, follower_count, avatar_url, cover_url, is_public, home_listing:metadata->home_listing')
                 .eq('linked_entity_type', 'home_group')
                 .in('linked_entity_id', groupIdStrings);
             if (pagesError) throw pagesError;
@@ -744,20 +745,21 @@ export default async function handler(req, res) {
                       id, name, description, tagline, city, state, latitude, longitude,
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
                       typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time,
-                      member_count, games_hosted, is_active, is_private, settings, timezone
+                      member_count, games_hosted, is_active, is_private, settings, timezone,
+                      created_at, last_activity_at, visibility_override_until
                   `).eq('id', id).eq('is_active', true).eq('is_private', false).maybeSingle();
                   if (homeGroupError) {
                       res.setHeader('Cache-Control', 'no-store');
                       return res.status(503).json({ success: false, error: 'Home Game unavailable' });
                   }
-                  if (!homeGroup || homeGroup.is_active !== true || homeGroup.is_private !== false) {
+                  if (!homeGroup || homeGroup.is_active !== true || homeGroup.is_private !== false || !isGroupPubliclyVisible(homeGroup)) {
                       res.setHeader('Cache-Control', 'no-store');
                       return res.status(404).json({ success: false, error: 'Home Game not found' });
                   }
                   
                   if (homeGroup && homeGroup.is_active !== false) {
                       const { data: page, error: pageError } = await sb.from('social_pages')
-                          .select('id, follower_count, slug, is_public')
+                          .select('id, follower_count, slug, is_public, home_listing:metadata->home_listing')
                           .eq('linked_entity_type', 'home_group')
                           .eq('linked_entity_id', homeGroup.id)
                           .maybeSingle();
@@ -765,7 +767,7 @@ export default async function handler(req, res) {
                           res.setHeader('Cache-Control', 'no-store');
                           return res.status(503).json({ success: false, error: 'Home Game unavailable' });
                       }
-                      if (page?.is_public === false) {
+                      if (page && homeListingHidden(page)) {
                           res.setHeader('Cache-Control', 'no-store');
                           return res.status(404).json({ success: false, error: 'Home Game not found' });
                       }
@@ -1142,7 +1144,7 @@ export default async function handler(req, res) {
                   // --- Parallelize public home groups + social pages reads (Phase 3 perf) ---
                   let spQuery = getSupabase()
                       .from('social_pages')
-                      .select('id, slug, name, description, avatar_url, page_type, location_city, location_state, follower_count, metadata, linked_venue_id, owner_id, linked_entity_id, linked_entity_type')
+                      .select('id, slug, name, description, avatar_url, page_type, is_public, location_city, location_state, follower_count, metadata, linked_venue_id, owner_id, linked_entity_id, linked_entity_type')
                       .eq('is_public', true)
                       .not('location_city', 'is', null);
 
@@ -1196,9 +1198,7 @@ export default async function handler(req, res) {
                       const rawSocialPages = Array.isArray(spSettled) ? spSettled : [];
                       // A stale public social-page bit cannot republish a
                       // private/inactive/unlisted authoritative Home Game.
-                      const socialPages = (rawSocialPages || []).filter(sp =>
-                          sp.page_type !== 'home_game' ||
-                          (sp.linked_entity_type === 'home_group' && homeGroupMap.has(String(sp.linked_entity_id))));
+                      const socialPages = rawSocialPages.map(sp => publicVenueSocialPage(sp, homeGroupMap)).filter(Boolean);
                       if (socialPages && socialPages.length > 0) {
                           const DAYS_ORDER = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
                           // Extract day in US Eastern Time to prevent Vercel UTC drift
@@ -1598,20 +1598,17 @@ export default async function handler(req, res) {
                   reportApiError(spErr, req);
               }
 
-              // --- Standalone home groups ---
-              // Home groups that DO have a linked social page are already emitted by
-              // the mapper above (as `sp-<id>` entries). Groups with no social page
-              // were only ever exposed through the top-level `home_groups` envelope,
-              // which no frontend reads — so they never rendered anywhere. Fold them
-              // into `data` where the list/map components (which already understand
-              // the `venue_type: 'home_game'` discriminator) will pick them up.
+              // A promoted club, a missing city, or the social query's row
+              // limit can keep a linked group out of the social results.
+              // Fall back to the eligible Commander projection exactly once.
               try {
-                  const standaloneGroups = homeGroups.filter(hg => !hg.social_page_id);
+                  const mappedHomePages = new Set(venues.filter(v => v.venue_type === 'home_game').map(v => v.social_page_id).filter(Boolean));
+                  const standaloneGroups = homeGroups.filter(hg => !mappedHomePages.has(hg.social_page_id));
                   if (standaloneGroups.length > 0) {
                       const seenIds = new Set(venues.map(v => String(v.id)));
                       const additions = standaloneGroups
                           .filter(hg => !seenIds.has(String(hg.id)))
-                          .map(hg => ({ ...hg, is_social_page: false, _merged_social: true }));
+                          .map(hg => ({ ...hg, is_social_page: Boolean(hg.social_page_id), _merged_social: true }));
                       venues = venues.concat(additions);
                   }
               } catch (hgErr) {

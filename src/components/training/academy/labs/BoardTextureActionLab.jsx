@@ -197,7 +197,7 @@ const CBET_SPOTS = [
     heroPosition: 'HJ',
     opponents: ['CO', 'BTN', 'BB'],
     tag: 'Multiway Restraint',
-    context: 'You opened HJ · CO, BTN, and BB all called (4-Way Pot!) · Checked to you.',
+    context: 'You opened HJ · CO, BTN, and BB all called (4-way pot) · BB checks. You act next.',
     hero: [
       { rank: 'Q', suit: 'h' },
       { rank: 'Q', suit: 'd' },
@@ -234,9 +234,10 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-5',
+    facingBet: true,
     heroPosition: 'BTN',
     opponents: ['BB'],
-    tag: 'The Baluga Theorem Fold',
+    tag: 'Top Pair Facing A Turn Raise',
     context: 'Heads-Up Turn · Tight opponent check-raises your turn barrel 3× on the 6c.',
     hero: [
       { rank: 'A', suit: 's' },
@@ -269,7 +270,7 @@ const CBET_SPOTS = [
     ],
     correct: 'large',
     explanation:
-      'With eight-high, a bet can win now or improve to a flush later. A higher heart draw can still beat you, so consider who is likely to fold.',
+      'You have queen-high with a flush draw. A bet can win now, or a heart may give you a flush later. A higher heart draw can still beat you, so consider who is likely to fold.',
   },
   {
     id: 'cb-7',
@@ -292,9 +293,10 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-8',
+    facingBet: true,
     heroPosition: 'CO',
     opponents: ['BTN', 'SB'],
-    tag: 'Missed Air Facing Multiway Lead',
+    tag: 'Gutshot Facing A Multiway Lead',
     context: '3-Way Pot (CO, BTN, SB) · SB donk-bets 75% pot into two players on a soaking wet board.',
     hero: [
       { rank: 'A', suit: 'd' },
@@ -307,15 +309,19 @@ const CBET_SPOTS = [
     ],
     correct: 'fold',
     explanation:
-      'You have ace-high with no immediate flush or straight draw. A large bet into two opponents on this connected flop gives you little reason to continue.',
+      'You have ace-high and a gutshot. A six gives you a nine-high straight, but any opponent holding a ten would have a higher straight. The six of spades could also complete a flush. Fold against this large bet.',
   },
 ];
 
 const CBET_CHOICES = [
   { id: 'small', label: 'Small Bet (33%)', sub: 'Range bet / thin value', color: '#00D4FF' },
   { id: 'large', label: 'Large Bet (70%)', sub: 'Protect value / semi-bluff', color: '#4ADE80' },
-  { id: 'check', label: 'Check', sub: 'Protect medium showdown / multiway', color: '#38BDF8' },
-  { id: 'fold', label: 'Disciplined Fold', sub: 'Beat or crushed equity', color: '#F87171' },
+  { id: 'check', label: 'Check', sub: 'Control the pot or check to others', color: '#38BDF8' },
+];
+const FACING_BET_CHOICES = [
+  { id: 'call', label: 'Call', sub: 'Match the bet', color: '#00D4FF' },
+  { id: 'raise', label: 'Raise', sub: 'Increase the bet', color: '#4ADE80' },
+  { id: 'fold', label: 'Disciplined Fold', sub: 'Give up against a bet', color: '#F87171' },
 ];
 
 // TAB 3: 8 Low-Stakes Opponent Profiler Spots
@@ -326,7 +332,7 @@ const EXPLOIT_SPOTS = [
     accent: '#4ADE80',
     tell: 'VPIP 52% · PFR 6% · Calls down three streets with any pair or Ace-high.',
     situation:
-      'You missed your flush draw on the river (J-high) on a K-9-4-2-7 board with two hearts against Passive Pete, who called flop and turn instantly.',
+      'You hold J♥ T♥ on K♥ 9♥ 4♣ 2♦ 7♠. Passive Pete called the flop and turn and now checks. Your flush draw missed, leaving king-high.',
     options: [
       { id: 'a', label: 'Fire a big 80% pot triple-barrel bluff to force him off 9x' },
       { id: 'b', label: 'Check and give up - this opponent rarely folds' },
@@ -343,7 +349,7 @@ const EXPLOIT_SPOTS = [
     accent: '#4ADE80',
     tell: 'Calls almost every flop and turn bet; hates folding top or second pair.',
     situation:
-      'You hold A-Q on Q-8-3-6-2 rainbow against a Calling Station who just check-called flop and turn.',
+      'You hold A-Q on Q♠ 8♥ 3♣ 6♦ 2♠ against a Calling Station who just check-called flop and turn.',
     options: [
       { id: 'a', label: 'Check back river to avoid getting check-raised' },
       { id: 'b', label: 'Value bet big (75%-85% pot) for maximum extraction' },
@@ -379,7 +385,7 @@ const EXPLOIT_SPOTS = [
     situation:
       'Action folds to you on the Button with 9-7 suited. Tight Tina is sitting in the Big Blind.',
     options: [
-      { id: 'a', label: 'Open-raise relentlessly to steal her blinds and C-bet dry flops' },
+      { id: 'a', label: 'Open for a small raise and reassess the flop if called' },
       { id: 'b', label: 'Fold 9-7s so you do not run into Aces' },
       { id: 'c', label: 'Limp in to see a cheap flop' },
       { id: 'd', label: 'Open 6BB to scare her off' },
@@ -394,7 +400,7 @@ const EXPLOIT_SPOTS = [
     accent: '#F87171',
     tell: 'VPIP 46% · PFR 35% · Fires huge bluffs on every street when opponents show weakness.',
     situation:
-      'You hold A-J on J-7-2-5-9 rainbow (no flush) against Maniac Mike, who bet 75% pot on flop, 75% on turn, and jams river.',
+      'You hold A-J on J♠ 7♥ 2♦ 5♣ 9♥ against Maniac Mike, who bet 75% pot on flop, 75% on turn, and shoves for half the pot on the river.',
     options: [
       { id: 'a', label: 'Fold top pair - triple barrels are always sets' },
       { id: 'b', label: 'Call down as a bluff-catcher - this opponent bluffs too often' },
@@ -428,7 +434,7 @@ const EXPLOIT_SPOTS = [
     accent: '#00D4FF',
     tell: 'VPIP 23% · PFR 19% · Solid ranges, respects position, folds marginal hands to turn pressure.',
     situation:
-      'You open BTN with A-5s and TAG Sam defends BB. Flop comes Q-8-3 two-tone (you have nut flush draw). Sam check-calls a 33% flop C-bet, and the turn is a scary King.',
+      'You open on the button with A♠ 5♠. Sam defends the big blind and check-calls your one-third-pot bet on Q♠ 8♦ 3♠. The turn is K♥ and Sam checks.',
     options: [
       { id: 'a', label: 'Check back automatically because you only have Ace-high' },
       { id: 'b', label: 'Fire a disciplined 65% turn barrel as a semi-bluff leveraging the King scare card' },
@@ -547,7 +553,7 @@ const MULTIWAY_SPOTS = [
       { rank: '6', suit: 's' },
     ],
     options: [
-      { id: 'a', label: 'Make a disciplined fold - a bet plus a call 4-way crushes middle pair' },
+      { id: 'a', label: 'Fold middle pair against this bet and call' },
       { id: 'b', label: 'Call 8 Chips because you flopped a pair and might spike an 8 or 9' },
       { id: 'c', label: 'Raise to 26 Chips to find out where you are at' },
       { id: 'd', label: 'Call planning to bluff the turn if a spade hits' },
@@ -612,7 +618,7 @@ const MULTIWAY_SPOTS = [
     id: 'mw-7',
     heroPosition: 'BTN',
     opponents: ['SB', 'BB', 'HJ'],
-    tag: 'Zero Air Bluffs Into 4 Callers',
+    tag: 'A Missed Flop Against Three Callers',
     stakes: '1/2 Chips Live · 4-Way Flop',
     context: 'You raised A-4s preflop and got 3 callers (4-way pot, 48 Chips). Flop comes K-7-2 rainbow (complete miss, no flush draw). All three opponents check to you.',
     hero: [
@@ -727,6 +733,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
   // Current items
   const texSpot = TEXTURE_SPOTS[texIdx];
   const cbetSpot = CBET_SPOTS[cbetIdx];
+  const cbetChoices = cbetSpot.facingBet ? FACING_BET_CHOICES : CBET_CHOICES;
   const expSpot = EXPLOIT_SPOTS[expIdx];
   const mwSpot = MULTIWAY_SPOTS[mwIdx];
 
@@ -820,9 +827,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
 
     if (activeTab === 'cbet') {
       if (cbetChoice === null) {
-        if (e.key in idxMap && CBET_CHOICES[idxMap[e.key]]) {
+        if (e.key in idxMap && cbetChoices[idxMap[e.key]]) {
           e.preventDefault();
-          handlePickCbet(CBET_CHOICES[idxMap[e.key]].id);
+          handlePickCbet(cbetChoices[idxMap[e.key]].id);
         }
       } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
         e.preventDefault();
@@ -1047,7 +1054,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             }}
           >
             {completionFired && <Award size={14} />}
-            {completedSpotIds.size} / 5 Spots To Complete ({correctTotal} Accurate)
+            {Math.min(completedSpotIds.size, 5)} / 5 To Reach The Goal · {correctTotal} Of {completedSpotIds.size} Correct
           </span>
         </div>
 
@@ -1115,6 +1122,8 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
           >
             {activeTab === 'texture'
               ? 'Keys: 1-4 Texture · 1-2 Advantage (P/B) · Enter Submit / Right Arrow Next'
+              : activeTab === 'cbet'
+              ? 'Keys: 1-3 Pick Option · Enter / Right Arrow Next'
               : 'Keys: 1-4 Pick Option · Enter / Right Arrow Next'}
           </span>
         </div>
@@ -1336,7 +1345,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} deckStyle={resolvedDeckStyle} theme={arenaTheme} acting />
 
             <div className="sp-bt-grid-2">
-              {CBET_CHOICES.map((opt) => {
+              {cbetChoices.map((opt) => {
                 const isPicked = cbetChoice === opt.id;
                 const isCorrect = cbetSpot.correct === opt.id;
                 let borderColor = 'var(--sp-border, #1e293b)';
@@ -1539,7 +1548,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   )}
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#f8fafc' }}>
                     {expChoice === expSpot.correct
-                      ? 'Max-EV Exploitative Counter!'
+                      ? 'Good Adjustment To This Opponent'
                       : `Adjust Against This ${expSpot.archetype}`}
                   </strong>
                 </div>
@@ -1714,7 +1723,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {mwChoice === mwSpot.correct
                       ? 'Suggested Multiway Adjustment'
-                      : 'Tighten Up Your Multi-Way Survival Line'}
+                      : 'Review This Multiway Decision'}
                   </strong>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>

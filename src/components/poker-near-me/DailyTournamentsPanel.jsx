@@ -331,11 +331,9 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
           // login wall instead of the public page. The API now emits
           // home_group_slug/club_code; the shared builder picks the
           // canonical public destination.
-          window.location.href = homeGameUrl({
-              slug: t.home_group_slug,
-              club_code: t.home_group_club_code,
-              id: t.home_group_id,
-          });
+          // Both compact and full results carry the occurrence id. Compact
+          // results use slug/club_code instead of the prefixed aliases.
+          window.location.href = homeGameUrl(t);
           return;
       }
       if (idStr.startsWith('charity_') || idStr.startsWith('tour_event_')) {

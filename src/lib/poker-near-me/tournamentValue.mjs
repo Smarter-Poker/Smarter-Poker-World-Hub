@@ -247,7 +247,7 @@ export function describeVenueVisitorRules(venue) {
   if (type === 'home_game') {
     return {
       badge: 'Private Home Game',
-      detail: 'Host Approval Required For Exact Address And Seat Details',
+      detail: 'General Area Only. Contact The Host Directly For The Address And Seat Details.',
     };
   }
   if (type === 'charity') {

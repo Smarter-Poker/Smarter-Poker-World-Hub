@@ -315,7 +315,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                     minHeight: '100vh',
                     background: '#05070a',
                     color: '#ffffff',
-                    padding: '40px 16px 120px 16px',
+                    padding: '40px 16px 16px 16px',
                     fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                 }}
             >

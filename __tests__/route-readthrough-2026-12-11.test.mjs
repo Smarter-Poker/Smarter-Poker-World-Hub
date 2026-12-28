@@ -205,6 +205,38 @@ test('restricted: a player the host banned or declined cannot make themselves an
     }
 });
 
+test('restricted: paused or unknown Home Game publication prevents new follows and allows leaving', async () => {
+    for (const publication of [{ is_public: null }, { home_listing: { paused: true } }]) {
+        const db = homeGameWorld();
+        Object.assign(db.tables.social_pages[0], publication);
+        assert.equal((await followGame(db)).statusCode, 404);
+        assert.equal(db.tables.social_page_followers.length, 0);
+        const existing = homeGameWorld({ followerStatus: 'approved' });
+        Object.assign(existing.tables.social_pages[0], publication);
+        assert.equal((await followGame(existing, 'DELETE')).statusCode, 200);
+        assert.equal(existing.tables.social_page_followers.length, 0);
+    }
+});
+
+test('restricted: stale public flags cannot reopen vouches or seat requests on a paused Home Game', async () => {
+    for (const [file, method] of [['vouch.js', 'GET'], ['vouch.js', 'POST'], ['events/[eventId]/request-seat.js', 'POST']]) {
+        const db = homeGameWorld();
+        db.tables.social_pages[0].home_listing = { paused: true };
+        const reads = [];
+        const from = db.from;
+        db.from = table => { reads.push(table); return from(table); };
+        const route = await loadRoute(`pages/api/public/home-games/[slug]/${file}`, { db, extra: {
+            messenger: { sendDirectMessageBetweenUsers: assert.fail },
+            rpcBridge: { getUserScopedClient: assert.fail, mapRpcError: assert.fail },
+            seatNotificationId: { homeGameSeatNotificationId: assert.fail },
+        } });
+        const res = response();
+        await route.default({ method, headers: bearer, query: { slug: 'garage-game', eventId: GAME } }, res);
+        assert.equal(res.statusCode, 404, file);
+        assert.deepEqual(reads, ['social_pages'], file);
+    }
+});
+
 test('restricted: a home game that is no longer active takes no new followers', async () => {
     const db = homeGameWorld({ active: false });
     const res = await followGame(db);
@@ -369,7 +401,7 @@ function privateGameWorld({ groupPrivate = true, pagePublic = true, memberStatus
                     linked_entity_type: 'home_group', linked_entity_id: 'group-9', linked_venue_id: null,
                     description: 'Buzz 4B and ask for Sam', phone: '555-0100', website: 'https://kitchen.example',
                     location_city: 'Austin', location_state: 'TX', avatar_url: 'https://img.fixture.invalid/kitchen.png', follower_count: 12,
-                    metadata: { address: '12 Private Lane', run_schedule: { friday: '7pm' } },
+                    metadata: { address: '12 Private Lane', geocoded_locations: { Austin: { lat: 30.25558, lng: -97.71446 } }, run_schedule: { friday: '7pm' } },
                 },
                 {
                     id: CLUB, slug: 'back-room-club', name: 'Back Room Club', page_type: 'club', is_public: false, owner_id: OWNER,
@@ -381,8 +413,13 @@ function privateGameWorld({ groupPrivate = true, pagePublic = true, memberStatus
             ],
             commander_home_groups: [{
                 id: 'group-9', owner_id: OWNER, is_active: true, is_private: groupPrivate, default_game_type: 'nlh', default_stakes: '1/2',
+                city: 'Austin', state: 'TX', timezone: 'America/Chicago', created_at: new Date().toISOString(), latitude: 30.25558, longitude: -97.71446,
                 settings: { tables: [{ game_type: 'nlh', stakes: '1/2' }], tournaments: [{ name: 'Friday Bounty', buy_in: 60 }] },
             }],
+            commander_home_games: ['confirmed', 'cancelled', 'draft'].map(status => ({
+                id: 'event-' + status, group_id: 'group-9', format: 'tournament', status, title: 'Sunday Classic',
+                scheduled_date: '2099-01-04', start_time: '19:00', buyin_min: 55,
+            })),
             commander_home_members: memberStatus ? [{ group_id: 'group-9', user_id: memberId, role: 'member', status: memberStatus }] : [],
             social_page_followers: followerStatus ? [{ page_id: PAGE, user_id: USER, role: 'follower', status: followerStatus }] : [],
             club_live_games: [{ id: 'game-1', page_id: PAGE, game_type: 'NLH', stakes: '1/2' }],
@@ -392,7 +429,9 @@ function privateGameWorld({ groupPrivate = true, pagePublic = true, memberStatus
     });
     // The stand-in has no ilike; an exact match is all these cases need.
     const from = db.from;
-    db.from = (table) => { const api = from(table); api.ilike = (column, value) => api.eq(column, value); return api; };
+    db.from = (table) => { const api = from(table); api.ilike = (column, value) => api.eq(column, value);
+        api.range = (first, last) => { assert.equal(first, 0); return api.limit(last + 1); };
+        return api; };
     return db;
 }
 
@@ -429,11 +468,16 @@ function assertReduced(res, label) {
 function assertFull(res, label) {
     assert.equal(res.statusCode, 200, label);
     const { venue, upcoming_tournaments: tournaments } = res.body.data;
-    assert.equal(venue.address, '12 Private Lane', label);
-    assert.equal(venue.phone, '555-0100', label);
-    assert.equal(venue.website, 'https://kitchen.example', label);
-    assert.equal(venue.about, 'Buzz 4B and ask for Sam', label);
-    assert.deepEqual(venue.run_schedule, { friday: '7pm' }, label);
+    assert.equal(venue.address, '', label);
+    assert.equal(venue.city, 'Austin', label);
+    assert.equal(venue.state, 'TX', label);
+    assert.equal(venue.location_precision, 'approximate', label);
+    assert.equal(typeof venue.latitude, 'number', label);
+    assert.equal(typeof venue.longitude, 'number', label);
+    assert.match(venue.about, /contact the host/i, label);
+    assert.doesNotMatch(text(res.body), /Private Lane|Buzz 4B|30.25558|-97.71446|Friday Bounty/, label);
+    assert.equal(tournaments[0]?.id, 'event-confirmed', label);
+    assert.equal(tournaments[0]?.scheduled_start, '2099-01-05T01:00:00.000Z', label);
     assert.deepEqual(venue.stakes_cash, ['1/2'], label);
     assert.equal(tournaments.length, 1, label);
     assert.equal(venue.is_private, undefined, label);
@@ -459,13 +503,48 @@ test('restricted: an unlisted Home Game page is private even when its group is n
     assertReduced(await readVenue(privateGameWorld({ groupPrivate: false, pagePublic: false })), 'unlisted home game');
 });
 
-test('legitimate: the host and an approved player still get the whole private Home Game', async () => {
+test('legitimate: the host and an approved player get the private Home Game schedule without an address', async () => {
     assertFull(await readVenue(privateGameWorld(), { user: { id: OWNER } }), 'host');
     assertFull(await readVenue(privateGameWorld({ memberStatus: 'approved' }), { user: { id: USER } }), 'approved player');
 });
 
-test('legitimate: a public Home Game answers everyone as before', async () => {
+test('legitimate: a public Home Game answers everyone with a general location and recorded events', async () => {
     assertFull(await readVenue(privateGameWorld({ groupPrivate: false })), 'public home game, no session');
+});
+
+test('restricted: a Home Game venue requires current publication or current Commander access', async () => {
+    const paused = privateGameWorld({ groupPrivate: false });
+    paused.tables.social_pages[0].metadata.home_listing = { paused: true };
+    assertReduced(await readVenue(paused), 'paused listing');
+    assertReduced(await readVenue(privateGameWorld({ groupPrivate: false, pagePublic: null })), 'unknown listing');
+    const expired = privateGameWorld({ groupPrivate: false, memberStatus: 'approved' });
+    expired.tables.commander_home_groups[0].created_at = '2000-01-01';
+    assertReduced(await readVenue(expired), 'stale public venue');
+    assertFull(await readVenue(expired, { user: { id: USER } }), 'approved member');
+    expired.tables.commander_home_groups[0].visibility_override_until = '2099-01-01';
+    assertFull(await readVenue(expired), 'current host override');
+    const stale = privateGameWorld();
+    stale.tables.social_pages[0].owner_id = OTHER;
+    assertReduced(await readVenue(stale, { user: { id: OTHER } }), 'former host');
+    stale.tables.commander_home_groups[0].is_active = false;
+    assertReduced(await readVenue(stale, { user: { id: OWNER } }), 'inactive');
+});
+
+test('restricted: a Home Game venue row cannot bypass Commander through the ordinary venue path', async () => {
+    const db = privateGameWorld({ groupPrivate: false });
+    db.tables.poker_venues.push({ id: PAGE, venue_type: 'home_game', is_active: true, address: '12 Private Lane' });
+    assertFull(await readVenue(db), 'linked home venue');
+    db.tables.social_pages.length = 0;
+    assert.equal((await readVenue(db)).statusCode, 404, 'orphan home venue');
+});
+
+test('restricted: a published Home Game never manufactures a date from a recurring plan', async () => {
+    const db = privateGameWorld({ groupPrivate: false });
+    db.tables.commander_home_games.length = 0;
+    const res = await readVenue(db);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.data.upcoming_tournaments, []);
+    assert.equal(res.body.data.venue.has_tournaments, false);
 });
 
 test('legitimate: an unlisted page that is not a Home Game is still reachable by its link', async () => {

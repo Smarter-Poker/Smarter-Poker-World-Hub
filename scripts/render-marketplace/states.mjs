@@ -30,11 +30,11 @@ export const STATES = [
       await p.locator('button', { hasText: /^Buy With Diamonds$/ }).first().click();
       await p.waitForSelector('[role="dialog"]:visible', { timeout: 15000 });
     } },
-  { name: 'cart-populated', path: '/hub/diamond-store/cart', ready: 'text=/Diamond Altitude Hoodie|Neural Steel Diamond Hat/' },
+  { name: 'cart-populated', path: '/hub/diamond-store/cart', ready: 'text=/Signature Hoodie|Sapphire Spade Snapback/' },
   { name: 'orders-populated', path: '/hub/diamond-store/orders', ready: 'text=/Merchandise Order/' },
   { name: 'order-detail', path: `/hub/diamond-store/orders/${F.ORDER_ID}?source=merchandise`, ready: 'text=/Diamond Altitude Hoodie/' },
-  { name: 'wishlist-populated', path: '/hub/diamond-store/wishlist', ready: 'text=/500 Piece Chip Set|Premium Playing Cards/' },
-  { name: 'merch-image-lightbox', path: '/hub/merch-store/hoodie-neural', ready: 'button[aria-label^="Inspect "]', viewport: true,
+  { name: 'wishlist-populated', path: '/hub/diamond-store/wishlist', ready: 'text=/Sapphire Two-Way Spade Poker Playing Cards|Sapphire Black Desk Mat/' },
+  { name: 'merch-image-lightbox', path: '/hub/merch-store/signature-tee-black-white', ready: 'button[aria-label^="Inspect "]', viewport: true,
     act: async (p) => {
       await p.locator('button[aria-label^="Inspect "]').first().click();
       await p.waitForSelector('[role="dialog"]:visible', { timeout: 15000 });

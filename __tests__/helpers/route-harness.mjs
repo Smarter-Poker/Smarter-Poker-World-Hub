@@ -162,7 +162,12 @@ export function fakeDb(tables = {}, { rpc = {}, errors = {} } = {}) {
       ilike() { return api; }, like() { return api; }, not() { return api; }, contains() { return api; },
       or(expr) {
         const terms = String(expr).split(',').map((t) => t.split('.'));
-        q.filters.push((r) => terms.some(([col, op, ...rest]) => op === 'eq' && String(r[col]) === rest.join('.')));
+        q.filters.push((r) => terms.some(([col, op, ...rest]) => {
+          const value = rest.join('.');
+          if (op === 'is' && value === 'null') return r[col] == null;
+          if (op === 'neq') return r[col] != null && String(r[col]) !== value;
+          return op === 'eq' && String(r[col]) === value;
+        }));
         return api;
       },
       order() { return api; },

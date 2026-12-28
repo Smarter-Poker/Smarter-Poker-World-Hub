@@ -477,7 +477,7 @@ test('lobby: no voice option, no duplicate eyebrow, no delayed fade, honest coun
   assert.doesNotMatch(overlay, /liveGameCount \|\| 0|dailyCount \|\| 0|style=\{\{ color: stat\.color \}\}/);
   assert.match(overlay, /Checking Today’s Schedule/);
   assert.match(overlay, /Schedule Unavailable/);
-  assert.match(overlay, /No Tournaments Listed Today Within/);
+  assert.match(overlay, /No Upcoming Tournaments Within/);
   assert.doesNotMatch(overlay, /platformCounts|totalVenueCount/);
   assert.doesNotMatch(overlay, /text-transform: uppercase;\s*\}\s*`\}<\/style>/);
 
@@ -542,6 +542,7 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     if (name === 'react') return React;
     if (name === '../PokerNearMeConsole') return primitives;
     if (name === '../../../lib/poker-near-me/localDiscovery.mjs') return require('../src/lib/poker-near-me/localDiscovery.mjs');
+    if (name === '../../../lib/poker-near-me/lobbyGames.mjs') return require('../src/lib/poker-near-me/lobbyGames.mjs');
     if (name === '../PokerIdentityMark') return () => null;
     if (name === '../PokerNearMeFamilyNav') return {DiscoveryArt: ({index})=>React.createElement('span',{'data-art':index})};
     if (name === '../pnm-utils') return {getVenueLogoUrl: v => v.logo_url};
@@ -579,6 +580,19 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
       await renderer.act(async () => link.props.onClick({ button: 0, preventDefault() {} }));
     }
     assert.deepEqual(destinations, ['livegames', 'calendar', 'nearme']);
+    const center = {lat:41.71,lng:-87.75};
+    const rooms = [
+      {id:45, name:'Local Room', stakes_cash:['$2/$5'], latitude:41.72, longitude:-87.75},
+      {id:46, name:'Distant Room', stakes_cash:['$1/$3'], latitude:42.2, longitude:-87.75},
+    ];
+    await renderer.act(async () => tree.update(React.createElement(module.exports.default, {center, rooms, radius:10})));
+    const games = tree.root.findAllByProps({className:'pnm-pick pnm-game'});
+    assert.deepEqual(games.map(g => g.props.href), ['/hub/venues/45']);
+    const content = JSON.stringify(tree.toJSON());
+    assert.ok(content.indexOf('$2/$5') < content.indexOf('pnm-shortcuts'));
+    assert.doesNotMatch(content, /Distant Room/);
+    await renderer.act(async () => tree.update(React.createElement(module.exports.default, {rooms, radius:10})));
+    assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Local Room|Distant Room/);
   } finally {
     if (tree) await renderer.act(async () => tree.unmount());
   }

@@ -65,7 +65,7 @@ const DRILLS = [
       { id: 'd', label: '205 Chips' },
     ],
     correctId: 'a',
-    explanation: 'Standard poker rooms stack chips in barrels of 20. One barrel of 5-value red chips always equals 100 chips (20 x 5). Add 5 white 1-value chips for 105 chips total.',
+    explanation: 'In these exercises, a barrel holds 20 chips. A barrel of red chips worth 5 each has a value of 100 (20 × 5). Add 5 white 1-value chips for 105 chips total.',
   },
   {
     id: 'stack-2',
@@ -200,13 +200,13 @@ const DRILLS = [
       { id: 'd', label: '45 BB' },
     ],
     correctId: 'c',
-    explanation: 'Your stack is 4 x 25 (100) + 16 x 5 (80) = 180 chips. Because Effective Stack is always the SMALLER stack in the hand (180 vs 450), divide 180 by the 3-chip Big Blind: 180 / 3 = 60 BB.',
+    explanation: 'Your stack is 4 x 25 (100) + 16 x 5 (80) = 180 chips. Between you and this opponent, the smaller stack sets the effective stack. Divide 180 by the 3-chip big blind. 180 / 3 = 60 BB.',
   },
   {
     id: 'bb-3',
     mode: 'bb',
     badge: 'Big Blind Converter',
-    prompt: 'Tournament Blinds Just Jumped To 300/600 (600 BB Ante). You Hold 9,000 Chips. How Many Big Blinds Deep Are You?',
+    prompt: 'Tournament Blinds Just Jumped To 300/600 (600-Chip Big Blind Ante). You Hold 9,000 Chips. How Many Big Blinds Deep Are You?',
     stakes: 'MTT Level 7 (BB = 600)',
     stacks: [
       { denomination: 1000, count: 8, label: '8 Cyan (1,000) = 8,000 Chips' },
@@ -214,12 +214,12 @@ const DRILLS = [
     ],
     options: [
       { id: 'a', label: '10 BB (Danger Zone)' },
-      { id: 'b', label: '15 BB (Short-Stack Push/Fold Edge)' },
+      { id: 'b', label: '15 BB (Short Stack)' },
       { id: 'c', label: '30 BB (Mid Stack)' },
       { id: 'd', label: '20 BB (Re-Steal Zone)' },
     ],
     correctId: 'b',
-    explanation: '9,000 / 600 = 15 BB. At 15 BB in a tournament, speculative suited connectors lose value and Push/Fold discipline takes over.',
+    explanation: '9,000 / 600 = 15 BB. At 15 BB, small raises and all-ins can both be reasonable. Consider your seat, the other stacks and the payouts.',
   },
   {
     id: 'bb-4',
@@ -256,26 +256,26 @@ const DRILLS = [
       { id: 'd', label: '6 BB - Slowplay Trap Gear' },
     ],
     correctId: 'a',
-    explanation: '4,500 / 500 = 9 BB. Under 10 BB you are firmly in Push-Or-Fold territory - raising and folding half your stack is a major leak.',
+    explanation: '4,500 / 500 = 9 BB. At 9 BB a push-or-fold chart can help. Account for who is left to act and how close you are to a payout.',
   },
   {
     id: 'bb-6',
     mode: 'bb',
     badge: 'Big Blind Converter',
-    prompt: 'In A 1/2 Ring Game With A Live 4-Chip Under-The-Gun Straddle, Your 240-Chip Stack Shrinks From 120 BB Down To How Many Straddle Big Blinds?',
+    prompt: 'In A 1/2 Ring Game With A Live 4-Chip Under-The-Gun Straddle, How Many Live Straddles Does Your 240-Chip Stack Contain?',
     stakes: '1/2 + 4-Chip UTG Straddle',
     stacks: [
       { denomination: 25, count: 8, label: '8 Green (25) = 200 Chips' },
       { denomination: 5, count: 8, label: '8 Red (5) = 40 Chips' },
     ],
     options: [
-      { id: 'a', label: '120 BB' },
-      { id: 'b', label: '80 BB' },
-      { id: 'c', label: '60 BB' },
-      { id: 'd', label: '40 BB' },
+      { id: 'a', label: '120 Straddles' },
+      { id: 'b', label: '80 Straddles' },
+      { id: 'c', label: '60 Straddles' },
+      { id: 'd', label: '40 Straddles' },
     ],
     correctId: 'c',
-    explanation: 'A 4-chip live straddle doubles the effective Big Blind to 4 chips, cutting your 240-chip stack depth in half: 240 / 4 = 60 BB.',
+    explanation: 'The big blind stays at 2 chips, so you have 120 BB. Measured in live straddles, your stack is 240 ÷ 4 = 60 straddles.',
   },
 
   // ─── MODE 3: POT & LEGAL RAISE MATH (6) ───────────────────────────────────
@@ -283,7 +283,7 @@ const DRILLS = [
     id: 'pot-1',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'At 1/2 Ring Blinds, UTG Limps (2 Chips), Cutoff Raises To 10 Chips, Button Calls 10 Chips, Small Blind Folds (1 Chip), Big Blind Calls 10 Chips, UTG Folds (2 Chips). What Is The Flop Pot?',
+    prompt: 'At 1/2 Ring Blinds, UTG Limps (2 Chips), Cutoff Raises To 10 Chips, Button Calls 10 Chips, Small Blind Folds (1 Chip), Big Blind Calls 8 More For A Total Of 10 Chips, UTG Folds (2 Chips). What Is The Flop Pot?',
     stakes: '1/2 Ring · 3-Way Flop',
     stacks: [
       { denomination: 5, count: 6, label: '3 Players x 10 = 30 Chips' },
@@ -302,7 +302,7 @@ const DRILLS = [
     id: 'pot-2',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'On The Flop, Player A Bets 15 Chips. Player B Raises To 40 Chips (15 Call + 25 Raise Increment). What Is The Minimum Legal Re-Raise Total For Player C?',
+    prompt: 'On The Flop, Player A Bets 15 Chips. Player B Raises To 40 Chips (15 Call + 25 Raise Increment). What Is The Minimum Full Re-Raise Total For Player C?',
     stakes: 'Minimum Raise Rule',
     stacks: [
       { denomination: 5, count: 3, label: 'Original Bet: 3 Red (5) = 15 Chips' },
@@ -315,7 +315,7 @@ const DRILLS = [
       { id: 'd', label: '50 Chips' },
     ],
     correctId: 'b',
-    explanation: 'The minimum re-raise must match at least the PREVIOUS raise increment, not double the total! 40 - 15 = 25-chip increment. 40 + 25 = 65 chips minimum legal re-raise.',
+    explanation: 'The minimum re-raise must match at least the PREVIOUS raise increment, not double the total! 40 - 15 = 25-chip increment. 40 + 25 = 65 chips for a full reraise. A shorter all-in may be legal.',
   },
   {
     id: 'pot-3',
@@ -340,7 +340,7 @@ const DRILLS = [
     id: 'pot-4',
     mode: 'pot',
     badge: 'Pot & Raise Math',
-    prompt: 'At 1/3 Ring Blinds, Two Players Limp (3 Chips Each) Before You On The Button. Using The Standard Isolation Formula (3 BB + 1 BB Per Limper), What Is Your Raise Size?',
+    prompt: 'At 1/3 Ring Blinds, Two Players Limp (3 Chips Each) Before You On The Button. Using This Practice Formula (3 BB + 1 BB Per Limper), What Is Your Raise Size?',
     stakes: '1/3 Isolation Sizing',
     stacks: [
       { denomination: 5, count: 3, label: '3 BB Base (9) + 2 Limpers (6) = 15 Chips' },
@@ -352,7 +352,7 @@ const DRILLS = [
       { id: 'd', label: '21 Chips' },
     ],
     correctId: 'c',
-    explanation: 'Base 3 BB open (9 chips) + 1 BB per limper (2 x 3 = 6 chips) = 15 chips (3 red chips). Sizing up punishes passive limpers and builds heads-up pots in position.',
+    explanation: 'Base 3 BB open (9 chips) + 1 BB per limper (2 x 3 = 6 chips) = 15 chips (3 red chips). A larger raise may narrow the field, though several players could still call.',
   },
   {
     id: 'pot-5',
@@ -390,7 +390,7 @@ const DRILLS = [
       { id: 'd', label: 'A Dead Hand Violation' },
     ],
     correctId: 'a',
-    explanation: 'Under official TDA and house rules, a single oversized chip put in silently facing a bet is ALWAYS a Call (12 chips). Always announce "Raise" verbally BEFORE moving one big chip!',
+    explanation: 'Under the standard one-chip rule, this is a call for 12 chips. Announce a raise before putting out a single oversized chip. Check the local rules before you play.',
   },
 ];
 
@@ -493,7 +493,7 @@ function generateEndlessChipDrill(roundNum) {
   });
 
   const breakdown = stacks
-    .map((s) => `${s.count} x ${s.denomination} = ${(s.count * s.denomination).toLocaleString('en-US')} Chips`)
+    .map((s) => `(${s.count} × ${s.denomination})`)
     .join(' + ');
   const bbDepth = (total / blind.bb).toFixed(1);
 
@@ -506,7 +506,7 @@ function generateEndlessChipDrill(roundNum) {
     stacks,
     options,
     correctId,
-    explanation: `Count biggest denomination down: ${breakdown} = ${total.toLocaleString('en-US')} Chips total (${bbDepth} BB at ${blind.label}).`,
+    explanation: `Start with the highest denomination. ${breakdown} = ${total.toLocaleString('en-US')} chips (${bbDepth} BB at ${blind.label}).`,
   };
 }
 
@@ -934,7 +934,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
           <span>
             {isEndless
-              ? `Endless Round #${rushRound} · Procedural Casino Stacks`
+              ? `Chip Rush · Round ${rushRound}`
               : `Drill ${(index % filteredDrills.length) + 1} Of ${filteredDrills.length}`}
           </span>
           <span>
@@ -962,7 +962,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         </div>
       </div>
 
-      {completedSent && (
+      {activeAnswered >= ROUND_TARGET && (
         <div
           role="status"
           style={{
@@ -981,8 +981,8 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           <Award size={16} aria-hidden="true" />
           <span>
             {isEndless
-              ? 'Endless Milestone Reached! Every 5 Rounds Auto-Saves Your Casino Chip Rush Run.'
-              : `Lab Goal Complete! Keep Drilling All ${countLabel(DRILLS.length, 'Scenario')} To Build Instant Live Chip-Reading Reflexes.`}
+              ? 'Endless Goal Reached! Sign In To Save Your Results.'
+              : `Goal Reached! Try All ${countLabel(DRILLS.length, 'Scenario')} To Practice Counting Chips.`}
           </span>
         </div>
       )}

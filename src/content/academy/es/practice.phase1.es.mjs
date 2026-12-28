@@ -48,7 +48,7 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
         prompt: 'Quedan dos jugadores cuando terminan las apuestas. ¿Qué pasa ahora?',
         options: ['Comparan sus mejores cinco cartas', 'Gana el jugador con más fichas'],
         hint: 'En el showdown, compara las cartas que puede usar cada jugador.',
-        feedback: 'En el showdown, cada jugador forma su mejor mano de cinco cartas. Gana la mano más fuerte.',
+        feedback: 'En el showdown gana la mejor mano de cinco cartas. Si empatan, se reparten el bote.',
       },
     ],
   },
@@ -56,7 +56,7 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
     title: 'Encuentra El Botón Y Las Ciegas',
     rounds: [
       {
-        prompt: 'El botón del repartidor está un asiento a tu derecha. ¿Qué apuesta obligatoria pones en esta mano?',
+        prompt: 'En una mesa de seis jugadores, el botón está justo a tu derecha. ¿Qué apuesta obligatoria pones en esta mano?',
         options: ['Ninguna ciega en esta mano', 'La ciega pequeña', 'La ciega grande'],
         hint: 'Cuenta en sentido horario desde el botón. El primer asiento a su izquierda pone la ciega pequeña.',
         feedback: 'Estás un asiento en sentido horario desde el botón, así que pones la ciega pequeña.',
@@ -74,10 +74,10 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
         feedback: 'Tu ciega cuenta como parte de tu apuesta. Agrega 4 más para llegar a 6.',
       },
       {
-        prompt: 'La mano terminó. ¿Hacia dónde se mueve el botón del repartidor?',
+        prompt: 'Termina la mano y nadie cambia de asiento ni se va. ¿Hacia dónde se mueve el botón?',
         options: ['Un asiento en sentido horario, hacia la izquierda', 'Al jugador que ganó el bote', 'Se queda en el mismo asiento'],
-        hint: 'El botón se mueve igual en cada mano para que todos se turnen para pagar las ciegas.',
-        feedback: 'El botón avanza un asiento en sentido horario después de cada mano, así que las ciegas también avanzan.',
+        hint: 'Con los mismos jugadores en la mesa, todos se turnan para pagar las ciegas.',
+        feedback: 'En este caso, el botón avanza un asiento en sentido horario y las ciegas también avanzan.',
       },
     ],
   },
@@ -87,20 +87,20 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
       {
         prompt: 'Estas tres cartas comunitarias se acaban de poner boca arriba juntas. ¿Qué calle es esta?',
         options: ['El turn', 'El flop', 'El river'],
-        hint: 'Una calle trae tres cartas comunitarias a la vez. Las otras dos traen una carta cada una.',
+        hint: 'Las primeras tres cartas comunitarias salen juntas. El turn y el river agregan una carta cada uno.',
         feedback: 'Tres cartas comunitarias a la vez forman el flop. Después sigue una ronda de apuestas.',
       },
       {
         prompt: 'El turn agregó una cuarta carta comunitaria. ¿Cuántas cartas comunitarias faltan por salir?',
         options: ['Dos más', 'Ninguna', 'Una más, el river'],
-        hint: 'La mesa se detiene en cinco cartas comunitarias.',
+        hint: 'En una mano de Hold’em que llega al river se reparten cinco cartas comunitarias.',
         feedback: 'El river es la quinta y última carta comunitaria. Si quedan dos o más jugadores tras la última ronda de apuestas, se comparan las manos.',
       },
       {
         prompt: '¿Qué hace el repartidor justo antes de poner boca arriba el flop, el turn y el river?',
         options: ['Quema una carta boca abajo', 'Muestra una carta a cada jugador', 'Vuelve a barajar'],
         hint: 'La carta de arriba se aparta para que nadie pueda aprovechar haberla visto de reojo.',
-        feedback: 'El repartidor quema una carta boca abajo antes de cada una de esas calles, tres en una mano completa.',
+        feedback: 'En un reparto normal en vivo, se quema una carta boca abajo antes de cada una de esas calles. Si se llega al river, se habrán quemado tres.',
       },
       {
         prompt: 'Una mano llega al river. ¿Cuántas rondas de apuestas pudo haber tenido?',
@@ -132,10 +132,10 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
         feedback: 'Igualar pone exactamente 6 para cubrir la apuesta.',
       },
       {
-        prompt: 'Eres la ciega grande. Todos los demás solo igualaron tu ciega. ¿Qué acción te deja ver el flop sin poner fichas?',
+        prompt: 'Eres la ciega grande. Todos los demás solo igualaron tu ciega. ¿Qué acción te deja ver el flop sin poner más fichas?',
         options: ['Retirarte', 'Igualar', 'Pasar'],
-        hint: 'Ya pusiste el precio completo cuando pusiste tu ciega grande.',
-        feedback: 'Nadie subió, así que no debes nada más. Pasa y ve el flop gratis.',
+        hint: 'Tu ciega grande ya cubre la apuesta actual.',
+        feedback: 'Nadie subió, así que no debes nada más. Puedes pasar y ver el flop sin pagar más.',
       },
     ],
   },
@@ -143,13 +143,13 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
     title: 'Cuenta Un Stack De Fichas',
     rounds: [
       {
-        prompt: '¿Cuál es el total: cinco fichas de 1, cuatro fichas de 5 y dos fichas de 25?',
-        options: ['45 fichas', '75 fichas', '100 fichas'],
+        prompt: '¿Cuánto valen en total cinco fichas de 1, cuatro fichas de 5 y dos fichas de 25?',
+        options: ['45', '75', '100'],
         hint: 'Multiplica el valor de cada ficha por su cantidad y luego suma los tres montos.',
         feedback: 'Las once fichas valen 5 + 20 + 50, un total de 75.',
       },
       {
-        prompt: 'Tienes 60 fichas. La ciega grande es 3. ¿Cuántas ciegas grandes es tu stack?',
+        prompt: 'Tienes 60 fichas. La ciega grande es 3. ¿A cuántas ciegas grandes equivale tu stack?',
         options: ['20 ciegas grandes', '57 ciegas grandes', '180 ciegas grandes'],
         hint: 'Cuenta cuántos grupos de tres caben en sesenta.',
         feedback: 'Divide tu stack entre la ciega grande: 60 dividido entre 3 es 20.',
@@ -161,13 +161,13 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
     rounds: [
       {
         prompt: 'Un stack tiene veinte fichas, cada una de 5. ¿Cuánto vale el stack?',
-        options: ['25 fichas', '100 fichas', '200 fichas'],
+        options: ['25', '100', '200'],
         hint: 'Multiplica la cantidad de fichas por el valor de cada una.',
         feedback: 'Hay 20 fichas de 5 cada una. El total es 100.',
       },
       {
         prompt: 'Agrega dos fichas de 5 más a ese stack. ¿Cuál es el nuevo total?',
-        options: ['110 fichas', '120 fichas', '210 fichas'],
+        options: ['110', '120', '210'],
         hint: 'Empieza con los cien originales y luego suma cinco dos veces.',
         feedback: 'El stack vale 100. Las dos fichas extra agregan 10, para 110 en total.',
       },
@@ -186,7 +186,7 @@ export const PRACTICE_ES_PHASE_1 = Object.freeze({
         prompt: '¿Qué partida te deja irte entre manos con tus fichas?',
         options: ['Una partida de cash', 'Un torneo todavía en curso'],
         hint: 'Piensa en qué partida te deja cambiar tu stack restante cuando te vas.',
-        feedback: 'En una partida de cash, puedes irte entre manos. El juego de torneo continúa hasta que terminas o te eliminan.',
+        feedback: 'En una partida de cash puedes cobrar tus fichas entre manos. En un torneo no puedes cambiarlas por dinero al irte.',
       },
     ],
   },

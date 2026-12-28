@@ -93,6 +93,7 @@ export const SECTION_HEADERS = {
     title: 'Club Shop',
     help: {
       steps: [
+        'All Items Shows Every Collection. Personalize An Exclusive And Check Out In Its Cart. Lifetime VIPs Pay $0.00 For Exclusives.',
         'Club Packs Add Time Banks And Throwables. Review Your Club Receipts In My Purchases.',
         'Choose Table Tools For Individual Uses Or Table Studio For Permanent Designs. Equip Designs In Poker Arena Table Settings.',
         'Passes Start Immediately And Do Not Renew.',

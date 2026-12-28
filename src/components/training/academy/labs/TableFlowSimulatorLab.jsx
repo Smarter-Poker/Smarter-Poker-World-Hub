@@ -48,7 +48,7 @@ const SIDEPOT_SCENARIOS = [
         title: 'Classic Short-Stack All-In (30 / 100 / 100 Chips)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 30, hand: ['Ah', 'Ad'], desc: 'Pocket Aces (Best Hand)' },
-            { name: 'Seat 2 (Mid Stack)', stack: 100, hand: ['Ks', 'Kc'], desc: 'Pocket Kings (2nd Best)' },
+            { name: 'Seat 2 (All-In)', stack: 100, hand: ['Ks', 'Kc'], desc: 'Pocket Kings (2nd Best)' },
             { name: 'Seat 3 (Big Stack)', stack: 100, hand: ['Qd', 'Qh'], desc: 'Pocket Queens (3rd Best)' },
         ],
         mainPot: 90,
@@ -58,15 +58,15 @@ const SIDEPOT_SCENARIOS = [
         sideWinner: 'Seat 2 (Pocket Kings)',
         mainWinner: 'Seat 1 (Pocket Aces)',
         takeaway:
-            'Seat 1 can only win up to 30 Chips from each opponent (90-Chip Main Pot). The extra 70 Chips each from Seat 2 and Seat 3 forms a 140-Chip Side Pot that Seat 1 is ineligible to win. Dealers award the Side Pot first (Seat 2 beats Seat 3), then the Main Pot (Seat 1 beats all).',
+            'Seat 1 can only win up to 30 Chips from each opponent (90-Chip Main Pot). The extra 70 chips from each of seats 2 and 3 form a 140-Chip Side Pot that Seat 1 is ineligible to win. Dealers award the Side Pot first (Seat 2 beats Seat 3), then the Main Pot (Seat 1 beats all).',
     },
     {
         id: 'squeeze-3way',
         board: ['Jc', '8c', '2c', 'Ad', '5h'],
-        title: 'Short-Stack Doubles, Side Pot Still Bigger (20 / 75 / 75 Chips)',
+        title: 'Short Stack Triples, Side Pot Still Bigger (20 / 75 / 75 Chips)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 20, hand: ['Ac', 'Kc'], desc: 'Ace-High Flush (Best Hand)' },
-            { name: 'Seat 2 (Covered)', stack: 75, hand: ['Js', 'Jd'], desc: 'Set of Jacks (2nd Best)' },
+            { name: 'Seat 2 (All-In)', stack: 75, hand: ['Js', 'Jd'], desc: 'Set of Jacks (2nd Best)' },
             { name: 'Seat 3 (Caller)', stack: 75, hand: ['As', 'Qh'], desc: 'Top Pair Aces (3rd Best)' },
         ],
         mainPot: 60,
@@ -179,14 +179,14 @@ const CHIP_DRILLS = [
     {
         id: 'min-raise-1',
         type: 'Minimum Legal Re-Raise',
-        prompt: 'Villain bets 10 Chips. Another player raises to 30 Chips (a 20-Chip raise increment). What is the MINIMUM legal total for your re-raise?',
+        prompt: 'Villain bets 10 Chips. Another player raises to 30 Chips (a 20-Chip raise increment). What is the minimum total for a full reraise?',
         stacks: [
             { denom: 25, count: 1 },
             { denom: 5, count: 1 },
         ],
         options: ['40 Chips', '50 Chips', '60 Chips', '45 Chips'],
         answer: '50 Chips',
-        explanation: 'A legal re-raise must match at least the size of the previous raise increment (30 − 10 = 20 Chips). So 30 + 20 = 50 Chips minimum total.',
+        explanation: 'A full reraise must match at least the size of the previous raise increment (30 − 10 = 20 Chips). So 30 + 20 = 50 Chips minimum total.',
     },
     {
         id: 'count-3',
@@ -270,7 +270,7 @@ function generateActionOrderQuestion(roundNum) {
                     category: 'Action Order',
                     street: 'Preflop',
                     activeSeats: ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'],
-                    prompt: 'Six Players Are Dealt Cards. Everyone Just Limps (Calls The Big Blind) With Zero Raises. Who Acts LAST Preflop?',
+                    prompt: 'Six Players Are Dealt Cards. Five Players Call The Big Blind. Who Has The Option To Check Or Raise?',
                     options,
                     answer,
                     explanation:
@@ -313,12 +313,12 @@ function generateActionOrderQuestion(roundNum) {
             activeSeats: sortedSeats,
             prompt: askFirst
                 ? `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Which Seat Acts FIRST?`
-                : `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Which Seat Acts LAST (In Position)?`,
+                : `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Who Acts Last On The First Pass Around The Table?`,
             options,
             answer,
             explanation: askFirst
                 ? `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} sits earliest clockwise from D and must act first on the ${street}.`
-                : `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} acts last on the ${street}, seeing every opponent act first.`,
+                : `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} acts last on the first pass. A bet or raise can send the action back around.`,
         };
     }
 
@@ -346,7 +346,7 @@ function generateActionOrderQuestion(roundNum) {
                 prompt: `At A 6-Max Table (Seats 1 To 6 Clockwise), Seat ${btnSeat} Holds The Dealer Button (D). Which Seats Post The Small Blind And Big Blind?`,
                 options,
                 answer,
-                explanation: `Blinds always sit immediately clockwise from the Dealer Button: 1 seat left is Small Blind (Seat ${sbSeat}) and 2 seats left is Big Blind (Seat ${bbSeat}).`,
+                explanation: `At this full six-handed table, the blinds sit immediately clockwise from the Dealer Button: 1 seat left is Small Blind (Seat ${sbSeat}) and 2 seats left is Big Blind (Seat ${bbSeat}).`,
             };
         }
 
@@ -406,17 +406,18 @@ function generateActionOrderQuestion(roundNum) {
                 category: 'Minimum Raise',
                 street: 'Preflop',
                 activeSeats: [`Blinds ${sb}/${bb} Chips`, `Open ${openAmt} Chips`],
-                prompt: `At ${sb}/${bb} Chips NLH, Cutoff Raises To ${openAmt} Chips (A ${raiseInc}-Chip Raise Over The ${bb}-Chip Big Blind). What Is The MINIMUM Legal Total For Your 3-Bet?`,
+                prompt: `At ${sb}/${bb} Chips NLH, Cutoff Raises To ${openAmt} Chips (A ${raiseInc}-Chip Raise Over The ${bb}-Chip Big Blind). What Is The Minimum Total For A Full 3-Bet?`,
                 options,
                 answer: `${min3Bet} Chips`,
-                explanation: `A legal re-raise must match at least the prior raise increment (${openAmt} - ${bb} = ${raiseInc} Chips). Adding ${raiseInc} onto ${openAmt} makes ${min3Bet} Chips the minimum legal 3-bet.`,
+                explanation: `A full reraise must match at least the prior raise increment (${openAmt} - ${bb} = ${raiseInc} Chips). Adding ${raiseInc} onto ${openAmt} makes ${min3Bet} Chips the minimum full three-bet.`,
             };
         }
 
         const street = ['Flop', 'Turn', 'River'][Math.floor(Math.random() * 3)];
         const baseBets = [10, 15, 20, 25, 30, 40];
-        const increments = [15, 20, 25, 30, 40, 50];
         const initialBet = baseBets[Math.floor(Math.random() * baseBets.length)];
+        // This spot is a full raise. A smaller all-in would not reopen the action.
+        const increments = [15, 20, 25, 30, 40, 50].filter(amount => amount >= initialBet);
         const raiseInc = increments[Math.floor(Math.random() * increments.length)];
         const raiseTotal = initialBet + raiseInc;
         const minReraise = raiseTotal + raiseInc;
@@ -432,10 +433,10 @@ function generateActionOrderQuestion(roundNum) {
             category: 'Minimum Raise',
             street,
             activeSeats: [`Bet ${initialBet} Chips`, `Raise To ${raiseTotal} Chips`],
-            prompt: `On The ${street}, Villain Bets ${initialBet} Chips And Another Player Raises To ${raiseTotal} Chips. What Is The MINIMUM Legal Total For Your Re-Raise?`,
+            prompt: `On The ${street}, Villain Bets ${initialBet} Chips And Another Player Raises To ${raiseTotal} Chips. What Is The Minimum Total For A Full Reraise?`,
             options,
             answer: `${minReraise} Chips`,
-            explanation: `The previous raise increment was ${raiseTotal} - ${initialBet} = ${raiseInc} Chips. Your minimum legal re-raise must add at least ${raiseInc} on top of ${raiseTotal}, totaling ${minReraise} Chips.`,
+            explanation: `The previous raise increment was ${raiseTotal} - ${initialBet} = ${raiseInc} Chips. Your minimum full reraise must add at least ${raiseInc} on top of ${raiseTotal}, totaling ${minReraise} Chips.`,
         };
     }
 
@@ -462,10 +463,10 @@ function generateActionOrderQuestion(roundNum) {
             category: 'Showdown Order',
             street: 'Showdown',
             activeSeats: [aggressor, caller, `River Bet ${betSize} Chips`],
-            prompt: `On The River, ${aggressor} Bets ${betSize} Chips And ${caller} Calls. Who Is Required To Table Their Cards FIRST At Showdown?`,
+            prompt: `${aggressor} Bets ${betSize} Chips On The River And ${caller} Calls. Both Have Chips Left. Under TDA Rules, Who Shows First If Nobody Volunteers?`,
             options,
             answer,
-            explanation: `At showdown, the last player to make an aggressive action (bet or raise) on the River must show first. Because ${aggressor} bet and ${caller} called, ${aggressor} tables first.`,
+            explanation: `At this non-all-in showdown, the last river bettor or raiser shows first if nobody volunteers. Because ${aggressor} bet and ${caller} called, ${aggressor} tables first.`,
         };
     }
 
@@ -489,7 +490,7 @@ function generateActionOrderQuestion(roundNum) {
             category: 'Showdown Order',
             street: 'Showdown',
             activeSeats: [firstSeat, secondSeat, 'River Checked'],
-            prompt: `On The River, Both ${firstSeat} And ${secondSeat} Check (No River Bet). Who Must Show FIRST At Showdown?`,
+            prompt: `${firstSeat} And ${secondSeat} Both Check The River. Under TDA Rules, Who Shows First If Nobody Volunteers?`,
             options,
             answer,
             explanation: `When the River checks through with no bet, showdown order follows normal postflop order clockwise from the Dealer Button - so ${firstSeat} shows first.`,
@@ -517,7 +518,7 @@ function generateActionOrderQuestion(roundNum) {
         prompt: `Three Players Are All-In For ${s1}, ${s2}, And ${s2} Chips. Which Pot Does The Dealer Award FIRST At Showdown?`,
         options,
         answer,
-        explanation: `Dealers always resolve the outermost Side Pot FIRST (${sidePot} Chips between the two ${s2}-Chip stacks), then award the ${mainPot}-Chip Main Pot last so all three players stay live for the main pot.`,
+        explanation: `In this exercise, the dealer resolves the outermost Side Pot FIRST (${sidePot} Chips between the two ${s2}-Chip stacks), then awards the ${mainPot}-Chip Main Pot to the best hand among all three players.`,
     };
 }
 
@@ -613,7 +614,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
         'Before the deal, the small blind puts in 1 chip and the big blind puts in 2. Those 3 chips form the pot.'
     );
     const [disabledTip, setDisabledTip] = useState('');
-    const [actionLog, setActionLog] = useState(['Blinds posted: SB 1 chip, BB 2 chips (3 chips pot)']);
+    const [actionLog, setActionLog] = useState(['Blinds posted: SB 1 chip, BB 2 chips (3-chip pot)']);
 
     // --- Tab A2: Side-Pot Visualizer state ---
     const [sidePotIdx, setSidePotIdx] = useState(0);
@@ -718,7 +719,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
         setWalkthroughNote(
             'Before the deal, the small blind puts in 1 chip and the big blind puts in 2. Those 3 chips form the pot.'
         );
-        setActionLog(['Blinds posted: SB 1 chip, BB 2 chips (3 chips pot)']);
+        setActionLog(['Blinds posted: SB 1 chip, BB 2 chips (3-chip pot)']);
     };
 
     const handleWalkthroughAction = (action) => {
@@ -829,7 +830,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
             if (action === 'fold') {
                 haptic('medium');
                 setDisabledTip(
-                    'You hold Top Pair Top Kicker (A♠ K♦) on a dry board - don\'t fold now! Call 20 chips or Raise to 45 chips to reach the River.'
+                    'Folding ends your hand. To continue the walkthrough with top pair and an ace kicker, call 20 or raise to 45 chips.'
                 );
                 return;
             }
@@ -2025,7 +2026,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true, scoreOw
 
             {activeTab === 'chips' && (
                 <div>
-                    <div className="tf-legend" aria-label="Standard casino chip denominations">
+                    <div className="tf-legend" aria-label="Chip values for this exercise">
                         {DENOM_META.map((item) => (
                             <div key={item.denom} className="tf-legend-item">
                                 <Chip denomination={item.denom} size="small" animate={false} />

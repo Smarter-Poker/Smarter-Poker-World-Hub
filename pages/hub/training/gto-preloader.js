@@ -19,6 +19,7 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch, getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
+import { saveToolRecordPaced } from '../../../src/lib/training/toolRecordsClient.mjs';
 import { idbSet, idbDelete, idbGet } from '../../../src/lib/idbCacheStore';
 import {
   clearOfflineStudyPack,
@@ -258,18 +259,13 @@ export default function GtoPreloaderPage() {
         userId: scopeUser,
         submitFn: async (entry) => {
           if (!getAccessToken()) return { ok: true };
-          const response = await authedFetch('/api/training/tool-records', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              tool_id: 'offline-study-sync',
-              record_key: entry.id,
-              record_type: 'offline_unranked_study',
-              title: `Offline Study ${entry.gameId}`,
-              payload: entry.result,
-            }),
+          return saveToolRecordPaced({
+            tool_id: 'offline-study-sync',
+            record_key: entry.id,
+            record_type: 'offline_unranked_study',
+            title: `Offline Study ${entry.gameId}`,
+            payload: entry.result,
           });
-          return { ok: response.ok, error: response.ok ? null : `HTTP ${response.status}` };
         },
       });
       if (result.flushedCount > 0) {

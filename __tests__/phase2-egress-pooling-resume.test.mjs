@@ -289,14 +289,23 @@ test('5. AvatarContext deduplicates ensureUserProfile on World Hub <-> Club Aren
     await h.fire('INITIAL_SESSION', userA);
     assert.equal(h.requests.filter((r) => r.url === '/api/auth/ensure-profile').length, 2, 'ensure-profile runs after 10-min TTL expires');
 
-    // (f) SIGNED_IN clears ensure-profile gate and runs ensure-profile immediately
-    await h.fire('SIGNED_IN', userA);
-    assert.equal(h.requests.filter((r) => r.url === '/api/auth/ensure-profile').length, 3, 'fresh SIGNED_IN must clear gate and run ensure-profile');
+  // (f) Redundant same-user SIGNED_IN (e.g. Supabase focus recovery) within the
+  // 10-min TTL does NOT hammer /api/auth/ensure-profile; a fresh sign-in after
+  // SIGNED_OUT clears both sessionStorage and localStorage gates and runs it.
+  await h.fire('SIGNED_IN', userA);
+  assert.equal(h.requests.filter((r) => r.url === '/api/auth/ensure-profile').length, 2, 'redundant same-user SIGNED_IN within 10-min TTL must not re-fire ensure-profile');
+  await h.fire('SIGNED_OUT', null);
+  assert.equal(h.sessionMap.has(`sp_ensure_profile_ok:${userA.id}`), false);
+  assert.equal(h.localMap.has(`sp_ensure_profile_ok:${userA.id}`), false);
+  assert.equal(h.localMap.has('sp-vip-proof'), false);
+  await h.fire('SIGNED_IN', userA);
+  assert.equal(h.requests.filter((r) => r.url === '/api/auth/ensure-profile').length, 3, 'fresh SIGNED_IN after SIGNED_OUT must clear gate and run ensure-profile');
 
-    // (g) SIGNED_OUT clears ensure-profile gate and VIP proof
-    await h.fire('SIGNED_OUT', null);
-    assert.equal(h.sessionMap.has(`sp_ensure_profile_ok:${userA.id}`), false);
-    assert.equal(h.localMap.has('sp-vip-proof'), false);
+  // (g) SIGNED_OUT clears ensure-profile gate and VIP proof
+  await h.fire('SIGNED_OUT', null);
+  assert.equal(h.sessionMap.has(`sp_ensure_profile_ok:${userA.id}`), false);
+  assert.equal(h.localMap.has(`sp_ensure_profile_ok:${userA.id}`), false);
+  assert.equal(h.localMap.has('sp-vip-proof'), false);
   } finally {
     h.cleanup();
   }

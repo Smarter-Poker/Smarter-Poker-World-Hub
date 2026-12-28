@@ -11927,13 +11927,19 @@
     "tournament_alert_preferences": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "center_lat",
+        "center_lng",
         "created_at",
+        "days",
+        "distance_mi",
+        "enabled",
         "id",
         "max_buyin",
         "min_buyin",
         "notify_via_email",
         "notify_via_push",
         "preferred_formats",
+        "push_after",
         "updated_at",
         "user_id",
         "venues_filter"

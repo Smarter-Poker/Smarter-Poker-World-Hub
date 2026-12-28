@@ -37,7 +37,6 @@ export function reviewIntervalLabel(box) {
   const days = REVIEW_INTERVAL_DAYS[safe];
   if (days === 1) return '1 Day';
   if (days % 7 === 0 && days < 60) return days === 7 ? '1 Week' : `${days / 7} Weeks`;
-  if (days === 60) return '2 Months';
   return `${days} Days`;
 }
 

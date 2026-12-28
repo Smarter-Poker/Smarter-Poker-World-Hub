@@ -1,4 +1,4 @@
-import { localRows, localEvents, localTours } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import { localRows, localEvents, localTours, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  *  POKER NEAR ME - Live Venue & Cash Games Finder v4.2
  * Find poker rooms, venues, and live cash games near you
@@ -1633,6 +1633,18 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [selectedCity, userLocation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-request GPS on mount — restore saved location first for instant display
+  const gpsGeneration = useRef(0);
+  const forgetDeniedFix = useCallback(() => {
+    if (!discardDeniedGps()) return;
+    gpsGeneration.current++;
+    gpsStateRef.current = '';
+    userLocationRef.current = null;
+    setUserLocation(null);
+    setGpsLocationLabel(null);
+    setHasSearched(false);
+    setVenues([]);
+    setNearestDistance(null);
+  }, []);
   const gpsAutoRequestedRef = useRef(false);
   useEffect(() => {
     if (gpsAutoRequestedRef.current) return;
@@ -1649,8 +1661,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (saved) {
         const parsed = JSON.parse(saved);
         // Use saved location if less than 24 hours old
-        if (parsed.lat && parsed.lng && parsed.time && Date.now() - parsed.time < 86400000) {
-          setUserLocation({ lat: parsed.lat, lng: parsed.lng });
+        if (Number.isFinite(parsed.lat) && Math.abs(parsed.lat) <= 90 && Number.isFinite(parsed.lng) && Math.abs(parsed.lng) <= 180 && (parsed.lat || parsed.lng) && parsed.time && parsed.time <= Date.now() && Date.now() - parsed.time < 86400000) {
+          setUserLocation({ lat: parsed.lat, lng: parsed.lng, ...(parsed.source === 'safari' ? {source:'safari'} : {}) });
           setGpsLocationLabel(parsed.label || `${parsed.lat.toFixed(3)}, ${parsed.lng.toFixed(3)}`);
           setHasSearched(true);
           hasSavedLocation = true;
@@ -1662,8 +1674,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           }
         }
       }
-      // Fallback: check lobby page's GPS key if main page key is missing/expired
-      if (!hasSavedLocation) {
+      // Never renew an expired fix through the older key without a timestamp.
+      if (!hasSavedLocation && !saved && localStorage.getItem('pnm_location_mode') === 'manual') {
         const lobbyLoc = localStorage.getItem('pnm_last_location');
         const lobbyEnabled = localStorage.getItem('pnm_location_enabled');
         if (lobbyLoc && lobbyEnabled === '1') {
@@ -1717,6 +1729,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       console.warn('[App] Handled exception:', e?.message || e);
     }
 
+    const initialGeneration = gpsGeneration.current;
     // Request fresh GPS — silent refresh if we already have saved GPS location
     // SKIP entirely if a saved city was restored (user chose a city, not GPS)
     if (hasSavedLocation && !hasSavedCity && typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -1726,7 +1739,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       // setSearchQuery/setUserLocation/setGpsLoading on an unmounted tree. The
       // timer is now cleared on cleanup and the callbacks are guarded.
       gpsMountTimerRef.current = setTimeout(
-        () => {
+        async () => {
           gpsMountTimerRef.current = null;
           if (pageUnmountedRef.current) return;
           // STUB FIX: honour the "Location Services" hamburger toggle. This is the
@@ -1734,14 +1747,22 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           // because that is an unambiguous user request.
           if (preferencesRef.current && preferencesRef.current.locationEnabled === false) return;
           if (hasSavedLocation) {
-            // Silent refresh — don't show alerts, just update if GPS is available
+            // Safari asks again on every navigation unless a grant is confirmed.
+            let permission;
+            try {
+              if (localStorage.getItem('pnm_location_mode') === 'manual') return;
+              permission = await navigator.permissions?.query({ name: 'geolocation' });
+            } catch { return; }
+            if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
+            if (permission?.state === 'denied') return forgetDeniedFix();
+            if (permission?.state !== 'granted') return;
             navigator.geolocation.getCurrentPosition(
               (pos) => {
-                if (pageUnmountedRef.current) return;
+                if (pageUnmountedRef.current || initialGeneration !== gpsGeneration.current) return;
                 handleGpsSuccess(pos, true);
               },
-              () => {
-                /* silent fail — saved location is still active */
+              (error) => {
+                if (!pageUnmountedRef.current && initialGeneration === gpsGeneration.current && error.code === 1) forgetDeniedFix();
               },
               { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
             );
@@ -1813,7 +1834,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!userLocation) return;
+    if (!userLocation || userLocation.source === 'safari') return;
     if (allVenuesForMap.length === 0) return;
     // STUB FIX: honour the "Geofence Alerts" hamburger toggle. Turning it off used
     // to leave the GPS watcher running, still fire showVenueAlert, still render the
@@ -2407,6 +2428,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const handleGpsSuccess = useCallback(
     (pos, keepSearch = false) => {
+      const generation = ++gpsGeneration.current;
       if (!keepSearch) {
         setSearchQuery('');
       }
@@ -2433,6 +2455,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         );
         localStorage.setItem('pnm_last_location', JSON.stringify(loc));
         localStorage.setItem('pnm_location_enabled', '1');
+        localStorage.setItem('pnm_location_mode', 'gps');
         window.dispatchEvent(new Event('sp_user_gps_updated'));
         // GPS takes priority — clear any saved city selection
         localStorage.removeItem('pnm_last_selected_city');
@@ -2447,7 +2470,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (gpsRefetchTimerRef.current) clearTimeout(gpsRefetchTimerRef.current);
       gpsRefetchTimerRef.current = setTimeout(() => {
         gpsRefetchTimerRef.current = null;
-        if (pageUnmountedRef.current) return;
+        if (pageUnmountedRef.current || generation !== gpsGeneration.current) return;
         // BUG FIX: handleGpsSuccess is a useCallback with [reverseGeocode] deps and
         // reverseGeocode is [], so this closure is built ONCE on the first render.
         // Calling `fetchAllData` directly therefore invoked render-1's copy, which
@@ -2463,7 +2486,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       }, 0);
       // Resolve city/state asynchronously and persist label
       reverseGeocode(loc.lat, loc.lng).then((label) => {
-        if (pageUnmountedRef.current) return;
+        if (pageUnmountedRef.current || generation !== gpsGeneration.current) return;
         if (label) {
           setGpsLocationLabel(label);
           // Update gpsStateRef with confirmed state so future fetchVenues always have user_state
@@ -2509,6 +2532,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       setShowLocationModal(true);
       return;
     }
+    const request = ++gpsGeneration.current;
+    const stale = () => pageUnmountedRef.current || request !== gpsGeneration.current;
     setGpsLoading(true);
     setGpsLocationLabel('Locating...');
     // Tier 1: High accuracy (GPS/cellular)
@@ -2525,10 +2550,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         clearTimeout(gpsTimeoutId);
-        handleGpsSuccess(pos);
+        if (!stale()) handleGpsSuccess(pos);
       },
       (highAccErr) => {
+        if (stale()) return;
         if (highAccErr.code === 1) {
+          forgetDeniedFix();
           clearTimeout(gpsTimeoutId);
           window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
           setShowLocationModal(true);
@@ -2540,10 +2567,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             clearTimeout(gpsTimeoutId);
-            handleGpsSuccess(pos);
+            if (!stale()) handleGpsSuccess(pos);
           },
-          () => {
+          (error) => {
             clearTimeout(gpsTimeoutId);
+            if (stale()) return;
+            if (error.code === 1) forgetDeniedFix();
             window.dispatchEvent(new Event('pnm:close-map-fullscreen'));
             setShowLocationModal(true);
             setGpsLoading(false);
@@ -3306,6 +3335,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // browse another city found it snapped back with no explanation. Both the X
   // button on the location pill and clearFilters now go through this.
   const clearPersistedLocation = useCallback(() => {
+    gpsGeneration.current++;
     try {
       localStorage.removeItem('sp-user-gps');
       localStorage.removeItem('pnm_last_location');
@@ -3437,17 +3467,19 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-live-title"
       data-tutorial="live"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <span className="pnm-live-dot pnm-section__live-dot" aria-hidden="true" />
-        <h2 id="pnm-section-live-title" className="pnm-section__title">Cash Games Near Me</h2>
-        <p className="pnm-section__hint">
-          {liveDataMode === 'estimated' || liveDataMode === 'mixed'
-            ? 'Estimated Counts Use Qualified Saved Observations, Not A Current Live Report.'
-            : liveDataMode === 'catalog'
-              ? 'Listed Games Are Available, But Current Table Counts Are Unknown.'
-            : 'Table Counts Come From The Live Games Feed.'}
-        </p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'live' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <span className="pnm-live-dot pnm-section__live-dot" aria-hidden="true" />
+          <h2 id="pnm-section-live-title" className="pnm-section__title">Cash Games Near Me</h2>
+          <p className="pnm-section__hint">
+            {liveDataMode === 'estimated' || liveDataMode === 'mixed'
+              ? 'Estimated Counts Use Qualified Saved Observations, Not A Current Live Report.'
+              : liveDataMode === 'catalog'
+                ? 'Listed Games Are Available, But Current Table Counts Are Unknown.'
+              : 'Table Counts Come From The Live Games Feed.'}
+          </p>
+        </PokerNearMePanelShell>
+      </div>
       <LazyPanel eager={leadingPrimary === 'live'} minHeight={320}>
         <TabErrorBoundary>
           {/* WIRING FIX: LiveGamesFeed declares `checkinCounts = {}` and the page
@@ -3481,10 +3513,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-map-title"
       data-tutorial="map"
     >
-      <header className="pnm-section__head">
-        <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
-        <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
-      </header>
+      <div className={leadingPrimary === 'map' ? 'pnm-route-announcer' : undefined}>
+        <header className="pnm-section__head">
+          <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
+          <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
+        </header>
+      </div>
       <LazyPanel eager={leadingPrimary === 'map'} minHeight={360}>
         <TabErrorBoundary>
           <MapTabPanel
@@ -3512,10 +3546,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-saved-title"
       data-tutorial="saved"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-saved-title" className="pnm-section__title">Saved Poker Places</h2>
-        <p className="pnm-section__hint">Rooms, Tours And Series You Have Favourited, In One Place.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'saved' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-saved-title" className="pnm-section__title">Saved Poker Places</h2>
+          <p className="pnm-section__hint">Rooms, Tours And Series You Have Favourited, In One Place.</p>
+        </PokerNearMePanelShell>
+      </div>
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
       <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
         <TabErrorBoundary>
@@ -3546,10 +3582,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-venues-title"
       data-tutorial="venues"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-venues-title" className="pnm-section__title">Rooms And Venues</h2>
-        <p className="pnm-section__hint">Casinos, Card Rooms, Clubs And Home Games Sorted By Distance. Tap The Heart To Save One.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'venues' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-venues-title" className="pnm-section__title">Rooms And Venues</h2>
+          <p className="pnm-section__hint">Casinos, Card Rooms, Clubs And Home Games Sorted By Distance. Tap The Heart To Save One.</p>
+        </PokerNearMePanelShell>
+      </div>
       <TabErrorBoundary>
         {hasSearched && (venueLoading || firstPaintSkeleton) ? (
           renderSkeletons(VENUE_SKELETON_CARDS)
@@ -3572,10 +3610,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-events-title"
       data-tutorial="events"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-events-title" className="pnm-section__title">Events And Tournaments</h2>
-        <p className="pnm-section__hint">The Daily List, Travelling Tours, Festival Series And The Calendar.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'events' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-events-title" className="pnm-section__title">Events And Tournaments</h2>
+          <p className="pnm-section__hint">The Daily List, Travelling Tours, Festival Series And The Calendar.</p>
+        </PokerNearMePanelShell>
+      </div>
       <PokerNearMePanelShell as="div" className="pnm-section__frame" bodyClassName="pnm-anchor-well">
       <nav className="pnm-sub-tabs" aria-label="Events sections">
         {EVENT_SECTIONS.map((sub) => {
@@ -3585,6 +3625,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               key={sub.key}
               type="button"
               className={'pnm-sub-tab' + (selected ? ' active' : '')}
+              aria-label={sub.heading}
               aria-current={selected ? 'true' : undefined}
               onClick={() => {
                 haptic('light');
@@ -3698,10 +3739,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       aria-labelledby="pnm-section-more-title"
       data-tutorial="more"
     >
-      <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
-        <h2 id="pnm-section-more-title" className="pnm-section__title">Discovery Tools</h2>
-        <p className="pnm-section__hint">Best Time To Go, Road Trips, The Social Feed, Game Alerts, Near Me Now And Trip Costs.</p>
-      </PokerNearMePanelShell>
+      <div className={leadingPrimary === 'more' ? 'pnm-route-announcer' : undefined}>
+        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-section__head">
+          <h2 id="pnm-section-more-title" className="pnm-section__title">Discovery Tools</h2>
+          <p className="pnm-section__hint">Best Time To Go, Road Trips, The Social Feed, Game Alerts, Near Me Now And Trip Costs.</p>
+        </PokerNearMePanelShell>
+      </div>
       <TabErrorBoundary>
         <MoreTabPanel
           activeMoreTab={activeMoreTab}

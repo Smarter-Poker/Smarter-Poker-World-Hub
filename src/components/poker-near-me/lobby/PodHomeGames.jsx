@@ -19,7 +19,7 @@ import VenueCard from '../VenueCard';
 import { listingFields, useNightDirectory, NightBadges } from '../../home-games/NightDirectory';
 import { cachedFetch } from './PnmApiCache';
 import { homeGameUrl } from '../../../lib/home-games/urls';
-import { daysBetweenIsoDates, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
+import { daysBetweenIsoDates, isoDateInTimeZone, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
 import LobbyPodConsole, {
   LobbyPodAction,
   LobbyPodCardList,
@@ -72,26 +72,21 @@ function buildGamesOffered(g) {
   return chips;
 }
 
-// Build a synthetic daily_tournaments array from the group's next game
-// so VenueCard's right column ("Today's Tournaments") shows the upcoming
-// game — exactly the same pattern charity cards use.
-//
-// "Today" is the VIEWER's calendar date. This used the UTC date, which is
-// already tomorrow from about 6 PM Central, so the pod dropped tonight's game
-// as "yesterday" exactly when players were looking for it (discover.js keeps
-// tonight's game on purpose). Both sides are calendar-date strings, so no
-// zone or DST shift can move the count of days.
+// Only a real Commander tournament can fill the tournament column. Cash
+// games keep their own next-game action, even when the group has a template.
 export function buildNextGameTournaments(g, now = new Date()) {
-  if (!g.next_game_date) return [];
-  const today = viewerTodayIso(now);
+  if (!g.next_game_id || g.next_game_format !== 'tournament' || !g.next_game_date) return [];
+  const today = g.next_game_zone ? isoDateInTimeZone(now, g.next_game_zone) : viewerTodayIso(now);
   // Show if scheduled within the next 7 days (not just today)
   const diffDays = daysBetweenIsoDates(today, String(g.next_game_date).slice(0, 10));
   if (diffDays === null || diffDays < 0 || diffDays > 7) return [];
   return [{
-    id: `hg-next-${g.id}`,
+    id: g.next_game_id,
+    scheduled_date: g.next_game_date,
+    timezone: g.next_game_zone || null,
     tournament_name: g.next_game_title || `${(g.default_game_type || 'Poker').toUpperCase()} Game`,
     start_time: g.next_game_time || null,
-    buy_in: g.typical_buyin_min || 0,
+    buy_in: g.next_game_buyin_min ?? null,
     game_type: (g.default_game_type || 'NLH').toUpperCase(),
     _days_away: diffDays,
     _is_today: diffDays === 0,
@@ -149,7 +144,6 @@ function adaptHomeGameToVenueShape(g) {
     member_count: g.member_count || 0,
     games_hosted: g.games_hosted || 0,
     ...listingFields(g),
-    // Synthetic tournament list for VenueCard right column (next scheduled game)
     has_tournaments: nextGameTournaments.length > 0,
     daily_tournaments: nextGameTournaments,
   };
@@ -287,23 +281,10 @@ export default function PodHomeGames({
     if (request && request.next != null) void fetchPage(request, request.next);
   }, [fetchPage]);
 
-  // Unified per-card navigation: always route to the canonical
-  // /hub/home-games/[slug] page, never /hub/venues/[id] (which is for
-  // commercial venues only).
-  const navigateToHomeGame = useCallback((venue) => {
-    if (venue?.slug) {
-      handleVenueNavigate(`/hub/home-games/${venue.slug}`, venue);
-    } else if (venue?.club_code) {
-      handleVenueNavigate(`/home-game/${venue.club_code}`, venue);
-    } else if (venue?.id) {
-      // [STUB FIX] slug and club_code are both nullable on
-      // commander_home_groups, and the discover API returns slug:null for any
-      // group with no linked social_pages row. Without this branch the whole
-      // card was rendered clickable but tapping it did nothing at all.
-      // /api/poker/venues?id=<uuid> resolves UUIDs against commander_home_groups
-      // (Phase 41), so the venue detail page renders these groups correctly.
-      handleVenueNavigate(`/hub/venues/${venue.id}`, venue);
-    }
+  // Unified per-card navigation must preserve the actual button destination:
+  // the host conversation, follow anchor, and seat picker are separate actions.
+  const navigateToHomeGame = useCallback((venue, destination) => {
+    handleVenueNavigate(destination || homeGameUrl(venue), venue);
   }, [handleVenueNavigate]);
 
   const { controls, matches, loading, failed, reset } = useNightDirectory(podHomeGames, userId, undefined, discoverQuery);
@@ -395,7 +376,7 @@ export default function PodHomeGames({
                   venue={v}
                   isFavorited={!!favorites['venue-' + v.id]}
                   onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(v.id, v); }}
-                  onNavigate={() => navigateToHomeGame(v)}
+                  onNavigate={(destination) => navigateToHomeGame(v, destination)}
                   userLocation={userLocation}
                   checkinCount={checkinCounts[String(v.id)] || 0}
                   reviewStats={reviewStatsMap[String(v.id)]}

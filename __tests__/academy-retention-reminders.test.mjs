@@ -71,7 +71,7 @@ test('a streak that ends tonight is selected', () => {
   assert.equal(r.userId, uid(1));
   assert.equal(r.kind, 'streak');
   assert.equal(r.title, 'Your Poker Academy Streak Ends Tonight');
-  assert.equal(r.body, 'Study today to stay on track. Three minutes keeps your 4 day streak.');
+  assert.equal(r.body, 'Your streak is at risk. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
   assert.equal(r.url, '/hub/poker-academy');
   assert.equal(ACADEMY_REMINDER_URL, '/hub/poker-academy');
   assert.equal(r.reminderDate, TODAY);
@@ -183,15 +183,15 @@ test('due review cards are counted and pluralised', () => {
   });
   const by = Object.fromEntries(out.reminders.map((r) => [r.userId, r]));
   assert.equal(by[uid(1)].dueCount, 2);
-  assert.equal(by[uid(1)].body, '2 review cards are due. Three minutes keeps your 4 day streak.');
-  assert.equal(by[uid(2)].body, '1 review card is due. Three minutes keeps your 4 day streak.');
+  assert.equal(by[uid(1)].body, '2 review cards are due. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
+  assert.equal(by[uid(2)].body, '1 review card is due. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
   assert.equal(by[uid(3)].kind, 'review');
   assert.equal(by[uid(3)].title, 'Poker Academy Review Cards Are Due');
   assert.equal(by[uid(3)].body, '3 review cards are due. A short review now keeps them fresh.');
   assert.equal(by[uid(4)].title, 'A Poker Academy Review Card Is Due');
   assert.equal(by[uid(4)].body, '1 review card is due. A short review now keeps it fresh.');
   assert.equal(buildReminderMessage({ streakAtRisk: true, streakDays: 1, dueCount: 0 }).body,
-    'Study today to stay on track. Three minutes keeps your 1 day streak.');
+    'Your streak is at risk. Finish a new lesson or complete a lab today to extend your streak of 1 day.');
 });
 
 test('copy carries no emoji, dashes or tildes', () => {
@@ -329,7 +329,7 @@ test('runner: sends once, and a second run the same evening sends nothing', asyn
   const two = sent.find((s) => s.userId === uid(2));
   assert.equal(two.type, 'academy_reminder');
   assert.equal(two.url, '/hub/poker-academy#mistake-vault');
-  assert.equal(two.body, '2 review cards are due. Three minutes keeps your 4 day streak.');
+  assert.equal(two.body, '2 review cards are due. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
   assert.equal(two.tag, `academy-reminder:${TODAY}`);
   assert.deepEqual(two.data, { source: 'academy_retention_reminder', reminder_date: TODAY, kind: 'streak', streak_days: 4, due_cards: 2 });
 
@@ -582,7 +582,7 @@ test('a learner who started yesterday and has not come back gets one day-2 nudge
   const byUser = new Map(out.reminders.map((r) => [r.userId, r]));
   assert.equal(byUser.get(uid(1)).kind, 'day2');
   assert.equal(byUser.get(uid(1)).title, 'Day 2 Of Your Poker Academy');
-  assert.equal(byUser.get(uid(1)).body, 'You started yesterday. Your next lesson takes about five minutes. It also keeps your 1 day streak.');
+  assert.equal(byUser.get(uid(1)).body, 'You started yesterday. Your next lesson takes about five minutes. Finish it today to extend your streak of 1 day.');
   assert.match(byUser.get(uid(1)).url, /^\/hub\/training\/academy\/phase-1\//, 'it opens the learner\'s own chapter');
   assert.equal(byUser.get(uid(2)).kind, 'day2');
   assert.equal(byUser.get(uid(2)).body, 'You started yesterday. Your next lesson takes about five minutes.', 'no streak claim without a streak at risk');

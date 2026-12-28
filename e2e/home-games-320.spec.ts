@@ -4,7 +4,7 @@
 // (e2e/fixtures/homeGamesRoom.ts), so they are measured with a real lineup in
 // them, not an empty state.
 import { expect as playwrightExpect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { ANA, BEN, GAME_ID, GROUP_ID, HOST, HomeGamesRoom, PUBLIC_SLUG, called, type Person } from './fixtures/homeGamesRoom';
+import { ANA, BEN, GAME_ID, GROUP_ID, HOST, HomeGamesRoom, PUBLIC_SLUG, ZONE, called, type Person } from './fixtures/homeGamesRoom';
 
 test.describe.configure({ timeout: 90_000 });
 // Two browsers and the server share one machine here. Four of 218 runs failed
@@ -285,12 +285,15 @@ test('host actions: settings save, member approval, removal, message and group d
   const page = await hostPhone(browser, baseURL!);
   const writes: unknown[] = [];
   let status = 'pending';
+  const revision = '2026-12-20T10:00:00Z';
+  let group = { ...room.group(), updated_at: revision };
   const member = () => ({ id: memberId, user_id: ANA.id, profiles: { display_name: ANA.name }, role: 'member', status, joined_at: room.date });
   await page.route(`**${groupApi}**`, async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice(groupApi.length);
     const method = request.method();
     if (method === 'GET') {
+      if (path === '') return route.fulfill({ json: { success: true, group } });
       if (path !== '/members') return route.fallback();
       return route.fulfill({ json: { members: status === 'removed' ? [] : [member()] } });
     }
@@ -304,7 +307,12 @@ test('host actions: settings save, member approval, removal, message and group d
       // A rejection must leave the host on the same screen even with a URL.
       return route.fulfill({ status: 403, json: { success: true, dm_url: '/hub/messenger?conversation=blocked', error: 'Message Refused' } });
     }
-    if (method === 'PATCH') return route.fulfill({ json: { success: true, group: { id: GROUP_ID, name: 'Friday Club' } } });
+    if (method === 'PATCH' && path === '') {
+      const update = request.postDataJSON();
+      if (update.expected_updated_at !== group.updated_at) return route.fulfill({ status: 409, json: { success: false } });
+      group = { ...group, name: update.name, updated_at: '2026-12-20T10:01:00Z' };
+      return route.fulfill({ json: { success: true, group } });
+    }
     return route.fulfill({ json: { success: true } });
   });
   await page.goto(managePath + '?tab=members');
@@ -322,6 +330,10 @@ test('host actions: settings save, member approval, removal, message and group d
   const name = page.getByLabel('Group Name', { exact: true });
   await name.fill('Friday Club ');
   await name.blur();
+  await expect(page.getByText('Unsaved Changes', { exact: true }).first()).toBeVisible();
+  expect(writes).toHaveLength(3);
+  await button('Save Settings').click();
+  await expect(page.getByText('Settings Saved.', { exact: true })).toBeVisible();
   await expect(name).toHaveValue('Friday Club');
   await noSidewaysScroll(page, 'host settings');
   await button('Delete Group').click();
@@ -332,7 +344,7 @@ test('host actions: settings save, member approval, removal, message and group d
     ['PUT', '/members', { member_id: memberId, action: 'approve' }],
     ['POST', '/dm-player', { target_user_id: ANA.id }],
     ['DELETE', '/members', { member_id: memberId }],
-    ['PATCH', '', { name: 'Friday Club ' }],
+    ['PATCH', '', { name: 'Friday Club', expected_updated_at: revision }],
     ['DELETE', '', null],
   ]);
 });
@@ -374,7 +386,10 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Game Name').fill(game.title);
   await dialog.getByLabel('Date', { exact: true }).fill(room.date);
-  await usable(dialog.getByLabel(/^Time /), 'room time');
+  await expect(dialog.getByText(`Room Time Zone · ${ZONE}`, { exact: false })).toBeVisible();
+  const time = dialog.getByLabel('Time', { exact: true });
+  await usable(time, 'room time');
+  await expect(time).toHaveValue(game.start_time);
   await dialog.getByRole('button', { name: called('Schedule Game') }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: called('Manage RSVPs') }).click();
@@ -933,4 +948,176 @@ test('nearby home games: navigation and location labels stay inside the chrome',
       expect(fits, await control.innerText() + ' at ' + width).toBe(true);
     }
   }
+});
+
+test('host actions: review previous capacity, recover unsaved defaults and inspect every audience', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const writes: string[] = [];
+  await page.route('**' + groupApi, route => {
+    if (route.request().method() !== 'GET') writes.push(route.request().method());
+    return route.fulfill({ json: { success: true, group: { ...room.group(), visibility: 'private', updated_at: 'v1' },
+      settings_history: [{ fields: ['max_players'], before: { max_players: 7 }, after: { max_players: 9 }, created_at: '2026-12-22T02:00:00Z' }] } });
+  });
+  await page.goto(managePath + '?tab=settings');
+  const overview = page.locator('[aria-label="Group Overview"]');
+  await overview.getByText('Room Health · Private').click();
+  await overview.getByText('First Game Walkthrough').click();
+  await overview.getByRole('button',{name:'Next Step'}).click();
+  await expect(overview.getByText(/Step 2 Of/)).toBeVisible();
+  await noSidewaysScroll(page,'room health and walkthrough');
+  for (const name of ['Visitor','Poker Near Me','Social Page','Invited Player','Member','Registered Player']) {
+    const button = overview.getByRole('button', { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
+  await overview.getByText('Recent Settings Changes').click();
+  await overview.getByRole('button', { name: 'Review Previous Capacity' }).click();
+  const capacity = page.locator('#hg-setting-capacity');
+  await expect(capacity).toHaveValue('7');
+  await noSidewaysScroll(page, 'reviewing a settings change');
+  await page.reload();
+  await page.getByRole('button', { name: 'Review Unsaved Defaults' }).click();
+  await expect(capacity).toHaveValue('7');
+  await page.getByRole('button', { name: 'Discard Edits' }).click();
+  await expect(capacity).toHaveValue('9');
+  expect(writes).toEqual([]);
+});
+
+test('host actions: only open an active RSVP link in this room and allow closing it', async ({browser, baseURL}) => {
+  const page = await hostPhone(browser,baseURL!);
+  const reads: string[] = [];
+  await page.route('**/events/*/rsvp', route => {
+    reads.push(route.request().method()+' '+new URL(route.request().url()).pathname);
+    return route.fulfill({json:{success:true,rsvps:[]}});
+  });
+  await page.goto(managePath+'?tab=events&eventId='+otherGame);
+  await expect(page.getByText(/No Active Cash Game Matches/)).toBeVisible();
+  expect(reads).toEqual([]);
+  await page.goto(managePath+'?tab=events&eventId='+GAME_ID);
+  await expect.poll(()=>reads).toEqual(['GET '+hostApi+'/events/'+GAME_ID+'/rsvp']);
+  await page.getByRole('button',{name:'Hide RSVPs'}).click();
+  await expect(page.getByRole('button',{name:'Manage RSVPs'})).toBeVisible();
+});
+
+test('host actions: public preview uses anonymous seat counts and retires a paused link', async ({browser, baseURL}) => {
+  const page = await hostPhone(browser,baseURL!);
+  const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
+  await page.route('**'+groupApi, route=>route.fulfill({json:{success:true,
+    group:{...room.group(),is_private:false,visibility:'public',updated_at:'v1'}}}));
+  await page.route('**/rest/v1/social_pages?**', route=>route.request().method()==='GET' ?
+    route.fulfill({headers:cors,json:[{id:'page-1',slug:PUBLIC_SLUG,is_public:true}]}) : route.fallback());
+  await page.route('**/rest/v1/rpc/hg_listing', route=>route.request().method()==='POST' ?
+    route.fulfill({headers:cors,json:{revision:'v1',private:false,fresh:true,listed:true,accepting:true,amenities:[]}}) : route.fallback());
+  let paused = false;
+  await page.route('**/api/public/home-games/'+PUBLIC_SLUG+'?preview=1', route=>{
+    expect('authorization' in route.request().headers()).toBe(false);
+    return route.fulfill({json:{success:true,data:{page:{slug:PUBLIC_SLUG,city:'Austin',state:'TX'},
+      group:{id:GROUP_ID,name:'Fixture Home Game',is_private:paused},
+      upcoming_games:[{id:GAME_ID,status:'scheduled',scheduled_date:room.date,start_time:'19:00',rsvp_closed:false,rsvp_yes:2,rsvp_seats:5,max_players:9}]}}});
+  });
+  await page.goto(managePath+'?tab=settings');
+  await page.getByRole('button',{name:'Preview Public Listing'}).click();
+  await expect(page.getByText(/4 Open Seats/)).toBeVisible();
+  const copy = page.getByRole('button',{name:'Copy Next Game Link'});
+  await usable(copy,'copy the event link');
+  await noSidewaysScroll(page,'public preview in host settings');
+  await page.getByText('Group Artwork And Sharing',{exact:true}).click();
+  for (const type of ['Story','Badge']) {
+    if (type === 'Badge') await page.getByRole('button',{name:/^Badge/}).click();
+    await page.getByRole('button',{name:'Create Preview'}).click();
+    await expect(page.getByAltText(type+' · Fixture Home Game')).toBeVisible();
+  }
+  await expect(page.getByRole('link',{name:'Browse Smarter.Poker Merchandise'})).toHaveAttribute('href','/hub/merch-store');
+  await noSidewaysScroll(page,'campaign preview');
+  paused=true;
+  await page.getByRole('button',{name:'Refresh Public Preview'}).click();
+  await expect(page.getByText(/Public Listing Unavailable/)).toBeVisible();
+  await expect(copy).toHaveCount(0);
+  await expect(page.getByText("Your Public Page", {exact:true})).toHaveCount(0);
+});
+
+test('host actions: a fresh roster check cannot retain a previous match on refusal', async ({browser,baseURL})=>{
+  const page = await hostPhone(browser,baseURL!);
+  await page.route('**'+groupApi+'/members',route=>route.fulfill({json:{members:[
+    {id:memberId,user_id:ANA.id,status:'approved',role:'member',profiles:{display_name:ANA.name}}
+  ]}}));
+  let allowed=true;
+  await page.route('**/api/home-games/membership-proof',route=>{
+    expect(route.request().postDataJSON()).toEqual({action:'verify',groupId:GROUP_ID,membershipId:memberId,code:'A'.repeat(32)});
+    return allowed ? route.fulfill({json:{success:true,membershipId:memberId,validMs:20000}}) :
+      route.fulfill({status:403,json:{success:false}});
+  });
+  await page.goto(managePath+'?tab=members');
+  await page.getByText('Check A Membership Card',{exact:true}).click();
+  await page.getByRole('combobox',{name:'Approved Member',exact:true}).selectOption(memberId);
+  const check=async()=>{
+    await page.getByLabel('Member Code',{exact:true}).fill('A'.repeat(32));
+    await page.getByRole('button',{name:'Verify Membership'}).click();
+  };
+  await check();
+  await expect(page.getByText(/Roster Match ·/)).toBeVisible();
+  await noSidewaysScroll(page,'roster match');
+  allowed=false;
+  await check();
+  await expect(page.getByText(/Membership Not Confirmed/)).toBeVisible();
+  await expect(page.getByText(/Roster Match ·/)).toHaveCount(0);
+});
+
+test('a player picking a seat can show a private membership QR and hide it by closing the card',async({browser,baseURL})=>{
+  context=await browser.newContext({viewport:{width:WIDTH,height:720},serviceWorkers:'block',reducedMotion:'reduce',timezoneId:'America/Chicago'});
+  const page=await room.attach(context,ANA,baseURL!);
+  const member={id:memberId,user_id:ANA.id,role:'member',status:'approved',profiles:{display_name:ANA.name}};
+  await page.route('**'+groupApi,route=>route.fulfill({json:{success:true,group:room.group(),my_membership:member}}));
+  await page.route('**'+groupApi+'/members',route=>route.fulfill({json:{success:true,members:[member]}}));
+  await page.route('**/api/home-games/membership-proof',route=>{
+    expect(route.request().postDataJSON()).toEqual({action:'issue',groupId:GROUP_ID,membershipId:memberId});
+    return route.fulfill({json:{success:true,code:'B'.repeat(32),validMs:90000}});
+  });
+  await page.goto('/hub/commander/home-games/'+GROUP_ID);
+  const card=page.getByText('My Membership Card',{exact:true});
+  await expect(card).toBeVisible();
+  await card.click();
+  await page.getByRole('button',{name:'Show Membership Code'}).click();
+  const qr=page.getByAltText('Temporary Membership QR Code');
+  await expect(qr).toBeVisible();
+  await noSidewaysScroll(page,'member QR');
+  await card.click();
+  await expect(qr).toHaveCount(0);
+  await card.click();
+  await expect(page.getByRole('button',{name:'Show Membership Code'})).toBeVisible();
+  await expect(qr).toHaveCount(0);
+});
+
+test('host actions: recover a device copy, save once and review the previous zone without silently changing it',async({browser,baseURL})=>{
+  const page=await hostPhone(browser,baseURL!);
+  const updates: unknown[]=[];
+  const original='2026-12-20T10:00:00Z';
+  let group={...room.group(),visibility:'private',updated_at:original};
+  await page.route('**'+groupApi,route=>{
+    const req=route.request();
+    if(req.method()==='PATCH'){
+      const update=req.postDataJSON();
+      updates.push(update);
+      group={...group,timezone:update.timezone,updated_at:'2026-12-20T10:02:00Z'};
+    }
+    return route.fulfill({json:{success:true,group}});
+  });
+  await page.goto(managePath+'?tab=settings');
+  const zone=page.locator('#hg-setting-zone');
+  await zone.fill('America/New_York');
+  await page.getByRole('button',{name:'Save Defaults On This Device For One Hour'}).click();
+  await page.evaluate(()=>sessionStorage.clear());
+  await page.reload();
+  await page.getByRole('button',{name:'Review Unsaved Defaults'}).click();
+  await expect(zone).toHaveValue('America/New_York');
+  await page.getByRole('button',{name:'Save Settings',exact:true}).click();
+  const undo=page.getByRole('button',{name:'Review My Previous Defaults'});
+  await expect(undo).toBeVisible();
+  await page.reload();
+  await undo.click();
+  await expect(zone).toHaveValue('America/Chicago');
+  await noSidewaysScroll(page,'reviewing previous timezone');
+  await page.getByRole('button',{name:'Discard Edits'}).click();
+  await expect(zone).toHaveValue('America/New_York');
+  expect(updates).toEqual([{timezone:'America/New_York',expected_updated_at:original}]);
 });

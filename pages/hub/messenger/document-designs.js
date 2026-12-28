@@ -27,7 +27,7 @@ const invoice = { kind: 'accounting_invoice', accounting_verified: true, invoice
 export default function DocumentDesigns() {
     const [kind, setKind] = useState('statements');
     const [statementScope, setStatementScope] = useState('club');
-    return <main style={{ minHeight: '100vh', background: theme.bg, color: theme.text, padding: '32px 20px 80px', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    return <main style={{ minHeight: '100vh', background: theme.bg, color: theme.text, padding: '32px 20px 12px', fontFamily: 'Inter, system-ui, sans-serif' }}>
         <Head><title>Document Designs | Smarter.Poker</title><meta name="robots" content="noindex,nofollow" /></Head>
         <div style={{ maxWidth: 1400, margin: '0 auto' }}>
             <a href="/hub/messenger" style={{ color: theme.blue }}>Back To Messenger</a>

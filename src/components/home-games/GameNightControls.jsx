@@ -172,7 +172,7 @@ export function HostCommand({game,groupId,act,confirm,showTV}) {
           <button type="submit">Review Walk-In</button>
         </form>}
     </details>}
-    <p>TV Mode Shows Member Names And Seats. Use Only In Your Private Room.</p>
+    <p>TV Mode Shows Seat Numbers And Status Only. Keep The Host Screen Private.</p>
     <div className={styles.row}>
       <button type="button" onClick={showTV}>Open TV Mode</button>
       <a className={styles.companion} href={'/room-live?group='+encodeURIComponent(groupId)+'&mode=tv'}>TV Companion</a>

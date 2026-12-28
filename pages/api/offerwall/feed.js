@@ -330,6 +330,7 @@ export default async function handler(req, res) {
     categories: feed.categories,
     featured: feed.featured || null,
     offers: guidance.offers,
+    phonePreviews: feed.phonePreviews || [],
     completed: feed.completed,
     inProgress: feed.inProgress,
     holds: Array.isArray(feed.holds) ? feed.holds : [],

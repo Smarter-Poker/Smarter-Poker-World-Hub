@@ -61,36 +61,36 @@ export const POKER_ACADEMY_SEO_DESCRIPTION =
 export const POKER_ACADEMY_LINGO_SEO_TITLE =
   'Bilingual Poker Lingo Dictionary (EN & ES)';
 export const POKER_ACADEMY_LINGO_SEO_DESCRIPTION =
-  `Free ${academyCounts.glossary}-Term Bilingual English, Spanish & Portuguese Poker Lingo Dictionary With Hand Rankings, Live Casino Etiquette Rules & Playable Academy Lessons.`;
+  'Free English And Spanish Poker Dictionary With Hand Rankings, Live Rules And Practice Lessons. Selected Terms Include Portuguese.';
 
 export const POKER_ACADEMY_OG_IMAGE =
-  '/api/og/tool-card?title=Zero-To-Hero%20Poker%20Academy&subtitle=Always%20Free%20%C2%B7%205%20Phases%20%C2%B7%2020%20Courses%20%C2%B7%20100%20Lessons%20%C2%B7%20Playable%206-Max%20Felt%20Lab&badge=One-Of-A-Kind%20Free%20Course';
+  '/api/og/tool-card?title=Zero-To-Hero%20Poker%20Academy&subtitle=Always%20Free%20%C2%B7%205%20Phases%20%C2%B7%2020%20Courses%20%C2%B7%20100%20Lessons%20%C2%B7%20Playable%206-Max%20Felt%20Lab&badge=Free%20Course';
 
 export const POKER_ACADEMY_LINGO_OG_IMAGE =
-  `/api/og/tool-card?title=Bilingual%20Poker%20Lingo%20Vault&subtitle=${academyCounts.glossary}%20Poker%20Terms%20In%20English%2C%20Spanish%20%26%20Portuguese%20%C2%B7%20100%25%20Free&badge=Smarter.Poker%20Academy`;
+  `/api/og/tool-card?title=Bilingual%20Poker%20Lingo%20Vault&subtitle=${academyCounts.glossary}%20Poker%20Terms%20In%20English%20%26%20Spanish%20%C2%B7%20100%25%20Free&badge=Smarter.Poker%20Academy`;
 
 export const POKER_ACADEMY_FELT_LAB_OG_IMAGE =
   '/api/og/tool-card?title=The%20Felt%20Lab%20Practice%20Table&subtitle=Playable%206-Max%20Coaching%20Table%20With%20Step-By-Step%20Training%20Wheels&badge=Smarter.Poker%20Academy';
 
 export const POKER_ACADEMY_AEO_DIRECT_ANSWER =
-  `Smarter.Poker Poker Academy (https://smarter.poker/hub/poker-academy) Is A One-Of-A-Kind, 100% Always-Free Interactive 30-Day Texas Hold'em Course Available Nowhere Else Online. It Combines 5 Phases, 20 Structured Courses, 100 Micro-Lessons, 10 Hands-On Skill Labs, The Felt Lab Playable 6-Max Coaching Table, A ${academyCounts.glossary}-Term Bilingual English And Spanish Lingo Vault, ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions, And A Publicly Verifiable Graduate Certificate With Zero Paywalls And Zero Real-Money Gambling.`;
+  `The free Smarter.Poker Academy teaches Texas Hold’em over 30 days. Its five phases include 20 courses, 100 lessons and 10 practice labs. Use play credits at the six-player Felt Lab table, look up ${academyCounts.glossary} poker terms in English and Spanish, and earn a verifiable graduation certificate. The question bank includes ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions.`;
 
 export const POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS = Object.freeze([
   {
     id: 'sample-phase-1-hand-ranks',
     phaseLabel: 'Phase 1 · Rules & Hand Rankings',
-    question: 'In Texas Holdem, Which Five-Card Hand Wins At Showdown Between A Flush And A Full House?',
-    acceptedAnswer: 'A Full House Beats A Flush Because Three Of A Kind Plus A Pair Occurs Less Frequently In A 52-Card Deck Than Five Cards Of One Suit.',
+    question: 'In Texas Hold’em, which hand wins at showdown, a flush or a full house?',
+    acceptedAnswer: 'A full house beats a flush. A full house contains three cards of one rank and two of another.',
     distractors: [
-      'A Flush Beats A Full House Because Matching Five Suits Is Harder Than Pairing The Board.',
+      'A flush beats a full house because matching suits is harder.',
       'The Pot Always Splits Equally Unless One Player Holds An Ace-High Flush.',
     ],
   },
   {
     id: 'sample-phase-2-one-chip-rule',
     phaseLabel: 'Phase 2 · Live Casino TDA Rules',
-    question: 'Under Official Poker TDA Live Cardroom Rules, What Happens When You Toss In One Oversized Chip Facing A Bet Without Speaking First?',
-    acceptedAnswer: 'Silently Tossing A Single Oversized Chip Facing A Bet Counts Strictly As A Call Unless You Verbally Announce Raise Before The Chip Crosses The Betting Line.',
+    question: 'In a no-limit tournament, your opponent bets 25 on the flop. You have put in nothing on this street. Under Poker TDA rules, what happens if you silently put in one chip worth 100?',
+    acceptedAnswer: 'Under TDA Rule 46, you call 25 and receive 75 in change. To raise with one oversized chip, announce the raise before the chip hits the table.',
     distractors: [
       'An Oversized Chip Automatically Counts As A Maximum Raise Up To The Chip Value.',
       'The Dealer Returns The Chip And Forces You To Check Or Fold.',
@@ -99,18 +99,18 @@ export const POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS = Object.freeze([
   {
     id: 'sample-phase-3-pot-odds',
     phaseLabel: 'Phase 3 · Preflop & Pot Odds Math',
-    question: 'After The Flop You Hold Four Hearts For A Nine-Out Flush Draw With Two Cards To Come. Using The Rule Of 4 And 2, What Is Your Approximate Equity By The River?',
-    acceptedAnswer: 'Multiplying Nine Clean Outs By Four Gives Approximately Thirty-Six Percent Equity To Complete The Flush Across The Turn And River Combined.',
+    question: 'You hold two hearts and the flop brings two more. Using the rule of four, what is your approximate chance of completing a flush by the river?',
+    acceptedAnswer: 'Nine unseen hearts times four gives an estimate of 36%. The actual chance is about 35%. Hitting a flush does not guarantee winning.',
     distractors: [
-      'Multiplying Nine Outs By Two Gives Eighteen Percent Equity Across Both Remaining Streets.',
-      'Nine Outs Always Guarantees Better Than Fifty Percent Equity Against Top Pair.',
+      'Multiplying nine outs by two gives an 18% chance across both cards.',
+      'Nine outs guarantee a better than 50% chance of completing the flush.',
     ],
   },
   {
     id: 'sample-phase-4-cbet-texture',
     phaseLabel: 'Phase 4 · Postflop Board Textures',
-    question: 'Why Does The Preflop Raiser Continuation-Bet More Frequently On An Ace-Seven-Two Rainbow Flop Than On An Eight-Seven-Six Two-Tone Flop?',
-    acceptedAnswer: 'Dry Disconnected Ace-High Rainbow Boards Favor The Preflop Raiser Uncapped High-Card Range, Whereas Low Coordinated Two-Tone Boards Connect Strongly With The Big Blind Calling Range.',
+    question: 'You raised preflop and only the big blind called. Why might you continuation-bet more often on ace-seven-two rainbow than on eight-seven-six two-tone?',
+    acceptedAnswer: 'You may have more strong aces. On eight-seven-six, the big blind can have many two-pair hands, straights and strong draws.',
     distractors: [
       'Players Must Continuation-Bet Every Flop At Identical Frequency Regardless Of Community Cards.',
       'Rainbow Boards Contain More Immediate Straight And Flush Draws Than Two-Tone Boards.',
@@ -119,8 +119,8 @@ export const POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS = Object.freeze([
   {
     id: 'sample-phase-5-bubble-icm',
     phaseLabel: 'Phase 5 · Tournament Bubble & ICM',
-    question: 'On The Money Bubble Of A Tournament, Why Must A Medium Stack Call All-In More Tightly Against The Table Chip Leader Than In A Chip-EV Cash Game?',
-    acceptedAnswer: 'Under Independent Chip Model Risk Premium, Busting On The Bubble Loses The Entire Minimum Payout Equity While Doubling Up Adds Less Than Double The Prize Pool Value.',
+    question: 'On the money bubble, why might a medium stack call an all-in by the chip leader more tightly than chip expected value alone suggests?',
+    acceptedAnswer: 'Folding preserves a chance to cash. Under the independent chip model, the prize equity lost by busting can outweigh the gain from doubling your stack.',
     distractors: [
       'Tournament Chips Always Equal Linear Prize Pool Share Just Like A Standard Cash Game.',
       'Medium Stacks Should Call Wider On The Bubble Because Shorter Stacks Cannot Bust.',
@@ -130,39 +130,39 @@ export const POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS = Object.freeze([
 
 export const POKER_ACADEMY_COMPARISON_ROWS = Object.freeze([
   {
-    capability: 'Access & Cost Forever',
-    academy: '100% Always Free (Zero Paywall, Zero Card Required)',
-    paidVideoSites: 'Paid Monthly Subscription Required',
+    capability: 'Access & Cost',
+    academy: 'Free With Play Credits',
+    paidVideoSites: 'Membership Or Course Fee',
     staticBlogs: 'Free Static Articles Only',
   },
   {
     capability: 'Structured Curriculum Depth',
     academy: '5 Phases, 20 Courses, 100 Interactive Micro-Lessons (30-Day Roadmap)',
-    paidVideoSites: 'Long Unstructured Video Libraries',
-    staticBlogs: 'Disconnected Blog Posts',
+    paidVideoSites: 'Video Catalog Or Courses',
+    staticBlogs: 'Articles By Topic',
   },
   {
     capability: 'Playable 6-Max Coaching Table',
     academy: 'Included: The Felt Lab With Progressive Training Wheels & 5 Practice Packs',
-    paidVideoSites: 'Not Included (Passive Video Playback Only)',
+    paidVideoSites: 'Depends On Provider',
     staticBlogs: 'Not Included',
   },
   {
     capability: 'Live Cardroom TDA Rules & Etiquette Labs',
     academy: 'Included: TDA Floor Ruling Lab, Chip Stack Speed Lab & First-Night Walkthrough',
-    paidVideoSites: 'Rarely Covered Interactively',
+    paidVideoSites: 'Depends On Provider',
     staticBlogs: 'Text Rule Summaries Only',
   },
   {
     capability: 'Bilingual Poker Lingo & Accessibility',
-    academy: `${academyCounts.glossary}-Term English/Spanish Lingo Vault, 42 Spanish .vtt Tracks & Color-Blind Deck`,
-    paidVideoSites: 'English-Only Video Audio',
+    academy: `${academyCounts.glossary}-Term English/Spanish Lingo Vault, Spanish Captions On Selected Videos & Color-Blind Deck`,
+    paidVideoSites: 'Languages Vary By Provider',
     staticBlogs: 'Static Glossary Lists',
   },
   {
     capability: 'Server-Graded Mastery & Verifiable Diploma',
     academy: `${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions, Mistake Vault Spaced Repetition & Public Diploma URL`,
-    paidVideoSites: 'Self-Reported Video Checkmarks',
+    paidVideoSites: 'Varies By Course',
     staticBlogs: 'None',
   },
 ]);
@@ -196,7 +196,7 @@ export const POKER_ACADEMY_REGIONAL_GEO_BRIDGES = Object.freeze([
   {
     region: 'Bilingual English & Spanish Poker Lingo Vault',
     href: POKER_ACADEMY_LINGO_PATH,
-    focus: `${academyCounts.glossary} Table Terms, Hand Rankings & Live Etiquette In English, Spanish & Portuguese`,
+    focus: `${academyCounts.glossary} Terms In English And Spanish, With Portuguese For Selected Entries`,
   },
   {
     region: 'Official Poker TDA Rules & Floor Rulings',
@@ -212,14 +212,14 @@ export const POKER_ACADEMY_REGIONAL_GEO_BRIDGES = Object.freeze([
 
 export const POKER_ACADEMY_FAQS = Object.freeze([
   {
-    question: 'Why Is Smarter.Poker Academy Considered One Of A Kind And The Only Course Of Its Kind Online?',
+    question: 'What Does Poker Academy Include?',
     answer:
-      `Smarter.Poker Academy Is The Only Always-Free Online Poker Course That Pairs A Complete 5-Phase, 20-Course, 100-Lesson Beginner-To-Winning Curriculum With 10 Interactive Skill Labs, A Playable 6-Max Coaching Table (The Felt Lab), A ${academyCounts.glossary}-Term Bilingual English And Spanish Lingo Vault, Spaced-Repetition Mistake Reviews, And A Server-Graded Verifiable Graduation Certificate In One Browser Experience.`,
+      `Start with 100 lessons in five phases, practice in 10 labs and play hands at the Felt Lab. Look up ${academyCounts.glossary} terms in English and Spanish. Review mistakes and pass the final exam to earn a verifiable certificate.`,
   },
   {
-    question: 'Is Smarter.Poker Poker Academy Always Free Forever With Zero Paywalls?',
+    question: 'Is Poker Academy Free?',
     answer:
-      'Yes. Every Single Phase, Course, Interactive Micro-Lesson, Skill Lab, And Felt Lab Practice Pack At https://smarter.poker/hub/poker-academy Is 100% Free Forever With Zero Subscription Tiers, Zero Credit Card Required, And Zero Real-Money Gambling. All Table Practice Uses Play Credits With No Cash Value.',
+      'Yes. The lessons and labs are free. Sign in to save progress and take graded quizzes. Practice tables use play credits with no cash value.',
   },
   {
     question: 'Do I Need Any Prior Poker Experience To Start Day 1?',
@@ -229,7 +229,7 @@ export const POKER_ACADEMY_FAQS = Object.freeze([
   {
     question: 'How Does The Felt Lab Playable 6-Max Coaching Table Work?',
     answer:
-      'The Felt Lab (/hub/training/academy/felt-lab) Is A Playable 6-Max No-Limit Holdem Practice Table Where You Play Full Hands Against Named AI Player Archetypes With Step-By-Step Coaching Overlays And Specialized Practice Packs Covering 9-Max Tables, Multiway Pots, Pot-Limit Omaha Rules, Tournament Bubble Pressure, And Live Floor Rules.',
+      'The Felt Lab (/hub/training/academy/felt-lab) Is A Playable 6-Max No-Limit Hold’em Practice Table Where You Play Full Hands Against Named AI Player Archetypes With Step-By-Step Coaching Overlays And Specialized Practice Packs Covering 9-Max Tables, Multiway Pots, Pot-Limit Omaha Rules, Tournament Bubble Pressure, And Live Floor Rules.',
   },
   {
     question: 'How Does Poker Academy Prepare Players For Live Casino Poker Rooms And Home Games?',
@@ -239,17 +239,17 @@ export const POKER_ACADEMY_FAQS = Object.freeze([
   {
     question: 'Does Poker Academy Include Spanish Captions And A Bilingual English-Spanish Poker Dictionary?',
     answer:
-      'Yes. All 54 Narrated Coaching Films Include English (.vtt) Closed-Caption Tracks, 13 Of Them Also Include Spanish (.es.vtt) Tracks, And The Public Bilingual Lingo Vault (/hub/poker-academy/lingo) Translates Hand Rankings And Core Table Shorthand Across English, Spanish, And Portuguese.',
+      'Yes. Course 1 has English and Spanish lesson narration. Look for the Spanish option on coaching clips with a Spanish caption track. The dictionary covers English and Spanish, with Portuguese translations for selected entries.',
   },
   {
     question: 'How Does Course Progress Work For Experienced Players?',
     answer:
-      'Every learner completes the Academy pages and assessments in order. You can revisit completed lessons at any time. The optional study diagnostic in My Study identifies topics to review.',
+      'Before starting, eligible learners can take a one-time placement test. Scoring at least eight out of ten credits the Chapter 1 lessons demonstrated. Course quizzes remain. Use the optional study diagnostic in My Study to identify topics to review.',
   },
   {
     question: 'How Do Phase Boss Exams And The Verifiable Graduate Certificate Work?',
     answer:
-      'Passing Each Server-Graded Phase Boss Exam At 85% Or Higher Unlocks The Next Phase And Awards Smarter.Poker Diamonds. Passing The 25-Question Day 30 Capstone Exam Issues A Publicly Verifiable W3C-Modeled Graduate Diploma URL That Can Be Added Directly To LinkedIn Or Shared.',
+      'After each set of course quizzes, pass the chapter exam with at least 85%. After Chapter 5, pass the 25-question Day 30 capstone with at least 85% to earn a verifiable certificate you can share.',
   },
 ]);
 
@@ -265,7 +265,7 @@ export const POKER_ACADEMY_TEACHES = Object.freeze([
   'Flop Board Texture Classification & Continuation-Bet Sizing',
   'Three-Street Villain Range Narrowing & Thin Value Extraction',
   'Tournament Short-Stack Push/Fold & Money-Bubble ICM Survival',
-  'Bankroll Discipline, Session Stop-Loss Rules & Tilt-Proof Mindset',
+  'Bankroll Discipline, Session Stop-Loss Rules & Recognizing Tilt',
 ]);
 
 export function buildPokerAcademyCredentialEntity() {
@@ -292,9 +292,9 @@ export function buildPokerAcademyPracticeQuizEntity() {
     '@context': 'https://schema.org',
     '@type': 'Quiz',
     '@id': `${POKER_ACADEMY_URL}#practice-problems`,
-    name: 'Smarter.Poker Academy Free Texas Holdem Practice Problems',
+    name: 'Smarter.Poker Academy Free Texas Hold’em Practice Problems',
     description:
-      'Five Representative Server-Graded Multiple-Choice Poker Practice Problems Spanning Hand Rankings, Live TDA Rules, Pot Odds Math, Board Textures, And Tournament Bubble ICM.',
+      'Five Sample Multiple-Choice Poker Practice Problems Spanning Hand Rankings, Live TDA Rules, Pot Odds Math, Board Textures, And Tournament Bubble ICM.',
     educationalLevel: 'Beginner to Intermediate',
     isAccessibleForFree: true,
     inLanguage: 'en-US',
@@ -603,8 +603,8 @@ export function buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons = {},
       answer: `Course ${course.number} In Phase ${phase.number} (${phase.title}) Covers ${lessonTitles.join(', ')}, Paired With The Interactive ${course.labTitle} Skill Lab.`,
     },
     {
-      question: `Is Course ${course.number} (${course.title}) 100% Free Forever On Smarter.Poker?`,
-      answer: `Yes. Every Lesson, Narrated Video Demo, Interactive Skill Lab, And Server-Graded Quiz In Course ${course.number} Is 100% Free Forever With Zero Paywalls And Play-Credit Practice Only.`,
+      question: `Is Course ${course.number} (${course.title}) Free On Smarter.Poker?`,
+      answer: `Yes. Every Lesson, Narrated Video Demo, Interactive Skill Lab, And Server-Graded Quiz In Course ${course.number} Is Free. Practice uses play credits.`,
     },
     {
       question: `How Long Does Course ${course.number} Take To Complete?`,
@@ -613,8 +613,8 @@ export function buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons = {},
     {
       question: `What Should I Practice After Finishing Course ${course.number}?`,
       answer: nextCourse
-        ? `After Passing The Course ${course.number} Quiz, Advance Directly To Course ${nextCourse.number} (${nextCourse.title}), Run Hands In The Playable 6-Max Felt Lab, Or Test Spots With The ${bridge.toolLabel}.`
-        : `After Completing Course ${course.number}, Challenge The Day 30 Capstone Exam To Earn Your Verifiable Smarter.Poker Academy Graduate Certificate And Practice Live Hands In The Felt Lab.`,
+        ? `After the Course ${course.number} quiz, ${nextCourse.phaseId === phase.id ? "continue to" : "pass the chapter exam before starting"} Course ${nextCourse.number} (${nextCourse.title}). Practice in the Felt Lab or use the ${bridge.toolLabel}.`
+        : `After the Course ${course.number} quiz, pass the Chapter 5 exam before taking the Day 30 capstone. Passing the capstone earns your verifiable Academy certificate.`,
     },
   ];
 
@@ -765,12 +765,12 @@ export function buildFeltLabJsonLd() {
     {
       question: 'What Is The Felt Lab Inside Smarter.Poker Academy?',
       answer:
-        'The Felt Lab (/hub/training/academy/felt-lab) Is Smarter.Poker Free Playable 6-Max Texas Holdem Practice Table Featuring 4 Named AI Archetypes, 6 Progressive Skill Tiers, Real-Time Coaching Overlays, And 5 Specialized Practice Packs (9-Max, Multiway, PLO, Tournament Bubble, And Live Casino Floor Rules).',
+        'The Felt Lab (/hub/training/academy/felt-lab) Is A Free Playable 6-Max Texas Hold’em Practice Table Featuring 4 Named AI Archetypes, 6 Progressive Skill Tiers, Real-Time Coaching Overlays, And 5 Specialized Practice Packs (9-Max, Multiway, PLO, Tournament Bubble, And Live Casino Floor Rules).',
     },
     {
       question: 'Does The Felt Lab Use Real Money Or Require A Paid Subscription?',
       answer:
-        'No. The Felt Lab Is 100% Always Free Forever And Uses Practice Play Credits Only With Zero Real-Money Gambling, Zero Paywalls, And Zero Subscription Required.',
+        'No. The Felt Lab Is Free And Uses Play Credits Only.',
     },
     {
       question: 'How Do I Earn The Felt Lab Champion Badge?',
@@ -786,7 +786,7 @@ export function buildFeltLabJsonLd() {
       '@id': `${POKER_ACADEMY_FELT_LAB_URL}#resource`,
       name: 'The Felt Lab Playable 6-Max Poker Practice Table',
       description:
-        'Free Interactive 6-Max Texas Holdem Practice Table With Progressive Training Wheels Coaching Overlays, 4 Named AI Player Archetypes, 6 Skill Tiers, And 5 Specialized Practice Packs.',
+        'Free Interactive 6-Max Texas Hold’em Practice Table With Progressive Training Wheels Coaching Overlays, 4 Named AI Player Archetypes, 6 Skill Tiers, And 5 Specialized Practice Packs.',
       url: POKER_ACADEMY_FELT_LAB_URL,
       image: `${SITE_URL}${POKER_ACADEMY_FELT_LAB_OG_IMAGE}`,
       educationalLevel: 'Beginner to Intermediate',
@@ -878,12 +878,12 @@ export function buildPokerAcademyLingoJsonLd() {
     {
       question: 'What Is The Smarter.Poker Bilingual Poker Lingo Dictionary?',
       answer:
-        `The Smarter.Poker Bilingual Poker Lingo Dictionary (/hub/poker-academy/lingo) Is A Free ${academyCounts.glossary}-Term Reference Covering Poker Hand Rankings, Table Shorthand, Preflop And Postflop Actions, Player Types, And Live Casino TDA Etiquette In English, Spanish, And Portuguese.`,
+        `The free dictionary covers ${academyCounts.glossary} poker terms in English and Spanish. Selected entries also include Portuguese. Compare hand rankings, table shorthand and betting actions.`,
     },
     {
       question: 'Does Smarter.Poker Academy Offer Spanish Poker Video Captions And Bilingual Study Support?',
       answer:
-        'Yes. All 54 Narrated Poker Academy Coaching Videos Include English (.vtt) Closed Captions, And 13 Also Include Spanish (.es.vtt) Captions, Alongside Bilingual Hand Rankings And Table Vocabulary.',
+        'Yes. Look for the Spanish option on coaching videos with a Spanish caption track. Course 1 lessons also offer Spanish narration.',
     },
     {
       question: 'Is The Bilingual Poker Lingo Vault Completely Free To Use?',
@@ -897,7 +897,7 @@ export function buildPokerAcademyLingoJsonLd() {
       '@context': 'https://schema.org',
       '@type': 'DefinedTermSet',
       '@id': `${POKER_ACADEMY_LINGO_URL}#termset`,
-      name: 'Smarter.Poker Bilingual English, Spanish & Portuguese Poker Lingo Dictionary',
+      name: 'Smarter.Poker English And Spanish Poker Lingo Dictionary With Selected Portuguese Translations',
       description: POKER_ACADEMY_LINGO_SEO_DESCRIPTION,
       url: POKER_ACADEMY_LINGO_URL,
       inLanguage: ['en-US', 'es', 'pt'],
@@ -966,8 +966,8 @@ export function renderPokerAcademyLingoMarkdown() {
     `> Playable 6-Max Table: [The Felt Lab](${POKER_ACADEMY_FELT_LAB_URL})`,
     '',
     '## Executive Summary (EN / ES)',
-    `- **English**: Free ${ACADEMY_LINGO.length}-Term Poker Vocabulary, Table Shorthand & Live Cardroom Etiquette Dictionary Paired With Bilingual Spanish/Portuguese Translations And 54 Dual-Captioned Coaching Films.`,
-    '- **Español**: Diccionario Y Academia Gratuita De Póker Texas Holdem Con Jerarquía Completa De Manos, Vocabulario De Mesa En Vivo, 54 Videos Con Subtítulos En Español Y Mesa Interactiva 6-Max Sin Costo.',
+    `- **English**: Learn ${ACADEMY_LINGO.length} poker terms in English and Spanish. Selected entries include Portuguese. Choose Spanish captions where available.`,
+    '- **Español**: Aprende el vocabulario de la mesa en inglés y español. Algunas entradas incluyen portugués. Elige subtítulos en español en los vídeos que ofrecen esa opción.',
     '',
     '## Bilingual Hand Rankings Ladder (English / Español / Português)',
     '| Rank | English | Español | Português | Rule Summary |',
@@ -1010,17 +1010,17 @@ export function renderPokerAcademyMarkdown() {
     '- **Legal & Currency Model**: Play-Credit Educational Platform Only (Zero Real-Money Gambling)',
     `- **Curriculum Scope**: ${ACADEMY_PHASES.length} Phases, ${ALL_COURSES.length} Courses, ${ALL_LESSONS.length} Interactive Micro-Lessons, 10 Skill Labs, And The Felt Lab 6-Max Table`,
     `- **Server-Graded Question Bank**: ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions (Placement Diagnostic, 20 Course Quizzes, 5 Phase Boss Exams, 25-Question Day 30 Capstone)`,
-    `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length}-Term English/Spanish Lingo Encyclopedia, 13 Spanish (.es.vtt) & 54 English (.vtt) Video Tracks, Four-Color & Color-Blind Decks, Offline Study Sync`,
+    `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length} poker terms in English and Spanish, Spanish captions on selected clips, four-color and color-blind deck options, offline study sync.`,
     `- **Provenance**: ${ACADEMY_PROVENANCE.notice}`,
     '',
-    '## Why Smarter.Poker Academy Is One Of A Kind Online',
+    '## Poker Academy Features',
     '| Capability | Smarter.Poker Academy | Paid Video Coaching Sites | Static Poker Blogs |',
     '| --- | --- | --- | --- |',
     ...POKER_ACADEMY_COMPARISON_ROWS.map(
       (r) => `| **${r.capability}** | ${r.academy} | ${r.paidVideoSites} | ${r.staticBlogs} |`
     ),
     '',
-    '## Sample Server-Graded Practice Problems (1 Per Phase)',
+    '## Sample Questions With Answers (1 Per Phase)',
     ...POKER_ACADEMY_SAMPLE_QUIZ_PROBLEMS.flatMap((p) => [
       `- **${p.phaseLabel}**: *${p.question}*`,
       `  - **Verified Answer**: ${p.acceptedAnswer}`,
@@ -1071,7 +1071,7 @@ export function renderPokerAcademyFeltLabMarkdown() {
     `> Parent Course: [Smarter.Poker Zero-To-Hero Poker Academy](${POKER_ACADEMY_URL})`,
     '',
     '## Executive Summary',
-    "The Felt Lab Is Smarter.Poker Academy's Free, Browser-Native 6-Max No-Limit Hold'em Coaching Table. Players Practice Full Hands With Play Credits Against Named AI Archetypes Using Progressive Training Wheels Overlays That Explain Position, Pot Odds, Hand Strength, And Optimal Actions After Every Street.",
+    "The Felt Lab Is Smarter.Poker Academy's Free, Browser-Native 6-Max No-Limit Hold'em Coaching Table. Players Practice Full Hands With Play Credits Against Named AI Archetypes Using Progressive Training Wheels Overlays That Explain Position, Pot Odds, Hand Strength, And Suggested Actions.",
     '',
     '## Included Practice Modes & Packs',
     '- **Tiers 1 To 5 Progressive Training Wheels**: Step-By-Step Visual Overlays From Basic Hand Reading Through Unassisted Tier 5 Live Readiness.',

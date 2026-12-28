@@ -53,7 +53,7 @@ export default async function handler(req, res) {
   }
   const requestId = String(req.body?.requestId || randomUUID());
   const data = await convertDiamondsToPromoChips(supabase, {
-    userId, diamonds: milestone.diamonds, optionId: milestone.id, requestId,
+    userId, optionId: milestone.id, requestId,
   });
   if (data?.success !== true) {
     return res.status(400).json({ ok: false, error: data?.error || 'Conversion Failed' });

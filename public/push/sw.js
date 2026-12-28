@@ -366,6 +366,17 @@ self.addEventListener('push', (event) => {
             .catch(() => {})
             .then(() => sendDeliveryReceipt(deliveryReceipt, displayed ? 'displayed' : 'received'))
             .catch(() => {})
+            // Self-tests have no outbox row. Keep one local result, even when
+            // every window is closed. No endpoint, account or message text.
+            .then(async () => {
+                if (options.data.event !== 'self_test' ||
+                    !/^lock-test-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(options.tag)) return;
+                const cache = await self.caches.open('sp-lock-test-v1');
+                await cache.put('/push/last-lock-test', new Response(JSON.stringify({
+                    tag: options.tag, stage: displayed ? 'accepted' : 'received',
+                })));
+            })
+            .catch(() => {})
     );
 });
 

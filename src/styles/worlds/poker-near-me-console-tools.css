@@ -321,16 +321,45 @@
 
 .seasonal-cal .sc-month-body {
   min-width: 0;
-  overflow-x: auto;
+  container-type: inline-size;
   padding: 4px 6px 10px;
 }
 
 .seasonal-cal :is(.sc-day-headers, .sc-day-grid) {
   display: grid;
-  width: max-content;
-  min-width: 100%;
-  grid-template-columns: repeat(7, minmax(44px, 1fr));
-  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.seasonal-cal .sc-agenda-label {
+  display: none;
+}
+
+/* Seven 44px buttons plus six gaps. Below this width use full rows for event days. */
+@container (width < 320px) {
+  .seasonal-cal .sc-day-headers:has(+ .sc-day-grid .has-events),
+  .seasonal-cal .sc-day-grid:has(.has-events) .sc-day:not(.has-events) {
+    display: none;
+  }
+
+  .seasonal-cal .sc-day-grid:has(.has-events) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .seasonal-cal .sc-day-grid .sc-day.has-events {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .seasonal-cal .sc-agenda-label {
+    display: inline;
+    color: #eef4fa;
+    font-weight: 700;
+  }
 }
 
 .seasonal-cal .sc-dh {
@@ -344,7 +373,7 @@
 .seasonal-cal .sc-day {
   position: relative;
   display: flex;
-  min-width: 44px;
+  min-width: 0;
   min-height: 44px;
   padding: 4px 2px;
   align-items: center;

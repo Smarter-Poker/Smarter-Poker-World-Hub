@@ -1,9 +1,19 @@
-import Head from 'next/head';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { getAccessToken } from '../../src/lib/authUtils';
+import { WEEKLY_GAMES_EMAIL_ON } from '../../src/lib/retention/weeklyGamesSwitch.mjs';
 import styles from '../../src/components/retention/WeeklyGamesPage.module.css';
+
+const ERRORS = {
+    city_not_found: 'We Could Not Place That City. Check The Spelling And Try Again.',
+    city_invalid: 'Enter A City Name.',
+    state_invalid: 'Enter Your State, Like IL Or Illinois.',
+    email_invalid: 'Enter A Valid Email Address.',
+    confirm_email_failed: 'The Confirmation Email Could Not Be Sent. Please Try Again In A Few Minutes.',
+    not_open: 'The Weekly Games Email Is Not Open Yet.',
+};
 
 const RADIUS_OPTIONS = [
     { value: 10, label: '10 Miles' },
@@ -22,18 +32,7 @@ export default function WeeklyGamesPage() {
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const token = await getAccessToken();
-                if (!cancelled) setSignedIn(Boolean(token));
-            } catch {
-                if (!cancelled) setSignedIn(false);
-            }
-        })();
-        return () => { cancelled = true; };
-    }, []);
+    useEffect(() => { setSignedIn(Boolean(getAccessToken())); }, []);
 
     const onSubmit = useCallback(async (event) => {
         event.preventDefault();
@@ -41,7 +40,7 @@ export default function WeeklyGamesPage() {
         setNotice('');
         setError('');
         try {
-            const token = await getAccessToken();
+            const token = getAccessToken();
             const headers = { 'Content-Type': 'application/json' };
             if (token) headers.Authorization = `Bearer ${token}`;
             const response = await fetch('/api/retention/weekly-games-subscribe', {
@@ -56,11 +55,11 @@ export default function WeeklyGamesPage() {
             });
             const body = await response.json().catch(() => ({}));
             if (!response.ok || !body?.ok) {
-                const code = body?.error || '';
-                if (code === 'city_not_found') setError('We Could Not Place That City. Check The Spelling And Try Again.');
-                else if (code === 'email_invalid') setError('Enter A Valid Email Address.');
-                else if (code === 'city_invalid') setError('Enter A City Name.');
-                else setError('Weekly Games Could Not Be Saved. Try Again.');
+                // The session ended: ask for the address it was going to supply.
+                if (body?.error === 'email_invalid') setSignedIn(false);
+                setError(response.status === 429
+                    ? 'That Was Asked A Few Times Already. Check Your Email, Or Try Again Tomorrow.'
+                    : ERRORS[body?.error] || 'Weekly Games Could Not Be Saved. Try Again.');
                 return;
             }
             setNotice(body.message || 'Check Your Email To Confirm Weekly Games.');
@@ -73,19 +72,18 @@ export default function WeeklyGamesPage() {
 
     return (
         <div className={styles.page}>
-            <Head>
-                <title>Weekly Games | Smarter.Poker</title>
-                <meta name="description" content="Get A Weekly Email Of Room Tournaments And Public Home Games Near Your City." />
-            </Head>
+            <SEOHead title="Weekly Games | Smarter.Poker" description="Get A Weekly Email Of Room Tournaments And Public Home Games Near Your City." canonical="/hub/weekly-games" noindex={!WEEKLY_GAMES_EMAIL_ON} />
             <UniversalHeader pageTitle="Weekly Games" />
             <main className={styles.main}>
                 <section className={styles.card}>
                     <p className={styles.kicker}>Smarter.Poker</p>
                     <h1 className={styles.title}>Weekly Games Near You</h1>
                     <p className={styles.lead}>
-                        Pick Your City And Radius. We Email Room Tournaments And Public Home Games Once A Week.
+                        {WEEKLY_GAMES_EMAIL_ON
+                            ? 'Pick Your City And Radius. We Email Room Tournaments And Public Home Games Once A Week.'
+                            : 'The Weekly Email Is Not Open Yet. You Can See Nearby Games Any Time In Poker Near Me.'}
                     </p>
-                    <form className={styles.form} onSubmit={onSubmit}>
+                    {WEEKLY_GAMES_EMAIL_ON ? <form className={styles.form} onSubmit={onSubmit}>
                         <label className={styles.label} htmlFor="weekly-games-city">City</label>
                         <input
                             id="weekly-games-city"
@@ -103,7 +101,8 @@ export default function WeeklyGamesPage() {
                             value={state}
                             onChange={(e) => setState(e.target.value)}
                             autoComplete="address-level1"
-                            maxLength={2}
+                            maxLength={20}
+                            required
                             placeholder="IL"
                         />
                         <label className={styles.label} htmlFor="weekly-games-radius">Radius</label>
@@ -135,15 +134,14 @@ export default function WeeklyGamesPage() {
                         <button className={styles.button} type="submit" disabled={busy}>
                             {busy ? 'Sending Confirmation' : 'Send Confirmation'}
                         </button>
-                    </form>
+                    </form> : null}
                     {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
                     {error ? <p className={styles.error} role="alert">{error}</p> : null}
-                    <p className={styles.fine}>
-                        Confirm The Email Before The Weekly Digest Starts. Every Player Gets 500+ Free Diamonds When They Sign Up.
-                    </p>
+                    {WEEKLY_GAMES_EMAIL_ON ? (
+                        <p className={styles.fine}>Nothing Is Sent Until You Confirm From Your Own Email. Every Email Has An Unsubscribe Link.</p>
+                    ) : null}
                     <p className={styles.links}>
                         <Link href="/hub/poker-near-me/lobby">Poker Near Me</Link>
-                        {' '}
                         <Link href="/hub/home-games/near-me">Home Games Near Me</Link>
                     </p>
                 </section>

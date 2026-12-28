@@ -549,7 +549,10 @@ if (typeof window !== 'undefined') {
     const isInternalApi =
       url.startsWith('/api/') || url.startsWith(window.location.origin + '/api/');
 
-    if (isInternalApi) {
+    // A public preview must read exactly what a signed-out visitor can read.
+    // The browser omits cookies but cannot undo a bearer header we add here.
+    const credentials = init?.credentials ?? (input instanceof Request ? input.credentials : undefined);
+    if (isInternalApi && credentials !== 'omit') {
       // Check if Authorization header is already present
       const existingHeaders = init?.headers || {};
       let hasAuthHeader = false;
@@ -1315,7 +1318,8 @@ export default function App({ Component, pageProps }) {
       <GlobalHeaderSlotContext.Provider value={globalHeaderStore}>
       <div
         className={`${orbitron.variable} ${inter.variable} ${plusJakartaSans.variable} ${spaceGrotesk.variable} ${rajdhani.variable} ${robotoCondensed.variable} ${ibmPlexMono.variable} ${shouldCapitalize ? 'capitalize-world' : ''} ${worldCopyWorldId ? WORLD_COPY_SCOPE_CLASS : ''}`}
-        style={{ minHeight: '100vh' }}
+        data-sp-scroll-shell={showBottomNav ? 'docked' : suppressWorldFooterOnMarketplaceStore ? 'store' : undefined}
+        style={{ minHeight: showBottomNav ? '100dvh' : 'inherit' }}
       >
         <>
           {/* PWA Manifest — route-based: Commander gets its own manifest/icon/title */}

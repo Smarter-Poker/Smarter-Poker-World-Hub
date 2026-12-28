@@ -81,7 +81,7 @@ const PARTNER_FAQS = [
   },
   {
     q: 'Do Hosts Reveal Their Street Address When Partnering Or Listing A Game?',
-    a: 'Never. Public Directory Pages Only Display City And State. Exact Residential Addresses Remain Private And Are Shared Only With Players Whose Seat Request Is Explicitly Approved By The Host.',
+    a: 'Never. Public Directory Pages Only Display City And State. Players Must Contact The Host Directly For The Address.',
   },
 ];
 
@@ -213,6 +213,12 @@ export default function HomeGamesPartnersPage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=PARTNERS&statValue=HOME+GAMES`}
       />
       <Head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title="Home Game Partner & Backlink Updates - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}

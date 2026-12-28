@@ -11,6 +11,8 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { extractSquadFromPayload } from '../../../../src/lib/commander/squadHelpers.mjs';
 import { normalizeSquadRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
@@ -94,6 +96,7 @@ function MemberCard({ member, leaderId, onRemove, canRemove }) {
 
 export default function SquadDetailPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const rawId = Array.isArray(router.query.id) ? router.query.id[0] : router.query.id;
   const squadId = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : '';
 
@@ -380,7 +383,7 @@ export default function SquadDetailPage() {
         <div className="cmd-page">
           <header className="cmd-header-bar">
             <div className="max-w-lg mx-auto px-4 py-3">
-              <h1 className="text-lg font-bold text-white">Squad Details</h1>
+              <h1 className="text-lg font-bold text-white">{t('squad_detail_title')}</h1>
             </div>
           </header>
           <main className="max-w-lg mx-auto px-4 py-12 text-center">
@@ -448,7 +451,7 @@ export default function SquadDetailPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div>
-                  <h1 className="text-xl font-bold text-white">{squad?.name || 'Squad'}</h1>
+                  <h1 className="text-xl font-bold text-white">{squad?.name || t('squad_detail_title')}</h1>
                   <span className={`text-xs px-2 py-0.5 rounded capitalize ${statusColors[squadStatus] || statusColors.forming}`}>
                     {squadStatus}
                   </span>
@@ -469,6 +472,10 @@ export default function SquadDetailPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Game Info */}
           <div className="cmd-panel p-4">
             <div className="flex items-start justify-between">

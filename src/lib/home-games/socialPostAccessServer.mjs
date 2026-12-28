@@ -10,7 +10,7 @@ export async function publicHomeGameMirrors(supabase, posts) {
   let flags = new Map();
   if (ids.length) {
     const { data: pages, error } = await supabase.from('social_pages')
-      .select('id, page_type, is_public, linked_entity_type, linked_entity_id').in('id', ids);
+      .select('id, page_type, is_public, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing').in('id', ids);
     if (error) throw error;
     flags = await homeGamePagePublicFlags(pages, async groupIds => {
       const { data: groups, error: groupError } = await supabase.from('commander_home_groups')
@@ -34,7 +34,7 @@ export async function homeGamePostAccess(supabase, postId, userId, write = false
   if (error) throw error;
   if (!post) return { allowed: false, status: 404 };
   const { data: page, error: pageError } = await supabase.from('social_pages')
-    .select('id, page_type, is_public, linked_entity_type, linked_entity_id')
+    .select('id, page_type, is_public, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing')
     .eq('id', post.page_id).maybeSingle();
   if (pageError) throw pageError;
   if (!page) return { allowed: false, status: 404 };

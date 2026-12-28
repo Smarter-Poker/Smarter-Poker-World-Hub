@@ -1,10 +1,18 @@
 /**
- * Weekly Games digest: city and radius opt in, double opt in, then a
- * weekly mail of nearby room tournaments and public home games.
+ * Weekly Games: a person picks a city and a radius, confirms from their own
+ * mailbox, and gets one email a week of nearby tournaments and public home games.
  *
- * Only confirmed subscriptions are sent. weekly_games_sends records one
- * row per subscription per ISO week so a retry cannot send twice.
- * Delivery reuses Resend through sendBulkEmail / sendTransactionalEmail.
+ * SENDING IS OFF until the switch in weeklyGamesSwitch.mjs is set. Off, nothing
+ * here writes a subscription or sends anything; Confirm and Unsubscribe always work.
+ *
+ * What may not be loosened:
+ *  - Opening a link changes nothing. Mail scanners open every link in a message,
+ *    so Confirm and Unsubscribe each need a press on the page the link opens.
+ *  - Only a confirmed row is mailed, and it is read again right before the send.
+ *  - A signed-out visitor can never change or learn about somebody's subscription:
+ *    the answer is the same whether or not the address is on the list.
+ *  - weekly_games_sends holds one row per subscription per ISO week, and the
+ *    Resend idempotency key repeats it, so a second pass never sends twice.
  */
 import crypto from 'crypto';
 import { POSTAL_ADDRESS } from '../email/postalAddress.mjs';
@@ -12,13 +20,15 @@ import { resendApiKey } from '../email/resendAccount.mjs';
 import { haversineDistanceMi } from '../poker-near-me/roadTripPlanner.mjs';
 import { isListedRoom } from '../poker-near-me/listedRooms.mjs';
 import { isServableDailyTournamentRow } from '../poker-near-me/dailyTournamentData.mjs';
+import { BUILTIN_CITY_COORDS, resolveStateAbbrev } from '../poker-near-me/venueQueryHelpers.mjs';
 import { exactEmailPattern } from '../security/exactEmailPattern.mjs';
+import { hasPlayLimit, PLAY_LIMIT_COLUMNS } from '../promoCampaigns/sendRules.mjs';
+import { weeklyGamesEmailOn } from './weeklyGamesSwitch.mjs';
 
 const PURPOSE_UNSUB = 'wgd:';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CITY_RE = /^[A-Za-z][A-Za-z .']{0,78}$/;
-const STATE_RE = /^[A-Za-z]{2}$/;
 export const ALLOWED_RADIUS_MILES = Object.freeze([10, 25, 50, 100]);
 const BATCH_SIZE = 20;
 const SEND_CONCURRENCY = 4;
@@ -26,6 +36,8 @@ const DEFAULT_LIMIT = 400;
 const DEFAULT_BUDGET_MS = 240000;
 const CONFIRM_TTL_MS = 48 * 60 * 60 * 1000;
 const PAGE_PATH = '/hub/weekly-games';
+const NEARBY_PATH = '/hub/poker-near-me/lobby';
+const PER_ROOM = 3;
 const BLOCKED_CAPTURE_DOMAINS = new Set([
     'example.com', 'example.org', 'example.net', 'test.com', 'invalid', 'localhost', 'horse.ai',
 ]);
@@ -148,20 +160,15 @@ export function isBlockedCaptureEmail(email) {
     return false;
 }
 
-export function escapeIlike(value) {
-    return String(value ?? '').trim().replace(/([\\%_*])/g, '\\$1');
-}
-
 export function parseSubscribeInput(body = {}) {
     const city = String(body.city || '').trim().replace(/\s+/g, ' ');
-    const stateRaw = String(body.state || '').trim();
-    const state = stateRaw ? stateRaw.toUpperCase() : '';
-    const radius = Number(body.radiusMiles ?? body.radius_miles ?? body.radius);
-    const email = normalizeEmail(body.email);
+    // Required: without it "Springfield" was the average of every Springfield.
+    const state = resolveStateAbbrev(body.state);
+    const radius = Number(body.radiusMiles);
     if (!CITY_RE.test(city)) return { ok: false, error: 'city_invalid' };
-    if (state && !STATE_RE.test(state)) return { ok: false, error: 'state_invalid' };
+    if (!state) return { ok: false, error: 'state_invalid' };
     if (!ALLOWED_RADIUS_MILES.includes(radius)) return { ok: false, error: 'radius_invalid' };
-    return { ok: true, city, state: state || null, radiusMiles: radius, email };
+    return { ok: true, city, state, radiusMiles: radius, email: normalizeEmail(body.email) };
 }
 
 export function formatBuyIn(value) {
@@ -255,8 +262,8 @@ export function selectNearbyDigestRows({
     radiusMiles,
     now = new Date(),
 } = {}) {
-    const dates = new Set(upcomingIsoDates(now, 7));
-    const weekdays = new Set(upcomingIsoDates(now, 7).map((iso) => WEEKDAYS[new Date(`${iso}T00:00:00.000Z`).getUTCDay()]));
+    const dates = upcomingIsoDates(now, 7);
+    const dateOf = (weekday) => dates.find((iso) => WEEKDAYS[new Date(`${iso}T00:00:00.000Z`).getUTCDay()] === weekday);
     const venueById = new Map();
     for (const venue of venues) {
         if (!isListedRoom(venue)) continue;
@@ -275,23 +282,33 @@ export function selectNearbyDigestRows({
         if (!venue) continue;
         const eventDate = String(row.event_date || '').slice(0, 10);
         const dayName = String(row.day_of_week || '').trim();
-        const dated = eventDate && eventDate !== '1970-01-01' && dates.has(eventDate);
-        const recurring = (row.is_recurring === true || !eventDate || eventDate === '1970-01-01')
-            && dayName && weekdays.has(dayName);
-        if (!dated && !recurring) continue;
+        const undated = !eventDate || eventDate === '1970-01-01';
+        const date = !undated && dates.includes(eventDate) ? eventDate
+            : (undated || row.is_recurring === true) ? dateOf(dayName) : null;
+        if (!date) continue;
         tournamentRows.push({
             kind: 'tournament',
             venueName: venue.name || row.venue_name || 'Poker Room',
             city: venue.city || '',
             state: venue.state || '',
             title: row.tournament_name || 'Tournament',
-            when: [dated ? eventDate : dayName, row.start_time].filter(Boolean).join(' '),
+            date,
+            when: [
+                new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }),
+                row.start_time,
+            ].filter(Boolean).join(', '),
             buyIn: formatBuyIn(row.buy_in),
             miles: venue.miles,
-            href: venue.slug ? `/hub/venues/${venue.slug}` : '/hub/daily-tournaments',
+            venueId: String(venue.id),
         });
     }
-    tournamentRows.sort((a, b) => a.miles - b.miles || String(a.when).localeCompare(String(b.when)));
+    tournamentRows.sort((a, b) => a.miles - b.miles || a.date.localeCompare(b.date));
+    // One busy room must not fill the whole list.
+    const perRoom = new Map();
+    const listed = tournamentRows.filter(({ venueId }) => {
+        perRoom.set(venueId, (perRoom.get(venueId) || 0) + 1);
+        return perRoom.get(venueId) <= PER_ROOM;
+    });
 
     const homeRows = [];
     const seenHome = new Set();
@@ -312,7 +329,6 @@ export function selectNearbyDigestRows({
             stakes: formatStakes(group.default_stakes),
             when: [group.typical_day, group.typical_time, group.frequency].filter(Boolean).join(' '),
             miles,
-            href: group.club_code ? `/hub/home-games/near-me` : '/hub/home-games',
         });
     }
     for (const group of homeGameGroups) {
@@ -327,13 +343,12 @@ export function selectNearbyDigestRows({
             stakes: formatStakes(group.default_stakes),
             when: '',
             miles: null,
-            href: group.slug ? `/hub/home-games/${encodeURIComponent(group.slug)}` : '/hub/home-games',
         });
     }
     homeRows.sort((a, b) => (a.miles ?? 999) - (b.miles ?? 999));
 
     return {
-        tournaments: tournamentRows.slice(0, 12),
+        tournaments: listed.slice(0, 12),
         homeGames: homeRows.slice(0, 8),
     };
 }
@@ -353,6 +368,8 @@ function footerBits(unsubscribeHref) {
     };
 }
 
+const IGNORE = 'If You Did Not Ask For This, Ignore It And Nothing More Will Be Sent.';
+
 export function buildConfirmEmail({ city, radiusMiles, confirmHref, unsubscribeHref }) {
     const subject = 'Confirm Your Weekly Games Email';
     const place = String(city || '').trim();
@@ -365,10 +382,10 @@ export function buildConfirmEmail({ city, radiusMiles, confirmHref, unsubscribeH
         subject,
         '',
         `Confirm Weekly Games Near ${place} Within ${radius} Miles.`,
-        'Open this link to start the weekly email:',
+        'Open This Link And Press Confirm To Start The Weekly Email:',
         confirm,
         '',
-        'Every Player Gets 500+ Free Diamonds When They Sign Up.',
+        IGNORE,
         foot.text,
     ].join('\n');
     const html = `<!DOCTYPE html>
@@ -383,7 +400,7 @@ export function buildConfirmEmail({ city, radiusMiles, confirmHref, unsubscribeH
 <h1 style="margin:12px 0 0 0;font-size:28px;line-height:1.25;font-weight:700;color:#f2f7ff;">Confirm Your Weekly Games Email</h1>
 <p style="margin:16px 0 0 0;font-size:16px;line-height:1.55;color:#d5e2ef;">Confirm Weekly Games Near ${escapeHtml(place)} Within ${escapeHtml(String(radius))} Miles.</p>
 <p style="margin:24px 0 0 0;"><a href="${escapeHtml(confirm)}" style="display:inline-block;background:#087cfa;color:#f2f7ff;text-decoration:none;font-family:Inter,Segoe UI,Arial,sans-serif;font-size:16px;font-weight:700;padding:14px 22px;border-radius:10px;">Confirm Weekly Games</a></p>
-<p style="margin:16px 0 0 0;font-size:14px;line-height:1.5;color:#d5e2ef;">Every Player Gets 500+ Free Diamonds When They Sign Up.</p>
+<p style="margin:16px 0 0 0;font-size:14px;line-height:1.5;color:#d5e2ef;">${IGNORE}</p>
 ${foot.html}
 </td></tr>
 </table>
@@ -392,6 +409,18 @@ ${foot.html}
 </body>
 </html>`;
     return { subject, html, text };
+}
+
+/** For an address already on the list when somebody signed out asks again. Nothing changed. */
+export function buildAlreadyOnEmail({ unsubscribeHref, pageUrl }) {
+    const subject = 'You Already Get The Weekly Games Email';
+    const line = 'Somebody Asked To Start Weekly Games For This Address. It Is Already On, So Nothing Changed. To Change Your City, Sign In With This Email And Open Weekly Games.';
+    const foot = footerBits(unsubscribeHref);
+    return {
+        subject,
+        text: ['Smarter.Poker', '', line, `Weekly Games: ${pageUrl}`, foot.text].join('\n'),
+        html: `<!DOCTYPE html><html lang="en"><body style="margin:0;background:#07111f;color:#d5e2ef;font-family:Inter,Segoe UI,Arial,sans-serif;"><div style="max-width:600px;margin:0 auto;padding:28px;"><p style="font-size:16px;line-height:1.55;">${escapeHtml(line)}</p><p><a href="${escapeHtml(pageUrl)}" style="color:#86daff;">Open Weekly Games</a></p>${foot.html}</div></body></html>`,
+    };
 }
 
 function listHtml(items, emptyLabel, render) {
@@ -409,7 +438,7 @@ export function buildWeeklyGamesEmail({ city, radiusMiles, digest, unsubscribeHr
     const page = String(pageUrl || '').trim();
     const foot = footerBits(href);
     const tournamentLines = tournaments.map((row) => {
-        const buy = row.buyIn ? ` Buy In ${row.buyIn}.` : ' No Buy-In Necessary.';
+        const buy = row.buyIn ? ` Buy In ${row.buyIn}.` : '';
         return `${row.venueName}: ${row.title}${row.when ? ` ${row.when}` : ''}.${buy}`;
     });
     const homeLines = homeGames.map((row) => {
@@ -430,7 +459,6 @@ export function buildWeeklyGamesEmail({ city, radiusMiles, digest, unsubscribeHr
         ...(homeLines.length ? homeLines : ['No Public Home Games Matched This Week.']),
         '',
         page ? `See Nearby Games: ${page}` : '',
-        'Every Player Gets 500+ Free Diamonds When They Sign Up.',
         foot.text,
     ].filter((line) => line !== '').join('\n');
 
@@ -449,7 +477,7 @@ export function buildWeeklyGamesEmail({ city, radiusMiles, digest, unsubscribeHr
 <tr><td style="padding:8px 28px 0 28px;font-family:Inter,Segoe UI,Arial,sans-serif;">
 <h2 style="margin:16px 0 8px 0;font-size:16px;font-weight:700;color:#bdd0e2;">Room Tournaments</h2>
 ${listHtml(tournaments, 'No Room Tournaments Matched This Week.', (row) => {
-        const buy = row.buyIn ? ` Buy In ${escapeHtml(row.buyIn)}.` : ' No Buy-In Necessary.';
+        const buy = row.buyIn ? ` Buy In ${escapeHtml(row.buyIn)}.` : '';
         return `<li style="margin:0 0 8px 0;font-size:15px;line-height:1.5;">${escapeHtml(row.venueName)}: ${escapeHtml(row.title)}${row.when ? ` ${escapeHtml(row.when)}` : ''}.${buy}</li>`;
     })}
 <h2 style="margin:22px 0 8px 0;font-size:16px;font-weight:700;color:#bdd0e2;">Public Home Games</h2>
@@ -459,10 +487,9 @@ ${listHtml(homeGames, 'No Public Home Games Matched This Week.', (row) => {
     })}
 </td></tr>
 <tr><td style="padding:24px 28px 8px 28px;" align="left">
-<a href="${escapeHtml(page || 'https://smarter.poker/hub/weekly-games')}" style="display:inline-block;background:#087cfa;color:#f2f7ff;text-decoration:none;font-family:Inter,Segoe UI,Arial,sans-serif;font-size:16px;font-weight:700;padding:14px 22px;border-radius:10px;">See Nearby Games</a>
+<a href="${escapeHtml(page)}" style="display:inline-block;background:#087cfa;color:#f2f7ff;text-decoration:none;font-family:Inter,Segoe UI,Arial,sans-serif;font-size:16px;font-weight:700;padding:14px 22px;border-radius:10px;">See Nearby Games</a>
 </td></tr>
 <tr><td style="padding:8px 28px 28px 28px;font-family:Inter,Segoe UI,Arial,sans-serif;">
-<p style="margin:16px 0 0 0;font-size:14px;line-height:1.5;color:#d5e2ef;">Every Player Gets 500+ Free Diamonds When They Sign Up.</p>
 ${foot.html}
 </td></tr>
 </table>
@@ -527,8 +554,7 @@ export function createWeeklyGamesStore(sb) {
                     patch.status = 'pending';
                     patch.confirm_token_hash = row.confirmTokenHash;
                     patch.confirm_expires_at = row.confirmExpiresAt;
-                    patch.unsubscribed_at = null;
-                    patch.confirmed_at = null;
+                    // unsubscribed_at stays until they confirm: a request is not a yes.
                 }
                 const { data, error } = await sb
                     .from('weekly_games_subscriptions')
@@ -576,13 +602,16 @@ export function createWeeklyGamesStore(sb) {
                 .update({
                     status: 'confirmed',
                     confirmed_at: stamp,
-                    confirm_token_hash: null,
-                    confirm_expires_at: null,
+                    unsubscribed_at: null,
                     updated_at: stamp,
                 })
                 .eq('id', data.id)
-                .eq('status', 'pending');
+                .eq('status', 'pending')
+                .eq('confirm_token_hash', tokenHash)
+                .select('id');
             if (updated.error) throw updated.error;
+            // The hash stays, so a second press says "confirmed" and not "not valid".
+            if (!updated.data?.length) return { ok: false, reason: 'invalid' };
             return { ok: true, id: data.id };
         },
         async unsubscribe(id) {
@@ -593,16 +622,31 @@ export function createWeeklyGamesStore(sb) {
                     status: 'unsubscribed',
                     unsubscribed_at: now,
                     confirm_token_hash: null,
+                    confirm_expires_at: null,
                     updated_at: now,
                 })
                 .eq('id', id);
             if (error) throw error;
+        },
+        /** Read right before the send: still confirmed, and a linked player has not muted or limited themselves. */
+        async stillWanted(id) {
+            const row = await this.findById(id);
+            if (row?.status !== 'confirmed') return false;
+            if (!row.user_id) return true;
+            const [prefs, limits] = await Promise.all([
+                sb.from('notification_preferences').select('mute_all').eq('user_id', row.user_id).maybeSingle(),
+                sb.from('responsible_gaming_limits').select(PLAY_LIMIT_COLUMNS).eq('user_id', row.user_id).maybeSingle(),
+            ]);
+            if (prefs.error) throw prefs.error;
+            if (limits.error) throw limits.error;
+            return prefs.data?.mute_all !== true && !hasPlayLimit(limits.data);
         },
         async listConfirmed() {
             return eachPage((from, to) => sb
                 .from('weekly_games_subscriptions')
                 .select('id, email, city, state, latitude, longitude, radius_miles, status')
                 .eq('status', 'confirmed')
+                .order('id', { ascending: true })
                 .range(from, to));
         },
         async listSent(weekKey) {
@@ -611,6 +655,7 @@ export function createWeeklyGamesStore(sb) {
                 .select('subscription_id')
                 .eq('week_key', weekKey)
                 .eq('status', 'sent')
+                .order('id', { ascending: true })
                 .range(from, to));
             return rows.map((row) => row.subscription_id).filter(Boolean);
         },
@@ -637,7 +682,16 @@ export function createWeeklyGamesStore(sb) {
             if (!row || row.status === 'sent') return { claimed: false, reason: 'duplicate' };
             const ageMs = Date.now() - Date.parse(row.created_at || 0);
             if (row.status === 'pending' && ageMs > 15 * 60 * 1000) {
-                return { claimed: true, id: row.id, reclaimed: true };
+                // Two passes can both see the old row; only the one that moves its time has it.
+                const taken = await sb
+                    .from('weekly_games_sends')
+                    .update({ created_at: new Date().toISOString() })
+                    .eq('id', row.id)
+                    .eq('status', 'pending')
+                    .eq('created_at', row.created_at)
+                    .select('id');
+                if (taken.error) throw taken.error;
+                if (taken.data?.length) return { claimed: true, id: row.id, reclaimed: true };
             }
             return { claimed: false, reason: 'duplicate' };
         },
@@ -660,7 +714,7 @@ export function createWeeklyGamesStore(sb) {
             let venueQuery = sb
                 .from('poker_venues')
                 .select('id, name, slug, city, state, latitude, longitude, lat, lng, is_active, is_suppressed, canonical_venue_id, source, data_quality, venue_type')
-                .ilike('city', escapeIlike(city))
+                .ilike('city', exactEmailPattern(city))
                 .eq('is_active', true)
                 .limit(80);
             if (state) venueQuery = venueQuery.eq('state', state);
@@ -669,7 +723,7 @@ export function createWeeklyGamesStore(sb) {
             let groupQuery = sb
                 .from('commander_home_groups')
                 .select('id, name, city, state, latitude, longitude, is_private, is_active')
-                .ilike('city', escapeIlike(city))
+                .ilike('city', exactEmailPattern(city))
                 .eq('is_active', true)
                 .eq('is_private', false)
                 .limit(80);
@@ -678,7 +732,8 @@ export function createWeeklyGamesStore(sb) {
             if (groups.error) throw groups.error;
             return { venues: venues.data || [], homeGroups: groups.data || [] };
         },
-        async loadNearbySources({ lat, lng, radiusMiles, city, state }) {
+        async loadNearbySources({ lat, lng, radiusMiles, city, state, now = new Date() }) {
+            const week = upcomingIsoDates(now, 7);
             const box = boundingBox(lat, lng, radiusMiles);
             const venues = await sb
                 .from('poker_venues')
@@ -686,6 +741,8 @@ export function createWeeklyGamesStore(sb) {
                 .eq('is_active', true)
                 .gte('latitude', box.latMin)
                 .lte('latitude', box.latMax)
+                .gte('longitude', box.lngMin)
+                .lte('longitude', box.lngMax)
                 .limit(400);
             if (venues.error) throw venues.error;
             const listed = (venues.data || []).filter((venue) => {
@@ -702,6 +759,9 @@ export function createWeeklyGamesStore(sb) {
                     .select('id, venue_id, venue_name, tournament_name, buy_in, start_time, day_of_week, event_date, is_active, is_suppressed, is_recurring, last_scraped, scrape_timestamp, flags')
                     .in('venue_id', venueIds.slice(0, 200))
                     .eq('is_active', true)
+                    // Rooms list months of dates; without this the 800 rows were not this week's.
+                    .or(`event_date.is.null,event_date.eq.1970-01-01,is_recurring.eq.true,and(event_date.gte.${week[0]},event_date.lte.${week[6]})`)
+                    .order('id', { ascending: true })
                     .limit(800);
                 if (t.error) throw t.error;
                 tournaments = t.data || [];
@@ -713,6 +773,8 @@ export function createWeeklyGamesStore(sb) {
                 .eq('is_private', false)
                 .gte('latitude', box.latMin)
                 .lte('latitude', box.latMax)
+                .gte('longitude', box.lngMin)
+                .lte('longitude', box.lngMax)
                 .limit(200);
             if (groups.error) throw groups.error;
             let homeGameQuery = sb
@@ -720,7 +782,7 @@ export function createWeeklyGamesStore(sb) {
                 .select('id, name, slug, city, state, default_stakes, is_private, is_active')
                 .eq('is_private', false)
                 .eq('is_active', true)
-                .ilike('city', escapeIlike(city))
+                .ilike('city', exactEmailPattern(city))
                 .limit(40);
             if (state) homeGameQuery = homeGameQuery.eq('state', state);
             const homeGames = await homeGameQuery;
@@ -783,11 +845,13 @@ export async function runWeeklyGamesDigest({
         sent: 0,
         skipped: 0,
         failed: 0,
+        empty: 0,
         candidates: 0,
         has_more: false,
         inert: false,
         dry_run: false,
     };
+    if (!weeklyGamesEmailOn(env)) return { ...base, inert: true, reason: 'switched_off' };
     if (!resendApiKey(env)) return { ...base, inert: true, reason: 'resend_not_configured' };
     if (!unsubscribeSecret(env)) return { ...base, inert: true, reason: 'unsubscribe_secret_missing' };
     if (!store) return { ...base, ok: false, status: 503, error: 'supabase_not_configured' };
@@ -832,6 +896,7 @@ export async function runWeeklyGamesDigest({
                 base.skipped += 1;
                 return;
             }
+            const release = async () => { try { await store.releaseClaim(claim.id); } catch { /* the next pass takes an old claim */ } };
             let digest;
             try {
                 const sources = await store.loadNearbySources({
@@ -840,6 +905,7 @@ export async function runWeeklyGamesDigest({
                     radiusMiles: Number(row.radius_miles),
                     city: row.city,
                     state: row.state,
+                    now,
                 });
                 digest = selectNearbyDigestRows({
                     ...sources,
@@ -849,8 +915,14 @@ export async function runWeeklyGamesDigest({
                     now,
                 });
             } catch {
-                try { await store.releaseClaim(claim.id); } catch { /* next pass can reclaim */ }
+                await release();
                 base.failed += 1;
+                return;
+            }
+            // An email that says "nothing this week" is not worth a person's inbox.
+            if (!digest.tournaments.length && !digest.homeGames.length) {
+                await release();
+                base.empty += 1;
                 return;
             }
             const message = buildWeeklyGamesEmail({
@@ -858,8 +930,15 @@ export async function runWeeklyGamesDigest({
                 radiusMiles: row.radius_miles,
                 digest,
                 unsubscribeHref: link,
-                pageUrl: `${publicBase(env)}${PAGE_PATH}`,
+                pageUrl: `${publicBase(env)}${NEARBY_PATH}`,
             });
+            let wanted;
+            try { wanted = await store.stillWanted(row.id); } catch { wanted = null; }
+            if (wanted !== true) {
+                await release();
+                if (wanted === null) base.failed += 1; else base.skipped += 1;
+                return;
+            }
             let result;
             try {
                 result = await sendEmail({
@@ -885,9 +964,7 @@ export async function runWeeklyGamesDigest({
                 }
                 return;
             }
-            try {
-                await store.releaseClaim(claim.id);
-            } catch { /* the next pass can still see the pending row */ }
+            await release();
             base.failed += 1;
         });
     }
@@ -900,25 +977,38 @@ function readToken(req) {
     return '';
 }
 
-export function renderStatusPage({ heading, body, ok }) {
+/** The page a link in our email opens. `press` is the one button that does the thing. */
+export function renderStatusPage({ heading, body, press = null }) {
+    const key = 'display:inline-block;min-height:48px;background:#087cfa;color:#f2f7ff;border:0;text-decoration:none;font:700 16px Inter,Segoe UI,Arial,sans-serif;padding:14px 22px;border-radius:10px;cursor:pointer;box-sizing:border-box;';
+    const action = press
+        ? `<form method="post" action="${escapeHtml(press.action)}" style="margin:0;"><button type="submit" style="${key}">${escapeHtml(press.label)}</button></form>`
+        : `<a href="${publicBase()}${PAGE_PATH}" style="${key}">Weekly Games</a>`;
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>${escapeHtml(heading)}</title>
 </head>
-<body style="margin:0;background:#07111f;color:#f2f7ff;font-family:Inter,Segoe UI,Arial,sans-serif;">
-<main style="max-width:560px;margin:48px auto;padding:28px;background:#0c1830;border:1px solid #8ea4bc;border-radius:16px;">
+<body style="margin:0;padding:24px 16px;background:#07111f;color:#f2f7ff;font-family:Inter,Segoe UI,Arial,sans-serif;">
+<main style="box-sizing:border-box;max-width:560px;margin:24px auto;padding:24px;background:#0c1830;border:1px solid #8ea4bc;border-radius:16px;">
 <p style="margin:0;color:#bdd0e2;font-size:13px;">Smarter.Poker</p>
-<h1 style="margin:12px 0;font-size:28px;line-height:1.25;color:#f2f7ff;">${escapeHtml(heading)}</h1>
-<p style="margin:0;font-size:16px;line-height:1.5;color:#d5e2ef;">${escapeHtml(body)}</p>
-<p style="margin:24px 0 0 0;"><a href="${publicBase()}${PAGE_PATH}" style="display:inline-block;background:#087cfa;color:#f2f7ff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;">${ok ? 'Weekly Games' : 'Try Again'}</a></p>
+<h1 style="margin:12px 0;font-size:26px;line-height:1.25;color:#f2f7ff;">${escapeHtml(heading)}</h1>
+<p style="margin:0 0 24px 0;font-size:16px;line-height:1.5;color:#d5e2ef;">${escapeHtml(body)}</p>
+${action}
 </main>
 </body>
 </html>`;
 }
+
+function sendPage(res, status, page) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(status).send(renderStatusPage(page));
+}
+
+const TRY_LATER = { heading: 'That Did Not Go Through', body: 'Nothing Was Changed. Please Open The Link In Your Email And Try Again In A Few Minutes.' };
 
 export async function handleWeeklyGamesUnsubscribe(req, res, deps = {}) {
     const method = req?.method || 'GET';
@@ -926,70 +1016,64 @@ export async function handleWeeklyGamesUnsubscribe(req, res, deps = {}) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ ok: false, error: 'method_not_allowed' });
     }
-    const env = deps.env || process.env;
-    const subscriptionId = verifyWeeklyGamesUnsubscribeToken(readToken(req), env);
+    const token = readToken(req);
+    const subscriptionId = verifyWeeklyGamesUnsubscribeToken(token, deps.env || process.env);
     res.setHeader('Cache-Control', 'no-store');
     if (!subscriptionId) {
-        if (method === 'POST') return res.status(400).json({ ok: false, error: 'invalid_token' });
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.status(400).send(renderStatusPage({
-            ok: false,
+        return sendPage(res, 400, {
             heading: 'This Unsubscribe Link Is Not Valid',
             body: 'Open The Unsubscribe Link From The Latest Weekly Games Email And Try Again.',
-        }));
+        });
     }
-    const store = deps.store || null;
-    if (!store) return res.status(503).json({ ok: false, error: 'supabase_not_configured' });
+    if (method === 'GET') {
+        return sendPage(res, 200, {
+            heading: 'Stop The Weekly Games Email?',
+            body: 'Press Unsubscribe And We Will Not Send It Again.',
+            press: { label: 'Unsubscribe', action: `/api/retention/weekly-games-unsubscribe?t=${encodeURIComponent(token)}` },
+        });
+    }
+    // A mailbox's own Unsubscribe button posts here (RFC 8058) and reads only the status.
+    if (!deps.store) return sendPage(res, 503, TRY_LATER);
     try {
-        await store.unsubscribe(subscriptionId);
+        await deps.store.unsubscribe(subscriptionId);
     } catch {
-        return res.status(500).json({ ok: false, error: 'unsubscribe_failed' });
+        return sendPage(res, 500, TRY_LATER);
     }
-    if (method === 'POST') return res.status(200).json({ ok: true, unsubscribed: true });
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.status(200).send(renderStatusPage({
-        ok: true,
+    return sendPage(res, 200, {
         heading: 'You Are Unsubscribed',
-        body: 'The Weekly Games Email Will Stop. Nearby Listings Stay Available On Smarter.Poker.',
-    }));
+        body: 'The Weekly Games Email Has Stopped. Nearby Listings Stay Available On Smarter.Poker.',
+    });
 }
 
 export async function handleWeeklyGamesConfirm(req, res, deps = {}) {
     const method = req?.method || 'GET';
-    if (method !== 'GET') {
-        res.setHeader('Allow', 'GET');
+    if (method !== 'GET' && method !== 'POST') {
+        res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ ok: false, error: 'method_not_allowed' });
     }
     res.setHeader('Cache-Control', 'no-store');
     const token = readToken(req);
-    const store = deps.store || null;
-    if (!store) return res.status(503).json({ ok: false, error: 'supabase_not_configured' });
-    if (!token) {
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.status(400).send(renderStatusPage({
-            ok: false,
-            heading: 'This Confirm Link Is Not Valid',
-            body: 'Open The Confirm Link From Your Weekly Games Email And Try Again.',
-        }));
+    const invalid = { heading: 'This Confirm Link Is Not Valid', body: 'Links Work For 48 Hours. Ask For A New One On The Weekly Games Page.' };
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return sendPage(res, 400, invalid);
+    if (method === 'GET') {
+        return sendPage(res, 200, {
+            heading: 'Start The Weekly Games Email?',
+            body: 'Press Confirm To Get Nearby Tournaments And Public Home Games Once A Week. You Can Stop It Any Time.',
+            press: { label: 'Confirm', action: `/api/retention/weekly-games-confirm?t=${encodeURIComponent(token)}` },
+        });
     }
+    if (!deps.store) return sendPage(res, 503, TRY_LATER);
+    let result;
     try {
-        const result = await store.confirmByHash(hashConfirmToken(token), deps.now || new Date());
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        if (!result?.ok) {
-            return res.status(400).send(renderStatusPage({
-                ok: false,
-                heading: 'This Confirm Link Is Not Valid',
-                body: 'Request A New Confirmation From The Weekly Games Page.',
-            }));
-        }
-        return res.status(200).send(renderStatusPage({
-            ok: true,
-            heading: 'Weekly Games Are Confirmed',
-            body: 'You Will Receive Nearby Room Tournaments And Public Home Games Once A Week.',
-        }));
+        result = await deps.store.confirmByHash(hashConfirmToken(token), deps.now || new Date());
     } catch {
-        return res.status(500).json({ ok: false, error: 'confirm_failed' });
+        return sendPage(res, 500, TRY_LATER);
     }
+    if (!result?.ok) return sendPage(res, 400, invalid);
+    return sendPage(res, 200, {
+        heading: 'Weekly Games Is Confirmed',
+        body: 'You Will Get Nearby Tournaments And Public Home Games Once A Week.',
+    });
 }
 
 export function cronAuthorized(req, env = process.env) {
@@ -1028,104 +1112,91 @@ export async function handleWeeklyGamesCron(req, res, deps = {}) {
     }
 }
 
-export async function resolveCityOrFail(store, city, state) {
-    const candidates = await store.loadCityCandidates(city, state);
-    return pickCityCenter(candidates.venues, candidates.homeGroups, city, state);
+/** A room in that city, the built-in list, then a lookup by name: most towns have no room of their own. */
+async function placeCity(store, city, state, geocode) {
+    const { venues, homeGroups } = await store.loadCityCandidates(city, state);
+    const known = pickCityCenter(venues, homeGroups, city, state) || BUILTIN_CITY_COORDS[`${city}, ${state}`.toLowerCase()];
+    const found = known || (typeof geocode === 'function' ? await geocode(city, state) : null);
+    const lat = Number(found?.lat);
+    const lng = Number(found?.lng);
+    return found && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
 }
 
 export async function handleWeeklyGamesSubscribe(req, res, deps = {}) {
-    const method = req?.method || 'GET';
-    if (method !== 'POST') {
+    if (req?.method !== 'POST') {
         res.setHeader('Allow', 'POST');
         return res.status(405).json({ ok: false, error: 'method_not_allowed' });
     }
     res.setHeader('Cache-Control', 'no-store');
     const env = deps.env || process.env;
-    const store = deps.store || null;
-    if (!store) return res.status(503).json({ ok: false, error: 'supabase_not_configured' });
+    const { store, user } = deps;
+    if (!weeklyGamesEmailOn(env)) return res.status(503).json({ ok: false, error: 'not_open' });
+    if (!store || !unsubscribeSecret(env)) return res.status(503).json({ ok: false, error: 'not_configured' });
     const parsed = parseSubscribeInput(req.body || {});
     if (!parsed.ok) return res.status(400).json({ ok: false, error: parsed.error });
 
-    const sessionUser = deps.user || null;
-    const email = sessionUser?.email ? normalizeEmail(sessionUser.email) : parsed.email;
-    if (!EMAIL_RE.test(email) || isBlockedCaptureEmail(email)) {
-        return res.status(400).json({ ok: false, error: 'email_invalid' });
-    }
+    // The session speaks for an address only once Auth has seen it confirmed.
+    const owned = user?.id && user.email && user.email_confirmed_at ? normalizeEmail(user.email) : null;
+    const email = owned || normalizeEmail(user?.email) || parsed.email;
+    if (!EMAIL_RE.test(email) || isBlockedCaptureEmail(email)) return res.status(400).json({ ok: false, error: 'email_invalid' });
 
     let center;
+    let existing;
     try {
-        center = await resolveCityOrFail(store, parsed.city, parsed.state);
-    } catch {
-        return res.status(500).json({ ok: false, error: 'city_lookup_failed' });
-    }
-    if (!center) return res.status(400).json({ ok: false, error: 'city_not_found' });
-
-    const existing = await store.findByEmail(email).catch(() => null);
-    if (existing?.status === 'confirmed') {
-        try {
-            await store.upsertPending({
-                email,
-                userId: sessionUser?.id || existing.user_id,
-                city: parsed.city,
-                state: parsed.state,
-                latitude: center.lat,
-                longitude: center.lng,
-                radiusMiles: parsed.radiusMiles,
-            });
-        } catch {
-            return res.status(500).json({ ok: false, error: 'subscribe_failed' });
-        }
-        return res.status(200).json({
-            ok: true,
-            status: 'confirmed',
-            message: 'Your Weekly Games Area Was Updated.',
-        });
-    }
-
-    const rawToken = makeConfirmToken();
-    const expires = new Date(Date.now() + CONFIRM_TTL_MS).toISOString();
-    let saved;
-    try {
-        saved = await store.upsertPending({
-            email,
-            userId: sessionUser?.id || null,
-            city: parsed.city,
-            state: parsed.state,
-            latitude: center.lat,
-            longitude: center.lng,
-            radiusMiles: parsed.radiusMiles,
-            confirmTokenHash: hashConfirmToken(rawToken),
-            confirmExpiresAt: expires,
-        });
+        [center, existing] = await Promise.all([placeCity(store, parsed.city, parsed.state, deps.geocode), store.findByEmail(email)]);
     } catch {
         return res.status(500).json({ ok: false, error: 'subscribe_failed' });
     }
+    if (!center) return res.status(400).json({ ok: false, error: 'city_not_found' });
 
-    const confirmHref = confirmUrl(rawToken, env);
-    const unsubHref = saved?.id ? unsubscribeUrl(saved.id, env) : null;
-    const mail = buildConfirmEmail({
-        city: parsed.city,
-        radiusMiles: parsed.radiusMiles,
-        confirmHref,
-        unsubscribeHref: unsubHref,
-    });
-    if (typeof deps.sendConfirmEmail === 'function') {
-        const sent = await deps.sendConfirmEmail({
-            to: email,
-            subject: mail.subject,
-            html: mail.html,
-            text: mail.text,
-            idempotencyKey: `weekly-games-confirm/${saved?.id || email}/${hashConfirmToken(rawToken).slice(0, 16)}`,
-        });
-        if (!sent?.ok && sent?.error !== 'email_not_configured') {
-            return res.status(502).json({ ok: false, error: 'confirm_email_failed' });
-        }
+    const area = {
+        email, userId: owned ? user.id : null, city: parsed.city, state: parsed.state,
+        latitude: center.lat, longitude: center.lng, radiusMiles: parsed.radiusMiles,
+    };
+    const alreadyOn = existing?.status === 'confirmed';
+    if (alreadyOn && owned) {
+        try { await store.upsertPending(area); } catch { return res.status(500).json({ ok: false, error: 'subscribe_failed' }); }
+        return res.status(200).json({ ok: true, status: 'confirmed', message: 'Your Weekly Games Area Was Updated.' });
     }
-    return res.status(200).json({
-        ok: true,
-        status: 'pending',
-        message: 'Check Your Email To Confirm Weekly Games.',
-    });
+
+    // From here an email goes to an address nobody has proved is theirs.
+    if (deps.limitAddress && !await deps.limitAddress(email)) return undefined;
+    let mail;
+    let key;
+    if (alreadyOn) {
+        mail = buildAlreadyOnEmail({ unsubscribeHref: unsubscribeUrl(existing.id, env), pageUrl: `${publicBase(env)}${PAGE_PATH}` });
+        key = `weekly-games-already/${existing.id}/${new Date().toISOString().slice(0, 10)}`;
+    } else {
+        const rawToken = makeConfirmToken();
+        const hash = hashConfirmToken(rawToken);
+        let saved;
+        try {
+            saved = await store.upsertPending({ ...area, confirmTokenHash: hash, confirmExpiresAt: new Date(Date.now() + CONFIRM_TTL_MS).toISOString() });
+        } catch {
+            saved = null;
+        }
+        if (!saved?.id) return res.status(500).json({ ok: false, error: 'subscribe_failed' });
+        mail = buildConfirmEmail({
+            city: parsed.city, radiusMiles: parsed.radiusMiles, confirmHref: confirmUrl(rawToken, env), unsubscribeHref: unsubscribeUrl(saved.id, env),
+        });
+        key = `weekly-games-confirm/${saved.id}/${hash.slice(0, 16)}`;
+    }
+    const sent = await deps.sendConfirmEmail({ to: email, subject: mail.subject, html: mail.html, text: mail.text, idempotencyKey: key });
+    if (!sent?.ok) return res.status(502).json({ ok: false, error: 'confirm_email_failed' });
+    return res.status(200).json({ ok: true, status: 'pending', message: 'Check Your Email To Confirm Weekly Games.' });
 }
 
-export { CONFIRM_TTL_MS, PAGE_PATH };
+/**
+ * Closing an account only soft-deletes the Auth user, so nothing cascades. The
+ * address leaves the list and the row; the row stays so its unsubscribe link works.
+ */
+export async function forgetWeeklyGamesSubscriber(sb, userId) {
+    const { error } = await sb
+        .from('weekly_games_subscriptions')
+        .update({
+            email: `closed-${userId}@account.invalid`, city: 'Closed', state: null, latitude: 0, longitude: 0,
+            status: 'unsubscribed', confirm_token_hash: null, confirm_expires_at: null, updated_at: new Date().toISOString(),
+        })
+        .eq('user_id', userId);
+    if (error) throw error;
+}

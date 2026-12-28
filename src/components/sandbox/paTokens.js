@@ -244,21 +244,6 @@ export const errorBody = { fontSize: F.caption, color: T.textMuted, margin: 0, l
  * When true: transition {duration:0}, opacity-only enter/exit, no confetti,
  * no chart animation, no auto-playing loops.
  */
-export function usePrefersReducedMotion() {
-    const [r, setR] = React.useState(false);
-    React.useEffect(() => {
-        if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-        const m = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const on = () => setR(m.matches);
-        on();
-        if (m.addEventListener) m.addEventListener('change', on);
-        else if (m.addListener) m.addListener(on);
-        return () => {
-            if (m.removeEventListener) m.removeEventListener('change', on);
-            else if (m.removeListener) m.removeListener(on);
-        };
-    }, []);
-    return r;
-}
+export { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion.js';
 
 export default T;

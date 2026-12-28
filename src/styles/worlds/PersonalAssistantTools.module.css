@@ -19,6 +19,11 @@
   text-transform: capitalize;
 }
 
+/* In World Hub the outer shell already fills the viewport. */
+:global([data-sp-scroll-shell="docked"]) .toolPage {
+  min-height: 0;
+}
+
 .machineHero {
   position: relative;
   z-index: 1;

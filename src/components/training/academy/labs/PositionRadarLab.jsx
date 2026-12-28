@@ -38,7 +38,7 @@ const ROLES_6MAX = ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'];
 const ROLES_9MAX = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO'];
 
 const ROLE_FULL_NAMES = {
-    BTN: 'Button (Dealer)',
+    BTN: 'Dealer Button',
     SB: 'Small Blind',
     BB: 'Big Blind',
     UTG: 'Under the Gun (UTG)',
@@ -93,7 +93,7 @@ const PROMPTS_6MAX = [
         activeRoles: null,
         prompt: 'If one player limps and nobody raises, tap the seat that acts LAST preflop ("has the option").',
         explanation:
-            'The limpers matched the big blind. The big blind can check to close the round or raise and give the others another decision.',
+            'The limper matched the big blind. The big blind can check to close the round or raise and give the others another decision.',
     },
     {
         id: 'hijack',
@@ -309,15 +309,15 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
                 targetRole: 'BB',
                 prompt: `Dealer Button Is At ${seatLabel(btnSeat)}. After One Limp And No Raise, Who Has The Option?`,
                 explanation: (ansSeat) =>
-                    `${ansSeat} (Big Blind) already posted a live forced bet, so preflop action closes on the Big Blind when everyone limps.`,
+                    `${ansSeat} (Big Blind) already posted the full amount. With one caller and no raise, the big blind can check to see the flop or raise.`,
             },
             {
                 key: 'next-button',
                 kind: 'Button Rotation',
                 targetRole: 'SB',
-                prompt: `Dealer Button Is At ${seatLabel(btnSeat)} This Hand. Which Seat Receives The Dealer Button Next Hand?`,
+                prompt: `Dealer Button Is At ${seatLabel(btnSeat)} This Hand. If Everyone Stays, Which Seat Gets The Button Next Hand?`,
                 explanation: (ansSeat) =>
-                    `The Dealer Button moves one seat clockwise after every hand - so ${ansSeat} (current Small Blind) becomes the Button next deal.`,
+                    `With the same players in their seats, the button moves one seat clockwise to ${ansSeat}, the current small blind.`,
             },
         ];
         const variant = subVariants[Math.floor(Math.random() * subVariants.length)];
@@ -372,8 +372,8 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
         options,
         answer,
         explanation: askInPosition
-            ? `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${ROLE_FULL_NAMES[targetRole]}) acts LAST with full information.`
-            : `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${ROLE_FULL_NAMES[targetRole]}) sits earliest clockwise from D and must act FIRST.`,
+            ? `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${targetRole}) acts last after seeing the other players’ initial actions.`
+            : `Postflop order runs clockwise from the Dealer Button: ${orderChain}. ${answer} (${targetRole}) is the first active seat clockwise from the button and acts first.`,
     };
 }
 
@@ -391,7 +391,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
     const [streak, setStreak] = useState(0);
     const [bestStreak, setBestStreak] = useState(0);
     const [localSound, setLocalSound] = useState(soundEnabled);
-    const [completedBanner, setCompletedBanner] = useState(false);
     const completedRef = useRef(false);
     const curatedPersistedRef = useRef(false);
     const runStartRef = useRef(Date.now());
@@ -552,7 +551,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
             !completedRef.current
         ) {
             completedRef.current = true;
-            setCompletedBanner(true);
             playSfx('mastery');
 
             curatedPersistedRef.current = true;
@@ -605,7 +603,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
 
         if (masteredNow) {
             completedRef.current = true;
-            setCompletedBanner(true);
             playSfx('mastery');
 
         }
@@ -630,7 +627,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
         if (isBlitz) {
             flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
             completedRef.current = false;
-            setCompletedBanner(false);
             setBlitzRound(1);
             setBlitzChoice(null);
             setBlitzScore(0);
@@ -643,7 +639,6 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
             return;
         }
         completedRef.current = false;
-        setCompletedBanner(false);
         setPromptIdx(0);
         setSelectedSeat(null);
         setScore(0);
@@ -1136,10 +1131,10 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                 </button>
             </div>
 
-            {completedBanner && (
+            {displayAnswered >= COMPLETE_MIN_PROMPTS && accuracy >= COMPLETE_MIN_ACCURACY && (
                 <div className="pr-complete-banner" role="status">
                     <Award size={18} />
-                    Position Radar Mastered ({accuracy}% Across {countLabel(displayAnswered, 'Prompt')})! Try 9-Max Or Endless Seat Blitz.
+                    Goal Reached · {accuracy}% Across {countLabel(displayAnswered, 'Prompt')}
                 </div>
             )}
 
@@ -1160,7 +1155,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                 <p className="pr-prompt-text">{activePrompt.prompt}</p>
             </div>
 
-            <div aria-label={`${tableMode} poker table`} style={{ marginBottom: 16 }}>
+            <div aria-label={`${seatCount}-handed poker table`} style={{ marginBottom: 16 }}>
               <SandboxPokerTable
                 readOnly
                 diagramOnly
@@ -1198,8 +1193,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                             disabled={isBlitz || isRevealed}
                             onClick={() => handleSeatClick(seat)}
                             aria-label={`Seat ${seat.seatNum + 1}${
-                                seat.isBtn ? ', Dealer Button' : seat.isSb ? ', Small Blind' : seat.isBb ? ', Big Blind' : ''
-                            }`}
+                                showRoleText || seat.isBtn || seat.isSb || seat.isBb ? ', ' + ROLE_FULL_NAMES[seat.role] : ''
+                            }${isBlitzFocus ? ', highlighted' : ''}${hasSubset ? (seat.isActiveInHand ? ', in the hand' : ', folded') : ''}`}
                         >
                             <span className="pr-seat-name">
                                 {showRoleText ? seat.role : seat.seatLabel}
@@ -1277,7 +1272,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
                     }}
                 >
                     {isBlitz
-                        ? 'Keys: 1-4 Pick Seat · Enter / Right Arrow Next'
+                        ? 'Keys: 1-4 Pick An Answer · Enter / Right Arrow Next'
                         : 'Keys: Enter / Right Arrow Next Hand'}
                 </span>
             </div>

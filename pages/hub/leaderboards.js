@@ -395,7 +395,7 @@ export default function LeaderboardsPage() {
 
             <PageTransition>
                 <div style={{
-                    minHeight: '100vh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg,
+                    minHeight: '100vh', paddingBottom: 12, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg,
                     paddingTop: 80
                 }}>
                     <div style={{ maxWidth: 680, margin: '0 auto', padding: '0 16px' }}>

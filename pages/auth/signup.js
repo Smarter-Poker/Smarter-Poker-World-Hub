@@ -50,6 +50,7 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, readPrefillPhone, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
+import { PROMO_CHIP_RULES } from '../../src/lib/promo/promoChipRules.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { SIGNUP_AVATAR_OPTIONS } from '../../src/lib/signupAvatars.mjs';
 import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
@@ -2225,9 +2226,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, verificationCode, verifying]);
 
-  // PROMO_PLAY_THROUGH_SENDER_TERMS in Club Arena (src/components/legal/promoPlayThroughTerms.ts), word for word, then the cashout limits.
-  const promoPlayThroughTerms =
-    'All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees To Cash Out. Cashouts Open 14 Days After Signup. A Deposit Does Not End The Rules On Promo Chips Or On Winnings From Them. Promo Chips Can Play Cash Stakes Up To 0.25/0.50 And Enter Events Up To 50 Chips Until Their Fees Are Paid, While A Player With 25 Chips Or More In Net Deposits Can Play His Own Chips At Any Stakes. Total Cashouts Are Limited To 100 Times The Promo Chips Received Plus Net Deposits Until Net Deposits Reach 100 Chips, When That Limit Ends. A Cashout That Includes Promo Chips Or Winnings From Them, And Any Cashout From An Account With Less Than 25 Chips In Net Deposits, Requires Club Owner Approval And Is Collected On The 15th Of Every Month. Promo Chips Sent By A Club, Union Or Agent Return To Their Fund If The Player Plays No Hand Or Event Within 7 Days.';
+  const promoPlayThroughTerms = PROMO_CHIP_RULES;
 
 
   const accountMissing = [];

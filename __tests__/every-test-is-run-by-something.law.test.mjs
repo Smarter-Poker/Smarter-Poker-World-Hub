@@ -18,7 +18,9 @@ test('a required job runs the leftover tests and can fail on them', () => {
     const step = job.split(/\n      - /).find((s) => s.includes('run-unlisted-tests.mjs'));
     assert.ok(step, 'the step is gone');
     assert.match(step, /\n        run: node scripts\/ci\/run-unlisted-tests\.mjs\s*$/m);
-    assert.doesNotMatch(step, /continue-on-error|\n        if:|\|\| true/);
+    // A simple change runs the ones that read it in safety-simple instead (2026-12-27).
+    assert.deepEqual(step.match(/\n        if: .*/g), ["\n        if: needs.change.outputs.tier != 'simple'"]);
+    assert.doesNotMatch(step, /continue-on-error|\|\| true/);
 });
 
 test('a test nobody lists is in the set, and only PostgreSQL 17 keeps one out', () => {

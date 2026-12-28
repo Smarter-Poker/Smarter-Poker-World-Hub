@@ -108,7 +108,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
     <div style={STATIC_PAGE_STYLE}>
       <SEOHead
         title="The Felt Lab: Free 6-Max Practice Table"
-        description="Play Free 6-Max Texas Holdem Hands In Smarter.Poker Felt Lab: Step-By-Step Coaching Overlays, 4 AI Archetypes, 6 Skill Tiers & 5 Practice Packs."
+        description="Play Free 6-Max Texas Hold’em Hands In Smarter.Poker Felt Lab: Step-By-Step Coaching Overlays, 4 AI Archetypes, 6 Skill Tiers & 5 Practice Packs."
         canonical="/hub/training/academy/felt-lab"
         ogImage={feltLabOgImage}
         jsonLd={feltLabJsonLd}
@@ -128,7 +128,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
             id="main"
             data-training-authority={ACADEMY_PROVENANCE.authority}
             className={`smarterdesign ${styles.page}`}
-            style={{ paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}
+            style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
           >
             <AcademyShellHeader activeTab="practice"
               pageTitle="Practice Table"
@@ -199,7 +199,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
               </summary>
               <div id="felt-lab-aeo-summary" style={{ display: 'grid', gap: 10 }}>
                 <p style={{ margin: 0, fontSize: '1.125rem', lineHeight: 1.55 }}>
-                  The Felt Lab Is Smarter.Poker 100% Free Interactive 6-Max Texas Holdem Practice Table
+                  The Felt Lab Is A Free Interactive 6-Max Texas Hold’em Practice Table
                   Built Into The Zero-To-Hero Poker Academy. Practice Against 4 Named AI Archetypes
                   Across 6 Progressive Skill Tiers And 5 Specialized Packs (9-Max, Multiway, PLO,
                   Tournament Bubble, And Live Casino Rules) Using Play Credits Only.

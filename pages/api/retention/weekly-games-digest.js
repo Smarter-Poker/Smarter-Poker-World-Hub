@@ -8,7 +8,8 @@
  * weekly_games_sends plus the Resend idempotency key stop a second copy of
  * the same ISO week. Only confirmed subscriptions are mailed.
  *
- * Inert until RESEND_BULK_API_KEY or RESEND_API_KEY is set.
+ * OFF until the switch in src/lib/retention/weeklyGamesSwitch.mjs is set: the
+ * scheduled call answers 200 with reason "switched_off" and sends nothing.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { sendBulkEmail } from '../../../src/lib/dailyDigest/delivery.mjs';
@@ -16,6 +17,8 @@ import {
     createWeeklyGamesStore,
     handleWeeklyGamesCron,
 } from '../../../src/lib/retention/weeklyGamesDigest.mjs';
+
+export const config = { maxDuration: 300 };
 
 let _supabase = null;
 function getSupabase() {

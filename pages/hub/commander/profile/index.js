@@ -13,6 +13,9 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAuthUser, getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import PlayerSeatPreferencesCard from '../../../../src/components/commander/player/PlayerSeatPreferencesCard';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import LeagueTrophyCase from '../../../../src/components/profile/LeagueTrophyCase';
 import { openPageOverlay } from '../../../../src/stores/pageOverlayStore';
 
@@ -80,6 +83,7 @@ function FavoriteVenue({ venue, rank }) {
 
 export default function PlayerProfilePage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [recommendations, setRecommendations] = useState([]);
   const [hasClubPage, setHasClubPage] = useState(null);
@@ -256,7 +260,7 @@ export default function PlayerProfilePage() {
                   <User className="w-8 h-8" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-extrabold text-white tracking-wider">{profile?.display_name || 'Player'}</h1>
+                  <h1 className="text-xl font-extrabold text-white tracking-wider">{profile?.display_name || t('profile_title')}</h1>
                   <p className="text-[#9FB3C8] text-sm font-medium">
                     {stats?.memberLevel || 'Member'} Since {memberSince?.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) || 'N/A'}
                   </p>
@@ -286,6 +290,13 @@ export default function PlayerProfilePage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-bold text-[#86DAFF]">{t('profile_title')}</span>
+            <PlayerLocaleSwitcher />
+          </div>
+
+          <PlayerSeatPreferencesCard />
+
           {/* Stats Grid */}
           <section>
             <h2 className="font-bold text-white mb-3 uppercase tracking-wide text-sm">Your Stats</h2>

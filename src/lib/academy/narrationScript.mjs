@@ -342,9 +342,21 @@ const FRACTION_EN = { 2: ['half', 'halves'], 3: ['third', 'thirds'], 4: ['quarte
   6: ['sixth', 'sixths'], 7: ['seventh', 'sevenths'], 8: ['eighth', 'eighths'], 9: ['ninth', 'ninths'], 10: ['tenth', 'tenths'] };
 const FRACTION_ES = { 2: ['medio', 'medios'], 3: ['tercio', 'tercios'], 4: ['cuarto', 'cuartos'], 5: ['quinto', 'quintos'],
   6: ['sexto', 'sextos'], 7: ['séptimo', 'séptimos'], 8: ['octavo', 'octavos'], 9: ['noveno', 'novenos'], 10: ['décimo', 'décimos'] };
-const ES_FEMININE = /^(?:ciegas?|fichas?|cartas?|manos?|apuestas?|subidas?|veces|vez|opci[oó]n|opciones|pareja|parejas|ronda|rondas|calle|calles|mesa|mesas|posici[oó]n|combinaci[oó]n|combinaciones|hora|horas|semana|semanas|sesi[oó]n|sesiones|regla|reglas|outs?|jugadas?|decisi[oó]n|decisiones|entrada|entradas)\b/i;
+const ES_FEMININE = /^(?:ciegas?|fichas?|cartas?|manos?|apuestas?|subidas?|veces|vez|opci[oó]n|opciones|pareja|parejas|ronda|rondas|calle|calles|mesa|mesas|posici[oó]n|combinaci[oó]n|combinaciones|hora|horas|semana|semanas|sesi[oó]n|sesiones|regla|reglas|jugadas?|decisi[oó]n|decisiones|entrada|entradas)\b/i;
 
-const ES_NOT_A_NOUN = /^(?:cada|y|o|a|al|de|del|en|por|para|con|sin|que|m[aá]s|menos|entre|sobre|contra|es|son|era|hasta|desde|u|ni|como|vez)\b/i;
+// The hundreds agree with a feminine noun, including after “mil”.
+// “Millones” keeps its own masculine agreement. Standalone ranks and
+// lesson numbers continue to use the uninflected numberWords form.
+function esFeminineCount(words) {
+  if (words.includes(' punto ')) return words;
+  const boundary = words.lastIndexOf('millones ');
+  const start = boundary < 0 ? 0 : boundary + 'millones '.length;
+  return words.slice(0, start) + words.slice(start)
+    .replace(/ientos\b/g, 'ientas')
+    .replace(/uno$/, 'una');
+}
+
+const ES_NOT_A_NOUN = /^(?:cada|y|o|a|al|de|del|en|por|para|con|sin|que|m[aá]s|menos|entre|sobre|contra|es|son|era|hasta|desde|u|ni|como|vez)(?!\p{L})/iu;
 const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
 const RANK = '(?:10|[2-9TJQKA])';
 const SUITS = '[♠♥♦♣]';
@@ -389,7 +401,7 @@ function slashWords(match, before, after, lang) {
   const parts = match.split('/');
   if (parts.length > 2) return parts.map((part) => numberWords(part, lang)).join(', ');
   const [a, b] = parts.map((part) => Number(part.replace(/,/g, '')));
-  const fractionContext = /^\s*(?:pot|bote)\b/i.test(after) || /[=×(]\s*$/.test(before) || /^\s*[×)]/.test(after) ||
+  const fractionContext = (lang === 'es' && /^\s+del?\s+bote\b/i.test(after)) || /^\s*(?:pot|bote)\b/i.test(after) || /[=×(]\s*$/.test(before) || /^\s*[×)]/.test(after) ||
     /^\s*(?:is|es)\s+\d/.test(after) || /(?:of|de)\s+$/.test(before) && b > 10;
   const ratio = b / a;
   const stakes = !fractionContext && a > 0 && (ratio === 2 || ratio === 2.5 || ratio === 3);
@@ -399,7 +411,8 @@ function slashWords(match, before, after, lang) {
 
 function bigBlindWords(number, lang) {
   const p = PHRASES[lang];
-  return numberWords(number, lang) + ' ' + (Number(String(number).replace(/,/g, '')) === 1 ? p.bigBlind : p.bigBlinds);
+  const words = numberWords(number, lang);
+  return (lang === 'es' ? esFeminineCount(words) : words) + ' ' + (Number(String(number).replace(/,/g, '')) === 1 ? p.bigBlind : p.bigBlinds);
 }
 
 function dropEchoedParentheticals(text) {
@@ -555,11 +568,11 @@ export function speakable(raw, lang = 'en', { loanwords = true } = {}) {
   // Every remaining number.
   t = t.replace(new RegExp(`(${NUM})`, 'g'), (m, n, offset, str) => {
     let words = numberWords(n, language);
-    if (language === 'es' && /^(?:\d*[^1]|)1$/.test(n.replace(/,/g, '')) && !n.includes('.')) {
+    if (language === 'es' && !n.includes('.')) {
       // A numbered lesson is a label, even before a verb ("lección uno viste").
       if (/\b(?:lecci[oó]n|cap[ií]tulo|curso|p[aá]gina)\s+$/iu.test(str.slice(0, offset))) return words;
       const next = str.slice(offset + n.length).trimStart();
-      if (ES_FEMININE.test(next)) words = words.replace(/uno$/, 'una').replace(/veintiuno$/, 'veintiuna');
+      if (ES_FEMININE.test(next)) words = esFeminineCount(words);
       else if (/^\p{L}/u.test(next) && !ES_NOT_A_NOUN.test(next)) words = esApocope(words);
     }
     return words;

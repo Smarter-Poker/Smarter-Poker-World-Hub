@@ -43,7 +43,7 @@ export default async function handler(req, res) {
   const pack = packById(optionId);
   if (pack) {
     const data = await convertDiamondsToPromoChips(supabase, {
-      userId, diamonds: pack.diamonds, optionId: pack.id, requestId,
+      userId, optionId: pack.id, requestId,
     });
     if (data?.success !== true) {
       return res.status(400).json({ ok: false, error: data?.error || 'Conversion Failed' });

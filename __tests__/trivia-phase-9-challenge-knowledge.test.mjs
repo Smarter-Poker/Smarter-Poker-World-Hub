@@ -373,7 +373,7 @@ test('Survival paid skip updates lives and settles immediately when the fixed ro
 });
 
 test('reduced motion removes Phase 9 shake, haptics, loops and celebrations at the effect source', () => {
-    const hook = read('src/components/trivia/phase9/usePhase9ReducedMotion.js');
+    const hook = read('src/hooks/usePrefersReducedMotion.js');
     assert.match(hook, /prefers-reduced-motion: reduce/);
     for (const file of ['pages/hub/trivia/endless.js', 'pages/hub/trivia/survival-game.js']) {
         const source = read(file);

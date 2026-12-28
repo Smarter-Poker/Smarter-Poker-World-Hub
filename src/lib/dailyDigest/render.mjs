@@ -178,7 +178,7 @@ const SECTION_DEFS = [
             { label: 'Lifetime VIP', path: 'sales.vip_lifetime.count', fmt: fmtInt, extra: 'sales.vip_lifetime.usd' },
             { label: 'Merch Orders', path: 'sales.merch.count', fmt: fmtInt, extra: 'sales.merch.usd' },
             { label: 'VIP Cancellations', path: 'sales.vip_cancelled', fmt: fmtInt },
-            { label: 'VIP Past-Due / Payment Failed', path: 'sales.vip_past_due', fmt: fmtInt, extraRaw: 'sales.vip_payment_failed_events', naIfMissing: true, redIf: (v) => Number(v) > 0 },
+            // Owner direction 2026-12-27: never show declined cards / payment failures in the daily digest.
             { label: 'VIP Renewal Rewards Pending / Failed', path: 'sales.vip_renewal_rewards_open.pending', fmt: fmtInt, extraRaw: 'sales.vip_renewal_rewards_open.failed', naIfMissing: true, redIf: (v) => Number(v) > 0 },
             { label: 'Estimated Active VIP MRR', path: 'sales.vip_active_breakdown.mrr_usd', fmt: fmtUsd, naIfMissing: true },
             { label: 'Upcoming 7d VIP Renewals', path: 'sales.vip_upcoming_7d.renewing_count', fmt: fmtInt, extra: 'sales.vip_upcoming_7d.renewing_usd', naIfMissing: true },
@@ -793,10 +793,10 @@ export function vipSignupsRenewalsRow(m) {
 }
 
 export function vipRenewalWatchRow(m) {
+    // Owner direction 2026-12-27: never notify or report declined cards /
+    // failed payments (vip_payment_failed_events, vip_past_due) on the daily digest.
     const sales = m?.sales || {};
     const upcoming = sales.vip_upcoming_7d;
-    const pastDue = Number(sales.vip_past_due) || 0;
-    const payFailed = Number(sales.vip_payment_failed_events) || 0;
     const openRewards = sales.vip_renewal_rewards_open;
     const openPending = Number(openRewards?.pending) || 0;
     const openFailed = Number(openRewards?.failed) || 0;
@@ -806,12 +806,11 @@ export function vipRenewalWatchRow(m) {
     const renewingUsd = Number(upcoming?.renewing_usd) || 0;
     const canceling = Number(upcoming?.canceling_count) || 0;
 
-    if (!renewing && !canceling && !pastDue && !payFailed && !openPending && !openFailed && !matured) {
+    if (!renewing && !canceling && !openPending && !openFailed && !matured) {
         return null;
     }
     const valueParts = [];
     if (renewing > 0 || canceling > 0) valueParts.push(`${fmtInt(renewing)} Due 7d (${fmtUsd(renewingUsd)})`);
-    if (pastDue > 0 || payFailed > 0) valueParts.push(`${fmtInt(pastDue)} Past-Due / ${fmtInt(payFailed)} Failed`);
     if (!valueParts.length && matured > 0) valueParts.push(`${fmtShare(conv.rate)} $1 To $20`);
     if (!valueParts.length) valueParts.push(`${fmtInt(openPending + openFailed)} Reward Issue${openPending + openFailed === 1 ? '' : 's'}`);
 
@@ -1321,12 +1320,23 @@ export function limiterRefusalRows(digest) {
     const l = digest && digest.limiter_refusals;
     if (!l) return [];
     if (l.error) return [['Report Unavailable', 'Unavailable', `api_rate_limit_refusals could not be read: ${String(l.error).slice(0, 160)}`, true]];
-    if (!(l.total > 0)) return [];
-    const rows = [['Refused Requests', fmtInt(l.total),
-        `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]];
-    for (const r of l.routes || []) {
-        const from = r.from ? `Mostly from ${NO_PAGE_CLIENT[r.from.page] || r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
-        rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
+    const nearMisses = Array.isArray(l.near_misses) ? l.near_misses : [];
+    if (!(l.total > 0) && !nearMisses.length) return [];
+    const rows = [];
+    if (l.total > 0) {
+        rows.push(['Refused Requests', fmtInt(l.total),
+            `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]);
+        for (const r of l.routes || []) {
+            const from = r.from ? `Mostly from ${NO_PAGE_CLIENT[r.from.page] || r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
+            rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
+        }
+    }
+    if (nearMisses.length) {
+        rows.push(['Approaching Cap (80%+ Near-Misses)', fmtInt(nearMisses.reduce((s, r) => s + (Number(r.near_misses) || 0), 0)),
+            'Counters that crossed 80% of their cap; inspect before players hit 429', false]);
+        for (const r of nearMisses) {
+            rows.push([`Near-Miss: ${r.route}`, fmtInt(r.near_misses), r.caps?.length ? `cap ${r.caps.join(', ')}` : '', false]);
+        }
     }
     // Four times a year: every route refused in the last 90 days, for a cap review.
     if (l.review && !l.review.error && (l.review.routes || []).length) {

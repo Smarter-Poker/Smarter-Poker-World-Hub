@@ -26,12 +26,20 @@ test('weekly games mail imports the postal address and does not retype it', () =
     assert.match(source, /List-Unsubscribe-Post/);
 });
 
-test('the public page captures city, radius, and logged-out email', () => {
-    const page = read('pages/hub/weekly-games.js');
-    assert.match(page, /Weekly Games Near You/);
-    assert.match(page, /Send Confirmation/);
-    assert.match(page, /weekly-games-email/);
-    assert.match(page, /\/api\/retention\/weekly-games-subscribe/);
-    assert.match(read('__tests__/global-header-approved.test.mjs'), /files\.length, 341/);
-    assert.match(read('__tests__/global-header-approved.test.mjs'), /\/hub\/weekly-games/);
+test('one switch opens the form, the menu rows and the send, and it is off by default', () => {
+    const lib = read('src/lib/retention/weeklyGamesSwitch.mjs');
+    assert.equal((lib.match(/NEXT_PUBLIC_WEEKLY_GAMES_EMAIL === 'on'/g) || []).length, 2);
+    assert.match(read('pages/hub/weekly-games.js'), /\{WEEKLY_GAMES_EMAIL_ON \? <form/);
+    assert.match(read('pages/api/retention/weekly-games-subscribe.js'), /if \(!weeklyGamesEmailOn\(\)\) return res\.status\(503\)/);
+    const menus = read('src/config/hamburgerMenus.js');
+    const rows = menus.match(/.*'\/hub\/weekly-games'.*/g);
+    assert.equal(rows.length, 2);
+    for (const row of rows) assert.match(row, /WEEKLY_GAMES_EMAIL_ON \?/);
+    assert.doesNotMatch(read('vercel.json') + read('scripts/openclaw-cron-dispatcher.py'), /WEEKLY_GAMES_EMAIL/, 'nothing in the repository turns it on');
+});
+
+test('the address a stranger types is counted, whoever asks', () => {
+    const route = read('pages/api/retention/weekly-games-subscribe.js');
+    assert.match(route, /limitAddress: \(email\) => applyDurableRateLimit\(client, res, weeklyGamesAddressLimit\(hashConfirmToken\(email\)\)\)/);
+    assert.match(read('src/lib/account/earnPrivacyRows.mjs'), /await forgetWeeklyGamesSubscriber\(supabase, userId\)/);
 });

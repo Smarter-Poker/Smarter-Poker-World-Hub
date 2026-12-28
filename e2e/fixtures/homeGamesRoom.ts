@@ -178,7 +178,7 @@ export class HomeGamesRoom {
     };
   }
 
-  private group() {
+  group() {
     return {
       id: GROUP_ID, owner_id: HOST.id, name: 'Fixture Home Game', description: 'A Friendly Weekly Game.', club_code: 'FIXTURE1', timezone: ZONE, is_active: true, is_private: true,
       default_game_type: 'nlhe', default_stakes: '$1/$2', max_players: 9, city: 'Austin', state: 'TX', requires_approval: true, member_count: 3, settings: {},

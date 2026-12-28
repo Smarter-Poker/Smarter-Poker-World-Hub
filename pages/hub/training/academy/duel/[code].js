@@ -166,10 +166,10 @@ export default function AcademyDuelChallengePage({
   const modeLabel = duel?.mode === 'floor' ? 'TDA Floor Ruling' : 'Showdown Judge';
   const seoTitle = duel
     ? `Beat ${duel.creatorName}'s ${duel.score}/${duel.total} On Smarter.Poker Poker Academy`
-    : '5-Hand Poker Duel Challenge - Smarter.Poker Poker Academy';
+    : '5-Round Poker Duel Challenge - Smarter.Poker Poker Academy';
   const seoDescription = duel
-    ? `${duel.creatorName} Scored ${duel.score}/${duel.total} In The Smarter.Poker ${modeLabel} Duel (Seed ${duel.seed}). Play The Exact Same ${countLabel(duel.total, 'Hand')} Free.`
-    : 'Play A Deterministic 5-Hand Poker Duel On Smarter.Poker Zero-To-Hero Poker Academy.';
+    ? `${duel.creatorName} Scored ${duel.score}/${duel.total} In The Smarter.Poker ${modeLabel} Duel (Seed ${duel.seed}). Play The Exact Same ${countLabel(duel.total, duel.mode === 'floor' ? 'Floor Ruling' : 'Showdown Hand')} Free.`
+    : 'Play A Deterministic 5-Round Poker Duel On Smarter.Poker Zero-To-Hero Poker Academy.';
 
   const ogParams = new URLSearchParams();
   if (duel) {
@@ -203,7 +203,7 @@ export default function AcademyDuelChallengePage({
     if (!duel || typeof window === 'undefined') return;
     const result = await shareOrCopy({
       title: `Beat ${duel.creatorName}'s ${duel.score}/${duel.total} Poker Duel`,
-      text: `${duel.creatorName} Scored ${duel.score}/${duel.total} On The Smarter.Poker ${modeLabel} Duel (Seed ${duel.seed}). Can You Beat Their Score On The Exact Same ${countLabel(duel.total, 'Hand')}?`,
+      text: `${duel.creatorName} Scored ${duel.score}/${duel.total} On The Smarter.Poker ${modeLabel} Duel (Seed ${duel.seed}). Can You Beat Their Score On The Exact Same ${countLabel(duel.total, duel.mode === 'floor' ? 'Floor Ruling' : 'Showdown Hand')}?`,
       url: canonicalFullUrl,
     });
     if (result?.cancelled) return;
@@ -227,7 +227,7 @@ export default function AcademyDuelChallengePage({
         <main id="main" className={`smarterdesign ${styles.page}`}>
           <AcademyShellHeader activeTab="practice"
             pageTitle="Friend Duel"
-            helpContent={<p>Play The Same Five Hands As Your Challenger. Accept The Challenge To Begin, Then Compare Your Scores On The Rematch Leaderboard.</p>}
+            helpContent={<p>Answer The Same Five Questions As Your Challenger. Accept The Challenge To Begin, Then Compare Your Scores On The Rematch Leaderboard.</p>}
           />
 
           {!duel ? (
@@ -278,7 +278,7 @@ export default function AcademyDuelChallengePage({
                     Beat <span data-user-content="true">{duel.creatorName + '’s'}</span> {duel.score}/{duel.total} Score
                   </h2>
                   <p style={S.heroDesc}>
-                    Play The Exact Same Deterministic {countLabel(duel.total, 'Hand')} Seeded Under{' '}
+                    Play The Exact Same Deterministic {countLabel(duel.total, duel.mode === 'floor' ? 'Floor Ruling' : 'Showdown Hand')} Seeded Under{' '}
                     <strong style={S.seedInline}>{duel.seed}</strong> And Post Your Rematch Score To The Leaderboard.
                   </p>
                 </div>
@@ -382,7 +382,7 @@ export default function AcademyDuelChallengePage({
                   </a>
 
                   <a
-                    href={`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}&title=${encodeURIComponent(`Beat My ${duel.score}/${duel.total} Score In This Free Smarter.Poker Academy 5-Hand Spot Duel`)}`}
+                    href={`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker/hub/training/academy/duel/${encodeURIComponent(duel.duelCode)}`)}&title=${encodeURIComponent(`Beat My ${duel.score}/${duel.total} Score In This Free Smarter.Poker Academy 5-Round Duel`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="sd-button"

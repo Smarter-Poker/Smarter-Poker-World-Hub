@@ -45,17 +45,26 @@ export function decimalText(value, digits = 2) {
   return `${negative ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${(fraction + '0'.repeat(digits)).slice(0, digits)}`;
 }
 
+// Register and meter values arrive as numeric strings or JSON numbers.
+// Never coerce a missing reading to zero or subtract floating-point chip amounts.
+function chipCents(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const match = /^(-?)(\d+)(?:\.(\d{1,2})0*)?$/.exec(String(value));
+  if (!match) return null;
+  return BigInt(match[1] + match[2] + (match[3] || '').padEnd(2, '0'));
+}
+
 export function conservationModel(input) {
-  if (!input || input.register_net_at_meter === null || input.meter_total === null) {
+  const fields = ['register_net_at_meter', 'meter_total', 'difference', 'unexplained_since_baseline'];
+  const cents = fields.map(field => chipCents(input?.[field]));
+  if (cents.includes(null)) {
     return { state: 'conservation.unknown', balanced: null, residue: null };
   }
-  const difference = Number(input.difference);
-  const baseline = Number(input.unexplained_since_baseline);
-  if (!Number.isFinite(difference) || !Number.isFinite(baseline)) {
-    return { state: 'conservation.unknown', balanced: null, residue: null };
-  }
-  const residue = Math.round((difference - baseline) * 100) / 100;
-  return { state: Math.abs(residue) < 0.005 ? 'conservation.balanced' : 'conservation.residue', balanced: Math.abs(residue) < 0.005, residue: residue.toFixed(2) };
+  const delta = cents[2] - cents[3];
+  const magnitude = delta < 0n ? -delta : delta;
+  const residue = (delta < 0n ? '-' : '') + (magnitude / 100n) + '.' + String(magnitude % 100n).padStart(2, '0');
+  const balanced = delta === 0n && cents[1] - cents[0] === cents[2];
+  return { state: balanced ? 'conservation.balanced' : 'conservation.residue', balanced, residue };
 }
 
 export function snapshotModel(snapshot, staleAfterMinutes = 30, now = Date.now()) {

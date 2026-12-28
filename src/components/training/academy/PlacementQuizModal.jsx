@@ -486,7 +486,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
           <div style={{ display: 'grid', gap: 16 }}>
             <div
               key={currentQuestion.id}
-              ref={questionRef} tabIndex={-1} aria-label={`Question ${questionIndex + 1} Of ${questions.length}`}
+              ref={questionRef} tabIndex={-1} aria-label={`${t('Question')} ${questionIndex + 1} ${t('Of')} ${questions.length}`}
               style={{
                 padding: 14,
                 borderRadius: 8,

@@ -52,6 +52,8 @@ import {
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import {
   parseScoringConfig,
   getScoringLabel,
@@ -1526,6 +1528,12 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const [standingsPage, setStandingsPage] = useState(1);
   const sponsorImpressionSentRef = useRef(false);
   const [lang, setLang] = usePersistedState('sp-commander-league-lang', 'en');
+  const { locale: playerLocale, t: tPlayerUi } = usePlayerLocale();
+  useEffect(() => {
+    if (playerLocale === 'es' || playerLocale === 'en') {
+      setLang(playerLocale);
+    }
+  }, [playerLocale, setLang]);
   const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
   const [pickedThisVisit, setPickedThisVisit] = useState(false);
   const setActiveTab = (tab) => {
@@ -1723,7 +1731,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
         <div className="cmd-page">
           <header className="cmd-header-bar">
             <div className="max-w-lg mx-auto px-4 py-3">
-              <h1 className="text-lg font-bold text-white">{t('League Details')}</h1>
+              <h1 className="text-lg font-bold text-white">{tPlayerUi('league_detail_title')}</h1>
             </div>
           </header>
           <main className="max-w-lg mx-auto px-4 py-12">
@@ -1853,7 +1861,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                 <Trophy className="w-7 h-7" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl font-bold truncate">{safeText(league.name, 'Poker League')}</h1>
+                <h1 className="text-xl font-bold truncate">{safeText(league.name, tPlayerUi('league_detail_title'))}</h1>
                 {seasonLabel && (
                   <p className="text-white/80 text-sm truncate">{seasonLabel}</p>
                 )}
@@ -1918,6 +1926,14 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
         )}
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher
+              onChange={(nextLoc) => {
+                if (nextLoc === 'es' || nextLoc === 'en') setLang(nextLoc);
+              }}
+            />
+          </div>
+
           {/* 1-Click Share Standings, Calendar Subscribe & Bilingual EN / ES Toggle Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">

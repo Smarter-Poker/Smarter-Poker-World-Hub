@@ -1,4 +1,4 @@
-import { localRows, matchesBlinds, cashRoomSearch } from '../../lib/poker-near-me/localDiscovery.mjs';
+import { localRows, matchesBlinds, cashRoomSearch, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { fetchShared } from '../../lib/poker-near-me/sharedGet';
 import dynamic from 'next/dynamic';
@@ -275,32 +275,13 @@ function LiveGamesFeed({
             } catch { /* */ }
             return;
         }
-        // No prop — try restoring from localStorage
-        if (typeof window === 'undefined') return;
+        const saved = savedDiscovery();
+        setRestoredLocation(saved && { lat: saved.lat, lng: saved.lng });
         try {
-            // Check sp-user-gps first (main PNM page key)
-            const spGps = localStorage.getItem('sp-user-gps');
-            if (spGps) {
-                const parsed = JSON.parse(spGps);
-                if (parsed.lat && parsed.lng && parsed.time && (Date.now() - parsed.time) < 86400000) {
-                    setRestoredLocation({ lat: parsed.lat, lng: parsed.lng });
-                    setLocationCity(parsed.label?.split(',')[0]?.trim() || '');
-                    setLocationState(parsed.label?.split(',')[1]?.trim() || '');
-                    return;
-                }
-            }
-            // Fallback: lobby page's GPS key
-            const lobbyLoc = localStorage.getItem('pnm_last_location');
-            const lobbyEnabled = localStorage.getItem('pnm_location_enabled');
-            if (lobbyLoc && lobbyEnabled === '1') {
-                const parsed = JSON.parse(lobbyLoc);
-                if (parsed.lat && parsed.lng) {
-                    setRestoredLocation({ lat: parsed.lat, lng: parsed.lng });
-                    setLocationCity(localStorage.getItem('pnm_last_city') || '');
-                    setLocationState(localStorage.getItem('pnm_last_state') || '');
-                }
-            }
-        } catch { /* ignore corrupt data */ }
+            const label = saved && JSON.parse(localStorage.getItem('sp-user-gps') || 'null')?.label;
+            setLocationCity(saved ? label?.split(',')[0]?.trim() || localStorage.getItem('pnm_last_city') || '' : '');
+            setLocationState(saved ? label?.split(',')[1]?.trim() || localStorage.getItem('pnm_last_state') || '' : '');
+        } catch { /* private browsing */ }
     }, [userLocation]);
 
     // [LGF-A1 FIX] Memoize effectiveLocation — was an inline const that created a new {lat,lng}
@@ -316,10 +297,8 @@ function LiveGamesFeed({
         // Cap any persisted radius at 150 miles — old localStorage may hold stale values (250, 500)
         const raw = savedFilters.filterRadius;
         if (!raw || raw === 'any') {
-            const hasLocation = !!(userLocation) || !!(typeof window !== 'undefined' && (
-                localStorage.getItem('sp-user-gps') || (localStorage.getItem('pnm_last_location') && localStorage.getItem('pnm_location_enabled') === '1')
-            ));
-            return hasLocation ? '50' : 'any';
+            const saved = savedDiscovery();
+            return saved ? String(Math.min(saved.radius, 150)) : userLocation ? '50' : 'any';
         }
         const parsed = Number(raw);
         return isNaN(parsed) ? '50' : String(Math.min(parsed, 150));

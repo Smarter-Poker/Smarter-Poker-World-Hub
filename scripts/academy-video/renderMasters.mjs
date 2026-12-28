@@ -1,3 +1,4 @@
+import { arenaCamera } from './arenaCamera.mjs';
 import { direction, readingCards, reelKeys } from './direction.mjs';
 // Render the complete catalogue or a zero-based slice. All I/O stays in
 // the supplied external work directory. No credentials or publishing.
@@ -20,7 +21,9 @@ import scenes from '../../src/content/academy/openerScenes.json' with {type:'jso
 
 // Invalidate cached shots when a cut, material or caption treatment changes.
 const edition=createHash('sha256');
-for(const name of ['instrument.mjs','direction.mjs','lighting.mjs','encodeMaster.mjs','../../src/components/training/academy/filmStudio.mjs','../../src/components/training/academy/filmPlan.mjs']){
+for(const name of ['arenaCamera.mjs','arenaTake.jsx','../../src/components/training/academy/AcademySeatView.jsx',
+  '../../src/components/sandbox/SandboxPokerTable.jsx','../../src/lib/training/clubArenaTableGeometry.mjs',
+  '../../src/lib/clubArenaTheme.js','exposure.mjs','filigree.mjs','instrument.mjs','direction.mjs','lighting.mjs','encodeMaster.mjs','../../src/components/training/academy/filmStudio.mjs','../../src/components/training/academy/filmPlan.mjs']){
   edition.update(await fs.readFile(new URL(name,import.meta.url)));
 }
 const renderEdition=edition.digest('hex');
@@ -80,6 +83,7 @@ await fs.mkdir(output,{recursive:true});
 const source=path.join(output,'audio');
 await fs.mkdir(source,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']});
+let camera;
 const tab=await browser.newPage();
 tab.on('pageerror',e=>console.error(e.message));
 await tab.route('**/*',async route=>{
@@ -124,12 +128,19 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   }
   const {topic,index,lang,page}=item;
   const frames=topic==='supplement'?Math.round(duration*30):Math.ceil(duration*30);
-  const video=base+'.h264';
-  const mp4=base+'.tmp.mp4';
+  // A resumed export can reach a shot still being encoded by another worker.
+  // Only publish a complete receipt. Keep every intermediate private to its process.
+  const scratch=base+'.'+process.pid;
+  const video=scratch+'.h264';
+  const mp4=scratch+'.tmp.mp4';
+  const shot=direction(topic,index);
+  const table=(shot.forBeats?.(plan.beats.length)??shot).table;
+  if(table&&!camera)camera=await arenaCamera(browser);
+  const arena=table?await camera(topic,index,plan.beats,frames):null;
   const chunks=await tab.evaluate(async data=>{
     const { encode }=await import('/scripts/academy-video/encodeMaster.mjs');
     return encode(data);
-  },{plan,frames,backdrop,title:page.topicHeading||page.title,topic,index,lang,kind:page.kind});
+  },{plan,frames,backdrop,arena,title:page.topicHeading||page.title,topic,index,lang,kind:page.kind});
   const file=await fs.open(video,'w');
   try{
     for(let i=0;i<chunks;i++){
@@ -145,7 +156,8 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   const name=createHash('sha256').update(bytes).digest('hex')+'.mp4';
   await fs.rename(mp4,path.join(output,name));
   await fs.unlink(video);
-  await fs.writeFile(result,JSON.stringify({n,topic,index,lang,renderEdition,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
+  await fs.writeFile(scratch+'.receipt',JSON.stringify({n,topic,index,lang,renderEdition,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
+  await fs.rename(scratch+'.receipt',result);
   console.log(n,topic,index,lang,frames,bytes.length,Math.round(frames*1000/(Date.now()-start))+'fps');
 }
 try{

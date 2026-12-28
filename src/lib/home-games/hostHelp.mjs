@@ -43,6 +43,9 @@ export function diagnose(topic, facts = {}) {
     }
     case 'reserve': {
       if (!game) return result('action', 'There Is No Upcoming Game To Reserve.', link('Schedule A Game', base + '?tab=events&action=schedule'));
+      if (game.rsvp_closed === true || game.status === 'cancelled' || game.status === 'completed') {
+        return result('action', 'This Game Is Closed To New Reservations.', link('Review Games', base + '?tab=events'));
+      }
       if (openTables == null) return result('unknown', 'Open Tables Could Not Be Read.', link('Refresh Details', base + '?tab=night'));
       if (openTables === 0) return result('action', 'No Table Is Open For Reservations For ' + (game.title || 'The Next Game') + '.', link('Manage Seating', base + '?tab=night#game-desk-seating'));
       const max = Number(counts?.max ?? game.max_players), yes = Number(counts?.yes);
@@ -55,7 +58,7 @@ export function diagnose(topic, facts = {}) {
       if (!listing) return result('unknown', owner ? 'The Listing Could Not Be Read. Refresh And Try Again.' : 'Only The Owner Can Check The Poker Near Me Listing.', owner ? link('Open Listing Settings', base + '?tab=settings') : null);
       if (listing.private) return result('action', 'Private Groups Never Appear In Poker Near Me.', link('Open Group Settings', base + '?tab=settings'));
       if (!listing.listed) return result('action', 'Public Discovery Is Paused For This Group.', link('Open Listing Settings', base + '?tab=settings'));
-      if (!listing.fresh) return result('action', 'Hidden After ' + DISCOVERY_INACTIVE_DAYS + ' Days Without Group Activity.', link('Post A Group Update', base + '?tab=members'));
+      if (!listing.fresh) return result('action', 'Hidden After ' + DISCOVERY_INACTIVE_DAYS + ' Days Without Group Activity.', link('Post A Group Update', base + '?tab=settings&action=announce'));
       return result('ok', 'Listed In Poker Near Me' + (listing.verified ? ' With A Verified Page' : '') + '. Players See It When They Search Your Area.', null);
     }
     case 'seats': {
@@ -73,10 +76,27 @@ export function diagnose(topic, facts = {}) {
     case 'handoff': {
       if (!owner) return result('action', 'Only The Owner Can Transfer Hosting.', null);
       if (coHosts == null) return result('unknown', 'The Member Roles Could Not Be Read.', link('Review Members', base + '?tab=members'));
-      if (coHosts === 0) return result('action', 'Make A Trusted Member An Admin First. Ownership Can Only Go To An Admin.', link('Review Members', base + '?tab=members'));
-      return result('ok', coHosts + (coHosts === 1 ? ' Admin Can' : ' Admins Can') + ' Take Over. Use Transfer Ownership On Their Row In Members. You Stay An Admin.', link('Review Members', base + '?tab=members'));
+      if (coHosts === 0) return result('action', 'Choose A Trusted Co-Host First.', link('Review Members', base + '?tab=members'));
+      return result('ok', coHosts + (coHosts === 1 ? ' Co-Host Can' : ' Co-Hosts Can') + ' Take Over. Use Transfer Group In Settings. You Remain A Co-Host.', link('Transfer Group', base + '?tab=settings#transfer-group'));
     }
     default:
       return result('unknown', 'Unknown Topic.', null);
   }
+}
+
+// Local intent matching keeps questions and private room facts on the host's device.
+const subjects = [
+  ['address', /address|directions|where|privacy|private location|map pin/i],
+  ['listing', /listing|discover|poker near me|find my|visibility|listed|visible|search/i],
+  ['handoff', /handoff|hand over|transfer|another host|ownership|co.host/i],
+  ['alert', /alert|push|notif|reminder|message/i],
+  ['stream', /camera|stream|live video/i],
+  ['seats', /move|assign|swap|change seats/i],
+  ['reserve', /rsvp|reserv|seat|table|waitlist|capacity|full/i],
+];
+export function hostTopics(query) {
+  const text = String(query || '').trim();
+  if (!text) return HELP_TOPICS;
+  const selected = subjects.filter(([,pattern])=>pattern.test(text)).map(([key])=>key);
+  return HELP_TOPICS.filter(topic=>selected.includes(topic.id) || topic.title.toLowerCase().includes(text.toLowerCase()));
 }

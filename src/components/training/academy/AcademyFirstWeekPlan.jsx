@@ -114,7 +114,7 @@ function Coaching({ coaching }) {
     return (
       <div className={ui.coach} data-first-week-coaching="ready">
         <h3>Your Coach: {leak.title}</h3>
-        <p>In Your Last {coaching.handsAnalyzed} Hold'em Hands At Club Arena, This Cost You About {leak.costBb} Big Blinds Across {countLabel(leak.hands, 'Hand')}.</p>
+        <p>Of The {coaching.handsAnalyzed} Hold'em Hands Reviewed, {leak.hands} Losing Hands Fit This Pattern. You Lost About {countLabel(leak.costBb, 'Big Blind')} Across Those Hands. A Loss Alone Does Not Show Whether A Decision Was Wrong.</p>
         <p>{leak.advice}</p>
         {sampleHand && <CoachingHandReplayer sampleHand={sampleHand} />}
         {leak.lessonHref && <div className={ui.actions}><Link className="sd-button" href={leak.lessonHref}>Review: {leak.lessonTitle}</Link></div>}
@@ -122,9 +122,9 @@ function Coaching({ coaching }) {
     );
   }
   const text = coaching.status === 'not_enough_hands'
-    ? `Play At Least ${coaching.minHands || 20} Hold'em Hands At Club Arena And Your Coach Will Point To The Lesson That Helps Most. ${coaching.handsAnalyzed || 0} So Far.`
+    ? `Your coach needs at least ${coaching.minHands || 20} recent Hold'em hands at Club Arena to look for patterns. Hands available so far · ${coaching.handsAnalyzed || 0}.`
     : coaching.status === 'no_clear_leak'
-      ? `Your Last ${coaching.handsAnalyzed} Hold'em Hands Show No Costly Pattern. Keep Following Your Plan.`
+      ? `No pattern met the review threshold in these ${coaching.handsAnalyzed} Hold'em hands.`
       : 'Your Coach Could Not Read Your Recent Hands Right Now. The Plan Works Without It.';
   return <div className={ui.coach} data-first-week-coaching={coaching.status}><h3>Your Coach</h3><p>{text}</p></div>;
 }

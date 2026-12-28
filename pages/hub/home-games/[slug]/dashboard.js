@@ -397,7 +397,7 @@ function ModerationTab({ group, token }) {
 function SettingsTab({ group }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Link href={`/hub/commander/home-games/${group?.id}/manage`} style={{ display: 'block', background: C.card, border: `1px solid ${C.border}`, borderRadius: 3, padding: 16, color: C.text, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>
+      <Link href={`/hub/commander/home-games/${group?.id}/manage?tab=settings`} style={{ display: 'block', background: C.card, border: `1px solid ${C.border}`, borderRadius: 3, padding: 16, color: C.text, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>
         Edit Group Details →
       </Link>
       <Link href={`/hub/commander/home-games/${group?.id}/roster`} style={{ display: 'block', background: C.card, border: `1px solid ${C.border}`, borderRadius: 3, padding: 16, color: C.text, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>

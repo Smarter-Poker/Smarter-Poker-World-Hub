@@ -88,16 +88,16 @@ Calculate Exact Chip Counts For Your Player Count: https://smarter.poker/tools/h
     id: 'community-invite',
     category: 'Player Recruiting',
     title: 'Meetup, Facebook Group, Discord & SMS Home Game Invite Script',
-    summary: 'Fill Empty Seats Faster While Keeping Your Exact Street Address Private Until Approval.',
+    summary: 'Fill Empty Seats Faster While Keeping Your Exact Street Address Private.',
     body: `WEEKLY POKER HOME GAME - OPEN SEATS THIS [DAY] AT [TIME]
-Location: [City, State] (Exact Address Shared Only After Seat Approval)
+Location: [City, State] (Contact The Host Directly For The Address)
 Game: [No-Limit Hold'em / PLO] | Stakes / Buy-In: [$___] | Zero Rake Friendly Game
 Amenities: [Dedicated Poker Table, Custom Chips, Food & Drinks, Smart TV Blind Clock]
 
 How To Request A Seat:
 1. View Our Live Schedule, Stakes & House Rules On Smarter.Poker: https://smarter.poker/hub/home-games
 2. Tap "Request A Seat" To Join The Roster Or Waitlist.
-3. Once Approved By The Host, You Receive Automatic Reminders And The Game Address.
+3. Contact The Host Directly For The Address, Even After Approval.
 
 Running Your Own Weekly Game? List It Free Or Upgrade To Club Commander Home Games: https://smarter.poker/club-commander/home-game-and-league-software`,
   },
@@ -110,7 +110,7 @@ const TEMPLATE_FAQS = [
   },
   {
     q: 'How Do I Recruit Reliable Players For My Local Poker Home Game Safely?',
-    a: 'List Your Game Free In The Smarter.Poker Home Games Directory Using The Community Invite Script Above. Public Listings Only Show Your City And State, And Your Exact Street Address Is Shared Only With Players Whose Seat Request You Approve.',
+    a: 'List Your Game Free In The Smarter.Poker Home Games Directory Using The Community Invite Script Above. Public Listings Only Show Your City And State, And Players Must Contact The Host Directly For The Address.',
   },
   {
     q: 'When Should A Home Game Upgrade To Club Commander Home Game Software?',
@@ -236,6 +236,7 @@ export default function HomeGameTemplatesPage() {
         ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(PAGE_TITLE)}&statLabel=TEMPLATES&statValue=5+FREE+SHEETS`}
       />
       <Head>
+        <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Game Templates RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
@@ -286,6 +287,20 @@ export default function HomeGameTemplatesPage() {
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
             >
               List Your Home Game Free
+            </Link>
+            <Link
+              href="/tools/home-game-director?players=9&buyin=20&levelMins=15"
+              data-testid="preset-9p-clock"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+            >
+              Launch 9-Player Blind Clock
+            </Link>
+            <Link
+              href="/tools/home-game-kit?players=9"
+              data-testid="preset-9p-chips"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#06101f', border: '1px solid rgba(56,189,248,0.4)', color: '#7dd3fc', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
+            >
+              Load 9-Player Chip Breakdown
             </Link>
           </div>
         </header>

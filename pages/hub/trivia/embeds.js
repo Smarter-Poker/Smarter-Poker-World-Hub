@@ -175,7 +175,7 @@ export default function TriviaEmbedBuilderPage({ topics = [] }) {
                     minHeight: '100vh',
                     background: '#040d18',
                     color: '#f2f7ff',
-                    padding: '24px 16px 96px',
+                    padding: '24px 16px 12px',
                     fontFamily: 'system-ui, -apple-system, sans-serif',
                 }}
             >

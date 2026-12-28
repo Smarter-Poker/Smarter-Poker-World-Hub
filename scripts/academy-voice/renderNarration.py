@@ -223,23 +223,39 @@ def run_ffmpeg(args):
     return result.stderr
 
 
+def decoded_true_peak(path):
+    """Check the actual AAC output, including inter-sample peaks."""
+    report = run_ffmpeg(['-i', path, '-af', 'ebur128=peak=true:framelog=verbose', '-f', 'null', '-'])
+    match = re.search(r'Peak:\s+(-?[0-9.]+) dBFS', report)
+    if not match:
+        raise RuntimeError('Missing decoded true peak for ' + path)
+    return float(match.group(1))
+
+
 def encode(samples, out_path):
     """Two-pass EBU R128 normalisation to -16 LUFS, then AAC-LC 48 kHz mono 48 kbps with faststart."""
     import soundfile as sf
     with tempfile.TemporaryDirectory() as tmp:
         wav = os.path.join(tmp, 'voice.wav')
         sf.write(wav, samples, SAMPLE_RATE, subtype='FLOAT')
-        stderr = run_ffmpeg(['-i', wav, '-af', 'loudnorm=I=%s:TP=-1.5:LRA=11:print_format=json' % TARGET_LUFS, '-f', 'null', '-'])
-        measured = json.loads(stderr[stderr.rindex('{'):stderr.rindex('}') + 1])
-        loudnorm = ('loudnorm=I={I}:TP=-1.5:LRA=11:measured_I={mi}:measured_TP={mtp}:measured_LRA={mlra}:'
-                    'measured_thresh={mt}:offset={off}:linear=true').format(
-            I=TARGET_LUFS, mi=measured['input_i'], mtp=measured['input_tp'], mlra=measured['input_lra'],
-            mt=measured['input_thresh'], off=measured['target_offset'])
         partial = out_path + '.part.m4a'
-        run_ffmpeg(['-i', wav, '-af', loudnorm + ',aresample=48000', '-ac', '1', '-ar', '48000',
-                    '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '48k', '-movflags', '+faststart',
-                    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', partial])
-        os.replace(partial, out_path)
+        # AAC can overshoot the PCM peak by several dB. Every pass starts
+        # from the original waveform, preserving the sentence boundaries.
+        for ceiling in (-1.5, -3.5, -5.5, -7.5):
+            stderr = run_ffmpeg(['-i', wav, '-af', 'loudnorm=I=%s:TP=%s:LRA=11:print_format=json' % (TARGET_LUFS, ceiling), '-f', 'null', '-'])
+            measured = json.loads(stderr[stderr.rindex('{'):stderr.rindex('}') + 1])
+            loudnorm = ('loudnorm=I={I}:TP={tp}:LRA=11:measured_I={mi}:measured_TP={mtp}:measured_LRA={mlra}:'
+                        'measured_thresh={mt}:offset={off}:linear=true').format(
+                I=TARGET_LUFS, tp=ceiling, mi=measured['input_i'], mtp=measured['input_tp'], mlra=measured['input_lra'],
+                mt=measured['input_thresh'], off=measured['target_offset'])
+            run_ffmpeg(['-i', wav, '-af', loudnorm + ',aresample=48000', '-ac', '1', '-ar', '48000',
+                        '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '48k', '-movflags', '+faststart',
+                        '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', partial])
+            if decoded_true_peak(partial) <= -0.5:
+                os.replace(partial, out_path)
+                return
+        os.remove(partial)
+        raise RuntimeError('Decoded AAC exceeds true peak limit for ' + out_path)
 
 
 def published(job):

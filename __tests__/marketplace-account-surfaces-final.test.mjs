@@ -20,7 +20,7 @@ const ACCOUNT_CONTROLS = read('pages/hub/diamond-store/marketplace-account-contr
 test('cart empty and error states require an owner-matched authoritative read', () => {
   assert.match(CART, /const synchronousAccountId = getAuthUser\(\)\?\.id \|\| null/);
   assert.match(CART, /const expectedCartOwnerId = synchronousAccountId \|\| 'guest'/);
-  assert.match(CART, /cartOwnerId === expectedCartOwnerId && hydrated \? cart : \[\]/);
+  assert.match(CART, /!authChecking && cartOwnerId === expectedCartOwnerId && hydrated\s*\? cart\.filter\(isVisibleCartLine\)\s*: \[\]/);
   assert.match(
     CART,
     /cartLoadError\?\.ownerId === expectedCartOwnerId \? cartLoadError\.message : null/

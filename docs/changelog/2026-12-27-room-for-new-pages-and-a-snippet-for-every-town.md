@@ -1,0 +1,5 @@
+# Room For New Pages, And A Snippet For Every Town
+
+**The site had four addresses left.** Vercel deploys at most 2,048 routes and `vercel-route-budget.law` stops us at 1,950. Main was at 1,946, so a change with two or three new pages was refused: five test jobs on two branches on December 27. 158 of the 276 redirects were 74 retired videos, up to three rules each, all going to the same few pages. They are still written one by one in `next.config.js`; `retiredWatchRedirectGroups.js` ships them as one rule per destination. Main is now at about 1,795. The law asks every retired address, before and after, and requires the same answer.
+
+**The live search check failed on 19 deploys in a row.** A town with one room was described as "1 Poker Rooms In Ellensburg, WA. $1/$2.", under the 60 characters a snippet needs. The check reads 40 pages at random, so it named a different town each time and looked random. `roomsDescription` writes the line for the state and city pages, always long enough. Pinned by `a-one-room-town-still-gets-a-snippet.law`.

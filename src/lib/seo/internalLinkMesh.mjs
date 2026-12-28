@@ -632,7 +632,9 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
   }),
 });
 
-const POS_ROUTE_SLUGS = new Set(['utg', 'hj', 'co', 'btn', 'sb', 'bb']);
+// The seats /tools/preflop-ranges/[position] serves a chart for. The big blind has none: nobody
+// opens from it, so its lesson links the whole chart lab instead.
+const POS_ROUTE_SLUGS = new Set(['utg', 'mp', 'hj', 'co', 'btn', 'sb']);
 
 const ACADEMY_TOPIC_COURSES = Object.freeze([
   {

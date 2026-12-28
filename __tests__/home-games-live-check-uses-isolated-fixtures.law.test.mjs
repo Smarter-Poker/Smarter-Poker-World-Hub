@@ -39,7 +39,7 @@ test('only the marked probe fixtures pass, each in its own role', () => {
 test('the workflow keeps the service credential out of the live step and sets up only by hand', () => {
   const wf = readFileSync(new URL('../.github/workflows/home-games-live-check.yml', import.meta.url), 'utf8');
   const steps = wf.split(/\n      - /);
-  const live = steps.find((s) => s.includes('homeGamesLive.mjs'));
+  const live = steps.find((s) => s.includes('Play the game night on production'));
   assert.ok(live && !live.includes('SUPABASE_SERVICE_ROLE_KEY'), 'the live step must not hold the service credential');
   const setup = steps.find((s) => s.includes('home-games-qa-identity.mjs setup'));
   assert.match(setup, /if: github\.event_name == 'workflow_dispatch' && inputs\.identity_setup/);
@@ -63,7 +63,7 @@ test('helpers read the board and pick a future date', () => {
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ claimStatus = 201, alert = true, swept = true } = {}) {
+function harness({ claimStatus = 201, alert = true, swept = true, room = {}, staffLeak = false } = {}) {
   const calls = [];
   let search = null;
   let mine = false;
@@ -76,6 +76,12 @@ function harness({ claimStatus = 201, alert = true, swept = true } = {}) {
     if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
     if (route === '/api/home-games/seats/r-1/release') { mine = false; return reply(200, { success: true }); }
     if (route === '/api/commander/home-games/events/game-1') return reply(200, { success: true });
+    if (route === '/api/commander/home-games/groups/group-1') return reply(200, {group:{id:'group-1',is_private:true,...room},my_membership:{id:'m',status:'approved'}});
+    if (route === '/api/home-games/membership-proof') {
+      const body = JSON.parse(init.body);
+      if (body.action === 'issue') return reply(200,{success:true,code:'A'.repeat(32),validMs:100000});
+      return init.headers.Authorization.endsWith('host') && body.code === 'A'.repeat(32) ? reply(200,{success:true,membershipId:'m'}) : reply(403,{});
+    }
     if (route === '/api/live/room-camera') return reply(200, { host: init.headers.Authorization.endsWith('host'), live: false });
     return reply(404, {});
   };
@@ -86,6 +92,7 @@ function harness({ claimStatus = 201, alert = true, swept = true } = {}) {
     },
     rpc: async (name, args) => {
       const who = opts.global.headers.Authorization;
+      if (name==='hg_night') return {data:{private:true,owner:who.endsWith('host'),staff:staffLeak||who.endsWith('host'),posts:[]}};
       if (name.startsWith('hg_') && name.includes('search')) {
         calls.push(name);
         assert.ok(who.endsWith('player'), 'only the player holds a search');
@@ -108,7 +115,11 @@ test('a full night passes and cancels the game', async () => {
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.equal(report.cancelled, true);
   assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-1'));
-  assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
+  assert.deepEqual(h.calls.slice(-5), [
+    'hg_remove_saved_search', 'GET /api/commander/home-games/groups/group-1',
+    ...Array(3).fill('POST /api/home-games/membership-proof'),
+  ]);
+  assert.ok(!JSON.stringify(report).includes("A".repeat(32)));
   assert.ok(report.steps.some((s) => s.name === 'the player\'s Seat Reserved alert arrives' && s.ok));
   assert.ok(h.calls.includes('POST /api/live/room-camera'));
 });
@@ -146,4 +157,33 @@ test('a sweep that never checks the search fails, and the search is still remove
   assert.equal(report.ok, false);
   assert.match(report.failure, /did not finish a check/);
   assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
+});
+
+test('the deployed Home Games test must be on protected main and runs without privileged credentials',()=>{
+  const wf=readFileSync(new URL('../.github/workflows/home-games-live-check.yml',import.meta.url),'utf8');
+  const steps=wf.split(/\n      - /);
+  const select=steps.find(s=>s.includes('Select the signed-in test'));
+  const live=steps.find(s=>s.includes('Play the game night on production'));
+  assert.ok(select && live && steps.indexOf(select)<steps.findIndex(s=>s.includes('Mint sessions')));
+  assert.ok(!select.includes('SUPABASE_SERVICE_ROLE_KEY'));
+  let position=-1;
+  for(const part of ['https://smarter.poker/api/health','.commitSha','^[0-9a-f]{40}$','compare/$sha...main',
+    '.merge_base_commit.sha','[[ "$ancestor" == "$sha" ]]','homeGamesLive.mjs?ref=$sha','node --check .served/qualification/homeGamesLive.mjs']) {
+    const index=select.indexOf(part);
+    assert.ok(index>position,part);
+    position=index;
+  }
+  assert.ok(live.includes('node .served/qualification/homeGamesLive.mjs'));
+  assert.doesNotMatch(live,/GH_TOKEN|SUPABASE_SERVICE_ROLE_KEY|github\.token/);
+});
+
+test('a private fixture that turned public, exposed its address or gave staff access to a player cannot schedule',async()=>{
+  for (const changes of [{room:{is_private:false}},{room:{address:'Private Example'}},{room:{invite_code:'private-code'}},{staffLeak:true}]) {
+    const h=harness(changes);
+    const report=await runHomeGamesLiveCheck({sessions:h.sessions,createClient:h.createClient,anonKey:'anon',sleepMs:1});
+    assert.equal(report.ok,false);
+    assert.equal(report.gameId,null);
+    assert.equal(h.calls.some(c=>c.startsWith('POST')),false);
+    assert.doesNotMatch(JSON.stringify(report),/Private Example|private-code/);
+  }
 });

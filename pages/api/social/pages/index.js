@@ -150,6 +150,9 @@ async function viewerMaySeePrivatePage(db, viewerId, page) {
 
 /** True when this viewer may be handed the page row. */
 async function pageIsReadableBy(db, viewerId, page) {
+    // A club promotion preserves the Commander home_group link. Its public
+    // details must still come from the Home Games API, never raw metadata.
+    if (page?.page_type === 'home_game' || page?.linked_entity_type === 'home_group') return false;
     if (page?.is_public !== false) return true;
     return viewerMaySeePrivatePage(db, viewerId, page);
 }
@@ -398,6 +401,8 @@ export default async function handler(req, res) {
                   .from('social_pages')
                   .select('*')
                   .eq('linked_venue_id', String(linked_venue_id))
+                  .neq('page_type', 'home_game')
+                  .or('linked_entity_type.is.null,linked_entity_type.neq.home_group')
                   .limit(parseInt(limit, 10) || 1);
 
               if (error) {
@@ -471,7 +476,10 @@ export default async function handler(req, res) {
               // Phase 15: exclude home games from generic directory, except for
               // the verified owner listing their own pages.
               if (!ownerView) {
-                  q = q.neq('page_type', 'home_game');
+                  // Filter before the count and pagination. Unlinked clubs
+                  // have NULL linkage, so neq alone would hide them too.
+                  q = q.neq('page_type', 'home_game')
+                      .or('linked_entity_type.is.null,linked_entity_type.neq.home_group');
               }
 
               // Non-public pages only in the verified owner's own listing.

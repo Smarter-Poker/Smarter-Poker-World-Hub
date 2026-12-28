@@ -270,7 +270,7 @@ export default function AcademyStudySessionPlans({ courseLang, weakestWarmupOpen
             <strong style={{ fontSize: 13.5 }}>
               {signedIn && dueWarmupCount > 0
                 ? (es ? 'Completa ' + due : `Clear ${countLabel(dueWarmupCount, 'Due Mistake Vault Spot')}`)
-                : t("Solve Today's Daily Hand Of The Day", 'Resuelve la mano del día')}
+                : t("Solve Today's Hand", 'Resuelve la mano del día')}
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>{t("Sharpen Active Recall Before New Material", "Intenta recordar lo aprendido antes de estudiar algo nuevo")}</span>
           </a>

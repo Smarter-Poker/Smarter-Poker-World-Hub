@@ -406,6 +406,7 @@ body.world-poker-near-me .pnm-map-surface .leaflet-control-attribution {
    custom property below. Keep all authored HUD instruments in one physical
    lane above that credit at every width, including short landscape screens. */
 body.world-poker-near-me .pnm-map-surface .pnm-map-coverage--overlay {
+  pointer-events: none;
   bottom: calc(8px + var(--pnm-map-attribution-clearance, 58px));
 }
 
@@ -424,7 +425,8 @@ body.world-poker-near-me .pnm-map-surface .pnm-map-overlay-stack {
   pointer-events: none;
 }
 
-body.world-poker-near-me .pnm-map-surface .pnm-map-overlay-stack > * {
+body.world-poker-near-me .pnm-map-surface .pnm-map-overlay-stack > :not(.pnm-map-coverage--overlay),
+body.world-poker-near-me .pnm-map-surface .pnm-map-coverage__actions button {
   pointer-events: auto;
 }
 

@@ -153,6 +153,7 @@ const ClubShopSalesAnalytics = dynamic(
   () => import('../../src/components/store/ClubShopSalesAnalytics')
 );
 
+const SignatureShop = dynamic(() => import('../../src/components/diamond-store/SignatureShop'));
 const DiamondCollections = dynamic(() => import('../../src/components/diamond-store/DiamondCollections'));
 
 const MerchStore = dynamic(() => import('../../src/components/store/MerchStore'), {
@@ -180,6 +181,7 @@ import {
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
 import { VIP_MONTHLY_CEILINGS_ANSWER } from '../../src/data/vipMonthlyAllowances';
+import { VIP_RENEWAL_BONUS_ANSWER } from '../../src/lib/promo/promoChipRules.mjs';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
 import PageOneGaps from '../../src/components/seo/PageOneGaps';
 import pageOneGaps from '../../src/content/seo/pageOneGaps/marketplace.mjs';
@@ -276,19 +278,27 @@ const ALL_THROWABLES_NAME = 'All Throwables Pack (10)';
 const SIGNED_OUT_CLUB_SHOP_PREVIEW = Object.freeze([
   Object.freeze({
     id: 'preview-time-bank',
-    name: 'Time Bank Access',
-    description: 'Verified Club Offers Can Add Standard Decision Time To Supported Tables.',
+    name: 'Time Bank +60s',
+    description: 'Three 20-Second Extensions At Eligible Tables.',
     category: 'Time Banks',
     item_type: 'time_bank',
-    grant_spec: Object.freeze({ type: 'time_bank', qty: 1 }),
+    grant_spec: Object.freeze({ type: 'time_bank', qty: 3 }),
   }),
   Object.freeze({
     id: 'preview-throwables',
     name: ALL_THROWABLES_NAME,
-    description: 'One Platform Pack Unlocks Access To The Full Reviewed Throwables Collection.',
+    description: 'Ten Throws Across The Full Table Collection.',
     category: 'Throwables',
     item_type: 'throwable',
     grant_spec: Object.freeze({ type: 'throwable', qty: 10 }),
+  }),
+  Object.freeze({
+    id: 'preview-time-bank-bundle',
+    name: 'Time Bank Bundle (+100s)',
+    description: 'Five 20-Second Extensions At Eligible Tables.',
+    category: 'Time Banks',
+    item_type: 'time_bank',
+    grant_spec: Object.freeze({ type: 'time_bank', qty: 5 }),
   }),
 ]);
 const isThrowableAdminItem = (item) =>
@@ -635,7 +645,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Do I Keep My 500 Bonus Diamonds?',
-    a: 'Yes. You Get 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal. The Diamonds Stay In Your Account. The 20 Promo Chips Can Be Played Right Away And Expire After 30 Days. Pay Four Times Them In Qualifying Fees Before Then And They Are Yours To Cash Out, From 14 Days After Signup. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
+    a: VIP_RENEWAL_BONUS_ANSWER,
   },
   {
     q: 'Does A New Term Stack With The One I Have?',
@@ -1042,7 +1052,16 @@ export default function DiamondStorePage({
   );
 
   // ═══ Club Shop State ═══
-  const [collection, setCollection] = useState('Club Packs');
+  const [collection, setCollection] = useState('All Items');
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  function refreshShopBalances() {
+    loadClubShop(true);
+    if (!clubShopClubId) refreshStoreProfile(() => activeStoreAccountRef.current !== committedStoreAccountId);
+  }
+  function refreshCatalog() {
+    setCatalogVersion((current) => current + 1);
+    refreshShopBalances();
+  }
   const [clubShopItems, setClubShopItems] = useState([]);
   const [clubShopPurchases, setClubShopPurchases] = useState([]);
   const [clubDiamondBalance, setClubDiamondBalance] = useState(null);
@@ -1155,7 +1174,9 @@ export default function DiamondStorePage({
   const selectClubShopSubTab = useCallback(
     (nextSubTab) => {
       setClubShopSubTab(nextSubTab);
-      setCollection('Club Packs');
+      setCollection('All Items');
+      setClubShopCategory('All');
+      setClubShopSearch('');
       if (activeTab !== 'club-shop') return;
       const nextAddress = clubShopAddress(routeClubId, nextSubTab);
       router.replace(nextAddress, undefined, { shallow: true });
@@ -1237,6 +1258,9 @@ export default function DiamondStorePage({
     setClubShopEditingItemId(null);
     setClubShopDeleteTarget(null);
     setClubShopSubTab('store');
+    setCollection('All Items');
+    setClubShopCategory('All');
+    setClubShopSearch('');
     setClubShopClubId(nextRouteClubId);
   }, [activeTab, routeClubId, router.isReady, setClubShopAdminAction]);
 
@@ -1304,6 +1328,9 @@ export default function DiamondStorePage({
     setClubShopEditingItemId(null);
     setClubShopDeleteTarget(null);
     setClubShopSubTab('store');
+    setCollection('All Items');
+    setClubShopCategory('All');
+    setClubShopSearch('');
     setClubShopClubId(routeClubId || null);
   }, [committedStoreAccountId, routeClubId, router.isReady, setClubShopAdminAction]);
 
@@ -2561,6 +2588,11 @@ export default function DiamondStorePage({
     : EMPTY_CLUB_SHOP_COLLECTION;
   const visibleClubDiamondBalance =
     clubShopSnapshotOwned && clubShopClubId ? clubDiamondBalance : null;
+  // Clubless accounts receive a placeholder zero from the club endpoint.
+  // Only their own verified profile can supply the store-wide balance.
+  const storeBalance = clubShopSnapshotOwned && !clubShopClubId && Number.isSafeInteger(diamondBalance)
+    ? diamondBalance
+    : visibleClubDiamondBalance;
   const visibleClubShopRole = clubShopSnapshotOwned ? clubShopRole : 'player';
 
   const openClubPurchaseReview = (item) => {
@@ -2864,6 +2896,7 @@ export default function DiamondStorePage({
       if (clubShopSuccessTimerRef.current) clearTimeout(clubShopSuccessTimerRef.current);
       clubShopSuccessTimerRef.current = setTimeout(() => setClubShopSuccess(null), 2500);
       setClubDiamondBalance(verifiedPurchase.newBalance);
+      setCatalogVersion((current) => current + 1);
       // The Club Shop spends the platform diamond wallet, so notify the same
       // cross-tab channel as every other diamond purchase.
       broadcastSync(
@@ -4730,25 +4763,91 @@ export default function DiamondStorePage({
               {/* ═══════════════════════════════════════════════════════════════════ */}
               {activeTab === 'club-shop' && (
                 <>
-                  <div className={shellStyles.clubShopSurface}>
-                    <div role="group" aria-label="Diamond Collections" className={collections.nav}>
-                      {['Club Packs', 'Table Tools', 'Table Studio', 'Passes'].map(name => (
-                        <button type="button" key={name} aria-pressed={collection===name}
-                          onClick={()=>setCollection(name)}>{name}</button>
-                      ))}
-                    </div>
+                  {/* The Club Shop title lives in the image header above; this
+                      compact readout carries the balance and funding links. */}
+                  <div className={shellStyles.clubWallet}>
+                    <p className={shellStyles.storeIntroBalance}>
+                      <span>
+                        <img src="/images/smarterdesign/store-sections/diamonds.webp" width="26" height="24" alt="" />
+                        {storeBalance !== null
+                          ? `${storeBalance.toLocaleString()} Diamonds`
+                          : clubShopAuthPending || clubShopLoading
+                            ? 'Loading Balance...'
+                            : committedStoreAccountId
+                              ? 'Balance Unavailable'
+                              : 'Sign In To View Balance'}
+                      </span>
+                    </p>
+                    <p className={shellStyles.storeIntroText}>
+                      <Link href={TAB_ROUTES.diamonds}>Get Diamonds</Link>
+                      {['owner','co_owner','admin'].includes(visibleClubShopRole) && clubShopClubId &&
+                        <a href={'/hub/club-arena/clubs/'+encodeURIComponent(clubShopClubId)+'/promo-vault'}>Club Promo Vault</a>}
+                    </p>
                   </div>
-                  {collection !== 'Club Packs' ? (
-                    <DiamondCollections key={collection + committedStoreAccountId}
-                      account={committedStoreAccountId} section={collection}
-                      packs={visibleClubShopItems}
-                      onViewPacks={() => {
-                        setClubShopCategory('Time Banks');
-                        setClubShopSearch('');
-                        selectClubShopSubTab('store');
-                      }}
-                      onRefresh={()=>loadClubShop(true)} />
-                  ) : <>
+
+                  <div className={collections.toolbar}>
+                    {clubShopSnapshotOwned && clubShopClubId && !clubShopError && (
+                      <div
+                        role="group"
+                        aria-label="Club Shop Views"
+                        className={collections.views}
+                      >
+                        {[
+                          {
+                            key: 'store',
+                            label: 'Store',
+                          },
+                          {
+                            key: 'my-purchases',
+                            label: `My Purchases (${visibleClubShopPurchases.length})`,
+                          },
+                          ...(clubShopIsAdmin ? [{ key: 'manage', label: 'Manage' }] : []),
+                        ].map((st) => (
+                          <button
+                            type="button"
+                            key={st.key}
+                            aria-pressed={clubShopSubTab === st.key}
+                            onClick={() => {
+                              selectClubShopSubTab(st.key);
+                              if (st.key === 'manage' && !clubShopAdminLoaded) loadClubShopAdmin();
+                            }}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+
+                    )}
+                    {clubShopSubTab === 'store' && committedStoreAccountId && (
+                      <>
+                        <div role="group" aria-label="Diamond Collections" className={collections.nav}>
+                          {['All Items', 'Exclusives', 'Club Packs', 'Table Tools', 'Table Studio', 'Passes'].map(name => (
+                            <button type="button" key={name} aria-pressed={collection === name}
+                              onClick={() => {
+                                setCollection(name);
+                                setClubShopCategory('All');
+                                setClubShopSearch('');
+                              }}>{name}</button>
+                          ))}
+                        </div>
+                        {collection === 'All Items' && (
+                          <input type="search" autoComplete="off" spellCheck={false} className={collections.search} aria-label="Search All Items"
+                            placeholder="Search All Items" value={clubShopSearch}
+                            onChange={(e) => setClubShopSearch(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Escape') setClubShopSearch(''); }} />
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {committedStoreAccountId && !clubShopAuthPending && (
+                    <div hidden={clubShopSubTab !== 'store' || !['All Items', 'Exclusives'].includes(collection)}>
+                      <SignatureShop key={committedStoreAccountId} account={committedStoreAccountId}
+                        balance={storeBalance}
+                        query={collection === 'All Items' ? clubShopSearch : ''} onRefresh={refreshCatalog} />
+                    </div>
+                  )}
+                  {(clubShopSubTab !== 'store' || ['All Items', 'Club Packs'].includes(collection) ||
+                    !committedStoreAccountId || clubShopBuyTarget) && <>
                   {/* Success Flash */}
                   {clubShopSuccess && (
                     <div role="status" aria-live="polite" style={styles.clubSuccessStatus}>
@@ -4982,28 +5081,6 @@ export default function DiamondStorePage({
                     </div>
                   )}
 
-                  {/* The Club Shop title lives in the image header above; this
-                      compact readout panel carries the live balance and the
-                      one-line description. */}
-                  <div className={shellStyles.storeIntroPanel}>
-                    <p className={shellStyles.storeIntroBalance}>
-                      <span style={styles.clubBalanceStatus}>
-                        {visibleClubDiamondBalance !== null
-                          ? `${visibleClubDiamondBalance.toLocaleString()} Diamonds`
-                          : clubShopAuthPending || clubShopLoading
-                            ? 'Loading Balance...'
-                            : committedStoreAccountId
-                              ? 'Balance Unavailable'
-                              : 'Sign In To View Balance'}
-                      </span>
-                    </p>
-                    <p className={shellStyles.storeIntroText}>
-                      <Link href={TAB_ROUTES.diamonds}>Get Diamonds</Link>
-                      {['owner','co_owner','admin'].includes(visibleClubShopRole) && clubShopClubId &&
-                        <a href={'/hub/club-arena/clubs/'+encodeURIComponent(clubShopClubId)+'/promo-vault'}>Club Promo Vault</a>}
-                    </p>
-                  </div>
-
                   {clubShopAuthPending ? (
                     <div
                       role="status"
@@ -5064,10 +5141,10 @@ export default function DiamondStorePage({
                         <div
                           style={{ fontSize: 16, color: SD_TEXT, fontWeight: 600 }}
                         >
-                          No Club Found
+                          Club Packs
                         </div>
                         <p style={{ fontSize: 13, color: SD_SILVER, marginTop: 8 }}>
-                          Join A Club To Access The Club Shop.
+                          Join A Club In <a href="/hub/club-arena/">Club Arena</a> To Buy Time Banks And Throwable Packs.
                         </p>
                       </div>
                     ) : (
@@ -5089,44 +5166,6 @@ export default function DiamondStorePage({
                     </div>
                   ) : (
                     <div className={shellStyles.clubShopSurface}>
-                      {/* Sub-tabs: Store / My Purchases / Manage (admin) */}
-                      <div
-                        role="group"
-                        aria-label="Club Shop Views"
-                        style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}
-                      >
-                        {[
-                          {
-                            key: 'store',
-                            label: `Store (${visibleClubShopItems.length})`,
-                          },
-                          {
-                            key: 'my-purchases',
-                            label: `My Purchases (${visibleClubShopPurchases.length})`,
-                          },
-                          ...(clubShopIsAdmin ? [{ key: 'manage', label: 'Manage' }] : []),
-                        ].map((st) => (
-                          <button
-                            type="button"
-                            key={st.key}
-                            aria-pressed={clubShopSubTab === st.key}
-                            onClick={() => {
-                              selectClubShopSubTab(st.key);
-                              if (st.key === 'manage' && !clubShopAdminLoaded) loadClubShopAdmin();
-                            }}
-                            style={{
-                              ...(clubShopSubTab === st.key ? SD_ACTIVE : SD_CONTROL),
-                              padding: '8px 20px',
-                              fontSize: 13,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {st.label}
-                          </button>
-                        ))}
-                      </div>
-
                       {clubShopSubTab === 'store' && (
                         <>
                           {(clubUnavailableRecoveryItems.length > 0 ||
@@ -5161,7 +5200,8 @@ export default function DiamondStorePage({
                               )}
                             </section>
                           )}
-                          <details className={collections.filters}>
+                          <h2 className={collections.heading}>Club Packs</h2>
+                          {collection === 'Club Packs' && <details className={collections.filters}>
                             <summary>
                               Search And Filter
                               {clubShopCategory !== 'All' && ' · ' + clubShopCategory}
@@ -5233,7 +5273,7 @@ export default function DiamondStorePage({
                                 <option value="popular">Most Popular</option>
                               </select>
                             </div>
-                          </details>
+                          </details>}
                           {/* Item Grid */}
                           {(() => {
                             let filtered = [...visibleClubShopItems];
@@ -5245,10 +5285,11 @@ export default function DiamondStorePage({
                               );
                             }
                             if (clubShopSearch.trim()) {
-                              const q = clubShopSearch.toLowerCase();
+                              const q = clubShopSearch.trim().toLowerCase();
                               filtered = filtered.filter(
                                 (i) =>
                                   i.name.toLowerCase().includes(q) ||
+                                  (i.category || '').toLowerCase().includes(q) ||
                                   (i.description || '').toLowerCase().includes(q)
                               );
                             }
@@ -5280,8 +5321,8 @@ export default function DiamondStorePage({
                                     }}
                                   >
                                     {visibleClubShopItems.length === 0
-                                      ? 'The Shop Is Currently Empty.'
-                                      : 'No Items Match Your Filter.'}
+                                      ? 'No Club Packs Available.'
+                                      : 'No Matching Club Packs.'}
                                   </div>
                                 </div>
                               );
@@ -5449,7 +5490,7 @@ export default function DiamondStorePage({
                                                 Diamonds
                                               </span>
                                             )}
-                                            {!included && <details className={shellStyles.cardEquivalent}>
+                                            {!blocked && !isFreeItem && cardQuote && <details className={shellStyles.cardEquivalent}>
                                               <summary>Compare Payment Methods</summary>
                                               {hasDiamondDebt
                                                 ? 'Resolve Diamond Balance Before Card Checkout'
@@ -6444,6 +6485,20 @@ export default function DiamondStorePage({
                     </div>
                   )}
                   </>}
+                  {clubShopSubTab === 'store' && committedStoreAccountId && !clubShopAuthPending &&
+                    !['Club Packs', 'Exclusives'].includes(collection) && (
+                    <DiamondCollections key={collection + committedStoreAccountId}
+                      account={committedStoreAccountId} section={collection}
+                      catalogVersion={catalogVersion}
+                      search={clubShopSearch}
+                      packs={visibleClubShopItems}
+                      onViewPacks={() => {
+                        setCollection('Club Packs');
+                        setClubShopCategory('Time Banks');
+                        setClubShopSearch('');
+                      }}
+                      onRefresh={refreshShopBalances} />
+                  )}
                 </>
               )}
 

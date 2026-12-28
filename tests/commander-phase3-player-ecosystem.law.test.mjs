@@ -380,6 +380,7 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
         return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
       }
       if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
+      if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
       if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
       if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
       if (name.endsWith('/activeYieldUtils')) return activeYieldExports;
@@ -439,6 +440,7 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
       if (name.endsWith('/commanderPublicReads')) return { normalizePublicPromotion: (x) => x };
       if (name.endsWith('/safeExternalHttpUrl.mjs')) return { safeExternalHttpUrl: () => null };
       if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
+      if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
       if (name.endsWith('/PlayerLocaleSwitcher')) return switcherExports;
       if (name.endsWith('/usePlayerLocale')) return usePlayerLocaleExports;
       if (name.includes('playerApiContracts')) return playerApiContracts;

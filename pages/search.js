@@ -1446,7 +1446,7 @@ const styles = {
   container: {
     maxWidth: '1160px',
     margin: '0 auto',
-    padding: '28px 20px 80px',
+    padding: '28px 20px 16px',
   },
   breadcrumbs: {
     display: 'flex',

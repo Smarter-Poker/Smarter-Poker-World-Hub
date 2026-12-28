@@ -6,11 +6,11 @@ import { LISTING_AMENITIES, LISTING_STYLES } from '../../lib/home-games/listingO
 export const listingAmenities = LISTING_AMENITIES;
 export const listingStyles = LISTING_STYLES;
 
-export default function HomeListing({ groupId }) {
-  return groupId ? <ListingEditor key={groupId} groupId={groupId} /> : null;
+export default function HomeListing({ groupId, ...props }) {
+  return groupId ? <ListingEditor key={groupId} groupId={groupId} {...props} /> : null;
 }
 
-function ListingEditor({ groupId }) {
+function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, remember }) {
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState(null);
   const [status, setStatus] = useState('');
@@ -18,26 +18,43 @@ function ListingEditor({ groupId }) {
   const [blocked, setBlocked] = useState(false);
   const [confirmPrompt, setConfirmPrompt] = useState('');
   const operation = useRef(null);
+  const pending = useRef(recovered || null);
+  const changed = !!(saved && form && (saved.listed !== form.listed || saved.accepting !== form.accepting ||
+    JSON.stringify(saved.amenities) !== JSON.stringify(form.amenities)));
+  useEffect(() => {
+    if (changed) remember?.(form);
+    else if (saved && !pending.current) remember?.(null);
+    onDirty?.(busy || changed || !!pending.current);
+  }, [changed, busy, onDirty, form, saved]);
   async function run(changes) {
+    if (changes && locked) return;
     if (operation.current) return;
     const token = {};
     operation.current = token;
     setStatus('');
+    setConfirmPrompt('');
+    onState?.(null);
     setBusy(true);
     try {
       const { supabase } = await import('../../lib/supabase');
       const { data, error } = await supabase.rpc('hg_listing', { p_group_id: groupId, p_changes: changes });
       if (token !== operation.current) return;
       if (error?.message?.includes('OWNER_REQUIRED')) {
+        pending.current = null;
+        remember?.(null);
         setBlocked(true);
         return;
       }
       if (error || !data?.revision) throw new Error('Unable To Confirm Listing');
       setSaved(data);
+      onState?.(data);
       setForm(data);
+      if (changes) { pending.current = null; remember?.(null); onSaved?.(); }
+      else if (pending.current) setStatus('Latest Listing Loaded. Compare With The Unsaved Choices Before Retrying.');
       if (changes) setStatus('Listing Preferences Saved.');
     } catch {
       if (token === operation.current) {
+        if (changes) pending.current = changes;
         setSaved(null);
         setForm(null);
         setStatus(changes ? 'Changes Not Confirmed. Reload The Current Listing Before Editing Again.' : 'Could Not Load Listing.');
@@ -63,7 +80,20 @@ function ListingEditor({ groupId }) {
       saved.fresh ? 'Listed In Poker Near Me' : 'Hidden After Inactivity'} · {saved.verified ? 'Verified Page' : 'Unverified Page'}</p>}
     {saved?.confirmedAt && <p>Last Confirmed {new Date(saved.confirmedAt).toLocaleString()}</p>}
     {saved && !saved.fresh && <p>Post A Group Update To Restore Recent Activity.</p>}
-    {form && <fieldset disabled={busy}>
+    {locked && <p>Save Or Discard Group Changes Before Updating The Listing.</p>}
+    {form && pending.current && <div>
+      <button type="button" className={action} disabled={busy || locked} onClick={() => {
+        const { listed, accepting, amenities } = pending.current;
+        pending.current = null;
+        const restored = { ...saved, listed: !saved.private && listed, accepting, amenities };
+        setForm(restored);
+        setStatus('Check These Choices And Confirm To Save.');
+        onDirty?.(true);
+      }}>Review Unsaved Choices</button>
+      <button type="button" className="sd-button" onClick={() => { pending.current = null; setStatus(''); remember?.(null); onDirty?.(false); }}>Keep Latest Listing</button>
+    </div>}
+    {form && <fieldset disabled={busy || locked}>
+      <fieldset disabled={!!confirmPrompt || !!pending.current}>
       <label className={field}><input type="checkbox" checked={form.listed} disabled={form.private}
         onChange={e => setForm(old => ({ ...old, listed: e.target.checked }))} /> List Publicly In Poker Near Me</label>
       <p>{form.private ? 'Private Groups Stay Off The Public Directory.' : 'Pausing Also Unlists Your Social Page. Approved Members Keep Access.'}</p>
@@ -92,6 +122,8 @@ function ListingEditor({ groupId }) {
         }
         void run({ listed: form.listed, accepting: form.accepting, amenities: form.amenities, revision: form.revision });
       }}>Save And Confirm Listing</button>
+      {changed && <button type="button" className="sd-button" onClick={()=>setForm(saved)}>Discard Listing Edits</button>}
+      </fieldset>
       {confirmPrompt && <div role="dialog" aria-modal="true" aria-label="Confirm Listing Change" className="rounded-xl border border-[#445E77] bg-[#0A1829] p-4 mt-3 space-y-3">
         <p className="text-sky-100">{confirmPrompt}</p>
         <div className="flex gap-2">

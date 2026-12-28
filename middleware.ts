@@ -98,8 +98,6 @@ const AUTH_ALWAYS_ALLOW = [
   '/api/retention/unsubscribe',
   '/api/retention/weekly-games-unsubscribe',
   '/api/retention/weekly-games-confirm',
-  '/api/retention/weekly-games-subscribe',
-  '/hub/weekly-games',
   '/api/news/email-image',
   '/api/news/wire-rss',
   '/api/news/calendar-ics',
@@ -475,7 +473,7 @@ export async function middleware(request: NextRequest) {
           WORKERS_CRON_SECRET: process.env.WORKERS_CRON_SECRET,
           NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
           SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-        }
+        } as unknown as NodeJS.ProcessEnv
       );
       if (decoy) {
         return NextResponse.json({ error: 'Admin routes require authentication.' }, { status: 401 });

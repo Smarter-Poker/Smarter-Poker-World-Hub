@@ -4,7 +4,7 @@
     radial-gradient(ellipse at 70% 0, #13324d, transparent 38%), #07101b;
   color: #edf6ff;
   padding: calc(74px + env(safe-area-inset-top)) 14px
-    calc(105px + env(safe-area-inset-bottom));
+    calc(16px + env(safe-area-inset-bottom));
   font-family: Roboto, Arial, sans-serif;
 }
 .wrap {

@@ -54,6 +54,8 @@
 }
 
 .input {
+    box-sizing: border-box;
+    width: 100%;
     min-height: 44px;
     border-radius: 10px;
     border: 1px solid #8ea4bc;
@@ -102,10 +104,14 @@
 }
 
 .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
     margin: 16px 0 0;
     font-size: 14px;
 }
 
 .links a {
+    padding: 10px 0;
     color: #86daff;
 }

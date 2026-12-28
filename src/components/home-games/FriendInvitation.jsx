@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {getAccessToken,getAuthUserId} from '../../lib/authUtils';
 import {sendPaced,notSentText} from '../../lib/messenger/pacedSend.mjs';
@@ -11,6 +11,15 @@ export default function FriendInvitation({invite}){
   const [confirmTarget,setConfirmTarget]=useState(null);
   const locked=useRef(false);
   const pending=useRef(null);
+  // A reply from Messenger can arrive after revocation, a room switch or
+  // a visibility change. Fence the actual paced send as well as the lookup.
+  const epoch=useRef(0);
+  const actor=useRef(null);
+  useEffect(()=>{
+    const version=++epoch.current;
+    actor.current=getAuthUserId();
+    return ()=>{if (epoch.current===version) epoch.current++;actor.current=null;};
+  },[invite]);
   async function run(id,confirmed=false){
     if(locked.current||used||document.hidden||!navigator.onLine)return;
     const person=id&&list?.find(f=>f.id===id);
@@ -21,26 +30,32 @@ export default function FriendInvitation({invite}){
     locked.current=true;wait(true);tell('');
     try{
       const token=getAccessToken();
-      if(!token)throw new Error();
+      const version=epoch.current;
+      const active=()=>epoch.current===version && actor.current && actor.current===getAuthUserId() &&
+        !document.hidden && navigator.onLine && token && token===getAccessToken();
+      if(!active())throw new Error();
       const headers={Authorization:'Bearer '+token};
       if(!person){
         const response=await fetch('/api/friends?action=list',{headers,cache:'no-store'});
         const result=await response.json();
-        if(!response.ok||!result.success||!Array.isArray(result.data?.friends))throw new Error();
+        if(!active()||!response.ok||!result.success||!Array.isArray(result.data?.friends))throw new Error();
         show(result.data.friends);
         return;
       }
       const sender=getAuthUserId();
       if(!sender||token!==getAccessToken())throw new Error();
       const {data,error}=await supabase.rpc('fn_get_or_create_conversation',{p_user_id:sender,p_other_user_id:id});
-      if(error||!data?.success||!data.conversation_id||document.hidden||token!==getAccessToken())throw new Error();
+      if(!active()||error||!data?.success||!data.conversation_id||document.hidden||token!==getAccessToken())throw new Error();
       // MSGR-PACED-SEND-1: the invitation is marked used only once the send is
       // confirmed. It used to be marked before the send, so one refusal left
       // the form locked with nothing sent. The requestId is kept, so sending
       // again to the same friend can never deliver the invitation twice.
       const message=pending.current?.friend===id?pending.current.message
         :{key:id,conversationId:data.conversation_id,message_type:'text',content:'Join My Home Game · Single-Use Invitation\n'+invite};
-      const outcome=await sendPaced([message],{headers:()=>({Authorization:'Bearer '+token}),maxRefusals:1});
+      const outcome=await sendPaced([message],{headers:()=>{
+        if(!active())throw new Error('Invitation Closed');
+        return {Authorization:'Bearer '+token};
+      },maxRefusals:1});
       if(outcome.sent.length===1){pending.current=null;finish(true);tell('Invitation Sent In Messenger');return;}
       const unsent=outcome.notSent[0];
       // 'failed' means no confirmed answer: it may have arrived, so only the

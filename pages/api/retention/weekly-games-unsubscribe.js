@@ -1,6 +1,6 @@
 /**
- * One-click unsubscribe for Weekly Games.
- * GET shows a confirmation page. POST accepts the mailbox one-click form.
+ * Unsubscribe for Weekly Games. GET shows one Unsubscribe button; POST, from that
+ * button or from the mailbox's own one-click control, unsubscribes.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';

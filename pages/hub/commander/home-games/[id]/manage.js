@@ -53,6 +53,8 @@ export default function ManageHomeGamePage() {
   const [stale, setStale] = useState(false);
   // The group as last read or saved. `group` also holds unsaved typing.
   const savedGroup = useRef(null);
+  const [settingsDraft, setSettingsDraft] = useState(null);
+  const [listingDraft, setListingDraft] = useState(null);
   const [members, setMembers] = useState([]);
   const [events, setEvents] = useState([]);
   const [audience, setAudience] = useState({ total: 0, savers: [] });
@@ -74,6 +76,7 @@ export default function ManageHomeGamePage() {
   const [eventRsvps, setEventRsvps] = useState([]);
   const [rsvpLoading, setRsvpLoading] = useState(false);
   const [socialPageId, setSocialPageId] = useState(null);
+  const [history, setHistory] = useState(null);
   const [pageSlug, setPageSlug] = useState(null);
   const [actionDialog, setActionDialog] = useState(null);
   const [actionDialogBusy, setActionDialogBusy] = useState(false);
@@ -83,6 +86,13 @@ export default function ManageHomeGamePage() {
 
   // Phase 41 - seat reservation + host modals
   const [currentUserId, setCurrentUserId]   = useState(null);
+  const dirty = settingsDraft && settingsDraft.id === id && settingsDraft?.user === currentUserId;
+  useEffect(() => {
+    if ((!dirty && !listingDraft) || typeof window === 'undefined') return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, listingDraft]);
   const [rosterPickerState, setRosterPickerState] = useState(null);
   // shape: { gameId, tableId, seatNumber, maxSeats, occupiedSeats }
   const [createTableState, setCreateTableState]   = useState(null);
@@ -154,8 +164,14 @@ export default function ManageHomeGamePage() {
       setStale(false);
       setMembers(loadedMembers);
       setEvents(loadedEvents);
+      setHistory(Array.isArray(groupData.settings_history) ? groupData.settings_history : null);
       const before = savedGroup.current;
       if (before && before.id !== id) {
+        setExpandedEventId(null); setEventRsvps([]);
+        setSettingsDraft(null);
+        setListingDraft(null);
+        setPageSlug(null);
+        setSocialPageId(null);
         // Another group's rows never stand in for this one's.
         setTournaments([]); setAudience({ total: 0, savers: [] });
       }
@@ -172,14 +188,15 @@ export default function ManageHomeGamePage() {
           .select('id, slug, is_public')
           .eq('linked_entity_type', 'home_group')
           .eq('linked_entity_id', g.id)
-          .eq('page_type', 'home_game')
+          .in('page_type', ['home_game', 'club'])
           .maybeSingle()),
         asked(supabase.rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true })),
         asked(supabase.rpc('hg_group_savers', { p_group: id })),
       ]);
       if (retired()) return;
-      if (!page.error) {
-        setPageSlug(page.data?.is_public ? page.data.slug : null);
+      if (page.error) { setPageSlug(null); setSocialPageId(null); }
+      else {
+        setPageSlug(!g.is_private && g.is_active && page.data?.is_public ? page.data.slug : null);
         setSocialPageId(page.data?.id || null);
       }
       const read = {
@@ -196,6 +213,9 @@ export default function ManageHomeGamePage() {
       // one of those reads used to replace the whole console, and whatever the
       // host was typing. Only an answer that refuses access closes it.
       if (!error?.refused && savedGroup.current?.id === id) { setStale(true); return; }
+      setSettingsDraft(null);
+      setListingDraft(null);
+      setExpandedEventId(null); setEventRsvps([]);
       savedGroup.current = null;
       // The page itself says so and offers Try Again; a toast said it twice.
       setReadError(true);
@@ -407,6 +427,11 @@ export default function ManageHomeGamePage() {
             </div>
         </nav>
 
+        {(dirty || listingDraft?.id === id) && activeTab !== 'settings' && (
+          <button type="button" className="cmd-btn mx-auto block" onClick={() => setActiveTab('settings')}>
+            Review Unsaved Settings
+          </button>
+        )}
         {/* Content */}
         <main id="hg-host-section" className="max-w-4xl mx-auto px-4 py-4">
           {stale && (
@@ -438,7 +463,20 @@ export default function ManageHomeGamePage() {
           )}
           {activeTab === 'saves' && <AudienceTab socialPageId={socialPageId} audience={audience} unread={unread.audience} fetchData={fetchData} />}
           {activeTab === 'settings' && (
-            <SettingsTab id={id} group={group} setGroup={setGroup} savedGroup={savedGroup} members={members} isGroupOwner={isGroupOwner}
+            <SettingsTab key={id+currentUserId} id={id} events={events} currentUserId={currentUserId} schedule={()=>setShowScheduleModal(true)}
+              listingDraft={listingDraft?.id === id && listingDraft?.user === currentUserId ? listingDraft : null} setListingDraft={setListingDraft}
+              draft={dirty ? settingsDraft : null} setDraft={setSettingsDraft}
+              canEdit={isGroupOwner || ['owner','admin'].includes(viewerMembership?.role)}
+              stale={stale} socialPageId={socialPageId} history={isGroupOwner ? history : null}
+              onGroupSaved={updated => {
+                if (savedGroup.current?.id !== updated.id) return;
+                latestRead.current++;
+                savedGroup.current = updated;
+                setGroup(updated);
+                setPageSlug(null);
+                setHistory(null);
+                void fetchData();
+              }} group={group} members={members} isGroupOwner={isGroupOwner}
               pageSlug={pageSlug} router={router} fetchData={fetchData} requestAction={requestAction}
               deletingGroupRef={deletingGroupRef} deleteError={deleteError} setDeleteError={setDeleteError}
               setActiveTab={setActiveTab} setBroadcastOpen={setBroadcastOpen} />
@@ -450,7 +488,7 @@ export default function ManageHomeGamePage() {
       {scheduleOpened.current && <ScheduleEventModal key={id} events={events}
         isOpen={showScheduleModal}
         onClose={() => setShowScheduleModal(false)}
-        onSubmit={() => fetchData()}
+        onSubmit={() => fetchData()} onReview={() => fetchData()}
         group={group}
       />}
 
@@ -479,7 +517,7 @@ export default function ManageHomeGamePage() {
           but the explicit refetch keeps the modal-close → list-update sequence
           tight in slow-network conditions. */}
       {tournamentModal.open && <TournamentEditModal
-        open={tournamentModal.open}
+        open={tournamentModal.open} group={group} onReview={() => fetchData()}
         mode={tournamentModal.mode}
         groupId={id}
         tournament={tournamentModal.target}

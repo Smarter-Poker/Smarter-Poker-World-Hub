@@ -44,13 +44,18 @@ export function homeGameUrl(g) {
   if (!g || typeof g !== 'object') return '/hub/home-games';
   const slug = g.slug || g.host_social_page_slug || g.home_group_slug || null;
   if (slug && typeof slug === 'string') {
-    return `/hub/home-games/${encodeURIComponent(slug)}`;
+    const profile = `/hub/home-games/${encodeURIComponent(slug)}`;
+    // Daily tournaments carry distinct synthetic venue and occurrence
+    // identifiers. Only the occurrence may select a reservation.
+    const eventId = g.seat_event_id || (g.is_home_game && typeof g.id === 'string' && g.id.startsWith('home_game_')
+      ? g.id.slice('home_game_'.length) : null);
+    return eventId ? `${profile}?seatEvent=${encodeURIComponent(eventId)}` : profile;
   }
   const code = g.club_code || g.home_group_club_code || null;
   if (code && typeof code === 'string') {
     return `/home-game/${encodeURIComponent(code)}`;
   }
-  const id = g.id || g.group_id || g.home_group_id || null;
+  const id = g.home_group_id || g.group_id || g.id || null;
   if (id) return `/hub/venues/${encodeURIComponent(id)}`;
   return '/hub/home-games';
 }

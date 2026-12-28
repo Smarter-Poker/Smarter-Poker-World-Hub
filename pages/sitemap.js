@@ -412,7 +412,7 @@ export default function HtmlSitemapPage({
 
       <UniversalHeader />
 
-      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '36px 20px 80px' }}>
+      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '36px 20px 16px' }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
           <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
           {' / '}

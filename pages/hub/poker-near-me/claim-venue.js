@@ -201,7 +201,7 @@ export default function CommanderClaimVenuePage() {
           minHeight: 'calc(100vh - 64px)',
           background: '#0b1120',
           color: '#f8fafc',
-          padding: '28px 16px 64px',
+          padding: '28px 16px 16px',
         }}
       >
         <div style={{ maxWidth: '860px', margin: '0 auto' }}>

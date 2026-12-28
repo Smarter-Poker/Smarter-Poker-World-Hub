@@ -51,6 +51,8 @@ import {
   clearUserScopedStudyNotesOnSignOut,
   loadLastVisitedForReader,
   saveLastVisitedForReader,
+  flushPendingReaderPosition,
+  resetReaderPositionCoalescer,
   hydrateAcademyStudyNotes,
 } from '../src/lib/academy/studyNotesSync.js';
 import { ACADEMY_LAST_VISITED_KEY } from '../src/lib/academy/academyPrefs.js';
@@ -193,7 +195,26 @@ function createAcademyGradeHandler(deps = {}) {
   };
 }
 const { createAcademyLabRunHandler } = loadNextApiModule('pages/api/training/academy/lab-run.js');
-const { loadAcademyProgressSnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
+const { loadAcademyProgressSnapshot, dailyStudySnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
+
+test('daily study counts only the correct receipt types on the current Chicago day', () => {
+  const now = new Date('2027-01-01T05:55:00Z');
+  const prior = '2026-12-31T05:55:00Z';
+  const recent = '2027-01-01T03:01:00Z';
+  const empty = { date: '2026-12-31', warmup: false, lesson: false, assessment: false };
+  assert.deepEqual(dailyStudySnapshot([
+    { status: 'completed', completed_at: prior },
+    { status: 'in_progress', completed_at: recent },
+    { status: 'completed', completed_at: 'invalid' },
+  ], [{ assessment_type: 'placement', graded_at: recent }], [{ assessment_type: 'warmup', graded_at: prior }], now), empty);
+  const attempts = [{ assessment_type: 'phase_exam', target_id: 'phase-4', graded_at: recent }];
+  const warmups = [{ assessment_type: 'warmup', graded_at: recent }];
+  const lessons = [{ status: 'completed', completed_at: recent }];
+  assert.deepEqual(dailyStudySnapshot(lessons, attempts, warmups, now),
+    { ...empty, warmup: true, lesson: true, assessment: true });
+  assert.deepEqual(dailyStudySnapshot(lessons, attempts, warmups, new Date('2027-01-01T06:00:00Z')),
+    { ...empty, date: '2027-01-01' });
+});
 const { ALLOWED_EVENT_TYPES, createAcademyTelemetryHandler } = loadNextApiModule(
   'pages/api/training/academy/telemetry.js'
 );
@@ -439,6 +460,26 @@ function createStatefulAcademyDb(initial = {}, intercept = null) {
           milestone_key: args.p_milestone_key, badge_slug: args.p_badge_slug, diamonds_awarded: args.p_diamonds_awarded,
           award_reason: args.p_award_reason, awarded_at: pass.graded_at });
         return { data: !had, error: null };
+      }
+      if (name === 'fn_upsert_academy_reader_position') {
+        const existing = state.training_tool_records.find(
+          (row) => row.user_id === args.p_user_id && row.tool_id === 'academy-study-notes' && row.record_key === 'reader-position'
+        );
+        if (!existing) {
+          state.training_tool_records.push({
+            id: 'tr-' + nextId++,
+            user_id: args.p_user_id,
+            tool_id: 'academy-study-notes',
+            record_key: 'reader-position',
+            record_type: 'reader-position',
+            data: args.p_data,
+            updated_at: args.p_updated_at,
+          });
+        } else if (String(existing.updated_at) < String(args.p_updated_at)) {
+          existing.data = args.p_data;
+          existing.updated_at = args.p_updated_at;
+        }
+        return { data: true, error: null };
       }
       assert.equal(name, 'record_academy_pass_milestone');
       const pass = state.academy_assessment_attempts.find(row => row.id === args.p_attempt_id && row.user_id === args.p_user_id && row.passed);
@@ -889,7 +930,8 @@ test('4. telemetry + admin/academy-analytics support placement_start, placement_
     else globalThis.window = prevWindow;
   }
 
-  assert.equal(postedPayloads.length, 7);
+  const deliveredEvents = postedPayloads.flatMap((p) => (Array.isArray(p.events) ? p.events : [p]));
+  assert.equal(deliveredEvents.length, 7);
   for (const packId of ['pack_nine-max', 'pack_multiway', 'pack_plo', 'pack_bubble', 'pack_live-rules']) {
     assert.ok(
       db.state.academy_funnel_events.some((e) => e.phase_id === packId),
@@ -1858,9 +1900,12 @@ test('an earlier save acknowledgement cannot erase a newer failed study edit', a
   } finally { globalThis.window = previous; }
 });
 
-test('only members send a visible teaching bookmark, and an older acknowledgement cannot change the current page', async t => {
+test('only members send a visible teaching bookmark, rapid page turns coalesce, and an older acknowledgement cannot change the current page', async t => {
   const previousWindow = globalThis.window;
-  t.after(() => { globalThis.window = previousWindow; });
+  t.after(() => {
+    resetReaderPositionCoalescer();
+    globalThis.window = previousWindow;
+  });
   const store = new Map();
   globalThis.window = { localStorage: {
     getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
@@ -1869,23 +1914,26 @@ test('only members send a visible teaching bookmark, and an older acknowledgemen
   const requests = [];
   const transport = (url, options) => new Promise(resolve => { requests.push({ url, options, resolve }); });
   saveLastVisitedForReader({ ...entry, readerPage: 3 }, null, transport);
+  await flushPendingReaderPosition({ keepalive: true });
   assert.equal(requests.length, 0);
   const first = saveLastVisitedForReader({ ...entry, readerPage: 3 }, 'member', transport);
   const previous = saveLastVisitedForReader({ ...entry, readerPage: 2 }, 'member', transport);
   assert.ok(previous.visitedAt > first.visitedAt);
-  assert.equal(requests.length, 2);
-  for (const [index, request] of requests.entries()) {
-    assert.equal(request.url, '/api/training/tool-records');
-    assert.equal(request.options.keepalive, true);
-    const body = JSON.parse(request.options.body);
-    assert.equal(body.expectedUserId, 'member');
-    assert.deepEqual(body.payload, { lastVisited: [first, previous][index] });
-  }
-  requests[1].resolve({ ok: true });
+  // Rapid back-to-back page turns coalesce to one latest-wins POST rather than
+  // hammering /api/training/tool-records on every page flip.
+  assert.equal(requests.length, 0);
+  const flushed = flushPendingReaderPosition({ keepalive: true });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/training/tool-records');
+  assert.equal(requests[0].options.keepalive, true);
+  const body = JSON.parse(requests[0].options.body);
+  assert.equal(body.expectedUserId, 'member');
+  assert.deepEqual(body.payload, { lastVisited: previous });
   requests[0].resolve({ ok: true });
-  await Promise.resolve();
+  await flushed;
   assert.equal(loadLastVisitedForReader('member').readerPage, 2);
   saveLastVisitedForReader({ ...entry, readerPage: 1 }, 'member', async () => { throw Error('offline'); });
+  await flushPendingReaderPosition({ keepalive: true });
   assert.equal(loadLastVisitedForReader('member').readerPage, 1);
   assert.equal(loadLastVisitedForReader('another'), null);
 });

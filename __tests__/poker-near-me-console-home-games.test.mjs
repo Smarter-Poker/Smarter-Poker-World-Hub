@@ -68,7 +68,7 @@ function homeGamesLocationFixture(saved = {}) {
   }).outputText;
   const storage = new Map(Object.entries(saved));
   const window = new EventTarget();
-  const gps = []; const reverse = []; const events = [];
+  const gps = []; const reverse = []; const events = []; const discovery = [];
   window.addEventListener('sp_user_gps_updated', () => events.push('updated'));
   const component = () => null;
   const module = { exports: {} };
@@ -77,7 +77,8 @@ function homeGamesLocationFixture(saved = {}) {
     window, navigator: { geolocation: { getCurrentPosition: (success, error) => gps.push({ success, error }) } },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     fetch: (url, options) => {
-      if (url.startsWith('https://nominatim')) return new Promise((resolve, reject) => reverse.push({ resolve, reject, options }));
+      if (url.startsWith('/api/public/home-games/discover?')) discovery.push({ url, options });
+      if (url.startsWith('https://nominatim')) return new Promise((resolve, reject) => reverse.push({ resolve, reject, options, url }));
       return Promise.resolve({ ok: true, json: async () => ({ success: true, groups: [], pagination: { has_more: false } }) });
     },
     require(specifier) {
@@ -106,7 +107,7 @@ function homeGamesLocationFixture(saved = {}) {
   let tree;
   const act = renderer.act;
   return {
-    storage, window, gps, reverse, events, act,
+    storage, window, gps, reverse, events, act, discovery,
     async mount() { await act(async () => { tree = renderer.create(React.createElement(module.exports.default)); }); },
     async unmount() { await act(async () => tree?.unmount()); },
     click(label) { return act(async () => tree.root.findAllByType('button').find(node => node.props['aria-label'] === label || node.findAllByType('span').some(span => span.children.includes(label))).props.onClick()); },
@@ -154,7 +155,7 @@ test('actual Home Games accepts only its newest GPS request and ignores callback
     await fixture.click('Clear Location'); await fixture.click('Enable GPS'); await fixture.position(1, 41.878, -87.629);
     await fixture.position(0, 34.05, -118.24); assert.equal(fixture.reverse.length, 2, 'a superseded GPS callback never starts another lookup');
     await fixture.geocode(1, 'Chicago', 'Illinois'); await fixture.geocode(0, 'Austin', 'Texas');
-    assert.equal(fixture.label(), 'Chicago, IL'); assert.equal(JSON.parse(fixture.storage.get('sp-user-gps')).lat, 41.878);
+    assert.equal(fixture.label(), 'Chicago, IL'); assert.equal(JSON.parse(fixture.storage.get('sp-user-gps')).lat, 41.88);
     await fixture.unmount(); await fixture.position(1, 34.05, -118.24);
     assert.equal(fixture.reverse.length, 2, 'unmounted GPS callback never starts another reverse lookup');
   } finally { await fixture.unmount(); }
@@ -249,7 +250,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
 }
 
 const publicGroupFixture = {
-  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', is_private: false,
+  id: 'group-a', name: 'Scoped Game', club_code: 'SHARE1', created_at: new Date().toISOString(), is_private: false,
   is_active: true, owner: { id: 'host-a', display_name: 'Host' },
 };
 const publicPageFixture = {
@@ -326,6 +327,43 @@ test('a code share link honors the linked page unlisting and bypasses schedule r
   assert.equal(res.body.data.group.is_private, true);
   assert.equal(res.body.data.upcoming_games.length, 0);
   assert.match(res.headers['Cache-Control'], /no-store/);
+});
+
+test('revoked listings expose only the invitation identity through either public profile', async () => {
+  for (const [path, query] of [
+    ['pages/api/public/home-game/[code].js', { code: 'SHARE1' }],
+    ['pages/api/public/home-games/[slug].js', { slug: 'scoped-game' }],
+  ]) {
+    for (const blocked of [{ is_public: null }, { is_public: false }, { home_listing: { paused: true } }, { expired: true }]) {
+      const result = await runPublicHomeGameHandler(path, {
+        commander_home_groups: [blocked.expired ? { ...publicGroupFixture, created_at: '2001-01-01' } : publicGroupFixture],
+        social_pages: [{ ...publicPageFixture, ...blocked, description: 'Unlisted details' }],
+        commander_home_games: { error: { message: 'schedule must not be read' } },
+      }, query);
+      assert.equal(result.statusCode, 200);
+      assert.equal(result.body.data.group.is_private, true);
+      assert.equal(result.body.data.group.club_code, 'SHARE1');
+      assert.equal(result.body.data.upcoming_games.length, 0);
+      assert.doesNotMatch(JSON.stringify(result.body), /Unlisted details/);
+    }
+  }
+});
+
+test('past starts cannot fill the public profile window before future games are selected', async () => {
+  const event = { group_id: 'group-a', status: 'scheduled', start_time: '19:00', timezone: 'UTC' };
+  const atDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const games = Array.from({ length: 51 }, (_, i) => ({ ...event, id: 'old' + i, scheduled_date: atDay(-1) }));
+  games.push(...Array.from({ length: 23 }, (_, i) => ({ ...event, id: 'live' + i, scheduled_date: atDay(i + 1) })));
+  for (const [path, query] of [
+    ['pages/api/public/home-game/[code].js', { code: 'SHARE1' }],
+    ['pages/api/public/home-games/[slug].js', { slug: 'scoped-game' }],
+  ]) {
+    const result = await runPublicHomeGameHandler(path, {
+      commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture], commander_home_games: games,
+    }, query);
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(Array.from(result.body.data.upcoming_games, (g) => g.id), games.slice(51, 71).map(g => g.id));
+  }
 });
 
 test('both public profile APIs distinguish missing groups from dependency failures', async () => {
@@ -435,9 +473,10 @@ test('creation distinguishes confirmed, unconfirmed and undated tournament plans
 
 test('public social page/author reads cannot reveal Home Games posts after privacy or unlisting changes', async () => {
   const file = 'pages/api/social/pages/posts.js';
-  for (const restriction of ['private', 'unlisted', 'inactive']) {
+  for (const restriction of ['private', 'unlisted', 'inactive', 'paused', 'unknown']) {
     const tables = {
-      social_pages: [{ ...publicPageFixture, is_public: restriction !== 'unlisted' }],
+      social_pages: [{ ...publicPageFixture, is_public: restriction === 'unknown' ? null : restriction !== 'unlisted',
+        home_listing: { paused: restriction === 'paused' } }],
       commander_home_groups: [{ ...publicGroupFixture, is_private: restriction === 'private', is_active: restriction !== 'inactive' }],
       social_page_posts: [{ id: 'post-a', page_id: 'page-a', author_id: 'host-a', visibility: 'public', is_approved: true, content: 'Restricted Content' }],
     };
@@ -775,10 +814,10 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
 test('Home Game cards always navigate, isolate nested keys, and explain signed-out saving', () => {
   const index = read(PUBLIC_INDEX);
 
-  assert.ok(
-    (index.match(/router\.push\(homeGameUrl\(venue\)\)/g) || []).length >= 2,
-    'map markers and cards both use the UUID-safe canonical URL builder',
-  );
+  assert.match(index, /onVenueClick=\{\(venue\) => router\.push\(homeGameUrl\(venue\)\)/, 'marker uses the UUID-safe canonical URL');
+  assert.match(index, /onNavigate=\{destination => router\.push\(destination \|\| homeGameUrl\(venue\)\)/, 'card uses the same canonical fallback');
+  assert.match(index, /seatLink = hasNextGame && venue\.slug && venue\.next_game_id && !venue\.next_game_rsvp_closed\s*\? homeGameUrl\(\{ slug: venue\.slug, seat_event_id: venue\.next_game_id \}\) : null/);
+  assert.match(index, /e\.stopPropagation\(\); if \(onNavigate\) onNavigate\(seatLink\)/);
   assert.match(index, /role="link"/);
   assert.match(index, /e\.target === e\.currentTarget && e\.key === 'Enter'/);
   assert.match(index, /favoriteRequiresSignIn=\{!userId\}/);
@@ -1126,4 +1165,111 @@ test('closed games remain listed without bookable seats and partial pins are rem
   assert.match(profile,/if \(seatRequestsClosed\(match\)\)[^;]+;\s*else setSeatEvent\(match\)/);
   assert.match(profile,/disabled=\{closed\}/);
   assert.match(read('src/components/home-games/TournamentList.jsx'),/disabled=\{t.rsvp_closed\}/);
+});
+
+
+test('Home Games sends only general locations to maps, discovery, storage and the geocoder', async () => {
+  const fixture = homeGamesLocationFixture({'sp-user-gps': JSON.stringify({lat:41.87855,lng:-87.62943,label:'123 Private Way',time:Date.now()})});
+  try {
+    await fixture.mount();
+    assert.equal(fixture.location().lat,41.88);
+    assert.equal(fixture.label(),'General Location');
+    await fixture.click('Clear Location');
+    await fixture.click('Enable GPS');
+    await fixture.position(0,30.26735,-97.74312);
+    assert.equal(fixture.location().lat,30.27);
+    const reverse = fixture.reverse[0];
+    assert.deepEqual([...new URL(reverse.url).searchParams.values()],['30.27','-97.74','json','10']);
+    assert.equal(reverse.options.referrerPolicy,'no-referrer');
+    await fixture.geocode(0,'Austin','Texas');
+    assert.equal(JSON.parse(fixture.storage.get('sp-user-gps')).lng,-97.74);
+    assert.ok(fixture.discovery.length);
+    for (const {url,options} of fixture.discovery) {
+      assert.doesNotMatch(url,/41\.87855|87\.62943|30\.26735|97\.74312/);
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.headers?.Authorization,undefined);
+    }
+  } finally { await fixture.unmount(); }
+});
+
+function publicRules(fetch) {
+  const source = read(PUBLIC_SLUG);
+  const code = source.slice(source.indexOf('function formatStakesLine('),source.indexOf('export default function PublicHomeGamePage'));
+  const context = vm.createContext({
+    fetch, SITE_URL:'https://smarter.poker', GAME_TYPE_LABELS:{}, FREQUENCY_LABELS:{},
+    DEFAULT_EVENT_IMAGE:'image',deriveEventEndDate:value=>value,deriveOfferValidFrom:value=>value,
+  });
+  vm.runInContext(code,context);
+  return context;
+}
+
+test('the public profile and search metadata agree on guests, closure and withheld events',()=>{
+  const rules=publicRules();
+  const page={slug:'friday',name:'Friday'},group={id:'group'};
+  const game={id:'event',status:'scheduled',scheduled_date:'2099-01-01',buyin_min:60,format:'tournament',max_players:9,rsvp_yes:2,rsvp_seats:8};
+  const event=patch=>rules.buildJsonLd({page,group,upcoming_games:[{...game,...patch}]}).find(row=>row['@type']==='Event');
+  assert.equal(event({}).remainingAttendeeCapacity,1);
+  assert.equal(event({}).offers.availability,'https://schema.org/InStock');
+  assert.equal(event({rsvp_seats:9}).offers.availability,'https://schema.org/SoldOut');
+  for(const patch of [{rsvps_closed:true},{rsvp_closed:true},{rsvp_closes_at:'invalid'},{rsvp_closes_at:'2020-01-01'}]) {
+    assert.equal(event(patch).offers.availability,'https://schema.org/OutOfStock');
+    assert.equal(event(patch).remainingAttendeeCapacity,0);
+  }
+  assert.equal(rules.buildJsonLd({page,group:{...group,is_private:true},upcoming_games:[game]}).length,0);
+});
+
+test('public sharing rechecks the same group, event and visibility without account credentials',async()=>{
+  const page={slug:'friday',name:'Friday'},group={id:'g'},game={id:'event',status:'confirmed'};
+  const data={page,group,upcoming_games:[game]};
+  let live=data;
+  const requests=[];
+  const rules=publicRules(async(url,options)=>{
+    requests.push({url,options});
+    return {ok:true,json:async()=>({success:true,data:live})};
+  });
+  assert.equal(await rules.verifiedShare(page,group,game.id),true);
+  assert.equal(requests[0].url,'/api/public/home-games/friday?preview=1');
+  assert.equal(requests[0].options.credentials,'omit');
+  assert.equal(requests[0].options.cache,'no-store');
+  for(const patch of [{group:{id:'other'}},{page:{...page,name:'Renamed'}},{group:{...group,is_private:true}},
+    {page:{...page,home_listing:{paused:true}}},{upcoming_games:[]},{upcoming_games:[{...game,rsvp_closed:true}]}]) {
+    live={...data,...patch};
+    assert.equal(await rules.verifiedShare(page,group,game.id),false);
+  }
+});
+
+test('a seat receipt must belong to this event and pending requests cannot claim host confirmation',()=>{
+  const {seatReceipt}=publicRules();
+  const data={event:{id:'event'},rsvp:{response:'yes',is_confirmed:true},membership:{status:'approved'},wait_for_host_approval:false};
+  const receipt=patch=>seatReceipt({success:true,data:{...data,...patch}},'event');
+  assert.equal(receipt({}).confirmed,true);
+  assert.equal(receipt({membership:{status:'pending'}}).confirmed,false);
+  assert.equal(receipt({rsvp:{response:'waitlist',is_confirmed:true}}).confirmed,false);
+  for(const patch of [{membership:null},{event:{id:'other'}},{rsvp:{}},{membership:{status:'banned'}}]) assert.equal(receipt(patch),null);
+  const page=read(PUBLIC_SLUG);
+  const submit=page.slice(page.indexOf('const submitSeatRequest = async'),page.indexOf('const isOwnerViewing'));
+  assert.ok(submit.indexOf('seatRequestLockRef.current = true;')>=0);
+  assert.ok(submit.indexOf('seatRequestLockRef.current = true;')<submit.indexOf('await getAccessToken()'));
+  assert.match(submit,/finally\s*\{\s*seatRequestLockRef.current = false/);
+  assert.match(page,/RoomProfile key=\{JSON\.stringify\(\[data\?\.page\?\.slug,data\?\.group\?\.id,!!data\?\.group\?\.is_private,identity\]/);
+});
+
+test('host conversation honors refusal and locks repeated taps', async () => {
+  const profile = read(PUBLIC_SLUG);
+  const body = profile.slice(profile.indexOf('  const handleMessageHost = async'), profile.indexOf('  const handleAddFriend = async'));
+  const pushes = [], calls = [], alerts = [];
+  const context = vm.createContext({
+    host: { id: 'h' }, getAccessToken: async () => 'fake', mounted: { current: true },
+    messageLockRef: { current: false }, setMessageBusy() {},
+    fetch: async () => {
+      calls.push('send');
+      return { ok: false, json: async () => ({ success: false }) };
+    },
+    toast: { error: m => alerts.push(m) }, router: { push: u => pushes.push(u) },
+  });
+  vm.runInContext(body + ';this.run=handleMessageHost', context);
+  await Promise.all([context.run(), context.run()]);
+  assert.equal(calls.length, 1);
+  assert.equal(pushes.length, 0);
+  assert.equal(alerts.length, 1);
 });

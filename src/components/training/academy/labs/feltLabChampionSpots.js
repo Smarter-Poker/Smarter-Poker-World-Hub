@@ -138,7 +138,9 @@ export function publicChampionSpot(spot, index) {
     situation: cfg.villainActionText,
     options: championSpotActions(cfg).map((action) => ({
       action,
-      label: cfg.pushOrFold && action === 'raise' ? 'Push All In' : ACTION_LABEL[action],
+      label: cfg.pushOrFold && action === 'raise'
+        ? cfg.raiseSize === hand.startingStack ? 'Push All In' : 'Raise To Put The Blinds All In'
+        : street === 'preflop' && action === 'bet' ? 'Raise' : ACTION_LABEL[action],
     })),
   };
 }

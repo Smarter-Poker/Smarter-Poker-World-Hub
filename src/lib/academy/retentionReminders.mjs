@@ -281,7 +281,7 @@ export function isDayTwoLearner(enrollment, today) {
 /** Title and body for the day-2 reminder. No emoji, no dashes. */
 export function buildDayTwoMessage({ streakAtRisk = false, streakDays = 0 } = {}) {
   const streak = wholeNumber(streakDays);
-  const keep = streakAtRisk && streak > 0 ? ` It also keeps your ${streak} day streak.` : '';
+  const keep = streakAtRisk && streak > 0 ? ` Finish it today to extend your streak of ${countLabel(streak, 'day')}.` : '';
   return {
     title: 'Day 2 Of Your Poker Academy',
     body: `You started yesterday. Your next lesson takes about five minutes.${keep}`,
@@ -304,8 +304,8 @@ export function buildReminderMessage({ streakAtRisk, streakDays, dueCount, recen
   const streak = wholeNumber(streakDays);
   const recent = Math.min(wholeNumber(recentDueCount), due);
   if (streakAtRisk) {
-    const keep = `Three minutes keeps your ${streak} day streak.`;
-    let lead = 'Study today to stay on track.';
+    const keep = `Finish a new lesson or complete a lab today to extend your streak of ${countLabel(streak, 'day')}.`;
+    let lead = 'Your streak is at risk.';
     if (recent > 0) lead = recentDueSentence(recent, due);
     else if (due > 0) lead = dueSentence(due);
     return {

@@ -1071,6 +1071,13 @@ export default async function handler(req, res) {
         venues: outputVenues,
       };
       res.setHeader('Vary', 'Accept-Encoding');
+      // Keep the default private response and skip ETag replay for host-controlled listings.
+      if (commanderBridge.homeGameVenues?.length) {
+        res.setHeader('CDN-Cache-Control', 'private, no-store');
+        res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
+        if (req.method === 'HEAD' && typeof res.end === 'function') return res.status(200).end();
+        return res.status(200).json(livePayload);
+      }
       if (countsOnlyMode && !req.query?._rt && !payloadMetadata.degraded && !commanderDegraded && !truncated) {
         res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
         res.setHeader('CDN-Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');

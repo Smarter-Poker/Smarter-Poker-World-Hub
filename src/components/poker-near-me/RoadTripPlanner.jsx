@@ -12,6 +12,7 @@ import {
     addPokerMapLayers,
     createPokerMapSession,
     createPokerMarkerLayer,
+    POKER_MAP_DETAIL_ZOOM,
     loadPokerMapRuntime,
     resetPokerMapRuntime,
 } from '../../lib/poker-near-me/mapRuntime';
@@ -467,7 +468,7 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                 // Venue names stay legible: labels print only once the route is
                 // zoomed close enough for them not to collide.
                 const updateLabelVisibility = () => {
-                    mapContainer?.classList.toggle('vmp-labels-hidden', map.getZoom() < 9);
+                    mapContainer?.classList.toggle('vmp-labels-hidden', map.getZoom() < POKER_MAP_DETAIL_ZOOM);
                 };
                 map.on('zoomend', updateLabelVisibility);
 
@@ -486,7 +487,6 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                     map,
                     clusteringAvailable: runtime.clusteringAvailable,
                     iconCreateFunction: (cluster) => createPokerClusterIcon(L, cluster, { variant: 'compact' }),
-                    disableClusteringAtZoom: 9,
                 });
                 const venueMarkers = (routeResult.venues || [])
                     .map(v => ({ v, coords: toLeafletLatLng(v?.latitude ?? v?.lat, v?.longitude ?? v?.lng) }))

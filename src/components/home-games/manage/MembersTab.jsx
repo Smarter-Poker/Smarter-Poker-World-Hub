@@ -4,6 +4,7 @@ import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import HomeCommunity from '../HomeCommunity';
+import MembershipCheck from '../MembershipCheck';
 import HomeRoster from '../HomeRoster';
 import { FlagUnderage } from '../HostTools';
 import ReputationChip from '../ReputationChip';
@@ -32,6 +33,8 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
         <p className="text-sm text-[#9FB3C8]">
           {isPending ? 'Pending Approval' : `Joined ${new Date(member.joined_at || member.created_at).toLocaleDateString()}`}
         </p>
+        {!isPending && member.status === 'approved' && typeof member.id === 'string' && /^[a-f0-9-]{36}$/i.test(member.id) &&
+          <p className="text-xs text-[#9FB3C8]">Roster Reference · {member.id.slice(-8).toUpperCase()}</p>}
         {isPending && member.user_id && <ReputationChip userId={member.user_id} />}
         {!isPending && !isHost && flagGroupId && member.user_id && <FlagUnderage groupId={flagGroupId} userId={member.user_id} name={member.profiles?.display_name} />}
       </div>
@@ -163,6 +166,7 @@ export default function MembersTab({
 
   return (
     <div className="space-y-4">
+      {isGroupStaff && <MembershipCheck key={id+currentUserId} groupId={id} members={approvedMembers}/>}
       {isGroupStaff && <HomeRoster key={id+currentUserId} groupId={id}/> }
       <HomeCommunity groupId={id} userId={currentUserId} manage />
       {pendingMembers.length > 0 && (

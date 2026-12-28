@@ -9,6 +9,8 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import { supabase } from '../../../../src/lib/supabase';
 import { getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { publicPromotionsUrl, publicVenueGamesUrl, normalizePublicPromotion, normalizePublicGame } from '../../../../src/lib/commanderPublicReads';
 import {
   CheckCircle,
@@ -22,6 +24,7 @@ import {
 export default function PlayerCheckInPage() {
   const router = useRouter();
   const { venueId } = router.query;
+  const { t } = usePlayerLocale();
 
   const [venue, setVenue] = useState(null);
   const [games, setGames] = useState([]);
@@ -161,7 +164,7 @@ export default function PlayerCheckInPage() {
               <div className="cmd-icon-box cmd-icon-box-glow mx-auto mb-3">
                 <MapPin className="w-6 h-6" />
               </div>
-              <h1 className="text-xl font-extrabold text-white tracking-wider">Check In</h1>
+              <h1 className="text-xl font-extrabold text-white tracking-wider">{t('checkin_title')}</h1>
             </div>
           </header>
           <main className="max-w-lg mx-auto px-4 py-12 text-center">
@@ -235,6 +238,10 @@ export default function PlayerCheckInPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {error && (
             <div className="p-4 bg-[#EF4444]/10 border-2 border-[#EF4444] rounded-xl flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-[#EF4444] flex-shrink-0 mt-0.5" />
@@ -244,7 +251,7 @@ export default function PlayerCheckInPage() {
 
           {/* Check-in Button */}
           <div className="cmd-panel text-center">
-            <h2 className="font-bold text-white uppercase tracking-wide text-sm mb-2">Ready To Play?</h2>
+            <h2 className="font-bold text-white uppercase tracking-wide text-sm mb-2">{t('checkin_title')}</h2>
             <p className="text-sm text-[#9FB3C8] mb-4">
               Check In To Start Tracking Your Session And Earn Rewards
             </p>
@@ -258,7 +265,7 @@ export default function PlayerCheckInPage() {
               ) : (
                 <>
                   <CheckCircle className="w-6 h-6" />
-                  Check In Now
+                  {t('kiosk_check_in')}
                 </>
               )}
             </button>

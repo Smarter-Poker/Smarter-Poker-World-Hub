@@ -12,6 +12,7 @@
  *   showTypePrefs? render the per-category list (default true)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { rememberLockTest, checkLockTest } from '../../lib/push/lockTestResult.mjs';
 import AttentionSettings from './AttentionSettings';
 import JoinDeliverySettings from './JoinDeliverySettings';
 import Switch from '../ui/Switch';
@@ -63,6 +64,23 @@ function DevicePreferences({
     const [subscribed, setSubscribed] = useState(false);
     const [busy, setBusy] = useState(false);
     const [lockTest, setLockTest] = useState(null);
+    const lockRequest = useRef(false);
+    const checkVersion = useRef(0);
+    const refreshLockTest = useCallback(async () => {
+        const version = ++checkVersion.current;
+        const result = await checkLockTest(account);
+        if (version === checkVersion.current && result) setLockTest(result);
+    }, [account]);
+
+    useEffect(() => {
+        const refresh = () => { if (!document.hidden) refreshLockTest(); };
+        refresh();
+        document.addEventListener('visibilitychange', refresh);
+        return () => {
+            checkVersion.current++;
+            document.removeEventListener('visibilitychange', refresh);
+        };
+    }, [refreshLockTest]);
     const [testing, setTesting] = useState(false);
     const [prefs, setPrefs] = useState({});
     const [muteAll, setMuteAll] = useState(false);
@@ -244,16 +262,21 @@ function DevicePreferences({
     };
 
     const handleLockTest = async () => {
-        if (testing || lockTest || muteAll) return;
+        if (testing || lockRequest.current || muteAll || getAuthUserId() !== account) return;
+        lockRequest.current = true;
         setTesting(true);
         try {
             const result = await requestLockScreenTest();
+            if (getAuthUserId() !== account) return;
+            const pending = rememberLockTest(account, result);
             if (!mounted.current) return;
-            if (result?.testId) setLockTest(result);
+            checkVersion.current++;
+            if (pending) setLockTest(pending);
             else toast('error', 'Check notification permissions and device enrollment.');
         } catch {
             if (mounted.current) toast('info', 'Request unconfirmed. Check this phone before trying again.');
         } finally {
+            lockRequest.current = false;
             if (mounted.current) setTesting(false);
         }
     };
@@ -449,11 +472,28 @@ function DevicePreferences({
             )}
             {subscribed && !muteAll && (
                 <div className="mt-3 rounded-xl border border-sky-300/30 bg-gradient-to-b from-slate-800 to-slate-950 p-3 shadow-lg">
-                    {lockTest ? (
-                        <p role="status" className="text-sm text-white">
-                            Close The App And Lock This Phone Now. Look For Lock Screen Test {lockTest.testId} In About {lockTest.delaySeconds} Seconds. Delivery Is Unconfirmed.
-                        </p>
-                    ) : (
+                    {lockTest && (
+                        <div className="mb-3 text-sm text-white">
+                            <p role="status">
+                                Lock Screen Test {lockTest.testId}.{' '}
+                                {lockTest.stage === 'accepted'
+                                    ? 'This Device Received The Test And Accepted The Notification. Only You Can Confirm Where It Appeared.'
+                                    : lockTest.stage === 'received'
+                                        ? 'This Device Received The Test But Could Not Show The Notification.'
+                                        : lockTest.stage === 'pending'
+                                            ? 'Close The App And Lock This Phone Now. Reopen Settings After 40 Seconds To Check Delivery.'
+                                            : 'No Matching Device Receipt Yet. Check Notification Center.'}
+                            </p>
+                            {!lockTest.saved && <p>Device Storage Unavailable. Check The Lock Screen Directly.</p>}
+                            {lockTest.saved && ['pending', 'unknown'].includes(lockTest.stage) && (
+                                <button type="button" onClick={refreshLockTest}
+                                    className="mt-2 min-h-11 w-full rounded-lg border border-sky-200/40 bg-slate-900 px-3 text-sm font-semibold text-white">
+                                    Check This Test
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    {(!lockTest || !lockTest.saved || lockTest.stage !== 'pending') && (
                         <button type="button" disabled={testing || busy || loadingPrefs} onClick={handleLockTest}
                             className="min-h-11 w-full rounded-lg border border-sky-200/40 bg-gradient-to-b from-blue-600 to-blue-950 px-3 py-2 text-sm font-semibold text-white shadow-inner disabled:opacity-50">
                             Test Lock Screen In 40 Seconds

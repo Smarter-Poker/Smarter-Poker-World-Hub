@@ -194,3 +194,14 @@ test('the lesson id names the same activity group as the activity index, for eve
   for (const bad of [null, '', 'lesson-6-1-1', 'lesson-1-1', 'intro', 'lesson-1-1-1x']) assert.equal(authoredGroupForLesson(bad), null, String(bad));
   assert.equal(authoredGroupForLesson('lesson-c2-anything'), 'course-2');
 });
+
+test('in a full six-handed deal the small blind also receives the first card', () => {
+  const page = AUTHORED_ACTIVITY_GROUPS['phase-1']['find-button-and-blinds'][0];
+  for (const [activity, rule] of [
+    [page.en, /posts the small blind and receives the first card/i],
+    [page.es, /pone la ciega pequeña y recibe la primera carta/i],
+  ]) {
+    assert.deepEqual(activity.answer, ['b', 'c', 'a']);
+    assert.match(activity.explain, rule);
+  }
+});

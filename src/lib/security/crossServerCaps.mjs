@@ -137,3 +137,11 @@ export function weeklyGamesSignupLimit({ ownerId = null, callerKey = null } = {}
         windowSeconds: WEEKLY_GAMES_SIGNUP_WINDOW_SECONDS,
     };
 }
+
+/**
+ * The same route mails an address its caller has not proved is theirs, so the
+ * address has its own count whoever asks: three in a day, then nothing.
+ */
+export function weeklyGamesAddressLimit(addressHash) {
+    return { key: addressHash ? `weekly-games-to:${addressHash}` : null, max: 3, windowSeconds: 86400 };
+}

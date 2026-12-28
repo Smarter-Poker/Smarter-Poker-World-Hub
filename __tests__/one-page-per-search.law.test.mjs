@@ -200,6 +200,7 @@ const REVIEWED = [
   ['/learn/famous-hands', '/guides/features/a-readers-map-of-the-learning-library/famous-hands', 'The archive itself against an article on how to study a hand in it.'],
   ['/learn/best-poker-players-of-all-time', '/guides/features/a-readers-map-of-the-learning-library/player-profiles-and-rankings', 'The ranking itself against an article on how to read it.'],
   ['/guides/research/live-poker-rooms', '/guides/research/live-poker-rooms-2026', 'The newest edition against the permanent page of one dated edition.'],
+  ['/club-commander/vs-blind-valet', '/club-commander/vs-blinds-are-up', 'Two distinct competing home-game products: Blind Valet (web league software) vs. Blinds Are Up (standalone mobile blind timer app).'],
 ];
 const pairKey = (a, b) => [a, b].sort().join(' | ');
 const reviewed = new Map(REVIEWED.map(([a, b, reason]) => [pairKey(a, b), reason]));
