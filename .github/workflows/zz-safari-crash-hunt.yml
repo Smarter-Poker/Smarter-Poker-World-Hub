@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2]
-        variant: [hints, motion]
+        n: [1, 2, 3, 4]
+        variant: [none]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -34,7 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 52062331399 -n browser-build -D "$RUNNER_TEMP/b" -R "$GITHUB_REPOSITORY"
+          gh run download 52198181404 -n browser-build -D "$RUNNER_TEMP/b" -R "$GITHUB_REPOSITORY"
           zstd -dc "$RUNNER_TEMP/b/build.tar" | tar xf -
       - name: Hunt
         timeout-minutes: 30
