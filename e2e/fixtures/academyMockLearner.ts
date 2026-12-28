@@ -348,6 +348,7 @@ export async function installMockAuthAndAcademyRoutes(
       const items = getAssessmentQuestions('placement', 'placement');
       return route.fulfill({ json: { success: true, targetId: 'placement', questions: items.map(sanitizeQuestionForClient) } });
     }
+    const attempt = reqUrl.searchParams.get('attempt') || crypto.randomUUID();
     const previous = order().previousUnit(targetId);
     await route.fulfill({
       status: 200,
@@ -355,6 +356,7 @@ export async function installMockAuthAndAcademyRoutes(
       body: JSON.stringify({
         success: true,
         targetId,
+        attempt: { id: attempt, token: attempt },
         previousHref: previous ? previous.href + (previous.kind === 'lesson' ? '&' : '?') + 'step=last' : null,
         passedBefore: Boolean(passed[targetId]),
         nextHref: passed[targetId] ? order().nextAfter(targetId).href : null,
