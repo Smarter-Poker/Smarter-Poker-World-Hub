@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 83);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 83);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 83);
+  assert.equal(signatureMerch.length, 92);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 92);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 92);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -156,7 +156,9 @@ test('Silver King prints and embroidered Champion windbreakers use their own app
   assert.deepEqual(shorts.map(item => item.key).sort(), ['shorts-01', 'shorts-02', 'shorts-03', 'shorts-04', 'shorts-05', 'shorts-06']);
   const kings = shorts.filter(item => item.key >= 'shorts-04');
   const jackets = signatureMerch.filter(item => item.key.startsWith('windbreaker-'));
-  assert.deepEqual(jackets.map(item => item.key), ['windbreaker-01', 'windbreaker-02', 'windbreaker-03']);
+  assert.deepEqual(jackets.map(item => item.key), [
+    'windbreaker-04', 'windbreaker-05', 'windbreaker-06', 'windbreaker-01', 'windbreaker-02', 'windbreaker-03',
+  ]);
   const images = new Set();
   for (const [i, item] of kings.entries()) {
     assert.equal(item.name, 'Smarter.Poker Fleece Shorts · ' + ['Heather Grey', 'White', 'Black'][i] + ' Silver King');
@@ -164,7 +166,12 @@ test('Silver King prints and embroidered Champion windbreakers use their own app
     assert.match(item.description, /Silver King crest printed on the front of the wearer’s left leg.*IND20SRT/);
     assert.doesNotMatch(item.description, /embroid|wordmark/i);
   }
-  for (const [i, item] of jackets.entries()) {
+  for (const [i, item] of jackets.slice(0, 3).entries()) {
+    assert.equal(item.name, 'Smarter.Poker Windbreaker · ' + ['Graphite', 'Navy', 'Black'][i] + ' Silver King');
+    assert.equal(item.launchUsd, 89);
+    assert.match(item.description, /simplified Silver King crest.*left chest.*3\.76 × 4 inches.*flat, unlimited-color embroidery.*Champion CO200/);
+  }
+  for (const [i, item] of jackets.slice(3).entries()) {
     assert.equal(item.name, 'Smarter.Poker Windbreaker · ' + ['Graphite Onyx', 'Navy Platinum', 'Black Sapphire'][i]);
     assert.equal(item.launchUsd, 89);
     const thread = ['black', 'white and grey', 'white and blue'][i];
@@ -180,7 +187,7 @@ test('Silver King prints and embroidered Champion windbreakers use their own app
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
     images.add(bytes.toString('base64'));
   }
-  assert.equal(images.size, 6);
+  assert.equal(images.size, 9);
 });
 
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
@@ -263,9 +270,25 @@ test('the printed Royal Circuit tee identifies the low right sleeve print', () =
   assert.ok(item.includes("Black tee with the Royal Circuit poker graphic and Smarter.Poker printed on one line low on the wearer’s right sleeve."));
 });
 
-test('the 13 sleeve designs have two real, product-specific WebP views with truthful captions', () => {
-  const tops = signatureMerch.filter(i => /^(polo-|signature-tee-)/.test(i.key));
-  assert.equal(tops.length, 13);
+test('six $49 long sleeve tees pair the approved front with a right forearm wordmark', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('long-sleeve-'));
+  assert.equal(items.length, 6);
+  for (const [i, item] of items.entries()) {
+    const fabric = ['Carbon Grey', 'Harbor Blue', 'Black'][i % 3];
+    const design = i < 3 ? 'Wordmark' : 'Silver King';
+    assert.equal(item.key, 'long-sleeve-0' + (i + 1));
+    assert.equal(item.name, `Smarter.Poker Long Sleeve Tee · ${fabric} ${design}`);
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 49);
+    assert.match(item.description, i < 3 ? /one-line Smarter\.Poker wordmark on the front/ : /Silver King crest on the front/);
+    assert.match(item.description, /single line of Smarter\.Poker lettering.*wearer’s right forearm, about 8 inches above the cuff.*DTFlex.*Cotton Heritage MC1186.*S–3XL/);
+    assert.deepEqual(alternateMerchPhoto(item), { image: item.rightSleeveImage, label: 'Right Sleeve' });
+  }
+});
+
+test('the 19 sleeve designs have two real, product-specific WebP views with truthful captions', () => {
+  const tops = signatureMerch.filter(i => /^(polo-|signature-tee-|long-sleeve-)/.test(i.key));
+  assert.equal(tops.length, 19);
   const fronts = new Set();
   for (const item of signatureMerch) {
     if (!tops.includes(item)) {
@@ -284,5 +307,5 @@ test('the 13 sleeve designs have two real, product-specific WebP views with trut
     assert.notEqual(front, right);
     fronts.add(front);
   }
-  assert.equal(fronts.size, 13);
+  assert.equal(fronts.size, 19);
 });
