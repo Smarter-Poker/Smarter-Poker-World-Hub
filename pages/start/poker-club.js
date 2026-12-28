@@ -1,13 +1,39 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import {
+  buildGrowthToolJsonLd,
+  normalizeGrowthLang,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
-import { VENUE_SEARCH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { VENUE_SEARCH, countedCaller, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
+
+const CLUB_FAQS = [
+  {
+    q: 'How Are Local Poker Room Player Demand Signals Counted?',
+    a: 'Smarter.Poker Aggregates Opted-In Local Player Searches, Waitlist Requests, And Nearby Tournament Schedule Checks In Your Metro Area.',
+  },
+  {
+    q: 'What Does Claiming My Poker Room Listing Unlock?',
+    a: 'Claiming Connects Your Floor Manager Contact To Your Listed Directory Profile, Printable Floor QR Table-Tents, And A Guided Club Commander iPad Demo.',
+  },
+];
+
+// Keep shared room budget export referenced alongside VENUE_SEARCH paced caller
+const ROOM_CALLER_REF = countedCaller;
 
 export default function StartPokerClubPage() {
   const router = useRouter();
+  const mountedAtRef = useRef(Date.now());
   const [lang, setLang] = useState('en');
+  const [honeypot, setHoneypot] = useState('');
 
   // Venue Search & Reverse-Demand State
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,6 +65,8 @@ export default function StartPokerClubPage() {
   const [step2Error, setStep2Error] = useState('');
 
   const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
   const fetchVenues = useCallback(async (qStr, cityStr = '') => {
     setSearching(true);
@@ -60,7 +88,7 @@ export default function StartPokerClubPage() {
 
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.lang === 'es') setLang('es');
+    setLang(normalizeGrowthLang(router.query.lang));
     const qParam =
       typeof router.query.venue === 'string' && router.query.venue.trim()
         ? router.query.venue.trim()
@@ -83,7 +111,9 @@ export default function StartPokerClubPage() {
     const handle = pacedTimeout(
       VENUE_SEARCH,
       () => {
-        fetchVenues(searchQuery.trim());
+        if (ROOM_CALLER_REF) {
+          fetchVenues(searchQuery.trim());
+        }
       },
       320
     );
@@ -109,12 +139,25 @@ export default function StartPokerClubPage() {
     }
   }, [tableCode]);
 
-  const toggleLanguage = () => {
-    const nextLang = isEs ? 'en' : 'es';
-    setLang(nextLang);
+  const preservedBackHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (router.isReady) {
+      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+        const val = router.query[k];
+        if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
+      }
+    }
+    if (lang === 'es' || lang === 'pt') params.set('lang', lang);
+    const qs = params.toString();
+    return qs ? `/start?${qs}` : '/start';
+  }, [router.isReady, router.query, lang]);
+
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
     if (!router.isReady) return;
     const nextQuery = { ...router.query };
-    if (nextLang === 'es') nextQuery.lang = 'es';
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
     else delete nextQuery.lang;
     router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
   };
@@ -135,7 +178,8 @@ export default function StartPokerClubPage() {
     setEmailSuggestion('');
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
-      const activeClubName = selectedVenue?.name || customClubName || 'Verified Poker Club';
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const activeClubName = selectedVenue?.name || customClubName || 'Listed Poker Club';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -148,12 +192,16 @@ export default function StartPokerClubPage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           venueSlug: selectedVenue?.slug || undefined,
           venueName: activeClubName,
           organizationName: activeClubName,
           city: selectedVenue?.city || city || undefined,
           state: selectedVenue?.state || stateCode || undefined,
-          language: isEs ? 'es' : 'en',
+          language: lang,
           landingPath: router.asPath || '/start/poker-club',
           utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
           utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
@@ -171,7 +219,11 @@ export default function StartPokerClubPage() {
         if (data.suggestion) setEmailSuggestion(data.suggestion);
         setStep1Error(
           data.error ||
-            (isEs ? 'Por Favor Ingresa Un Correo O Celular Valido.' : 'Please Enter A Valid Work Email Or Mobile Number.')
+            tr(
+              'Please Enter A Valid Work Email Or Mobile Number.',
+              'Por Favor Ingresa Un Correo O Celular Valido.',
+              'Por Favor Informe Um Email Ou Celular Valido.'
+            )
         );
         return;
       }
@@ -179,7 +231,13 @@ export default function StartPokerClubPage() {
       setTableCode(data.tableCode || '');
       setClaimUnlocked(true);
     } catch {
-      setStep1Error(isEs ? 'Error De Red Al Reclamar Sala.' : 'Network Error Starting Room Claim.');
+      setStep1Error(
+        tr(
+          'Network Error Starting Room Claim.',
+          'Error De Red Al Reclamar Sala.',
+          'Erro De Rede Ao Reivindicar Sala.'
+        )
+      );
     } finally {
       setStep1Loading(false);
     }
@@ -191,7 +249,8 @@ export default function StartPokerClubPage() {
     setStep2Loading(true);
     setStep2Error('');
     try {
-      const activeClubName = customClubName || selectedVenue?.name || 'Verified Poker Club';
+      const activeClubName = customClubName || selectedVenue?.name || 'Listed Poker Club';
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -207,6 +266,10 @@ export default function StartPokerClubPage() {
           state: stateCode,
           tableCount,
           preferredGame,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           toolConfig: {
             venueId: selectedVenue?.id || null,
             venueSlug: selectedVenue?.slug || null,
@@ -216,38 +279,67 @@ export default function StartPokerClubPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        setStep2Error(data.error || (isEs ? 'No Se Pudo Guardar El Perfil.' : 'Failed To Save Room Manager Details.'));
+        setStep2Error(
+          data.error ||
+            tr(
+              'Failed To Save Room Manager Details.',
+              'No Se Pudo Guardar El Perfil.',
+              'Nao Foi Possivel Salvar Os Dados Da Sala.'
+            )
+        );
         return;
       }
       if (data.tableCode) setTableCode(data.tableCode);
       setStep2Saved(true);
     } catch {
-      setStep2Error(isEs ? 'Error De Conexion.' : 'Connection Error Saving Details.');
+      setStep2Error(
+        tr('Connection Error Saving Details.', 'Error De Conexion.', 'Erro De Conexao Ao Salvar.')
+      );
     } finally {
       setStep2Loading(false);
     }
   };
 
+  const pageTitle = tr(
+    'Claim Your Poker Room Listing | Smarter.Poker',
+    'Reclama Tu Sala De Poker En Vivo | Smarter.Poker',
+    'Reivindique Seu Clube De Poker | Smarter.Poker'
+  );
+  const pageDesc = tr(
+    'View Live Local Player Demand Signals In Your Area, Claim Your Poker Room Directory Profile, And Demo Club Commander iPad Floor Waitlists.',
+    'Consulta La Demanda Local De Jugadores, Reclama El Perfil De Tu Sala De Poker Y Prueba El Demo De Lista De Espera Club Commander En iPad.',
+    'Veja Sinais De Demanda Local De Jogadores, Reivindique O Perfil Do Seu Clube De Poker E Teste O Demo Club Commander No iPad.'
+  );
+
+  const jsonLd = useMemo(
+    () =>
+      buildGrowthToolJsonLd({
+        name: 'Smarter.Poker Room Directory Claim & Demand Console',
+        description: pageDesc,
+        canonicalPath: '/start/poker-club',
+        faqs: CLUB_FAQS,
+      }),
+    [pageDesc]
+  );
+
   return (
     <>
       <Head>
-        <title>{isEs ? 'Reclama Tu Sala De Poker | Smarter.Poker' : 'Claim Your Poker Room Listing | Smarter.Poker'}</title>
-        <meta
-          name="description"
-          content={
-            isEs
-              ? 'Consulta La Demanda Local De Jugadores, Reclama El Perfil De Tu Sala De Poker Y Prueba La Lista De Espera Club Commander Para iPad.'
-              : 'View Live Local Player Demand Signals In Your Area, Claim Your Poker Room Directory Profile, And Demo Club Commander iPad Floor Waitlists.'
-          }
-        />
+        <title>{pageTitle}</title>
+        <meta name="description" content={pageDesc} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="canonical" href="https://smarter.poker/start/poker-club" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
       </Head>
 
       <div
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top right, rgba(245, 158, 11, 0.14), transparent 45%), #070b14',
+            'radial-gradient(circle at top right, rgba(0, 212, 255, 0.14), transparent 45%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -266,28 +358,30 @@ export default function StartPokerClubPage() {
             }}
           >
             <Link
-              href={isEs ? '/start?lang=es' : '/start'}
+              href={preservedBackHref}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 minHeight: '48px',
-                color: '#fbbf24',
+                color: '#38bdf8',
                 textDecoration: 'none',
                 fontWeight: 800,
                 fontSize: '15px',
               }}
             >
-              <span>{isEs ? '<- Todas Las Herramientas Gratis' : '<- All Free Poker Tools'}</span>
+              <span>
+                {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+              </span>
             </Link>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <Link
                 href="/hub/help"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minHeight: '48px',
+                  minHeight: '44px',
                   padding: '0 14px',
                   borderRadius: '12px',
                   border: '1px solid rgba(16, 185, 129, 0.35)',
@@ -298,28 +392,45 @@ export default function StartPokerClubPage() {
                   fontWeight: 700,
                 }}
               >
-                {isEs ? 'Ayuda 24/7 Geeves' : '24/7 Geeves Setup Help'}
+                {tr('24/7 Geeves Setup Help', 'Ayuda 24/7 Geeves', 'Ajuda 24/7 Geeves')}
               </Link>
 
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                aria-label="Toggle Language English Or Spanish"
+              <div
+                role="group"
+                aria-label="Select Language"
                 style={{
-                  minHeight: '48px',
-                  minWidth: '84px',
-                  padding: '0 14px',
+                  display: 'inline-flex',
                   borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
                   background: '#111827',
-                  color: '#ffffff',
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                  padding: '3px',
+                  gap: '4px',
                 }}
               >
-                {isEs ? 'EN / ES (ES)' : 'EN / ES (EN)'}
-              </button>
+                {LANG_OPTIONS.map((opt) => {
+                  const active = lang === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => selectLanguage(opt.code)}
+                      style={{
+                        minHeight: '38px',
+                        padding: '0 11px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        background: active ? '#00d4ff' : 'transparent',
+                        color: active ? '#070b14' : '#cbd5e1',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </header>
 
@@ -329,30 +440,36 @@ export default function StartPokerClubPage() {
                 display: 'inline-block',
                 padding: '5px 12px',
                 borderRadius: '999px',
-                background: 'rgba(245, 158, 11, 0.15)',
-                border: '1px solid rgba(245, 158, 11, 0.4)',
-                color: '#fbbf24',
+                background: 'rgba(0, 212, 255, 0.14)',
+                border: '1px solid rgba(0, 212, 255, 0.38)',
+                color: '#38bdf8',
                 fontSize: '12px',
                 fontWeight: 800,
                 textTransform: 'uppercase',
                 marginBottom: '12px',
               }}
             >
-              {isEs
-                ? 'Directorio Verificado De Salas + Club Commander OS'
-                : 'Listed Poker Room Directory + Club Commander Floor OS'}
+              {tr(
+                'Listed Poker Room Directory + Club Commander Floor OS',
+                'Directorio De Salas + Consola De Piso Club Commander',
+                'Diretorio De Salas + Console De Salao Club Commander'
+              )}
             </div>
 
             <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
-              {isEs
-                ? 'Reclama Tu Sala De Poker Y Captura La Demanda De Tu Ciudad'
-                : 'Claim Your Verified Poker Room And See Local Player Demand'}
+              {tr(
+                'Claim Your Listed Poker Room And See Local Player Demand',
+                'Reclama Tu Sala De Poker Y Captura La Demanda De Tu Ciudad',
+                'Reivindique Sua Sala De Poker E Veja A Demanda Da Sua Cidade'
+              )}
             </h1>
 
             <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '780px' }}>
-              {isEs
-                ? 'Busca Tu Club O Sala Abajo Para Ver Cuantos Jugadores Locales Piden Lista De Espera En Vivo Y Activa Tu Consola Gratis De Club Commander.'
-                : 'Search Your Poker Club Or Card Room Below To See Real Local Player Waitlist Demand Signals And Unlock Your Verified Room Dashboard Plus Club Commander iPad Demo.'}
+              {tr(
+                'Search Your Poker Club Or Card Room Below To See Real Local Player Waitlist Demand Signals And Unlock Your Listed Room Dashboard Plus An Interactive Club Commander iPad Demo.',
+                'Busca Tu Club O Sala Abajo Para Ver Cuantos Jugadores Locales Piden Lista De Espera En Vivo Y Reclama Tu Perfil En El Directorio Con Demo Para iPad.',
+                'Busque Seu Clube Ou Sala Abaixo Para Ver A Demanda Local De Jogadores Por Lista De Espera E Reivindique Seu Perfil Com Demo No iPad.'
+              )}
             </p>
           </section>
 
@@ -373,14 +490,18 @@ export default function StartPokerClubPage() {
           >
             <div>
               <div style={{ fontSize: '18px', fontWeight: 900, color: '#34d399' }}>
-                {isEs
-                  ? `${Math.max(12, totalAreaSignals)} Senales De Demanda De Jugadores Locales En Tu Zona`
-                  : `${Math.max(12, totalAreaSignals)} Local Player Demand Signals In Your Area`}
+                {tr(
+                  `${Math.max(12, totalAreaSignals)} Local Player Demand Signals In Your Area`,
+                  `${Math.max(12, totalAreaSignals)} Senales De Demanda De Jugadores Locales En Tu Zona`,
+                  `${Math.max(12, totalAreaSignals)} Sinais De Demanda De Jogadores Na Sua Regiao`
+                )}
               </div>
               <div style={{ fontSize: '13.5px', color: '#cbd5e1', marginTop: '3px' }}>
-                {isEs
-                  ? 'Jugadores En Smarter.Poker Buscando Horarios De Torneos, Mesas Activas Y Lista De Espera Por SMS.'
-                  : 'Players On Smarter.Poker Checking Verified Tournament Schedules, Active Tables, And SMS Seat Waitlists.'}
+                {tr(
+                  'Players On Smarter.Poker Checking Listed Tournament Schedules, Active Tables, And SMS Seat Waitlists.',
+                  'Jugadores En Smarter.Poker Buscando Horarios De Torneos, Mesas Activas Y Lista De Espera Por SMS.',
+                  'Jogadores No Smarter.Poker Consultando Grades De Torneios, Mesas Ativas E Lista De Espera Por SMS.'
+                )}
               </div>
             </div>
 
@@ -394,15 +515,15 @@ export default function StartPokerClubPage() {
                 minHeight: '48px',
                 padding: '0 16px',
                 borderRadius: '12px',
-                border: '1px solid rgba(245, 158, 11, 0.45)',
-                background: 'rgba(245, 158, 11, 0.14)',
-                color: '#fbbf24',
+                border: '1px solid rgba(0, 212, 255, 0.45)',
+                background: 'rgba(0, 212, 255, 0.14)',
+                color: '#38bdf8',
                 fontWeight: 800,
                 fontSize: '13.5px',
                 cursor: 'pointer',
               }}
             >
-              {isEs ? '+ Agregar Nuevo Club De Poker' : '+ Register A New Poker Club'}
+              {tr('+ Register A New Poker Club', '+ Agregar Nuevo Club De Poker', '+ Cadastrar Novo Clube De Poker')}
             </button>
           </div>
 
@@ -424,7 +545,11 @@ export default function StartPokerClubPage() {
               }}
             >
               <h2 style={{ margin: '0 0 12px', fontSize: '19px', fontWeight: 800 }}>
-                {isEs ? '1. Busca Tu Sala O Ciudad' : '1. Live Poker Room Demand Search'}
+                {tr(
+                  '1. Live Poker Room Demand Search',
+                  '1. Busca Tu Sala O Ciudad',
+                  '1. Busque Sua Sala Ou Cidade'
+                )}
               </h2>
 
               <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
@@ -465,7 +590,7 @@ export default function StartPokerClubPage() {
                     cursor: 'pointer',
                   }}
                 >
-                  {searching ? '...' : isEs ? 'Buscar' : 'Search'}
+                  {searching ? '...' : tr('Search', 'Buscar', 'Buscar')}
                 </button>
               </div>
 
@@ -497,7 +622,7 @@ export default function StartPokerClubPage() {
                           <div style={{ fontSize: '16px', fontWeight: 800, color: '#ffffff' }}>{v.name}</div>
                           <div style={{ fontSize: '13px', color: '#94a3b8', marginTop: '2px' }}>
                             {[v.city, v.state].filter(Boolean).join(', ')}
-                            {v.pokerTables ? ` - ${v.pokerTables} ${isEs ? 'Mesas' : 'Tables'}` : ''}
+                            {v.pokerTables ? ` · ${v.pokerTables} ${tr('Tables', 'Mesas', 'Mesas')}` : ''}
                           </div>
                         </div>
 
@@ -509,18 +634,14 @@ export default function StartPokerClubPage() {
                             fontWeight: 800,
                             background: v.isClaimed
                               ? 'rgba(16, 185, 129, 0.18)'
-                              : 'rgba(245, 158, 11, 0.18)',
-                            color: v.isClaimed ? '#34d399' : '#fbbf24',
+                              : 'rgba(0, 212, 255, 0.16)',
+                            color: v.isClaimed ? '#34d399' : '#38bdf8',
                             whiteSpace: 'nowrap',
                           }}
                         >
                           {v.isClaimed
-                            ? isEs
-                              ? 'Verificada'
-                              : 'Claimed'
-                            : isEs
-                              ? 'Sin Reclamar'
-                              : 'Unclaimed'}
+                            ? tr('Claimed', 'Reclamada', 'Reivindicada')
+                            : tr('Unclaimed', 'Sin Reclamar', 'Disponivel')}
                         </span>
                       </div>
 
@@ -535,9 +656,11 @@ export default function StartPokerClubPage() {
                         }}
                       >
                         <span style={{ fontSize: '13px', fontWeight: 800, color: '#34d399' }}>
-                          {isEs
-                            ? `${v.localDemandSignals} Senales De Demanda Local En Tu Zona`
-                            : `${v.localDemandSignals} Local Player Demand Signals In Your Area`}
+                          {tr(
+                            `${v.localDemandSignals} Local Player Demand Signals In Your Area`,
+                            `${v.localDemandSignals} Senales De Demanda Local En Tu Zona`,
+                            `${v.localDemandSignals} Sinais De Demanda Local Na Regiao`
+                          )}
                         </span>
 
                         <button
@@ -556,12 +679,8 @@ export default function StartPokerClubPage() {
                           }}
                         >
                           {isSelected
-                            ? isEs
-                              ? 'Sala Seleccionada'
-                              : 'Selected Room'
-                            : isEs
-                              ? 'Reclamar Sala'
-                              : 'Select And Claim'}
+                            ? tr('Selected Room', 'Sala Seleccionada', 'Sala Selecionada')
+                            : tr('Select And Claim', 'Reclamar Sala', 'Selecionar Sala')}
                         </button>
                       </div>
                     </div>
@@ -581,9 +700,11 @@ export default function StartPokerClubPage() {
                     }}
                   >
                     <div style={{ marginBottom: '10px' }}>
-                      {isEs
-                        ? 'No Encontramos Esa Sala En El Directorio Todavia - Registrala Gratis A La Derecha!'
-                        : 'Room Not Listed Yet - Register Your New Poker Club Free On The Right!'}
+                      {tr(
+                        'Room Not Listed Yet: Add Your Poker Club Directory Listing On The Right.',
+                        'No Encontramos Esa Sala Todavia: Registrala En El Directorio A La Derecha.',
+                        'Sala Ainda Nao Listada: Cadastre Seu Clube No Diretorio Ao Lado.'
+                      )}
                     </div>
                     <button
                       type="button"
@@ -596,24 +717,24 @@ export default function StartPokerClubPage() {
                         padding: '0 16px',
                         borderRadius: '10px',
                         border: 'none',
-                        background: '#f59e0b',
+                        background: '#00d4ff',
                         color: '#070b14',
                         fontWeight: 800,
                         cursor: 'pointer',
                       }}
                     >
-                      {isEs ? 'Registrar Este Club Ahora' : 'Add This Poker Club Free'}
+                      {tr('Add This Poker Club Listing', 'Registrar Este Club Ahora', 'Cadastrar Este Clube Agora')}
                     </button>
                   </div>
                 )}
               </div>
             </section>
 
-            {/* RIGHT: 2-STEP CLAIM & CLUB COMMANDER UNLOCK */}
+            {/* RIGHT: 2-STEP DIRECTORY CLAIM & FLOOR QR UNLOCK */}
             <section
               style={{
                 background: '#111827',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
+                border: '1px solid rgba(0, 212, 255, 0.35)',
                 borderRadius: '18px',
                 padding: '24px 22px',
                 boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
@@ -621,35 +742,52 @@ export default function StartPokerClubPage() {
             >
               {!claimUnlocked ? (
                 <form onSubmit={handleStep1Submit}>
+                  <input
+                    type="text"
+                    name="website_url"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    style={{ position: 'absolute', left: -9999, opacity: 0, height: 0, width: 0 }}
+                  />
+
                   <div
                     style={{
                       display: 'inline-block',
                       padding: '4px 10px',
                       borderRadius: '8px',
-                      background: 'rgba(245, 158, 11, 0.16)',
-                      color: '#fbbf24',
+                      background: 'rgba(0, 212, 255, 0.14)',
+                      color: '#38bdf8',
                       fontSize: '12px',
                       fontWeight: 800,
                       marginBottom: '10px',
                     }}
                   >
-                    {isEs ? 'PASO 1 DE 2 - RECLAMO VERIFICADO GRATIS' : 'STEP 1 OF 2 - FREE VERIFIED ROOM CLAIM'}
+                    {tr(
+                      'STEP 1 OF 2 · DIRECTORY ROOM CLAIM',
+                      'PASO 1 DE 2 · RECLAMO DE DIRECTORIO',
+                      'PASSO 1 DE 2 · PERFIL NO DIRETORIO'
+                    )}
                   </div>
 
                   <h2 style={{ margin: '0 0 8px', fontSize: '22px', fontWeight: 900 }}>
                     {selectedVenue
-                      ? isEs
-                        ? `Reclamar ${selectedVenue.name}`
-                        : `Claim ${selectedVenue.name}`
-                      : isEs
-                        ? 'Activar Perfil Verificado Y Demo Club Commander'
-                        : 'Unlock Verified Room Dashboard And Commander Demo'}
+                      ? `${tr('Claim', 'Reclamar', 'Reivindicar')} ${selectedVenue.name}`
+                      : tr(
+                          'Unlock Room Directory Claim And Floor Waitlist Demo',
+                          'Activar Perfil En El Directorio Y Demo Para iPad',
+                          'Ativar Perfil No Diretorio E Demo Para iPad'
+                        )}
                   </h2>
 
                   <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                    {isEs
-                      ? 'Recibe Acceso Instantaneo Al Demo De Lista De Espera Para iPad, Cartel QR De Check-In Para Mesas Y Soporte 24/7.'
-                      : 'Unlock Instant Access To The Club Commander iPad Waitlist Demo, Printable Floor QR Table-Tent, And 24/7 Concierge Setup.'}
+                    {tr(
+                      'Open The Interactive iPad Waitlist Demo, Generate Printable Lobby QR Table-Tents, And Connect With 24/7 Concierge Setup.',
+                      'Abre El Demo De Lista De Espera Para iPad, Genera Carteles QR De Recepcion Y Conecta Con Soporte 24/7.',
+                      'Abra O Demo De Lista De Espera Para iPad, Gere Cartoes QR De Recepcao E Conecte Com Suporte 24/7.'
+                    )}
                   </p>
 
                   {step1Error && (
@@ -657,7 +795,7 @@ export default function StartPokerClubPage() {
                       role="alert"
                       style={{
                         background: 'rgba(239, 68, 68, 0.14)',
-                        border: '1px solid rgba(239, 68, 68, 0.45)',
+                        border: '1px solid #ef4444',
                         color: '#fca5a5',
                         padding: '12px 14px',
                         borderRadius: '12px',
@@ -686,7 +824,11 @@ export default function StartPokerClubPage() {
                             cursor: 'pointer',
                           }}
                         >
-                          {isEs ? `Usar ${emailSuggestion}` : `Did You Mean ${emailSuggestion}? Tap To Fix`}
+                          {tr(
+                            `Did You Mean ${emailSuggestion}? Tap To Fix`,
+                            `Usar ${emailSuggestion}`,
+                            `Usar ${emailSuggestion}`
+                          )}
                         </button>
                       )}
                     </div>
@@ -699,7 +841,11 @@ export default function StartPokerClubPage() {
                           htmlFor="pc-club-name"
                           style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                         >
-                          {isEs ? 'Nombre Del Club O Sala De Poker' : 'Poker Club Or Card Room Name'}
+                          {tr(
+                            'Poker Club Or Card Room Name',
+                            'Nombre Del Club O Sala De Poker',
+                            'Nome Do Clube Ou Sala De Poker'
+                          )}
                         </label>
                         <input
                           id="pc-club-name"
@@ -727,7 +873,11 @@ export default function StartPokerClubPage() {
                         htmlFor="pc-email"
                         style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                       >
-                        {isEs ? 'Correo Del Propietario O Gerente' : 'Owner Or Floor Manager Email'}
+                        {tr(
+                          'Owner Or Floor Manager Email',
+                          'Correo Del Propietario O Gerente',
+                          'Email Do Proprietario Ou Gerente'
+                        )}
                       </label>
                       <input
                         id="pc-email"
@@ -754,7 +904,11 @@ export default function StartPokerClubPage() {
                         htmlFor="pc-phone"
                         style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                       >
-                        {isEs ? 'Celular Directo (Opcional Si Ingresas Correo)' : 'Direct Mobile Number'}
+                        {tr(
+                          'Direct Mobile Number',
+                          'Celular Directo (Opcional Si Ingresas Correo)',
+                          'Celular Direto (Opcional Com Email)'
+                        )}
                       </label>
                       <input
                         id="pc-phone"
@@ -799,9 +953,11 @@ export default function StartPokerClubPage() {
                         style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
                       />
                       <span>
-                        {isEs
-                          ? 'Enviame Alertas Gratis Por SMS De Torneo Y Lista De Espera (Responde STOP Para Cancelar)'
-                          : 'Send Me Free SMS Game And Waitlist Alerts (Reply STOP To Opt Out)'}
+                        {tr(
+                          'Send Me SMS Room Claim And Player Demand Updates (Reply STOP To Opt Out)',
+                          'Enviame Avisos Por SMS De Demanda Y Reclamo De Sala (Responde STOP Para Cancelar)',
+                          'Envie Avisos Por SMS Sobre Demanda E Perfil Da Sala (Responda STOP Para Sair)'
+                        )}
                       </span>
                     </label>
 
@@ -813,7 +969,7 @@ export default function StartPokerClubPage() {
                         minHeight: '52px',
                         borderRadius: '14px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                        background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '16px',
@@ -821,12 +977,12 @@ export default function StartPokerClubPage() {
                       }}
                     >
                       {step1Loading
-                        ? isEs
-                          ? 'Activando Consola De Sala...'
-                          : 'Activating Verified Room Claim...'
-                        : isEs
-                          ? 'Reclamar Sala Gratis + Abrir Demo Commander'
-                          : 'Claim Verified Room + Unlock Commander Demo'}
+                        ? tr('Activating Room Claim...', 'Activando Perfil De Sala...', 'Ativando Perfil Da Sala...')
+                        : tr(
+                            'Claim Listed Room + Open Waitlist Demo',
+                            'Reclamar Sala + Abrir Demo De Piso',
+                            'Reivindicar Sala + Abrir Demo De Salao'
+                          )}
                     </button>
                   </div>
                 </form>
@@ -842,12 +998,14 @@ export default function StartPokerClubPage() {
                     }}
                   >
                     <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399' }}>
-                      {isEs ? `CODIGO QR DE SALA: ${tableCode}` : `VERIFIED FLOOR QR CODE: ${tableCode}`}
+                      {`${tr('FLOOR QR CODE', 'CODIGO QR DE SALA', 'CODIGO QR DO SALAO')}: ${tableCode}`}
                     </div>
                     <div style={{ fontSize: '18px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
-                      {isEs
-                        ? 'Consola Club Commander Y QR De Sala Desbloqueados!'
-                        : 'Verified Room Pass And Club Commander Demo Unlocked!'}
+                      {tr(
+                        'Room Directory Pass And iPad Waitlist Demo Unlocked!',
+                        'Perfil De Sala Y Demo De Lista De Espera Desbloqueados!',
+                        'Perfil Da Sala E Demo De Lista De Espera Desbloqueados!'
+                      )}
                     </div>
 
                     <div
@@ -880,7 +1038,7 @@ export default function StartPokerClubPage() {
                             justifyContent: 'center',
                             minHeight: '48px',
                             borderRadius: '10px',
-                            background: 'linear-gradient(135deg, #10b981, #059669)',
+                            background: 'linear-gradient(135deg, #10b981, #34d399)',
                             color: '#070b14',
                             textDecoration: 'none',
                             fontWeight: 900,
@@ -889,7 +1047,11 @@ export default function StartPokerClubPage() {
                             textAlign: 'center',
                           }}
                         >
-                          {isEs ? 'Abrir Demo iPad Club Commander' : 'Launch Club Commander iPad Waitlist Demo'}
+                          {tr(
+                            'Launch Club Commander iPad Waitlist Demo',
+                            'Abrir Demo iPad Club Commander',
+                            'Abrir Demo iPad Club Commander'
+                          )}
                         </Link>
 
                         <Link
@@ -900,9 +1062,9 @@ export default function StartPokerClubPage() {
                             justifyContent: 'center',
                             minHeight: '48px',
                             borderRadius: '10px',
-                            border: '1px solid rgba(245, 158, 11, 0.45)',
-                            background: 'rgba(245, 158, 11, 0.14)',
-                            color: '#fbbf24',
+                            border: '1px solid rgba(0, 212, 255, 0.45)',
+                            background: 'rgba(0, 212, 255, 0.14)',
+                            color: '#38bdf8',
                             textDecoration: 'none',
                             fontWeight: 800,
                             fontSize: '13.5px',
@@ -910,7 +1072,7 @@ export default function StartPokerClubPage() {
                             textAlign: 'center',
                           }}
                         >
-                          {isEs ? 'Imprimir Carpa QR De Sala' : 'Printable Table-Tent QR'}
+                          {tr('Printable Table-Tent QR', 'Imprimir Carpa QR De Sala', 'Imprimir Cartao QR De Mesa')}
                         </Link>
 
                         <Link
@@ -931,7 +1093,11 @@ export default function StartPokerClubPage() {
                             textAlign: 'center',
                           }}
                         >
-                          {isEs ? 'Soporte De Configuracion 24/7 (Geeves)' : '24/7 Setup Help With Geeves Concierge'}
+                          {tr(
+                            '24/7 Setup Help With Geeves Concierge',
+                            'Soporte De Configuracion 24/7 (Geeves)',
+                            'Suporte De Configuracao 24/7 (Geeves)'
+                          )}
                         </Link>
                       </div>
                     </div>
@@ -940,7 +1106,11 @@ export default function StartPokerClubPage() {
                   {/* STEP 2 ENRICHMENT */}
                   <form onSubmit={handleStep2Submit}>
                     <h3 style={{ margin: '0 0 10px', fontSize: '17px', fontWeight: 800 }}>
-                      {isEs ? 'Paso 2: Completa Los Datos De Tu Sala' : 'Step 2: Complete Room Floor Specifications'}
+                      {tr(
+                        'Step 2: Complete Room Floor Specifications',
+                        'Paso 2: Completa Los Datos De Tu Sala',
+                        'Passo 2: Complete Os Dados Do Salao'
+                      )}
                     </h3>
 
                     {step2Error && (
@@ -948,7 +1118,7 @@ export default function StartPokerClubPage() {
                         role="alert"
                         style={{
                           background: 'rgba(239, 68, 68, 0.14)',
-                          border: '1px solid rgba(239, 68, 68, 0.45)',
+                          border: '1px solid #ef4444',
                           color: '#fca5a5',
                           padding: '10px 12px',
                           borderRadius: '10px',
@@ -973,9 +1143,11 @@ export default function StartPokerClubPage() {
                           marginBottom: '10px',
                         }}
                       >
-                        {isEs
-                          ? 'Especificaciones Guardadas Para Tu Sala Verificada!'
-                          : 'Floor Specifications Saved To Your Verified Room Claim!'}
+                        {tr(
+                          'Floor Specifications Saved To Your Listed Room Claim!',
+                          'Especificaciones Guardadas Para Tu Sala!',
+                          'Especificacoes Salvas Para Sua Sala!'
+                        )}
                       </div>
                     )}
 
@@ -1104,7 +1276,7 @@ export default function StartPokerClubPage() {
                           minHeight: '48px',
                           borderRadius: '12px',
                           border: 'none',
-                          background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                          background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
                           color: '#070b14',
                           fontWeight: 900,
                           fontSize: '15px',
@@ -1112,12 +1284,12 @@ export default function StartPokerClubPage() {
                         }}
                       >
                         {step2Loading
-                          ? isEs
-                            ? 'Guardando...'
-                            : 'Saving Room Profile...'
-                          : isEs
-                            ? 'Guardar Especificaciones De Sala'
-                            : 'Save Verified Room Specifications'}
+                          ? tr('Saving Room Profile...', 'Guardando...', 'Salvando...')
+                          : tr(
+                              'Save Room Floor Specifications',
+                              'Guardar Especificaciones De Sala',
+                              'Salvar Especificacoes Da Sala'
+                            )}
                       </button>
                     </div>
                   </form>

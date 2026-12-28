@@ -2,7 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { normalizeGrowthLang } from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
+
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
 
 export default function PrintableTableTentPage() {
   const router = useRouter();
@@ -10,9 +17,16 @@ export default function PrintableTableTentPage() {
   const [table, setTable] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Toggle between 'web' (`/table-scan/${code}`) and 'sms' (`sms:...?body=JOIN%20${code}`)
+  const [qrMode, setQrMode] = useState('web');
+  const [cobrandSubtitle, setCobrandSubtitle] = useState('');
+
   const rawCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = table?.tableCode || rawCode || 'HG-LIVE01';
+
   const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
   const fetchTableDetails = useCallback(async (codeStr) => {
     if (!codeStr) return;
@@ -22,6 +36,9 @@ export default function PrintableTableTentPage() {
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.ok && body.table) {
         setTable(body.table);
+        if (body.table.cobrandVendorName) {
+          setCobrandSubtitle((prev) => prev || body.table.cobrandVendorName);
+        }
       }
     } catch {
       /* fallback to URL code metadata */
@@ -32,29 +49,41 @@ export default function PrintableTableTentPage() {
 
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.lang === 'es') setLang('es');
+    setLang(normalizeGrowthLang(router.query.lang));
+    if (typeof router.query.brand === 'string' && router.query.brand.trim()) {
+      setCobrandSubtitle(router.query.brand.trim());
+    }
+    if (router.query.mode === 'sms') {
+      setQrMode('sms');
+    }
     if (rawCode) {
       fetchTableDetails(rawCode);
     } else {
       setLoading(false);
     }
-  }, [router.isReady, router.query.lang, rawCode, fetchTableDetails]);
+  }, [router.isReady, router.query.lang, router.query.brand, router.query.mode, rawCode, fetchTableDetails]);
 
-  const toggleLanguage = () => {
-    const nextLang = isEs ? 'en' : 'es';
-    setLang(nextLang);
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
     if (!router.isReady) return;
     const nextQuery = { ...router.query };
-    if (nextLang === 'es') nextQuery.lang = 'es';
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
     else delete nextQuery.lang;
     router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
   };
 
   const scanUrl = `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}`;
+  const inboundDest = String(table?.inboundSmsNumber || '').replace(/[^\d+]/g, '');
+  const smsQrPayload = inboundDest
+    ? `sms:${inboundDest}?body=JOIN%20${encodeURIComponent(activeCode)}`
+    : `sms:?body=JOIN%20${encodeURIComponent(activeCode)}`;
+
+  const activeQrPayload = qrMode === 'sms' ? smsQrPayload : scanUrl;
 
   const qrSvg = useMemo(() => {
     try {
-      return renderQrSvgString(scanUrl, {
+      return renderQrSvgString(activeQrPayload, {
         margin: 4,
         pixelSize: 276,
         darkColor: '#070b14',
@@ -63,26 +92,27 @@ export default function PrintableTableTentPage() {
     } catch {
       return '';
     }
-  }, [scanUrl]);
+  }, [activeQrPayload]);
 
   const displayTitle =
     table?.title ||
-    (isEs ? 'Reloj De Torneo En Vivo Y Check-In De Mesa' : 'Live Tournament Clock And Table Seat Check-In');
-  const displayHost = table?.hostName || 'Smarter.Poker Verified Host';
+    tr(
+      'Live Tournament Clock And Table Seat Check-In',
+      'Reloj De Torneo En Vivo Y Check-In De Mesa',
+      'Relogio De Torneio Ao Vivo E Check-In De Mesa'
+    );
+  const displayHost = table?.hostName || 'Smarter.Poker Host';
   const locationLine = [table?.city, table?.state].filter(Boolean).join(', ');
+  const activeBrand = cobrandSubtitle.trim() || table?.cobrandVendorName || '';
   const topLevels = Array.isArray(table?.blindLevels) ? table.blindLevels.slice(0, 4) : [];
 
   return (
     <>
       <Head>
-        <title>{isEs ? 'Carpa QR De Mesa | Smarter.Poker' : 'Printable Poker QR Table-Tent | Smarter.Poker'}</title>
+        <title>Printable Poker QR Table-Tent | Smarter.Poker</title>
         <meta
           name="description"
-          content={
-            isEs
-              ? 'Carpa De Mesa Y Poster QR Listo Para Imprimir Para Check-In De Jugadores, Ciegas En Vivo Y Alertas De Lista De Espera.'
-              : 'High-Contrast Print-Ready Folded Poker Table-Tent And Wall Poster With Inline QR Code For Live Blinds, Seat Waitlists, And Tournament Alerts.'
-          }
+          content="Print-Ready Folded Poker Table-Tent And Wall Poster With Web Pocket Clock QR Mode, 1.5-Second Text-Message QR Mode, And White-Label Co-Brand Subtitle."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
@@ -125,101 +155,208 @@ export default function PrintableTableTentPage() {
           padding: '20px 16px 64px',
         }}
       >
-        <div style={{ maxWidth: '860px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '880px', margin: '0 auto' }}>
           {/* SCREEN TOOLBAR (HIDDEN ON PRINT) */}
           <header
             className="no-print"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px',
+              display: 'grid',
+              gap: '14px',
               background: '#111827',
               border: '1px solid rgba(255, 255, 255, 0.12)',
               borderRadius: '16px',
-              padding: '14px 18px',
+              padding: '16px 18px',
               marginBottom: '24px',
             }}
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-              <Link
-                href={isEs ? '/start?lang=es' : '/start'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: '48px',
-                  padding: '0 14px',
-                  borderRadius: '10px',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  color: '#e2e8f0',
-                  textDecoration: 'none',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                }}
-              >
-                {isEs ? '<- Volver Al Panel' : '<- Back To Setup'}
-              </Link>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+                <Link
+                  href="/start"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minHeight: '44px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    color: '#e2e8f0',
+                    textDecoration: 'none',
+                    fontWeight: 700,
+                    fontSize: '14px',
+                  }}
+                >
+                  {tr('<- Back To Setup', '<- Volver Al Panel', '<- Voltar Ao Painel')}
+                </Link>
 
-              <Link
-                href={`/table-scan/${encodeURIComponent(activeCode)}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: '48px',
-                  padding: '0 14px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  color: '#34d399',
-                  textDecoration: 'none',
-                  fontWeight: 800,
-                  fontSize: '14px',
-                }}
-              >
-                {isEs ? 'Probar Vista Del Jugador' : 'Preview Player Check-In View'}
-              </Link>
+                <Link
+                  href={`/table-scan/${encodeURIComponent(activeCode)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minHeight: '44px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    background: 'rgba(16, 185, 129, 0.12)',
+                    color: '#34d399',
+                    textDecoration: 'none',
+                    fontWeight: 800,
+                    fontSize: '14px',
+                  }}
+                >
+                  {tr('Preview Player Pocket Clock', 'Probar Vista Del Jugador', 'Testar Visao Do Jogador')}
+                </Link>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div
+                  role="group"
+                  aria-label="Select Language"
+                  style={{
+                    display: 'inline-flex',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    background: '#070b14',
+                    padding: '2px',
+                    gap: '3px',
+                  }}
+                >
+                  {LANG_OPTIONS.map((opt) => {
+                    const active = lang === opt.code;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        onClick={() => selectLanguage(opt.code)}
+                        style={{
+                          minHeight: '36px',
+                          padding: '0 10px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: active ? '#00d4ff' : 'transparent',
+                          color: active ? '#070b14' : '#cbd5e1',
+                          fontWeight: 800,
+                          fontSize: '12.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') window.print();
+                  }}
+                  style={{
+                    minHeight: '46px',
+                    padding: '0 20px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #10b981, #34d399)',
+                    color: '#070b14',
+                    fontWeight: 900,
+                    fontSize: '15px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tr('Print Table-Tent / Save PDF', 'Imprimir Carpa / Guardar PDF', 'Imprimir Cartao / Salvar PDF')}
+                </button>
+              </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                aria-label="Toggle Language English Or Spanish"
-                style={{
-                  minHeight: '48px',
-                  padding: '0 14px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(255, 255, 255, 0.18)',
-                  background: '#070b14',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  cursor: 'pointer',
-                }}
-              >
-                {isEs ? 'EN / ES (ES)' : 'EN / ES (EN)'}
-              </button>
+            {/* QR MODE TOGGLE + WHITE-LABEL CO-BRAND SUBTITLE INPUT */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '12px',
+                paddingTop: '12px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                alignItems: 'end',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
+                  Select Smartphone Scan QR Action Mode
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('web')}
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 10px',
+                      borderRadius: '10px',
+                      border: qrMode === 'web' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
+                      background: qrMode === 'web' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
+                      color: qrMode === 'web' ? '#34d399' : '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Web Browser QR Mode
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof window !== 'undefined') window.print();
-                }}
-                style={{
-                  minHeight: '48px',
-                  padding: '0 20px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
-                  color: '#070b14',
-                  fontWeight: 900,
-                  fontSize: '15px',
-                  cursor: 'pointer',
-                }}
-              >
-                {isEs ? 'Imprimir Carpa / Guardar PDF' : 'Print Table-Tent / Save As PDF'}
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('sms')}
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 10px',
+                      borderRadius: '10px',
+                      border: qrMode === 'sms' ? '2px solid #00d4ff' : '1px solid rgba(255, 255, 255, 0.16)',
+                      background: qrMode === 'sms' ? 'rgba(0, 212, 255, 0.16)' : '#070b14',
+                      color: qrMode === 'sms' ? '#38bdf8' : '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    1.5-Second Text-Message QR Mode
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tent-cobrand"
+                  style={{ display: 'block', fontSize: '12.5px', fontWeight: 800, color: '#cbd5e1', marginBottom: '6px' }}
+                >
+                  {'Co-Brand Vendor, Sponsor, Or Club Subtitle (Optional)'}
+                </label>
+                <input
+                  id="tent-cobrand"
+                  type="text"
+                  value={cobrandSubtitle}
+                  onChange={(e) => setCobrandSubtitle(e.target.value)}
+                  placeholder="Ace High Casino Rentals Or Table #1 Sponsor"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(255, 255, 255, 0.18)',
+                    background: '#070b14',
+                    color: '#ffffff',
+                    padding: '0 12px',
+                    fontSize: '15px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
             </div>
           </header>
 
@@ -251,9 +388,7 @@ export default function PrintableTableTentPage() {
                 textTransform: 'uppercase',
               }}
             >
-              {isEs
-                ? 'Linea De Pliegue Opcional - Doblar Para Mesa O Colocar En Pared / Recepcion'
-                : 'Optional Tent Fold Line - Fold For Poker Table Or Post At Check-In Desk'}
+              Optional Tent Fold Line · Fold For Poker Table Or Post At Check-In Desk
             </div>
 
             <div
@@ -271,7 +406,7 @@ export default function PrintableTableTentPage() {
                 marginBottom: '12px',
               }}
             >
-              {`${isEs ? 'MESA VERIFICADA' : 'OFFICIAL TABLE CODE'}: ${activeCode}`}
+              {`OFFICIAL TABLE CODE: ${activeCode}`}
             </div>
 
             <h1
@@ -283,31 +418,29 @@ export default function PrintableTableTentPage() {
                 color: '#070b14',
               }}
             >
-              {loading && !table ? (isEs ? 'Cargando Mesa...' : 'Loading Table...') : displayTitle}
+              {loading && !table ? 'Loading Table...' : displayTitle}
             </h1>
 
             <div style={{ fontSize: '15px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
               {displayHost}
-              {locationLine ? ` - ${locationLine}` : ''}
+              {locationLine ? ` · ${locationLine}` : ''}
             </div>
 
-            {table?.cobrandVendorName && (
+            {activeBrand && (
               <div
                 style={{
                   display: 'inline-block',
                   marginTop: '4px',
                   marginBottom: '8px',
-                  padding: '4px 12px',
+                  padding: '5px 14px',
                   borderRadius: '8px',
-                  border: '1.5px solid #070b14',
-                  fontSize: '13px',
-                  fontWeight: 800,
+                  border: '2px solid #070b14',
+                  fontSize: '13.5px',
+                  fontWeight: 900,
                   color: '#070b14',
                 }}
               >
-                {isEs
-                  ? `Socio Oficial De Evento: ${table.cobrandVendorName}`
-                  : `Presented With ${table.cobrandVendorName}`}
+                {`Powered By ${activeBrand} x Smarter.Poker`}
               </div>
             )}
 
@@ -334,9 +467,9 @@ export default function PrintableTableTentPage() {
                 color: '#070b14',
               }}
             >
-              {isEs
-                ? 'Escanea Para Ver Ciegas En Vivo, Lista De Espera Y Alertas Gratis De Torneo'
-                : 'Scan For Live Blinds, Seat Waitlist & Free Tournament Alerts'}
+              {qrMode === 'sms'
+                ? `Point Camera & Tap Send To Text "JOIN ${activeCode}" In 1.5 Seconds`
+                : 'Scan For Live Pocket Blind Clock, Seat Check-In & Alerts'}
             </h2>
 
             <div
@@ -365,7 +498,7 @@ export default function PrintableTableTentPage() {
               >
                 {topLevels.map((lvl) => (
                   <div key={lvl.level} style={{ fontSize: '12.5px' }}>
-                    <div style={{ fontWeight: 900, color: '#070b14' }}>{`${isEs ? 'Nivel' : 'Level'} ${lvl.level}`}</div>
+                    <div style={{ fontWeight: 900, color: '#070b14' }}>{`Level ${lvl.level}`}</div>
                     <div style={{ fontWeight: 700, color: '#334155' }}>
                       {`${Number(lvl.smallBlind || 0).toLocaleString()}/${Number(lvl.bigBlind || 0).toLocaleString()}`}
                     </div>
@@ -391,9 +524,9 @@ export default function PrintableTableTentPage() {
             >
               <span>Smarter.Poker</span>
               <span>
-                {isEs
-                  ? 'Reloj De Torneo En Vivo Y Lista De Espera'
-                  : 'Live Tournament Clock And Seat Check-In'}
+                {qrMode === 'sms'
+                  ? '1.5-Second SMS Seat Check-In & Pocket Clock'
+                  : 'Synchronized Pocket Blind Clock & Seat Waitlist'}
               </span>
             </div>
           </article>

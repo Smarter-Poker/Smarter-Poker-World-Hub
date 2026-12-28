@@ -4,23 +4,39 @@
  * Public Charity Poker Fundraiser & "Sponsor A Poker Table" Donor RSVP API
  *
  * - GET `?slug=<slug>`: returns public charity event metadata, blind schedule,
- *   table sponsorship tier, live RSVP count, and co-brand partner info.
- * - POST: captures a Donor Player RSVP or Table Sponsorship Pledge into
- *   `growth_captured_leads` (linked via `parent_table_code`), atomically
- *   increments the charity event's RSVP or sponsor counter, and returns an
- *   optional Online Warm-Up Satellite invite pass for Club Arena.
+ *   `prize_mode` (`cash_split` | `prize_in_kind`), `sponsor_slots`, live RSVP
+ *   and sponsor counts, and co-brand partner info.
+ * - POST: captures a Donor Player RSVP or Table-Sponsor Pledge (`action: 'pledge_sponsor'`
+ *   with `businessName`, `contactName`, `email` or `phone`, `tableNumber`) into
+ *   `growth_captured_leads`, and atomically increments `growth_charity_events`
+ *   via `fn_growth_increment_event_counters`.
  */
 
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  evaluateCaptureBotSignals,
   generateTableCode,
+  normalizeGrowthLang,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{3,80}$/;
+
+function cleanStr(val, max = 160) {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return trimmed ? trimmed.slice(0, max) : null;
+}
+
+function cleanInt(val, min, max) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -45,7 +61,7 @@ export default async function handler(req, res) {
       const { data: ev, error: evErr } = await adm
         .from('growth_charity_events')
         .select(
-          'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public'
+          'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public'
         )
         .eq('slug', slug)
         .eq('is_public', true)
@@ -60,11 +76,20 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, event: ev });
     }
 
-    // POST: Donor Player RSVP or Table Sponsor Pledge
+    // POST: Donor Player RSVP or Table-Sponsor Pledge
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const slug = String(body.slug || '').trim().toLowerCase();
     if (!SLUG_RE.test(slug)) {
       return res.status(400).json({ error: 'Invalid Charity Event Slug.' });
+    }
+
+    const botCheck = evaluateCaptureBotSignals({
+      honeypot: body.website_url || body.honeypot,
+      elapsedMs: body.elapsedMs,
+      email: body.email,
+    });
+    if (!botCheck.ok) {
+      return res.status(400).json({ error: botCheck.error, reason: botCheck.reason });
     }
 
     const contact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
@@ -74,7 +99,7 @@ export default async function handler(req, res) {
 
     const { data: ev, error: evErr } = await adm
       .from('growth_charity_events')
-      .select('id, slug, table_code, organization_name, event_title, city, state, rsvp_player_count, sponsor_pledge_count, online_warmup_enabled')
+      .select('id, slug, table_code, organization_name, event_title, city, state, rsvp_player_count, sponsor_pledge_count, online_warmup_enabled, prize_mode, sponsor_slots')
       .eq('slug', slug)
       .eq('is_public', true)
       .maybeSingle();
@@ -83,35 +108,53 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'Charity Event Not Found.' });
     }
 
-    const isSponsor = body.pledgeType === 'table_sponsor';
+    const isSponsor = body.action === 'pledge_sponsor' || body.pledgeType === 'table_sponsor';
+    const businessName = cleanStr(body.businessName || body.companyName, 140);
+    if (body.action === 'pledge_sponsor' && !businessName) {
+      return res.status(400).json({ error: 'Business Name Is Required For Table Sponsorship.' });
+    }
+
+    const contactName = cleanStr(body.contactName || body.displayName, 120);
+    const tableNumber = cleanInt(body.tableNumber, 1, 500) || 1;
     const vertical = 'charities';
-    const { tokenHash } = issueProgressiveCaptureToken(contact.contactKey, vertical);
-    const displayName = typeof body.displayName === 'string' ? body.displayName.trim().slice(0, 120) : null;
-    const sponsorCompany = typeof body.companyName === 'string' ? body.companyName.trim().slice(0, 140) : null;
+    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(contact.contactKey, vertical);
+
+    const { data: existingLead, error: exErr } = await adm
+      .from('growth_captured_leads')
+      .select('id, table_code')
+      .eq('vertical', vertical)
+      .eq('contact_key', contact.contactKey)
+      .maybeSingle();
+    if (exErr) {
+      return res.status(500).json({ error: 'Unable To Check Existing Registration.' });
+    }
 
     const { data: savedLead, error: leadErr } = await adm
       .from('growth_captured_leads')
       .upsert(
         {
           capture_token_hash: tokenHash,
-          table_code: generateTableCode('charities'),
+          table_code: existingLead?.table_code || generateTableCode('charities'),
           vertical,
           role_type: isSponsor ? 'sponsor' : 'table_player',
+          language: normalizeGrowthLang(body.language),
           email: contact.email,
           phone_e164: contact.phoneE164,
           contact_key: contact.contactKey,
-          display_name: displayName,
-          organization_name: sponsorCompany || ev.organization_name,
+          display_name: contactName,
+          organization_name: businessName || ev.organization_name,
           city: ev.city,
           state: ev.state,
           sms_opt_in: Boolean(body.smsOptIn),
           online_opt_in: Boolean(body.onlineOptIn),
           step_completed: 2,
           parent_table_code: ev.table_code,
+          seat_status: 'confirmed',
           landing_path: `/charity/${ev.slug}`,
           tool_config: {
             charitySlug: ev.slug,
             pledgeType: isSponsor ? 'table_sponsor' : 'player_rsvp',
+            ...(isSponsor ? { tableNumber, businessName: businessName || contactName || 'Local Sponsor' } : {}),
           },
           updated_at: new Date().toISOString(),
         },
@@ -124,26 +167,33 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Failed To Record Registration.' });
     }
 
-    const counterPatch = isSponsor
-      ? { sponsor_pledge_count: Number(ev.sponsor_pledge_count || 0) + 1, updated_at: new Date().toISOString() }
-      : { rsvp_player_count: Number(ev.rsvp_player_count || 0) + 1, updated_at: new Date().toISOString() };
+    const sponsorSlot = isSponsor
+      ? {
+          tableNumber,
+          businessName: businessName || contactName || 'Local Sponsor',
+          pledgedAt: new Date().toISOString(),
+        }
+      : null;
 
-    const { data: updatedEv, error: updErr } = await adm
-      .from('growth_charity_events')
-      .update(counterPatch)
-      .eq('id', ev.id)
-      .select('rsvp_player_count, sponsor_pledge_count')
-      .maybeSingle();
+    const { data: counterRes, error: rpcErr } = await adm.rpc('fn_growth_increment_event_counters', {
+      p_table_code: ev.table_code,
+      p_invite_delta: 0,
+      p_rsvp_delta: isSponsor ? 0 : 1,
+      p_sponsor_delta: isSponsor ? 1 : 0,
+      p_sponsor_slot: sponsorSlot,
+    });
 
-    if (updErr || !updatedEv) {
+    if (rpcErr || !counterRes || counterRes.ok !== true) {
       return res.status(500).json({ error: 'Registered Lead But Could Not Refresh Event Counter.' });
     }
 
     return res.status(200).json({
       ok: true,
       pledgeType: isSponsor ? 'table_sponsor' : 'player_rsvp',
-      rsvpPlayerCount: updatedEv.rsvp_player_count,
-      sponsorPledgeCount: updatedEv.sponsor_pledge_count,
+      captureToken,
+      rsvpPlayerCount: counterRes.rsvp_player_count,
+      sponsorPledgeCount: counterRes.sponsor_pledge_count,
+      sponsorSlot,
       onlineWarmupUrl: ev.online_warmup_enabled ? `/start/play-online?ref=lf_charity_${ev.table_code}` : null,
     });
   } catch (err) {

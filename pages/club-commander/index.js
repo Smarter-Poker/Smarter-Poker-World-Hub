@@ -12,6 +12,7 @@ import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOf
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
+import ReverseDemandClaimBanner from '../../src/components/growth/ReverseDemandClaimBanner';
 import {
   COMMANDER_HUB,
   COMMANDER_HUB_CARDS,
@@ -454,6 +455,68 @@ export default function ClubCommanderSeoHubPage() {
             ))}
           </div>
         </header>
+
+        <ReverseDemandClaimBanner compareHref="/compare/club-commander-vs-pokeratlas" />
+
+        <section
+          aria-label="Reverse-Demand Poker Room Claim And PokerAtlas Comparison"
+          style={{
+            background: '#0a1a2b',
+            border: '1px solid rgba(52, 211, 153, 0.38)',
+            borderRadius: 0,
+            padding: 20,
+            marginBottom: 24,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+          }}
+        >
+          <div style={{ flex: '1 1 360px' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
+              Reverse-Demand Room Claim
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
+              Check Waiting Local Player Requests Or Review Our Side-By-Side PokerAtlas Operator Breakdown
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <Link
+              href="/start/poker-club"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 16px',
+                background: '#00d4ff',
+                color: '#06101f',
+                fontWeight: 900,
+                fontSize: 13.5,
+                textDecoration: 'none',
+              }}
+            >
+              Launch Room Demand &amp; Claim Setup
+            </Link>
+            <Link
+              href="/compare/club-commander-vs-pokeratlas"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 16px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                fontWeight: 800,
+                fontSize: 13.5,
+                textDecoration: 'none',
+              }}
+            >
+              Club Commander Vs. PokerAtlas
+            </Link>
+          </div>
+        </section>
 
         <section aria-labelledby="commander-features" style={{ marginBottom: 28 }}>
           <h2 id="commander-features" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

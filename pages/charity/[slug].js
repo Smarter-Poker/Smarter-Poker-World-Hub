@@ -1,20 +1,35 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import {
+  buildCharityEventJsonLd,
+  buildGroupChatInviteLinks,
+  normalizeGrowthLang,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
+
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
 
 export default function PublicCharityEventPage() {
   const router = useRouter();
+  const mountedAtRef = useRef(Date.now());
   const [lang, setLang] = useState('en');
+  const [honeypot, setHoneypot] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [eventData, setEventData] = useState(null);
 
-  // Registration Form State
+  // Registration & Table Sponsor Pledge Form State
   const [pledgeType, setPledgeType] = useState('player_rsvp');
+  const [selectedTableNumber, setSelectedTableNumber] = useState(1);
   const [displayName, setDisplayName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
@@ -26,9 +41,12 @@ export default function PublicCharityEventPage() {
   const [submitError, setSubmitError] = useState('');
   const [emailSuggestion, setEmailSuggestion] = useState('');
   const [submittedResult, setSubmittedResult] = useState(null);
+  const [discordCopied, setDiscordCopied] = useState(false);
 
   const slug = typeof router.query.slug === 'string' ? router.query.slug.trim().toLowerCase() : '';
   const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
   const loadCharityEvent = useCallback(async (eventSlug) => {
     if (!eventSlug) return;
@@ -57,7 +75,7 @@ export default function PublicCharityEventPage() {
 
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.lang === 'es') setLang('es');
+    setLang(normalizeGrowthLang(router.query.lang));
     if (slug) {
       loadCharityEvent(slug);
     } else {
@@ -66,15 +84,56 @@ export default function PublicCharityEventPage() {
     }
   }, [router.isReady, router.query.lang, slug, loadCharityEvent]);
 
-  const toggleLanguage = () => {
-    const nextLang = isEs ? 'en' : 'es';
-    setLang(nextLang);
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
     if (!router.isReady) return;
     const nextQuery = { ...router.query };
-    if (nextLang === 'es') nextQuery.lang = 'es';
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
     else delete nextQuery.lang;
     router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
   };
+
+  // Compute total tables & sponsored vs unsponsored showcase slots
+  const totalTables = useMemo(() => {
+    const expected = Number(eventData?.expected_players || 54);
+    return Math.max(1, Math.min(60, Math.ceil(expected / 9)));
+  }, [eventData?.expected_players]);
+
+  const sponsorByTable = useMemo(() => {
+    const map = new Map();
+    const rawSlots = Array.isArray(eventData?.sponsor_slots)
+      ? eventData.sponsor_slots
+      : Array.isArray(eventData?.sponsorSlots)
+        ? eventData.sponsorSlots
+        : [];
+    rawSlots.forEach((slot, idx) => {
+      if (!slot || typeof slot !== 'object') return;
+      const tNum = Number(slot.tableNumber || slot.table_number || idx + 1);
+      const biz =
+        slot.businessName ||
+        slot.companyName ||
+        slot.company_name ||
+        slot.sponsorName ||
+        slot.displayName ||
+        'Community Sponsor';
+      if (!map.has(tNum)) {
+        map.set(tNum, String(biz));
+      }
+    });
+    return map;
+  }, [eventData?.sponsor_slots, eventData?.sponsorSlots]);
+
+  const firstUnsponsoredTable = useMemo(() => {
+    for (let t = 1; t <= totalTables; t += 1) {
+      if (!sponsorByTable.has(t)) return t;
+    }
+    return totalTables + 1;
+  }, [totalTables, sponsorByTable]);
+
+  useEffect(() => {
+    setSelectedTableNumber(firstUnsponsoredTable);
+  }, [firstUnsponsoredTable]);
 
   const qrSvg = useMemo(() => {
     const code = eventData?.table_code;
@@ -91,25 +150,63 @@ export default function PublicCharityEventPage() {
     }
   }, [eventData?.table_code]);
 
+  const inviteLinks = useMemo(() => {
+    const base = buildGroupChatInviteLinks({
+      tableCode: eventData?.table_code || 'CH-EVENT',
+      title: eventData?.event_title || 'Charity Poker Fundraiser',
+      seatsTaken: Number(eventData?.rsvp_player_count || 0),
+      maxSeats: Number(eventData?.expected_players || 54),
+    });
+    const publicUrl = `https://smarter.poker/charity/${encodeURIComponent(eventData?.slug || slug || 'event')}`;
+    const msg = `${eventData?.event_title || 'Charity Poker Night'} Benefiting ${eventData?.organization_name || 'Our Cause'} · Reserve A Player Seat Or Sponsor A Poker Table: ${publicUrl}`;
+    return {
+      ...base,
+      publicUrl,
+      whatsappUrl: `https://wa.me/?text=${encodeURIComponent(msg)}`,
+      smsShareUrl: `sms:?&body=${encodeURIComponent(msg)}`,
+      telegramUrl: `https://t.me/share/url?url=${encodeURIComponent(publicUrl)}&text=${encodeURIComponent(msg)}`,
+      discordCopyText: `**${eventData?.event_title || 'Charity Poker Fundraiser'}** (${eventData?.organization_name || 'Nonprofit'})\nRSVP Or Sponsor A Table: ${publicUrl}`,
+    };
+  }, [eventData, slug]);
+
+  const handleCopyDiscord = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteLinks.discordCopyText);
+        setDiscordCopied(true);
+        window.setTimeout(() => setDiscordCopied(false), 3000);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
   const handleRegister = async (e) => {
     e.preventDefault();
     if (!slug) return;
     setSubmitting(true);
     setSubmitError('');
     setEmailSuggestion('');
+    const isSponsor = pledgeType === 'table_sponsor';
     try {
       const res = await fetch('/api/growth/charity-event', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: isSponsor ? 'pledge_sponsor' : 'player_rsvp',
           slug,
           pledgeType,
+          tableNumber: isSponsor ? selectedTableNumber : undefined,
           displayName,
-          companyName: pledgeType === 'table_sponsor' ? companyName : undefined,
+          companyName: isSponsor ? companyName : undefined,
+          businessName: isSponsor ? companyName : undefined,
           email,
           phone,
           smsOptIn,
           onlineOptIn,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -117,39 +214,74 @@ export default function PublicCharityEventPage() {
         if (data.suggestion) setEmailSuggestion(data.suggestion);
         setSubmitError(
           data.error ||
-            (isEs ? 'Por Favor Verifica Tu Correo O Celular.' : 'Please Check Your Email Address Or Mobile Number.')
+            tr(
+              'Please Check Your Email Address Or Mobile Number.',
+              'Por Favor Verifica Tu Correo O Celular.',
+              'Por Favor Verifique Seu Email Ou Celular.'
+            )
         );
         return;
       }
       setSubmittedResult(data);
-      setEventData((prev) =>
-        prev
-          ? {
-              ...prev,
-              rsvp_player_count:
-                typeof data.rsvpPlayerCount === 'number' ? data.rsvpPlayerCount : prev.rsvp_player_count,
-              sponsor_pledge_count:
-                typeof data.sponsorPledgeCount === 'number' ? data.sponsorPledgeCount : prev.sponsor_pledge_count,
-            }
-          : prev
-      );
+      setEventData((prev) => {
+        if (!prev) return prev;
+        const prevSlots = Array.isArray(prev.sponsor_slots) ? prev.sponsor_slots : [];
+        const nextSlots = Array.isArray(data.sponsorSlots)
+          ? data.sponsorSlots
+          : isSponsor && companyName.trim()
+            ? [
+                ...prevSlots,
+                {
+                  tableNumber: selectedTableNumber,
+                  businessName: companyName.trim(),
+                  displayName: displayName.trim(),
+                },
+              ]
+            : prevSlots;
+        return {
+          ...prev,
+          sponsor_slots: nextSlots,
+          rsvp_player_count:
+            typeof data.rsvpPlayerCount === 'number' ? data.rsvpPlayerCount : prev.rsvp_player_count,
+          sponsor_pledge_count:
+            typeof data.sponsorPledgeCount === 'number'
+              ? data.sponsorPledgeCount
+              : prev.sponsor_pledge_count,
+        };
+      });
     } catch {
-      setSubmitError(isEs ? 'Error De Red Al Registrar.' : 'Network Error Submitting Registration.');
+      setSubmitError('Network Error Submitting Registration.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const pageTitle = eventData?.event_title
-    ? `${eventData.event_title} - ${eventData.organization_name || 'Charity Poker'} | Smarter.Poker`
-    : isEs
-      ? 'Torneo De Poker Benefico - Registro Y Patrocinadores | Smarter.Poker'
-      : 'Charity Poker Fundraiser RSVP And Table Sponsorship | Smarter.Poker';
+  // Keep `<title>` <= 55 chars total
+  const pageTitle = useMemo(() => {
+    if (eventData?.event_title) {
+      const trimmed = String(eventData.event_title).replace(/&/g, 'And').trim().slice(0, 36);
+      return `${trimmed} | Smarter.Poker`;
+    }
+    return 'Charity Poker RSVP And Sponsors | Smarter.Poker';
+  }, [eventData?.event_title]);
+
+  const activeSlug = eventData?.slug || slug || 'charity-poker';
+  const ogImageUrl = `https://smarter.poker/api/og/charity-event?slug=${encodeURIComponent(activeSlug)}`;
+  const calendarIcsHref = `/api/calendar/charity-event.ics?slug=${encodeURIComponent(activeSlug)}`;
+
+  const eventJsonLd = useMemo(
+    () => (eventData ? buildCharityEventJsonLd(eventData) : null),
+    [eventData]
+  );
 
   const blindLevels = Array.isArray(eventData?.blind_structure) ? eventData.blind_structure : [];
   const warmupHref =
     submittedResult?.onlineWarmupUrl ||
-    (eventData?.table_code ? `/start/play-online?ref=lf_charity_${encodeURIComponent(eventData.table_code)}` : '/start/play-online');
+    (eventData?.table_code
+      ? `/start/play-online?ref=lf_charity_${encodeURIComponent(eventData.table_code)}`
+      : '/start/play-online');
+
+  const unsponsoredCount = Math.max(0, totalTables - sponsorByTable.size);
 
   return (
     <>
@@ -157,26 +289,32 @@ export default function PublicCharityEventPage() {
         <title>{pageTitle}</title>
         <meta
           name="description"
-          content={
-            isEs
-              ? 'Reserva Tu Asiento De Donante O Patrocina Una Mesa De Poker Para Apoyar Esta Causa Benefica En Smarter.Poker.'
-              : 'Reserve Your Donor Player Seat Or Sponsor An Official Poker Table To Support This Charity Poker Fundraiser Powered By Smarter.Poker.'
-          }
+          content="Reserve Your Donor Player Seat, Add Event Reminders To Your Calendar, Or Sponsor An Official Poker Table To Support This Charity Fundraiser On Smarter.Poker."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta property="og:title" content={pageTitle} />
+        <meta property="og:image" content={ogImageUrl} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={ogImageUrl} />
+        {eventJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(eventJsonLd) }}
+          />
+        )}
       </Head>
 
       <div
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
         }}
       >
-        <div style={{ maxWidth: '1060px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
           <header
             style={{
               display: 'flex',
@@ -189,7 +327,7 @@ export default function PublicCharityEventPage() {
             }}
           >
             <Link
-              href={isEs ? '/start/charity-poker?lang=es' : '/start/charity-poker'}
+              href="/start/charity-poker"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -200,28 +338,45 @@ export default function PublicCharityEventPage() {
                 fontSize: '14.5px',
               }}
             >
-              <span>{isEs ? 'Smarter.Poker Torneos Beneficos' : 'Smarter.Poker Charity Event Suite'}</span>
+              <span>Smarter.Poker Charity Event Suite</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              aria-label="Toggle Language English Or Spanish"
+            <div
+              role="group"
+              aria-label="Select Language"
               style={{
-                minHeight: '48px',
-                minWidth: '84px',
-                padding: '0 14px',
+                display: 'inline-flex',
                 borderRadius: '12px',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
                 background: '#111827',
-                color: '#ffffff',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: 'pointer',
+                padding: '3px',
+                gap: '4px',
               }}
             >
-              {isEs ? 'EN / ES (ES)' : 'EN / ES (EN)'}
-            </button>
+              {LANG_OPTIONS.map((opt) => {
+                const active = lang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => selectLanguage(opt.code)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 11px',
+                      borderRadius: '9px',
+                      border: 'none',
+                      background: active ? '#00d4ff' : 'transparent',
+                      color: active ? '#070b14' : '#cbd5e1',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </header>
 
           {loading ? (
@@ -236,7 +391,11 @@ export default function PublicCharityEventPage() {
               }}
             >
               <div style={{ fontSize: '18px', fontWeight: 800, color: '#34d399' }}>
-                {isEs ? 'Cargando Pagina Del Torneo Benefico...' : 'Loading Charity Fundraiser Details...'}
+                {tr(
+                  'Loading Charity Fundraiser Details...',
+                  'Cargando Pagina Del Torneo Benefico...',
+                  'Carregando Torneio Beneficente...'
+                )}
               </div>
             </section>
           ) : notFound ? (
@@ -244,7 +403,7 @@ export default function PublicCharityEventPage() {
               style={{
                 marginTop: '32px',
                 background: '#111827',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
+                border: '1px solid rgba(0, 212, 255, 0.35)',
                 borderRadius: '18px',
                 padding: '40px 24px',
                 textAlign: 'center',
@@ -254,12 +413,10 @@ export default function PublicCharityEventPage() {
               }}
             >
               <h1 style={{ margin: '0 0 10px', fontSize: '26px', fontWeight: 900 }}>
-                {isEs ? 'Evento Benefico No Encontrado' : 'Charity Poker Event Not Found'}
+                Charity Poker Event Not Found
               </h1>
               <p style={{ margin: '0 0 22px', color: '#cbd5e1', fontSize: '15px', lineHeight: 1.55 }}>
-                {isEs
-                  ? 'Verifica El Enlace Con El Organizador O Crea Tu Propia Pagina Gratis De Torneo Benefico En Segundos.'
-                  : 'Please Double-Check The Event Link With Your Organizer, Or Launch A Free Charity Poker Fundraiser Page In Seconds.'}
+                Please Double-Check The Event Link With Your Organizer, Or Launch A Charity Poker Fundraiser Page In Seconds.
               </p>
               <Link
                 href="/start/charity-poker"
@@ -270,14 +427,14 @@ export default function PublicCharityEventPage() {
                   minHeight: '48px',
                   padding: '0 22px',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
+                  background: 'linear-gradient(135deg, #10b981, #34d399)',
                   color: '#070b14',
                   textDecoration: 'none',
                   fontWeight: 900,
                   fontSize: '15px',
                 }}
               >
-                {isEs ? 'Crear Torneo Benefico Gratis' : 'Plan A Free Charity Poker Event'}
+                Plan A Charity Poker Event
               </Link>
             </section>
           ) : loadError ? (
@@ -286,7 +443,7 @@ export default function PublicCharityEventPage() {
               style={{
                 marginTop: '32px',
                 background: 'rgba(239, 68, 68, 0.14)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
+                border: '1px solid #ef4444',
                 borderRadius: '16px',
                 padding: '24px',
                 color: '#fca5a5',
@@ -297,8 +454,8 @@ export default function PublicCharityEventPage() {
             </section>
           ) : (
             <>
-              {/* EVENT HERO HEADER */}
-              <section style={{ padding: '28px 0 20px' }}>
+              {/* EVENT HERO HEADER + 1-CLICK ADD TO CALENDAR + GROUP-CHAT SHARE BAR */}
+              <section style={{ padding: '26px 0 20px' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
                   <span
                     style={{
@@ -315,21 +472,35 @@ export default function PublicCharityEventPage() {
                     {eventData.organization_name}
                   </span>
 
+                  {eventData.prize_mode === 'prize_in_kind' && (
+                    <span
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: '999px',
+                        background: 'rgba(0, 212, 255, 0.14)',
+                        border: '1px solid rgba(0, 212, 255, 0.4)',
+                        color: '#38bdf8',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                      }}
+                    >
+                      Donated Non-Cash Prizes & Table Sponsors
+                    </span>
+                  )}
+
                   {eventData.cobrand_vendor_name && (
                     <span
                       style={{
                         padding: '5px 12px',
                         borderRadius: '999px',
-                        background: 'rgba(245, 158, 11, 0.16)',
-                        border: '1px solid rgba(245, 158, 11, 0.45)',
-                        color: '#fbbf24',
+                        background: 'rgba(0, 212, 255, 0.14)',
+                        border: '1px solid rgba(0, 212, 255, 0.4)',
+                        color: '#38bdf8',
                         fontSize: '12px',
                         fontWeight: 800,
                       }}
                     >
-                      {isEs
-                        ? `Presentado Junto A ${eventData.cobrand_vendor_name}`
-                        : `Presented With ${eventData.cobrand_vendor_name}`}
+                      {`Presented With ${eventData.cobrand_vendor_name}`}
                     </span>
                   )}
                 </div>
@@ -338,24 +509,146 @@ export default function PublicCharityEventPage() {
                   {eventData.event_title}
                 </h1>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '15px', color: '#cbd5e1' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                    fontSize: '15px',
+                    color: '#cbd5e1',
+                    marginBottom: '16px',
+                  }}
+                >
                   {eventData.event_date && (
                     <span>
-                      <strong>{isEs ? 'Fecha:' : 'Date:'}</strong> {eventData.event_date}
+                      <strong>Date:</strong> {eventData.event_date}
                     </span>
                   )}
                   {(eventData.city || eventData.state) && (
                     <span>
-                      <strong>{isEs ? 'Ubicacion:' : 'Location:'}</strong>{' '}
-                      {[eventData.city, eventData.state].filter(Boolean).join(', ')}
+                      <strong>Location:</strong> {[eventData.city, eventData.state].filter(Boolean).join(', ')}
                     </span>
                   )}
                   {eventData.duration_hours && (
                     <span>
-                      <strong>{isEs ? 'Formato:' : 'Format:'}</strong>{' '}
-                      {`${eventData.duration_hours}h ${isEs ? 'Estructura Garantizada' : 'Structured Charity Tournament'}`}
+                      <strong>Format:</strong> {`${eventData.duration_hours}h Structured Charity Tournament`}
                     </span>
                   )}
+                </div>
+
+                {/* 1-CLICK ADD TO CALENDAR (.ICS) + GROUP-CHAT SHARE BAR */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                    alignItems: 'center',
+                    background: '#111827',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    borderRadius: '14px',
+                    padding: '12px 14px',
+                  }}
+                >
+                  <a
+                    href={calendarIcsHref}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '42px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #10b981, #34d399)',
+                      color: '#070b14',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                    }}
+                  >
+                    {'1-Click Add To Calendar (.ics)'}
+                  </a>
+
+                  <a
+                    href={inviteLinks.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: 'rgba(16, 185, 129, 0.12)',
+                      color: '#34d399',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Share On WhatsApp
+                  </a>
+
+                  <a
+                    href={inviteLinks.smsShareUrl}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(0, 212, 255, 0.45)',
+                      background: 'rgba(0, 212, 255, 0.12)',
+                      color: '#38bdf8',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                    }}
+                  >
+                    {'iMessage / SMS'}
+                  </a>
+
+                  <a
+                    href={inviteLinks.telegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: '#070b14',
+                      color: '#e2e8f0',
+                      textDecoration: 'none',
+                      fontWeight: 700,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Telegram
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyDiscord}
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: '#070b14',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {discordCopied ? 'Discord Card Copied!' : 'Copy Discord Card'}
+                  </button>
                 </div>
               </section>
 
@@ -365,7 +658,7 @@ export default function PublicCharityEventPage() {
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                   gap: '14px',
-                  marginBottom: '24px',
+                  marginBottom: '22px',
                 }}
               >
                 <div
@@ -377,7 +670,7 @@ export default function PublicCharityEventPage() {
                   }}
                 >
                   <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
-                    {isEs ? 'Jugadores Confirmados (RSVP)' : 'Confirmed Player Seat RSVPs'}
+                    Confirmed Player Seat RSVPs
                   </div>
                   <div style={{ fontSize: '30px', fontWeight: 900, marginTop: '4px' }}>
                     {Number(eventData.rsvp_player_count || 0)}
@@ -386,17 +679,17 @@ export default function PublicCharityEventPage() {
 
                 <div
                   style={{
-                    background: 'rgba(245, 158, 11, 0.12)',
-                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                    background: 'rgba(0, 212, 255, 0.12)',
+                    border: '1px solid rgba(0, 212, 255, 0.35)',
                     borderRadius: '16px',
                     padding: '16px 18px',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>
-                    {isEs ? 'Mesas Patrocinadas' : 'Table Sponsors Pledged'}
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                    Sponsored Tables ({unsponsoredCount} Remaining)
                   </div>
                   <div style={{ fontSize: '30px', fontWeight: 900, marginTop: '4px' }}>
-                    {Number(eventData.sponsor_pledge_count || 0)}
+                    {`${Math.max(Number(eventData.sponsor_pledge_count || 0), sponsorByTable.size)} / ${totalTables}`}
                   </div>
                 </div>
 
@@ -409,7 +702,7 @@ export default function PublicCharityEventPage() {
                   }}
                 >
                   <div style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-                    {isEs ? 'Donacion Sugerida Jugador' : 'Suggested Player Donation'}
+                    Suggested Player Donation
                   </div>
                   <div style={{ fontSize: '28px', fontWeight: 900, marginTop: '4px' }}>
                     {`$${Number(eventData.suggested_buyin_dollars || 100).toLocaleString()}`}
@@ -425,11 +718,126 @@ export default function PublicCharityEventPage() {
                   }}
                 >
                   <div style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-                    {isEs ? 'Patrocinio Oficial De Mesa' : 'Official Table Sponsorship'}
+                    Official Table Sponsorship
                   </div>
-                  <div style={{ fontSize: '28px', fontWeight: 900, color: '#fbbf24', marginTop: '4px' }}>
+                  <div style={{ fontSize: '28px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
                     {`$${Number(eventData.table_sponsor_dollars || 250).toLocaleString()}`}
                   </div>
+                </div>
+              </section>
+
+              {/* LIVE TABLE-SPONSOR SHOWCASE GRID */}
+              <section
+                style={{
+                  background: '#111827',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  borderRadius: '18px',
+                  padding: '20px',
+                  marginBottom: '24px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    marginBottom: '14px',
+                  }}
+                >
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900 }}>
+                      Live Table-Sponsor Floor Showcase
+                    </h2>
+                    <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {`${sponsorByTable.size} Sponsored · ${unsponsoredCount} Unsponsored Poker Tables Available For Brand Recognition`}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPledgeType('table_sponsor');
+                      setSelectedTableNumber(firstUnsponsoredTable);
+                      setSubmittedResult(null);
+                    }}
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#00d4ff',
+                      color: '#070b14',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`Sponsor Table #${firstUnsponsoredTable} ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`}
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '10px',
+                  }}
+                >
+                  {Array.from({ length: totalTables }, (_, idx) => idx + 1).map((tNum) => {
+                    const sponsorBiz = sponsorByTable.get(tNum);
+                    if (sponsorBiz) {
+                      return (
+                        <div
+                          key={tNum}
+                          style={{
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            borderRadius: '12px',
+                            padding: '12px 14px',
+                          }}
+                        >
+                          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                            OFFICIAL TABLE SPONSOR
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: 900, color: '#ffffff', marginTop: '3px' }}>
+                            {`Table #${tNum} Sponsored By ${sponsorBiz}`}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={tNum}
+                        type="button"
+                        onClick={() => {
+                          setPledgeType('table_sponsor');
+                          setSelectedTableNumber(tNum);
+                          setSubmittedResult(null);
+                        }}
+                        style={{
+                          background: '#070b14',
+                          border:
+                            pledgeType === 'table_sponsor' && selectedTableNumber === tNum
+                              ? '2px solid #00d4ff'
+                              : '1px dashed rgba(56, 189, 248, 0.4)',
+                          borderRadius: '12px',
+                          padding: '12px 14px',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          color: '#f8fafc',
+                        }}
+                      >
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                          AVAILABLE TO SPONSOR
+                        </div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#cbd5e1', marginTop: '3px' }}>
+                          {`Claim Table #${tNum} ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
@@ -447,7 +855,7 @@ export default function PublicCharityEventPage() {
                     background: '#111827',
                     border:
                       pledgeType === 'table_sponsor'
-                        ? '2px solid rgba(245, 158, 11, 0.5)'
+                        ? '2px solid rgba(0, 212, 255, 0.5)'
                         : '2px solid rgba(16, 185, 129, 0.5)',
                     borderRadius: '20px',
                     padding: '24px 22px',
@@ -475,7 +883,7 @@ export default function PublicCharityEventPage() {
                         cursor: 'pointer',
                       }}
                     >
-                      {isEs ? 'Reservar Asiento (RSVP)' : 'Player Seat RSVP'}
+                      Player Seat RSVP
                     </button>
 
                     <button
@@ -489,16 +897,16 @@ export default function PublicCharityEventPage() {
                         borderRadius: '12px',
                         border:
                           pledgeType === 'table_sponsor'
-                            ? '2px solid #f59e0b'
+                            ? '2px solid #00d4ff'
                             : '1px solid rgba(255, 255, 255, 0.16)',
-                        background: pledgeType === 'table_sponsor' ? 'rgba(245, 158, 11, 0.2)' : '#070b14',
-                        color: pledgeType === 'table_sponsor' ? '#fbbf24' : '#cbd5e1',
+                        background: pledgeType === 'table_sponsor' ? 'rgba(0, 212, 255, 0.2)' : '#070b14',
+                        color: pledgeType === 'table_sponsor' ? '#38bdf8' : '#cbd5e1',
                         fontWeight: 900,
                         fontSize: '14px',
                         cursor: 'pointer',
                       }}
                     >
-                      {isEs ? 'Patrocinar Una Mesa' : 'Sponsor A Poker Table'}
+                      Sponsor A Poker Table
                     </button>
                   </div>
 
@@ -513,68 +921,82 @@ export default function PublicCharityEventPage() {
                     >
                       <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
                         {submittedResult.pledgeType === 'table_sponsor'
-                          ? isEs
-                            ? 'COMPROMISO DE PATROCINIO REGISTRADO!'
-                            : 'TABLE SPONSORSHIP PLEDGE RECORDED!'
-                          : isEs
-                            ? 'ASIENTO RESERVADO CON EXITO!'
-                            : 'PLAYER SEAT RSVP CONFIRMED!'}
+                          ? 'TABLE SPONSORSHIP PLEDGE RECORDED!'
+                          : 'PLAYER SEAT RSVP CONFIRMED!'}
                       </div>
                       <h3 style={{ margin: '8px 0 10px', fontSize: '20px', fontWeight: 900 }}>
-                        {isEs
-                          ? `Gracias Por Apoyar A ${eventData.organization_name}!`
-                          : `Thank You For Supporting ${eventData.organization_name}!`}
+                        {`Thank You For Supporting ${eventData.organization_name}!`}
                       </h3>
                       <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                        {isEs
-                          ? 'El Organizador Recibio Tu Registro Y Recibiras Las Actualizaciones Oficiales Del Torneo.'
-                          : 'Your Registration Has Been Recorded With The Event Organizer Along With Live Blind And Check-In Access.'}
+                        Your Registration Is Recorded With The Event Organizer. Download The Calendar Invite Above Or Warm Up Online Below.
                       </p>
 
-                      {eventData.online_warmup_enabled && (
-                        <Link
-                          href={warmupHref}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                            color: '#070b14',
-                            textDecoration: 'none',
-                            fontWeight: 900,
-                            fontSize: '14.5px',
-                            padding: '0 16px',
-                            textAlign: 'center',
-                          }}
-                        >
-                          {isEs
-                            ? 'Practicar Gratis En El Calentamiento Online De Donantes'
-                            : 'Join Free Online Donor Warm-Up Satellite And EV Quiz'}
-                        </Link>
-                      )}
+                      {eventData.online_warmup_enabled &&
+                        (isClubArenaHref(warmupHref) ? (
+                          <a
+                            href={warmupHref}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minHeight: '48px',
+                              borderRadius: '12px',
+                              background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
+                              color: '#070b14',
+                              textDecoration: 'none',
+                              fontWeight: 900,
+                              fontSize: '14.5px',
+                              padding: '0 16px',
+                              textAlign: 'center',
+                            }}
+                          >
+                            Join Online Donor Warm-Up Practice Suite
+                          </a>
+                        ) : (
+                          <Link
+                            href={warmupHref}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minHeight: '48px',
+                              borderRadius: '12px',
+                              background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
+                              color: '#070b14',
+                              textDecoration: 'none',
+                              fontWeight: 900,
+                              fontSize: '14.5px',
+                              padding: '0 16px',
+                              textAlign: 'center',
+                            }}
+                          >
+                            Join Online Donor Warm-Up Practice Suite
+                          </Link>
+                        ))}
                     </div>
                   ) : (
                     <form onSubmit={handleRegister}>
+                      <input
+                        type="text"
+                        name="website_url"
+                        value={honeypot}
+                        onChange={(e) => setHoneypot(e.target.value)}
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        style={{ position: 'absolute', left: -9999, opacity: 0, height: 0, width: 0 }}
+                      />
+
                       <h2 style={{ margin: '0 0 8px', fontSize: '21px', fontWeight: 900 }}>
                         {pledgeType === 'table_sponsor'
-                          ? isEs
-                            ? `Patrocinar Una Mesa Oficial ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`
-                            : `Sponsor An Official Poker Table ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`
-                          : isEs
-                            ? 'Reserva Tu Asiento En El Torneo Benefico'
-                            : 'Reserve Your Charity Tournament Player Seat'}
+                          ? `Sponsor Table #${selectedTableNumber} ($${Number(eventData.table_sponsor_dollars || 250).toLocaleString()})`
+                          : 'Reserve Your Charity Tournament Player Seat'}
                       </h2>
 
                       <p style={{ margin: '0 0 16px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
                         {pledgeType === 'table_sponsor'
-                          ? isEs
-                            ? 'Tu Marca Aparecera Destacada En La Carpa QR De La Mesa Y En La Pantalla Del Torneo.'
-                            : 'Your Company Brand Receives Dedicated Recognition At Your Sponsored Table And QR Check-In Card.'
-                          : isEs
-                            ? 'Confirma Tu Asistencia Para Ayudar Al Organizador A Preparar Las Mesas Y Crupieres.'
-                            : 'Confirm Your Seat RSVP So The Organizer Can Assign Tables, Chips, And Dealers Accurately.'}
+                          ? 'Your Business Name Appears Live In The Floor Showcase Above And On Your Printed Table-Tent QR Card.'
+                          : 'Confirm Your Seat RSVP So The Organizer Can Assign Tables, Chips, And Dealers Accurately.'}
                       </p>
 
                       {submitError && (
@@ -582,7 +1004,7 @@ export default function PublicCharityEventPage() {
                           role="alert"
                           style={{
                             background: 'rgba(239, 68, 68, 0.14)',
-                            border: '1px solid rgba(239, 68, 68, 0.45)',
+                            border: '1px solid #ef4444',
                             color: '#fca5a5',
                             padding: '12px 14px',
                             borderRadius: '12px',
@@ -601,7 +1023,7 @@ export default function PublicCharityEventPage() {
                               }}
                               style={{
                                 marginTop: '8px',
-                                minHeight: '48px',
+                                minHeight: '44px',
                                 padding: '0 14px',
                                 borderRadius: '10px',
                                 border: '1px solid #34d399',
@@ -611,7 +1033,7 @@ export default function PublicCharityEventPage() {
                                 cursor: 'pointer',
                               }}
                             >
-                              {isEs ? `Usar ${emailSuggestion}` : `Did You Mean ${emailSuggestion}? Tap To Fix`}
+                              {`Did You Mean ${emailSuggestion}? Tap To Fix`}
                             </button>
                           )}
                         </div>
@@ -619,11 +1041,8 @@ export default function PublicCharityEventPage() {
 
                       <div style={{ display: 'grid', gap: '12px' }}>
                         <div>
-                          <label
-                            htmlFor="ce-name"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Tu Nombre Completo' : 'Your Full Name'}
+                          <label htmlFor="ce-name" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}>
+                            Your Full Name
                           </label>
                           <input
                             id="ce-name"
@@ -648,11 +1067,8 @@ export default function PublicCharityEventPage() {
 
                         {pledgeType === 'table_sponsor' && (
                           <div>
-                            <label
-                              htmlFor="ce-company"
-                              style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#fbbf24', marginBottom: '5px' }}
-                            >
-                              {isEs ? 'Nombre De Tu Empresa O Marca' : 'Sponsor Company Or Brand Name'}
+                            <label htmlFor="ce-company" style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#38bdf8', marginBottom: '5px' }}>
+                              Sponsor Company Or Brand Name
                             </label>
                             <input
                               id="ce-company"
@@ -665,7 +1081,7 @@ export default function PublicCharityEventPage() {
                                 width: '100%',
                                 minHeight: '48px',
                                 borderRadius: '12px',
-                                border: '1px solid rgba(245, 158, 11, 0.4)',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
                                 background: '#070b14',
                                 color: '#ffffff',
                                 padding: '0 14px',
@@ -677,11 +1093,8 @@ export default function PublicCharityEventPage() {
                         )}
 
                         <div>
-                          <label
-                            htmlFor="ce-email"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Correo Electronico' : 'Email Address'}
+                          <label htmlFor="ce-email" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}>
+                            Email Address
                           </label>
                           <input
                             id="ce-email"
@@ -704,11 +1117,8 @@ export default function PublicCharityEventPage() {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="ce-phone"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Celular (Para Alertas De Mesa)' : 'Mobile Number (For Table Assignment Alerts)'}
+                          <label htmlFor="ce-phone" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#e2e8f0', marginBottom: '5px' }}>
+                            Mobile Number (For Table Assignment Alerts)
                           </label>
                           <input
                             id="ce-phone"
@@ -735,7 +1145,7 @@ export default function PublicCharityEventPage() {
                             display: 'flex',
                             alignItems: 'center',
                             gap: '12px',
-                            minHeight: '48px',
+                            minHeight: '46px',
                             padding: '8px 12px',
                             borderRadius: '12px',
                             background: 'rgba(255, 255, 255, 0.03)',
@@ -743,7 +1153,6 @@ export default function PublicCharityEventPage() {
                             cursor: 'pointer',
                             fontSize: '12.5px',
                             color: '#cbd5e1',
-                            lineHeight: 1.4,
                           }}
                         >
                           <input
@@ -752,11 +1161,7 @@ export default function PublicCharityEventPage() {
                             onChange={(e) => setSmsOptIn(e.target.checked)}
                             style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
                           />
-                          <span>
-                            {isEs
-                              ? 'Enviame Alertas Gratis Por SMS De Torneo Y Lista De Espera (Responde STOP Para Cancelar)'
-                              : 'Send Me Free SMS Game And Waitlist Alerts (Reply STOP To Opt Out)'}
-                          </span>
+                          <span>Send Me SMS Event Reminders And Table Updates (Reply STOP To Opt Out)</span>
                         </label>
 
                         <button
@@ -769,8 +1174,8 @@ export default function PublicCharityEventPage() {
                             border: 'none',
                             background:
                               pledgeType === 'table_sponsor'
-                                ? 'linear-gradient(135deg, #f59e0b, #d97706)'
-                                : 'linear-gradient(135deg, #10b981, #059669)',
+                                ? 'linear-gradient(135deg, #00d4ff, #38bdf8)'
+                                : 'linear-gradient(135deg, #10b981, #34d399)',
                             color: '#070b14',
                             fontWeight: 900,
                             fontSize: '16px',
@@ -778,16 +1183,10 @@ export default function PublicCharityEventPage() {
                           }}
                         >
                           {submitting
-                            ? isEs
-                              ? 'Registrando...'
-                              : 'Recording Registration...'
+                            ? 'Recording Registration...'
                             : pledgeType === 'table_sponsor'
-                              ? isEs
-                                ? 'Confirmar Patrocinio De Mesa'
-                                : 'Pledge Official Table Sponsorship'
-                              : isEs
-                                ? 'Confirmar Mi Asiento RSVP'
-                                : 'Confirm My Player Seat RSVP'}
+                              ? `Pledge Table #${selectedTableNumber} Sponsorship`
+                              : 'Confirm My Player Seat RSVP'}
                         </button>
                       </div>
                     </form>
@@ -799,43 +1198,60 @@ export default function PublicCharityEventPage() {
                   {eventData.online_warmup_enabled && (
                     <section
                       style={{
-                        background: 'rgba(245, 158, 11, 0.1)',
-                        border: '1px solid rgba(245, 158, 11, 0.35)',
+                        background: 'rgba(0, 212, 255, 0.1)',
+                        border: '1px solid rgba(0, 212, 255, 0.35)',
                         borderRadius: '18px',
                         padding: '20px',
                       }}
                     >
-                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>
-                        {isEs ? 'ENTRENAMIENTO Y SATELITE ONLINE GRATIS' : 'FREE ONLINE DONOR WARM-UP SATELLITE'}
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                        NO-COST ONLINE DONOR WARM-UP SUITE
                       </div>
                       <h3 style={{ margin: '6px 0 8px', fontSize: '18px', fontWeight: 900 }}>
-                        {isEs
-                          ? 'Practica Antes De La Noche Del Evento En Smarter.Poker'
-                          : 'Warm Up Online Before Event Night With Fellow Supporters'}
+                        Warm Up Online Before Event Night With Fellow Supporters
                       </h3>
                       <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                        {isEs
-                          ? 'Nuevo O Experto En Texas Holdem? Practica Con El Quiz De 3 Manos Y Mesas Gratis En Club Arena.'
-                          : 'Brushing Up On Texas Holdem Before Fundraiser Night? Try The Free 3-Hand EV Quiz And Club Arena Practice Tables.'}
+                        Brushing Up On Texas Holdem Before Fundraiser Night? Try The 3-Hand EV Quiz And Play-Credit Practice Tables.
                       </p>
-                      <Link
-                        href={warmupHref}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          minHeight: '48px',
-                          padding: '0 18px',
-                          borderRadius: '12px',
-                          background: '#f59e0b',
-                          color: '#070b14',
-                          textDecoration: 'none',
-                          fontWeight: 900,
-                          fontSize: '14px',
-                        }}
-                      >
-                        {isEs ? 'Abrir Calentamiento Online Gratis' : 'Open Free Online Warm-Up Suite'}
-                      </Link>
+                      {isClubArenaHref(warmupHref) ? (
+                        <a
+                          href={warmupHref}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '46px',
+                            padding: '0 18px',
+                            borderRadius: '12px',
+                            background: '#00d4ff',
+                            color: '#070b14',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '14px',
+                          }}
+                        >
+                          Open Online Warm-Up Suite
+                        </a>
+                      ) : (
+                        <Link
+                          href={warmupHref}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '46px',
+                            padding: '0 18px',
+                            borderRadius: '12px',
+                            background: '#00d4ff',
+                            color: '#070b14',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '14px',
+                          }}
+                        >
+                          Open Online Warm-Up Suite
+                        </Link>
+                      )}
                     </section>
                   )}
 
@@ -862,12 +1278,10 @@ export default function PublicCharityEventPage() {
                         {`TABLE CODE: ${eventData.table_code}`}
                       </div>
                       <div style={{ fontSize: '16px', fontWeight: 800, margin: '4px 0 6px' }}>
-                        {isEs ? 'Check-In Rapido En El Evento' : 'Event Night Fast QR Check-In'}
+                        Event Night Pocket Clock & QR Check-In
                       </div>
                       <div style={{ fontSize: '13px', color: '#cbd5e1', marginBottom: '12px', lineHeight: 1.45 }}>
-                        {isEs
-                          ? 'Escanea Este Codigo Para Seguir El Reloj De Ciegas En Tu Celular.'
-                          : 'Scan On Event Night For Live Mobile Blind Levels And Seat Updates.'}
+                        Scan On Event Night For Live Synchronized Pocket Blind Levels And Seat Updates.
                       </div>
                       <Link
                         href={`/table-tent/${encodeURIComponent(eventData.table_code)}`}
@@ -875,7 +1289,7 @@ export default function PublicCharityEventPage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          minHeight: '48px',
+                          minHeight: '46px',
                           padding: '0 14px',
                           borderRadius: '10px',
                           border: '1px solid rgba(16, 185, 129, 0.45)',
@@ -886,7 +1300,7 @@ export default function PublicCharityEventPage() {
                           fontSize: '13.5px',
                         }}
                       >
-                        {isEs ? 'Ver Cartel QR Imprimible' : 'Printable Table-Tent Poster'}
+                        Printable Table-Tent Poster
                       </Link>
                     </div>
                   </section>
@@ -901,7 +1315,7 @@ export default function PublicCharityEventPage() {
                       }}
                     >
                       <h3 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800 }}>
-                        {isEs ? 'Estructura Oficial De Ciegas' : 'Official Fundraiser Blind Schedule'}
+                        Official Fundraiser Blind Schedule
                       </h3>
                       <div
                         style={{
@@ -921,8 +1335,8 @@ export default function PublicCharityEventPage() {
                                 textAlign: 'left',
                               }}
                             >
-                              <th style={{ padding: '8px 12px' }}>{isEs ? 'Nivel' : 'Lvl'}</th>
-                              <th style={{ padding: '8px 12px' }}>{isEs ? 'Ciegas' : 'SB / BB'}</th>
+                              <th style={{ padding: '8px 12px' }}>Lvl</th>
+                              <th style={{ padding: '8px 12px' }}>SB / BB</th>
                               <th style={{ padding: '8px 12px' }}>Ante</th>
                               <th style={{ padding: '8px 12px' }}>Min</th>
                             </tr>

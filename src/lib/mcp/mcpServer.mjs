@@ -125,6 +125,8 @@ import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL, BOARD_TEXTUR
 import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, solveHeadsUpPushFold } from '../poker/tools/heads-up-push-fold-calculator.mjs';
 import { CHART_MODEL_LABEL, PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
 import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, solveBlindVsBlind } from '../poker/tools/blind-vs-blind-calculator.mjs';
+import { calculateCharityPlan } from '../growth/pokerLeadEngine.mjs';
+import { CHARITY_COMPLIANCE_DISCLAIMER, STATE_CHARITY_GUIDES, getStateCharityGuide } from '../growth/stateCharityGuides.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -159,7 +161,7 @@ export const MCP_SERVER_INFO = {
 export const SERVER_INFO = MCP_SERVER_INFO;
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 70 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 78 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
@@ -2753,6 +2755,57 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'plan_charity_poker_fundraiser',
+    description: 'Calculates tables needed, recommended dealers, table sponsorship revenue, prize pool split, net charity raise, and a 3.5-hour tournament blind schedule for a nonprofit charity poker fundraiser in either cash_split or prize_in_kind mode.',
+    annotations: {
+      title: 'Plan Charity Poker Fundraiser (Tables, Sponsors & 3.5-Hour Blind Schedule)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        expected_players: { type: 'number', description: 'Expected number of players (10-2000, default 60).' },
+        buy_in: { type: 'number', description: 'Suggested entry donation or buy-in in USD (20-5000, default 100).' },
+        duration_hours: { type: 'number', description: 'Target tournament duration in hours (2-7, default 3.5).' },
+        rebuy_rate: { type: 'number', description: 'Expected rebuy rate per player (0-2, default 0.45).' },
+        table_sponsor_price: { type: 'number', description: 'Sponsorship price per poker table in USD (0-25000, default 250).' },
+        charity_retain_pct: { type: 'number', description: 'Percentage of entry donations retained by charity in cash_split mode (20-100, default 55).' },
+        prize_mode: {
+          type: 'string',
+          enum: ['cash_split', 'prize_in_kind'],
+          description: 'Fundraiser prize structure mode: "cash_split" or "prize_in_kind" (donated non-cash prizes where charity retains 100% of entries).',
+        },
+        state: {
+          type: 'string',
+          description: 'Optional two-letter U.S. state code or state name (e.g. "TX", "california") to include the state educational compliance guide.',
+        },
+      },
+    },
+  },
+  {
+    name: 'get_charity_poker_state_guide',
+    description: 'Looks up any U.S. state or District of Columbia charitable gaming organizer guide for nonprofit poker fundraisers, returning the official state agency name, agency website URL, recommended prize mode (cash_split or prize_in_kind), organizer checklist, and educational disclaimer.',
+    annotations: {
+      title: 'Get U.S. State Charity Poker Fundraiser Organizer Guide',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        state: {
+          type: 'string',
+          description: 'Two-letter U.S. state or DC code, slug, or state name (e.g. "TX", "CA", "california", "michigan", "district-of-columbia"). Omit to list all 51 jurisdictions.',
+        },
+      },
+    },
+  },
 ];
 
 export const MCP_PROMPTS = [
@@ -3724,7 +3777,7 @@ export function buildA2AAgentCard(origin = SITE_ORIGIN, venueStats = null) {
   return {
     schemaVersion: '1.0',
     name: 'Smarter.Poker Quantitative Poker & GTO Intelligence Agent',
-    description: `Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/Chop solver, 169-hand GTO preflop range engine, 52 interactive calculators, 70 MCP tools, 44 streamer bot commands, ${roomLabel} live cardroom directory, and TDA floor rules agent.`,
+    description: `Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/Chop solver, 169-hand GTO preflop range engine, 52 interactive calculators, ${MCP_TOOLS.length} MCP tools, 44 streamer bot commands, ${roomLabel} live cardroom directory, and TDA floor rules agent.`,
     url: `${base}/api/mcp`,
     documentationUrl: `${base}/llms.txt`,
     provider: {
@@ -8817,6 +8870,79 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           es: `${base}/es/juegos-poker-caseros`,
           pt: `${base}/pt/jogos-poker-caseiros`,
         },
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'plan_charity_poker_fundraiser': {
+      const stateGuide = args.state ? getStateCharityGuide(args.state) : null;
+      const requestedMode = args.prize_mode ?? args.prizeMode ?? stateGuide?.recommendedPrizeMode ?? 'cash_split';
+      const plan = calculateCharityPlan({
+        expectedPlayers: args.expected_players ?? args.expectedPlayers,
+        buyIn: args.buy_in ?? args.buyIn,
+        durationHours: args.duration_hours ?? args.durationHours,
+        rebuyRate: args.rebuy_rate ?? args.rebuyRate,
+        tableSponsorPrice: args.table_sponsor_price ?? args.tableSponsorPrice,
+        charityRetainPct: args.charity_retain_pct ?? args.charityRetainPct,
+        prizeMode: requestedMode,
+      });
+      const payload = {
+        tool: 'Smarter.Poker Charity Poker Fundraiser Planner',
+        canonical_url: `${base}/start/charity-poker`,
+        blind_structure_template_url: `${base}/templates/charity-poker-blind-structure`,
+        state_guides_url: `${base}/guides/charity-poker-by-state`,
+        embed_calculator_url: `${base}/embed/charity-calculator`,
+        urls: {
+          planner: `${base}/start/charity-poker`,
+          blindStructureTemplate: `${base}/templates/charity-poker-blind-structure`,
+          stateGuide: `${base}/guides/charity-poker-by-state`,
+          embedCalculator: `${base}/embed/charity-calculator`,
+        },
+        ...plan,
+        ...(stateGuide ? { stateGuide } : {}),
+        disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'get_charity_poker_state_guide': {
+      const rawState = String(args.state || '').trim();
+      const guide = rawState ? getStateCharityGuide(rawState) : null;
+      if (guide) {
+        const payload = {
+          state: guide.name,
+          code: guide.code,
+          slug: guide.slug,
+          agency_name: guide.agencyName,
+          agencyName: guide.agencyName,
+          agency_url: guide.agencyUrl,
+          agencyUrl: guide.agencyUrl,
+          recommended_prize_mode: guide.recommendedPrizeMode,
+          recommendedPrizeMode: guide.recommendedPrizeMode,
+          summary: guide.summary,
+          organizer_checklist: guide.organizerChecklist,
+          organizerChecklist: guide.organizerChecklist,
+          disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
+          canonical_url: `${base}/guides/charity-poker-by-state`,
+          planner_url: `${base}/start/charity-poker?state=${guide.code}`,
+          blind_structure_template_url: `${base}/templates/charity-poker-blind-structure`,
+        };
+        return {
+          content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+        };
+      }
+      const payload = {
+        matched: !rawState,
+        requested_state: rawState || null,
+        states_count: STATE_CHARITY_GUIDES.length,
+        states: STATE_CHARITY_GUIDES,
+        disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
+        canonical_url: `${base}/guides/charity-poker-by-state`,
+        planner_url: `${base}/start/charity-poker`,
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],

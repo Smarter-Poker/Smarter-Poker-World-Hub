@@ -4,14 +4,13 @@
  * Operator console for /api/admin/growth-leads supporting:
  *  - Supabase Bearer session token (localStorage / authUtils) OR sessionStorage
  *    x-admin-secret header for seamless operator & automated verification.
- *  - 6 Acquisition Vertical tabs + 60-Day Anniversary Renewals toggle + EN/ES filter.
- *  - Top Analytics Scorecard (totalSocialLeads, totalFunnelCaptures, qrViralCaptures,
- *    claimAlertsReady).
- *  - Social Outreach Cards with Whale Score pills, verbatim quote verification display,
- *    editable Primary-Inbox Keyword Reply + Personalized Verbatim DM, 1-click copy,
- *    status progression (Messaged / Converted), and Do-Not-Contact suppression.
- *  - Secondary views for Captured Funnel & QR Leads, Club Reverse-Demand Alerts,
- *    Win-Rate Attribution, and Batch JSON Lead Import Drawer.
+ *  - Real-Time Cohort & Viral K-Factor Telemetry Strip reading data.cohortTelemetry.
+ *  - Webhook & Channel Readiness Status Bar reading data.webhookHealth.
+ *  - 1-Click SHA-256 Hashed Lookalike Seed CSV Export button.
+ *  - 6 Acquisition Vertical tabs + 60-Day Anniversary Renewals toggle + EN/ES/PT filter.
+ *  - Top Analytics Scorecard, Social Outreach Cards, Captured Funnel & QR Leads,
+ *    Club Reverse-Demand Alerts, Orphaned & High-Demand Rooms tab, Win-Rate
+ *    Attribution, and Batch JSON Lead Import Drawer.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,14 +35,27 @@ const LANGUAGE_OPTIONS = [
   { key: '', label: 'All' },
   { key: 'en', label: 'EN' },
   { key: 'es', label: 'ES' },
+  { key: 'pt', label: 'PT' },
 ];
 
 const VIEW_TABS = [
   { key: 'outreach', label: 'Social Outreach Cards' },
   { key: 'captured', label: 'Captured Funnel & QR Leads' },
   { key: 'demand', label: 'Club Reverse-Demand Alerts' },
+  { key: 'orphaned', label: 'Orphaned & High-Demand Rooms' },
   { key: 'attribution', label: 'Win-Rate Attribution' },
 ];
+
+const DEFAULT_COHORT_TELEMETRY = Object.freeze({
+  discovered: 0,
+  messaged: 0,
+  clicked: 0,
+  step1Captured: 0,
+  step2Enriched: 0,
+  tableScans: 0,
+  viralKFactor: 0,
+  registeredAccounts: 0,
+});
 
 function readBearerTokenFromStorage() {
   if (typeof window === 'undefined') return null;
@@ -134,10 +146,10 @@ function getWhalePillConfig(scoreRaw) {
   const score = Number(scoreRaw) || 0;
   if (score >= 85) {
     return {
-      label: `Whale ${score}/100 - Gold Whale`,
-      bg: 'rgba(245, 158, 11, 0.18)',
-      border: '#f59e0b',
-      color: '#fde68a',
+      label: `Whale ${score}/100 - Premier Whale`,
+      bg: 'rgba(0, 212, 255, 0.18)',
+      border: '#00d4ff',
+      color: '#f8fafc',
     };
   }
   if (score >= 65) {
@@ -145,14 +157,14 @@ function getWhalePillConfig(scoreRaw) {
       label: `Whale ${score}/100 - Emerald Organizer`,
       bg: 'rgba(16, 185, 129, 0.18)',
       border: '#10b981',
-      color: '#6ee7b7',
+      color: '#34d399',
     };
   }
   return {
-    label: `Whale ${score}/100 - Blue Seeker`,
+    label: `Whale ${score}/100 - Cyan Seeker`,
     bg: 'rgba(56, 189, 248, 0.16)',
     border: '#38bdf8',
-    color: '#bae6fd',
+    color: '#7dd3fc',
   };
 }
 
@@ -166,6 +178,84 @@ function buildMfaStepUpHref(requiresEnrollment) {
     return `/hub/settings?section=account&enroll=2fa&next=${next}`;
   }
   return `/auth/mfa?stepUp=1&next=${next}`;
+}
+
+function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
+  const ct = rawCohort && typeof rawCohort === 'object' ? rawCohort : {};
+  const discovered = Number(
+    ct.discovered ?? ct.totalDiscovered ?? ct.found ?? analyticsFallback.totalSocialLeads ?? 0
+  ) || 0;
+  const messaged = Number(ct.messaged ?? ct.totalMessaged ?? 0) || 0;
+  const clicked = Number(ct.clicked ?? ct.totalClicked ?? 0) || 0;
+  const step1Captured = Number(
+    ct.step1Captured ??
+      ct.step_1_captured ??
+      ct.step1_captured ??
+      ct.captured ??
+      analyticsFallback.totalFunnelCaptures ??
+      0
+  ) || 0;
+  const step2Enriched = Number(
+    ct.step2Enriched ?? ct.step_2_enriched ?? ct.step2_enriched ?? ct.enriched ?? 0
+  ) || 0;
+  const tableScans = Number(
+    ct.tableScans ?? ct.table_scans ?? ct.qrScans ?? analyticsFallback.qrViralCaptures ?? 0
+  ) || 0;
+  const rawK =
+    ct.viralKFactor ??
+    ct.viral_k_factor ??
+    ct.kFactor ??
+    ct.k_factor ??
+    (step1Captured > 0 ? tableScans / step1Captured : 0);
+  const viralKFactor = Number.isFinite(Number(rawK)) ? Number(rawK) : 0;
+  const registeredAccounts = Number(
+    ct.registeredAccounts ??
+      ct.registered_accounts ??
+      ct.convertedUsers ??
+      ct.converted_users ??
+      ct.converted ??
+      0
+  ) || 0;
+
+  return {
+    discovered,
+    messaged,
+    clicked,
+    step1Captured,
+    step2Enriched,
+    tableScans,
+    viralKFactor,
+    registeredAccounts,
+  };
+}
+
+function resolveChannelStatus(entry, isLoading) {
+  if (entry === true) return { ready: true, label: 'Ready' };
+  if (typeof entry === 'string') {
+    const norm = entry.trim().toLowerCase();
+    if (['ready', 'active', 'ok', 'configured', 'healthy', 'live', 'enabled'].includes(norm)) {
+      return { ready: true, label: 'Ready' };
+    }
+    return { ready: false, label: 'Standby' };
+  }
+  if (entry && typeof entry === 'object') {
+    const ok =
+      entry.ready === true ||
+      entry.configured === true ||
+      entry.active === true ||
+      entry.ok === true ||
+      ['ready', 'active', 'ok', 'configured', 'healthy', 'live', 'enabled'].includes(
+        String(entry.status || '').trim().toLowerCase()
+      );
+    return {
+      ready: ok,
+      label: ok ? 'Ready' : 'Standby',
+    };
+  }
+  if (isLoading) {
+    return { ready: false, label: 'Checking' };
+  }
+  return { ready: false, label: 'Standby' };
 }
 
 export default function AdminGrowthLeadsConsole() {
@@ -182,12 +272,16 @@ export default function AdminGrowthLeadsConsole() {
   const [hasBearer, setHasBearer] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
   const [leads, setLeads] = useState([]);
   const [capturedLeads, setCapturedLeads] = useState([]);
   const [venueDemand, setVenueDemand] = useState([]);
+  const [orphanedVenues, setOrphanedVenues] = useState([]);
+  const [cohortTelemetry, setCohortTelemetry] = useState(DEFAULT_COHORT_TELEMETRY);
+  const [webhookHealth, setWebhookHealth] = useState(null);
   const [analytics, setAnalytics] = useState({
     totalSocialLeads: 0,
     totalFunnelCaptures: 0,
@@ -267,17 +361,22 @@ export default function AdminGrowthLeadsConsole() {
         return;
       }
 
-      setLeads(Array.isArray(json.leads) ? json.leads : []);
-      setCapturedLeads(Array.isArray(json.capturedLeads) ? json.capturedLeads : []);
-      setVenueDemand(Array.isArray(json.venueDemand) ? json.venueDemand : []);
-      setAnalytics({
+      const nextAnalytics = {
         totalSocialLeads: json.analytics?.totalSocialLeads ?? 0,
         totalFunnelCaptures: json.analytics?.totalFunnelCaptures ?? 0,
         qrViralCaptures: json.analytics?.qrViralCaptures ?? 0,
         claimAlertsReady: json.analytics?.claimAlertsReady ?? 0,
         byPlatform: json.analytics?.byPlatform || {},
         byVertical: json.analytics?.byVertical || {},
-      });
+      };
+
+      setLeads(Array.isArray(json.leads) ? json.leads : []);
+      setCapturedLeads(Array.isArray(json.capturedLeads) ? json.capturedLeads : []);
+      setVenueDemand(Array.isArray(json.venueDemand) ? json.venueDemand : []);
+      setOrphanedVenues(Array.isArray(json.orphanedVenues) ? json.orphanedVenues : []);
+      setAnalytics(nextAnalytics);
+      setCohortTelemetry(normalizeCohortTelemetry(json.cohortTelemetry, nextAnalytics));
+      setWebhookHealth(json.webhookHealth && typeof json.webhookHealth === 'object' ? json.webhookHealth : {});
       setGeneratedAt(json.generatedAt || new Date().toISOString());
       setLoading(false);
     } catch (err) {
@@ -334,6 +433,66 @@ export default function AdminGrowthLeadsConsole() {
       }, 2200);
     } else {
       setFeedback({ type: 'error', text: 'Clipboard Access Blocked By Browser.' });
+    }
+  };
+
+  const handleExportLookalikeCsv = async () => {
+    setExportingCsv(true);
+    setFeedback(null);
+    try {
+      const verticalFilter = vertical || '';
+      const exportUrl = `/api/admin/growth-leads?export=lookalike_csv&vertical=${encodeURIComponent(verticalFilter)}`;
+      const res = await fetch(exportUrl, {
+        method: 'GET',
+        credentials: 'include',
+        headers: buildAuthHeaders(),
+      });
+      if (res.status === 403) {
+        const json = await res.json().catch(() => ({}));
+        if (json?.requiresMfa) {
+          setFeedback({
+            type: 'error',
+            text: json.error || 'Second-Factor Verification Required.',
+            actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+            actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+          });
+          return;
+        }
+      }
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Export Hashed Lookalike CSV (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const csvText = await res.text();
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute(
+          'download',
+          `smarter-poker-sha256-lookalike-seed-${verticalFilter || 'all'}.csv`
+        );
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setFeedback({
+        type: 'ok',
+        text: 'Downloaded SHA-256 Hashed Lookalike Seed CSV.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Exporting Hashed Lookalike Seed CSV.',
+      });
+    } finally {
+      setExportingCsv(false);
     }
   };
 
@@ -559,6 +718,61 @@ export default function AdminGrowthLeadsConsole() {
     });
   }, [analytics.byVertical]);
 
+  const channelChecks = useMemo(() => {
+    const wh = webhookHealth && typeof webhookHealth === 'object' ? webhookHealth : {};
+    const isInitialLoad = loading && webhookHealth === null;
+    return [
+      {
+        key: 'meta',
+        name: 'Meta Comment-To-DM',
+        ...resolveChannelStatus(
+          wh.metaCommentToDm ?? wh.meta_comment_to_dm ?? wh.meta,
+          isInitialLoad
+        ),
+      },
+      {
+        key: 'twilio',
+        name: 'Twilio Inbound Scan-To-Text',
+        ...resolveChannelStatus(
+          wh.twilioInboundScanToText ?? wh.twilio_inbound_scan_to_text ?? wh.twilio,
+          isInitialLoad
+        ),
+      },
+      {
+        key: 'resend',
+        name: 'Resend Capture Receipts',
+        ...resolveChannelStatus(
+          wh.resendCaptureReceipts ?? wh.resend_capture_receipts ?? wh.resend,
+          isInitialLoad
+        ),
+      },
+    ];
+  }, [loading, webhookHealth]);
+
+  const cohortStages = useMemo(() => {
+    const ct = cohortTelemetry || DEFAULT_COHORT_TELEMETRY;
+    const formattedK = Number(ct.viralKFactor || 0).toFixed(2);
+    return [
+      { key: 'discovered', label: 'Discovered', value: String(ct.discovered), accent: '#f8fafc' },
+      { key: 'messaged', label: 'Messaged', value: String(ct.messaged), accent: '#38bdf8' },
+      { key: 'clicked', label: 'Clicked', value: String(ct.clicked), accent: '#38bdf8' },
+      { key: 'step1', label: 'Step-1 Captured', value: String(ct.step1Captured), accent: '#34d399' },
+      { key: 'step2', label: 'Step-2 Enriched', value: String(ct.step2Enriched), accent: '#34d399' },
+      {
+        key: 'kfactor',
+        label: 'Table Scans / Viral K-Factor',
+        value: `${ct.tableScans} (K = ${formattedK})`,
+        accent: '#00d4ff',
+      },
+      {
+        key: 'registered',
+        label: 'Registered Accounts',
+        value: String(ct.registeredAccounts),
+        accent: '#10b981',
+      },
+    ];
+  }, [cohortTelemetry]);
+
   return (
     <div style={S.page}>
       <Head>
@@ -573,7 +787,7 @@ export default function AdminGrowthLeadsConsole() {
             <h1 style={S.h1}>Multi-Vertical Social Intent &amp; Inbound Growth CRM</h1>
             <p style={S.subline}>
               Auth Mode:{' '}
-              <strong style={{ color: savedSecret || hasBearer ? '#34d399' : '#fbbf24' }}>
+              <strong style={{ color: savedSecret || hasBearer ? '#34d399' : '#38bdf8' }}>
                 {savedSecret
                   ? 'Operator Secret Active (Session Only)'
                   : hasBearer
@@ -611,6 +825,16 @@ export default function AdminGrowthLeadsConsole() {
 
             <button
               type="button"
+              onClick={handleExportLookalikeCsv}
+              disabled={exportingCsv}
+              data-testid="export-lookalike-csv-btn"
+              style={S.btnEmerald}
+            >
+              {exportingCsv ? 'Exporting Hashed CSV...' : 'Export SHA-256 Lookalike CSV'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setImportOpen((prev) => !prev)}
               style={importOpen ? S.btnPrimaryActive : S.btnPrimary}
             >
@@ -626,6 +850,53 @@ export default function AdminGrowthLeadsConsole() {
             </button>
           </div>
         </header>
+
+        {/* Webhook & Channel Readiness Status Bar */}
+        <section
+          aria-label="Webhook And Channel Readiness Status Bar"
+          data-testid="webhook-readiness-bar"
+          style={S.webhookBar}
+        >
+          <div style={S.webhookTitle}>Webhook &amp; Channel Readiness</div>
+          <div style={S.webhookItems}>
+            {channelChecks.map((ch) => (
+              <div key={ch.key} style={S.webhookItem}>
+                <span
+                  style={{
+                    ...S.webhookDot,
+                    backgroundColor: ch.ready ? '#10b981' : '#38bdf8',
+                  }}
+                />
+                <span style={{ color: '#f8fafc', fontWeight: 700, fontSize: 12.5 }}>{ch.name}</span>
+                <span style={ch.ready ? S.channelReadyPill : S.channelStandbyPill}>
+                  {ch.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Real-Time Cohort & Viral K-Factor Telemetry Strip */}
+        <section
+          aria-label="Real-Time Cohort And Viral K-Factor Telemetry Strip"
+          data-testid="cohort-telemetry-strip"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>Real-Time Cohort &amp; Viral K-Factor Telemetry</span>
+            <span style={S.cohortSubHint}>
+              {loading ? 'Refreshing Live Funnel Stages...' : 'Full-Funnel Conversion Pipeline'}
+            </span>
+          </div>
+          <div style={S.cohortGrid}>
+            {cohortStages.map((stage) => (
+              <div key={stage.key} style={S.cohortCell}>
+                <div style={S.cohortLabel}>{stage.label}</div>
+                <div style={{ ...S.cohortValue, color: stage.accent }}>{stage.value}</div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {error ? (
           <div role="alert" style={S.errorBanner}>
@@ -744,7 +1015,7 @@ export default function AdminGrowthLeadsConsole() {
           </div>
           <div style={S.scoreCard}>
             <div style={S.scoreLabel}>Claim Alerts Ready</div>
-            <div style={{ ...S.scoreValue, color: '#fbbf24' }}>{analytics.claimAlertsReady}</div>
+            <div style={{ ...S.scoreValue, color: '#00d4ff' }}>{analytics.claimAlertsReady}</div>
             <div style={S.scoreHint}>Unclaimed Rooms With 5+ Requests</div>
           </div>
         </section>
@@ -809,7 +1080,11 @@ export default function AdminGrowthLeadsConsole() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') setSearchQuery('');
+                if (e.key === 'Escape' && searchQuery) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSearchQuery('');
+                }
               }}
               autoComplete="off"
               spellCheck={false}
@@ -881,7 +1156,9 @@ export default function AdminGrowthLeadsConsole() {
                           </span>
                           <span style={S.tierBadge}>{`Tier: ${lead.lead_tier || 'active_seeker'}`}</span>
                           <span style={S.statusBadge}>{`Status: ${lead.status || 'found'}`}</span>
-                          {lead.language === 'es' ? <span style={S.langPill}>ES</span> : null}
+                          {lead.language === 'es' || lead.language === 'pt' ? (
+                            <span style={S.langPill}>{String(lead.language).toUpperCase()}</span>
+                          ) : null}
                         </div>
 
                         <div style={S.metaRight}>
@@ -1185,7 +1462,94 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
-        {/* VIEW 4: Win-Rate Attribution */}
+        {/* VIEW 4: Orphaned & High-Demand Rooms */}
+        {activeView === 'orphaned' ? (
+          <section
+            aria-label="Orphaned And High-Demand Rooms"
+            data-testid="orphaned-venues-panel"
+            style={S.panel}
+          >
+            <h2 style={S.h2}>Orphaned &amp; High-Demand Rooms</h2>
+            <p style={S.mutedText}>
+              Unclaimed Poker Near Me Rooms Ranked By Local Player Demand Signals And Table Count. Copy Personalized Claim Outreach Links In One Click.
+            </p>
+            <div style={S.tableWrap}>
+              <table style={S.table}>
+                <thead>
+                  <tr>
+                    <th style={S.th}>Poker Room</th>
+                    <th style={S.th}>City / State</th>
+                    <th style={S.th}>Tables / Type</th>
+                    <th style={S.th}>Demand Signals</th>
+                    <th style={S.th}>Pre-Filled Claim Path</th>
+                    <th style={S.th}>1-Click Outreach Copy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orphanedVenues.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={S.tdEmpty}>
+                        No Orphaned Or High-Demand Rooms Returned For Current Filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    orphanedVenues.map((room, idx) => {
+                      const rawSlug = String(
+                        room.slug || room.venue_slug || room.venue_key || room.id || `room-${idx}`
+                      ).trim();
+                      const claimPath = `/start/poker-club?venue=${encodeURIComponent(rawSlug)}`;
+                      const fullOutreachUrl = `https://smarter.poker${claimPath}`;
+                      const copyKey = `orphan-${rawSlug}`;
+                      const demandSignals =
+                        room.player_request_count ??
+                        room.demand_count ??
+                        room.demandSignals ??
+                        room.request_count ??
+                        0;
+                      const tablesLabel =
+                        room.poker_tables || room.tables_count
+                          ? `${room.poker_tables || room.tables_count} Tables`
+                          : room.venue_type || 'Listed Room';
+
+                      return (
+                        <tr key={copyKey}>
+                          <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
+                            {room.name || room.venue_name || rawSlug}
+                          </td>
+                          <td style={S.td}>
+                            {[room.city, room.state].filter(Boolean).join(', ') || '-'}
+                          </td>
+                          <td style={S.td}>{tablesLabel}</td>
+                          <td style={{ ...S.td, fontWeight: 700, color: '#34d399' }}>
+                            {demandSignals}
+                          </td>
+                          <td style={S.td}>
+                            <Link href={claimPath} style={S.navLink}>
+                              {claimPath}
+                            </Link>
+                          </td>
+                          <td style={S.td}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopy(copyKey, fullOutreachUrl, 'Room Claim Outreach Link')
+                              }
+                              style={S.btnActionPrimary}
+                            >
+                              {copiedKey === copyKey ? 'Copied Claim Link' : 'Copy Outreach Link'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
+        {/* VIEW 5: Win-Rate Attribution */}
         {activeView === 'attribution' ? (
           <section aria-label="Win-Rate Attribution" style={S.panel}>
             <h2 style={S.h2}>Win-Rate Attribution By Platform</h2>
@@ -1220,7 +1584,7 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.captured}</td>
                         <td style={{ ...S.td, color: '#34d399', fontWeight: 700 }}>{r.converted}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
-                        <td style={{ ...S.td, fontWeight: 700, color: '#fbbf24' }}>{`${r.winPct}%`}</td>
+                        <td style={{ ...S.td, fontWeight: 700, color: '#00d4ff' }}>{`${r.winPct}%`}</td>
                       </tr>
                     ))
                   )}
@@ -1256,7 +1620,7 @@ export default function AdminGrowthLeadsConsole() {
                         <td style={{ ...S.td, color: '#34d399' }}>{r.socialCaptured}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.funnelCaptures}</td>
-                        <td style={{ ...S.td, color: '#fbbf24', fontWeight: 700 }}>{r.qrTableScans}</td>
+                        <td style={{ ...S.td, color: '#00d4ff', fontWeight: 700 }}>{r.qrTableScans}</td>
                       </tr>
                     ))
                   )}
@@ -1288,7 +1652,7 @@ const S = {
     alignItems: 'flex-start',
     flexWrap: 'wrap',
     gap: 16,
-    marginBottom: 22,
+    marginBottom: 18,
     paddingBottom: 18,
     borderBottom: '1px solid #1e293b',
   },
@@ -1337,10 +1701,112 @@ const S = {
     background: '#0b192c',
     color: '#f8fafc',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 10px',
     fontSize: 13,
     width: 195,
+  },
+  webhookBar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    background: '#0a1829',
+    border: '1px solid #1e3a5f',
+    borderRadius: 0,
+    padding: '10px 16px',
+    marginBottom: 14,
+  },
+  webhookTitle: {
+    fontSize: 11,
+    fontWeight: 800,
+    textTransform: 'uppercase',
+    letterSpacing: '0.08em',
+    color: '#94a3b8',
+  },
+  webhookItems: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 14,
+  },
+  webhookItem: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+  },
+  webhookDot: {
+    width: 8,
+    height: 8,
+    display: 'inline-block',
+  },
+  channelReadyPill: {
+    background: 'rgba(16, 185, 129, 0.18)',
+    color: '#34d399',
+    border: '1px solid rgba(16, 185, 129, 0.45)',
+    borderRadius: 0,
+    padding: '2px 8px',
+    fontSize: 11,
+    fontWeight: 800,
+  },
+  channelStandbyPill: {
+    background: 'rgba(56, 189, 248, 0.14)',
+    color: '#7dd3fc',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
+    borderRadius: 0,
+    padding: '2px 8px',
+    fontSize: 11,
+    fontWeight: 700,
+  },
+  cohortStrip: {
+    background: '#0b192c',
+    border: '1px solid rgba(0, 212, 255, 0.32)',
+    borderRadius: 0,
+    padding: '14px 16px',
+    marginBottom: 18,
+  },
+  cohortHeaderRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+  },
+  cohortEyebrow: {
+    fontSize: 11,
+    fontWeight: 800,
+    textTransform: 'uppercase',
+    letterSpacing: '0.08em',
+    color: '#00d4ff',
+  },
+  cohortSubHint: {
+    fontSize: 12,
+    color: '#94a3b8',
+  },
+  cohortGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+    gap: 10,
+  },
+  cohortCell: {
+    background: '#06101e',
+    border: '1px solid #1e3a5f',
+    borderRadius: 0,
+    padding: '10px 12px',
+  },
+  cohortLabel: {
+    fontSize: 11,
+    fontWeight: 700,
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  cohortValue: {
+    fontSize: 20,
+    fontWeight: 800,
+    marginTop: 4,
   },
   scorecardGrid: {
     display: 'grid',
@@ -1351,7 +1817,7 @@ const S = {
   scoreCard: {
     background: '#0b192c',
     border: '1px solid #1e3a5f',
-    borderRadius: 10,
+    borderRadius: 0,
     padding: '15px 18px',
   },
   scoreLabel: {
@@ -1375,7 +1841,7 @@ const S = {
   filterPanel: {
     background: '#0b192c',
     border: '1px solid #1e293b',
-    borderRadius: 10,
+    borderRadius: 0,
     padding: 14,
     marginBottom: 18,
   },
@@ -1389,7 +1855,7 @@ const S = {
     background: '#0f233d',
     color: '#cbd5e1',
     border: '1px solid #264063',
-    borderRadius: 999,
+    borderRadius: 0,
     padding: '6px 14px',
     fontSize: 13,
     fontWeight: 600,
@@ -1399,7 +1865,7 @@ const S = {
     background: '#0284c7',
     color: '#ffffff',
     border: '1px solid #38bdf8',
-    borderRadius: 999,
+    borderRadius: 0,
     padding: '6px 14px',
     fontSize: 13,
     fontWeight: 700,
@@ -1412,20 +1878,20 @@ const S = {
     alignItems: 'center',
   },
   anniversaryBtn: {
-    background: '#132238',
-    color: '#fcd34d',
-    border: '1px solid rgba(251, 191, 36, 0.45)',
-    borderRadius: 6,
+    background: '#0f233d',
+    color: '#34d399',
+    border: '1px solid rgba(52, 211, 153, 0.45)',
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 13,
     fontWeight: 700,
     cursor: 'pointer',
   },
   anniversaryBtnActive: {
-    background: 'rgba(245, 158, 11, 0.24)',
-    color: '#fef3c7',
-    border: '1px solid #f59e0b',
-    borderRadius: 6,
+    background: 'rgba(16, 185, 129, 0.24)',
+    color: '#f8fafc',
+    border: '1px solid #10b981',
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 13,
     fontWeight: 800,
@@ -1434,7 +1900,7 @@ const S = {
   langGroup: {
     display: 'inline-flex',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     overflow: 'hidden',
   },
   langBtn: {
@@ -1459,7 +1925,7 @@ const S = {
     background: '#06101e',
     color: '#f8fafc',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 10px',
     fontSize: 13,
   },
@@ -1467,7 +1933,7 @@ const S = {
     background: '#06101e',
     color: '#f8fafc',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 16,
     flex: 1,
@@ -1483,7 +1949,7 @@ const S = {
     background: '#0b192c',
     color: '#94a3b8',
     border: '1px solid #1e293b',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: '9px 15px',
     fontSize: 13,
     fontWeight: 600,
@@ -1493,7 +1959,7 @@ const S = {
     background: '#112a46',
     color: '#38bdf8',
     border: '1px solid #38bdf8',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: '9px 15px',
     fontSize: 13,
     fontWeight: 800,
@@ -1502,7 +1968,7 @@ const S = {
   drawer: {
     background: '#0c1d33',
     border: '1px solid #38bdf8',
-    borderRadius: 10,
+    borderRadius: 0,
     padding: 18,
     marginBottom: 20,
   },
@@ -1519,7 +1985,7 @@ const S = {
     background: '#06101e',
     color: '#e2e8f0',
     border: '1px solid #334155',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: 12,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
     fontSize: 12,
@@ -1527,7 +1993,7 @@ const S = {
   importSummaryBox: {
     background: 'rgba(16, 185, 129, 0.1)',
     border: '1px solid rgba(16, 185, 129, 0.4)',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: 12,
   },
   rejectList: {
@@ -1544,7 +2010,7 @@ const S = {
   leadCard: {
     background: '#0b192c',
     border: '1px solid #1e3a5f',
-    borderRadius: 12,
+    borderRadius: 0,
     padding: 18,
   },
   leadCardTop: {
@@ -1565,7 +2031,7 @@ const S = {
     background: '#1e293b',
     color: '#38bdf8',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 11,
     fontWeight: 800,
@@ -1574,14 +2040,14 @@ const S = {
     background: 'rgba(56, 189, 248, 0.14)',
     color: '#e0f2fe',
     border: '1px solid rgba(56, 189, 248, 0.35)',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 11,
     fontWeight: 700,
   },
   whaleBadge: {
     border: '1px solid',
-    borderRadius: 999,
+    borderRadius: 0,
     padding: '3px 10px',
     fontSize: 11,
     fontWeight: 800,
@@ -1590,22 +2056,23 @@ const S = {
     background: '#11223a',
     color: '#cbd5e1',
     border: '1px solid #264063',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 11,
   },
   statusBadge: {
-    background: '#172554',
-    color: '#93c5fd',
-    borderRadius: 6,
+    background: '#0f233d',
+    color: '#7dd3fc',
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 11,
     fontWeight: 700,
   },
   langPill: {
-    background: '#7c2d12',
-    color: '#fed7aa',
-    borderRadius: 6,
+    background: 'rgba(0, 212, 255, 0.18)',
+    color: '#00d4ff',
+    border: '1px solid rgba(0, 212, 255, 0.4)',
+    borderRadius: 0,
     padding: '2px 7px',
     fontSize: 11,
     fontWeight: 800,
@@ -1620,7 +2087,7 @@ const S = {
   geoBadge: {
     background: '#132842',
     color: '#cbd5e1',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 12,
   },
@@ -1628,16 +2095,16 @@ const S = {
     background: 'rgba(16, 185, 129, 0.16)',
     color: '#6ee7b7',
     border: '1px solid rgba(16, 185, 129, 0.4)',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 12,
     fontWeight: 600,
   },
   annivBadge: {
-    background: 'rgba(245, 158, 11, 0.2)',
-    color: '#fde68a',
-    border: '1px solid rgba(245, 158, 11, 0.5)',
-    borderRadius: 6,
+    background: 'rgba(56, 189, 248, 0.18)',
+    color: '#7dd3fc',
+    border: '1px solid rgba(56, 189, 248, 0.45)',
+    borderRadius: 0,
     padding: '3px 8px',
     fontSize: 12,
     fontWeight: 700,
@@ -1652,19 +2119,19 @@ const S = {
     background: 'rgba(239, 68, 68, 0.08)',
     borderLeft: '3px solid #f87171',
     padding: '8px 12px',
-    borderRadius: 6,
+    borderRadius: 0,
   },
   quoteBoxWish: {
     background: 'rgba(16, 185, 129, 0.08)',
     borderLeft: '3px solid #34d399',
     padding: '8px 12px',
-    borderRadius: 6,
+    borderRadius: 0,
   },
   quoteBoxObjection: {
-    background: 'rgba(245, 158, 11, 0.08)',
-    borderLeft: '3px solid #fbbf24',
+    background: 'rgba(56, 189, 248, 0.08)',
+    borderLeft: '3px solid #38bdf8',
     padding: '8px 12px',
-    borderRadius: 6,
+    borderRadius: 0,
   },
   quoteLabel: {
     fontSize: 10,
@@ -1697,7 +2164,7 @@ const S = {
     marginTop: 8,
     background: '#06101e',
     border: '1px solid #1e293b',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: 12,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
@@ -1729,7 +2196,7 @@ const S = {
     background: '#06101e',
     color: '#f8fafc',
     border: '1px solid #264063',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: '8px 10px',
     fontSize: 13,
     lineHeight: 1.45,
@@ -1742,7 +2209,7 @@ const S = {
     background: '#06101e',
     color: '#7dd3fc',
     padding: '2px 6px',
-    borderRadius: 4,
+    borderRadius: 0,
     fontSize: 12,
   },
   actionRow: {
@@ -1756,7 +2223,7 @@ const S = {
     background: '#0284c7',
     color: '#ffffff',
     border: '1px solid #38bdf8',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '8px 14px',
     fontSize: 13,
     fontWeight: 700,
@@ -1766,7 +2233,17 @@ const S = {
     background: '#0369a1',
     color: '#ffffff',
     border: '1px solid #7dd3fc',
-    borderRadius: 6,
+    borderRadius: 0,
+    padding: '8px 14px',
+    fontSize: 13,
+    fontWeight: 800,
+    cursor: 'pointer',
+  },
+  btnEmerald: {
+    background: 'rgba(16, 185, 129, 0.2)',
+    color: '#34d399',
+    border: '1px solid #10b981',
+    borderRadius: 0,
     padding: '8px 14px',
     fontSize: 13,
     fontWeight: 800,
@@ -1776,7 +2253,7 @@ const S = {
     background: '#0284c7',
     color: '#ffffff',
     border: '1px solid #38bdf8',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '6px 12px',
     fontSize: 12,
     fontWeight: 700,
@@ -1786,7 +2263,7 @@ const S = {
     background: '#132842',
     color: '#e2e8f0',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '8px 13px',
     fontSize: 13,
     fontWeight: 600,
@@ -1796,7 +2273,7 @@ const S = {
     background: 'transparent',
     color: '#94a3b8',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 11px',
     fontSize: 12,
     cursor: 'pointer',
@@ -1807,7 +2284,7 @@ const S = {
     background: '#1e293b',
     color: '#38bdf8',
     border: '1px solid #334155',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
     fontWeight: 700,
@@ -1817,7 +2294,7 @@ const S = {
     background: '#132842',
     color: '#e2e8f0',
     border: '1px solid #264063',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
     fontWeight: 600,
@@ -1827,7 +2304,7 @@ const S = {
     background: '#0284c7',
     color: '#ffffff',
     border: '1px solid #38bdf8',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
     fontWeight: 700,
@@ -1837,7 +2314,7 @@ const S = {
     background: 'rgba(56, 189, 248, 0.14)',
     color: '#7dd3fc',
     border: '1px solid rgba(56, 189, 248, 0.4)',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
     fontWeight: 700,
@@ -1847,7 +2324,7 @@ const S = {
     background: 'rgba(16, 185, 129, 0.18)',
     color: '#6ee7b7',
     border: '1px solid rgba(16, 185, 129, 0.45)',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
     fontWeight: 700,
@@ -1857,7 +2334,7 @@ const S = {
     background: 'rgba(239, 68, 68, 0.15)',
     color: '#fca5a5',
     border: '1px solid rgba(239, 68, 68, 0.45)',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '7px 12px',
     fontSize: 12,
     fontWeight: 700,
@@ -1866,7 +2343,7 @@ const S = {
   panel: {
     background: '#0b192c',
     border: '1px solid #1e293b',
-    borderRadius: 12,
+    borderRadius: 0,
     padding: 20,
   },
   mutedText: {
@@ -1907,7 +2384,7 @@ const S = {
     background: 'rgba(56, 189, 248, 0.15)',
     color: '#7dd3fc',
     border: '1px solid rgba(56, 189, 248, 0.4)',
-    borderRadius: 6,
+    borderRadius: 0,
     padding: '2px 8px',
     fontSize: 11,
     fontWeight: 700,
@@ -1915,10 +2392,10 @@ const S = {
   },
   alertReadyPill: {
     display: 'inline-block',
-    background: 'rgba(245, 158, 11, 0.2)',
-    color: '#fde68a',
-    border: '1px solid #f59e0b',
-    borderRadius: 999,
+    background: 'rgba(16, 185, 129, 0.2)',
+    color: '#34d399',
+    border: '1px solid #10b981',
+    borderRadius: 0,
     padding: '3px 10px',
     fontSize: 11,
     fontWeight: 800,
@@ -1927,14 +2404,14 @@ const S = {
     display: 'inline-block',
     background: '#132842',
     color: '#94a3b8',
-    borderRadius: 999,
+    borderRadius: 0,
     padding: '3px 10px',
     fontSize: 11,
   },
   emptyBox: {
     background: '#0b192c',
     border: '1px solid #1e293b',
-    borderRadius: 12,
+    borderRadius: 0,
     padding: 36,
     textAlign: 'center',
     color: '#94a3b8',
@@ -1949,7 +2426,7 @@ const S = {
     background: 'rgba(239, 68, 68, 0.15)',
     border: '1px solid rgba(239, 68, 68, 0.5)',
     color: '#fecaca',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: '12px 16px',
     marginBottom: 16,
     fontSize: 13,
@@ -1963,7 +2440,7 @@ const S = {
     background: 'rgba(16, 185, 129, 0.16)',
     border: '1px solid rgba(16, 185, 129, 0.5)',
     color: '#d1fae5',
-    borderRadius: 8,
+    borderRadius: 0,
     padding: '12px 16px',
     marginBottom: 16,
     fontSize: 13,

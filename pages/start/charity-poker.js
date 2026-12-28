@@ -1,9 +1,37 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { calculateCharityPlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import {
+  buildClubArenaRescueUrl,
+  buildGrowthToolJsonLd,
+  calculateCharityPlan,
+  normalizeGrowthLang,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
+import {
+  CHARITY_COMPLIANCE_DISCLAIMER,
+  STATE_CHARITY_GUIDES,
+  getStateCharityGuide,
+} from '../../src/lib/growth/stateCharityGuides.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
+
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
+
+const CHARITY_FAQS = [
+  {
+    q: 'What Is The Difference Between Cash Prize Split Mode And Non-Cash Donated Prize Mode?',
+    a: 'In Non-Cash Donated Prize & Raffle Mode, 100% Of Entry Donations Plus Table Sponsorships Stay With The Nonprofit While Winners Receive Donated Merchandise Or Trophies.',
+  },
+  {
+    q: 'How Do We Keep A Charity Poker Fundraiser Under 3.5 Hours On A Weeknight Or Gala Evening?',
+    a: 'Our 3.5-Hour Schedule Uses 20-Minute Blind Levels With Big Blind Antes Starting At Level 4 So Casual Donors Enjoy Deep Early Play While Finishing On Time.',
+  },
+];
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -14,14 +42,17 @@ function formatClock(totalSeconds) {
 
 export default function StartCharityPokerPage() {
   const router = useRouter();
+  const mountedAtRef = useRef(Date.now());
   const [lang, setLang] = useState('en');
-  const [isVendorMode, setIsVendorMode] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
-  // Live Charity Revenue & Blind Structure Planner State
-  const [expectedPlayers, setExpectedPlayers] = useState(60);
+  // Live Charity Revenue, Prize Mode & 50-State Guide State
+  const [expectedPlayers, setExpectedPlayers] = useState(63);
   const [buyIn, setBuyIn] = useState(100);
-  const [tableSponsorPrice, setTableSponsorPrice] = useState(250);
-  const [charityRetainPct, setCharityRetainPct] = useState(55);
+  const [tableSponsorPrice, setTableSponsorPrice] = useState(300);
+  const [charityRetainPct, setCharityRetainPct] = useState(60);
+  const [prizeMode, setPrizeMode] = useState('prize_in_kind');
+  const [selectedStateCode, setSelectedStateCode] = useState('TX');
   const [durationHours, setDurationHours] = useState(3.5);
   const [rebuyRate, setRebuyRate] = useState(0.45);
 
@@ -45,7 +76,7 @@ export default function StartCharityPokerPage() {
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [city, setCity] = useState('');
-  const [stateCode, setStateCode] = useState('');
+  const [stateCode, setStateCode] = useState('TX');
   const [cobrandVendorName, setCobrandVendorName] = useState('');
   const [onlineWarmupEnabled, setOnlineWarmupEnabled] = useState(true);
   const [step2Loading, setStep2Loading] = useState(false);
@@ -53,16 +84,45 @@ export default function StartCharityPokerPage() {
   const [charityEventUrl, setCharityEventUrl] = useState('');
   const [copiedPublicUrl, setCopiedPublicUrl] = useState(false);
 
+  // Opted-In Donor/Player Roster Importer State
+  const [rosterText, setRosterText] = useState('');
+  const [rosterImporting, setRosterImporting] = useState(false);
+  const [rosterResult, setRosterResult] = useState(null);
+  const [rosterError, setRosterError] = useState('');
+
+  const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
+
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.lang === 'es') setLang('es');
-    if (router.query.mode === 'vendor') setIsVendorMode(true);
+    setLang(normalizeGrowthLang(router.query.lang));
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-  }, [router.isReady, router.query.lang, router.query.mode, router.query.city]);
+    if (typeof router.query.state === 'string' && router.query.state.trim()) {
+      const matched = getStateCharityGuide(router.query.state.trim());
+      if (matched) {
+        setSelectedStateCode(matched.code);
+        setStateCode(matched.code);
+        setPrizeMode(matched.recommendedPrizeMode);
+      }
+    }
+  }, [router.isReady, router.query.lang, router.query.city, router.query.state]);
 
-  const isEs = lang === 'es';
+  const activeStateGuide = useMemo(
+    () => getStateCharityGuide(selectedStateCode) || STATE_CHARITY_GUIDES[0],
+    [selectedStateCode]
+  );
+
+  const handleStateGuideChange = (nextCode) => {
+    setSelectedStateCode(nextCode);
+    setStateCode(nextCode);
+    const guide = getStateCharityGuide(nextCode);
+    if (guide) {
+      setPrizeMode(guide.recommendedPrizeMode);
+    }
+  };
 
   const plan = useMemo(
     () =>
@@ -73,10 +133,12 @@ export default function StartCharityPokerPage() {
         rebuyRate,
         tableSponsorPrice,
         charityRetainPct,
+        prizeMode,
       }),
-    [expectedPlayers, buyIn, durationHours, rebuyRate, tableSponsorPrice, charityRetainPct]
+    [expectedPlayers, buyIn, durationHours, rebuyRate, tableSponsorPrice, charityRetainPct, prizeMode]
   );
 
+  // Local-only 1-second projector timer (zero network calls)
   useEffect(() => {
     if (!clockRunning) return undefined;
     const timer = window.setInterval(() => {
@@ -110,12 +172,36 @@ export default function StartCharityPokerPage() {
     }
   }, [tableCode]);
 
-  const toggleLanguage = () => {
-    const nextLang = isEs ? 'en' : 'es';
-    setLang(nextLang);
+  const onlineWarmupUrl = useMemo(
+    () =>
+      buildClubArenaRescueUrl({
+        tableCode: tableCode || 'CH-WARMUP',
+        gameFormat: 'nlh',
+        playersConfirmed: 6,
+        fillWithAiHorses: true,
+      }),
+    [tableCode]
+  );
+
+  const preservedBackHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (router.isReady) {
+      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+        const val = router.query[k];
+        if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
+      }
+    }
+    if (lang === 'es' || lang === 'pt') params.set('lang', lang);
+    const qs = params.toString();
+    return qs ? `/start?${qs}` : '/start';
+  }, [router.isReady, router.query, lang]);
+
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
     if (!router.isReady) return;
     const nextQuery = { ...router.query };
-    if (nextLang === 'es') nextQuery.lang = 'es';
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
     else delete nextQuery.lang;
     router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
   };
@@ -127,21 +213,26 @@ export default function StartCharityPokerPage() {
     setEmailSuggestion('');
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           step: 1,
-          vertical: isVendorMode ? 'casino_vendors' : 'charities',
-          roleType: isVendorMode ? 'vendor_operator' : 'charity_organizer',
+          vertical: 'charities',
+          roleType: 'charity_organizer',
           email,
           phone,
           smsOptIn,
           onlineOptIn: true,
           ref,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           city: city || undefined,
-          state: stateCode || undefined,
-          language: isEs ? 'es' : 'en',
+          state: stateCode || selectedStateCode || undefined,
+          language: lang,
           landingPath: router.asPath || '/start/charity-poker',
           utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
           utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
@@ -152,6 +243,8 @@ export default function StartCharityPokerPage() {
             buyIn: plan.buyIn,
             tableSponsorPrice: plan.tableSponsorPrice,
             charityRetainPct: plan.charityRetainPct,
+            prizeMode: plan.prizeMode,
+            stateGuideCode: selectedStateCode,
             durationHours,
             cobrandVendorName: cobrandVendorName || null,
             blindLevels: plan.blindLevels,
@@ -163,7 +256,11 @@ export default function StartCharityPokerPage() {
         if (data.suggestion) setEmailSuggestion(data.suggestion);
         setStep1Error(
           data.error ||
-            (isEs ? 'Por Favor Ingresa Un Correo O Celular Valido.' : 'Please Enter A Valid Organizer Email Or Mobile Number.')
+            tr(
+              'Please Enter A Valid Organizer Email Or Mobile Number.',
+              'Por Favor Ingresa Un Correo O Celular Valido.',
+              'Por Favor Informe Um Email Ou Celular Valido.'
+            )
         );
         return;
       }
@@ -173,7 +270,13 @@ export default function StartCharityPokerPage() {
       setSecondsLeft((plan.blindLevels[0]?.minutes || 20) * 60);
       setStep1Done(true);
     } catch {
-      setStep1Error(isEs ? 'Error De Red Al Guardar.' : 'Network Error Unlocking Fundraiser Kit.');
+      setStep1Error(
+        tr(
+          'Network Error Unlocking Fundraiser Kit.',
+          'Error De Red Al Guardar.',
+          'Erro De Rede Ao Ativar Kit.'
+        )
+      );
     } finally {
       setStep1Loading(false);
     }
@@ -185,34 +288,44 @@ export default function StartCharityPokerPage() {
     setStep2Loading(true);
     setStep2Error('');
     try {
-      const fallbackOrg = organizationName.trim() || (isEs ? 'Fundacion Torneo Benefico' : 'Annual Charity Poker Fundraiser');
+      const fallbackOrg =
+        organizationName.trim() ||
+        tr('Annual Charity Poker Fundraiser', 'Fundacion Torneo Benefico', 'Torneio De Poker Beneficente');
       const fallbackTitle =
-        eventTitle.trim() || `${fallbackOrg} ${isEs ? 'Noche De Poker Benefica' : 'Charity Poker Night'}`;
+        eventTitle.trim() ||
+        `${fallbackOrg} ${tr('Charity Poker Night', 'Noche De Poker Benefica', 'Noite De Poker Beneficente')}`;
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           step: 2,
           captureToken,
-          roleType: isVendorMode ? 'vendor_operator' : 'charity_organizer',
+          roleType: 'charity_organizer',
           createCharityPage: true,
           organizationName: fallbackOrg,
           eventTitle: fallbackTitle,
           eventDate: eventDate || undefined,
           city: city || undefined,
-          state: stateCode || undefined,
+          state: stateCode || selectedStateCode || undefined,
           expectedPlayers: plan.expectedPlayers,
           tableCount: plan.tablesNeeded,
           buyIn: plan.buyIn,
           tableSponsorDollars: plan.tableSponsorPrice,
+          prizeMode: plan.prizeMode,
           durationHours,
           cobrandVendorName: cobrandVendorName.trim() || undefined,
           onlineWarmupEnabled,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           toolConfig: {
             expectedPlayers: plan.expectedPlayers,
             buyIn: plan.buyIn,
             tableSponsorPrice: plan.tableSponsorPrice,
             charityRetainPct: plan.charityRetainPct,
+            prizeMode: plan.prizeMode,
             durationHours,
             cobrandVendorName: cobrandVendorName.trim() || null,
             blindLevels: plan.blindLevels,
@@ -222,16 +335,64 @@ export default function StartCharityPokerPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
         setStep2Error(
-          data.error || (isEs ? 'No Se Pudo Crear La Pagina Publica.' : 'Could Not Publish Charity Event Page.')
+          data.error ||
+            tr(
+              'Could Not Publish Charity Event Page.',
+              'No Se Pudo Crear La Pagina Publica.',
+              'Nao Foi Possivel Publicar A Pagina.'
+            )
         );
         return;
       }
       if (data.tableCode) setTableCode(data.tableCode);
       if (data.charityEventUrl) setCharityEventUrl(data.charityEventUrl);
     } catch {
-      setStep2Error(isEs ? 'Error De Conexion.' : 'Connection Error Creating Event Page.');
+      setStep2Error(
+        tr('Connection Error Creating Event Page.', 'Error De Conexion.', 'Erro De Conexao Ao Publicar.')
+      );
     } finally {
       setStep2Loading(false);
+    }
+  };
+
+  const handleImportRoster = async (e) => {
+    e.preventDefault();
+    if (!captureToken || !rosterText.trim()) return;
+    setRosterImporting(true);
+    setRosterError('');
+    setRosterResult(null);
+    try {
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import_roster',
+          captureToken,
+          tableCode,
+          vertical: 'charities',
+          rosterText,
+          rawText: rosterText,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setRosterError(data.error || 'Could Not Import Donor Roster.');
+        return;
+      }
+      setRosterResult({
+        imported: Number(data.importedCount ?? data.imported ?? data.rows?.length ?? 0),
+        rejected: Number(data.rejectedCount ?? 0),
+      });
+      setRosterText('');
+    } catch {
+      setRosterError('Network Error Importing Donor Roster.');
+    } finally {
+      setRosterImporting(false);
     }
   };
 
@@ -252,32 +413,52 @@ export default function StartCharityPokerPage() {
     }
   };
 
+  const pageTitle = tr(
+    'Charity Poker Fundraiser Planner | Smarter.Poker',
+    'Planificador De Torneo Benefico | Smarter.Poker',
+    'Planejador De Poker Beneficente | Smarter.Poker'
+  );
+  const pageDesc = tr(
+    'No-Cost Charity Poker Fundraiser Calculator With Cash Or Donated Prize Mode, 50-State Organizer Guides, 3.5-Hour Projector Clock, And Public Sponsor RSVP Page.',
+    'Calculadora Sin Costo Para Torneos De Poker Beneficos Con Modo De Premios Donados, Guia De 50 Estados, Reloj De 3.5 Horas Y Pagina De Patrocinadores.',
+    'Calculadora Sem Custo Para Torneios De Poker Beneficentes Com Modo De Premios Doados, Guia De 50 Estados, Relogio De 3.5 Horas E Pagina De Patrocinadores.'
+  );
+
+  const jsonLd = useMemo(
+    () =>
+      buildGrowthToolJsonLd({
+        name: 'Smarter.Poker Charity Fundraiser & Table Sponsor Suite',
+        description: pageDesc,
+        canonicalPath: '/start/charity-poker',
+        faqs: CHARITY_FAQS,
+      }),
+    [pageDesc]
+  );
+
   return (
     <>
       <Head>
-        <title>{isEs ? 'Planificador De Torneo Benefico | Smarter.Poker' : 'Charity Poker Fundraiser Planner | Smarter.Poker'}</title>
-        <meta
-          name="description"
-          content={
-            isEs
-              ? 'Calcula Recaudacion Neta, Patrocinios De Mesa, Estructura De Ciegas De 3.5 Horas Y Crea Tu Pagina Publica De Registro Para Donantes.'
-              : 'No-Cost Charity Poker Fundraiser Calculator, 3.5-Hour Blind Structure, Projector Clock, Printable Table-Tents, And Public Donor And Table-Sponsor RSVP Page.'
-          }
-        />
+        <title>{pageTitle}</title>
+        <meta name="description" content={pageDesc} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="canonical" href="https://smarter.poker/start/charity-poker" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
       </Head>
 
       <div
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 40%), #070b14',
+            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 40%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
         }}
       >
-        <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
           <header
             style={{
               display: 'flex',
@@ -289,61 +470,117 @@ export default function StartCharityPokerPage() {
               borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
             }}
           >
-            <Link
-              href={isEs ? '/start?lang=es' : '/start'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: '48px',
-                color: '#34d399',
-                textDecoration: 'none',
-                fontWeight: 800,
-                fontSize: '15px',
-              }}
-            >
-              <span>{isEs ? '<- Todas Las Herramientas Gratis' : '<- All Free Poker Tools'}</span>
-            </Link>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={() => setIsVendorMode((v) => !v)}
+            {isClubArenaHref(preservedBackHref) ? (
+              <a
+                href={preservedBackHref}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
                   minHeight: '48px',
+                  color: '#34d399',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '15px',
+                }}
+              >
+                {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+              </a>
+            ) : (
+              <Link
+                href={preservedBackHref}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '48px',
+                  color: '#34d399',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '15px',
+                }}
+              >
+                <span>
+                  {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+                </span>
+              </Link>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <Link
+                href="/guides/charity-poker-by-state"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
                   padding: '0 14px',
                   borderRadius: '12px',
-                  border: isVendorMode
-                    ? '1px solid rgba(245, 158, 11, 0.6)'
-                    : '1px solid rgba(255, 255, 255, 0.16)',
-                  background: isVendorMode ? 'rgba(245, 158, 11, 0.16)' : '#111827',
-                  color: isVendorMode ? '#fbbf24' : '#cbd5e1',
+                  border: '1px solid rgba(0, 212, 255, 0.38)',
+                  background: 'rgba(0, 212, 255, 0.1)',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                }}
+              >
+                {tr('50-State Charity Guide', 'Guia De 50 Estados', 'Guia Dos 50 Estados')}
+              </Link>
+
+              <Link
+                href="/start/casino-vendor"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 14px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  background: '#111827',
+                  color: '#cbd5e1',
+                  textDecoration: 'none',
                   fontSize: '13px',
                   fontWeight: 700,
-                  cursor: 'pointer',
                 }}
               >
-                {isEs ? 'Modo Proveedor / Liga De Bar' : 'Casino Vendor / Bar League Mode'}
-              </button>
+                {tr('Casino Vendor Fleet Suite', 'Modo Proveedor De Mesas', 'Modo Aluguel De Mesas')}
+              </Link>
 
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                aria-label="Toggle Language English Or Spanish"
+              <div
+                role="group"
+                aria-label="Select Language"
                 style={{
-                  minHeight: '48px',
-                  minWidth: '84px',
-                  padding: '0 14px',
+                  display: 'inline-flex',
                   borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
                   background: '#111827',
-                  color: '#ffffff',
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                  padding: '3px',
+                  gap: '4px',
                 }}
               >
-                {isEs ? 'EN / ES (ES)' : 'EN / ES (EN)'}
-              </button>
+                {LANG_OPTIONS.map((opt) => {
+                  const active = lang === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => selectLanguage(opt.code)}
+                      style={{
+                        minHeight: '38px',
+                        padding: '0 11px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        background: active ? '#00d4ff' : 'transparent',
+                        color: active ? '#070b14' : '#cbd5e1',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </header>
 
@@ -361,41 +598,172 @@ export default function StartCharityPokerPage() {
                   textTransform: 'uppercase',
                 }}
               >
-                {isEs ? 'Kit Sin Costo Para Recaudacion Benefica' : 'No-Cost Nonprofit Fundraiser Suite'}
+                {tr(
+                  'No-Cost Nonprofit Fundraiser Night-In-A-Box',
+                  'Kit Sin Costo Para Recaudacion Benefica',
+                  'Kit Sem Custo Para Evento Beneficente'
+                )}
               </span>
-              {isVendorMode && (
-                <span
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '999px',
-                    background: 'rgba(245, 158, 11, 0.16)',
-                    border: '1px solid rgba(245, 158, 11, 0.45)',
-                    color: '#fbbf24',
-                    fontSize: '12px',
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {isEs ? 'Modo Co-Brandeado Para Proveedores Y Ligas' : 'Casino Rental And Bar League Partner Suite'}
-                </span>
-              )}
             </div>
 
             <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
-              {isVendorMode
-                ? isEs
-                  ? 'Reloj De Eventos Co-Brandeado Y Pagina De Patrocinadores Gratis'
-                  : 'Partner Event Tournament Clock And Charity Fundraiser Builder'
-                : isEs
-                  ? 'Planificador De Ingresos Y Estructura De 3.5 Horas Para Torneo Benefico'
-                  : 'Charity Poker Fundraiser Revenue And 3.5-Hour Blind Structure Planner'}
+              {tr(
+                'Charity Poker Fundraiser Revenue And 3.5-Hour Blind Structure Planner',
+                'Planificador De Ingresos Y Estructura De 3.5 Horas Para Torneo Benefico',
+                'Planejador De Arrecadacao E Estrutura De 3.5 Horas Para Torneio Beneficente'
+              )}
             </h1>
 
-            <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '780px' }}>
-              {isEs
-                ? 'Proyecta Tu Recaudacion Neta, Patrocinios De Mesa Y Crupieres Recomendados, Y Publica En 1 Clic Tu Pagina De Registro Y Patrocinio De Mesas.'
-                : 'Model Net Charity Raise And Table Sponsorship Revenue Live, Unlock Your Projector Clock, And Publish A Live Public Donor RSVP And Sponsor-A-Table Page.'}
+            <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '800px' }}>
+              {tr(
+                'Select Your State Organizer Guide And Prize Format Below To Model Net Charity Proceeds, Unlock Your Projector Clock, And Publish A Public Donor & Table-Sponsor Page.',
+                'Selecciona Tu Guia Estatal Y Formato De Premios Para Proyectar Tu Recaudacion Neta, Activar El Reloj De Proyector Y Publicar Tu Pagina De Patrocinadores.',
+                'Selecione O Guia Do Seu Estado E O Formato De Premios Para Projetar Sua Arrecadacao, Ativar O Relogio De Projetor E Publicar Sua Pagina De Patrocinadores.'
+              )}
             </p>
+          </section>
+
+          {/* 50-STATE ORGANIZER GUIDE SELECTOR & PRIZE MODE TOGGLE */}
+          <section
+            style={{
+              background: '#111827',
+              border: '1px solid rgba(56, 189, 248, 0.32)',
+              borderRadius: '18px',
+              padding: '20px',
+              marginBottom: '20px',
+              display: 'grid',
+              gap: '14px',
+            }}
+          >
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '14px',
+                alignItems: 'end',
+              }}
+            >
+              <div>
+                <label
+                  htmlFor="ch-state-guide"
+                  style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}
+                >
+                  50-State + DC Charitable Gaming Organizer Guide
+                </label>
+                <select
+                  id="ch-state-guide"
+                  value={selectedStateCode}
+                  onChange={(e) => handleStateGuideChange(e.target.value)}
+                  style={{
+                    width: '100%',
+                    minHeight: '48px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: '#070b14',
+                    color: '#ffffff',
+                    padding: '0 14px',
+                    fontSize: '15.5px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {STATE_CHARITY_GUIDES.map((g) => (
+                    <option key={g.code} value={g.code}>
+                      {`${g.name} (${g.code}) · Recommended: ${g.recommendedPrizeMode === 'prize_in_kind' ? 'Donated Prizes' : 'Cash Split Permit'}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#cbd5e1', marginBottom: '6px' }}>
+                  Prize Format Mode
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPrizeMode('prize_in_kind')}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 12px',
+                      borderRadius: '12px',
+                      border:
+                        prizeMode === 'prize_in_kind'
+                          ? '2px solid #10b981'
+                          : '1px solid rgba(255, 255, 255, 0.16)',
+                      background: prizeMode === 'prize_in_kind' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
+                      color: prizeMode === 'prize_in_kind' ? '#34d399' : '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Non-Cash Donated Prize & Raffle Mode
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPrizeMode('cash_split')}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 12px',
+                      borderRadius: '12px',
+                      border:
+                        prizeMode === 'cash_split'
+                          ? '2px solid #00d4ff'
+                          : '1px solid rgba(255, 255, 255, 0.16)',
+                      background: prizeMode === 'cash_split' ? 'rgba(0, 212, 255, 0.16)' : '#070b14',
+                      color: prizeMode === 'cash_split' ? '#38bdf8' : '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cash Prize Split
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {activeStateGuide && (
+              <div
+                style={{
+                  background: '#070b14',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '14px',
+                  padding: '14px 16px',
+                  display: 'grid',
+                  gap: '6px',
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: '#ffffff' }}>
+                    {`${activeStateGuide.name} Official Agency: `}
+                    <a
+                      href={activeStateGuide.agencyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: '#38bdf8', textDecoration: 'underline' }}
+                    >
+                      {activeStateGuide.agencyName}
+                    </a>
+                  </div>
+
+                  <Link
+                    href={`/guides/charity-poker-by-state#state-${activeStateGuide.code.toLowerCase()}`}
+                    style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', textDecoration: 'none' }}
+                  >
+                    Full 50-State Directory & Checklist -&gt;
+                  </Link>
+                </div>
+
+                <div style={{ fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                  {activeStateGuide.summary}
+                </div>
+                <div style={{ fontSize: '12px', color: '#94a3b8', lineHeight: 1.45 }}>
+                  {CHARITY_COMPLIANCE_DISCLAIMER}
+                </div>
+              </div>
+            )}
           </section>
 
           {/* KPI METRIC CARDS */}
@@ -416,34 +784,34 @@ export default function StartCharityPokerPage() {
               }}
             >
               <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
-                {isEs ? 'Recaudacion Neta Proyectada' : 'Projected Net Charity Raise'}
+                {tr('Projected Net Charity Raise', 'Recaudacion Neta Proyectada', 'Arrecadacao Liquida Projetada')}
               </div>
               <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
                 {`$${plan.netCharityRaise.toLocaleString()}`}
               </div>
               <div style={{ fontSize: '12.5px', color: '#cbd5e1', marginTop: '4px' }}>
-                {isEs
-                  ? `Incluye ${plan.charityRetainPct}% De Entradas + Patrocinios`
+                {plan.prizeMode === 'prize_in_kind'
+                  ? '100% Entry Donations Retained + Table Sponsors'
                   : `Includes ${plan.charityRetainPct}% Entry Retain + Table Sponsors`}
               </div>
             </div>
 
             <div
               style={{
-                background: 'rgba(245, 158, 11, 0.11)',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
+                background: 'rgba(0, 212, 255, 0.11)',
+                border: '1px solid rgba(0, 212, 255, 0.35)',
                 borderRadius: '16px',
                 padding: '18px',
               }}
             >
-              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>
-                {isEs ? 'Ingresos Por Patrocinio De Mesas' : 'Table Sponsorship Revenue'}
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                {tr('Table Sponsorship Revenue', 'Ingresos Por Patrocinio De Mesas', 'Receita De Patrocinio De Mesas')}
               </div>
               <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
                 {`$${plan.sponsorDollars.toLocaleString()}`}
               </div>
               <div style={{ fontSize: '12.5px', color: '#cbd5e1', marginTop: '4px' }}>
-                {`${plan.tablesNeeded} ${isEs ? 'Mesas' : 'Tables'} x $${plan.tableSponsorPrice.toLocaleString()}`}
+                {`${plan.tablesNeeded} ${tr('Tables', 'Mesas', 'Mesas')} x $${plan.tableSponsorPrice.toLocaleString()}`}
               </div>
             </div>
 
@@ -456,15 +824,17 @@ export default function StartCharityPokerPage() {
               }}
             >
               <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-                {isEs ? 'Fondo De Premios / Trofeos' : 'Prize And Trophy Pool'}
+                {plan.prizeMode === 'prize_in_kind'
+                  ? 'Donated Prize & Trophy Format'
+                  : tr('Cash Prize Pool Allocation', 'Fondo De Premios En Efectivo', 'Premiacao Em Dinheiro')}
               </div>
-              <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
-                {`$${plan.prizePoolDollars.toLocaleString()}`}
+              <div style={{ fontSize: '28px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
+                {plan.prizeMode === 'prize_in_kind'
+                  ? 'Donated Sponsors'
+                  : `$${plan.prizePoolDollars.toLocaleString()}`}
               </div>
               <div style={{ fontSize: '12.5px', color: '#cbd5e1', marginTop: '4px' }}>
-                {isEs
-                  ? `Con ${plan.estimatedRebuys} Re-Entradas Est. ($${plan.rebuyPrice})`
-                  : `With ${plan.estimatedRebuys} Est. Re-Entries ($${plan.rebuyPrice})`}
+                {`With ${plan.estimatedRebuys} Est. Add-On Boosts ($${plan.rebuyPrice})`}
               </div>
             </div>
 
@@ -477,15 +847,13 @@ export default function StartCharityPokerPage() {
               }}
             >
               <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-                {isEs ? 'Mesas Y Crupieres Recomendados' : 'Tables And Dealers Recommended'}
+                {tr('Tables And Dealers Recommended', 'Mesas Y Crupieres Recomendados', 'Mesas E Dealers Recomendados')}
               </div>
               <div style={{ fontSize: '28px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>
                 {`${plan.tablesNeeded} / ${plan.dealersRecommended}`}
               </div>
               <div style={{ fontSize: '12.5px', color: '#cbd5e1', marginTop: '4px' }}>
-                {isEs
-                  ? `${plan.tablesNeeded} Mesas (9-Max) Y ${plan.dealersRecommended} Crupieres`
-                  : `${plan.tablesNeeded} Tables (9-Max) And ${plan.dealersRecommended} Dealers`}
+                {`${plan.tablesNeeded} Tables (9-Max) And ${plan.dealersRecommended} Dealers`}
               </div>
             </div>
           </section>
@@ -507,13 +875,13 @@ export default function StartCharityPokerPage() {
             >
               <div>
                 <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
-                  {isEs ? `RELOJ DE PROYECTOR ACTIVO - ${tableCode}` : `PROJECTOR CLOCK UNLOCKED - ${tableCode}`}
+                  {`PROJECTOR CLOCK UNLOCKED · ${tableCode}`}
                 </div>
                 <div style={{ fontSize: '46px', fontWeight: 900, fontVariantNumeric: 'tabular-nums', margin: '4px 0' }}>
                   {formatClock(secondsLeft)}
                 </div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#fbbf24', marginBottom: '12px' }}>
-                  {`${isEs ? 'Nivel' : 'Level'} ${activeLevel?.level || 1}: ${activeLevel?.smallBlind?.toLocaleString()} / ${activeLevel?.bigBlind?.toLocaleString()}`}
+                <div style={{ fontSize: '20px', fontWeight: 800, color: '#38bdf8', marginBottom: '12px' }}>
+                  {`Level ${activeLevel?.level || 1}: ${activeLevel?.smallBlind?.toLocaleString()} / ${activeLevel?.bigBlind?.toLocaleString()}`}
                   {activeLevel?.ante ? ` (Ante ${activeLevel.ante.toLocaleString()})` : ''}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -525,14 +893,15 @@ export default function StartCharityPokerPage() {
                       padding: '0 18px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: clockRunning ? '#f59e0b' : '#10b981',
+                      background: clockRunning ? '#00d4ff' : '#10b981',
                       color: '#070b14',
                       fontWeight: 900,
                       cursor: 'pointer',
                     }}
                   >
-                    {clockRunning ? (isEs ? 'Pausar' : 'Pause Clock') : isEs ? 'Iniciar Reloj' : 'Start Projector Clock'}
+                    {clockRunning ? 'Pause Projector Clock' : 'Start Projector Clock'}
                   </button>
+
                   <Link
                     href={`/table-tent/${encodeURIComponent(tableCode)}`}
                     style={{
@@ -550,8 +919,28 @@ export default function StartCharityPokerPage() {
                       fontSize: '14px',
                     }}
                   >
-                    {isEs ? 'Imprimir Carpas QR De Mesa' : 'Printable Table-Tent QR'}
+                    Printable Table-Tent QR
                   </Link>
+
+                  <a
+                    href={onlineWarmupUrl}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '48px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(0, 212, 255, 0.45)',
+                      background: 'rgba(0, 212, 255, 0.14)',
+                      color: '#38bdf8',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '14px',
+                    }}
+                  >
+                    Pre-Event Online Warmup Table
+                  </a>
                 </div>
               </div>
 
@@ -564,12 +953,10 @@ export default function StartCharityPokerPage() {
                 )}
                 <div style={{ fontSize: '13.5px', color: '#cbd5e1', maxWidth: '220px' }}>
                   <div style={{ fontWeight: 800, color: '#ffffff', marginBottom: '4px' }}>
-                    {isEs ? 'QR De Check-In Para Donantes' : 'Donor Table Check-In QR'}
+                    Donor Table Check-In QR
                   </div>
                   <div>
-                    {isEs
-                      ? 'Los Jugadores Escanean En Su Mesa Para Ver Las Ciegas Y Apoyar El Evento.'
-                      : 'Donors Scan At Their Table For Live Blinds And Tournament Updates.'}
+                    Donors Scan At Their Sponsored Table For Live Pocket Blinds And Updates.
                   </div>
                 </div>
               </div>
@@ -594,14 +981,18 @@ export default function StartCharityPokerPage() {
               }}
             >
               <h2 style={{ margin: '0 0 14px', fontSize: '19px', fontWeight: 800 }}>
-                {isEs ? '1. Ajusta Los Parametros Del Evento' : '1. Customize Fundraiser Assumptions'}
+                {tr(
+                  '1. Customize Fundraiser Assumptions',
+                  '1. Ajusta Los Parametros Del Evento',
+                  '1. Ajuste Os Parametros Do Evento'
+                )}
               </h2>
 
               <div style={{ display: 'grid', gap: '14px' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <label htmlFor="ch-players" style={{ fontSize: '13.5px', fontWeight: 700, color: '#cbd5e1' }}>
-                      {isEs ? 'Jugadores / Donantes Esperados' : 'Expected Donor Players'}
+                      Expected Donor Players
                     </label>
                     <span style={{ fontWeight: 800, color: '#34d399' }}>{plan.expectedPlayers}</span>
                   </div>
@@ -619,11 +1010,8 @@ export default function StartCharityPokerPage() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label
-                      htmlFor="ch-buyin"
-                      style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                    >
-                      {isEs ? 'Donacion De Entrada ($)' : 'Suggested Entry ($)'}
+                    <label htmlFor="ch-buyin" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                      Suggested Entry ($)
                     </label>
                     <input
                       id="ch-buyin"
@@ -647,11 +1035,8 @@ export default function StartCharityPokerPage() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="ch-sponsor"
-                      style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                    >
-                      {isEs ? 'Patrocinio Por Mesa ($)' : 'Table Sponsor Tier ($)'}
+                    <label htmlFor="ch-sponsor" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                      Table Sponsor Tier ($)
                     </label>
                     <input
                       id="ch-sponsor"
@@ -677,18 +1062,16 @@ export default function StartCharityPokerPage() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label
-                      htmlFor="ch-retain"
-                      style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                    >
-                      {isEs ? '% Para La Causa' : 'Charity Retain (%)'}
+                    <label htmlFor="ch-retain" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                      Charity Retain (%)
                     </label>
                     <input
                       id="ch-retain"
                       type="number"
                       min="20"
                       max="100"
-                      value={charityRetainPct}
+                      disabled={prizeMode === 'prize_in_kind'}
+                      value={prizeMode === 'prize_in_kind' ? 100 : charityRetainPct}
                       onChange={(e) => setCharityRetainPct(Number(e.target.value))}
                       style={{
                         width: '100%',
@@ -700,16 +1083,14 @@ export default function StartCharityPokerPage() {
                         padding: '0 14px',
                         fontSize: '16px',
                         boxSizing: 'border-box',
+                        opacity: prizeMode === 'prize_in_kind' ? 0.65 : 1,
                       }}
                     />
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="ch-hours"
-                      style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                    >
-                      {isEs ? 'Duracion (Horas)' : 'Event Duration (Hours)'}
+                    <label htmlFor="ch-hours" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                      Event Duration (Hours)
                     </label>
                     <input
                       id="ch-hours"
@@ -737,9 +1118,9 @@ export default function StartCharityPokerPage() {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <label htmlFor="ch-rebuy" style={{ fontSize: '13px', fontWeight: 700, color: '#cbd5e1' }}>
-                      {isEs ? 'Tasa De Re-Entrada De Donantes' : 'Donor Re-Entry Rate'}
+                      Donor Add-On / Re-Entry Rate
                     </label>
-                    <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#fbbf24' }}>
+                    <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8' }}>
                       {`${Math.round(rebuyRate * 100)}% (${plan.estimatedRebuys} Est.)`}
                     </span>
                   </div>
@@ -751,16 +1132,14 @@ export default function StartCharityPokerPage() {
                     step="0.05"
                     value={rebuyRate}
                     onChange={(e) => setRebuyRate(Number(e.target.value))}
-                    style={{ width: '100%', minHeight: '48px', accentColor: '#f59e0b', cursor: 'pointer' }}
+                    style={{ width: '100%', minHeight: '48px', accentColor: '#00d4ff', cursor: 'pointer' }}
                   />
                 </div>
               </div>
 
               <div style={{ marginTop: '18px' }}>
                 <div style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1', marginBottom: '8px' }}>
-                  {isEs
-                    ? `Estructura De Ciegas De ${durationHours} Horas (Stack Inicial ${plan.startingStack.toLocaleString()})`
-                    : `${durationHours}-Hour Fundraiser Blind Schedule (Starting Stack ${plan.startingStack.toLocaleString()})`}
+                  {`${durationHours}-Hour Fundraiser Blind Schedule (Starting Stack ${plan.startingStack.toLocaleString()})`}
                 </div>
                 <div
                   style={{
@@ -774,8 +1153,8 @@ export default function StartCharityPokerPage() {
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
-                        <th style={{ padding: '8px 12px' }}>{isEs ? 'Nivel' : 'Lvl'}</th>
-                        <th style={{ padding: '8px 12px' }}>{isEs ? 'Ciegas' : 'SB / BB'}</th>
+                        <th style={{ padding: '8px 12px' }}>Lvl</th>
+                        <th style={{ padding: '8px 12px' }}>SB / BB</th>
                         <th style={{ padding: '8px 12px' }}>Ante</th>
                         <th style={{ padding: '8px 12px' }}>Min</th>
                       </tr>
@@ -799,7 +1178,7 @@ export default function StartCharityPokerPage() {
               </div>
             </section>
 
-            {/* RIGHT: 2-STEP PROGRESSIVE CAPTURE -> PUBLIC /charity/[slug] BUILDER */}
+            {/* RIGHT: 2-STEP PROGRESSIVE CAPTURE -> PUBLIC /charity/[slug] BUILDER + ROSTER IMPORTER */}
             <section
               style={{
                 background: '#111827',
@@ -811,6 +1190,17 @@ export default function StartCharityPokerPage() {
             >
               {!step1Done ? (
                 <form onSubmit={handleStep1Submit}>
+                  <input
+                    type="text"
+                    name="website_url"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    style={{ position: 'absolute', left: -9999, opacity: 0, height: 0, width: 0 }}
+                  />
+
                   <div
                     style={{
                       display: 'inline-block',
@@ -823,19 +1213,27 @@ export default function StartCharityPokerPage() {
                       marginBottom: '10px',
                     }}
                   >
-                    {isEs ? 'PASO 1 DE 2 - KIT GRATIS DEL ORGANIZADOR' : 'STEP 1 OF 2 - FREE ORGANIZER KIT'}
+                    {tr(
+                      'STEP 1 OF 2 · NO-COST ORGANIZER KIT',
+                      'PASO 1 DE 2 · KIT DEL ORGANIZADOR',
+                      'PASSO 1 DE 2 · KIT DO ORGANIZADOR'
+                    )}
                   </div>
 
                   <h2 style={{ margin: '0 0 8px', fontSize: '22px', fontWeight: 900 }}>
-                    {isEs
-                      ? 'Desbloquea El Reloj De Proyector Y Pagina De Patrocinadores'
-                      : 'Unlock Projector Clock And Public Donor RSVP Page'}
+                    {tr(
+                      'Unlock Projector Clock And Public Donor RSVP Page',
+                      'Desbloquea El Reloj De Proyector Y Pagina De Patrocinadores',
+                      'Desbloqueie O Relogio De Projetor E Pagina De Patrocinadores'
+                    )}
                   </h2>
 
                   <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                    {isEs
-                      ? 'Guarda Tu Plan Financiero Y Activa Tu Reloj De Torneo Con Carpas QR Imprimibles Para Cada Mesa Patrocinada.'
-                      : 'Save Your Fundraiser Plan, Unlock The Projector Tournament Clock, And Prepare Your Public Donor And Table-Sponsor Page.'}
+                    {tr(
+                      'Save Your Fundraiser Revenue Model, Unlock The Projector Tournament Clock, And Prepare Your Public Donor & Table-Sponsor Page.',
+                      'Guarda Tu Plan Financiero Y Activa Tu Reloj De Torneo Con Carpas QR Imprimibles Para Cada Mesa Patrocinada.',
+                      'Salve Seu Plano Financeiro E Ative O Relogio De Torneio Com Cartoes QR Imprimiveis Para Cada Mesa Patrocinada.'
+                    )}
                   </p>
 
                   {step1Error && (
@@ -843,7 +1241,7 @@ export default function StartCharityPokerPage() {
                       role="alert"
                       style={{
                         background: 'rgba(239, 68, 68, 0.14)',
-                        border: '1px solid rgba(239, 68, 68, 0.45)',
+                        border: '1px solid #ef4444',
                         color: '#fca5a5',
                         padding: '12px 14px',
                         borderRadius: '12px',
@@ -872,48 +1270,16 @@ export default function StartCharityPokerPage() {
                             cursor: 'pointer',
                           }}
                         >
-                          {isEs ? `Usar ${emailSuggestion}` : `Did You Mean ${emailSuggestion}? Tap To Fix`}
+                          {`Did You Mean ${emailSuggestion}? Tap To Fix`}
                         </button>
                       )}
                     </div>
                   )}
 
                   <div style={{ display: 'grid', gap: '14px' }}>
-                    {isVendorMode && (
-                      <div>
-                        <label
-                          htmlFor="ch-vendor-step1"
-                          style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#fbbf24', marginBottom: '6px' }}
-                        >
-                          {isEs ? 'Nombre De Tu Empresa De Eventos O Liga' : 'Casino Event Vendor Or Bar League Name'}
-                        </label>
-                        <input
-                          id="ch-vendor-step1"
-                          type="text"
-                          value={cobrandVendorName}
-                          onChange={(e) => setCobrandVendorName(e.target.value)}
-                          placeholder="Ace High Casino Events"
-                          style={{
-                            width: '100%',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(245, 158, 11, 0.4)',
-                            background: '#070b14',
-                            color: '#ffffff',
-                            padding: '0 14px',
-                            fontSize: '16px',
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                      </div>
-                    )}
-
                     <div>
-                      <label
-                        htmlFor="ch-email"
-                        style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
-                      >
-                        {isEs ? 'Correo Del Organizador' : 'Organizer Email Address'}
+                      <label htmlFor="ch-email" style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}>
+                        Organizer Email Address
                       </label>
                       <input
                         id="ch-email"
@@ -936,11 +1302,8 @@ export default function StartCharityPokerPage() {
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="ch-phone"
-                        style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
-                      >
-                        {isEs ? 'O Celular Del Organizador' : 'Or Organizer Mobile Number'}
+                      <label htmlFor="ch-phone" style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}>
+                        Or Organizer Mobile Number
                       </label>
                       <input
                         id="ch-phone"
@@ -985,9 +1348,7 @@ export default function StartCharityPokerPage() {
                         style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
                       />
                       <span>
-                        {isEs
-                          ? 'Enviame Alertas Gratis Por SMS De Torneo Y Lista De Espera (Responde STOP Para Cancelar)'
-                          : 'Send Me Free SMS Game And Waitlist Alerts (Reply STOP To Opt Out)'}
+                        Send Me SMS Donor RSVP And Sponsor Pledge Alerts (Reply STOP To Opt Out)
                       </span>
                     </label>
 
@@ -999,7 +1360,7 @@ export default function StartCharityPokerPage() {
                         minHeight: '52px',
                         borderRadius: '14px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #059669)',
+                        background: 'linear-gradient(135deg, #10b981, #34d399)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '16px',
@@ -1007,17 +1368,13 @@ export default function StartCharityPokerPage() {
                       }}
                     >
                       {step1Loading
-                        ? isEs
-                          ? 'Activando Kit Benefico...'
-                          : 'Unlocking Charity Kit...'
-                        : isEs
-                          ? 'Desbloquear Reloj + Crear Pagina De Evento'
-                          : 'Unlock Projector Clock And RSVP Builder'}
+                        ? 'Unlocking Charity Kit...'
+                        : 'Unlock Projector Clock & Public RSVP Builder'}
                     </button>
                   </div>
                 </form>
               ) : (
-                <div>
+                <div style={{ display: 'grid', gap: '20px' }}>
                   {charityEventUrl && (
                     <div
                       style={{
@@ -1025,36 +1382,54 @@ export default function StartCharityPokerPage() {
                         border: '2px solid #10b981',
                         borderRadius: '16px',
                         padding: '18px',
-                        marginBottom: '18px',
                       }}
                     >
                       <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
-                        {isEs ? 'PAGINA PUBLICA DE EVENTO PUBLICADA!' : 'LIVE PUBLIC CHARITY RSVP PAGE CREATED!'}
+                        LIVE PUBLIC CHARITY RSVP PAGE CREATED!
                       </div>
                       <div style={{ fontSize: '18px', fontWeight: 900, color: '#ffffff', margin: '6px 0 12px' }}>
-                        {isEs
-                          ? 'Comparte Este Enlace Con Donantes Y Empresas Patrocinadoras De Mesas'
-                          : 'Share Your Public Player RSVP And Sponsor-A-Table Page'}
+                        Share Your Public Donor Seat RSVP And Sponsor-A-Table Page
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                        <Link
-                          href={charityEventUrl}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minHeight: '48px',
-                            padding: '0 18px',
-                            borderRadius: '12px',
-                            background: '#10b981',
-                            color: '#070b14',
-                            textDecoration: 'none',
-                            fontWeight: 900,
-                            fontSize: '14.5px',
-                          }}
-                        >
-                          {isEs ? 'Abrir Pagina Publica Del Torneo' : 'View Live Charity RSVP Page'}
-                        </Link>
+                        {isClubArenaHref(charityEventUrl) ? (
+                          <a
+                            href={charityEventUrl}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minHeight: '48px',
+                              padding: '0 18px',
+                              borderRadius: '12px',
+                              background: '#10b981',
+                              color: '#070b14',
+                              textDecoration: 'none',
+                              fontWeight: 900,
+                              fontSize: '14.5px',
+                            }}
+                          >
+                            View Live Charity RSVP Page
+                          </a>
+                        ) : (
+                          <Link
+                            href={charityEventUrl}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minHeight: '48px',
+                              padding: '0 18px',
+                              borderRadius: '12px',
+                              background: '#10b981',
+                              color: '#070b14',
+                              textDecoration: 'none',
+                              fontWeight: 900,
+                              fontSize: '14.5px',
+                            }}
+                          >
+                            View Live Charity RSVP Page
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={copyCharityPageLink}
@@ -1070,13 +1445,7 @@ export default function StartCharityPokerPage() {
                             cursor: 'pointer',
                           }}
                         >
-                          {copiedPublicUrl
-                            ? isEs
-                              ? 'Enlace Copiado!'
-                              : 'Link Copied!'
-                            : isEs
-                              ? 'Copiar Enlace De Donantes'
-                              : 'Copy Public Donor Link'}
+                          {copiedPublicUrl ? 'Link Copied!' : 'Copy Public Donor Link'}
                         </button>
                       </div>
                     </div>
@@ -1088,20 +1457,18 @@ export default function StartCharityPokerPage() {
                         display: 'inline-block',
                         padding: '4px 10px',
                         borderRadius: '8px',
-                        background: 'rgba(245, 158, 11, 0.16)',
-                        color: '#fbbf24',
+                        background: 'rgba(0, 212, 255, 0.14)',
+                        color: '#38bdf8',
                         fontSize: '12px',
                         fontWeight: 800,
                         marginBottom: '10px',
                       }}
                     >
-                      {isEs ? 'PASO 2 DE 2 - PUBLICA TU PAGINA DE REGISTRO' : 'STEP 2 OF 2 - LAUNCH PUBLIC DONOR RSVP PAGE'}
+                      STEP 2 OF 2 · LAUNCH PUBLIC DONOR RSVP PAGE
                     </div>
 
                     <h2 style={{ margin: '0 0 12px', fontSize: '20px', fontWeight: 900 }}>
-                      {isEs
-                        ? 'Publica Tu Pagina De Registro Y Patrocinio De Mesas'
-                        : 'Publish Your Public Donor RSVP And Table-Sponsor Page'}
+                      Publish Your Public Donor RSVP And Table-Sponsor Page
                     </h2>
 
                     {step2Error && (
@@ -1109,7 +1476,7 @@ export default function StartCharityPokerPage() {
                         role="alert"
                         style={{
                           background: 'rgba(239, 68, 68, 0.14)',
-                          border: '1px solid rgba(239, 68, 68, 0.45)',
+                          border: '1px solid #ef4444',
                           color: '#fca5a5',
                           padding: '10px 12px',
                           borderRadius: '10px',
@@ -1123,11 +1490,8 @@ export default function StartCharityPokerPage() {
 
                     <div style={{ display: 'grid', gap: '12px' }}>
                       <div>
-                        <label
-                          htmlFor="ch-org"
-                          style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                        >
-                          {isEs ? 'Nombre De La Organizacion / Fundacion' : 'Nonprofit Or Organization Name'}
+                        <label htmlFor="ch-org" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                          Nonprofit Or Organization Name
                         </label>
                         <input
                           id="ch-org"
@@ -1151,11 +1515,8 @@ export default function StartCharityPokerPage() {
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="ch-title"
-                          style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                        >
-                          {isEs ? 'Titulo Del Torneo Benefico' : 'Fundraiser Event Title'}
+                        <label htmlFor="ch-title" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                          Fundraiser Event Title
                         </label>
                         <input
                           id="ch-title"
@@ -1179,11 +1540,8 @@ export default function StartCharityPokerPage() {
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr 0.7fr', gap: '8px' }}>
                         <div>
-                          <label
-                            htmlFor="ch-date"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Fecha' : 'Event Date'}
+                          <label htmlFor="ch-date" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                            Event Date
                           </label>
                           <input
                             id="ch-date"
@@ -1205,11 +1563,8 @@ export default function StartCharityPokerPage() {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="ch-city"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Ciudad' : 'City'}
+                          <label htmlFor="ch-city" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                            City
                           </label>
                           <input
                             id="ch-city"
@@ -1232,17 +1587,14 @@ export default function StartCharityPokerPage() {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="ch-state"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Estado' : 'State'}
+                          <label htmlFor="ch-state" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                            State
                           </label>
                           <input
                             id="ch-state"
                             type="text"
                             value={stateCode}
-                            onChange={(e) => setStateCode(e.target.value)}
+                            onChange={(e) => setStateCode(e.target.value.toUpperCase())}
                             placeholder="TX"
                             style={{
                               width: '100%',
@@ -1260,13 +1612,8 @@ export default function StartCharityPokerPage() {
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="ch-vendor-name"
-                          style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                        >
-                          {isEs
-                            ? 'Proveedor De Mesas / Socio Co-Brandeado (Opcional)'
-                            : 'Partner Casino Event Vendor Or League Name (Optional)'}
+                        <label htmlFor="ch-vendor-name" style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}>
+                          Partner Casino Event Vendor Name (Optional)
                         </label>
                         <input
                           id="ch-vendor-name"
@@ -1296,23 +1643,21 @@ export default function StartCharityPokerPage() {
                           minHeight: '48px',
                           padding: '8px 12px',
                           borderRadius: '12px',
-                          background: 'rgba(245, 158, 11, 0.08)',
-                          border: '1px solid rgba(245, 158, 11, 0.3)',
+                          background: 'rgba(0, 212, 255, 0.08)',
+                          border: '1px solid rgba(0, 212, 255, 0.3)',
                           cursor: 'pointer',
                           fontSize: '13px',
-                          color: '#fde68a',
+                          color: '#e2e8f0',
                         }}
                       >
                         <input
                           type="checkbox"
                           checked={onlineWarmupEnabled}
                           onChange={(e) => setOnlineWarmupEnabled(e.target.checked)}
-                          style={{ width: '20px', height: '20px', accentColor: '#f59e0b', flexShrink: 0 }}
+                          style={{ width: '20px', height: '20px', accentColor: '#00d4ff', flexShrink: 0 }}
                         />
                         <span>
-                          {isEs
-                            ? 'Incluir Torneo Satelite Gratis De Practica Online Para Donantes Registrados'
-                            : 'Enable Free Online Donor Warm-Up Practice Satellite On Public RSVP Page'}
+                          Enable Pre-Event Online Donor Warm-Up Practice Table On Public RSVP Page
                         </span>
                       </label>
 
@@ -1324,7 +1669,7 @@ export default function StartCharityPokerPage() {
                           minHeight: '52px',
                           borderRadius: '14px',
                           border: 'none',
-                          background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                          background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
                           color: '#070b14',
                           fontWeight: 900,
                           fontSize: '15.5px',
@@ -1332,17 +1677,99 @@ export default function StartCharityPokerPage() {
                         }}
                       >
                         {step2Loading
-                          ? isEs
-                            ? 'Publicando Pagina De Evento...'
-                            : 'Publishing Live Donor RSVP Page...'
+                          ? 'Publishing Live Donor RSVP Page...'
                           : charityEventUrl
-                            ? isEs
-                              ? 'Actualizar Pagina Publica Del Torneo'
-                              : 'Update Public Charity RSVP Page'
-                            : isEs
-                              ? 'Publicar Pagina De Registro Y Patrocinadores'
-                              : 'Create Live Donor RSVP And Sponsor Page'}
+                            ? 'Update Public Charity RSVP Page'
+                            : 'Create Live Donor RSVP And Sponsor Page'}
                       </button>
+                    </div>
+                  </form>
+
+                  {/* 1-CLICK OPTED-IN DONOR / PLAYER ROSTER IMPORTER */}
+                  <form
+                    onSubmit={handleImportRoster}
+                    style={{
+                      background: '#070b14',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      borderRadius: '16px',
+                      padding: '16px',
+                      display: 'grid',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ fontSize: '14px', fontWeight: 900, color: '#34d399' }}>
+                      1-Click Opted-In Donor & Past Player Roster Importer
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                      Paste Prior Year Opted-In Donor Or Sponsor Contacts (Name, Email, Or Phone Per Line) To Pre-Load Your Event Guest List.
+                    </div>
+
+                    {rosterError && (
+                      <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>{rosterError}</div>
+                    )}
+                    {rosterResult && (
+                      <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                        {`Imported ${rosterResult.imported} Opted-In Donor Contacts (${rosterResult.rejected} Skipped).`}
+                      </div>
+                    )}
+
+                    <textarea
+                      rows={3}
+                      value={rosterText}
+                      onChange={(e) => setRosterText(e.target.value)}
+                      placeholder={'Jordan Taylor, Jordan@SponsorCo.com, 555-321-7890'}
+                      aria-label="Paste Opted-In Donor Roster"
+                      style={{
+                        width: '100%',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        background: '#111827',
+                        color: '#ffffff',
+                        padding: '10px 12px',
+                        fontSize: '14px',
+                        boxSizing: 'border-box',
+                        fontFamily: 'inherit',
+                      }}
+                    />
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                      <button
+                        type="submit"
+                        disabled={rosterImporting || !rosterText.trim()}
+                        style={{
+                          flex: 1,
+                          minHeight: '46px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(16, 185, 129, 0.45)',
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          color: '#34d399',
+                          fontWeight: 900,
+                          fontSize: '14px',
+                          cursor: rosterImporting ? 'wait' : 'pointer',
+                        }}
+                      >
+                        {rosterImporting ? 'Importing Donors...' : 'Import Opted-In Donor Roster'}
+                      </button>
+
+                      <a
+                        href={onlineWarmupUrl}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minHeight: '46px',
+                          padding: '0 14px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(0, 212, 255, 0.4)',
+                          background: 'rgba(0, 212, 255, 0.12)',
+                          color: '#38bdf8',
+                          textDecoration: 'none',
+                          fontWeight: 800,
+                          fontSize: '13.5px',
+                        }}
+                      >
+                        Pre-Event Online Warmup
+                      </a>
                     </div>
                   </form>
                 </div>

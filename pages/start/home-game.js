@@ -1,12 +1,52 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { calculateHomeGamePlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { supabase } from '../../src/lib/supabase';
+import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import {
+  buildClubArenaRescueUrl,
+  buildGroupChatInviteLinks,
+  buildGrowthToolJsonLd,
+  calculateHomeGamePlan,
+  normalizeGrowthLang,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
 
+const STORAGE_KEY = 'sp_hg_clock_v2';
 const CHIP_DENOM_OPTIONS = [1, 5, 25, 100];
 const GAME_OPTIONS = ['NLH', 'PLO', 'Mixed NLH / PLO', 'Short Deck'];
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
+const RECURRENCE_OPTIONS = [
+  { value: 'none', label: 'One-Time Poker Night' },
+  { value: 'weekly', label: 'Weekly Regular Game' },
+  { value: 'biweekly', label: 'Every Two Weeks (Biweekly)' },
+  { value: 'monthly', label: 'Monthly League Night' },
+];
+const WEEKDAY_OPTIONS = [
+  { value: 0, label: 'Sunday' },
+  { value: 1, label: 'Monday' },
+  { value: 2, label: 'Tuesday' },
+  { value: 3, label: 'Wednesday' },
+  { value: 4, label: 'Thursday' },
+  { value: 5, label: 'Friday' },
+  { value: 6, label: 'Saturday' },
+];
+
+const HOME_GAME_FAQS = [
+  {
+    q: 'Does The Smarter.Poker Home Game Blind Clock Work Offline In Basements?',
+    a: 'Yes. Offline Basement Mode Automatically Saves Your Active Blind Level, Countdown Seconds, And Chip Structure Locally So Refreshing Or Losing Wi-Fi Never Resets Your Clock.',
+  },
+  {
+    q: 'How Do Seated Players View The Synchronized Pocket Blind Clock On Their Phones?',
+    a: 'Players Scan Your TV Or Printable Table-Tent QR Code To Open A Live Synchronized Pocket Blind Clock And Confirm Their Seat In Seconds.',
+  },
+];
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -17,8 +57,13 @@ function formatClock(totalSeconds) {
 
 export default function StartHomeGamePage() {
   const router = useRouter();
+  const mountedAtRef = useRef(Date.now());
+  const hydratedStorageRef = useRef(false);
+  const realtimeChannelRef = useRef(null);
+  const realtimeCodeRef = useRef('');
+
   const [lang, setLang] = useState('en');
-  const [isCampus, setIsCampus] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
   // Live Interactive Calculator State
   const [players, setPlayers] = useState(9);
@@ -44,30 +89,89 @@ export default function StartHomeGamePage() {
   const [currentLevelIdx, setCurrentLevelIdx] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(20 * 60);
   const [clockRunning, setClockRunning] = useState(false);
+  const [syncStatus, setSyncStatus] = useState('');
 
-  // Step 2 Enrichment & Viral State
+  // Step 2 Enrichment & Recurring Schedule State
   const [displayName, setDisplayName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [city, setCity] = useState('');
   const [stateCode, setStateCode] = useState('');
   const [preferredGame, setPreferredGame] = useState('NLH');
+  const [recurrenceRule, setRecurrenceRule] = useState('weekly');
+  const [recurrenceWeekday, setRecurrenceWeekday] = useState(5);
+  const [maxSeats, setMaxSeats] = useState(9);
+  const [seatsTaken, setSeatsTaken] = useState(1);
   const [step2Loading, setStep2Loading] = useState(false);
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
 
-  const [inviteCount, setInviteCount] = useState(0);
-  const [inviteCopied, setInviteCopied] = useState(false);
+  // Group-Chat Share & Roster Importer State
+  const [discordCopied, setDiscordCopied] = useState(false);
+  const [rosterText, setRosterText] = useState('');
+  const [rosterImporting, setRosterImporting] = useState(false);
+  const [rosterResult, setRosterResult] = useState(null);
+  const [rosterError, setRosterError] = useState('');
+
+  // Rainout Rescue & Podium 9:16 Brag Card Modal State
+  const [fillWithAiHorses, setFillWithAiHorses] = useState(true);
+  const [rescueSynced, setRescueSynced] = useState(false);
+  const [podiumModalOpen, setPodiumModalOpen] = useState(false);
+  const [firstPlace, setFirstPlace] = useState('');
+  const [secondPlace, setSecondPlace] = useState('');
+  const [thirdPlace, setThirdPlace] = useState('');
+  const [podiumSynced, setPodiumSynced] = useState(false);
+
+  const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
+
+  // Hydrate Offline Basement Mode state on mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          if (Number.isFinite(saved.players)) setPlayers(saved.players);
+          if (Number.isFinite(saved.buyIn)) setBuyIn(saved.buyIn);
+          if (Number.isFinite(saved.durationHours)) setDurationHours(saved.durationHours);
+          if (CHIP_DENOM_OPTIONS.includes(saved.smallestChip)) setSmallestChip(saved.smallestChip);
+          if (Number.isFinite(saved.rebuysExpected)) setRebuysExpected(saved.rebuysExpected);
+          if (Number.isInteger(saved.levelIndex) && saved.levelIndex >= 0) {
+            setCurrentLevelIdx(saved.levelIndex);
+          }
+          if (Number.isFinite(saved.secondsLeft) && saved.secondsLeft > 0) {
+            setSecondsLeft(saved.secondsLeft);
+          }
+          if (typeof saved.tableCode === 'string' && saved.tableCode) setTableCode(saved.tableCode);
+          if (typeof saved.captureToken === 'string' && saved.captureToken) {
+            setCaptureToken(saved.captureToken);
+          }
+          if (saved.clockUnlocked || saved.tableCode) setClockUnlocked(true);
+          if (typeof saved.displayName === 'string') setDisplayName(saved.displayName);
+          if (typeof saved.organizationName === 'string') setOrganizationName(saved.organizationName);
+          if (typeof saved.city === 'string' && saved.city) setCity(saved.city);
+          if (typeof saved.stateCode === 'string') setStateCode(saved.stateCode);
+          if (typeof saved.recurrenceRule === 'string') setRecurrenceRule(saved.recurrenceRule);
+          if (Number.isInteger(saved.recurrenceWeekday)) setRecurrenceWeekday(saved.recurrenceWeekday);
+          if (Number.isFinite(saved.maxSeats) && saved.maxSeats >= 2) setMaxSeats(saved.maxSeats);
+        }
+      }
+    } catch {
+      /* ignore restricted storage */
+    } finally {
+      hydratedStorageRef.current = true;
+    }
+  }, []);
 
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.lang === 'es') setLang('es');
-    if (router.query.mode === 'campus') setIsCampus(true);
+    setLang(normalizeGrowthLang(router.query.lang));
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-  }, [router.isReady, router.query.lang, router.query.mode, router.query.city]);
-
-  const isEs = lang === 'es';
+  }, [router.isReady, router.query.lang, router.query.city]);
 
   const plan = useMemo(
     () =>
@@ -81,15 +185,57 @@ export default function StartHomeGamePage() {
     [players, buyIn, durationHours, smallestChip, rebuysExpected]
   );
 
+  // Persist Offline Basement Mode state (`sp_hg_clock_v2`)
   useEffect(() => {
-    if (!clockRunning) {
-      const level = plan.blindLevels[currentLevelIdx] || plan.blindLevels[0];
-      if (level) {
-        setSecondsLeft(level.minutes * 60);
-      }
+    if (!hydratedStorageRef.current || typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          players,
+          buyIn,
+          durationHours,
+          smallestChip,
+          rebuysExpected,
+          levelIndex: currentLevelIdx,
+          secondsLeft,
+          tableCode,
+          captureToken,
+          clockUnlocked,
+          displayName,
+          organizationName,
+          city,
+          stateCode,
+          recurrenceRule,
+          recurrenceWeekday,
+          maxSeats,
+          savedAt: Date.now(),
+        })
+      );
+    } catch {
+      /* ignore storage quota errors */
     }
-  }, [plan.levelMinutes]);
+  }, [
+    players,
+    buyIn,
+    durationHours,
+    smallestChip,
+    rebuysExpected,
+    currentLevelIdx,
+    secondsLeft,
+    tableCode,
+    captureToken,
+    clockUnlocked,
+    displayName,
+    organizationName,
+    city,
+    stateCode,
+    recurrenceRule,
+    recurrenceWeekday,
+    maxSeats,
+  ]);
 
+  // Local-only 1-second countdown (ZERO network calls inside setInterval!)
   useEffect(() => {
     if (!clockRunning) return undefined;
     const timer = window.setInterval(() => {
@@ -106,6 +252,127 @@ export default function StartHomeGamePage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [clockRunning, plan.blindLevels]);
+
+  // Cleanup Realtime channel on unmount
+  useEffect(() => {
+    return () => {
+      if (realtimeChannelRef.current) {
+        try {
+          supabase.removeChannel(realtimeChannelRef.current);
+        } catch {
+          /* ignore */
+        }
+        realtimeChannelRef.current = null;
+      }
+    };
+  }, []);
+
+  const eventTitle =
+    organizationName.trim() ||
+    (displayName.trim() ? `${displayName.trim()} Poker Night` : 'Smarter.Poker Home Game');
+
+  // Explicit click-driven sync to `/api/growth/clock-sync` + Supabase Realtime broadcast
+  const broadcastAndSyncClock = useCallback(
+    async ({
+      levelIndex = currentLevelIdx,
+      remainingSeconds = secondsLeft,
+      isPaused = !clockRunning,
+      clubArenaRescueUrl = null,
+      podiumWinners = null,
+    } = {}) => {
+      if (!tableCode) return;
+      const nowIso = new Date().toISOString();
+      const payload = {
+        captureToken,
+        tableCode,
+        eventTitle,
+        currentLevel: levelIndex + 1,
+        current_level: levelIndex + 1,
+        levelIndex,
+        remainingSeconds,
+        remaining_seconds: remainingSeconds,
+        secondsLeft: remainingSeconds,
+        isPaused,
+        is_paused: isPaused,
+        levelStartedAt: isPaused ? null : nowIso,
+        level_started_at: isPaused ? null : nowIso,
+        maxSeats,
+        max_seats: maxSeats,
+        blindStructure: plan.blindLevels,
+        blind_structure: plan.blindLevels,
+        payoutStructure: plan.payouts,
+        payout_structure: plan.payouts,
+        ...(clubArenaRescueUrl ? { clubArenaRescueUrl, club_arena_rescue_url: clubArenaRescueUrl } : {}),
+        ...(Array.isArray(podiumWinners) ? { podiumWinners, podium_winners: podiumWinners } : {}),
+      };
+
+      // Broadcast over Supabase Realtime channel `growth-clock:${tableCode}`
+      try {
+        if (!realtimeChannelRef.current || realtimeCodeRef.current !== tableCode) {
+          if (realtimeChannelRef.current) {
+            try {
+              supabase.removeChannel(realtimeChannelRef.current);
+            } catch {
+              /* ignore */
+            }
+          }
+          const ch = supabase.channel(`growth-clock:${tableCode}`);
+          ch.subscribe();
+          realtimeChannelRef.current = ch;
+          realtimeCodeRef.current = tableCode;
+        }
+        const broadcastPayload = { ...payload };
+        delete broadcastPayload.captureToken;
+        void Promise.resolve(
+          realtimeChannelRef.current.send({
+            type: 'broadcast',
+            event: 'clock_state',
+            payload: broadcastPayload,
+          })
+        ).catch(() => {});
+      } catch {
+        /* realtime unavailable offline */
+      }
+
+      if (!captureToken) return;
+      try {
+        const res = await fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          setSyncStatus('Pocket Clocks Synced Live');
+        }
+      } catch {
+        setSyncStatus('Offline Basement Mode Active · Local Clock Saved');
+      }
+    },
+    [captureToken, tableCode, eventTitle, currentLevelIdx, secondsLeft, clockRunning, maxSeats, plan]
+  );
+
+  const handleToggleClock = () => {
+    const nextRunning = !clockRunning;
+    setClockRunning(nextRunning);
+    void broadcastAndSyncClock({
+      levelIndex: currentLevelIdx,
+      remainingSeconds: secondsLeft,
+      isPaused: !nextRunning,
+    });
+  };
+
+  const selectLevel = (idx) => {
+    const clamped = Math.max(0, Math.min(plan.blindLevels.length - 1, idx));
+    const lvl = plan.blindLevels[clamped];
+    const nextSecs = (lvl?.minutes || 20) * 60;
+    setCurrentLevelIdx(clamped);
+    setSecondsLeft(nextSecs);
+    void broadcastAndSyncClock({
+      levelIndex: clamped,
+      remainingSeconds: nextSecs,
+      isPaused: !clockRunning,
+    });
+  };
 
   const activeLevel = plan.blindLevels[currentLevelIdx] || plan.blindLevels[0];
   const nextLevel = plan.blindLevels[currentLevelIdx + 1] || null;
@@ -124,12 +391,62 @@ export default function StartHomeGamePage() {
     }
   }, [tableCode, fullScreenClock]);
 
-  const toggleLanguage = () => {
-    const nextLang = isEs ? 'en' : 'es';
-    setLang(nextLang);
+  const inviteLinks = useMemo(
+    () =>
+      buildGroupChatInviteLinks({
+        tableCode: tableCode || 'HG-LIVE01',
+        title: eventTitle,
+        seatsTaken,
+        maxSeats,
+      }),
+    [tableCode, eventTitle, seatsTaken, maxSeats]
+  );
+
+  const rescueUrl = useMemo(
+    () =>
+      buildClubArenaRescueUrl({
+        tableCode,
+        gameFormat: preferredGame.toLowerCase().includes('plo') ? 'plo' : 'nlh',
+        playersConfirmed: Math.max(2, Math.min(9, seatsTaken || 4)),
+        fillWithAiHorses,
+      }),
+    [tableCode, preferredGame, seatsTaken, fillWithAiHorses]
+  );
+
+  const podiumCardUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('code', tableCode || 'HG-LIVE01');
+    params.set('title', eventTitle);
+    params.set('first', firstPlace.trim() || 'Champion');
+    if (secondPlace.trim()) params.set('second', secondPlace.trim());
+    if (thirdPlace.trim()) params.set('third', thirdPlace.trim());
+    params.set('p1', firstPlace.trim() || 'Champion');
+    if (secondPlace.trim()) params.set('p2', secondPlace.trim());
+    if (thirdPlace.trim()) params.set('p3', thirdPlace.trim());
+    params.set('players', String(plan.players));
+    params.set('prize', String(plan.totalPrizePool));
+    return `/api/og/podium-card?${params.toString()}`;
+  }, [tableCode, eventTitle, firstPlace, secondPlace, thirdPlace, plan.players, plan.totalPrizePool]);
+
+  const preservedBackHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (router.isReady) {
+      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+        const val = router.query[k];
+        if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
+      }
+    }
+    if (lang === 'es' || lang === 'pt') params.set('lang', lang);
+    const qs = params.toString();
+    return qs ? `/start?${qs}` : '/start';
+  }, [router.isReady, router.query, lang]);
+
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
     if (!router.isReady) return;
     const nextQuery = { ...router.query };
-    if (nextLang === 'es') nextQuery.lang = 'es';
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
     else delete nextQuery.lang;
     router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
   };
@@ -141,21 +458,27 @@ export default function StartHomeGamePage() {
     setEmailSuggestion('');
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           step: 1,
-          vertical: isCampus ? 'college_corporate' : 'home_games',
+          vertical: 'home_games',
           roleType: 'host',
           email,
           phone,
           smsOptIn,
           onlineOptIn,
           ref,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           city: city || undefined,
           state: stateCode || undefined,
-          language: isEs ? 'es' : 'en',
+          maxSeats,
+          language: lang,
           landingPath: router.asPath || '/start/home-game',
           utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
           utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
@@ -168,7 +491,7 @@ export default function StartHomeGamePage() {
             smallestChip,
             rebuysExpected: plan.rebuysExpected,
             blindLevels: plan.blindLevels,
-            campusMode: isCampus,
+            maxSeats,
           },
         }),
       });
@@ -177,19 +500,30 @@ export default function StartHomeGamePage() {
         if (data.suggestion) setEmailSuggestion(data.suggestion);
         setStep1Error(
           data.error ||
-            (isEs ? 'Por Favor Revisa Tu Correo O Celular.' : 'Please Check Your Email Address Or Mobile Number.')
+            tr(
+              'Please Check Your Email Address Or Mobile Number.',
+              'Por Favor Revisa Tu Correo O Celular.',
+              'Por Favor Verifique Seu Email Ou Celular.'
+            )
         );
         return;
       }
-      setCaptureToken(data.captureToken || '');
-      setTableCode(data.tableCode || '');
-      setInviteCount(Number(data.inviteCount || 0));
+      const nextToken = data.captureToken || '';
+      const nextCode = data.tableCode || '';
+      const initSecs = (plan.blindLevels[0]?.minutes || 20) * 60;
+      setCaptureToken(nextToken);
+      setTableCode(nextCode);
+      setMaxSeats(plan.players);
       setCurrentLevelIdx(0);
-      setSecondsLeft((plan.blindLevels[0]?.minutes || 20) * 60);
+      setSecondsLeft(initSecs);
       setClockUnlocked(true);
     } catch {
       setStep1Error(
-        isEs ? 'Error De Red Al Desbloquear El Reloj.' : 'Network Error While Unlocking Tournament Clock.'
+        tr(
+          'Network Error While Unlocking Tournament Clock.',
+          'Error De Red Al Desbloquear El Reloj.',
+          'Erro De Rede Ao Desbloquear O Relogio.'
+        )
       );
     } finally {
       setStep1Loading(false);
@@ -202,6 +536,7 @@ export default function StartHomeGamePage() {
     setStep2Loading(true);
     setStep2Error('');
     try {
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -218,6 +553,13 @@ export default function StartHomeGamePage() {
           buyIn: plan.buyIn,
           durationHours,
           preferredGame,
+          recurrenceRule,
+          recurrenceWeekday: recurrenceRule === 'none' ? null : Number(recurrenceWeekday),
+          maxSeats: Number(maxSeats) || 9,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           toolConfig: {
             players: plan.players,
             buyIn: plan.buyIn,
@@ -225,41 +567,41 @@ export default function StartHomeGamePage() {
             smallestChip,
             rebuysExpected: plan.rebuysExpected,
             blindLevels: plan.blindLevels,
-            campusMode: isCampus,
+            recurrenceRule,
+            recurrenceWeekday: recurrenceRule === 'none' ? null : Number(recurrenceWeekday),
+            maxSeats: Number(maxSeats) || 9,
           },
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        setStep2Error(data.error || (isEs ? 'No Se Pudo Guardar El Perfil.' : 'Could Not Save Host Settings.'));
+        setStep2Error(
+          data.error ||
+            tr('Could Not Save Host Settings.', 'No Se Pudo Guardar El Perfil.', 'Nao Foi Possivel Salvar.')
+        );
         return;
       }
       if (data.tableCode) setTableCode(data.tableCode);
       setStep2Saved(true);
     } catch {
-      setStep2Error(isEs ? 'Error De Conexion.' : 'Connection Error Saving Host Settings.');
+      setStep2Error(
+        tr('Connection Error Saving Host Settings.', 'Error De Conexion.', 'Erro De Conexao Ao Salvar.')
+      );
     } finally {
       setStep2Loading(false);
     }
   };
 
-  const handleInviteTable = async (viaSms = false) => {
-    if (!tableCode) return;
-    const scanUrl = `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}`;
-    const shareMsg = isEs
-      ? `Mesa De Poker En Vivo (${tableCode}): Consulta Ciegas Y Haz Check-In Gratis En ${scanUrl}`
-      : `Live Poker Table (${tableCode}): Check Live Blinds And Claim Your Seat Alert At ${scanUrl}`;
-
+  const handleCopyDiscordCard = async () => {
     try {
       if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareMsg);
-        setInviteCopied(true);
-        window.setTimeout(() => setInviteCopied(false), 3500);
+        await navigator.clipboard.writeText(inviteLinks.discordCopyText);
+        setDiscordCopied(true);
+        window.setTimeout(() => setDiscordCopied(false), 3200);
       }
     } catch {
-      /* clipboard unavailable */
+      /* ignore */
     }
-
     if (captureToken) {
       fetch('/api/growth/capture', {
         method: 'POST',
@@ -269,52 +611,128 @@ export default function StartHomeGamePage() {
           captureToken,
           invitedCount: 1,
         }),
-      })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.ok) setInviteCount(Number(d.inviteCount || 0));
-        })
-        .catch(() => {});
-    }
-
-    if (viaSms && typeof window !== 'undefined') {
-      window.location.href = `sms:?&body=${encodeURIComponent(shareMsg)}`;
+      }).catch(() => {});
     }
   };
 
-  const selectLevel = (idx) => {
-    const clamped = Math.max(0, Math.min(plan.blindLevels.length - 1, idx));
-    setCurrentLevelIdx(clamped);
-    const lvl = plan.blindLevels[clamped];
-    setSecondsLeft((lvl?.minutes || 20) * 60);
+  const handleImportRoster = async (e) => {
+    e.preventDefault();
+    if (!captureToken || !rosterText.trim()) return;
+    setRosterImporting(true);
+    setRosterError('');
+    setRosterResult(null);
+    try {
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import_roster',
+          captureToken,
+          tableCode,
+          vertical: 'home_games',
+          rosterText,
+          rawText: rosterText,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setRosterError(data.error || 'Could Not Import Roster Contacts.');
+        return;
+      }
+      const imported = Number(data.importedCount ?? data.imported ?? data.rows?.length ?? 0);
+      setRosterResult({
+        imported,
+        rejected: Number(data.rejectedCount ?? 0),
+      });
+      if (imported > 0) {
+        setSeatsTaken((prev) => Math.min(maxSeats, prev + imported));
+      }
+      setRosterText('');
+    } catch {
+      setRosterError('Network Error Importing Opted-In Roster.');
+    } finally {
+      setRosterImporting(false);
+    }
   };
+
+  const handleSyncRainoutRescue = () => {
+    setRescueSynced(true);
+    void broadcastAndSyncClock({
+      levelIndex: currentLevelIdx,
+      remainingSeconds: secondsLeft,
+      isPaused: !clockRunning,
+      clubArenaRescueUrl: rescueUrl,
+    });
+  };
+
+  const handleCrownPodium = (e) => {
+    e.preventDefault();
+    const winners = [
+      { place: 1, name: firstPlace.trim() || '1st Place Winner' },
+      ...(secondPlace.trim() ? [{ place: 2, name: secondPlace.trim() }] : []),
+      ...(thirdPlace.trim() ? [{ place: 3, name: thirdPlace.trim() }] : []),
+    ];
+    setClockRunning(false);
+    setPodiumSynced(true);
+    void broadcastAndSyncClock({
+      levelIndex: currentLevelIdx,
+      remainingSeconds: secondsLeft,
+      isPaused: true,
+      podiumWinners: winners,
+    });
+  };
+
+  const pageTitle = tr(
+    'Home Game Clock And Chip Planner | Smarter.Poker',
+    'Reloj De Torneo Y Fichas En Casa | Smarter.Poker',
+    'Relogio De Torneio E Fichas Casa | Smarter.Poker'
+  );
+  const pageDesc = tr(
+    'Interactive Poker Chip Breakdown Calculator, Offline-Ready Live TV Blind Clock, Synchronized Mobile Pocket Clocks, And Printable QR Table-Tents.',
+    'Calculadora Interactiva De Fichas, Reloj De Torneo En Pantalla Completa Para TV Con Modo Offline, Reloj De Bolsillo Y Carpas QR Imprimibles.',
+    'Calculadora De Fichas, Relogio De Torneio Em Tela Cheia Para TV Com Modo Offline, Relogio De Bolso Sincronizado E Cartoes QR De Mesa.'
+  );
+
+  const jsonLd = useMemo(
+    () =>
+      buildGrowthToolJsonLd({
+        name: 'Smarter.Poker Home Game Blind Clock & Chip Calculator',
+        description: pageDesc,
+        canonicalPath: '/start/home-game',
+        faqs: HOME_GAME_FAQS,
+      }),
+    [pageDesc]
+  );
 
   return (
     <>
       <Head>
-        <title>{isEs ? 'Reloj De Torneo Y Fichas | Smarter.Poker' : 'Home Game Clock And Chip Planner | Smarter.Poker'}</title>
-        <meta
-          name="description"
-          content={
-            isEs
-              ? 'Calculadora Interactiva De Fichas, Estructura De Ciegas, Reloj De Torneo En Pantalla Completa Con Codigo QR Y Lista De Espera.'
-              : 'Interactive Poker Chip Breakdown Calculator, Blind Structure Generator, Live TV Tournament Clock With QR Seat Check-In, And Printable Table-Tents.'
-          }
-        />
+        <title>{pageTitle}</title>
+        <meta name="description" content={pageDesc} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="canonical" href="https://smarter.poker/start/home-game" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
       </Head>
 
       <div
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 45%), #070b14',
+            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 45%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.11), transparent 42%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: fullScreenClock ? '16px' : '20px 16px 64px',
         }}
       >
-        <div style={{ maxWidth: fullScreenClock ? '1280px' : '1080px', margin: '0 auto' }}>
+        <div style={{ maxWidth: fullScreenClock ? '1280px' : '1100px', margin: '0 auto' }}>
           {!fullScreenClock && (
             <header
               style={{
@@ -327,62 +745,97 @@ export default function StartHomeGamePage() {
                 borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
               }}
             >
-              <Link
-                href={isEs ? '/start?lang=es' : '/start'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  minHeight: '48px',
-                  color: '#34d399',
-                  textDecoration: 'none',
-                  fontWeight: 800,
-                  fontSize: '15px',
-                }}
-              >
-                <span>{isEs ? '<- Todas Las Herramientas Gratis' : '<- All Free Poker Tools'}</span>
-              </Link>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsCampus((v) => !v)}
+              {isClubArenaHref(preservedBackHref) ? (
+                <a
+                  href={preservedBackHref}
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
                     minHeight: '48px',
+                    color: '#34d399',
+                    textDecoration: 'none',
+                    fontWeight: 800,
+                    fontSize: '15px',
+                  }}
+                >
+                  {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+                </a>
+              ) : (
+                <Link
+                  href={preservedBackHref}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minHeight: '48px',
+                    color: '#34d399',
+                    textDecoration: 'none',
+                    fontWeight: 800,
+                    fontSize: '15px',
+                  }}
+                >
+                  <span>
+                    {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+                  </span>
+                </Link>
+              )}
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <Link
+                  href="/start/campus-league"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '44px',
                     padding: '0 14px',
                     borderRadius: '12px',
-                    border: isCampus
-                      ? '1px solid rgba(245, 158, 11, 0.6)'
-                      : '1px solid rgba(255, 255, 255, 0.14)',
-                    background: isCampus ? 'rgba(245, 158, 11, 0.16)' : '#111827',
-                    color: isCampus ? '#fbbf24' : '#cbd5e1',
+                    border: '1px solid rgba(0, 212, 255, 0.38)',
+                    background: 'rgba(0, 212, 255, 0.1)',
+                    color: '#38bdf8',
+                    textDecoration: 'none',
                     fontSize: '13px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
+                    fontWeight: 800,
                   }}
                 >
-                  {isEs ? 'Modo Campus / Empresa' : 'Campus And Corporate Mode'}
-                </button>
+                  {tr('Campus & Corporate Suite', 'Modo Campus Y Empresa', 'Modo Campus E Empresa')}
+                </Link>
 
-                <button
-                  type="button"
-                  onClick={toggleLanguage}
-                  aria-label="Toggle Language English Or Spanish"
+                <div
+                  role="group"
+                  aria-label="Select Language"
                   style={{
-                    minHeight: '48px',
-                    minWidth: '84px',
-                    padding: '0 14px',
+                    display: 'inline-flex',
                     borderRadius: '12px',
-                    border: '1px solid rgba(255, 255, 255, 0.18)',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
                     background: '#111827',
-                    color: '#ffffff',
-                    fontSize: '14px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
+                    padding: '3px',
+                    gap: '4px',
                   }}
                 >
-                  {isEs ? 'EN / ES (ES)' : 'EN / ES (EN)'}
-                </button>
+                  {LANG_OPTIONS.map((opt) => {
+                    const active = lang === opt.code;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        onClick={() => selectLanguage(opt.code)}
+                        style={{
+                          minHeight: '38px',
+                          padding: '0 11px',
+                          borderRadius: '9px',
+                          border: 'none',
+                          background: active ? '#00d4ff' : 'transparent',
+                          color: active ? '#070b14' : '#cbd5e1',
+                          fontSize: '13px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </header>
           )}
@@ -402,42 +855,28 @@ export default function StartHomeGamePage() {
                     textTransform: 'uppercase',
                   }}
                 >
-                  {isEs ? 'Herramientas Sin Costo Para Torneos' : 'No-Cost Event Tournament Suite'}
+                  {tr(
+                    'No-Cost Host Suite · Offline Basement Mode Ready',
+                    'Suite Sin Costo · Modo Offline Para Sotano Activo',
+                    'Suite Sem Custo · Modo Offline Ativo'
+                  )}
                 </span>
-                {isCampus && (
-                  <span
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: '999px',
-                      background: 'rgba(245, 158, 11, 0.16)',
-                      border: '1px solid rgba(245, 158, 11, 0.45)',
-                      color: '#fbbf24',
-                      fontSize: '12px',
-                      fontWeight: 800,
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {isEs
-                      ? 'Edicion Club Universitario Y Corporativo'
-                      : 'College And Corporate Poker Club Suite'}
-                  </span>
-                )}
               </div>
 
               <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
-                {isCampus
-                  ? isEs
-                    ? 'Suite Gratis De Torneo Para Clubes Universitarios Y Equipos'
-                    : 'Campus And Corporate Poker Tournament Clock And Chip Planner'
-                  : isEs
-                    ? 'Calculadora De Fichas Y Reloj De Torneo En Vivo Para TV'
-                    : 'Home Game Chip Distribution And Live TV Tournament Clock'}
+                {tr(
+                  'Home Game Chip Distribution And Live Synchronized TV Clock',
+                  'Calculadora De Fichas Y Reloj De Torneo Sincronizado Para TV',
+                  'Calculadora De Fichas E Relogio De Torneio Sincronizado Na TV'
+                )}
               </h1>
 
-              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '760px' }}>
-                {isEs
-                  ? 'Ajusta Tus Jugadores Y Duracion Abajo Para Calcular Las Fichas Exactas Por Jugador Y Desbloquear Tu Reloj En Pantalla Completa Con Check-In QR.'
-                  : 'Adjust Your Players And Target Duration Below To Calculate Exact Starting Chip Stacks And Unlock Your Full-Screen Live TV Blind Clock With QR Check-In.'}
+              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '780px' }}>
+                {tr(
+                  'Calculate Exact Starting Chip Stacks Below, Launch Your Offline-Protected Full-Screen TV Blind Clock, And Sync Live Pocket Clocks To Every Player At The Table.',
+                  'Calcula Las Fichas Exactas Por Jugador, Abre Tu Reloj En Pantalla Completa Para TV Y Sincroniza El Reloj De Bolsillo Con Los Celulares De Tu Mesa.',
+                  'Calcule As Fichas Iniciais Por Jogador, Abra O Relogio Em Tela Cheia Na TV E Sincronize O Relogio De Bolso No Celular De Cada Jogador.'
+                )}
               </p>
             </section>
           )}
@@ -465,58 +904,74 @@ export default function StartHomeGamePage() {
                 }}
               >
                 <div>
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      background: 'rgba(16, 185, 129, 0.2)',
-                      color: '#34d399',
-                      fontSize: '12px',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {isEs ? `CODIGO DE MESA: ${tableCode}` : `LIVE TABLE CODE: ${tableCode}`}
-                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '4px 10px',
+                        borderRadius: '8px',
+                        background: 'rgba(16, 185, 129, 0.2)',
+                        color: '#34d399',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {`${tr('LIVE TABLE CODE', 'CODIGO DE MESA', 'CODIGO DA MESA')}: ${tableCode}`}
+                    </span>
+                    {syncStatus && (
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8' }}>{syncStatus}</span>
+                    )}
+                  </div>
                   <h2 style={{ margin: '8px 0 0', fontSize: fullScreenClock ? '30px' : '22px', fontWeight: 900 }}>
-                    {organizationName ||
-                      (displayName
-                        ? `${displayName} - ${isEs ? 'Torneo En Vivo' : 'Live Tournament Clock'}`
-                        : isEs
-                          ? 'Reloj De Torneo En Vivo Smarter.Poker'
-                          : 'Smarter.Poker Live TV Tournament Clock')}
+                    {eventTitle}
                   </h2>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setFullScreenClock((v) => !v)}
-                  style={{
-                    minHeight: '48px',
-                    padding: '0 18px',
-                    borderRadius: '12px',
-                    border: '1px solid rgba(245, 158, 11, 0.45)',
-                    background: 'rgba(245, 158, 11, 0.14)',
-                    color: '#fbbf24',
-                    fontWeight: 800,
-                    fontSize: '14px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {fullScreenClock
-                    ? isEs
-                      ? 'Salir De Modo TV'
-                      : 'Exit Full-Screen TV Mode'
-                    : isEs
-                      ? 'Modo Pantalla Completa TV'
-                      : 'Full-Screen TV Clock Mode'}
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPodiumModalOpen(true)}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 16px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(16, 185, 129, 0.5)',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#34d399',
+                      fontWeight: 800,
+                      fontSize: '14px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tr('Finish Game & Crown Podium', 'Finalizar Y Coronar Podio', 'Finalizar E Coroar Podio')}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFullScreenClock((v) => !v)}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 18px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(0, 212, 255, 0.45)',
+                      background: 'rgba(0, 212, 255, 0.14)',
+                      color: '#38bdf8',
+                      fontWeight: 800,
+                      fontSize: '14px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {fullScreenClock
+                      ? tr('Exit Full-Screen TV Mode', 'Salir De Modo TV', 'Sair Do Modo TV')
+                      : tr('Full-Screen TV Clock Mode', 'Modo Pantalla Completa TV', 'Modo Tela Cheia TV')}
+                  </button>
+                </div>
               </div>
 
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
                   gap: '20px',
                   alignItems: 'center',
                 }}
@@ -531,7 +986,7 @@ export default function StartHomeGamePage() {
                   }}
                 >
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-                    {isEs ? `Nivel Actual ${activeLevel?.level || 1}` : `Current Blind Level ${activeLevel?.level || 1}`}
+                    {`${tr('Current Blind Level', 'Nivel Actual', 'Nivel Atual')} ${activeLevel?.level || 1}`}
                   </div>
 
                   <div
@@ -551,34 +1006,30 @@ export default function StartHomeGamePage() {
                     style={{
                       fontSize: fullScreenClock ? '34px' : '26px',
                       fontWeight: 900,
-                      color: '#fbbf24',
+                      color: '#38bdf8',
                       marginBottom: '6px',
                     }}
                   >
                     {`${activeLevel?.smallBlind?.toLocaleString()} / ${activeLevel?.bigBlind?.toLocaleString()}`}
-                    {activeLevel?.ante ? ` (${isEs ? 'Ante' : 'BB Ante'} ${activeLevel.ante.toLocaleString()})` : ''}
+                    {activeLevel?.ante ? ` (BB Ante ${activeLevel.ante.toLocaleString()})` : ''}
                   </div>
 
                   <div style={{ fontSize: '14px', color: '#cbd5e1', marginBottom: '18px' }}>
                     {nextLevel
-                      ? isEs
-                        ? `Siguiente Nivel ${nextLevel.level}: ${nextLevel.smallBlind.toLocaleString()} / ${nextLevel.bigBlind.toLocaleString()}${nextLevel.ante ? ` (Ante ${nextLevel.ante.toLocaleString()})` : ''}`
-                        : `Next Level ${nextLevel.level}: ${nextLevel.smallBlind.toLocaleString()} / ${nextLevel.bigBlind.toLocaleString()}${nextLevel.ante ? ` (BB Ante ${nextLevel.ante.toLocaleString()})` : ''}`
-                      : isEs
-                        ? 'Nivel Final Del Torneo'
-                        : 'Final Scheduled Blind Level'}
+                      ? `${tr('Next Level', 'Siguiente Nivel', 'Proximo Nivel')} ${nextLevel.level}: ${nextLevel.smallBlind.toLocaleString()} / ${nextLevel.bigBlind.toLocaleString()}${nextLevel.ante ? ` (BB Ante ${nextLevel.ante.toLocaleString()})` : ''}`
+                      : tr('Final Scheduled Blind Level', 'Nivel Final Del Torneo', 'Nivel Final Programado')}
                   </div>
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '10px' }}>
                     <button
                       type="button"
-                      onClick={() => setClockRunning((r) => !r)}
+                      onClick={handleToggleClock}
                       style={{
                         minHeight: '48px',
                         padding: '0 22px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: clockRunning ? '#f59e0b' : '#10b981',
+                        background: clockRunning ? '#00d4ff' : '#10b981',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '15px',
@@ -586,12 +1037,8 @@ export default function StartHomeGamePage() {
                       }}
                     >
                       {clockRunning
-                        ? isEs
-                          ? 'Pausar Reloj'
-                          : 'Pause Clock'
-                        : isEs
-                          ? 'Iniciar Reloj'
-                          : 'Start / Resume Clock'}
+                        ? tr('Pause & Sync Clock', 'Pausar Reloj', 'Pausar Relogio')
+                        : tr('Start & Sync Clock', 'Iniciar Reloj', 'Iniciar Relogio')}
                     </button>
 
                     <button
@@ -611,7 +1058,7 @@ export default function StartHomeGamePage() {
                         opacity: currentLevelIdx === 0 ? 0.5 : 1,
                       }}
                     >
-                      {isEs ? 'Nivel Anterior' : 'Prev Level'}
+                      {tr('Prev Level', 'Nivel Anterior', 'Nivel Anterior')}
                     </button>
 
                     <button
@@ -631,7 +1078,7 @@ export default function StartHomeGamePage() {
                         opacity: currentLevelIdx >= plan.blindLevels.length - 1 ? 0.5 : 1,
                       }}
                     >
-                      {isEs ? 'Siguiente Nivel' : 'Next Level'}
+                      {tr('Next Level', 'Siguiente Nivel', 'Proximo Nivel')}
                     </button>
 
                     <button
@@ -649,12 +1096,12 @@ export default function StartHomeGamePage() {
                         cursor: 'pointer',
                       }}
                     >
-                      {isEs ? 'Reiniciar Nivel' : 'Reset Level'}
+                      {tr('Reset Level', 'Reiniciar Nivel', 'Reiniciar Nivel')}
                     </button>
                   </div>
                 </div>
 
-                {/* EMBEDDED LIVE QR CHECK-IN CARD */}
+                {/* EMBEDDED LIVE QR CHECK-IN + POCKET CLOCK CARD */}
                 <div
                   style={{
                     background: '#070b14',
@@ -676,7 +1123,11 @@ export default function StartHomeGamePage() {
                       marginBottom: '10px',
                     }}
                   >
-                    {isEs ? 'Check-In QR Para Jugadores En La Mesa' : 'Player Seat Check-In And Blind Alerts'}
+                    {tr(
+                      'Pocket Blind Clock & Seat Check-In QR',
+                      'Reloj De Bolsillo Y Check-In QR',
+                      'Relogio De Bolso E Check-In QR'
+                    )}
                   </div>
 
                   {qrSvg && (
@@ -692,10 +1143,8 @@ export default function StartHomeGamePage() {
                     />
                   )}
 
-                  <div style={{ fontSize: '14px', color: '#e2e8f0', fontWeight: 700, marginBottom: '6px' }}>
-                    {isEs
-                      ? 'Escanea Con Tu Celular Para Ver Ciegas En Vivo Y Recibir Alertas Gratis'
-                      : 'Players Scan From The TV Or Table To Follow Blinds In Real Time'}
+                  <div style={{ fontSize: '14px', color: '#e2e8f0', fontWeight: 700, marginBottom: '4px' }}>
+                    {`${inviteLinks.seatsLeft} Of ${inviteLinks.maxSeats} Seats Left`}
                   </div>
                   <div style={{ fontSize: '12.5px', color: '#94a3b8', marginBottom: '14px' }}>
                     {`smarter.poker/table-scan/${tableCode}`}
@@ -708,7 +1157,7 @@ export default function StartHomeGamePage() {
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        minHeight: '48px',
+                        minHeight: '46px',
                         padding: '0 16px',
                         borderRadius: '12px',
                         background: 'rgba(16, 185, 129, 0.16)',
@@ -719,109 +1168,429 @@ export default function StartHomeGamePage() {
                         fontSize: '14px',
                       }}
                     >
-                      {isEs ? 'Imprimir Carpa QR De Mesa' : 'Printable QR Table-Tent'}
+                      {tr('Printable QR Table-Tent', 'Imprimir Carpa QR', 'Imprimir Cartao QR')}
                     </Link>
 
-                    <button
-                      type="button"
-                      onClick={() => handleInviteTable(false)}
+                    <Link
+                      href={`/table-scan/${encodeURIComponent(tableCode)}`}
                       style={{
-                        minHeight: '48px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '46px',
                         padding: '0 16px',
                         borderRadius: '12px',
-                        border: '1px solid rgba(245, 158, 11, 0.45)',
-                        background: 'rgba(245, 158, 11, 0.14)',
-                        color: '#fbbf24',
+                        border: '1px solid rgba(0, 212, 255, 0.4)',
+                        background: 'rgba(0, 212, 255, 0.12)',
+                        color: '#38bdf8',
+                        textDecoration: 'none',
                         fontWeight: 800,
                         fontSize: '14px',
-                        cursor: 'pointer',
                       }}
                     >
-                      {inviteCopied
-                        ? isEs
-                          ? 'Enlace Copiado!'
-                          : 'Invite Link Copied!'
-                        : isEs
-                          ? 'Invitar A Tu Mesa'
-                          : 'Invite Your Table'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleInviteTable(true)}
-                      style={{
-                        minHeight: '48px',
-                        padding: '0 16px',
-                        borderRadius: '12px',
-                        border: '1px solid rgba(255, 255, 255, 0.16)',
-                        background: '#111827',
-                        color: '#f8fafc',
-                        fontWeight: 700,
-                        fontSize: '14px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {isEs ? 'Enviar Invitacion SMS' : 'Text Table Via SMS'}
-                    </button>
+                      {tr('Open Pocket Clock View', 'Ver Reloj De Bolsillo', 'Ver Relogio De Bolso')}
+                    </Link>
                   </div>
-
-                  {inviteCount > 0 && (
-                    <div style={{ marginTop: '10px', fontSize: '12.5px', color: '#34d399', fontWeight: 700 }}>
-                      {isEs
-                        ? `Invitaciones Enviadas A Jugadores: ${inviteCount}`
-                        : `Table Invites Shared This Session: ${inviteCount}`}
-                    </div>
-                  )}
                 </div>
               </div>
 
-              {/* ONLINE BACKUP BRIDGE */}
+              {/* GROUP-CHAT NATIVE SHARE BAR */}
               <div
                 style={{
                   marginTop: '18px',
-                  background: 'rgba(245, 158, 11, 0.1)',
-                  border: '1px solid rgba(245, 158, 11, 0.32)',
-                  borderRadius: '14px',
+                  background: '#070b14',
+                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                  borderRadius: '16px',
                   padding: '16px 18px',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    marginBottom: '12px',
+                  }}
+                >
+                  <div style={{ fontSize: '14px', fontWeight: 900, color: '#ffffff' }}>
+                    {tr(
+                      '1-Tap Group-Chat Seat Invite Bar',
+                      'Invitacion Directa A Tu Grupo De Chat',
+                      'Convite Direto Para O Grupo Do Jogo'
+                    )}
+                  </div>
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#34d399',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {`${inviteLinks.seatsLeft} Of ${inviteLinks.maxSeats} Seats Left`}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                  <a
+                    href={inviteLinks.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      background: '#10b981',
+                      color: '#070b14',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                    }}
+                  >
+                    WhatsApp
+                  </a>
+
+                  <a
+                    href={inviteLinks.smsShareUrl}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      background: '#00d4ff',
+                      color: '#070b14',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                    }}
+                  >
+                    {'iMessage / SMS'}
+                  </a>
+
+                  <a
+                    href={inviteLinks.telegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#38bdf8',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                    }}
+                  >
+                    Telegram
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyDiscordCard}
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 16px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      background: '#111827',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {discordCopied ? 'Discord Card Copied!' : 'Copy Discord Card'}
+                  </button>
+                </div>
+              </div>
+
+              {/* SHORT-HANDED RAINOUT RESCUE PANEL */}
+              <div
+                style={{
+                  marginTop: '16px',
+                  background: 'rgba(0, 212, 255, 0.08)',
+                  border: '1px solid rgba(0, 212, 255, 0.34)',
+                  borderRadius: '16px',
+                  padding: '16px 18px',
+                  display: 'grid',
                   gap: '12px',
                 }}
               >
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 800, color: '#fbbf24' }}>
-                    {isEs
-                      ? 'Partida Con Pocos Jugadores O Cancelada? Abre Tu Mesa Privada Online En Club Arena'
-                      : 'Game Short-Handed Or Rained Out? Launch Private Online Club Arena Table'}
-                  </div>
-                  <div style={{ fontSize: '13.5px', color: '#cbd5e1', marginTop: '3px' }}>
-                    {isEs
-                      ? 'Manten Tu Grupo Activo Entre Partidas En Vivo Con Mesas Privadas Gratis NLH Y PLO.'
-                      : 'Keep Your Regular Crew Playing Between Live Nights With Free Private NLH And PLO Tables.'}
-                  </div>
-                </div>
-                <a
-                  href="/hub/club-arena"
+                <div
                   style={{
-                    display: 'inline-flex',
+                    display: 'flex',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: '48px',
-                    padding: '0 18px',
-                    borderRadius: '12px',
-                    background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                    color: '#070b14',
-                    textDecoration: 'none',
-                    fontWeight: 900,
-                    fontSize: '14px',
+                    justifyContent: 'space-between',
+                    gap: '10px',
                   }}
                 >
-                  {isEs ? 'Abrir Mesa En Club Arena' : 'Launch Club Arena Table'}
-                </a>
+                  <div>
+                    <div style={{ fontSize: '15px', fontWeight: 900, color: '#38bdf8' }}>
+                      {tr(
+                        'Short-Handed Rainout Rescue Bridge',
+                        'Rescate Online Si Faltan Jugadores',
+                        'Resgate Online Para Jogo Com Poucos Jogadores'
+                      )}
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {tr(
+                        'Too Few Confirmations Tonight? Move Your Crew Online And Broadcast The Rescue Link To Checked-In Phones.',
+                        'Faltaron Jugadores Esta Noche? Mueve Tu Grupo A Una Mesa Privada Online Con Creditos De Juego.',
+                        'Poucos Confirmados Hoje? Mova Sua Turma Para Uma Mesa Privada Online Com Creditos De Jogo.'
+                      )}
+                    </div>
+                  </div>
+
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      color: '#e2e8f0',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={fillWithAiHorses}
+                      onChange={(e) => setFillWithAiHorses(e.target.checked)}
+                      style={{ width: '18px', height: '18px', accentColor: '#00d4ff' }}
+                    />
+                    <span>Fill Open Seats With AI Horses</span>
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                  <a
+                    href={rescueUrl}
+                    onClick={handleSyncRainoutRescue}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '48px',
+                      padding: '0 18px',
+                      borderRadius: '12px',
+                      background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
+                      color: '#070b14',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '14px',
+                    }}
+                  >
+                    {"Move Tonight's Crew To Private Online Table (18+ Play Credits)"}
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleSyncRainoutRescue}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 16px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: '#070b14',
+                      color: '#38bdf8',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {rescueSynced ? 'Rescue Banner Synced To Phones!' : 'Broadcast Rescue Link To Table Phones'}
+                  </button>
+                </div>
               </div>
             </section>
+          )}
+
+          {/* FINISH GAME & CROWN PODIUM 9:16 BRAG CARD MODAL */}
+          {podiumModalOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Finish Game And Crown Podium Brag Card"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 60,
+                background: 'rgba(7, 11, 20, 0.86)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px',
+              }}
+            >
+              <div
+                style={{
+                  background: '#111827',
+                  border: '2px solid rgba(16, 185, 129, 0.55)',
+                  borderRadius: '20px',
+                  padding: '24px',
+                  maxWidth: '640px',
+                  width: '100%',
+                  maxHeight: '90vh',
+                  overflowY: 'auto',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900 }}>
+                    Finish Game & Crown 9:16 Podium Brag Card
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setPodiumModalOpen(false)}
+                    style={{
+                      minHeight: '40px',
+                      padding: '0 12px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      background: '#070b14',
+                      color: '#cbd5e1',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                  Enter Tonight Top Finishers To Generate A 9:16 Story & Group-Chat Winner Brag Card And Broadcast Final Podium Results To Seated Phones.
+                </p>
+
+                <form onSubmit={handleCrownPodium} style={{ display: 'grid', gap: '12px' }}>
+                  <input
+                    type="text"
+                    required
+                    value={firstPlace}
+                    onChange={(e) => setFirstPlace(e.target.value)}
+                    placeholder="1st Place Champion Name"
+                    aria-label="1st Place Champion Name"
+                    style={{
+                      width: '100%',
+                      minHeight: '46px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(16, 185, 129, 0.5)',
+                      background: '#070b14',
+                      color: '#ffffff',
+                      padding: '0 14px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <input
+                      type="text"
+                      value={secondPlace}
+                      onChange={(e) => setSecondPlace(e.target.value)}
+                      placeholder="2nd Place Runner-Up"
+                      aria-label="2nd Place Runner-Up"
+                      style={{
+                        width: '100%',
+                        minHeight: '46px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(255, 255, 255, 0.18)',
+                        background: '#070b14',
+                        color: '#ffffff',
+                        padding: '0 14px',
+                        fontSize: '16px',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                    <input
+                      type="text"
+                      value={thirdPlace}
+                      onChange={(e) => setThirdPlace(e.target.value)}
+                      placeholder="3rd Place Finisher"
+                      aria-label="3rd Place Finisher"
+                      style={{
+                        width: '100%',
+                        minHeight: '46px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(255, 255, 255, 0.18)',
+                        background: '#070b14',
+                        color: '#ffffff',
+                        padding: '0 14px',
+                        fontSize: '16px',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                    <button
+                      type="submit"
+                      style={{
+                        flex: 1,
+                        minHeight: '48px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        color: '#070b14',
+                        fontWeight: 900,
+                        fontSize: '15px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {podiumSynced ? 'Podium Synced To Table Phones!' : 'Crown Podium & Sync To Table'}
+                    </button>
+
+                    <a
+                      href={podiumCardUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '48px',
+                        padding: '0 18px',
+                        borderRadius: '12px',
+                        background: '#00d4ff',
+                        color: '#070b14',
+                        textDecoration: 'none',
+                        fontWeight: 900,
+                        fontSize: '14.5px',
+                      }}
+                    >
+                      Open 9:16 Brag Card Image
+                    </a>
+                  </div>
+                </form>
+
+                {firstPlace.trim() && (
+                  <div style={{ marginTop: '16px', textAlign: 'center' }}>
+                    <img
+                      src={podiumCardUrl}
+                      alt="9:16 Tournament Winner Brag Card Preview"
+                      style={{
+                        maxWidth: '240px',
+                        width: '100%',
+                        borderRadius: '14px',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
           )}
 
           {!fullScreenClock && (
@@ -843,17 +1612,21 @@ export default function StartHomeGamePage() {
                 }}
               >
                 <h2 style={{ margin: '0 0 16px', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-                  {isEs ? '1. Configura Tu Torneo En Vivo' : '1. Live Chip And Blind Structure Calculator'}
+                  {tr(
+                    '1. Live Chip And Blind Structure Calculator',
+                    '1. Configura Tu Torneo En Vivo',
+                    '1. Calculadora De Fichas E Blinds'
+                  )}
                 </h2>
 
                 <div style={{ display: 'grid', gap: '16px' }}>
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <label htmlFor="hg-players" style={{ fontSize: '14px', fontWeight: 700, color: '#cbd5e1' }}>
-                        {isEs ? 'Jugadores Esperados' : 'Expected Players'}
+                        {tr('Expected Players', 'Jugadores Esperados', 'Jogadores Esperados')}
                       </label>
                       <span style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>
-                        {`${plan.players} (${plan.tablesNeeded} ${plan.tablesNeeded === 1 ? (isEs ? 'Mesa' : 'Table') : isEs ? 'Mesas' : 'Tables'})`}
+                        {`${plan.players} (${plan.tablesNeeded} ${plan.tablesNeeded === 1 ? tr('Table', 'Mesa', 'Mesa') : tr('Tables', 'Mesas', 'Mesas')})`}
                       </span>
                     </div>
                     <input
@@ -870,10 +1643,14 @@ export default function StartHomeGamePage() {
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <label htmlFor="hg-duration" style={{ fontSize: '14px', fontWeight: 700, color: '#cbd5e1' }}>
-                        {isEs ? 'Duracion Objetivo (Horas)' : 'Target Tournament Duration (Hours)'}
+                        {tr(
+                          'Target Tournament Duration (Hours)',
+                          'Duracion Objetivo (Horas)',
+                          'Duracao Alvo (Horas)'
+                        )}
                       </label>
-                      <span style={{ fontSize: '15px', fontWeight: 800, color: '#fbbf24' }}>
-                        {`${durationHours}h (${plan.levelMinutes}m ${isEs ? 'Niveles' : 'Levels'})`}
+                      <span style={{ fontSize: '15px', fontWeight: 800, color: '#38bdf8' }}>
+                        {`${durationHours}h (${plan.levelMinutes}m ${tr('Levels', 'Niveles', 'Niveis')})`}
                       </span>
                     </div>
                     <input
@@ -884,7 +1661,7 @@ export default function StartHomeGamePage() {
                       step="0.5"
                       value={durationHours}
                       onChange={(e) => setDurationHours(Number(e.target.value))}
-                      style={{ width: '100%', minHeight: '48px', accentColor: '#f59e0b', cursor: 'pointer' }}
+                      style={{ width: '100%', minHeight: '48px', accentColor: '#00d4ff', cursor: 'pointer' }}
                     />
                   </div>
 
@@ -894,7 +1671,7 @@ export default function StartHomeGamePage() {
                         htmlFor="hg-buyin"
                         style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px' }}
                       >
-                        {isEs ? 'Puntos De Entrada' : 'Entry Stack Points'}
+                        {tr('Entry Stack Points', 'Puntos De Entrada', 'Pontos De Entrada')}
                       </label>
                       <input
                         id="hg-buyin"
@@ -922,7 +1699,7 @@ export default function StartHomeGamePage() {
                         htmlFor="hg-rebuys"
                         style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px' }}
                       >
-                        {isEs ? 'Re-Entradas Est.' : 'Expected Re-Entries'}
+                        {tr('Expected Re-Entries', 'Re-Entradas Est.', 'Re-Entradas Est.')}
                       </label>
                       <input
                         id="hg-rebuys"
@@ -948,7 +1725,11 @@ export default function StartHomeGamePage() {
 
                   <div>
                     <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '8px' }}>
-                      {isEs ? 'Denominacion De Ficha Mas Pequena' : 'Smallest Chip Denomination'}
+                      {tr(
+                        'Smallest Chip Denomination',
+                        'Denominacion De Ficha Mas Pequena',
+                        'Menor Valor De Ficha'
+                      )}
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
                       {CHIP_DENOM_OPTIONS.map((denom) => (
@@ -989,10 +1770,10 @@ export default function StartHomeGamePage() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1' }}>
-                      {isEs ? 'Fichas Iniciales Por Jugador' : 'Starting Stack Per Player'}
+                      {tr('Starting Stack Per Player', 'Fichas Iniciales Por Jugador', 'Stack Inicial Por Jogador')}
                     </span>
                     <span style={{ fontSize: '20px', fontWeight: 900, color: '#34d399' }}>
-                      {`${plan.startingStack.toLocaleString()} ${isEs ? 'Fichas' : 'Chips'}`}
+                      {`${plan.startingStack.toLocaleString()} ${tr('Chips', 'Fichas', 'Fichas')}`}
                     </span>
                   </div>
 
@@ -1013,7 +1794,7 @@ export default function StartHomeGamePage() {
                         <span style={{ fontWeight: 700, color: '#f8fafc' }}>
                           {`${chip.color} (${chip.denom.toLocaleString()})`}
                         </span>
-                        <span style={{ color: '#fbbf24', fontWeight: 800 }}>
+                        <span style={{ color: '#38bdf8', fontWeight: 800 }}>
                           {`${chip.count}x = ${chip.subtotal.toLocaleString()}`}
                         </span>
                       </div>
@@ -1034,9 +1815,11 @@ export default function StartHomeGamePage() {
                     }}
                   >
                     <span>
-                      {isEs
-                        ? `Distribucion De Premios (${plan.totalPrizePool.toLocaleString()} Total):`
-                        : `Trophy Split (${plan.totalPrizePool.toLocaleString()} Total Points):`}
+                      {tr(
+                        `Trophy Split (${plan.totalPrizePool.toLocaleString()} Total Points):`,
+                        `Distribucion (${plan.totalPrizePool.toLocaleString()} Total):`,
+                        `Premiacao (${plan.totalPrizePool.toLocaleString()} Total):`
+                      )}
                     </span>
                     <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
                       {plan.payouts.map((p) => `#${p.place}: ${p.pct}% (${p.amount})`).join(' | ')}
@@ -1047,13 +1830,15 @@ export default function StartHomeGamePage() {
                 {/* BLIND LEVELS PREVIEW */}
                 <div style={{ marginTop: '18px' }}>
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#cbd5e1', marginBottom: '10px' }}>
-                    {isEs
-                      ? `Estructura De Ciegas (${plan.blindLevels.length} Niveles De ${plan.levelMinutes} Min)`
-                      : `Generated Blind Schedule (${plan.blindLevels.length} Levels x ${plan.levelMinutes} Min)`}
+                    {tr(
+                      `Generated Blind Schedule (${plan.blindLevels.length} Levels x ${plan.levelMinutes} Min)`,
+                      `Estructura De Ciegas (${plan.blindLevels.length} Niveles De ${plan.levelMinutes} Min)`,
+                      `Estrutura De Blinds (${plan.blindLevels.length} Niveis De ${plan.levelMinutes} Min)`
+                    )}
                   </div>
                   <div
                     style={{
-                      maxHeight: '240px',
+                      maxHeight: '220px',
                       overflowY: 'auto',
                       borderRadius: '12px',
                       border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -1063,8 +1848,8 @@ export default function StartHomeGamePage() {
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                       <thead>
                         <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
-                          <th style={{ padding: '10px 12px' }}>{isEs ? 'Nivel' : 'Lvl'}</th>
-                          <th style={{ padding: '10px 12px' }}>{isEs ? 'Ciegas' : 'SB / BB'}</th>
+                          <th style={{ padding: '10px 12px' }}>Lvl</th>
+                          <th style={{ padding: '10px 12px' }}>SB / BB</th>
                           <th style={{ padding: '10px 12px' }}>Ante</th>
                           <th style={{ padding: '10px 12px' }}>Min</th>
                         </tr>
@@ -1088,7 +1873,7 @@ export default function StartHomeGamePage() {
                 </div>
               </section>
 
-              {/* RIGHT: 2-STEP PROGRESSIVE CAPTURE */}
+              {/* RIGHT: 2-STEP PROGRESSIVE CAPTURE + RECURRING PICKER + ROSTER IMPORTER */}
               <section
                 style={{
                   background: '#111827',
@@ -1100,6 +1885,17 @@ export default function StartHomeGamePage() {
               >
                 {!clockUnlocked ? (
                   <form onSubmit={handleStep1Submit}>
+                    <input
+                      type="text"
+                      name="website_url"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      style={{ position: 'absolute', left: -9999, opacity: 0, height: 0, width: 0 }}
+                    />
+
                     <div
                       style={{
                         display: 'inline-block',
@@ -1112,19 +1908,27 @@ export default function StartHomeGamePage() {
                         marginBottom: '10px',
                       }}
                     >
-                      {isEs ? 'PASO 1 DE 2 - DESBLOQUEO INSTANTANEO' : 'STEP 1 OF 2 - INSTANT FREE UNLOCK'}
+                      {tr(
+                        'STEP 1 OF 2 · INSTANT NO-COST UNLOCK',
+                        'PASO 1 DE 2 · DESBLOQUEO INSTANTANEO',
+                        'PASSO 1 DE 2 · DESBLOQUEIO INSTANTANEO'
+                      )}
                     </div>
 
                     <h2 style={{ margin: '0 0 8px', fontSize: '22px', fontWeight: 900, color: '#ffffff' }}>
-                      {isEs
-                        ? 'Desbloquea Tu Reloj De Torneo En Pantalla Completa + QR De Mesa'
-                        : 'Unlock Full-Screen Live TV Clock And Table QR Check-In'}
+                      {tr(
+                        'Unlock Full-Screen Live TV Clock And Pocket Clock Sync',
+                        'Desbloquea Tu Reloj En Pantalla Completa + QR De Mesa',
+                        'Desbloqueie O Relogio Em Tela Cheia + QR Da Mesa'
+                      )}
                     </h2>
 
                     <p style={{ margin: '0 0 18px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      {isEs
-                        ? 'Ingresa Tu Correo O Celular Para Guardar Tu Estructura, Activar El Reloj Con Sonido/Conteo Y Generar El Codigo QR De Tu Mesa.'
-                        : 'Enter Your Email Or Mobile Number To Save Your Blind Structure, Launch Full-Screen TV Clock Mode, And Generate Your Table Check-In QR.'}
+                      {tr(
+                        'Enter Your Email Or Mobile Number To Save Your Blind Structure, Activate Offline Basement Persistence, And Sync Pocket Clocks To Seated Players.',
+                        'Ingresa Tu Correo O Celular Para Guardar Tu Estructura, Activar El Modo Offline Y Generar El Codigo QR De Tu Mesa.',
+                        'Informe Seu Email Ou Celular Para Salvar Sua Estrutura, Ativar O Modo Offline E Gerar O Codigo QR Da Mesa.'
+                      )}
                     </p>
 
                     {step1Error && (
@@ -1132,7 +1936,7 @@ export default function StartHomeGamePage() {
                         role="alert"
                         style={{
                           background: 'rgba(239, 68, 68, 0.14)',
-                          border: '1px solid rgba(239, 68, 68, 0.45)',
+                          border: '1px solid #ef4444',
                           color: '#fca5a5',
                           padding: '12px 14px',
                           borderRadius: '12px',
@@ -1161,7 +1965,11 @@ export default function StartHomeGamePage() {
                               cursor: 'pointer',
                             }}
                           >
-                            {isEs ? `Usar ${emailSuggestion}` : `Did You Mean ${emailSuggestion}? Tap To Fix`}
+                            {tr(
+                              `Did You Mean ${emailSuggestion}? Tap To Fix`,
+                              `Usar ${emailSuggestion}`,
+                              `Usar ${emailSuggestion}`
+                            )}
                           </button>
                         )}
                       </div>
@@ -1173,7 +1981,7 @@ export default function StartHomeGamePage() {
                           htmlFor="hg-email"
                           style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                         >
-                          {isEs ? 'Correo Electronico Del Anfitrion' : 'Host Email Address'}
+                          {tr('Host Email Address', 'Correo Electronico Del Anfitrion', 'Email Do Anfitriao')}
                         </label>
                         <input
                           id="hg-email"
@@ -1200,7 +2008,11 @@ export default function StartHomeGamePage() {
                           htmlFor="hg-phone"
                           style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                         >
-                          {isEs ? 'O Numero Celular (Para Alertas SMS)' : 'Or Mobile Number (For SMS Seat Waitlist)'}
+                          {tr(
+                            'Or Mobile Number (For SMS Seat Waitlist)',
+                            'O Numero Celular (Para Lista Por SMS)',
+                            'Ou Celular (Para Lista De Espera SMS)'
+                          )}
                         </label>
                         <input
                           id="hg-phone"
@@ -1245,9 +2057,11 @@ export default function StartHomeGamePage() {
                           style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
                         />
                         <span>
-                          {isEs
-                            ? 'Enviame Alertas Gratis Por SMS De Torneo Y Lista De Espera (Responde STOP Para Cancelar)'
-                            : 'Send Me Free SMS Game And Waitlist Alerts (Reply STOP To Opt Out)'}
+                          {tr(
+                            'Send Me SMS Game And Seat Waitlist Alerts (Reply STOP To Opt Out)',
+                            'Enviame Alertas Por SMS De Torneo Y Lista De Espera (Responde STOP Para Cancelar)',
+                            'Envie Alertas Por SMS De Torneio E Lista De Espera (Responda STOP Para Sair)'
+                          )}
                         </span>
                       </label>
 
@@ -1259,7 +2073,7 @@ export default function StartHomeGamePage() {
                           minHeight: '52px',
                           borderRadius: '14px',
                           border: 'none',
-                          background: 'linear-gradient(135deg, #10b981, #059669)',
+                          background: 'linear-gradient(135deg, #10b981, #34d399)',
                           color: '#070b14',
                           fontWeight: 900,
                           fontSize: '16px',
@@ -1267,296 +2081,363 @@ export default function StartHomeGamePage() {
                         }}
                       >
                         {step1Loading
-                          ? isEs
-                            ? 'Activando Reloj De Torneo...'
-                            : 'Unlocking Live TV Clock...'
-                          : isEs
-                            ? 'Activar Reloj De Torneo Gratis En Vivo'
-                            : 'Launch Free Full-Screen TV Clock Now'}
+                          ? tr('Unlocking Live TV Clock...', 'Activando Reloj...', 'Ativando Relogio...')
+                          : tr(
+                              'Save Preset & Launch Live TV Clock',
+                              'Guardar Y Abrir Reloj De TV En Vivo',
+                              'Salvar E Abrir Relogio De TV Ao Vivo'
+                            )}
                       </button>
                     </div>
                   </form>
                 ) : (
-                  <form onSubmit={handleStep2Submit}>
-                    <div
-                      style={{
-                        display: 'inline-block',
-                        padding: '4px 10px',
-                        borderRadius: '8px',
-                        background: 'rgba(245, 158, 11, 0.16)',
-                        color: '#fbbf24',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        marginBottom: '10px',
-                      }}
-                    >
-                      {isEs ? 'PASO 2 DE 2 - PERSONALIZA TU MESA' : 'STEP 2 OF 2 - CUSTOMIZE YOUR TABLE'}
-                    </div>
-
-                    <h2 style={{ margin: '0 0 8px', fontSize: '21px', fontWeight: 900, color: '#ffffff' }}>
-                      {isEs
-                        ? 'Personaliza Tu Carpa QR Imprimible Y Nombre De Partida'
-                        : 'Personalize Your Printable Table-Tent And Host Branding'}
-                    </h2>
-
-                    <p style={{ margin: '0 0 16px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                      {isEs
-                        ? 'Agrega Tu Nombre Y Ciudad Para Que Aparezcan En El Reloj De TV Y En El Cartel QR Imprimible De Tu Mesa.'
-                        : 'Add Your Host Name And City So Players See Your Custom Table Title When Scanning Your QR Table-Tent.'}
-                    </p>
-
-                    {step2Error && (
-                      <div
-                        role="alert"
-                        style={{
-                          background: 'rgba(239, 68, 68, 0.14)',
-                          border: '1px solid rgba(239, 68, 68, 0.45)',
-                          color: '#fca5a5',
-                          padding: '10px 14px',
-                          borderRadius: '10px',
-                          fontSize: '13.5px',
-                          marginBottom: '12px',
-                        }}
-                      >
-                        {step2Error}
-                      </div>
-                    )}
-
-                    {step2Saved && (
+                  <div style={{ display: 'grid', gap: '20px' }}>
+                    <form onSubmit={handleStep2Submit}>
                       <div
                         style={{
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          border: '1px solid rgba(16, 185, 129, 0.45)',
-                          color: '#34d399',
-                          padding: '12px 14px',
-                          borderRadius: '12px',
-                          fontSize: '14px',
-                          fontWeight: 700,
-                          marginBottom: '14px',
+                          display: 'inline-block',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          background: 'rgba(0, 212, 255, 0.14)',
+                          color: '#38bdf8',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          marginBottom: '10px',
                         }}
                       >
-                        {isEs
-                          ? 'Configuracion Guardada! Tu Carpa QR De Mesa Ya Incluye Tu Nombre.'
-                          : 'Host Profile Saved! Your Printable Table-Tent And Live QR Are Updated.'}
+                        {tr(
+                          'STEP 2 OF 2 · RECURRING SCHEDULE & TABLE BRANDING',
+                          'PASO 2 DE 2 · HORARIO RECURRENTE Y MESA',
+                          'PASSO 2 DE 2 · AGENDA RECORRENTE E MESA'
+                        )}
                       </div>
-                    )}
 
-                    <div style={{ display: 'grid', gap: '12px' }}>
-                      <div>
-                        <label
-                          htmlFor="hg-host-name"
-                          style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                        >
-                          {isEs ? 'Tu Nombre De Anfitrion' : 'Host Name'}
-                        </label>
-                        <input
-                          id="hg-host-name"
-                          type="text"
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                          placeholder="Mike Anderson"
+                      <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontWeight: 900, color: '#ffffff' }}>
+                        {tr(
+                          'Configure Recurring Game Night, Max Seats & Table-Tent',
+                          'Personaliza Tu Horario Regular, Asientos Y Carpa QR',
+                          'Configure Agenda Recorrente, Assentos E Cartao QR'
+                        )}
+                      </h2>
+
+                      {step2Error && (
+                        <div
+                          role="alert"
                           style={{
-                            width: '100%',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(255, 255, 255, 0.16)',
-                            background: '#070b14',
-                            color: '#ffffff',
-                            padding: '0 14px',
-                            fontSize: '16px',
-                            boxSizing: 'border-box',
+                            background: 'rgba(239, 68, 68, 0.14)',
+                            border: '1px solid #ef4444',
+                            color: '#fca5a5',
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            fontSize: '13.5px',
+                            marginBottom: '12px',
                           }}
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="hg-org-name"
-                          style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
                         >
-                          {isCampus
-                            ? isEs
-                              ? 'Nombre Del Club Universitario O Equipo'
-                              : 'Campus Club Or Corporate League Name'
-                            : isEs
-                              ? 'Nombre De Tu Partida Regular'
-                              : 'Home Game Or League Title'}
-                        </label>
-                        <input
-                          id="hg-org-name"
-                          type="text"
-                          value={organizationName}
-                          onChange={(e) => setOrganizationName(e.target.value)}
-                          placeholder="Friday Night Championship"
-                          style={{
-                            width: '100%',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(255, 255, 255, 0.16)',
-                            background: '#070b14',
-                            color: '#ffffff',
-                            padding: '0 14px',
-                            fontSize: '16px',
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                      </div>
+                          {step2Error}
+                        </div>
+                      )}
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
-                        <div>
-                          <label
-                            htmlFor="hg-city"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Ciudad' : 'City'}
-                          </label>
+                      {step2Saved && (
+                        <div
+                          style={{
+                            background: 'rgba(16, 185, 129, 0.16)',
+                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            color: '#34d399',
+                            padding: '12px 14px',
+                            borderRadius: '12px',
+                            fontSize: '13.5px',
+                            fontWeight: 700,
+                            marginBottom: '12px',
+                          }}
+                        >
+                          {tr(
+                            'Host Profile, Recurring Schedule, And Seat Cap Saved!',
+                            'Perfil, Horario Recurrente Y Limite De Asientos Guardados!',
+                            'Perfil, Agenda Recorrente E Limite De Assentos Salvos!'
+                          )}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'grid', gap: '12px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                          <div>
+                            <label htmlFor="hg-host-name" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                              Host Name
+                            </label>
+                            <input
+                              id="hg-host-name"
+                              type="text"
+                              value={displayName}
+                              onChange={(e) => setDisplayName(e.target.value)}
+                              placeholder="Mike Anderson"
+                              style={{
+                                width: '100%',
+                                minHeight: '46px',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(255, 255, 255, 0.16)',
+                                background: '#070b14',
+                                color: '#ffffff',
+                                padding: '0 12px',
+                                fontSize: '16px',
+                                boxSizing: 'border-box',
+                              }}
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="hg-org-name" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                              Home Game Title
+                            </label>
+                            <input
+                              id="hg-org-name"
+                              type="text"
+                              value={organizationName}
+                              onChange={(e) => setOrganizationName(e.target.value)}
+                              placeholder="Friday Night Championship"
+                              style={{
+                                width: '100%',
+                                minHeight: '46px',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(255, 255, 255, 0.16)',
+                                background: '#070b14',
+                                color: '#ffffff',
+                                padding: '0 12px',
+                                fontSize: '16px',
+                                boxSizing: 'border-box',
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* RECURRING SCHEDULE & MAX SEATS PICKER */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 0.7fr', gap: '8px' }}>
+                          <div>
+                            <label htmlFor="hg-recurrence" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#38bdf8', marginBottom: '4px' }}>
+                              Recurrence Schedule
+                            </label>
+                            <select
+                              id="hg-recurrence"
+                              value={recurrenceRule}
+                              onChange={(e) => setRecurrenceRule(e.target.value)}
+                              style={{
+                                width: '100%',
+                                minHeight: '46px',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(56, 189, 248, 0.35)',
+                                background: '#070b14',
+                                color: '#ffffff',
+                                padding: '0 10px',
+                                fontSize: '15px',
+                              }}
+                            >
+                              {RECURRENCE_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label htmlFor="hg-weekday" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                              Game Day
+                            </label>
+                            <select
+                              id="hg-weekday"
+                              value={recurrenceWeekday}
+                              disabled={recurrenceRule === 'none'}
+                              onChange={(e) => setRecurrenceWeekday(Number(e.target.value))}
+                              style={{
+                                width: '100%',
+                                minHeight: '46px',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(255, 255, 255, 0.16)',
+                                background: '#070b14',
+                                color: '#ffffff',
+                                padding: '0 10px',
+                                fontSize: '15px',
+                                opacity: recurrenceRule === 'none' ? 0.5 : 1,
+                              }}
+                            >
+                              {WEEKDAY_OPTIONS.map((d) => (
+                                <option key={d.value} value={d.value}>
+                                  {d.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label htmlFor="hg-max-seats" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#34d399', marginBottom: '4px' }}>
+                              Max Seats
+                            </label>
+                            <input
+                              id="hg-max-seats"
+                              type="number"
+                              min="2"
+                              max="180"
+                              value={maxSeats}
+                              onChange={(e) => setMaxSeats(Math.max(2, Math.min(180, Number(e.target.value) || 9)))}
+                              style={{
+                                width: '100%',
+                                minHeight: '46px',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(16, 185, 129, 0.4)',
+                                background: '#070b14',
+                                color: '#ffffff',
+                                padding: '0 10px',
+                                fontSize: '16px',
+                                boxSizing: 'border-box',
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1.1fr', gap: '8px' }}>
                           <input
-                            id="hg-city"
                             type="text"
                             value={city}
                             onChange={(e) => setCity(e.target.value)}
-                            placeholder="Austin"
+                            placeholder="City"
+                            aria-label="City"
                             style={{
                               width: '100%',
-                              minHeight: '48px',
-                              borderRadius: '12px',
+                              minHeight: '46px',
+                              borderRadius: '10px',
                               border: '1px solid rgba(255, 255, 255, 0.16)',
                               background: '#070b14',
                               color: '#ffffff',
-                              padding: '0 14px',
+                              padding: '0 12px',
                               fontSize: '16px',
                               boxSizing: 'border-box',
                             }}
                           />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="hg-state"
-                            style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                          >
-                            {isEs ? 'Estado' : 'State'}
-                          </label>
                           <input
-                            id="hg-state"
                             type="text"
                             value={stateCode}
                             onChange={(e) => setStateCode(e.target.value)}
-                            placeholder="TX"
+                            placeholder="State"
+                            aria-label="State"
                             style={{
                               width: '100%',
-                              minHeight: '48px',
-                              borderRadius: '12px',
+                              minHeight: '46px',
+                              borderRadius: '10px',
                               border: '1px solid rgba(255, 255, 255, 0.16)',
                               background: '#070b14',
                               color: '#ffffff',
-                              padding: '0 14px',
+                              padding: '0 10px',
                               fontSize: '16px',
                               boxSizing: 'border-box',
                             }}
                           />
+                          <select
+                            value={preferredGame}
+                            onChange={(e) => setPreferredGame(e.target.value)}
+                            aria-label="Usual Poker Format"
+                            style={{
+                              width: '100%',
+                              minHeight: '46px',
+                              borderRadius: '10px',
+                              border: '1px solid rgba(255, 255, 255, 0.16)',
+                              background: '#070b14',
+                              color: '#ffffff',
+                              padding: '0 10px',
+                              fontSize: '15px',
+                            }}
+                          >
+                            {GAME_OPTIONS.map((g) => (
+                              <option key={g} value={g}>
+                                {g}
+                              </option>
+                            ))}
+                          </select>
                         </div>
-                      </div>
 
-                      <div>
-                        <label
-                          htmlFor="hg-game"
-                          style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
-                        >
-                          {isEs ? 'Formato Habitual' : 'Usual Poker Format'}
-                        </label>
-                        <select
-                          id="hg-game"
-                          value={preferredGame}
-                          onChange={(e) => setPreferredGame(e.target.value)}
+                        <button
+                          type="submit"
+                          disabled={step2Loading}
                           style={{
                             width: '100%',
                             minHeight: '48px',
                             borderRadius: '12px',
-                            border: '1px solid rgba(255, 255, 255, 0.16)',
-                            background: '#070b14',
-                            color: '#ffffff',
-                            padding: '0 14px',
-                            fontSize: '16px',
+                            border: 'none',
+                            background: 'linear-gradient(135deg, #10b981, #34d399)',
+                            color: '#070b14',
+                            fontWeight: 900,
+                            fontSize: '15px',
+                            cursor: step2Loading ? 'wait' : 'pointer',
                           }}
                         >
-                          {GAME_OPTIONS.map((g) => (
-                            <option key={g} value={g}>
-                              {g}
-                            </option>
-                          ))}
-                        </select>
+                          {step2Loading ? 'Saving Table Profile...' : 'Save Recurring Schedule & Table-Tent'}
+                        </button>
                       </div>
+                    </form>
+
+                    {/* 1-CLICK OPTED-IN ROSTER IMPORTER */}
+                    <form
+                      onSubmit={handleImportRoster}
+                      style={{
+                        background: '#070b14',
+                        border: '1px solid rgba(255, 255, 255, 0.12)',
+                        borderRadius: '16px',
+                        padding: '16px',
+                        display: 'grid',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#38bdf8' }}>
+                        1-Click Opted-In Regulars Roster Importer
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                        Paste Opted-In Player Lines (Name, Email, Or Mobile Number Per Line) To Pre-Seat Your Regular Crew And Reserve Waitlist Spots.
+                      </div>
+
+                      {rosterError && (
+                        <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>{rosterError}</div>
+                      )}
+                      {rosterResult && (
+                        <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                          {`Imported ${rosterResult.imported} Opted-In Players (${rosterResult.rejected} Skipped).`}
+                        </div>
+                      )}
+
+                      <textarea
+                        rows={4}
+                        value={rosterText}
+                        onChange={(e) => setRosterText(e.target.value)}
+                        placeholder={'Alex Carter, Alex@Example.com, 555-234-5678\nSam Rivera, 555-987-6543'}
+                        aria-label="Paste Opted-In Player Roster"
+                        style={{
+                          width: '100%',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          background: '#111827',
+                          color: '#ffffff',
+                          padding: '10px 12px',
+                          fontSize: '14px',
+                          boxSizing: 'border-box',
+                          fontFamily: 'inherit',
+                        }}
+                      />
 
                       <button
                         type="submit"
-                        disabled={step2Loading}
+                        disabled={rosterImporting || !rosterText.trim()}
                         style={{
-                          width: '100%',
-                          minHeight: '48px',
-                          borderRadius: '12px',
-                          border: 'none',
-                          background: 'linear-gradient(135deg, #10b981, #059669)',
-                          color: '#070b14',
+                          minHeight: '46px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(0, 212, 255, 0.45)',
+                          background: 'rgba(0, 212, 255, 0.14)',
+                          color: '#38bdf8',
                           fontWeight: 900,
-                          fontSize: '15px',
-                          cursor: step2Loading ? 'wait' : 'pointer',
+                          fontSize: '14px',
+                          cursor: rosterImporting ? 'wait' : 'pointer',
                         }}
                       >
-                        {step2Loading
-                          ? isEs
-                            ? 'Guardando...'
-                            : 'Saving Table Profile...'
-                          : isEs
-                            ? 'Guardar Y Actualizar Carpa QR'
-                            : 'Save Host Profile And Table-Tent'}
+                        {rosterImporting ? 'Importing Roster...' : 'Import Opted-In Roster'}
                       </button>
-
-                      <div style={{ display: 'grid', gap: '10px', marginTop: '6px' }}>
-                        <Link
-                          href={`/table-tent/${encodeURIComponent(tableCode)}`}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(16, 185, 129, 0.45)',
-                            background: 'rgba(16, 185, 129, 0.12)',
-                            color: '#34d399',
-                            textDecoration: 'none',
-                            fontWeight: 800,
-                            fontSize: '14.5px',
-                          }}
-                        >
-                          {isEs ? 'Abrir Carpa QR Imprimible De Mesa' : 'Open 1-Click Printable QR Table-Tent'}
-                        </Link>
-
-                        <a
-                          href="/hub/club-arena"
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minHeight: '48px',
-                            borderRadius: '12px',
-                            border: '1px solid rgba(245, 158, 11, 0.4)',
-                            background: 'rgba(245, 158, 11, 0.1)',
-                            color: '#fbbf24',
-                            textDecoration: 'none',
-                            fontWeight: 800,
-                            fontSize: '14px',
-                            textAlign: 'center',
-                            padding: '0 12px',
-                          }}
-                        >
-                          {isEs
-                            ? 'Partida Cancelada? Abrir Mesa Privada Online En Club Arena'
-                            : 'Game Short-Handed Or Rained Out? Launch Private Online Club Arena Table'}
-                        </a>
-                      </div>
-                    </div>
-                  </form>
+                    </form>
+                  </div>
                 )}
               </section>
             </div>

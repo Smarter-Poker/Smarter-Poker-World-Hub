@@ -2931,6 +2931,30 @@ export default function FreerollsPage() {
             <Trophy size={20} />
             <span>Play Daily Freerolls Now</span>
           </a>
+
+          <div style={{ marginTop: '18px' }}>
+            <Link
+              href="/start/play-online"
+              data-testid="freerolls-start-play-online-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                minHeight: '44px',
+                padding: '10px 22px',
+                borderRadius: 0,
+                backgroundColor: '#0B1118',
+                border: '1px solid #38bdf8',
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '14px',
+                textDecoration: 'none',
+              }}
+            >
+              <span>Invite Friends &amp; Open A Private Online Table Setup</span>
+              <ExternalLink size={14} />
+            </Link>
+          </div>
         </section>
 
         <div style={{ margin: '28px 0' }}>

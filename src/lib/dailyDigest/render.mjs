@@ -1411,6 +1411,53 @@ function autoInferredMappingsCard(digest) {
     return listCard(`Meta Ad Mappings Awaiting Review (${fmtInt(days)}d)`, rows);
 }
 
+export function growthLeadEngineRows(digest) {
+    const g = digest?.growth_lead_engine;
+    if (!g || typeof g !== 'object') return [];
+    const captured = Number(g.capturedToday || 0);
+    const reminders = Array.isArray(g.upcomingCharityReminders) ? g.upcomingCharityReminders : [];
+    const claims = Array.isArray(g.readyVenueClaims) ? g.readyVenueClaims : [];
+    if (captured <= 0 && reminders.length === 0 && claims.length === 0) return [];
+
+    const rows = [];
+    if (captured > 0) {
+        rows.push([
+            'Inbound Tool & QR Leads Captured',
+            fmtInt(captured),
+            '2-step calculators, TV clocks, charity pages, and physical QR table scans',
+        ]);
+    }
+    if (reminders.length > 0) {
+        const preview = reminders
+            .slice(0, 3)
+            .map((r) => `${r.author_handle || 'Organizer'}${r.city ? ` (${r.city})` : ''} due ${r.next_anniversary_remind_at}`)
+            .join('; ');
+        rows.push([
+            '60-Day Pre-Season Anniversary Queue',
+            fmtInt(reminders.length),
+            preview || 'Review outreach queue in /admin/growth-leads',
+        ]);
+    }
+    if (claims.length > 0) {
+        const preview = claims
+            .slice(0, 3)
+            .map((c) => `${c.venue_name || c.city || c.venue_key} (${fmtInt(c.player_request_count)} requests)`)
+            .join('; ');
+        rows.push([
+            'Unclaimed Rooms With Reverse Demand',
+            fmtInt(claims.length),
+            preview || 'Ready for Club Commander outreach in /admin/growth-leads',
+        ]);
+    }
+    return rows;
+}
+
+function growthLeadEngineCard(digest) {
+    const rows = growthLeadEngineRows(digest);
+    if (!rows.length) return '';
+    return listCard('Growth Lead Engine And Pre-Season Queue', rows);
+}
+
 export function buildSubject(digest) {
     const m = digest.metrics || {};
     const n = (digest.attention || []).length;
@@ -1447,6 +1494,7 @@ export function buildHtml(digest, opts = {}) {
     body += limiterRefusalCard(digest);
     body += hubStuckCard(digest);
     body += searchGrowthCard(digest);
+    body += growthLeadEngineCard(digest);
     body += homeGamesCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
@@ -1977,6 +2025,11 @@ export function buildText(digest, opts = {}) {
     if (growthRows.length) {
         lines.push('', 'SEARCH GROWTH, LAST 30 DAYS');
         for (const [label, value, sub] of growthRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const leadEngineRows = growthLeadEngineRows(digest);
+    if (leadEngineRows.length) {
+        lines.push('', 'GROWTH LEAD ENGINE AND PRE-SEASON QUEUE');
+        for (const [label, value, sub] of leadEngineRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const autoInferredRows = autoInferredMappingsRows(digest);
     if (autoInferredRows.length) {

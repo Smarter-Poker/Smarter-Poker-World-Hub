@@ -1,7 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import {
+  buildGrowthToolJsonLd,
+  normalizeGrowthLang,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
+
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
 
 const EV_QUIZ_SPOTS = [
   {
@@ -9,110 +20,165 @@ const EV_QUIZ_SPOTS = [
     formatBadge: 'NLH 100BB 6-Max',
     heroCards: 'As 9c',
     board: 'Kd 7c 2h',
-    potInfoEn: 'Pot: 5.5BB - BTN Vs BB Single-Raised Pot',
-    potInfoEs: 'Bote: 5.5BB - BTN Contra BB Bote Subido',
-    promptEn:
-      'You Open 2.5BB On The Button And Big Blind Calls. Flop Comes Kd 7c 2h Rainbow And Big Blind Checks. What Is The Highest-EV Solver Action?',
-    promptEs:
-      'Abres A 2.5BB En El Boton Y La Ciega Grande Paga. El Flop Es Kd 7c 2h Arco Iris Y La Ciega Grande Pasa. Cual Es La Accion Con Mayor EV?',
+    potInfo: {
+      en: 'Pot: 5.5BB · BTN Vs BB Single-Raised Pot',
+      es: 'Bote: 5.5BB · BTN Contra BB Bote Subido',
+      pt: 'Pote: 5.5BB · BTN Contra BB Pote Aumentado',
+    },
+    prompt: {
+      en: 'You Open 2.5BB On The Button And Big Blind Calls. Flop Comes Kd 7c 2h Rainbow And Big Blind Checks. What Is The Highest-EV Solver Action?',
+      es: 'Abres A 2.5BB En El Boton Y La Ciega Grande Paga. El Flop Es Kd 7c 2h Arco Iris Y La Ciega Grande Pasa. Cual Es La Accion Con Mayor EV?',
+      pt: 'Voce Abre 2.5BB No Botao E O Big Blind Paga. O Flop Vem Kd 7c 2h Rainbow E O Big Blind Da Check. Qual E A Acao De Maior EV?',
+    },
     options: [
       {
         id: 'cbet33',
-        labelEn: 'Range C-Bet 33% Pot (1.8BB)',
-        labelEs: 'Apuesta De Continuacion 33% Del Bote (1.8BB)',
+        label: {
+          en: 'Range C-Bet 33% Pot (1.8BB)',
+          es: 'Apuesta De Continuacion 33% Del Bote (1.8BB)',
+          pt: 'C-Bet De Range 33% Do Pote (1.8BB)',
+        },
       },
       {
         id: 'cbet80',
-        labelEn: 'Over-Bet Polarize 80% Pot (4.4BB)',
-        labelEs: 'Apostar Fuerte 80% Del Bote (4.4BB)',
+        label: {
+          en: 'Over-Bet Polarize 80% Pot (4.4BB)',
+          es: 'Apostar Fuerte 80% Del Bote (4.4BB)',
+          pt: 'Apostar Alto 80% Do Pote (4.4BB)',
+        },
       },
       {
         id: 'foldflop',
-        labelEn: 'Open-Fold Without Facing A Bet',
-        labelEs: 'Foldear Sin Enfrentar Apuesta',
+        label: {
+          en: 'Open-Fold Without Facing A Bet',
+          es: 'Foldear Sin Enfrentar Apuesta',
+          pt: 'Dar Fold Sem Enfrentar Aposta',
+        },
       },
     ],
     correctId: 'cbet33',
-    feedbackEn:
-      '+EV Solver Line: Button Holds Strong Range And Nut Advantage On Dry K-7-2 Rainbow. A Small 33% Bet Folds Out Unpaired Overcards Cleanly While Keeping Pot Size Manageable.',
-    feedbackEs:
-      'Linea +EV Del Solver: El Boton Tiene Ventaja De Rango En K-7-2 Seco. Una Apuesta Pequena De 33% Niega Equidad Al Rival Manteniendo El Bote Controlado.',
+    feedback: {
+      en: '+EV Solver Line: Button Holds Strong Range And Nut Advantage On Dry K-7-2 Rainbow. A Small 33% Bet Folds Out Unpaired Overcards Cleanly While Keeping Pot Size Manageable.',
+      es: 'Linea +EV Del Solver: El Boton Tiene Ventaja De Rango En K-7-2 Seco. Una Apuesta Pequena De 33% Niega Equidad Al Rival Manteniendo El Bote Controlado.',
+      pt: 'Linha +EV Do Solver: O Botao Tem Vantagem De Range Em K-7-2 Seco. Uma Aposta De 33% Nega Equidade Sem Inflar O Pote.',
+    },
   },
   {
     id: 'plo-wrap-nfd',
     formatBadge: 'PLO4 100BB Deep',
     heroCards: 'As Ks Js Ts',
     board: 'Qs 9s 2c',
-    potInfoEn: 'Pot: 18BB - In Position Facing 12BB C-Bet',
-    potInfoEs: 'Bote: 18BB - En Posicion Enfrentando Apuesta De 12BB',
-    promptEn:
-      'In 4-Card PLO On Qs 9s 2c, You Hold As Ks Js Ts (Nut Flush Draw Plus Royal Straight Draw) In Position Facing A 12BB Flop Bet. What Maximizes EV?',
-    promptEs:
-      'En PLO4 En Un Flop Qs 9s 2c Con As Ks Js Ts (Proyecto Al Color Nut Mas Proyecto De Escalera Abierta), El Rival Apuesta 12BB. Mejor Jugada EV?',
+    potInfo: {
+      en: 'Pot: 18BB · In Position Facing 12BB C-Bet',
+      es: 'Bote: 18BB · En Posicion Enfrentando Apuesta De 12BB',
+      pt: 'Pote: 18BB · Em Posicao Enfrentando Aposta De 12BB',
+    },
+    prompt: {
+      en: 'In 4-Card PLO On Qs 9s 2c, You Hold As Ks Js Ts (Nut Flush Draw Plus Royal Straight Draw) In Position Facing A 12BB Flop Bet. What Maximizes EV?',
+      es: 'En PLO4 En Un Flop Qs 9s 2c Con As Ks Js Ts (Proyecto Al Color Nut Mas Proyecto De Escalera Abierta), El Rival Apuesta 12BB. Mejor Jugada EV?',
+      pt: 'No PLO4 Em Flop Qs 9s 2c Com As Ks Js Ts (Nut Flush Draw Mais Royal Wrap), O Vilao Aposta 12BB. Qual Jogada Maximiza Seu EV?',
+    },
     options: [
       {
         id: 'potraise',
-        labelEn: 'Raise Pot To Build Equity And Fold Pressure',
-        labelEs: 'Subir El Bote Para Maximizar Equidad Y Presion',
+        label: {
+          en: 'Raise Pot To Build Equity And Fold Pressure',
+          es: 'Subir El Bote Para Maximizar Equidad Y Presion',
+          pt: 'Aumentar Pote Para Construir Equidade E Pressao',
+        },
       },
       {
         id: 'openfold',
-        labelEn: 'Fold Because You Only Have Ace-High Right Now',
-        labelEs: 'Foldear Porque Solo Tienes As Alto En El Flop',
+        label: {
+          en: 'Fold Because You Only Have Ace-High Right Now',
+          es: 'Foldear Porque Solo Tienes As Alto En El Flop',
+          pt: 'Dar Fold Por Ter Apenas As-High Agora',
+        },
       },
       {
         id: 'minclick',
-        labelEn: 'Sit Out And Auto-Muck',
-        labelEs: 'Ausentarse Y Tirar Las Cartas',
+        label: {
+          en: 'Sit Out And Auto-Muck',
+          es: 'Ausentarse Y Tirar Las Cartas',
+          pt: 'Ficar Sit Out E Descartar',
+        },
       },
     ],
     correctId: 'potraise',
-    feedbackEn:
-      '+EV Solver Line: Nut Flush Draw + Open-Ended Royal Straight Draw Carries Over 60% Equity Even Against Top Set (QQxx). Raising Pot Maximizes Fold Equity And Realizes Massive Redraw Value.',
-    feedbackEs:
-      'Linea +EV Del Solver: Proyecto Al Color Nut + Escalera Abierta Tiene Mas De 60% De Equidad Incluso Contra Trio De Damas. Subir El Bote Maximiza Tu Valor Esperado.',
+    feedback: {
+      en: '+EV Solver Line: Nut Flush Draw + Open-Ended Royal Straight Draw Carries Over 60% Equity Even Against Top Set (QQxx). Raising Pot Maximizes Fold Equity And Realizes Massive Redraw Value.',
+      es: 'Linea +EV Del Solver: Proyecto Al Color Nut + Escalera Abierta Tiene Mas De 60% De Equidad Incluso Contra Trio De Damas. Subir El Bote Maximiza Tu Valor Esperado.',
+      pt: 'Linha +EV Do Solver: Nut Flush Draw + Royal Straight Draw Tem Mais De 60% De Equidade Mesmo Contra Trinca De Damas. Aumentar O Pote Maximiza O EV.',
+    },
   },
   {
     id: 'mtt-12bb-push',
     formatBadge: 'Tournament 12BB BBA',
     heroCards: 'Kc 7c',
     board: 'Preflop',
-    potInfoEn: 'Pot: 2.5BB Dead Money - Unopened On Button (12BB Stack)',
-    potInfoEs: 'Bote: 2.5BB Muertas - Mano Limpia En Boton (12BB Stack)',
-    promptEn:
-      'Tournament Play With 12BB Effective And A Big Blind Ante. Action Folds To You On The Button Holding Kc 7c. What Is The Nash Equilibrium Play?',
-    promptEs:
-      'Torneo Con 12BB Efectivas Y Ante En La Ciega Grande. Todos Foldean Hasta Ti En El Boton Con Kc 7c. Cual Es La Jugada De Equilibrio Nash?',
+    potInfo: {
+      en: 'Pot: 2.5BB Dead Money · Unopened On Button (12BB Stack)',
+      es: 'Bote: 2.5BB Muertas · Mano Limpia En Boton (12BB Stack)',
+      pt: 'Pote: 2.5BB Mortos · Mao Em Aberto No Botao (12BB Stack)',
+    },
+    prompt: {
+      en: 'Tournament Play With 12BB Effective And A Big Blind Ante. Action Folds To You On The Button Holding Kc 7c. What Is The Nash Equilibrium Play?',
+      es: 'Torneo Con 12BB Efectivas Y Ante En La Ciega Grande. Todos Foldean Hasta Ti En El Boton Con Kc 7c. Cual Es La Jugada De Equilibrio Nash?',
+      pt: 'Torneio Com 12BB Efetivos E Big Blind Ante. A Acao Roda Em Fold Ate Voce No Botao Com Kc 7c. Qual E A Jogada De Equilibrio De Nash?',
+    },
     options: [
       {
         id: 'shove12',
-        labelEn: 'All-In Shove 12BB',
-        labelEs: 'Ir All-In Directo Por 12BB',
+        label: {
+          en: 'All-In Shove 12BB',
+          es: 'Ir All-In Directo Por 12BB',
+          pt: 'Shove All-In De 12BB',
+        },
       },
       {
         id: 'limpfold',
-        labelEn: 'Open-Limp 1BB And Fold To Any Raise',
-        labelEs: 'Limpear 1BB Y Foldear Ante Subida',
+        label: {
+          en: 'Open-Limp 1BB And Fold To Any Raise',
+          es: 'Limpear 1BB Y Foldear Ante Subida',
+          pt: 'Entrar De Limp 1BB E Foldar Para Raise',
+        },
       },
       {
         id: 'foldbtn',
-        labelEn: 'Fold And Wait For Pocket Aces',
-        labelEs: 'Foldear Y Esperar Par De Ases',
+        label: {
+          en: 'Fold And Wait For Pocket Aces',
+          es: 'Foldear Y Esperar Par De Ases',
+          pt: 'Dar Fold E Esperar Par De Ases',
+        },
       },
     ],
     correctId: 'shove12',
-    feedbackEn:
-      '+EV Solver Line: Winning 2.5BB Uncontested Boosts A 12BB Stack By Over 20%. Suited King-Seven Blocks Strong King Calling Ranges And Retains Live Flush Equity When Called.',
-    feedbackEs:
-      'Linea +EV Del Solver: Ganar 2.5BB Sin Pelea Aumenta Tu Stack Mas De 20%. Kc 7c Bloquea Reyes Fuertes Y Mantiene Equidad Viva De Color Cuando Te Pagan.',
+    feedback: {
+      en: '+EV Solver Line: Winning 2.5BB Uncontested Boosts A 12BB Stack By Over 20%. Suited King-Seven Blocks Strong King Calling Ranges And Retains Live Flush Equity When Called.',
+      es: 'Linea +EV Del Solver: Ganar 2.5BB Sin Pelea Aumenta Tu Stack Mas De 20%. Kc 7c Bloquea Reyes Fuertes Y Mantiene Equidad Viva De Color Cuando Te Pagan.',
+      pt: 'Linha +EV Do Solver: Puxar 2.5BB Sem Disputa Aumenta Seu Stack Em Mais De 20%. Kc 7c Bloqueia Reis Fortes E Mantem Equidade De Flush Quando Pago.',
+    },
   },
 ];
 
 const FORMAT_OPTIONS = ['NLH', 'PLO4', 'PLO5', 'MTT Freerolls'];
 
+const PLAY_ONLINE_FAQS = [
+  {
+    q: 'How Does The 3-Hand NLH And PLO EV Spot Quiz Work?',
+    a: 'Each Hand Presents A Real Preflop Or Postflop Tournament And Cash Game Decision With Instant Solver-Backed EV Explanations.',
+  },
+  {
+    q: 'How Do Daily Freeroll Passes Work On Smarter.Poker?',
+    a: 'Completing Step 1 Unlocks Free-Entry Daily Freeroll Schedules And Play-Credit Online Table Invites With Friends.',
+  },
+];
+
 export default function StartPlayOnlinePage() {
   const router = useRouter();
+  const mountedAtRef = useRef(Date.now());
   const [lang, setLang] = useState('en');
+  const [honeypot, setHoneypot] = useState('');
 
   // 3-Hand EV Quiz State
   const [answers, setAnswers] = useState({});
@@ -136,20 +202,22 @@ export default function StartPlayOnlinePage() {
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
 
-  // Viral Give-To-Get Jarvis AI Unlock State
+  // Viral Give-To-Get Hand Review Unlock State
   const [inviteCount, setInviteCount] = useState(0);
   const [rewardUnlocked, setRewardUnlocked] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
 
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.lang === 'es') setLang('es');
+    setLang(normalizeGrowthLang(router.query.lang));
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
   }, [router.isReady, router.query.lang, router.query.city]);
 
   const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
   const answeredCount = Object.keys(answers).length;
   const quizScore = EV_QUIZ_SPOTS.reduce(
@@ -157,12 +225,25 @@ export default function StartPlayOnlinePage() {
     0
   );
 
-  const toggleLanguage = () => {
-    const nextLang = isEs ? 'en' : 'es';
-    setLang(nextLang);
+  const preservedBackHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (router.isReady) {
+      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+        const val = router.query[k];
+        if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
+      }
+    }
+    if (lang === 'es' || lang === 'pt') params.set('lang', lang);
+    const qs = params.toString();
+    return qs ? `/start?${qs}` : '/start';
+  }, [router.isReady, router.query, lang]);
+
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
     if (!router.isReady) return;
     const nextQuery = { ...router.query };
-    if (nextLang === 'es') nextQuery.lang = 'es';
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
     else delete nextQuery.lang;
     router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
   };
@@ -178,6 +259,7 @@ export default function StartPlayOnlinePage() {
     setEmailSuggestion('');
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -190,8 +272,12 @@ export default function StartPlayOnlinePage() {
           smsOptIn,
           onlineOptIn: true,
           ref,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           city: city || undefined,
-          language: isEs ? 'es' : 'en',
+          language: lang,
           landingPath: router.asPath || '/start/play-online',
           utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
           utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
@@ -209,7 +295,11 @@ export default function StartPlayOnlinePage() {
         if (data.suggestion) setEmailSuggestion(data.suggestion);
         setStep1Error(
           data.error ||
-            (isEs ? 'Por Favor Ingresa Tu Correo O Celular.' : 'Please Enter A Valid Email Address Or Mobile Number.')
+            tr(
+              'Please Enter A Valid Email Address Or Mobile Number.',
+              'Por Favor Ingresa Tu Correo O Celular.',
+              'Por Favor Informe Seu Email Ou Celular.'
+            )
         );
         return;
       }
@@ -220,7 +310,13 @@ export default function StartPlayOnlinePage() {
       setRewardUnlocked(count >= 2);
       setPassUnlocked(true);
     } catch {
-      setStep1Error(isEs ? 'Error De Red Al Reclamar Tu Pase.' : 'Network Error Unlocking Freeroll Pass.');
+      setStep1Error(
+        tr(
+          'Network Error Unlocking Freeroll Pass.',
+          'Error De Red Al Reclamar Tu Pase.',
+          'Erro De Rede Ao Ativar Seu Passe.'
+        )
+      );
     } finally {
       setStep1Loading(false);
     }
@@ -232,6 +328,7 @@ export default function StartPlayOnlinePage() {
     setStep2Loading(true);
     setStep2Error('');
     try {
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -242,6 +339,10 @@ export default function StartPlayOnlinePage() {
           displayName,
           city,
           preferredGame,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
           toolConfig: {
             quizScore,
             answeredCount,
@@ -251,12 +352,17 @@ export default function StartPlayOnlinePage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        setStep2Error(data.error || (isEs ? 'No Se Pudo Guardar Tu Handle.' : 'Failed To Save Player Handle.'));
+        setStep2Error(
+          data.error ||
+            tr('Failed To Save Player Handle.', 'No Se Pudo Guardar Tu Handle.', 'Falha Ao Salvar Seu Handle.')
+        );
         return;
       }
       setStep2Saved(true);
     } catch {
-      setStep2Error(isEs ? 'Error De Conexion.' : 'Connection Error Saving Handle.');
+      setStep2Error(
+        tr('Connection Error Saving Handle.', 'Error De Conexion.', 'Erro De Conexao Ao Salvar.')
+      );
     } finally {
       setStep2Loading(false);
     }
@@ -264,9 +370,11 @@ export default function StartPlayOnlinePage() {
 
   const handleInviteBuddy = async (viaSms = false) => {
     const shareLink = `https://smarter.poker/start/play-online?ref=lf_buddy_${encodeURIComponent(playerCode || 'ev')}`;
-    const shareText = isEs
-      ? `Hice ${quizScore}/3 En El Quiz GTO De Smarter.Poker! Prueba Tus 3 Manos Y Desbloquea Freerolls Gratis Aqui: ${shareLink}`
-      : `I Scored ${quizScore}/3 On The Smarter.Poker 3-Hand EV Quiz! Test Your Spot Decisions And Claim A Free Daily Freeroll Pass: ${shareLink}`;
+    const shareText = tr(
+      `I Scored ${quizScore}/3 On The Smarter.Poker 3-Hand EV Quiz! Test Your Spot Decisions And Claim A Free-Entry Daily Freeroll Pass: ${shareLink}`,
+      `Hice ${quizScore}/3 En El Quiz EV De Smarter.Poker! Prueba Tus 3 Manos Y Desbloquea Freerolls Diarios Aqui: ${shareLink}`,
+      `Fiz ${quizScore}/3 No Quiz EV Do Smarter.Poker! Teste Suas 3 Maos E Desbloqueie Freerolls Diarios Aqui: ${shareLink}`
+    );
 
     try {
       if (navigator?.clipboard?.writeText) {
@@ -304,26 +412,48 @@ export default function StartPlayOnlinePage() {
     }
   };
 
+  const pageTitle = tr(
+    '3-Hand EV Spot Quiz And Freerolls | Smarter.Poker',
+    'Quiz EV De 3 Manos Y Freerolls | Smarter.Poker',
+    'Quiz EV De 3 Maos E Freerolls | Smarter.Poker'
+  );
+  const pageDesc = tr(
+    'Test Your EV Decisions Across 3 Realistic NLH And PLO Spots, Claim A Free-Entry Daily Freeroll Schedule Pass, And Open Online Practice Tables.',
+    'Pon A Prueba Tus Decisiones EV En 3 Manos Reales De NLH Y PLO, Reclama Tu Pase A Freerolls Diarios Sin Costo De Entrada Y Practica Online.',
+    'Teste Suas Decisoes De EV Em 3 Maos Reais De NLH E PLO, Ative Seu Passe Para Freerolls Diarios Sem Custo De Entrada E Pratique Online.'
+  );
+
+  const jsonLd = useMemo(
+    () =>
+      buildGrowthToolJsonLd({
+        name: 'Smarter.Poker 3-Hand NLH & PLO EV Spot Quiz',
+        description: pageDesc,
+        canonicalPath: '/start/play-online',
+        faqs: PLAY_ONLINE_FAQS,
+      }),
+    [pageDesc]
+  );
+
+  const clubArenaHref = '/hub/club-arena';
+
   return (
     <>
       <Head>
-        <title>{isEs ? 'Quiz EV De 3 Manos Y Freerolls | Smarter.Poker' : '3-Hand EV Spot Quiz And Freerolls | Smarter.Poker'}</title>
-        <meta
-          name="description"
-          content={
-            isEs
-              ? 'Pon A Prueba Tus Decisiones EV En 3 Manos Reales De NLH Y PLO, Desbloquea Tu Pase Gratis A Freerolls Diarios Y Entrena Con Jarvis AI.'
-              : 'Test Your EV Decisions Across 3 Realistic NLH And PLO Spots, Unlock Your Free Daily Freeroll Pass On Club Arena, And Earn Jarvis AI Hand Reviews.'
-          }
-        />
+        <title>{pageTitle}</title>
+        <meta name="description" content={pageDesc} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="canonical" href="https://smarter.poker/start/play-online" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
       </Head>
 
       <div
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top right, rgba(245, 158, 11, 0.14), transparent 44%), radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.12), transparent 44%), #070b14',
+            'radial-gradient(circle at top right, rgba(0, 212, 255, 0.14), transparent 44%), radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.12), transparent 44%), #070b14',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
@@ -341,40 +471,76 @@ export default function StartPlayOnlinePage() {
               borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
             }}
           >
-            <Link
-              href={isEs ? '/start?lang=es' : '/start'}
+            {isClubArenaHref(preservedBackHref) ? (
+              <a
+                href={preservedBackHref}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '48px',
+                  color: '#34d399',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '15px',
+                }}
+              >
+                {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+              </a>
+            ) : (
+              <Link
+                href={preservedBackHref}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '48px',
+                  color: '#34d399',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '15px',
+                }}
+              >
+                <span>
+                  {tr('<- All Poker Event Tools', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}
+                </span>
+              </Link>
+            )}
+
+            <div
+              role="group"
+              aria-label="Select Language"
               style={{
                 display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: '48px',
-                color: '#34d399',
-                textDecoration: 'none',
-                fontWeight: 800,
-                fontSize: '15px',
-              }}
-            >
-              <span>{isEs ? '<- Todas Las Herramientas Gratis' : '<- All Free Poker Tools'}</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              aria-label="Toggle Language English Or Spanish"
-              style={{
-                minHeight: '48px',
-                minWidth: '84px',
-                padding: '0 14px',
                 borderRadius: '12px',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
                 background: '#111827',
-                color: '#ffffff',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: 'pointer',
+                padding: '3px',
+                gap: '4px',
               }}
             >
-              {isEs ? 'EN / ES (ES)' : 'EN / ES (EN)'}
-            </button>
+              {LANG_OPTIONS.map((opt) => {
+                const active = lang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => selectLanguage(opt.code)}
+                    style={{
+                      minHeight: '38px',
+                      padding: '0 11px',
+                      borderRadius: '9px',
+                      border: 'none',
+                      background: active ? '#00d4ff' : 'transparent',
+                      color: active ? '#070b14' : '#cbd5e1',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </header>
 
           <section style={{ padding: '26px 0 20px' }}>
@@ -383,15 +549,19 @@ export default function StartPlayOnlinePage() {
                 style={{
                   padding: '5px 12px',
                   borderRadius: '999px',
-                  background: 'rgba(245, 158, 11, 0.16)',
-                  border: '1px solid rgba(245, 158, 11, 0.4)',
-                  color: '#fbbf24',
+                  background: 'rgba(0, 212, 255, 0.14)',
+                  border: '1px solid rgba(0, 212, 255, 0.38)',
+                  color: '#38bdf8',
                   fontSize: '12px',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                 }}
               >
-                {isEs ? 'Quiz EV De 3 Manos + Freerolls Sin Costo' : 'No-Cost 3-Hand EV Spot Quiz + Daily Freerolls'}
+                {tr(
+                  'No-Cost 3-Hand EV Spot Quiz + Daily Freerolls',
+                  'Quiz EV De 3 Manos + Freerolls Sin Costo',
+                  'Quiz EV De 3 Maos + Freerolls Sem Custo'
+                )}
               </span>
 
               <span
@@ -405,22 +575,28 @@ export default function StartPlayOnlinePage() {
                   fontWeight: 800,
                 }}
               >
-                {isEs
-                  ? `Puntuacion EV: ${quizScore} / 3 (${answeredCount}/3 Respondidas)`
-                  : `Live EV Score: ${quizScore} / 3 (${answeredCount}/3 Answered)`}
+                {tr(
+                  `Live EV Score: ${quizScore} / 3 (${answeredCount}/3 Answered)`,
+                  `Puntuacion EV: ${quizScore} / 3 (${answeredCount}/3 Respondidas)`,
+                  `Pontuacao EV: ${quizScore} / 3 (${answeredCount}/3 Respondidas)`
+                )}
               </span>
             </div>
 
             <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
-              {isEs
-                ? 'Supera El Reto EV De 3 Manos (NLH Y PLO) Y Reclama Tu Pase Gratis'
-                : 'Take The 3-Hand NLH And PLO EV Spot Quiz And Unlock Daily Freerolls'}
+              {tr(
+                'Take The 3-Hand NLH And PLO EV Spot Quiz And Unlock Daily Freerolls',
+                'Supera El Reto EV De 3 Manos (NLH Y PLO) Y Reclama Tu Pase',
+                'Resolva O Desafio EV De 3 Maos (NLH E PLO) E Ative Seu Passe'
+              )}
             </h1>
 
             <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '760px' }}>
-              {isEs
-                ? 'Resuelve Estas 3 Situaciones Reales De Solver Con Feedback Instantaneo Y Desbloquea Tu Pase A Freerolls Diarios Y Mesas Con Amigos En Club Arena.'
-                : 'Make Your Decision On 3 Real Solver-Backed Spots For Instant EV Feedback, Then Unlock Your Free Daily Freeroll Pass And Jarvis AI Hand Reviews.'}
+              {tr(
+                'Make Your Decision On 3 Real Solver-Backed Spots For Instant EV Feedback, Then Claim Your Free-Entry Daily Freeroll Pass And Hand Review Bonus.',
+                'Resuelve Estas 3 Situaciones Reales De Solver Con Feedback Instantaneo Y Desbloquea Tu Pase A Freerolls Diarios Sin Costo De Entrada.',
+                'Decida Em 3 Situacoes Reais De Solver Com Feedback Instantaneo E Desbloqueie Seu Passe Para Freerolls Diarios Sem Custo De Entrada.'
+              )}
             </p>
           </section>
 
@@ -429,8 +605,6 @@ export default function StartPlayOnlinePage() {
             {EV_QUIZ_SPOTS.map((spot, idx) => {
               const selected = answers[spot.id] || null;
               const isCorrect = selected === spot.correctId;
-              const boardText = spot.boardOverride || spot.board;
-              const promptText = isEs ? spot.promptEs : spot.cleanPromptEn || spot.promptEn;
 
               return (
                 <div
@@ -440,7 +614,7 @@ export default function StartPlayOnlinePage() {
                     border: selected
                       ? isCorrect
                         ? '1px solid rgba(16, 185, 129, 0.55)'
-                        : '1px solid rgba(245, 158, 11, 0.55)'
+                        : '1px solid rgba(0, 212, 255, 0.55)'
                       : '1px solid rgba(255, 255, 255, 0.1)',
                     borderRadius: '18px',
                     padding: '20px',
@@ -467,10 +641,10 @@ export default function StartPlayOnlinePage() {
                           fontWeight: 800,
                         }}
                       >
-                        {`${isEs ? 'MANO' : 'HAND'} ${idx + 1} OF 3 - ${spot.formatBadge}`}
+                        {`${tr('HAND', 'MANO', 'MAO')} ${idx + 1} OF 3 · ${spot.formatBadge}`}
                       </span>
                       <span style={{ fontSize: '13px', color: '#94a3b8', fontWeight: 700 }}>
-                        {isEs ? spot.potInfoEs : spot.potInfoEn}
+                        {spot.potInfo[lang] || spot.potInfo.en}
                       </span>
                     </div>
 
@@ -480,8 +654,8 @@ export default function StartPlayOnlinePage() {
                           padding: '4px 10px',
                           borderRadius: '8px',
                           background: '#070b14',
-                          border: '1px solid rgba(255,255,255,0.14)',
-                          color: '#fbbf24',
+                          border: '1px solid rgba(0, 212, 255, 0.3)',
+                          color: '#38bdf8',
                         }}
                       >
                         {`Hero: ${spot.heroCards}`}
@@ -491,17 +665,17 @@ export default function StartPlayOnlinePage() {
                           padding: '4px 10px',
                           borderRadius: '8px',
                           background: '#070b14',
-                          border: '1px solid rgba(255,255,255,0.14)',
+                          border: '1px solid rgba(255, 255, 255, 0.14)',
                           color: '#e2e8f0',
                         }}
                       >
-                        {`Board: ${boardText}`}
+                        {`Board: ${spot.board}`}
                       </span>
                     </div>
                   </div>
 
                   <p style={{ margin: '0 0 14px', fontSize: '15.5px', lineHeight: 1.5, color: '#ffffff', fontWeight: 700 }}>
-                    {promptText}
+                    {spot.prompt[lang] || spot.prompt.en}
                   </p>
 
                   <div
@@ -526,12 +700,12 @@ export default function StartPlayOnlinePage() {
                             border: showRight
                               ? '2px solid #10b981'
                               : chosen
-                                ? '2px solid #f59e0b'
+                                ? '2px solid #00d4ff'
                                 : '1px solid rgba(255, 255, 255, 0.16)',
                             background: showRight
                               ? 'rgba(16, 185, 129, 0.18)'
                               : chosen
-                                ? 'rgba(245, 158, 11, 0.15)'
+                                ? 'rgba(0, 212, 255, 0.15)'
                                 : '#070b14',
                             color: '#f8fafc',
                             fontWeight: 800,
@@ -540,7 +714,7 @@ export default function StartPlayOnlinePage() {
                             cursor: 'pointer',
                           }}
                         >
-                          {isEs ? opt.labelEs : opt.labelEn}
+                          {opt.label[lang] || opt.label.en}
                         </button>
                       );
                     })}
@@ -552,25 +726,21 @@ export default function StartPlayOnlinePage() {
                         marginTop: '14px',
                         padding: '12px 14px',
                         borderRadius: '12px',
-                        background: isCorrect ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+                        background: isCorrect ? 'rgba(16, 185, 129, 0.12)' : 'rgba(0, 212, 255, 0.12)',
                         border: isCorrect
                           ? '1px solid rgba(16, 185, 129, 0.35)'
-                          : '1px solid rgba(245, 158, 11, 0.35)',
+                          : '1px solid rgba(0, 212, 255, 0.35)',
                         fontSize: '13.5px',
                         lineHeight: 1.5,
                         color: '#e2e8f0',
                       }}
                     >
-                      <strong style={{ color: isCorrect ? '#34d399' : '#fbbf24', marginRight: '6px' }}>
+                      <strong style={{ color: isCorrect ? '#34d399' : '#38bdf8', marginRight: '6px' }}>
                         {isCorrect
-                          ? isEs
-                            ? 'Decision +EV Correcta!'
-                            : 'Optimal +EV Decision!'
-                          : isEs
-                            ? 'Ajuste De Solver:'
-                            : 'Solver EV Adjustment:'}
+                          ? tr('Optimal +EV Decision!', 'Decision +EV Correcta!', 'Decisao +EV Correta!')
+                          : tr('Solver EV Adjustment:', 'Ajuste De Solver:', 'Ajuste Do Solver:')}
                       </strong>
-                      <span>{isEs ? spot.feedbackEs : spot.feedbackEn}</span>
+                      <span>{spot.feedback[lang] || spot.feedback.en}</span>
                     </div>
                   )}
                 </div>
@@ -578,7 +748,7 @@ export default function StartPlayOnlinePage() {
             })}
           </section>
 
-          {/* 2-STEP PROGRESSIVE CAPTURE & VIRAL JARVIS AI GIVE-TO-GET */}
+          {/* 2-STEP PROGRESSIVE CAPTURE & GIVE-TO-GET BONUS */}
           <section
             style={{
               background: '#111827',
@@ -590,6 +760,17 @@ export default function StartPlayOnlinePage() {
           >
             {!passUnlocked ? (
               <form onSubmit={handleStep1Submit} style={{ maxWidth: '640px', margin: '0 auto' }}>
+                <input
+                  type="text"
+                  name="website_url"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={{ position: 'absolute', left: -9999, opacity: 0, height: 0, width: 0 }}
+                />
+
                 <div
                   style={{
                     display: 'inline-block',
@@ -602,21 +783,27 @@ export default function StartPlayOnlinePage() {
                     marginBottom: '10px',
                   }}
                 >
-                  {isEs
-                    ? `RESULTADO QUIZ: ${quizScore}/3 - PASO 1 DE 2`
-                    : `YOUR EV SCORE: ${quizScore}/3 - STEP 1 OF 2`}
+                  {tr(
+                    `YOUR EV SCORE: ${quizScore}/3 · STEP 1 OF 2`,
+                    `RESULTADO QUIZ: ${quizScore}/3 · PASO 1 DE 2`,
+                    `RESULTADO QUIZ: ${quizScore}/3 · PASSO 1 DE 2`
+                  )}
                 </div>
 
                 <h2 style={{ margin: '0 0 8px', fontSize: '24px', fontWeight: 900 }}>
-                  {isEs
-                    ? 'Desbloquea Tu Pase Gratis A Freerolls Diarios Y Club Arena'
-                    : 'Unlock Your Free Daily Freeroll Pass And Club Arena Handle'}
+                  {tr(
+                    'Unlock Your Daily Freeroll Pass And Online Handle',
+                    'Desbloquea Tu Pase A Freerolls Diarios Y Mesas Online',
+                    'Desbloqueie Seu Passe De Freerolls Diarios E Mesas Online'
+                  )}
                 </h2>
 
                 <p style={{ margin: '0 0 18px', fontSize: '14.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                  {isEs
-                    ? 'Ingresa Tu Correo O Celular Para Recibir Horarios De Freerolls Sin Costo De Entrada, Mesas Privadas Con Amigos Y Entrenamiento Jarvis AI.'
-                    : 'Enter Your Email Or Mobile Number To Claim Your Free-Entry Daily Freeroll Schedule, Private Online Tables With Friends, And Jarvis AI Coaching.'}
+                  {tr(
+                    'Enter Your Email Or Mobile Number To Claim Your Free-Entry Daily Freeroll Schedule And Play-Credit Online Tables With Friends.',
+                    'Ingresa Tu Correo O Celular Para Recibir Horarios De Freerolls Sin Costo De Entrada Y Mesas Online Con Amigos.',
+                    'Informe Seu Email Ou Celular Para Receber Horarios De Freerolls Sem Custo De Entrada E Mesas Online Com Amigos.'
+                  )}
                 </p>
 
                 {step1Error && (
@@ -624,7 +811,7 @@ export default function StartPlayOnlinePage() {
                     role="alert"
                     style={{
                       background: 'rgba(239, 68, 68, 0.14)',
-                      border: '1px solid rgba(239, 68, 68, 0.45)',
+                      border: '1px solid #ef4444',
                       color: '#fca5a5',
                       padding: '12px 14px',
                       borderRadius: '12px',
@@ -653,7 +840,11 @@ export default function StartPlayOnlinePage() {
                           cursor: 'pointer',
                         }}
                       >
-                        {isEs ? `Usar ${emailSuggestion}` : `Did You Mean ${emailSuggestion}? Tap To Fix`}
+                        {tr(
+                          `Did You Mean ${emailSuggestion}? Tap To Fix`,
+                          `Usar ${emailSuggestion}`,
+                          `Usar ${emailSuggestion}`
+                        )}
                       </button>
                     )}
                   </div>
@@ -666,7 +857,7 @@ export default function StartPlayOnlinePage() {
                         htmlFor="op-email"
                         style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                       >
-                        {isEs ? 'Correo Electronico' : 'Player Email Address'}
+                        {tr('Player Email Address', 'Correo Electronico', 'Email Do Jogador')}
                       </label>
                       <input
                         id="op-email"
@@ -693,7 +884,11 @@ export default function StartPlayOnlinePage() {
                         htmlFor="op-phone"
                         style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}
                       >
-                        {isEs ? 'O Celular (Para Alertas De Freeroll)' : 'Or Mobile Number (Freeroll Alerts)'}
+                        {tr(
+                          'Or Mobile Number (Freeroll Alerts)',
+                          'O Celular (Para Alertas De Freeroll)',
+                          'Ou Celular (Alertas De Freeroll)'
+                        )}
                       </label>
                       <input
                         id="op-phone"
@@ -739,9 +934,11 @@ export default function StartPlayOnlinePage() {
                       style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
                     />
                     <span>
-                      {isEs
-                        ? 'Enviame Alertas Gratis Por SMS De Torneo Y Lista De Espera (Responde STOP Para Cancelar)'
-                        : 'Send Me Free SMS Game And Waitlist Alerts (Reply STOP To Opt Out)'}
+                      {tr(
+                        'Send Me SMS Tournament And Freeroll Alerts (Reply STOP To Opt Out)',
+                        'Enviame Alertas Por SMS De Torneos Y Freerolls (Responde STOP Para Cancelar)',
+                        'Envie Alertas Por SMS De Torneios E Freerolls (Responda STOP Para Sair)'
+                      )}
                     </span>
                   </label>
 
@@ -753,7 +950,7 @@ export default function StartPlayOnlinePage() {
                       minHeight: '52px',
                       borderRadius: '14px',
                       border: 'none',
-                      background: 'linear-gradient(135deg, #10b981, #059669)',
+                      background: 'linear-gradient(135deg, #10b981, #34d399)',
                       color: '#070b14',
                       fontWeight: 900,
                       fontSize: '16px',
@@ -761,12 +958,12 @@ export default function StartPlayOnlinePage() {
                     }}
                   >
                     {step1Loading
-                      ? isEs
-                        ? 'Activando Pase Gratis...'
-                        : 'Unlocking Free Freeroll Pass...'
-                      : isEs
-                        ? 'Reclamar Pase Gratis A Freerolls Y Club Arena'
-                        : 'Claim Free Daily Freeroll Pass Now'}
+                      ? tr('Unlocking Freeroll Pass...', 'Activando Pase...', 'Ativando Passe...')
+                      : tr(
+                          'Claim Daily Freeroll Pass Now',
+                          'Reclamar Pase A Freerolls Diarios',
+                          'Ativar Passe De Freerolls Diarios'
+                        )}
                   </button>
                 </div>
               </form>
@@ -778,7 +975,7 @@ export default function StartPlayOnlinePage() {
                   gap: '22px',
                 }}
               >
-                {/* UNLOCKED FREEROLL PASS + GIVE-TO-GET JARVIS REWARD */}
+                {/* UNLOCKED FREEROLL PASS + GIVE-TO-GET REWARD */}
                 <div>
                   <div
                     style={{
@@ -792,13 +989,15 @@ export default function StartPlayOnlinePage() {
                       marginBottom: '8px',
                     }}
                   >
-                    {isEs ? `PASE ACTIVO: ${playerCode}` : `FREEROLL PASS ACTIVE: ${playerCode}`}
+                    {`${tr('FREEROLL PASS ACTIVE', 'PASE ACTIVO', 'PASSE ATIVO')}: ${playerCode}`}
                   </div>
 
                   <h2 style={{ margin: '0 0 10px', fontSize: '22px', fontWeight: 900 }}>
-                    {isEs
-                      ? 'Tu Pase A Freerolls Diarios Y Club Arena Esta Listo!'
-                      : 'Your Free Daily Freeroll Pass And Club Arena Access Are Ready!'}
+                    {tr(
+                      'Your Daily Freeroll Schedule And Online Table Access Are Ready!',
+                      'Tu Pase A Freerolls Diarios Y Mesas Online Esta Listo!',
+                      'Seu Passe Para Freerolls Diarios E Mesas Online Esta Pronto!'
+                    )}
                   </h2>
 
                   <div style={{ display: 'grid', gap: '10px', marginBottom: '18px' }}>
@@ -810,33 +1009,41 @@ export default function StartPlayOnlinePage() {
                         justifyContent: 'center',
                         minHeight: '48px',
                         borderRadius: '12px',
-                        background: 'linear-gradient(135deg, #10b981, #059669)',
+                        background: 'linear-gradient(135deg, #10b981, #34d399)',
                         color: '#070b14',
                         textDecoration: 'none',
                         fontWeight: 900,
                         fontSize: '15px',
                       }}
                     >
-                      {isEs ? 'Ver Calendario De Freerolls Gratis' : 'Browse Free Daily Freeroll Schedule'}
+                      {tr(
+                        'Browse Daily Freeroll Schedule',
+                        'Ver Calendario De Freerolls',
+                        'Ver Grade De Freerolls Diarios'
+                      )}
                     </Link>
 
                     <a
-                      href="/hub/club-arena"
+                      href={clubArenaHref}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         minHeight: '48px',
                         borderRadius: '12px',
-                        border: '1px solid rgba(245, 158, 11, 0.45)',
-                        background: 'rgba(245, 158, 11, 0.14)',
-                        color: '#fbbf24',
+                        border: '1px solid rgba(0, 212, 255, 0.45)',
+                        background: 'rgba(0, 212, 255, 0.14)',
+                        color: '#38bdf8',
                         textDecoration: 'none',
                         fontWeight: 800,
                         fontSize: '15px',
                       }}
                     >
-                      {isEs ? 'Reservar Handle Online En Club Arena' : 'Launch Club Arena Online Tables'}
+                      {tr(
+                        'Launch Club Arena Online Tables',
+                        'Abrir Mesas Online En Club Arena',
+                        'Abrir Mesas Online No Club Arena'
+                      )}
                     </a>
                   </div>
 
@@ -844,20 +1051,24 @@ export default function StartPlayOnlinePage() {
                   <div
                     style={{
                       background: '#070b14',
-                      border: '1px solid rgba(245, 158, 11, 0.4)',
+                      border: '1px solid rgba(0, 212, 255, 0.38)',
                       borderRadius: '16px',
                       padding: '16px',
                     }}
                   >
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', marginBottom: '6px' }}>
-                      {isEs
-                        ? `BONO JARVIS AI (${Math.min(2, inviteCount)}/2 AMIGOS INVITADOS)`
-                        : `GIVE-TO-GET BONUS (${Math.min(2, inviteCount)}/2 BUDDIES INVITED)`}
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
+                      {tr(
+                        `GIVE-TO-GET BONUS (${Math.min(2, inviteCount)}/2 BUDDIES INVITED)`,
+                        `BONO DE MANOS (${Math.min(2, inviteCount)}/2 AMIGOS INVITADOS)`,
+                        `BONUS DE MAOS (${Math.min(2, inviteCount)}/2 AMIGOS CONVIDADOS)`
+                      )}
                     </div>
                     <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff', marginBottom: '10px' }}>
-                      {isEs
-                        ? 'Invita A 2 Amigos De Poker Para Desbloquear Revisiones De Manos Con Jarvis AI'
-                        : 'Invite 2 Poker Buddies To Unlock Bonus Jarvis AI Hand Reviews'}
+                      {tr(
+                        'Invite 2 Poker Buddies To Unlock Bonus AI Hand Replay Reviews',
+                        'Invita A 2 Amigos De Poker Para Desbloquear Revisiones De Manos',
+                        'Convide 2 Amigos De Poker Para Desbloquear Revisoes De Maos'
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -870,7 +1081,7 @@ export default function StartPlayOnlinePage() {
                           padding: '0 14px',
                           borderRadius: '10px',
                           border: 'none',
-                          background: '#f59e0b',
+                          background: '#00d4ff',
                           color: '#070b14',
                           fontWeight: 900,
                           fontSize: '14px',
@@ -878,12 +1089,8 @@ export default function StartPlayOnlinePage() {
                         }}
                       >
                         {shareCopied
-                          ? isEs
-                            ? 'Reto Copiado!'
-                            : 'Quiz Challenge Copied!'
-                          : isEs
-                            ? 'Copiar Reto Para Amigos'
-                            : 'Copy Buddy Challenge Link'}
+                          ? tr('Quiz Challenge Copied!', 'Reto Copiado!', 'Desafio Copiado!')
+                          : tr('Copy Buddy Challenge Link', 'Copiar Reto Para Amigos', 'Copiar Link Do Desafio')}
                       </button>
 
                       <button
@@ -901,7 +1108,7 @@ export default function StartPlayOnlinePage() {
                           cursor: 'pointer',
                         }}
                       >
-                        {isEs ? 'Enviar Por SMS' : 'Send Via SMS'}
+                        {tr('Send Via SMS', 'Enviar Por SMS', 'Enviar Por SMS')}
                       </button>
                     </div>
 
@@ -923,7 +1130,11 @@ export default function StartPlayOnlinePage() {
                             fontSize: '14px',
                           }}
                         >
-                          {isEs ? 'Bono Desbloqueado! Abrir Jarvis AI Ahora' : 'Unlocked! Open Jarvis AI Hand Reviewer'}
+                          {tr(
+                            'Unlocked! Open AI Hand Reviewer',
+                            'Desbloqueado! Abrir Revisor De Manos',
+                            'Desbloqueado! Abrir Revisor De Maos'
+                          )}
                         </Link>
                       </div>
                     )}
@@ -933,10 +1144,18 @@ export default function StartPlayOnlinePage() {
                 {/* STEP 2 HANDLE & FORMAT ENRICHMENT */}
                 <form onSubmit={handleStep2Submit}>
                   <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>
-                    {isEs ? 'PASO 2 DE 2 - PERSONALIZA TU PERFIL' : 'STEP 2 OF 2 - RESERVE PLAYER PROFILE'}
+                    {tr(
+                      'STEP 2 OF 2 · RESERVE PLAYER PROFILE',
+                      'PASO 2 DE 2 · PERSONALIZA TU PERFIL',
+                      'PASSO 2 DE 2 · PERSONALIZE SEU PERFIL'
+                    )}
                   </div>
                   <h3 style={{ margin: '0 0 12px', fontSize: '19px', fontWeight: 800 }}>
-                    {isEs ? 'Configura Tu Handle Y Juego Favorito' : 'Set Your Preferred Poker Handle And Format'}
+                    {tr(
+                      'Set Your Preferred Poker Handle And Format',
+                      'Configura Tu Handle Y Juego Favorito',
+                      'Defina Seu Handle E Formato Favorito'
+                    )}
                   </h3>
 
                   {step2Error && (
@@ -944,7 +1163,7 @@ export default function StartPlayOnlinePage() {
                       role="alert"
                       style={{
                         background: 'rgba(239, 68, 68, 0.14)',
-                        border: '1px solid rgba(239, 68, 68, 0.45)',
+                        border: '1px solid #ef4444',
                         color: '#fca5a5',
                         padding: '10px 12px',
                         borderRadius: '10px',
@@ -969,7 +1188,7 @@ export default function StartPlayOnlinePage() {
                         marginBottom: '10px',
                       }}
                     >
-                      {isEs ? 'Perfil De Jugador Guardado!' : 'Player Preferences Saved!'}
+                      {tr('Player Preferences Saved!', 'Perfil De Jugador Guardado!', 'Preferencias Do Jogador Salvas!')}
                     </div>
                   )}
 
@@ -979,7 +1198,7 @@ export default function StartPlayOnlinePage() {
                         htmlFor="op-handle"
                         style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
                       >
-                        {isEs ? 'Handle O Apodo De Poker' : 'Preferred Club Arena Handle'}
+                        {tr('Preferred Online Poker Handle', 'Handle O Apodo De Poker', 'Handle Ou Apelido De Poker')}
                       </label>
                       <input
                         id="op-handle"
@@ -1006,7 +1225,11 @@ export default function StartPlayOnlinePage() {
                         htmlFor="op-city"
                         style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
                       >
-                        {isEs ? 'Tu Ciudad (Para Alertas De Freerolls Locales)' : 'City (For Local Club Freeroll Alerts)'}
+                        {tr(
+                          'City (For Local Room Freeroll Alerts)',
+                          'Tu Ciudad (Para Alertas Locales)',
+                          'Sua Cidade (Para Alertas Locais)'
+                        )}
                       </label>
                       <input
                         id="op-city"
@@ -1033,7 +1256,7 @@ export default function StartPlayOnlinePage() {
                         htmlFor="op-format"
                         style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
                       >
-                        {isEs ? 'Formato Favorito' : 'Favorite Game Format'}
+                        {tr('Favorite Game Format', 'Formato Favorito', 'Formato Favorito')}
                       </label>
                       <select
                         id="op-format"
@@ -1066,7 +1289,7 @@ export default function StartPlayOnlinePage() {
                         minHeight: '48px',
                         borderRadius: '12px',
                         border: 'none',
-                        background: 'linear-gradient(135deg, #10b981, #059669)',
+                        background: 'linear-gradient(135deg, #10b981, #34d399)',
                         color: '#070b14',
                         fontWeight: 900,
                         fontSize: '15px',
@@ -1074,12 +1297,12 @@ export default function StartPlayOnlinePage() {
                       }}
                     >
                       {step2Loading
-                        ? isEs
-                          ? 'Guardando...'
-                          : 'Saving Preferences...'
-                        : isEs
-                          ? 'Guardar Preferencias De Juego'
-                          : 'Save Handle And Freeroll Preferences'}
+                        ? tr('Saving Preferences...', 'Guardando...', 'Salvando...')
+                        : tr(
+                            'Save Handle And Freeroll Preferences',
+                            'Guardar Preferencias De Juego',
+                            'Salvar Preferencias De Jogo'
+                          )}
                     </button>
                   </div>
                 </form>

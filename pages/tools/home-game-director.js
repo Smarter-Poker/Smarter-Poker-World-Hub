@@ -513,6 +513,31 @@ export default function HomeGameDirectorPage({
         </section>
 
         {!isEmbed && (
+          <section
+            className="sd-panel sd-tool-related"
+            aria-label="Printable QR Table-Tent, Embeddable Clock And Charity Fundraiser Kit"
+          >
+            <h2 className="sd-section-title">
+              Host QR Table-Tents, Embeddable TV Blind Clock &amp; Charity Fundraiser Planner
+            </h2>
+            <p className="sd-tool-note">
+              Generate Folded QR Table-Tent Seat Cards For Your Kitchen Table, Embed A Zero-Cookie Live Blind Clock On Your League Website, Or Plan A 3.5-Hour Nonprofit Charity Poker Fundraiser.
+            </p>
+            <div className="sd-tool-links">
+              <Link href="/start/home-game" className="sd-button sd-primary">
+                Launch Home Game QR Table-Tent Kit
+              </Link>
+              <Link href="/embed/home-game-clock" className="sd-button">
+                Embed Live Home Game TV Clock
+              </Link>
+              <Link href="/start/charity-poker" className="sd-button">
+                Plan A Charity Poker Fundraiser
+              </Link>
+            </div>
+          </section>
+        )}
+
+        {!isEmbed && (
           <>
             <SmarterConversionCta
               compact
