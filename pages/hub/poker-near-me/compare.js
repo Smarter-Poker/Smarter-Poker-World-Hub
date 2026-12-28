@@ -360,7 +360,7 @@ export default function PokerRoomComparePage({
   };
 
   const [gpsError, setGpsError] = useState('');
-  const [travel, liveGps] = useTravelGps({
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
     onPending(_explicit, precise) { setGpsStatus('loading'); setGpsError(precise ? '' : 'Trying Standard Accuracy…'); },
     onFix(pos) {
       const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude, radius: savedDiscovery()?.radius ?? 50 };
@@ -540,6 +540,7 @@ export default function PokerRoomComparePage({
                 {shareCopied ? 'Link Copied' : 'Copy Share Link'}
               </button>
               {gpsError && <p role={gpsStatus === "loading" ? "status" : "alert"} className="pnm-gps-status">{gpsError}</p>}
+              {gpsBlocked && <button type="button" className="pnm-cmp-tool-btn" onClick={() => window.location.reload()}>Reload After Permission Change</button>}
               {!liveGps && (
                 <button type="button" disabled={gpsStatus === 'loading'} onClick={handleRequestGps} className="pnm-cmp-tool-btn">
                   {gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}

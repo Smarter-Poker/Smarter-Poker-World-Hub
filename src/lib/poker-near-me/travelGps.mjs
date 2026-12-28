@@ -1,6 +1,10 @@
 import { milesFrom } from './localDiscovery.mjs';
 
 export function gpsMessage(error) {
+  // WebKit returns code 1 for both a document restriction and a permission
+  // denial. Never display raw browser text or attribute a refusal to the user.
+  if (error?.code === 1 && /origin does not have permission|permissions? policy/i.test(error.message || ''))
+    return 'Location Blocked By Page Policy. Reload And Retry.';
   if (error?.code === 1 || error?.name === 'NotAllowedError' || error?.name === 'SecurityError')
     return 'Location Access Blocked. Allow Location For This App, Then Retry.';
   if (error?.code === 3) return 'GPS Timed Out. Check Location Services And Retry.';
@@ -12,6 +16,7 @@ export function gpsMessage(error) {
 // direct tap may prompt. Resume a previously successful session on return.
 export function travelGps({ target, onFix, onFailure, onPending }) {
   const doc = target.document;
+  let attempt = 0;
   let generation = 0, watch, timer, resume = false, latest;
   function clear() {
     generation++;
@@ -26,6 +31,7 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
   }
   function start(explicit = true, precise = true) {
     stop();
+    if (explicit && precise) attempt++;
     if (doc.hidden) {
       // A suspended tab can finish loading after the user has switched apps.
       // Defer a known grant, never defer a user gesture that could prompt.
@@ -45,7 +51,9 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
         return start(explicit, false);
       }
       stop();
-      onFailure(gpsMessage(error), denied, explicit && !acquired);
+      const interactive = explicit && !acquired;
+      const prefix = interactive ? 'GPS Attempt ' + attempt + ' · ' : '';
+      onFailure(prefix + gpsMessage(error), denied, interactive);
     };
     const receive = position => {
       if (id !== generation || doc.hidden) return;

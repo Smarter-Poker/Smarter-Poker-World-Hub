@@ -1351,7 +1351,7 @@ export default function PokerNearMeLobby() {
     setLocationState('');
     setLocationToast(null);
   }, []);
-  const [travel, liveGps] = useTravelGps({
+  const [travel, liveGps, gpsBlocked] = useTravelGps({
     onPending(_explicit, precise) {
       setGpsLoading(true);
       setGpsError(precise ? null : 'Still Locating. Trying Standard Accuracy…');
@@ -2962,6 +2962,7 @@ export default function PokerNearMeLobby() {
         {/* ═══ SMART ENABLE LOCATION POPUP ═══ */}
                     {showEnablePopup && (
                 <LocationEnablePopup
+                    gpsBlocked={gpsBlocked}
                     gpsError={gpsError}
                     showEnablePopup={showEnablePopup}
                     setShowEnablePopup={setShowEnablePopup}
