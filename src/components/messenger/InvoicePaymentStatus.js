@@ -36,7 +36,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
             .catch(() => { if (active) setState('error'); });
         return () => { active = false; };
     }, [invoiceId, reload]);
-    if (state === 'superseded') return <div role="status">Replaced by a corrected weekly invoice. Nothing is due on this copy.</div>;
+    if (state === 'superseded') return <div role="status">Replaced By A Corrected Weekly Invoice. Nothing Is Due On This Copy.</div>;
     if (!invoiceId) return fallback ? <PayableInvoiceView row={fallback} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content} /> : null;
     const row = live || fallback || (state === 'loading' || state === 'error' ? BLANK : null);
     if (!row) return null;
@@ -70,7 +70,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
             refresh();
         }
     };
-    if (live?.carried > 0 && live.id === invoiceId) return <div role="status">{live.number} · {live.carried.toFixed(2)} chips carried to the next settlement. No payment due here.</div>;
+    if (live?.carried > 0 && live.id === invoiceId) return <div role="status">{live.number} · {live.carried.toFixed(2)} Chips Carried To The Next Settlement. No Payment Due Here.</div>;
     return <><PayableInvoiceView row={row} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content}
         live={state === 'loading' || state === 'error' ? { state, retry: refresh } : null}
         renderReceipts={current => <InvoiceReceiptDetails key={current.id} row={current} request={receivablesRequest} onChanged={state === 'ready' && live ? refresh : null} />}
@@ -78,7 +78,7 @@ export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme
         {state === 'ready' && live?.id === invoiceId && live.can_carry === true && live.remaining > 0 && live.remaining <= 100 &&
             <details style={{ padding: 12, color: C.text, background: C.card }}>
                 <summary style={{ cursor: 'pointer' }}>Carry Over Balance</summary>
-                <p>Apply {live.remaining.toFixed(2)} chips to the next weekly settlement instead of collecting this week. No chips move. This choice is final.</p>
+                <p>Apply {live.remaining.toFixed(2)} Chips To The Next Weekly Settlement Instead Of Collecting This Week. No Chips Move. This Choice Is Final.</p>
                 <button type="button" disabled={carrying} onClick={carry}>Confirm Carry Over</button>
             </details>}
         {carryError && <div role="alert">{carryError}</div>}

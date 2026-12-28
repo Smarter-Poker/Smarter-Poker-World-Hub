@@ -466,6 +466,6 @@ test('small receivable can be carried only by explicit confirmation, never as a 
     assert.equal(requests.length, 1);
     await press(tree, 'Confirm Carry Over');
     render(element()); await settle();
-    assert.match(text(render(element())), /50.00 chips carried/);
+    assert.match(text(render(element())), /50.00 Chips Carried/);
     assert.deepEqual(requests.filter(x => x.action !== 'status'), [{ action: 'carry_balance', invoiceId: row().id, expectedRemaining: 50 }]);
 });
