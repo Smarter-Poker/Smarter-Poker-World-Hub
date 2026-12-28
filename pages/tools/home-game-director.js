@@ -441,7 +441,7 @@ export default function HomeGameDirectorPage({
             {HOME_GAME_DIRECTOR_MODEL_LINE} Split Rule By Field Size: {HOME_GAME_PAYOUT_RULES.map((r) => r.rule).join('; ')}.
           </p>
           {!isEmbed && (
-            <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <div className="sd-tool-links">
               <button
                 type="button"
                 data-testid="print-blind-payout-sheet"
@@ -454,7 +454,7 @@ export default function HomeGameDirectorPage({
               >
                 Print 1-Page Blind &amp; Payout Sheet
               </button>
-              <span style={{ fontSize: 12, color: '#94a3b8' }}>
+              <span className="sd-tool-note">
                 Prints Clean Table Sheet With Blind Levels, Prize Pool &amp; Payout Ladder (Powered By Smarter.Poker)
               </span>
             </div>
