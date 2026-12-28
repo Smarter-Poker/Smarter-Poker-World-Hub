@@ -52,6 +52,179 @@ function sanitizeTaxAscii(val) {
   return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');
 }
 
+const MEMBER_TAG_RE = /\[member:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/i;
+
+function readAmountFlexible(dollarsVal, centsVal) {
+  if (centsVal !== undefined && centsVal !== null && Number.isFinite(Number(centsVal))) {
+    return Number(centsVal) / 100;
+  }
+  if (dollarsVal !== undefined && dollarsVal !== null && Number.isFinite(Number(dollarsVal))) {
+    return Number(dollarsVal);
+  }
+  return 0;
+}
+
+export function extractTrackedCardedCashSessions(rawSource = {}, extraSessions = [], targetYear = null) {
+  const root = rawSource?.data && typeof rawSource.data === 'object' ? rawSource.data : (rawSource || {});
+  const candidates = [
+    ...(Array.isArray(root.tracked_cash_sessions) ? root.tracked_cash_sessions : []),
+    ...(Array.isArray(root.cash_sessions) ? root.cash_sessions : []),
+    ...(Array.isArray(root.carded_cash_sessions) ? root.carded_cash_sessions : []),
+    ...(Array.isArray(root.sessions) ? root.sessions : []),
+    ...(Array.isArray(extraSessions) ? extraSessions : []),
+  ];
+
+  const seenIds = new Set();
+  const rows = [];
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const s = candidates[i];
+    if (!s || typeof s !== 'object') continue;
+
+    // Exclude tournament rows if mixed into generic sessions array
+    const kind = String(s.session_type || s.entry_type || s.kind || 'cash').toLowerCase();
+    if (kind === 'tournament' || kind === 'mtt') continue;
+
+    const sessionDate = s.session_date || s.check_out_at || s.ended_at || s.check_in_at || s.started_at || s.created_at || null;
+    if (targetYear && sessionDate) {
+      const parsedMs = Date.parse(String(sessionDate));
+      if (Number.isFinite(parsedMs)) {
+        const rowYear = new Date(parsedMs).getUTCFullYear();
+        const localYear = new Date(parsedMs).getFullYear();
+        if (rowYear !== Number(targetYear) && localYear !== Number(targetYear)) {
+          continue;
+        }
+      }
+    }
+
+    const noteBlob = [s.notes, s.reference, s.description, s.cage_notes, s.member_tag]
+      .filter((v) => typeof v === 'string' && v.trim())
+      .join(' ');
+    const tagMatch = noteBlob.match(MEMBER_TAG_RE);
+    const taggedMemberId = tagMatch ? tagMatch[1].toLowerCase() : null;
+    const explicitMemberId = s.member_id ? String(s.member_id).trim().toLowerCase() : null;
+    const resolvedMemberId = taggedMemberId || explicitMemberId || null;
+
+    const buyinAmount = readAmountFlexible(
+      s.buyin_amount ?? s.total_buyin ?? s.buy_in ?? s.cash_buyin ?? s.amount_in,
+      s.buyin_cents ?? s.total_buyin_cents ?? s.cash_buyin_cents
+    );
+    const cashoutAmount = readAmountFlexible(
+      s.cashout_amount ?? s.total_cashout ?? s.cash_out ?? s.cash_cashout ?? s.amount_out,
+      s.cashout_cents ?? s.total_cashout_cents ?? s.cash_out_cents
+    );
+    const netCashResult = (
+      s.net_cents != null
+      || s.net_cash_result != null
+      || s.net_result != null
+      || s.profit_loss != null
+    )
+      ? readAmountFlexible(
+          s.net_cash_result ?? s.net_result ?? s.profit_loss,
+          s.net_cents ?? s.net_cash_cents
+        )
+      : cashoutAmount - buyinAmount;
+
+    if (buyinAmount === 0 && cashoutAmount === 0 && netCashResult === 0 && !resolvedMemberId) {
+      continue;
+    }
+
+    const id = String(s.id || s.session_id || `cash-session-${i + 1}`);
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    rows.push({
+      id,
+      member_id: resolvedMemberId,
+      member_tag: resolvedMemberId ? `[member:${resolvedMemberId}]` : null,
+      venue_id: s.venue_id ?? null,
+      venue_name: sanitizeTaxAscii(s.venue_name || s.poker_venues?.name || 'Club Commander Room'),
+      session_date: sessionDate,
+      game_type: sanitizeTaxAscii(s.game_type || 'NLH').toUpperCase(),
+      stakes: sanitizeTaxAscii(s.stakes || ''),
+      buyin_amount: buyinAmount,
+      cashout_amount: cashoutAmount,
+      net_cash_result: netCashResult,
+    });
+  }
+
+  return rows;
+}
+
+export function extractTournamentTaxEntries(rawSource = {}, targetYear = null) {
+  const root = rawSource?.data && typeof rawSource.data === 'object' ? rawSource.data : (rawSource || {});
+  const rawList =
+    root.tournament_entries
+    || root.tournaments
+    || root.tournament_ledger
+    || root.mtt_entries
+    || [];
+  if (!Array.isArray(rawList)) return [];
+
+  const rows = [];
+  const seen = new Set();
+  for (let i = 0; i < rawList.length; i += 1) {
+    const t = rawList[i];
+    if (!t || typeof t !== 'object') continue;
+    const entryDate = t.entry_date || t.event_date || t.scheduled_start || t.created_at || null;
+    if (targetYear && entryDate) {
+      const ms = Date.parse(String(entryDate));
+      if (Number.isFinite(ms)) {
+        const utcYr = new Date(ms).getUTCFullYear();
+        const locYr = new Date(ms).getFullYear();
+        if (utcYr !== Number(targetYear) && locYr !== Number(targetYear)) continue;
+      }
+    }
+    const id = String(t.id || t.entry_id || `tourn-entry-${i + 1}`);
+    if (seen.has(id)) continue;
+    seen.add(id);
+
+    const buyin = readAmountFlexible(
+      t.total_buyin ?? ((Number(t.buyin_amount ?? t.buy_in ?? 0) || 0) + (Number(t.buyin_fee ?? t.fee_amount ?? 0) || 0)),
+      t.total_buyin_cents ?? t.buyin_cents
+    );
+    const payout = readAmountFlexible(
+      t.payout_amount ?? t.prize_amount ?? t.winnings ?? t.cashout_amount,
+      t.payout_cents ?? t.prize_cents
+    );
+    const netResult = (t.net_cents != null || t.net_result != null)
+      ? readAmountFlexible(t.net_result, t.net_cents)
+      : payout - buyin;
+
+    rows.push({
+      id,
+      tournament_name: sanitizeTaxAscii(t.tournament_name || t.event_name || t.name || 'Club Tournament'),
+      venue_name: sanitizeTaxAscii(t.venue_name || t.poker_venues?.name || 'Club Commander Room'),
+      entry_date: entryDate,
+      finish_position: Number(t.finish_position ?? t.place ?? 0) || null,
+      buyin_amount: buyin,
+      payout_amount: payout,
+      net_result: netResult,
+    });
+  }
+  return rows;
+}
+
+export function summarizeW2gFilings(w2gEvents = []) {
+  const list = Array.isArray(w2gEvents) ? w2gEvents : [];
+  return list.reduce(
+    (acc, ev) => ({
+      filings_count: acc.filings_count + 1,
+      total_gross_winnings: acc.total_gross_winnings + (Number(ev.gross_winnings) || 0),
+      total_buyin_deducted: acc.total_buyin_deducted + (Number(ev.buyin_amount) || 0),
+      total_net_reportable: acc.total_net_reportable + (Number(ev.net_reportable) || 0),
+      total_federal_withholding: acc.total_federal_withholding + (Number(ev.federal_withholding) || 0),
+    }),
+    {
+      filings_count: 0,
+      total_gross_winnings: 0,
+      total_buyin_deducted: 0,
+      total_net_reportable: 0,
+      total_federal_withholding: 0,
+    }
+  );
+}
+
 function normalizeW2gTaxEvent(ev, idx = 0) {
   if (!ev || typeof ev !== 'object') return null;
 
@@ -148,7 +321,7 @@ function formatUsd(amount, signed = false) {
   return `$${absFormatted}`;
 }
 
-export function normalizeTaxStatement(raw, fallbackYear) {
+export function normalizeTaxStatement(raw, fallbackYear, extraSessions = []) {
   const root = raw?.data && typeof raw.data === 'object' ? raw.data : (raw || {});
   const summary = (root.summary && typeof root.summary === 'object')
     ? root.summary
@@ -160,39 +333,114 @@ export function normalizeTaxStatement(raw, fallbackYear) {
     return 0;
   };
 
-  const cashBuyins = readMoney(
-    summary.cash_buyins ?? summary.cash_game_buyins ?? root.cash_buyins,
-    summary.cash_buyin_cents ?? root.cash_buyin_cents
-  );
-  const cashCashouts = readMoney(
-    summary.cash_cashouts ?? summary.cash_game_cashouts ?? root.cash_cashouts,
-    summary.cash_out_cents ?? root.cash_out_cents
-  );
-  const cashNet = (summary.cash_net_cents != null || Number.isFinite(Number(summary.cash_net)))
+  const resolvedYear = Number(root.year ?? fallbackYear) || fallbackYear;
+  const trackedCashSessions = extractTrackedCardedCashSessions(root, extraSessions, resolvedYear);
+  const tournamentEntries = extractTournamentTaxEntries(root, resolvedYear);
+
+  const itemizedCashBuyins = trackedCashSessions.reduce((s, r) => s + r.buyin_amount, 0);
+  const itemizedCashCashouts = trackedCashSessions.reduce((s, r) => s + r.cashout_amount, 0);
+  const itemizedCashNet = trackedCashSessions.reduce((s, r) => s + r.net_cash_result, 0);
+
+  const itemizedTournBuyins = tournamentEntries.reduce((s, r) => s + r.buyin_amount, 0);
+  const itemizedTournPayouts = tournamentEntries.reduce((s, r) => s + r.payout_amount, 0);
+  const itemizedTournNet = tournamentEntries.reduce((s, r) => s + r.net_result, 0);
+
+  const hasExplicitCashSummary =
+    summary.cash_buyins != null
+    || summary.cash_game_buyins != null
+    || root.cash_buyins != null
+    || summary.cash_buyin_cents != null
+    || root.cash_buyin_cents != null
+    || summary.cash_cashouts != null
+    || summary.cash_out_cents != null;
+
+  const cashBuyins = hasExplicitCashSummary
+    ? Math.max(
+        readMoney(
+          summary.cash_buyins ?? summary.cash_game_buyins ?? root.cash_buyins,
+          summary.cash_buyin_cents ?? root.cash_buyin_cents
+        ),
+        itemizedCashBuyins
+      )
+    : itemizedCashBuyins;
+  const cashCashouts = hasExplicitCashSummary
+    ? Math.max(
+        readMoney(
+          summary.cash_cashouts ?? summary.cash_game_cashouts ?? root.cash_cashouts,
+          summary.cash_out_cents ?? root.cash_out_cents
+        ),
+        itemizedCashCashouts
+      )
+    : itemizedCashCashouts;
+  const cashNet = (
+    hasExplicitCashSummary
+    && itemizedCashBuyins === 0
+    && itemizedCashCashouts === 0
+    && (summary.cash_net_cents != null || Number.isFinite(Number(summary.cash_net)))
+  )
     ? readMoney(summary.cash_net, summary.cash_net_cents)
-    : cashCashouts - cashBuyins;
+    : (trackedCashSessions.length > 0 && !hasExplicitCashSummary ? itemizedCashNet : cashCashouts - cashBuyins);
 
-  const tournamentBuyins = readMoney(
-    summary.tournament_buyins ?? root.tournament_buyins,
-    summary.tournament_buyin_cents ?? root.tournament_buyin_cents
-  );
-  const tournamentPayouts = readMoney(
-    summary.tournament_payouts ?? summary.tournament_cashouts ?? root.tournament_payouts,
-    summary.tournament_payout_cents ?? root.tournament_payout_cents
-  );
-  const tournamentNet = (summary.tournament_net_cents != null || Number.isFinite(Number(summary.tournament_net)))
+  const hasExplicitTournSummary =
+    summary.tournament_buyins != null
+    || root.tournament_buyins != null
+    || summary.tournament_buyin_cents != null
+    || root.tournament_buyin_cents != null
+    || summary.tournament_payouts != null
+    || summary.tournament_payout_cents != null;
+
+  const tournamentBuyins = hasExplicitTournSummary
+    ? Math.max(
+        readMoney(
+          summary.tournament_buyins ?? root.tournament_buyins,
+          summary.tournament_buyin_cents ?? root.tournament_buyin_cents
+        ),
+        itemizedTournBuyins
+      )
+    : itemizedTournBuyins;
+  const tournamentPayouts = hasExplicitTournSummary
+    ? Math.max(
+        readMoney(
+          summary.tournament_payouts ?? summary.tournament_cashouts ?? root.tournament_payouts,
+          summary.tournament_payout_cents ?? root.tournament_payout_cents
+        ),
+        itemizedTournPayouts
+      )
+    : itemizedTournPayouts;
+  const tournamentNet = (
+    hasExplicitTournSummary
+    && itemizedTournBuyins === 0
+    && itemizedTournPayouts === 0
+    && (summary.tournament_net_cents != null || Number.isFinite(Number(summary.tournament_net)))
+  )
     ? readMoney(summary.tournament_net, summary.tournament_net_cents)
-    : tournamentPayouts - tournamentBuyins;
+    : (tournamentEntries.length > 0 && !hasExplicitTournSummary ? itemizedTournNet : tournamentPayouts - tournamentBuyins);
 
-  const totalBuyins = (summary.total_buyin_cents != null || Number.isFinite(Number(summary.total_buyins)))
+  const unitedTotalBuyins = cashBuyins + tournamentBuyins;
+  const unitedTotalPayouts = cashCashouts + tournamentPayouts;
+  const unitedNetWinLoss = cashNet + tournamentNet;
+
+  const hasItemizedAdditions =
+    trackedCashSessions.length > 0 || tournamentEntries.length > 0;
+
+  const totalBuyins = (
+    !hasItemizedAdditions
+    && (summary.total_buyin_cents != null || Number.isFinite(Number(summary.total_buyins)))
+  )
     ? readMoney(summary.total_buyins, summary.total_buyin_cents)
-    : cashBuyins + tournamentBuyins;
-  const totalPayouts = (summary.total_payout_cents != null || Number.isFinite(Number(summary.total_cashouts ?? summary.total_payouts)))
+    : unitedTotalBuyins;
+  const totalPayouts = (
+    !hasItemizedAdditions
+    && (summary.total_payout_cents != null || Number.isFinite(Number(summary.total_cashouts ?? summary.total_payouts)))
+  )
     ? readMoney(summary.total_cashouts ?? summary.total_payouts, summary.total_payout_cents)
-    : cashCashouts + tournamentPayouts;
-  const netWinLoss = (summary.net_cents != null || Number.isFinite(Number(summary.net_win_loss ?? summary.total_net ?? summary.net_usd)))
+    : unitedTotalPayouts;
+  const netWinLoss = (
+    !hasItemizedAdditions
+    && (summary.net_cents != null || Number.isFinite(Number(summary.net_win_loss ?? summary.total_net ?? summary.net_usd)))
+  )
     ? readMoney(summary.net_win_loss ?? summary.total_net ?? summary.net_usd, summary.net_cents)
-    : cashNet + tournamentNet;
+    : unitedNetWinLoss;
 
   const rawVenues = root.venues || root.venue_breakdown || root.by_venue || [];
   const venues = Array.isArray(rawVenues)
@@ -259,15 +507,21 @@ export function normalizeTaxStatement(raw, fallbackYear) {
       })
     : [];
 
-  const resolvedNetCents = (summary.net_cents != null && Number.isFinite(Number(summary.net_cents)))
+  const w2gSummary = summarizeW2gFilings(w2gEvents);
+
+  const resolvedNetCents = (
+    !hasItemizedAdditions
+    && summary.net_cents != null
+    && Number.isFinite(Number(summary.net_cents))
+  )
     ? Math.round(Number(summary.net_cents))
-    : (root.totals?.net_cents != null && Number.isFinite(Number(root.totals.net_cents)))
+    : (!hasItemizedAdditions && root.totals?.net_cents != null && Number.isFinite(Number(root.totals.net_cents)))
       ? Math.round(Number(root.totals.net_cents))
       : Math.round(netWinLoss * 100);
   const resolvedPlayerId = root.player_id || summary.player_id || null;
 
   return {
-    year: Number(root.year ?? fallbackYear) || fallbackYear,
+    year: resolvedYear,
     player_id: resolvedPlayerId,
     player_name: root.player_name || root.display_name || null,
     generated_at: root.generated_at || null,
@@ -293,6 +547,9 @@ export function normalizeTaxStatement(raw, fallbackYear) {
     total_buyins: totalBuyins,
     total_payouts: totalPayouts,
     net_win_loss: netWinLoss,
+    tracked_cash_sessions: trackedCashSessions,
+    tournament_entries: tournamentEntries,
+    w2g_summary: w2gSummary,
     venues,
     w2g_events: w2gEvents,
     vouchers,
@@ -345,13 +602,17 @@ export default function PlayerTaxCenterPage() {
     async () => {
       const token = await resolveBearerToken();
       if (!token) return null;
-      const res = await fetch(
-        `/api/commander/player/tax-statement?year=${encodeURIComponent(selectedYear)}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
+      const headers = { Authorization: `Bearer ${token}` };
+      const [res, sessionsRes] = await Promise.all([
+        fetch(
+          `/api/commander/player/tax-statement?year=${encodeURIComponent(selectedYear)}`,
+          { headers, cache: 'no-store' }
+        ),
+        fetch('/api/commander/sessions?status=all&limit=200', {
+          headers,
           cache: 'no-store',
-        }
-      );
+        }).catch(() => null),
+      ]);
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.success === false) {
         throw new Error(
@@ -360,7 +621,15 @@ export default function PlayerTaxCenterPage() {
           || 'Could Not Load Certified Tax Statement'
         );
       }
-      return normalizeTaxStatement(json, selectedYear);
+      const sessionsJson = sessionsRes && sessionsRes.ok
+        ? await sessionsRes.json().catch(() => ({}))
+        : {};
+      const extraSessions = Array.isArray(sessionsJson?.data?.sessions)
+        ? sessionsJson.data.sessions
+        : Array.isArray(sessionsJson?.sessions)
+          ? sessionsJson.sessions
+          : [];
+      return normalizeTaxStatement(json, selectedYear, extraSessions);
     }
   );
 
@@ -547,7 +816,7 @@ export default function PlayerTaxCenterPage() {
           <header className="cmd-header-full text-white">
             <div className="max-w-3xl mx-auto px-4 py-5 flex items-center gap-3">
               <div className="cmd-icon-box w-12 h-12 flex items-center justify-center shrink-0">
-                <FileText className="w-6 h-6 text-[#86DAFF]" aria-hidden="true" />
+                <FileText className="w-6 h-6 text-[#3B82F6]" aria-hidden="true" />
               </div>
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold">{t('tax_center_title')}</h1>
@@ -604,7 +873,7 @@ export default function PlayerTaxCenterPage() {
                     onClick={handlePrintStatement}
                     className="cmd-btn cmd-btn-secondary px-3.5 py-2.5 text-xs font-bold flex items-center gap-1.5"
                   >
-                    <Printer className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                    <Printer className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
                     <span>Print CPA Statement</span>
                   </button>
                 </div>
@@ -642,7 +911,7 @@ export default function PlayerTaxCenterPage() {
 
             {loading ? (
               <div className="cmd-panel p-10 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-7 h-7 animate-spin text-[#22D3EE]" aria-hidden="true" />
+                <Loader2 className="w-7 h-7 animate-spin text-[#3B82F6]" aria-hidden="true" />
                 <span className="text-sm text-[#9FB3C8]">Compiling Certified {selectedYear} Ledger...</span>
               </div>
             ) : (
@@ -667,12 +936,12 @@ export default function PlayerTaxCenterPage() {
                     </div>
 
                     {activeStatement.verification_code ? (
-                      <div className="flex items-center gap-2 bg-[#0A1525] border border-[#22D3EE]/50 rounded-lg px-3 py-2">
+                      <div className="flex items-center gap-2 bg-[#0A1829] border border-[#0C55C0] rounded-lg px-3 py-2">
                         <div>
                           <div className="text-[10px] font-bold text-[#9FB3C8]">HMAC CPA Verification Code</div>
                           <div
                             data-testid="tax-statement-verification-code"
-                            className="font-mono text-sm font-extrabold text-[#86DAFF]"
+                            className="font-mono text-sm font-extrabold text-[#F2F7FF]"
                           >
                             {activeStatement.verification_code}
                           </div>
@@ -681,12 +950,12 @@ export default function PlayerTaxCenterPage() {
                           type="button"
                           onClick={() => handleCopyText(activeStatement.verification_code, 'CPA Verification Code')}
                           aria-label="Copy CPA Verification Code"
-                          className="p-2 rounded bg-[#132240] border border-[#445E77] hover:border-[#86DAFF] print:hidden"
+                          className="p-2 rounded bg-[#132A42] border border-[#1E3A5F] hover:border-[#3B82F6] print:hidden"
                         >
                           {copiedCode === activeStatement.verification_code ? (
                             <CheckCircle className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
                           ) : (
-                            <Copy className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                            <Copy className="w-4 h-4 text-[#BDD0E2]" aria-hidden="true" />
                           )}
                         </button>
                       </div>
@@ -738,7 +1007,7 @@ export default function PlayerTaxCenterPage() {
                 {/* Multi-Venue Breakdown */}
                 <section className="cmd-panel overflow-hidden" aria-labelledby="multi-venue-ledger-heading">
                   <div className="p-4 border-b border-[#445E77] flex items-center gap-2">
-                    <Building2 className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                    <Building2 className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
                     <h2 id="multi-venue-ledger-heading" className="font-semibold text-[#F2F7FF]">
                       Multi-Venue Win/Loss Breakdown
                     </h2>
@@ -791,18 +1060,175 @@ export default function PlayerTaxCenterPage() {
                   )}
                 </section>
 
+                {/* Tracked Carded Cash-Game Sessions ([member:<uuid>] Ledger, P4-14) */}
+                <section
+                  className="cmd-panel overflow-hidden"
+                  data-testid="tracked-carded-cash-sessions-section"
+                  aria-labelledby="tracked-cash-sessions-heading"
+                >
+                  <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
+                      <h2 id="tracked-cash-sessions-heading" className="font-semibold text-[#F2F7FF]">
+                        Tracked Carded Cash-Game Sessions
+                      </h2>
+                    </div>
+                    <span className="text-xs font-bold text-[#BDD0E2]">
+                      {`${activeStatement.tracked_cash_sessions.length} Carded Sessions`}
+                    </span>
+                  </div>
+
+                  {activeStatement.tracked_cash_sessions.length === 0 ? (
+                    <div className="p-6 text-center text-sm text-[#9FB3C8]">
+                      No Itemized Carded Cash-Game Sessions Recorded In {selectedYear}. Summary Totals Above Include Any Room-Certified Cash Aggregates.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#445E77]">
+                      {activeStatement.tracked_cash_sessions.map((cs) => (
+                        <div
+                          key={cs.id}
+                          data-testid={`tracked-cash-session-row-${cs.id}`}
+                          className="p-4 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-[#F2F7FF]">{cs.venue_name}</span>
+                                {cs.stakes && (
+                                  <span className="text-xs font-semibold text-[#BDD0E2]">
+                                    {`${cs.stakes} ${cs.game_type}`}
+                                  </span>
+                                )}
+                                {cs.member_tag && (
+                                  <span className="px-2 py-0.5 rounded bg-[#0A1829] border border-[#0C55C0] font-mono text-[11px] font-bold text-[#BDD0E2]">
+                                    {cs.member_tag}
+                                  </span>
+                                )}
+                              </div>
+                              {cs.session_date && (
+                                <div className="text-xs text-[#9FB3C8] mt-0.5">
+                                  {new Date(cs.session_date).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric',
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                            <div
+                              className="text-base font-extrabold tabular-nums"
+                              style={{ color: cs.net_cash_result >= 0 ? '#10B981' : '#EF4444' }}
+                            >
+                              {formatUsd(cs.net_cash_result, true)}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="cmd-inset rounded p-2">
+                              <span className="text-[#9FB3C8] block">Buy-Ins</span>
+                              <span className="font-bold text-[#F2F7FF] tabular-nums">{formatUsd(cs.buyin_amount)}</span>
+                            </div>
+                            <div className="cmd-inset rounded p-2">
+                              <span className="text-[#9FB3C8] block">Cash-Outs</span>
+                              <span className="font-bold text-[#F2F7FF] tabular-nums">{formatUsd(cs.cashout_amount)}</span>
+                            </div>
+                            <div className="cmd-inset rounded p-2">
+                              <span className="text-[#9FB3C8] block">Net Cash Result</span>
+                              <span className="font-bold text-[#F2F7FF] tabular-nums">{formatUsd(cs.net_cash_result, true)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Tournament Entries & Payouts Ledger (P4-14) */}
+                {activeStatement.tournament_entries.length > 0 && (
+                  <section
+                    className="cmd-panel overflow-hidden"
+                    data-testid="tournament-tax-entries-section"
+                    aria-labelledby="tournament-tax-entries-heading"
+                  >
+                    <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
+                        <h2 id="tournament-tax-entries-heading" className="font-semibold text-[#F2F7FF]">
+                          Tournament Entries &amp; Payouts Ledger
+                        </h2>
+                      </div>
+                      <span className="text-xs font-bold text-[#BDD0E2]">
+                        {`${activeStatement.tournament_entries.length} Entries`}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[#445E77]">
+                      {activeStatement.tournament_entries.map((te) => (
+                        <div key={te.id} className="p-4 flex items-center justify-between gap-3 flex-wrap">
+                          <div>
+                            <div className="font-bold text-[#F2F7FF]">{te.tournament_name}</div>
+                            <div className="text-xs text-[#9FB3C8]">
+                              {[
+                                te.venue_name,
+                                `Buy-In ${formatUsd(te.buyin_amount)}`,
+                                `Payout ${formatUsd(te.payout_amount)}`,
+                              ].join(' · ')}
+                            </div>
+                          </div>
+                          <div
+                            className="text-sm font-extrabold tabular-nums"
+                            style={{ color: te.net_result >= 0 ? '#10B981' : '#EF4444' }}
+                          >
+                            {formatUsd(te.net_result, true)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 {/* W-2G Reported Tax Events */}
                 <section className="cmd-panel overflow-hidden" aria-labelledby="w2g-events-heading">
                   <div className="p-4 border-b border-[#445E77] flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <DollarSign className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                      <DollarSign className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
                       <h2 id="w2g-events-heading" className="font-semibold text-[#F2F7FF]">
-                        IRS Form W-2G Reported Events
+                        IRS Form W-2G Reportable Filings Summary &amp; Events
                       </h2>
                     </div>
                     <span className="text-xs font-bold text-[#9FB3C8]">
                       {activeStatement.w2g_events.length} Reported
                     </span>
+                  </div>
+
+                  {/* W-2G Reportable Filings Summary Strip */}
+                  <div
+                    data-testid="w2g-filings-summary-strip"
+                    className="p-4 bg-[#040D18] border-b border-[#1E3A5F] grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs"
+                  >
+                    <div className="rounded-lg bg-[#0A1829] border border-[#1E3A5F] p-2.5">
+                      <span className="text-[#9FB3C8] block">W-2G Filings</span>
+                      <span className="text-sm font-extrabold text-[#F2F7FF] tabular-nums">
+                        {activeStatement.w2g_summary.filings_count}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-[#0A1829] border border-[#1E3A5F] p-2.5">
+                      <span className="text-[#9FB3C8] block">Gross W-2G Winnings</span>
+                      <span className="text-sm font-extrabold text-[#F2F7FF] tabular-nums">
+                        {formatUsd(activeStatement.w2g_summary.total_gross_winnings)}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-[#0A1829] border border-[#1E3A5F] p-2.5">
+                      <span className="text-[#9FB3C8] block">Net Reportable W-2G</span>
+                      <span className="text-sm font-extrabold text-[#F2F7FF] tabular-nums">
+                        {formatUsd(activeStatement.w2g_summary.total_net_reportable)}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-[#0A1829] border border-[#1E3A5F] p-2.5">
+                      <span className="text-[#9FB3C8] block">Federal Tax Withheld</span>
+                      <span className="text-sm font-extrabold text-[#F2F7FF] tabular-nums">
+                        {formatUsd(activeStatement.w2g_summary.total_federal_withholding)}
+                      </span>
+                    </div>
                   </div>
 
                   {activeStatement.w2g_events.length === 0 ? (
@@ -848,7 +1274,7 @@ export default function PlayerTaxCenterPage() {
                             {ev.tin_last4 && (
                               <span
                                 data-testid={`w2g-masked-tin-${ev.id}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-mono font-bold bg-[#0A1525] border border-[#22D3EE]/40 text-[#86DAFF]"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-mono font-bold bg-[#0A1829] border border-[#0C55C0] text-[#BDD0E2]"
                               >
                                 <span>TIN On File: ***-**-{ev.tin_last4}</span>
                               </span>
@@ -857,7 +1283,7 @@ export default function PlayerTaxCenterPage() {
                             {ev.signed_date_label && (
                               <span
                                 data-testid={`w2g-signed-badge-${ev.id}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#0C55C0]/25 border border-[#86DAFF]/40 text-[#BDD0E2]"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-[#0C55C0]/25 border border-[#3B82F6]/40 text-[#BDD0E2]"
                               >
                                 <CheckCircle className="w-3 h-3 text-[#10B981]" aria-hidden="true" />
                                 <span>{ev.signed_date_label}</span>
@@ -893,12 +1319,12 @@ export default function PlayerTaxCenterPage() {
                 >
                   <div className="p-4 border-b border-[#445E77] flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <Ticket className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                      <Ticket className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
                       <h2 id="satellite-vouchers-heading" className="font-semibold text-[#F2F7FF]">
                         Online-To-Live &amp; Room Satellite Vouchers
                       </h2>
                     </div>
-                    <span className="text-xs text-[#86DAFF] font-bold">
+                    <span className="text-xs text-[#BDD0E2] font-bold">
                       SAT-ARENA-* &amp; SAT-* Cage Ready
                     </span>
                   </div>
@@ -924,7 +1350,7 @@ export default function PlayerTaxCenterPage() {
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-mono text-sm font-extrabold text-[#86DAFF] bg-[#0A1525] border border-[#22D3EE]/40 px-2.5 py-1 rounded">
+                                <span className="font-mono text-sm font-extrabold text-[#F2F7FF] bg-[#0A1829] border border-[#0C55C0] px-2.5 py-1 rounded">
                                   {vc.code}
                                 </span>
                                 <span className={vc.is_arena_online ? 'cmd-badge cmd-badge-primary text-xs' : 'cmd-badge cmd-badge-chrome text-xs'}>
@@ -960,7 +1386,7 @@ export default function PlayerTaxCenterPage() {
                                 aria-label="Copy Satellite Voucher Code"
                                 className="cmd-btn cmd-btn-secondary px-3 py-2 text-xs font-bold flex items-center gap-1.5 print:hidden"
                               >
-                                <Copy className="w-3.5 h-3.5 text-[#86DAFF]" aria-hidden="true" />
+                                <Copy className="w-3.5 h-3.5 text-[#3B82F6]" aria-hidden="true" />
                                 <span>Copy</span>
                               </button>
                             </div>
@@ -971,13 +1397,30 @@ export default function PlayerTaxCenterPage() {
                   )}
                 </section>
 
+                {/* Printable CPA Tax Notice (P4-14) */}
+                <section
+                  data-testid="printable-cpa-tax-notice"
+                  aria-labelledby="cpa-tax-notice-heading"
+                  className="cmd-panel p-4 sm:p-5 space-y-2 border border-[#1E3A5F]"
+                >
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
+                    <h2 id="cpa-tax-notice-heading" className="font-semibold text-[#F2F7FF] text-sm">
+                      Printable CPA &amp; Tax Preparer Substantiation Notice
+                    </h2>
+                  </div>
+                  <p className="text-xs text-[#BDD0E2] leading-relaxed">
+                    This Certified Annual Win/Loss Statement Unites Tracked Carded Cash-Game Sessions ([member:uuid] Verified Cage &amp; Table Logs), Registered Tournament Entries And Payouts, And Official IRS Form W-2G Threshold Filings Recorded Across Participating Club Commander Venues For Tax Year {selectedYear}. Uncarded Cash Transactions Are Not Captured By Electronic Room Ledgers; Retain Contemporaneous Personal Session Logs Alongside Official Form W-2G Copies (Box 1 Gross Winnings &amp; Box 4 Federal Income Tax Withheld) For Federal And State Tax Preparation.
+                  </p>
+                </section>
+
                 {/* Verify Any Statement Code Lookup Form */}
                 <section
                   className="cmd-panel p-4 sm:p-5 space-y-3 print:hidden"
                   aria-labelledby="verify-statement-code-heading"
                 >
                   <div className="flex items-center gap-2">
-                    <Search className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                    <Search className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
                     <h2 id="verify-statement-code-heading" className="font-semibold text-[#F2F7FF]">
                       Verify Any Statement Code
                     </h2>

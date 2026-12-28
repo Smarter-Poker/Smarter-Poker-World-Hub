@@ -340,6 +340,19 @@ export function normalizeLiveSnapshotPayload(rawSnapshot) {
         id: String(t.id || `tournament-${idx + 1}`),
         name: sanitizeAscii(t.name || 'Club Poker Tournament'),
         game_type: sanitizeAscii(t.game_type || t.tournament_type || 'NLH').toUpperCase(),
+        tournament_type: sanitizeAscii(t.tournament_type || t.bounty_type || ''),
+        is_mystery_bounty: Boolean(
+          t.is_mystery_bounty
+          || t.has_mystery_bounty
+          || String(t.tournament_type || t.bounty_type || '').toLowerCase().includes('mystery')
+          || String(t.name || '').toLowerCase().includes('mystery bounty')
+        ),
+        mystery_bounty_top_prize: Number(t.mystery_bounty_top_prize ?? t.top_mystery_bounty ?? 0) || null,
+        mystery_bounty_reveals: Array.isArray(t.mystery_bounty_reveals)
+          ? t.mystery_bounty_reveals
+          : Array.isArray(t.mystery_reveals)
+            ? t.mystery_reveals
+            : [],
         status,
         is_live: isLive,
         scheduled_start: t.scheduled_start || t.start_time || null,
@@ -361,6 +374,9 @@ export function normalizeLiveSnapshotPayload(rawSnapshot) {
     cash_tables: cashTables,
     wait_bands: waitBands,
     tournaments,
+    mystery_bounty_reveals: Array.isArray(root.mystery_bounty_reveals)
+      ? root.mystery_bounty_reveals
+      : [],
     total_active_tables: Number(root.total_active_tables ?? cashTables.length) || cashTables.length,
     total_waiting:
       Number(root.total_waiting)

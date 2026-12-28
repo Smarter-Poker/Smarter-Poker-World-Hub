@@ -26,24 +26,31 @@ import {
   Wallet,
   Smartphone,
   CheckCircle,
+  WifiOff,
+  Sun,
 } from 'lucide-react';
-import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
+import { useRequireAuth, getAuthUser, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import { isSignedPlayerCardQr } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
+import {
+  saveOfflineMemberPass,
+  loadOfflineMemberPass,
+} from '../../../src/lib/commander/offlineMemberPassCache';
+import { ScannableQrSvg } from '../../../src/components/commander/player/TournamentExpressAndMysteryBounty.jsx';
 
 const QR_REFRESH_MS = 4 * 60 * 1000; // Refresh signed QR every 4 minutes while open
 
 const TIER_COLORS = {
-  standard: { bg: 'linear-gradient(135deg, #1E3A5F, #0EA5C6)', text: '#F2F7FF' },
-  bronze: { bg: 'linear-gradient(135deg, #2A4560, #0EA5C6)', text: '#F2F7FF' },
-  silver: { bg: 'linear-gradient(135deg, #4B5563, #9CA3AF)', text: '#F9FAFB' },
-  gold: { bg: 'linear-gradient(135deg, #0E7490, #86DAFF)', text: '#F2F7FF' },
-  vip: { bg: 'linear-gradient(135deg, #0C55C0, #38BDF8)', text: '#F2F7FF' },
-  platinum: { bg: 'linear-gradient(135deg, #1E3A5F, #60A5FA)', text: '#EBF5FF' },
-  diamond: { bg: 'linear-gradient(135deg, #0C55C0, #BFE9FF)', text: '#F2F7FF' },
+  standard: { bg: 'linear-gradient(135deg, #0A1829, #0C55C0)', text: '#F2F7FF' },
+  bronze: { bg: 'linear-gradient(135deg, #132A42, #1054AE)', text: '#F2F7FF' },
+  silver: { bg: 'linear-gradient(135deg, #334155, #64748B)', text: '#F9FAFB' },
+  gold: { bg: 'linear-gradient(135deg, #132A42, #2563EB)', text: '#F2F7FF' },
+  vip: { bg: 'linear-gradient(135deg, #0C55C0, #1054AE)', text: '#F2F7FF' },
+  platinum: { bg: 'linear-gradient(135deg, #1E3A5F, #3B82F6)', text: '#EBF5FF' },
+  diamond: { bg: 'linear-gradient(135deg, #0C55C0, #2563EB)', text: '#F2F7FF' },
 };
 
 export default function PlayerCard() {
@@ -57,10 +64,31 @@ export default function PlayerCard() {
   const [walletBusy, setWalletBusy] = useState(null);
   const [walletBanner, setWalletBanner] = useState(null);
   const [walletProbe, setWalletProbe] = useState(null);
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+  const [cachedOfflinePass, setCachedOfflinePass] = useState(null);
+  const [maxScanContrast, setMaxScanContrast] = useState(false);
   const qrSeqRef = useRef(0);
 
-  const { checking: authChecking } = useRequireAuth('/hub/commander/player-card');
+  const { user: authHookUser, checking: authChecking } = useRequireAuth('/hub/commander/player-card');
   useTrainingBus('player-card');
+
+  const currentUserId = authHookUser?.id
+    || (typeof getAuthUser === 'function' ? getAuthUser()?.id : null)
+    || null;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncOnline = () => setIsOffline(navigator.onLine === false);
+    syncOnline();
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
+  }, []);
 
   const resolveBearerToken = useCallback(async () => {
     try {
@@ -151,6 +179,36 @@ export default function PlayerCard() {
   const activeMembership = memberships.find((m) => String(m.venue_id) === String(selectedVenueId))
     || memberships[0]
     || null;
+
+  const resolvedUserId = String(currentUserId || player?.id || cmdProfile?.id || '').trim();
+
+  // Persist live member QR pass into per-user 30-day offline cache whenever live data loads (P4-27)
+  useEffect(() => {
+    if (!resolvedUserId) {
+      setCachedOfflinePass(null);
+      return;
+    }
+    if (memberships.length > 0) {
+      const holder = activeMembership
+        ? ([activeMembership.first_name, activeMembership.last_name].filter(Boolean).join(' ').trim()
+          || player?.display_name
+          || player?.full_name
+          || 'Commander Member')
+        : (player?.display_name || player?.full_name || 'Commander Member');
+      saveOfflineMemberPass(resolvedUserId, {
+        player_name: holder,
+        member_number: activeMembership?.member_number || null,
+        qr_code: activeMembership?.qr_code || null,
+        venue_id: activeMembership?.venue_id || selectedVenueId || '',
+        venue_name: activeMembership?.venue_name || 'Smarter.Poker Club Pass',
+        membership_tier: activeMembership?.membership_tier || 'bronze',
+        memberships,
+      });
+    }
+    setCachedOfflinePass(
+      loadOfflineMemberPass(resolvedUserId, { venueId: selectedVenueId || null })
+    );
+  }, [resolvedUserId, memberships, activeMembership, selectedVenueId, player?.display_name, player?.full_name]);
 
   const fetchSignedQr = useCallback(async () => {
     clearTimeout(qrTimerRef.current);
@@ -420,9 +478,9 @@ export default function PlayerCard() {
   if (recentSessionWithVenue?.stakes) rateTableParams.set('stakes', String(recentSessionWithVenue.stakes));
 
   const quickActions = [
-    { label: 'Join Waitlist', icon: Users, href: '/hub/commander/venues', color: '#1981EC' },
-    { label: 'My Rewards', icon: Gift, href: '/hub/commander/rewards', color: '#22D3EE' },
-    { label: 'Tournaments', icon: Trophy, href: '/hub/commander/tournaments', color: '#5AA9FF' },
+    { label: 'Join Waitlist', icon: Users, href: '/hub/commander/venues', color: '#0C55C0' },
+    { label: 'My Rewards', icon: Gift, href: '/hub/commander/rewards', color: '#3B82F6' },
+    { label: 'Tournaments', icon: Trophy, href: '/hub/commander/tournaments', color: '#2563EB' },
     { label: 'Session History', icon: Clock, href: '/hub/commander/history', color: '#10B981' },
     ...(recentVenueId
       ? [{ label: 'Rate Table', icon: Star, href: `/hub/commander/rate-table?${rateTableParams.toString()}`, color: '#EF4444' }]
@@ -454,12 +512,16 @@ export default function PlayerCard() {
   const achievementsList = cmdProfile?.achievements || [];
   const achievementsVal = stats?.achievements_count ?? achievementsList.length ?? 0;
 
-  if (loading) {
+  const showOfflineCachedPass = Boolean(
+    cachedOfflinePass?.qr_code && (isOffline || (!qrImageUrl && Boolean(qrError)))
+  );
+
+  if (loading && !showOfflineCachedPass) {
     return (
       <>
         {pageHead}
         <div className="cmd-page min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
-          <Loader2 size={32} color="#86DAFF" className="animate-spin" aria-hidden="true" />
+          <Loader2 size={32} color="#3B82F6" className="animate-spin" aria-hidden="true" />
         </div>
       </>
     );
@@ -469,11 +531,13 @@ export default function PlayerCard() {
     ? ([activeMembership.first_name, activeMembership.last_name].filter(Boolean).join(' ').trim()
       || player?.display_name
       || player?.full_name
+      || cachedOfflinePass?.player_name
       || 'Player')
-    : (player?.display_name || player?.full_name || 'Player');
+    : (player?.display_name || player?.full_name || cachedOfflinePass?.player_name || 'Player');
 
   const memberSinceDate = activeMembership?.created_at || player?.created_at || cmdProfile?.member_since;
   const memberNumberDisplay = activeMembership?.member_number
+    || cachedOfflinePass?.member_number
     || ((player?.id || cmdProfile?.id) ? String(player?.id || cmdProfile?.id).slice(0, 8).toUpperCase() : '-');
 
   return (
@@ -575,8 +639,8 @@ export default function PlayerCard() {
               </div>
             </div>
 
-            {/* Signed CMDPLR1 QR Code */}
-            <div style={{ background: 'white', margin: '0 16px 16px', borderRadius: 14, padding: 16, textAlign: 'center' }}>
+              {/* Signed CMDPLR1 QR Code Or Offline Casino Floor Cached Member Pass (P4-27) */}
+            <div style={{ background: 'white', margin: '0 16px 16px', borderRadius: 14, padding: maxScanContrast ? 20 : 16, textAlign: 'center' }}>
               {activeMembership?.restricted ? (
                 <div style={{ padding: '18px 12px', color: '#991B1B' }}>
                   <AlertCircle size={28} style={{ margin: '0 auto 8px' }} aria-hidden="true" />
@@ -585,19 +649,68 @@ export default function PlayerCard() {
                     Please See The Poker Room Front Desk For Assistance.
                   </div>
                 </div>
+              ) : showOfflineCachedPass ? (
+                <div data-testid="offline-cached-member-pass-view" className="space-y-3">
+                  <div
+                    data-testid="offline-casino-floor-badge"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0A1829] border border-[#0C55C0] text-[#F2F7FF] text-[11px] font-extrabold"
+                  >
+                    <WifiOff size={13} color="#3B82F6" aria-hidden="true" />
+                    <span>Offline Casino Floor Mode - Cached Member Pass</span>
+                  </div>
+
+                  <div className="flex justify-center">
+                    <ScannableQrSvg
+                      value={cachedOfflinePass.qr_code}
+                      pixelSize={184}
+                      maxContrast={maxScanContrast}
+                      ariaLabel="Cached Offline Member Pass QR Code"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      data-testid="max-scan-contrast-toggle"
+                      aria-pressed={maxScanContrast}
+                      onClick={() => setMaxScanContrast((prev) => !prev)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 border ${
+                        maxScanContrast
+                          ? 'bg-[#040D18] border-[#0C55C0] text-[#F2F7FF]'
+                          : 'bg-[#132A42] border-[#1E3A5F] text-[#F2F7FF]'
+                      }`}
+                    >
+                      <Sun size={13} aria-hidden="true" />
+                      <span>Max Scan Contrast</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fetchSignedQr()}
+                      disabled={qrLoading}
+                      className="px-3 py-1.5 rounded-lg bg-[#0C55C0] text-[#F2F7FF] text-xs font-extrabold inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw size={13} className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
+                      <span>Retry Live Sync</span>
+                    </button>
+                  </div>
+
+                  <div style={{ fontSize: 11, color: '#0A1829', fontWeight: 700 }}>
+                    {`${cachedOfflinePass.venue_name} - Ready For Kiosk And Front-Desk Scan`}
+                  </div>
+                </div>
               ) : (
                 <>
-                  <div style={{ display: 'inline-block', padding: 8, background: 'white', borderRadius: 8 }}>
+                  <div style={{ display: 'inline-block', padding: maxScanContrast ? 14 : 8, background: 'white', borderRadius: 8, border: maxScanContrast ? '3px solid #000000' : 'none' }}>
                     {qrImageUrl ? (
                       <div style={{ position: 'relative' }}>
                         <img
                           src={qrImageUrl}
                           alt="Player Check-In QR Code"
-                          width={180}
-                          height={180}
+                          width={maxScanContrast ? 204 : 180}
+                          height={maxScanContrast ? 204 : 180}
                           style={{ display: 'block' }}
                         />
-                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 6 }}>
                           <button
                             type="button"
                             onClick={() => fetchSignedQr()}
@@ -605,7 +718,16 @@ export default function PlayerCard() {
                             aria-label="Refresh Code"
                             style={{ background: '#0A1829', border: '1px solid #445E77', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                           >
-                            <RefreshCw size={14} color="#86DAFF" className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
+                            <RefreshCw size={14} color="#3B82F6" className={qrLoading ? 'animate-spin' : ''} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="max-scan-contrast-toggle"
+                            aria-pressed={maxScanContrast}
+                            onClick={() => setMaxScanContrast((prev) => !prev)}
+                            style={{ background: maxScanContrast ? '#040D18' : '#132A42', color: '#F2F7FF', border: '1px solid #0C55C0', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            Max Scan Contrast
                           </button>
                         </div>
                       </div>
@@ -630,7 +752,7 @@ export default function PlayerCard() {
                       </div>
                     )}
                   </div>
-                  <div style={{ marginTop: 8, fontSize: 12, color: '#2A4560' }}>
+                  <div style={{ marginTop: 8, fontSize: 12, color: '#132A42' }}>
                     Scan At Kiosk Or Show To Staff • Code Refreshes Automatically
                   </div>
                 </>
@@ -669,7 +791,7 @@ export default function PlayerCard() {
                 {walletProbe.geofenceEnabled && (
                   <span
                     data-testid="wallet-geofence-readiness-pill"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#22D3EE]/15 border border-[#86DAFF]/60 text-[#86DAFF] text-[11px] font-bold"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0C55C0]/20 border border-[#3B82F6]/60 text-[#BDD0E2] text-[11px] font-bold"
                   >
                     <MapPin size={12} aria-hidden="true" />
                     <span>
@@ -707,7 +829,7 @@ export default function PlayerCard() {
                 {walletBusy === 'google' ? (
                   <Loader2 size={18} className="animate-spin shrink-0" aria-hidden="true" />
                 ) : (
-                  <Wallet size={18} color="#22D3EE" className="shrink-0" aria-hidden="true" />
+                  <Wallet size={18} color="#3B82F6" className="shrink-0" aria-hidden="true" />
                 )}
                 <span className="text-[#F2F7FF]">{t('wallet_google_save')}</span>
               </button>
@@ -723,19 +845,19 @@ export default function PlayerCard() {
                     walletBanner.kind === 'success'
                       ? 'rgba(16, 185, 129, 0.12)'
                       : walletBanner.kind === 'info'
-                        ? 'rgba(34, 211, 238, 0.12)'
+                        ? 'rgba(12, 85, 192, 0.18)'
                         : 'rgba(239, 68, 68, 0.12)',
                   border:
                     walletBanner.kind === 'success'
                       ? '1px solid rgba(16, 185, 129, 0.4)'
                       : walletBanner.kind === 'info'
-                        ? '1px solid rgba(34, 211, 238, 0.4)'
+                        ? '1px solid rgba(59, 130, 246, 0.45)'
                         : '1px solid rgba(239, 68, 68, 0.4)',
                   color:
                     walletBanner.kind === 'success'
                       ? '#10B981'
                       : walletBanner.kind === 'info'
-                        ? '#86DAFF'
+                        ? '#BDD0E2'
                         : '#EF4444',
                 }}
               >
