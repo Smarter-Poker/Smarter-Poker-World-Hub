@@ -201,6 +201,23 @@ async function main() {
     process.exit(1);
   }
   console.log('[full-live-audit] /api/mcp get_home_game_host_kit: OK');
+  const planMcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'plan_home_game_tournament', arguments: { players: 18, buyin: 50, rebuys: 2, level_mins: 15 } },
+    }),
+  });
+  const planMcpJson = await planMcpRes.json();
+  const planPayload = planMcpJson?.result?.content?.[0]?.text ? JSON.parse(planMcpJson.result.content[0].text) : null;
+  if (!planMcpRes.ok || planMcpJson?.error || planPayload?.prizePoolUsd !== 1000) {
+    console.error('[full-live-audit] FAIL /api/mcp plan_home_game_tournament:', JSON.stringify(planMcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp plan_home_game_tournament: OK (prizePoolUsd=1000)');
   const rssRes = await fetch(`${BASE_URL}/api/feeds/home-games.xml`);
   const rssBody = await rssRes.text();
   const rssItems = (rssBody.match(/<item>/g) || []).length;
