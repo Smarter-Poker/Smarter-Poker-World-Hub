@@ -22,7 +22,7 @@ export const PNM_HEADERS = Object.freeze({
     help: [
       'Find live poker rooms, casinos, card rooms, home games and tournaments near you.',
       'Search a city, venue, tour or series, or turn on your location to sort everything by distance. Choose a destination below to open it.',
-      'Public Venues counts every listed room. Live Count shows reported cash tables only when a room publishes them, so a room that does not report reads Not Reported instead of zero.',
+      'Listed cash games show published stakes. Live and approximate table counts refer to the room. Tournament start times use the venue’s local time.',
     ],
   },
   venues: {
