@@ -15,7 +15,7 @@ export default function AccountingStatementCard({ document, theme: C, variant = 
     ] : [
         ...weeklyClubStatementRows(totals.weekly_club_details, totals.rake_earned),
         ['Rakeback funding', totals.total_rake_funding],
-        ['Paid to agents and players', totals.total_paid_by_club], ['Retained by club', totals.retained_by_club],
+        ['Direct club payments', totals.total_paid_by_club], ['Retained before owner wallet funding', totals.retained_by_club],
     ];
     const button = { background: 'transparent', border: `1px solid ${C.border}`, color: C.blue, borderRadius: 8, padding: '10px 12px', cursor: 'pointer' };
     return <article aria-label="Weekly Statement" data-document-design={variant} style={{ color: C.text, background: C.card,
@@ -35,7 +35,7 @@ export default function AccountingStatementCard({ document, theme: C, variant = 
                     fontSize: variant === 'overview' ? 23 : 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{statementAmount(value)}</dd>
             </div>)}
         </dl>
-        {!agent && <p style={{ fontSize: 12, lineHeight: 1.6, color: C.textSec }}>{totals.weekly_club_details?.settlement?.weekly_collection ? 'The weekly amount includes club rakeback. Invoice Unpaid shows the balance after advances and recorded payments.' : 'Full Weekly Net Summarizes The Week And Is Not An Additional Payment Request. Invoice Unpaid Shows The Separate Invoice Balance After Recorded Payments. Unavailable Figures Are Not Assumed To Be Zero.'}</p>}
+        {!agent && <p style={{ fontSize: 12, lineHeight: 1.6, color: C.textSec }}>{totals.weekly_club_details?.settlement?.weekly_collection ? 'The weekly result includes club rakeback. Only the invoice balance reflects advances and recorded payments. Open the invoice for the current balance.' : 'Full Weekly Net Summarizes The Week And Is Not An Additional Payment Request. Open The Invoice For The Current Balance. Unavailable Figures Are Not Assumed To Be Zero.'}</p>}
         {agent && <details open={variant === 'ledger'}>
             <summary style={{ color: C.blue, cursor: 'pointer', padding: '8px 0' }}>Personal And Downline Detail · {report.people?.length || 0} People</summary>
             <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
