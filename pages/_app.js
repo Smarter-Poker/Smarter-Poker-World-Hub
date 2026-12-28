@@ -7,7 +7,7 @@ import '../src/components/messenger/dock/MessengerDock.css';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { getAuthUser } from '../src/lib/authUtils';
-import { vipPriorKey } from '../src/lib/store/vipArrival.mjs';
+import { vipPriorKey } from '../src/lib/store/phoneWelcomeOfferTerms.mjs';
 import '../src/lib/server-stability'; // Server-side crash prevention (dev mode only)
 import '../src/lib/hmr-reconnect-guard'; // Client-side HMR death loop prevention (dev mode only)
 import '../src/lib/iosHaptics'; // navigator.vibrate on iOS, where WebKit has never shipped it

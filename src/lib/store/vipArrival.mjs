@@ -32,11 +32,6 @@ export function vipLanding(source, account) {
   return { destination: path && !blocked ? path : '/hub', tour };
 }
 
-// An abandoned checkout must not carry an earlier login's destination into a new one.
-export function vipPriorKey(user) {
-  return user?.id && user.last_sign_in_at ? 'vip-prior:' + user.id + ':' + user.last_sign_in_at : null;
-}
-
 export function firstVipSession(user, account) {
   if (!account || account !== user?.id) return false;
   const login = Date.parse(user.last_sign_in_at);

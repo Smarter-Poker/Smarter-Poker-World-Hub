@@ -400,7 +400,8 @@ test('VIP arrival requires both posted rewards and a matching complete checkout'
 });
 
 test('VIP origin is scoped to a login and delayed email confirmation can start the first tour', async () => {
-  const { firstVipSession, vipPriorKey } = await import('../src/lib/store/vipArrival.mjs');
+  const { vipPriorKey } = await import('../src/lib/store/phoneWelcomeOfferTerms.mjs');
+  const { firstVipSession } = await import('../src/lib/store/vipArrival.mjs');
   const user = { id: 'player', created_at: '2026-12-28T01:00Z', last_sign_in_at: '2026-12-28T01:20Z', email_confirmed_at: '2026-12-28T01:20Z' };
   const later = { ...user, last_sign_in_at: '2026-12-29T01:00Z' };
   assert.equal(firstVipSession(user, 'player'), true);

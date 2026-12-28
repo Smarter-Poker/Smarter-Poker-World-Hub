@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { arrivalSession, vipLanding, firstVipSession, vipPriorKey } from '../../lib/store/vipArrival.mjs';
+import { arrivalSession, vipLanding, firstVipSession } from '../../lib/store/vipArrival.mjs';
 import { createPortal } from 'react-dom';
-import { safeHubReturnPath } from '../../lib/store/phoneWelcomeOfferTerms.mjs';
+import { safeHubReturnPath, vipPriorKey } from '../../lib/store/phoneWelcomeOfferTerms.mjs';
 
 export function rememberVipOrigin(account, session, next, user) {
   try {
