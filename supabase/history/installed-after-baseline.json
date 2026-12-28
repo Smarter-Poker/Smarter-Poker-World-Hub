@@ -3351,12 +3351,6 @@
       "installedName": "micro_task_diamonds_to_chips_one_door"
     },
     {
-      "path": "supabase/migrations/20261227174226_micro_task_owner_ops_rls_probe.sql",
-      "sha256": "2f462ac28635e1bc01a2cbf283ebfb4c52fcc5ed67c46d398af424071da725a6",
-      "installedVersion": "20261227174226",
-      "installedName": "micro_task_owner_ops_rls_probe"
-    },
-    {
       "path": "supabase/migrations/20261227174300_micro_task_owner_ops_tables_probe.sql",
       "sha256": "3cef8ce8458adfe842cbc887f7f2893718bd6986c75cb14f5fe34133d37dc278",
       "installedVersion": "20261227174300",
