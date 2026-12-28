@@ -578,17 +578,29 @@ export function shownTaskKeys(offers, savedIds = []) {
 }
 
 /**
+ * The key the list opens on: Easy when it holds a task besides our own survey that this
+ * player can do here, and Highest Pay otherwise. Opened on the survey alone, the list read
+ * as "no tasks" to a player who had seventeen others (live check, 2026-12-27).
+ */
+export function openingTaskKey(feed) {
+  const easy = hideCompletedOffers(feed?.offers, feed?.completed).some((offer) => offer.effort === 'easy'
+    && offer.deviceMatch !== false && !isFeaturedPlayerSurvey(offer));
+  return easy ? 'easy' : 'top';
+}
+
+/**
  * The tasks under one key, and how many more another device could do. A search
  * looks through every task, whichever key is lit.
  */
-export function listTasks(feed, { key = 'easy', query = '', savedIds = [], allDevices = false } = {}) {
+export function listTasks(feed, { key = 'easy', query = '', savedIds = [], allDevices = false, surveyFirst = false } = {}) {
   const saved = new Set(savedIds);
   const searching = Boolean(String(query).trim());
   const wanted = hideCompletedOffers(feed?.offers, feed?.completed)
     .filter((offer) => (searching ? offerMatchesSearch(offer, query) : KEY_SHOWS[key](offer, saved)));
   const tasks = allDevices ? wanted : wanted.filter((offer) => offer.deviceMatch !== false);
   if (key === 'top' && !searching) {
-    tasks.sort((a, b) => diamondsOf(b) - diamondsOf(a) || a.id.localeCompare(b.id));
+    const lead = (offer) => Number(surveyFirst && isFeaturedPlayerSurvey(offer));
+    tasks.sort((a, b) => lead(b) - lead(a) || diamondsOf(b) - diamondsOf(a) || a.id.localeCompare(b.id));
   }
   return { tasks: dedupeAdjacentOfferArt(tasks), elsewhere: wanted.length - tasks.length };
 }

@@ -136,7 +136,7 @@ test('tasks like the one that just paid lead the easy list, and slow surveys are
   assert.deepEqual(becausePicks(feed).map((offer) => offer.id), ['p:a']);
   assert.deepEqual([feed.because.title, feed.surveysPending], ['Because You Finished Quiz', true]);
   assert.deepEqual([readFeedPayload({}).because, readFeedPayload({}).surveysPending, becausePicks(readFeedPayload({}))], [null, false, []]);
-  assert.match(PAGE, /lit\.id === 'easy' && !searching \? becausePicks\(feed\) : \[\]/);
+  assert.match(PAGE, /\(lit\.id === 'easy' \|\| opening\) && !searching \? becausePicks\(feed\) : \[\]/);
   assert.match(PAGE, /if \(!surveysPending \|\| surveysReadAgainRef\.current\) return undefined;/);
 });
 
@@ -251,6 +251,26 @@ test('what a browser remembers belongs to one player', async () => {
     assert.equal(mine.store.has('smarter-earn-feed-favorites-to-send:first'), false);
   } finally {
     mine.close();
+  }
+});
+
+// 2026-12-27: no reviewed partner task was easy, so a phone opened on our own survey
+// alone while seventeen other tasks stood under the next key.
+test('the list never opens on Easy when it holds nothing but our own survey', async () => {
+  const survey = row('player-survey', { id: 'smarterpoker:player-survey', provider: 'smarterpoker', category: 'surveys', payoutDiamonds: 1000, featured: true });
+  const offers = [survey, row('m', { effort: 'medium' }), row('l', { effort: 'long', payoutDiamonds: 9000 }), row('away', { deviceMatch: false })];
+  const feed = readFeedPayload({ offers });
+  assert.equal(feedClient.openingTaskKey(feed), 'top');
+  assert.equal(feedClient.openingTaskKey(readFeedPayload({ offers: [...offers, row('near')] })), 'easy');
+  const top = (surveyFirst) => listTasks(feed, { key: 'top', surveyFirst }).tasks.map((offer) => offer.id);
+  assert.deepEqual(top(true), ['smarterpoker:player-survey', 'p:l', 'p:m'], 'our survey leads the list that opens');
+  assert.deepEqual(top(false), ['p:l', 'smarterpoker:player-survey', 'p:m'], 'a pressed key is by pay alone');
+  const page = await mountEarnFeed({ feed: { userId: 'u', offers } });
+  try {
+    assert.match(page.text(), /Task l/, 'a partner task is on the page that opens');
+    assert.match(page.text(), /Task m/);
+  } finally {
+    page.close();
   }
 });
 

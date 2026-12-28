@@ -184,6 +184,17 @@ test('it is a second job of the menu check: no new schedule, one credential step
   assert.match(entry, /promotions-phone-check/);
 });
 
+test('a list with only our survey always fails, and the words say whether the feed or the page hid the rest', async () => {
+  const { onlyTheSurvey, partnerTasksIn } = await import('../scripts/qualification/promotionsLiveExpectations.mjs');
+  const survey = { id: 'smarterpoker:player-survey', provider: 'smarterpoker' };
+  assert.equal(partnerTasksIn([survey, { provider: 'torox' }, null]), 1);
+  for (const none of [[survey], [], undefined]) assert.equal(partnerTasksIn(none), 0);
+  assert.match(onlyTheSurvey({ partnerTasks: 28, key: 'Easy' }), /holds 28 partner tasks .* opened on "Easy" lists only the player survey/);
+  assert.match(onlyTheSurvey({ partnerTasks: 0, key: 'Highest Pay' }), /no partner task for this phone/);
+  const script = read('scripts/qualification/promotionsLive.mjs');
+  assert.match(script, /if \(!\(await task\.count\(\)\)\) \{[\s\S]{0,300}throw new Named\('tasks-missing', onlyTheSurvey\(/, 'no partner card on the page is never a pass');
+});
+
 test('the check never agrees to the terms, and new terms never hide the page from it', async () => {
   const { pastTheTerms, readsTheTerms } = await import('../scripts/qualification/promotionsLiveExpectations.mjs');
   const db = 'https://kuklfnapbkmacvwxktbh.supabase.co/rest/v1/';
