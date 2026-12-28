@@ -498,6 +498,12 @@ export default function HomeGamesByState({
             }).replace(/</g, '\\u003c'),
           }}
         />
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title={`Poker Home Games In ${stateName} RSS - Smarter.Poker`}
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           // F119: g.name is user-authored. See [slug].js for threat model.

@@ -384,6 +384,12 @@ export default function HomeGamesByCity({
             }).replace(/</g, '\\u003c'),
           }}
         />
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title={`Poker Home Games In ${cityTitle}, ${stateCode} RSS - Smarter.Poker`}
+          href="https://smarter.poker/api/feeds/home-games.xml"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

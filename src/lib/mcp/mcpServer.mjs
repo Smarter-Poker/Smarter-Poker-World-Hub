@@ -8808,6 +8808,11 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           vsClubGG: `${base}/club-commander/vs-clubgg`,
           vsPPPoker: `${base}/club-commander/vs-pppoker`,
         },
+        eventGuides: {
+          corporateEvents: `${base}/club-commander/corporate-and-office-poker-nights`,
+          collegePoker: `${base}/club-commander/college-and-fraternity-poker-nights`,
+          privateEvents: `${base}/club-commander/bachelor-party-and-private-event-poker`,
+        },
         international: {
           es: `${base}/es/juegos-poker-caseros`,
           pt: `${base}/pt/jogos-poker-caseiros`,

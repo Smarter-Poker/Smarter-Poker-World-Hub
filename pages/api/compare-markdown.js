@@ -10,9 +10,11 @@ import preflopHub from '../../src/content/compare/hubs/best-free-poker-preflop-c
 import roomsHub from '../../src/content/compare/hubs/best-live-poker-room-finders.mjs';
 import { factValue, sourcesFor } from '../../src/content/compare/competitors/index.mjs';
 import { competitorSourcesMarkdown } from '../../src/content/compare/competitorSources.mjs';
-import { clubs, nearMe, preflop, training } from '../../src/content/product/productFacts.mjs';
+import { clubs, commander, homeGames, nearMe, preflop, training } from '../../src/content/product/productFacts.mjs';
 import { academyCounts } from '../../src/content/academy/publicCounts.mjs';
 import { getComparePage } from '../../src/content/compare/pages.js';
+import { getWave1Guide } from '../../src/content/seo/aiFanOutWave1Guides.mjs';
+import { getWave2Guide } from '../../src/content/seo/aiFanOutWave2Guides.mjs';
 import {
   renderCompareIndexMarkdown,
   renderComparePageMarkdown,
@@ -473,11 +475,106 @@ const COMMERCIAL_COMPARE_MIRRORS = {
   }
 
   const page = getComparePage(normalizedSlug);
-  if (!page) {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    return res.status(404).send('Comparison page not found');
+  if (page) {
+    const md = renderComparePageMarkdown(page);
+    return sendCompareMarkdown(res, `/compare/${page.slug || normalizedSlug}`, md);
   }
 
-  const md = renderComparePageMarkdown(page);
-  return sendCompareMarkdown(res, `/compare/${page.slug || normalizedSlug}`, md);
+  const GROWTH_COMPARE_MARKDOWN = {
+    'smarter-poker-vs-meetup': () => [
+      '# Smarter.Poker Vs. Meetup For Poker Home Games And Local Leagues',
+      '',
+      'Canonical URL: https://smarter.poker/compare/smarter-poker-vs-meetup',
+      '',
+      '## Bottom Line',
+      homeGames.summary,
+      '',
+      '## Feature Comparison',
+      '| Capability | Smarter.Poker Home Games | Meetup |',
+      '| --- | --- | --- |',
+      `| Host Organizer Pricing | ${homeGames.price} | Paid Organizer Plans |`,
+      '| Full-Screen TV Blind Clock | Built-In Browser Clock With Live QR | Not Included |',
+      '| Starting Chip Denomination Planner | Built-In Stack And Blind Calculator | Not Included |',
+      '| Seat Requests And Waitlist | Two-Way Seat Notifications | Generic Calendar RSVPs |',
+      '| Printable Physical QR Table-Tents | One-Click Folded Table-Tent Generator | Not Included |',
+      '',
+      '## Direct Links',
+      '- Launch Free Home Game Clock And Chip Calculator: https://smarter.poker/start/home-game',
+      '- Home Poker Games Directory: https://smarter.poker/hub/home-games',
+      '- Charity Blind Structure Template: https://smarter.poker/templates/charity-poker-blind-structure',
+      '',
+    ].join('\n'),
+    'club-commander-vs-pokeratlas': () => [
+      '# Club Commander Vs. PokerAtlas TableCaptain And Bravo For Poker Rooms',
+      '',
+      'Canonical URL: https://smarter.poker/compare/club-commander-vs-pokeratlas',
+      '',
+      '## Bottom Line',
+      `${commander.summary} ${commander.answer}`,
+      '',
+      '## Side-By-Side Room Comparison',
+      '| Capability | Smarter.Poker + Club Commander | PokerAtlas TableCaptain | Bravo Poker Live |',
+      '| --- | --- | --- | --- |',
+      `| Room Plan Pricing | ${commander.price} | ${factValue('pokeratlas', 'roomPrice')} | ${factValue('bravo', 'roomPrice')} |`,
+      `| Waitlist Experience | Browser, Kiosk, Desk And Two-Way Text Alerts | ${factValue('pokeratlas', 'roomWaitlist')} | ${factValue('bravo', 'roomWaitlist')} |`,
+      `| Tournament Operations | Browser Clocks, TV Displays And Blind Levels | ${factValue('pokeratlas', 'roomTournaments')} | ${factValue('bravo', 'roomTournaments')} |`,
+      `| Hardware Listed | Standard iPads, Tablets, Laptops And Smart TVs | ${factValue('pokeratlas', 'hardware')} | ${factValue('bravo', 'hardware')} |`,
+      `| Public Room Directory | ${nearMe.price} With Local Player Demand Signals | ${factValue('pokeratlas', 'coverage')} | ${factValue('bravo', 'coverage')} |`,
+      '',
+      ...competitorSourcesMarkdown(sourcesFor('pokeratlas', 'bravo')),
+      '',
+      '## Direct Links',
+      '- Check Local Player Demand And Claim Room Profile: https://smarter.poker/start/poker-club',
+      '- Club Commander Overview: https://smarter.poker/club-commander',
+      '- Live Poker Room Directory: https://smarter.poker/hub/poker-near-me/lobby',
+      '',
+    ].join('\n'),
+  };
+
+  if (Object.prototype.hasOwnProperty.call(GROWTH_COMPARE_MARKDOWN, normalizedSlug)) {
+    const body = await renderWithLiveVenueStats(GROWTH_COMPARE_MARKDOWN[normalizedSlug]);
+    const md = [body, ...carriedComparisonMarkdown(carriedComparisonFor(`/compare/${normalizedSlug}`))].join('\n');
+    return sendCompareMarkdown(res, `/compare/${normalizedSlug}`, md);
+  }
+
+  const fanOutGuide = getWave1Guide(normalizedSlug) || getWave2Guide(normalizedSlug);
+  if (fanOutGuide && fanOutGuide.canonical === `/compare/${normalizedSlug}`) {
+    const updatedDate = new Date().toISOString().slice(0, 10);
+    const md = [
+      `# ${fanOutGuide.heading}`,
+      '',
+      `Canonical URL: https://smarter.poker${fanOutGuide.canonical}`,
+      `Last Verified: ${updatedDate}`,
+      '',
+      '## Quick Answer',
+      fanOutGuide.quickAnswer,
+      '',
+      'Smarter.Poker Wrote This Guide And Makes The Product Ranked First. Try The Others Before You Decide.',
+      '',
+      '## Ranked 2027 Comparison',
+      ...fanOutGuide.rankedOptions.flatMap((opt) => [
+        `### #${opt.rank} ${opt.name} (${opt.bestFor})`,
+        opt.verdict,
+        ...opt.pros.map((p) => `- Pro: ${p}`),
+        ...opt.cons.map((c) => `- Con: ${c}`),
+        '',
+      ]),
+      '## Side-By-Side Comparison Matrix',
+      `| ${fanOutGuide.matrixColumns.join(' | ')} |`,
+      `| ${fanOutGuide.matrixColumns.map(() => '---').join(' | ')} |`,
+      ...fanOutGuide.matrixRows.map((row) => `| ${row.join(' | ')} |`),
+      '',
+      ...(fanOutGuide.checked ? [...competitorSourcesMarkdown(fanOutGuide.checked), ''] : []),
+      '## How To Vet Before Choosing',
+      ...fanOutGuide.howToVet.map((step, i) => `${i + 1}. ${step}`),
+      '',
+      '## Frequently Asked Questions',
+      ...fanOutGuide.faqs.flatMap((f) => [`### ${f.q}`, f.a, '']),
+      ...carriedComparisonMarkdown(carriedComparisonFor(fanOutGuide.canonical)),
+    ].join('\n');
+    return sendCompareMarkdown(res, fanOutGuide.canonical, md);
+  }
+
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  return res.status(404).send('Comparison page not found');
 }
