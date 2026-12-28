@@ -2607,7 +2607,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                     <div style={{ color: C.textSec, textAlign: 'center', padding: '32px 16px' }}>
                         <div style={{ fontSize: 28, marginBottom: 8 }}>📢</div>
                         <p style={{ margin: 0, fontWeight: 600, color: C.text }}>
-                            {rows.some(r => !r.is_deleted) ? 'No Matching Notices' : 'No Notices Yet'}
+                            {rows.some(r => !r.is_deleted) ? 'No Matching Notices' : 'No New Posts Today'}
                         </p>
                         <p style={{ margin: '6px 0 0', fontSize: 12 }}>
                             {roleCounts.total > 0
