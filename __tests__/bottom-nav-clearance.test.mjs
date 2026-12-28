@@ -302,3 +302,17 @@ test('the app shell resolves a world footer, one spacer, and the Club Arena boun
   assert.match(nav, /overflow: 'hidden'/);
   assert.match(nav, /position: 'fixed'/);
 });
+
+test('detail pages leave the dock reserve to the app shell', () => {
+  for (const route of [
+    '[orbId]', 'my-venues', 'social-pages/[pageId]', 'home-games/[slug]',
+    'trivia/quiz/index', 'trivia/quiz/[topic]',
+  ]) {
+    const source = fs.readFileSync(path.join(ROOT, 'pages/hub', route + '.js'), 'utf8');
+    assert.doesNotMatch(
+      source,
+      /paddingBottom:\s*(?:70|72)\b|padding-bottom:\s*80px|padding:\s*['"](?:24px 16px 120px|20px 16px 80px)['"]/,
+      route
+    );
+  }
+});

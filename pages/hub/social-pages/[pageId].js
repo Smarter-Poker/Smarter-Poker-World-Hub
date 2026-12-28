@@ -2218,7 +2218,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
             <UniversalHeader pageDepth={2} />
 
             <div style={{
-                minHeight: '100vh', background: C.bg, paddingBottom: 72,
+                minHeight: '100vh', background: C.bg, paddingBottom: 12,
                 fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif",
             }}>
                 {/* Cover */}
