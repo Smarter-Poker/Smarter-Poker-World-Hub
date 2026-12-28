@@ -713,8 +713,10 @@ export const MENU_CONFIGS = {
             // HamburgerMenu adds its own "Page Tutorial" row for every registered
             // route, so a second row here would be a duplicate.
             createMenuItem.section('Preferences'),
+            ...(state.manualOnly ? [] : [
             createMenuItem.toggle('Geofence Alerts', state.geofenceAlerts !== false, handlers.setGeofenceAlerts, 'Get Notified When Near Poker Venues'),
             createMenuItem.toggle('Location Services', state.locationEnabled !== false, handlers.setLocationEnabled),
+            ]),
             createMenuItem.toggle('Show Newcomer-Friendly', state.showNewcomerFriendly !== false, handlers.setShowNewcomerFriendly)
         ],
         bottomLinks: [

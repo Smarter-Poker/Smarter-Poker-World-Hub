@@ -82,6 +82,8 @@ import {
 // Dynamic import — 2D lobby background (client-only, no SSR)
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
 import { scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
+import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
+import { manualOnly } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import { savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
@@ -1241,7 +1243,7 @@ export default function PokerNearMeLobby() {
     // the handler fires setState on an unmounted component).
     let permStatus = null;
     let unmounted = false;
-    if (typeof navigator !== 'undefined' && navigator.permissions) {
+    if (!manualOnly() && typeof navigator !== 'undefined' && navigator.permissions) {
       navigator.permissions.query({ name: 'geolocation' }).then(status => {
         if (unmounted) return;
         permStatus = status;
@@ -1468,7 +1470,19 @@ export default function PokerNearMeLobby() {
       forgetDeniedFix();
     }
   }, [permissionState, forgetDeniedFix, travel, gpsLoading]);
+  const {manual, open, picker} = useOriginPicker(userLocation, point => {
+    gpsAutoRef.current = true;
+    travel.stop();
+    setPodSearchVenues(null);
+    setGpsError(null);
+    setUserLocation(point);
+    setGpsActive(true);
+    setLocationCity(point.label);
+    setLocationState(point.state || '');
+    setSortBy('distance');
+  });
   const handleGpsClick = useCallback((options = {}) => {
+    if (manualOnly()) return open();
     haptic('light');
     if (gpsErrorTimeoutRef.current) clearTimeout(gpsErrorTimeoutRef.current);
 
@@ -1506,7 +1520,7 @@ export default function PokerNearMeLobby() {
     }
     gpsRequestIdRef.current++;
     travel.start(true);
-  }, [gpsLoading, userId, haptic, persistLocalPreference, travel, fetchVenues, searchQuery]);
+  }, [gpsLoading, userId, haptic, persistLocalPreference, travel, fetchVenues, searchQuery, open]);
 
   // ═══════════════════════════════════════════════════════════════════════
   // Hamburger menu config
@@ -1546,6 +1560,7 @@ export default function PokerNearMeLobby() {
 
   const menuConfig = useMemo(() => getMenuConfig('poker-near-me', null, {
     geofenceAlerts: preferences?.geofenceAlerts !== false,
+    manualOnly: manual,
     locationEnabled: liveGps,
     showNewcomerFriendly: preferences?.showNewcomerFriendly !== false,
   }, {
@@ -1558,7 +1573,7 @@ export default function PokerNearMeLobby() {
     preferences?.showNewcomerFriendly,
     liveGps,
     updateMenuPreference,
-    handleSetLocationEnabled,
+    handleSetLocationEnabled, manual,
   ]);
 
   // ─── Persist dismissal helper (localStorage + Supabase) ───
@@ -1592,6 +1607,17 @@ export default function PokerNearMeLobby() {
       city = label?.split(',')[0]?.trim() || localStorage.getItem('pnm_last_city');
       state = label?.split(',')[1]?.trim() || localStorage.getItem('pnm_last_state');
     } catch { /* private browsing */ }
+    if (manualOnly()) {
+      const point = savedDiscovery();
+      if (!point) return;
+      gpsAutoRef.current = true;
+      setUserLocation(point);
+      setGpsActive(true);
+      setLocationCity(city);
+      setLocationState(state || '');
+      setSortBy('distance');
+      return;
+    }
     if (mode === 'off' || (preferences?.locationEnabled === false && !(mode === 'manual' && source === 'safari'))) return;
 
     // Only restore the unexpired shared point. Never renew an old fix by reading it.
@@ -1932,13 +1958,13 @@ export default function PokerNearMeLobby() {
             prefix="sv"
             title="Search Venues"
             subtitle="Search All Venues"
-            subtitleDesc="Set Your Filters Above and Tap Search. Enable GPS for Distance-Based Results."
+            subtitleDesc="Set Your Filters Above and Tap Search. Choose a Search Area for Distance-Based Results."
             showBuyIn={false}
             filters={filters} setFilters={setFilters}
             venues={podSearchVenues || venues}
             dailyTournaments={[]}
             tours={tours} series={series}
-            userLocation={userLocation} gpsLoading={gpsLoading} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
+            userLocation={userLocation} gpsLoading={gpsLoading} manual={manual} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
             loading={loading} loadMore={loadMore}
             hasMore={!podSearchVenues && hasMore}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
@@ -2005,13 +2031,13 @@ export default function PokerNearMeLobby() {
             prefix="nm"
             title="Search Poker Near Me"
             subtitle="Find Poker Anywhere"
-            subtitleDesc="Enable GPS to Find Games Near You, or Set Your Search Parameters Above and Tap Search. Filter by Venue Type, Game Type, Distance, and Buy-In Range."
+            subtitleDesc="Choose a Search Area to Find Games Near You, or Set Your Search Parameters Above and Tap Search. Filter by Venue Type, Game Type, Distance, and Buy-In Range."
             showBuyIn={true}
             filters={filters} setFilters={setFilters}
             venues={venues}
             dailyTournaments={dailyTournaments}
             tours={tours} series={series}
-            userLocation={userLocation} gpsLoading={gpsLoading} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
+            userLocation={userLocation} gpsLoading={gpsLoading} manual={manual} handleGpsClick={handleGpsClick} liveGps={liveGps} gpsError={gpsError}
             loading={loading} loadMore={loadMore}
             hasMore={hasMore}
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
@@ -2425,7 +2451,7 @@ export default function PokerNearMeLobby() {
     // VenueCards with reviewStats={undefined} until an unrelated state change
     // forced a recompute. podSearchVenues/podHomeGames only worked by accident
     // because their fetches also toggle `loading`.
-  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
+  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
 
   // Keep the share-sheet title current without adding panelContent to the
   // (deliberately empty) handleShareClick dep list.
@@ -2629,13 +2655,14 @@ export default function PokerNearMeLobby() {
             liveGps={liveGps}
             gpsActive={gpsActive}
             gpsLoading={gpsLoading}
+            manual={manual} onPin={() => open('pin')}
             onGpsClick={handleGpsClick}
             gpsError={gpsError}
             locationCity={locationCity}
             locationState={locationState}
-            onManualLocation={openManualLocation}
+            onManualLocation={manual ? open : openManualLocation}
             onShowEnablePopup={openEnableLocation}
-            savedLocation={preferences?.lastLocation}
+            savedLocation={manual ? null : preferences?.lastLocation}
             savedLocationCity={preferences?.lastLocationCity}
             savedLocationState={preferences?.lastLocationState}
             onUseSavedLocation={() => {
@@ -2960,7 +2987,8 @@ export default function PokerNearMeLobby() {
         )}
 
         {/* ═══ SMART ENABLE LOCATION POPUP ═══ */}
-                    {showEnablePopup && (
+                    {picker}
+            {!manual && showEnablePopup && (
                 <LocationEnablePopup
                     gpsBlocked={gpsBlocked}
                     gpsError={gpsError}
@@ -2975,7 +3003,7 @@ export default function PokerNearMeLobby() {
             )}
 
         {/* ═══ MANUAL LOCATION SETTER MODAL ═══ */}
-                    {showManualLocation && (
+                    {!manual && showManualLocation && (
                 <ManualLocationModal
                     showManualLocation={showManualLocation}
                     setShowManualLocation={setShowManualLocation}
