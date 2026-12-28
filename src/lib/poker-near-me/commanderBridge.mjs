@@ -22,9 +22,11 @@ import {
 } from '../social/clubLiveSnapshot.mjs';
 import { parseCanonicalCashGame } from './gameTaxonomy.mjs';
 import { LIVE_FLOOR_FRESH_MS, liveCashTables } from '../social/clubLiveSnapshot.mjs';
+import { homeListingHidden } from '../home-games/publicVenueProjection.mjs';
 import { isListedRoom } from './listedRooms.mjs';
 
 function roundApproxCoord(val) {
+  if (val == null || String(val).trim() === '') return null;
   const n = Number(val);
   if (!Number.isFinite(n)) return null;
   return Math.round(n * 100) / 100;
@@ -57,6 +59,12 @@ export function shieldPublicHomeGameAddress(row) {
 
   const approxLat = roundApproxCoord(out.approximate_lat ?? out.latitude ?? out.lat);
   const approxLng = roundApproxCoord(out.approximate_lng ?? out.longitude ?? out.lng);
+  if (approxLat === null || approxLng === null || Math.abs(approxLat)>90 || Math.abs(approxLng)>180) {
+    for (const key of ['latitude','longitude','approximate_lat','approximate_lng','lat','lng']) {
+      if (key in out) out[key] = null;
+    }
+    return out;
+  }
   if (approxLat !== null) {
     out.latitude = approxLat;
     out.approximate_lat = approxLat;
@@ -311,10 +319,11 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
       ? runBridgeQuery(() =>
           supabase
             .from('social_pages')
-            .select('linked_entity_id, is_public, slug')
+            .select('linked_entity_id, is_public, slug, home_listing:metadata->home_listing')
             .eq('linked_entity_type', 'home_group')
             .in('linked_entity_id', homeGroupIds.slice(0, 100).map(String))
-            .limit(100)
+            .limit(101),
+          null
         )
       : Promise.resolve([]),
   ]);
@@ -486,12 +495,15 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
 
   // Public upcoming/live Commander home games (address-redacted, 45-day active, public social page)
   const inactivityCutoffMs = nowMs - 45 * 24 * 60 * 60 * 1000;
+  // A failed or truncated visibility read must never look like an unlinked group.
+  const complete = Array.isArray(homeGroupSocialPages) && homeGroupSocialPages.length <= 100;
+  if (!complete) markDegraded();
   const hiddenHomeGroupIds = new Set();
-  for (const sp of homeGroupSocialPages || []) {
-    if (sp && sp.is_public === false) hiddenHomeGroupIds.add(String(sp.linked_entity_id));
+  for (const sp of complete ? homeGroupSocialPages : []) {
+    if (sp && homeListingHidden(sp)) hiddenHomeGroupIds.add(String(sp.linked_entity_id));
   }
   const groupById = new Map();
-  for (const g of homeGroupRows || []) {
+  for (const g of complete ? homeGroupRows || [] : []) {
     if (!g || g.is_private || !g.is_active) continue;
     if (hiddenHomeGroupIds.has(String(g.id))) continue;
     const hasActivityMeta = Boolean(g.last_activity_at || g.created_at || g.visibility_override_until);
@@ -513,8 +525,9 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     const gameType = String(hg.game_type || grp.default_game_type || 'NLH').toUpperCase();
     const stakes = String(hg.stakes || grp.default_stakes || '');
     const label = formatGameLabel(gameType, stakes);
-    const approxLat = roundApproxCoord(grp.latitude);
-    const approxLng = roundApproxCoord(grp.longitude);
+    const point = shieldPublicHomeGameAddress({venue_type:'home_game', latitude:grp.latitude, longitude:grp.longitude});
+    const approxLat = point.latitude;
+    const approxLng = point.longitude;
     const isLiveNow = ['in_progress', 'active'].includes(String(hg.status || '').toLowerCase());
 
     homeGameVenues.push({

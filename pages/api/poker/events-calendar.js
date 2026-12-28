@@ -40,6 +40,8 @@ import {
   isServableSeriesParentEvidence,
   toPokerSeriesRouteId,
 } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { listedHomeGameTournaments, homeGameTournamentZone } from '../../../src/lib/poker-near-me/dailyTournamentServing.mjs';
+import { gameStart } from '../../../src/lib/home-games/playerSchedule.mjs';
 import { publicDistanceToGroup } from '../../../src/lib/home-games/geoPrivacy';
 import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import {
@@ -539,9 +541,9 @@ async function handler(req, res) {
     const buildHomeGameQuery = () => sb
       .from('commander_home_games')
       .select(`id, title, game_type, stakes, buyin_min, buyin_max, scheduled_date, start_time,
-               max_players, rsvp_yes, status, format, starting_stack, structure,
+               max_players, rsvp_yes, status, format, starting_stack, structure, timezone, rsvps_closed, rsvp_closes_at,
                group:commander_home_groups!inner ( id, club_code, name, city, state, latitude, longitude,
-                 profile_photo_url, is_private, is_active, last_activity_at, created_at,
+                 profile_photo_url, timezone, is_private, is_active, last_activity_at, created_at,
                  visibility_override_until )`)
       .eq('format', 'tournament')
       .in('status', ['scheduled', 'confirmed', 'in_progress'])
@@ -1074,7 +1076,12 @@ async function handler(req, res) {
           console.warn('[events-calendar] home games incomplete:', homeResult.error?.message || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`);
         } else {
           const nowMs = Date.now();
-          for (const hg of hgRows || []) {
+          const listed = await listedHomeGameTournaments(sb, hgRows.filter(row => row.group?.id));
+          for (const hg of listed) {
+            const timezone = homeGameTournamentZone(hg);
+            const starts = gameStart(hg, timezone);
+            // The calendar can show a running game. Only a future game can open requests.
+            if (hg.status !== 'in_progress' && !(starts > nowMs)) continue;
             const g = hg.group;
             if (!g || g.is_private || !g.is_active) continue;
             const homeEventName = decodeScrapedTournamentText(
@@ -1124,6 +1131,14 @@ async function handler(req, res) {
               venue_name: homeVenueName,
               venue_id: null,
               home_game_id: hg.id,
+              home_group_id: g.id,
+              slug: hg.home_group_slug,
+              timezone,
+              status: hg.status,
+              address_redacted: true,
+              location_precision: 'approximate',
+              seat_event_id: hg.status !== 'in_progress' && !hg.rsvps_closed &&
+                (!hg.rsvp_closes_at || Date.parse(hg.rsvp_closes_at) > nowMs) ? hg.id : null,
               starting_stack: hg.starting_stack ?? null,
               structure: hg.structure || null,
               club_code: g.club_code || null,
@@ -1148,6 +1163,7 @@ async function handler(req, res) {
           }
         }
       } catch (e) {
+        homeEvents = [];
         sourceDegraded.home = true;
         console.warn('[events-calendar] Home games error:', e.message);
       }
@@ -1314,14 +1330,14 @@ async function handler(req, res) {
     // A degraded body must not be pinned at the edge or in the process cache —
     // it would keep serving a partial feed long after the DB recovered.
     const isDegraded = Object.values(sourceDegraded).some(Boolean);
-    if (isDegraded) {
+    if (isDegraded || homeEvents.length) {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('CDN-Cache-Control', 'private, no-store');
       res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
     }
 
     let etag = null;
-    if (!req.query._rt && !isDegraded) {
+    if (!req.query._rt && !isDegraded && !homeEvents.length) {
       etag = computeWeakEtag(responsePayload);
       res.setHeader('ETag', etag);
       routeCache.set(routeCacheKey, { time: Date.now(), data: responsePayload, etag });

@@ -10,6 +10,8 @@
 //                 Central, Mon 12:30 AM Eastern.
 //   SATURDAY_NIGHT 2026-11-29T03:30Z = Sat 9:30 PM Central (UTC is Sunday).
 import assert from 'node:assert/strict';
+import * as playerSchedule from '../src/lib/home-games/playerSchedule.mjs';
+import * as geoPrivacy from '../src/lib/home-games/geoPrivacy.js';
 import { homeGameUrl } from '../src/lib/home-games/urls.js';
 // 2026-12-21: paced routes and their pages read one budget file (src/lib/requestPace/pacedRouteBudget.mjs).
 import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
@@ -358,9 +360,14 @@ test('a failed listed-venue read serves nothing rather than unverified rooms', a
  * ------------------------------------------------------------------ */
 
 test('the events calendar serves no closed room and no date already over at its venue', async () => {
+  const linked = {id:'page',linked_entity_type:'home_group',linked_entity_id:'room',is_public:true,slug:'room'};
+  const group = {id:'room',name:'Club',state:'IL',is_active:true,is_private:false,created_at:RECENT,
+    timezone:'America/Chicago',latitude:41.882639,longitude:-87.622879};
+  const occurrence = {id:'event',title:'Club Night',group,format:'tournament',status:'confirmed',
+    scheduled_date:'2026-12-01',start_time:'19:00:00',game_type:'nlh',buyin_min:30};
   const db = fakeDb({
     poker_venues: VENUES, venue_daily_tournaments: SCHEDULE, poker_series: [], tour_stop_events: [],
-    commander_home_games: [], social_pages: [], poker_events: [],
+    commander_home_games: [occurrence], social_pages: [linked], poker_events: [],
   });
   const api = await compiled('pages/api/poker/events-calendar.js', {
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
@@ -368,7 +375,9 @@ test('the events calendar serves no closed room and no date already over at its 
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/lib/poker-near-me/dailyTournamentData.mjs': dailyTournamentData,
     '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs': seriesRouteIdentity,
-    '../../../src/lib/home-games/geoPrivacy': { publicDistanceToGroup: () => null },
+    '../../../src/lib/home-games/geoPrivacy': geoPrivacy,
+    '../../../src/lib/home-games/playerSchedule.mjs': playerSchedule,
+    '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
     '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
@@ -383,6 +392,19 @@ test('the events calendar serves no closed room and no date already over at its 
   assert.ok(ids.includes('strip-sun-now'), 'Las Vegas Sunday night is still on');
   assert.ok(!ids.includes('shore-sun-now'), 'Atlantic City Sunday is over');
   assert.ok(events.every((e) => !(e.venue_id === 20 && e.event_date < '2026-11-30')));
+  const readHome = async ()=>{
+    const reply=fakeRes();
+    await withClock(SUNDAY_NIGHT,()=>api.default({method:'GET',headers:{},query:{dateRange:'week',eventType:'home_game'}},reply));
+    assert.equal(reply.statusCode,200);
+    return reply;
+  };
+  const visible=await readHome();
+  assert.match(visible.headers['Cache-Control'],/no-store/);
+  assert.equal(homeGameUrl(visible.body.events[0]),'/hub/home-games/room?seatEvent=event');
+  assert.notEqual(visible.body.events[0].latitude,group.latitude);
+  linked.home_listing={paused:true};
+  assert.equal((await readHome()).body.events.length,0);
+
 });
 
 test('a venue calendar starts on the venue date and refuses an unlisted room', async () => {
