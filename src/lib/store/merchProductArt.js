@@ -37,11 +37,13 @@ for (const { key, image } of signatureMerch) REVIEWED_MERCH_IMAGES.set(key, imag
 export function resolveReviewedMerchArt(productId) {
   const id = typeof productId === 'string' ? productId.trim() : '';
   if (!id) return { image: null, atlasPosition: null, reviewed: false };
+  const design = approvedMerchById(id);
   const image = REVIEWED_MERCH_IMAGES.get(id) || null;
   const atlasPosition = LEGACY_MERCH_ATLAS_POSITIONS.get(id) || null;
   return {
     image: image || (atlasPosition ? LEGACY_MERCH_ATLAS : null),
-    rightSleeveImage: approvedMerchById(id)?.rightSleeveImage || null,
+    rightSleeveImage: design?.rightSleeveImage || null,
+    backImage: design?.backImage || null,
     atlasPosition,
     reviewed: Boolean(image || atlasPosition),
   };

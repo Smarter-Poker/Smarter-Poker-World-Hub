@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { signatureMerch, spadeDecks, cuffedBeanies } from '../src/data/signatureMerch.mjs';
+import { alternateMerchPhoto, signatureMerch, spadeDecks, cuffedBeanies } from '../src/data/signatureMerch.mjs';
 import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 68);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 68);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 68);
+  assert.equal(signatureMerch.length, 71);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 71);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 71);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -78,6 +78,35 @@ test('only the two king and six spade warmups carry the printed wrist wordmark a
     images.add(bytes.toString('base64'));
   }
   assert.equal(images.size, 8);
+});
+
+test('quarter-zips have approved Front and Back views without changing sleeve labels', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('quarter-zip-'));
+  assert.deepEqual(items.map(item => item.key), ['quarter-zip-01', 'quarter-zip-02', 'quarter-zip-03']);
+  assert.deepEqual(items.map(item => item.name), ['Iron Grey Silver King', 'True Royal King', 'Black Silver King']
+    .map(finish => 'Smarter.Poker Quarter-Zip · ' + finish));
+  const artwork = new Set();
+  for (const item of signatureMerch) {
+    if (!items.includes(item)) {
+      assert.equal(item.backImage, undefined);
+      assert.deepEqual(alternateMerchPhoto(item), item.rightSleeveImage
+        ? { image: item.rightSleeveImage, label: 'Right Sleeve' }
+        : null);
+      continue;
+    }
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 69);
+    assert.match(item.description, /one-line Smarter\.Poker.*king graphic on the back.*DTF.*ST357.*XS–4XL/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    assert.equal(item.backImage, `/images/merch/printful/${item.key}-back.webp`);
+    assert.deepEqual(alternateMerchPhoto(item), { image: item.backImage, label: 'Back' });
+    for (const src of [item.image, item.backImage]) {
+      const bytes = readFileSync(new URL('../public' + src, import.meta.url));
+      assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+      artwork.add(bytes.toString('base64'));
+    }
+  }
+  assert.equal(artwork.size, 6);
 });
 
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {

@@ -109,9 +109,34 @@ const warmupHoodies = [
   };
 });
 
+const quarterZips = [
+  ['01', 'Iron Grey Silver King'],
+  ['02', 'True Royal King'],
+  ['03', 'Black Silver King'],
+].map(([id, finish]) => {
+  const key = 'quarter-zip-' + id;
+  return {
+    key,
+    name: 'Smarter.Poker Quarter-Zip · ' + finish,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    backImage: `/images/merch/printful/${key}-back.webp`,
+    description: 'A spade and one-line Smarter.Poker wordmark on the front, with a full king graphic on the back. Direct-to-film (DTF) printing on the Sport-Tek ST357 in moisture-wicking polyester. Sizes XS–4XL. Printful mockups. Placement may vary.',
+    preview: true,
+    launchUsd: 69,
+  };
+});
+
+// Use the same image and label in the tile, preview dialog and product viewer.
+export function alternateMerchPhoto(item) {
+  if (item?.backImage) return { image: item.backImage, label: 'Back' };
+  if (item?.rightSleeveImage) return { image: item.rightSleeveImage, label: 'Right Sleeve' };
+  return null;
+}
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
+  ...quarterZips, ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 
