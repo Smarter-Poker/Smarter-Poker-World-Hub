@@ -34,7 +34,14 @@ export default function HostHelp({groupId,row,gameId,events=[],members=[]}){
     <summary>Help And Troubleshooting</summary>
     {!facts&&<p role="status">Checking Your Group</p>}
     <label>Find Help For This Game
-      <input type="search" value={question} maxLength={140} onChange={e=>ask(e.target.value)}
+      <input type="search" autoComplete="off" spellCheck={false} style={{fontSize:16}}
+        onKeyDown={e => {
+          if (e.key !== 'Escape' || !question) return;
+          e.preventDefault();
+          e.stopPropagation();
+          ask('');
+        }}
+        value={question} maxLength={140} onChange={e=>ask(e.target.value)}
         placeholder="Why Can’t Players Find My Game?" className="cmd-input w-full"/>
     </label>
     {!topics.length&&<button type="button" onClick={()=>ask('')}>Show All Help Topics</button>}
