@@ -665,7 +665,7 @@ test('the public directory pages every result and keeps its distance promises', 
   assert.match(index, /params\.set\('offset', String\(offset\)\)/);
   assert.match(index, /json\?\.pagination\?\.has_more === true/);
   // The request itself is built once, in the matcher the page and the alerts share.
-  assert.match(index, /new URLSearchParams\(discoveryParams\(\{ filters, search: searchQuery \}, userLocation\)\)/);
+  assert.match(index, /new URLSearchParams\(discoveryParams\(\{ filters, search: searchQuery \}, userLocation(?:,\s*\{\s*keepRadius:\s*manualOnly\(\)\s*\})?\)\)/);
   assert.match(matcher, /Math\.min\(Number\(filters\.radius\) \|\| 100, 500\)/);
   assert.doesNotMatch(index + matcher, /Math\.min\(Number\(filters\.radius\)[^)]*, 150\)/);
   assert.match(matcher, /radius !== 'Any'/, 'Any is nationwide rather than a hidden 150-mile radius');
