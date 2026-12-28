@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { acquireScrollLock } from '../../../lib/scrollLock';
 import PokerNearMeConsole from '../PokerNearMeConsole';
+import SafariLocation from './SafariLocation';
 
 const STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -17,6 +18,8 @@ export default function ManualLocationModal({
   gpsError,
   handleGpsClick,
   dismissLocationPrompt,
+  onSafariImport,
+  deviceType,
   manualGeocoding = false,
 }) {
   const dialogRef = useRef(null);
@@ -150,6 +153,7 @@ export default function ManualLocationModal({
                 </select>
               </label>
             </div>
+            {deviceType === 'ios' && <SafariLocation onImport={onSafariImport} disabled={gpsLoading || manualGeocoding} />}
           </div>
         </PokerNearMeConsole>
         <button

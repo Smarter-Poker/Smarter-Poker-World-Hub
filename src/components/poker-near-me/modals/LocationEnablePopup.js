@@ -1,14 +1,20 @@
 import React, { useEffect, useRef } from 'react';
 import { acquireScrollLock } from '../../../lib/scrollLock';
 import PokerNearMeConsole from '../PokerNearMeConsole';
+import SafariLocation, { installedOnIOS } from './SafariLocation';
 
-const FOCUSABLE = 'button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const INSTRUCTIONS = {
   ios: [
     'Open Settings on your iPhone or iPad',
     'Open Privacy & Security, then Location Services',
     'Allow location for Safari or your current browser',
     'Return here and try location again',
+  ],
+  installed: [
+    'Open Settings, Privacy & Security, Location Services.',
+    'Allow Smarter.Poker While Using If Listed. Check Safari Websites Separately.',
+    'Tap Try Location Here. Safari Access Does Not Give The App Permission.',
   ],
   android: [
     'Open Settings and confirm Location is on',
@@ -30,10 +36,12 @@ export default function LocationEnablePopup({
   deviceType,
   setShowManualLocation,
   dismissLocationPrompt,
+  onSafariImport,
 }) {
   const dialogRef = useRef(null);
   const retryRef = useRef(null);
   const returnFocusRef = useRef(null);
+  const standalone = deviceType === 'ios' && installedOnIOS();
   const safeDeviceType = INSTRUCTIONS[deviceType] ? deviceType : 'desktop';
 
   const closePopup = () => {
@@ -138,9 +146,10 @@ export default function LocationEnablePopup({
                 {safeDeviceType === 'ios' ? 'iPhone / iPad' : safeDeviceType === 'android' ? 'Android' : 'Desktop Browser'}
               </span>
               <ol>
-                {INSTRUCTIONS[safeDeviceType].map((instruction) => <li key={instruction}>{instruction}</li>)}
+                {INSTRUCTIONS[standalone ? 'installed' : safeDeviceType].map((instruction) => <li key={instruction}>{instruction}</li>)}
               </ol>
             </div>
+            {standalone && <SafariLocation onImport={onSafariImport} />}
           </div>
         </PokerNearMeConsole>
         <button

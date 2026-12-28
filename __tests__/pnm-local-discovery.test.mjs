@@ -214,3 +214,90 @@ test('GPS denial clears both restored points but keeps a manual city and the cho
   assert.deepEqual(events,['sp_user_gps_updated']);
   assert.equal(discardDeniedGps({get localStorage(){throw Error('private');}}), true);
 });
+
+import { importSafariLocation, parseSafariLocation, safariLocationCode } from '../src/lib/poker-near-me/safariLocation.mjs';
+
+test('Safari fixed-point transfer rejects old, future, invalid and mistyped positions', () => {
+  const now = 1770000000000;
+  const position = {timestamp:now, coords:{latitude:41.71305, longitude:-87.7511}};
+  const code = safariLocationCode(position, now);
+  assert.match(code, /^\d{26}$/);
+  assert.equal(parseSafariLocation(code, now + 300000), null);
+  assert.equal(parseSafariLocation(code, now - 1), null);
+  assert.equal(parseSafariLocation(code.slice(0,-1) + ((Number(code.at(-1))+1)%10), now), null);
+  assert.equal(parseSafariLocation('x' + code, now), null);
+  assert.equal(safariLocationCode(position, now + 300000), null);
+  for (const [latitude,longitude] of [[0,0],[91,1],[10,-181],[NaN,1],[null,1],['123',1]]) {
+    assert.equal(safariLocationCode({timestamp:now, coords:{latitude,longitude}}, now), null);
+  }
+  for (const [latitude,longitude] of [[0,-78],[90,180],[-90,-180],[23.5,0]]) {
+    const exact = safariLocationCode({timestamp:now, coords:{latitude,longitude}}, now);
+    assert.deepEqual(parseSafariLocation(exact, now), {lat:latitude,lng:longitude,time:now});
+  }
+});
+
+test('Safari export and installed import require explicit actions, keep radius, and survive native denial without claiming a live fix', async () => {
+  const {createRequire} = await import('node:module');
+  const {readFileSync} = await import('node:fs');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const {act,create} = require('react-test-renderer');
+  const ts = require('typescript');
+  const jsx = readFileSync(new URL('../src/components/poker-near-me/modals/SafariLocation.jsx', import.meta.url),'utf8');
+  const {outputText} = ts.transpileModule(jsx, {compilerOptions:{
+    jsx:ts.JsxEmit.ReactJSX, module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022,
+  }});
+  const exports = {};
+  new Function('require','exports',outputText)(id => id.endsWith('safariLocation.mjs')
+    ? {importSafariLocation,parseSafariLocation,safariLocationCode} : require(id), exports);
+  const {discardDeniedGps} = await import('../src/lib/poker-near-me/localDiscovery.mjs');
+  const data = new Map([['poker-near-me-search-filters','{"radius":10}'],['pnm_last_location','old']]);
+  const localStorage = {getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v), removeItem:k=>data.delete(k)};
+  const events=[];
+  let code, point, tree, reads = 0;
+  const timestamp = Date.now();
+  const navigator = {standalone:false,
+    geolocation:{getCurrentPosition(ok,fail,opts) {
+      reads++;
+      assert.equal(opts.maximumAge,0);
+      ok({timestamp,coords:{latitude:41.71,longitude:-87.75}});
+    }},
+    clipboard:{writeText:async text=>{code=text;}},
+  };
+  const world = {navigator,localStorage,dispatchEvent:e=>events.push(e.type)};
+  const globals = {navigator,localStorage,window:world, IS_REACT_ACT_ENVIRONMENT:true};
+  const before = Object.fromEntries(Object.keys(globals).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+  try {
+    for (const [k,value] of Object.entries(globals)) Object.defineProperty(globalThis,k,{value,configurable:true});
+    const open = () => act(async()=>{tree=create(React.createElement(exports.default,{onImport:p=>{point=p;}}));});
+    await open();
+    assert.equal(reads,0);
+    await act(async()=>tree.root.findByType('button').props.onClick());
+    assert.equal(code,undefined);
+    await act(async()=>tree.root.findAllByType('button').at(-1).props.onClick());
+    assert.ok(code);
+    assert.equal(data.has('sp-user-gps'),false);
+    await act(async()=>tree.unmount());
+    navigator.standalone=true;
+    await open();
+    assert.equal(tree.root.findByType('button').props.disabled,true);
+    await act(async()=>tree.root.findByType('input').props.onChange({target:{value:code}}));
+    assert.equal(point,undefined);
+    await act(async()=>tree.root.findByType('button').props.onClick());
+    assert.equal(point.label,'Safari • Fixed');
+    assert.equal(reads,1);
+    assert.equal(data.has('pnm_last_location'),false);
+    assert.equal(discardDeniedGps(world),false);
+    assert.deepEqual(savedDiscovery(),{lat:41.71,lng:-87.75,radius:10});
+    assert.throws(()=>importSafariLocation(code,world),/Already Used/);
+    assert.deepEqual(events,['sp_user_gps_updated']);
+    assert.equal(JSON.parse(data.get('sp-user-gps')).source,'safari');
+    assert.equal(JSON.parse(data.get('sp-user-gps')).time,Math.floor(timestamp/1000)*1000);
+  } finally {
+    await act(async()=>tree?.unmount());
+    for (const [k,descriptor] of Object.entries(before)) {
+      if (descriptor) Object.defineProperty(globalThis,k,descriptor);
+      else delete globalThis[k];
+    }
+  }
+});

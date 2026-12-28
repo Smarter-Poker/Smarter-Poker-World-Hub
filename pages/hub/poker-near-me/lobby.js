@@ -1286,7 +1286,7 @@ export default function PokerNearMeLobby() {
   const venuesRef = useRef(venues);
   venuesRef.current = venues;
   const hasVenues = venues.length > 0;
-  const geofenceEnabled = !!preferences.geofenceAlerts;
+  const geofenceEnabled = !!preferences.geofenceAlerts && userLocation?.source !== 'safari';
   const geoLat = userLocation?.lat ?? null;
   const geoLng = userLocation?.lng ?? null;
 
@@ -1612,7 +1612,6 @@ export default function PokerNearMeLobby() {
     try { localStorage.setItem('pnm_location_prompt_dismissed', '1'); } catch { /* private browsing */ }
     if (userId) {
       persistLocalPreference(userId, {
-        locationEnabled: false,
         locationPromptDismissed: true,
       });
     }
@@ -1629,20 +1628,22 @@ export default function PokerNearMeLobby() {
   // ─── Silently restore GPS only when previously accepted ───
   useEffect(() => {
     if (!prefsLoaded || gpsAutoRef.current || gpsLoading || manualGeocoding) return;
-    let mode, city, state;
+    let mode, city, state, source;
     try {
       mode = localStorage.getItem('pnm_location_enabled') === '0' ? 'off' : localStorage.getItem('pnm_location_mode');
-      const label = JSON.parse(localStorage.getItem('sp-user-gps') || 'null')?.label;
+      const stored = JSON.parse(localStorage.getItem('sp-user-gps') || 'null');
+      const label = stored?.label;
+      source = stored?.source;
       city = label?.split(',')[0]?.trim() || localStorage.getItem('pnm_last_city');
       state = label?.split(',')[1]?.trim() || localStorage.getItem('pnm_last_state');
     } catch { /* private browsing */ }
-    if (mode === 'off' || preferences?.locationEnabled === false) return;
+    if (mode === 'off' || (preferences?.locationEnabled === false && !(mode === 'manual' && source === 'safari'))) return;
 
     // Only restore the unexpired shared point. Never renew an old fix by reading it.
     const saved = savedDiscovery();
     const manual = mode === 'manual' || (!mode && preferences?.manualLocation);
     if (!gpsActive && saved && (manual || permissionState !== 'denied')) {
-      setUserLocation({lat:saved.lat, lng:saved.lng});
+      setUserLocation({lat:saved.lat, lng:saved.lng, ...(source === 'safari' ? {source} : {})});
       setGpsActive(true);
       setSortBy('distance');
       setLocationCity(city || '');
@@ -1681,6 +1682,24 @@ export default function PokerNearMeLobby() {
     }, {enableHighAccuracy:true, timeout:12000, maximumAge:60000});
   }, [prefsLoaded, preferences?.locationEnabled, preferences?.manualLocation, permissionState,
     locationPromptDismissed, gpsActive, gpsLoading, manualGeocoding, onGpsSuccess]);
+
+  // A Safari export is an explicit fixed origin, never an installed-app GPS grant.
+  const onSafariImport = useCallback(({lat, lng, label}) => {
+    gpsRequestIdRef.current++;
+    gpsAutoRef.current = true;
+    const point = {lat, lng, source: 'safari'};
+    userLocationRef.current = point;
+    setUserLocation(point);
+    setGpsActive(true);
+    setGpsLoading(false);
+    setGpsError(null);
+    setLocationCity(label);
+    setLocationState('');
+    setLocationToast(null);
+    setSortBy('distance');
+    setShowEnablePopup(false);
+    setShowManualLocation(false);
+  }, []);
 
   // ─── Manual Location Set ───
   const handleManualLocationSet = useCallback(async () => {
@@ -3010,6 +3029,7 @@ export default function PokerNearMeLobby() {
                     handleGpsClick={handleGpsClick}
                     deviceType={deviceType}
                     setShowManualLocation={setShowManualLocation}
+                    onSafariImport={onSafariImport}
                     dismissLocationPrompt={dismissLocationPrompt}
                 />
             )}
@@ -3019,6 +3039,7 @@ export default function PokerNearMeLobby() {
                 <ManualLocationModal
                     showManualLocation={showManualLocation}
                     setShowManualLocation={setShowManualLocation}
+                    deviceType={deviceType}
                     manualCity={manualCity}
                     setManualCity={setManualCity}
                     manualState={manualState}
@@ -3028,6 +3049,7 @@ export default function PokerNearMeLobby() {
                     gpsLoading={gpsLoading}
                     gpsError={gpsError}
                     handleGpsClick={handleGpsClick}
+                    onSafariImport={onSafariImport}
                     dismissLocationPrompt={dismissLocationPrompt}
                 />
             )}
