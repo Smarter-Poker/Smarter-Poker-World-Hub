@@ -146,6 +146,7 @@ export default function SmarterMobileStickyCta() {
     <div
       role="region"
       aria-label="Free Account Signup Bar"
+      data-sp-signup-dock=""
       data-testid="smarter-mobile-sticky-cta"
       className={'smarterdesign sd-panel ' + styles.bar}
     >

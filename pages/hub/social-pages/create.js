@@ -203,7 +203,7 @@ export default function CreateSocialPage() {
             <UniversalHeader pageDepth={2} />
 
             <div style={{
-                minHeight: '100vh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, paddingTop: 60,
+                minHeight: '100vh', paddingBottom: 12, width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, paddingTop: 60,
                 fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif" ,
             }}>
                 <div style={{ maxWidth: 600, margin: '0 auto', padding: 16 }}>

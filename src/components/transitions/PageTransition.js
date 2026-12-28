@@ -43,7 +43,7 @@ export default function PageTransition({ children, className = '', disableInitia
     // its header is visible and interactive on every frame.
     if (disableInitialAnimation) {
         return (
-            <div className={className} style={{ width: '100%', minHeight: '100dvh' }}>
+            <div className={className} data-sp-page-transition="true" style={{ width: '100%', minHeight: '100dvh' }}>
                 {children}
             </div>
         );
@@ -63,7 +63,7 @@ function AnimatedPage({ children, className }) {
             exit="exit"
             variants={pageVariants}
             className={className}
-            style={{ width: '100%', minHeight: '100dvh' }}
+            data-sp-page-transition="true" style={{ width: '100%', minHeight: '100dvh' }}
         >
             {children}
         </motion.div>

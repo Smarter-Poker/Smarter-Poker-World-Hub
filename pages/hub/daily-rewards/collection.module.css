@@ -1,4 +1,4 @@
-.guide { color:#eef5ff; background:radial-gradient(ellipse at 65% 0%,#193750 0%,#0a1725 33%,#040c17 80%); min-height:85vh; padding:20px 14px 82px; }
+.guide { color:#eef5ff; background:radial-gradient(ellipse at 65% 0%,#193750 0%,#0a1725 33%,#040c17 80%); min-height:85vh; padding:20px 14px 16px; }
 .wrapper { max-width:930px; margin:auto; }
 .back { color:#c3e8ff; font-weight:650; text-decoration:none; }
 .hero { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0; }

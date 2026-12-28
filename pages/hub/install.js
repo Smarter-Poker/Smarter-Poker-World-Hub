@@ -143,7 +143,7 @@ export default function InstallPage() {
                 description="Get Smarter.Poker on your iPad or Android device. Add to home screen for a native app experience - free, no app store required."
                 canonical="/hub/install"
             />
-            <div className="min-h-screen bg-gradient-to-br from-[#0a0a15] via-[#0f1029] to-[#0a0a15] text-white font-['Inter']" style={{ paddingBottom: 70 }}>
+            <div className="min-h-screen bg-gradient-to-br from-[#0a0a15] via-[#0f1029] to-[#0a0a15] text-white font-['Inter']" style={{ paddingBottom: 12 }}>
 
                 {/* Hero */}
                 <div className="relative overflow-hidden">

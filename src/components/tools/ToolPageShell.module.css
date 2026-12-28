@@ -24,15 +24,14 @@
   gap: 16px;
   max-width: 1060px;
   margin: 0 auto;
-  /* The bottom padding keeps the last action clear of a fixed footer. */
-  padding: 12px 12px calc(110px + env(safe-area-inset-bottom, 0px));
+  padding: 12px;
   min-width: 0;
 }
 .main > * { min-width: 0; }
 .main.main > * { margin-top: 0; margin-bottom: 0; }
 .embed .main { padding: 12px; }
 @media (min-width: 700px) {
-  .main { gap: 22px; padding: 22px 22px calc(120px + env(safe-area-inset-bottom, 0px)); }
+  .main { gap: 22px; padding: 22px; }
 }
 
 /* Breadcrumb: its own row, above the image header. */

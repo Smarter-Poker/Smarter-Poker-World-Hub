@@ -260,6 +260,11 @@ test('the app shell resolves a world footer, one spacer, and the Club Arena boun
   const nav = fs.readFileSync(path.join(ROOT, 'src/components/ui/BottomNavBar.jsx'), 'utf8');
   const resolver = fs.readFileSync(path.join(ROOT, 'src/config/worldFooterNavigation.js'), 'utf8');
 
+  assert.ok(app.includes("data-sp-scroll-shell={showBottomNav ? 'docked'"));
+  for (const ext of ['js', 'jsx']) {
+    const transition = fs.readFileSync(path.join(ROOT, 'src/components/transitions/PageTransition.' + ext), 'utf8');
+    assert.match(transition, /data-sp-page-transition/);
+  }
   assert.equal((app.match(/<BottomNavBar\b/g) || []).length, 1);
   assert.equal((app.match(/<BottomNavSpacer\b/g) || []).length, 1);
   assert.match(app, /resolveWorldFooter\(resolvedPath\)/);

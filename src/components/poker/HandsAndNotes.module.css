@@ -240,7 +240,7 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 100vh;
-  padding: 16px 14px 96px;
+  padding: 16px 14px 12px;
   background: radial-gradient(120% 420px at 50% 0, #0d2136, transparent), #040b14;
 }
 .column {
