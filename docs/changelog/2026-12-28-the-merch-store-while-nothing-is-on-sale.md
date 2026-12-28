@@ -12,4 +12,4 @@ Three faults this state exposed:
 
 No item was put on sale, and no stock or price was changed.
 
-Pinned by `__tests__/marketplace-operations.test.mjs`, `__tests__/merch-catalog-admin.test.mjs` and `__tests__/operator-writes-outside-the-console-need-the-second-factor.test.mjs`.
+Pinned by `__tests__/marketplace-operations.test.mjs`, `__tests__/unfulfillable-merch-is-not-for-sale.test.mjs` and `__tests__/operator-writes-outside-the-console-need-the-second-factor.test.mjs`.
