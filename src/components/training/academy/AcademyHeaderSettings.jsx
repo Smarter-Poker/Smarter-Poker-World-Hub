@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 import { useRouter } from 'next/router';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useCourseLanguage } from '../../../lib/academy/useCourseLanguage';
-import { syncAcademyExtendedState } from '../../../lib/academy/studyNotesSync';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import {
   ACADEMY_COURSES,
@@ -104,7 +103,9 @@ export default function AcademyHeaderSettings({ colors }) {
     const next = normalizeActiveCourse(value);
     if (!next) return;
     const nextPrefs = updatePrefs({ activeCourse: next });
-    syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken });
+    void import('../../../lib/academy/studyNotesSync')
+      .then((mod) => mod.syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }))
+      .catch(() => {});
     const href = courseSwitchHref(asPath, next);
     if (href && typeof router?.push === 'function') router.push(href);
   }, [asPath, router, updatePrefs]);
@@ -112,7 +113,9 @@ export default function AcademyHeaderSettings({ colors }) {
     const next = normalizeFontSize(value);
     if (!next) return;
     const nextPrefs = updatePrefs({ fontSize: next });
-    syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken });
+    void import('../../../lib/academy/studyNotesSync')
+      .then((mod) => mod.syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }))
+      .catch(() => {});
   }, [updatePrefs]);
   return (
     <AcademyHeaderSettingsPanel lang={lang} course={course} textSize={prefs.fontSize} colors={colors || FALLBACK_COLORS}
