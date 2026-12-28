@@ -430,7 +430,9 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
     if (offline) {
       setPrompt(null);
       if (host && QUEUEABLE.includes(action) && queueChange) {
-        try { queueChange(action,input); setMessage('Saved On This Phone. It Sends When You Reconnect.'); }
+        // The queue banner owns pending counts and the replay result. A second
+        // local success message would survive a refusal or successful reconnect.
+        try { queueChange(action,input); setMessage(''); }
         catch (error) { setMessage(error.message); }
       } else setMessage('This Change Needs A Connection.');
       return;

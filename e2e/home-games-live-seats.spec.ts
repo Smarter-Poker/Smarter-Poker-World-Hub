@@ -242,6 +242,11 @@ test('a host change the room refuses is reported and dropped, and the rest still
   await room.goOnline(host);
   await expect(lineup(host).getByText('1 Offline Change Sent · 1 Needs Review, The Lineup Changed While You Were Offline.')).toBeVisible();
   expect(room.changes.map((c) => [c.action, c.refused])).toEqual([['move', 'SEAT_CHANGED'], ['checkin', null]]);
+  await expect(lineup(host).getByText(/Saved On This Phone/)).toHaveCount(0);
+  const table = lineup(host).getByRole('group', { name: /^Table 1 Seats/i });
+  await table.scrollIntoViewIfNeeded();
+  await expect(table.getByRole('button', { name: /^Seat \d+,/i })).toHaveCount(9);
+  await expect(lineup(host).getByRole('listitem').filter({ hasText: 'Ben Stone' }).filter({ hasText: 'Seat 8' })).toHaveCount(1);
   await expect(seat(host, 8)).toHaveAccessibleName(/^Seat 8, Ben Stone/i);
   await expect(seat(host, 2)).toHaveAccessibleName(/^Seat 2, Ana Rivers, Here/i);
   await expect(lineup(host).getByText('Working From This Phone', { exact: false })).toHaveCount(0);
