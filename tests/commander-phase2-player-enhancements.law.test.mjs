@@ -204,6 +204,7 @@ test('Item #6: /hub/commander/player-card wires Apple Wallet (.pkpass) download,
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
     if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
     if (name.endsWith('/usePlayerLocale')) {
       return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
     }
@@ -384,6 +385,7 @@ test('Item #23: /hub/commander/services loads venue F&B menu, filters categories
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
     if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
     if (name.endsWith('/usePlayerLocale')) {
       return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
     }
@@ -548,6 +550,7 @@ test('Items #24 & #25: /hub/commander/waitlist/[venueId] wires 1-tap Seat-Call a
     }
     if (name.endsWith('/GameStarterInterestPoolsCard')) return () => null;
     if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
     if (name.endsWith('/usePlayerLocale')) {
       return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => playerApiContracts.tPlayer(k, 'en') }) };
     }
@@ -889,6 +892,7 @@ test('Item #27: /hub/commander/tax-center renders multi-venue Win/Loss, W-2G eve
       return { __esModule: true, default: ({ children }) => children, commanderPageLayout: (p) => p };
     }
     if (name.endsWith('/PlayerLocaleSwitcher')) return { __esModule: true, default: () => null };
+    if (name.includes('InSeatServiceAndTransferPanel')) return { __esModule: true, default: () => null };
     if (name.endsWith('/usePlayerLocale')) {
       return { usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k, v) => playerApiContracts.tPlayer(k, 'en', v) }) };
     }

@@ -16,6 +16,7 @@ import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueAc
 import { normalizePublicPromotion } from '../../../../src/lib/commanderPublicReads';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
+import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel.jsx';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
@@ -129,7 +130,7 @@ function GameRow({ game, waitPrediction, onJoinWaitlist }) {
           <span>Table {game.table_number}</span>
           <span>{game.player_count || 0}/{game.max_players || 9} Players</span>
           {waitlistCount > 0 && (
-            <span className="text-[#22D3EE]">{waitlistCount} Waiting</span>
+            <span className="text-[#3B82F6]">{waitlistCount} Waiting</span>
           )}
         </div>
         {showCalibratedWait && (
@@ -137,12 +138,12 @@ function GameRow({ game, waitPrediction, onJoinWaitlist }) {
             data-testid={`venue-calibrated-wait-${game.id}`}
             className="flex items-center gap-2 flex-wrap pt-0.5"
           >
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#86DAFF]">
-              <Clock className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#F8FAFC]">
+              <Clock className="w-3.5 h-3.5 text-[#3B82F6]" aria-hidden="true" />
               <span>Est. Wait {waitPrediction.range_label}</span>
             </span>
             {waitPrediction.confidence_label && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0A1525] border border-[#22D3EE]/40 text-[#BDD0E2]">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0A1525] border border-[#2563EB]/40 text-[#BDD0E2]">
                 {waitPrediction.confidence_label}
               </span>
             )}
@@ -154,7 +155,7 @@ function GameRow({ game, waitPrediction, onJoinWaitlist }) {
         onClick={() => onJoinWaitlist?.(game)}
         className={
           isFull
-            ? 'bg-[#22D3EE] text-white hover:bg-[#0EA5C6] px-4 py-2 rounded-lg text-sm font-medium transition-colors shrink-0'
+            ? 'bg-[#2563EB] text-white hover:bg-[#1D4ED8] px-4 py-2 rounded-lg text-sm font-medium transition-colors shrink-0'
             : 'cmd-btn cmd-btn-primary px-4 py-2 text-sm transition-colors shrink-0'
         }
       >
@@ -367,7 +368,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
       <>
         <VenueHead venue={venue} />
         <div className="cmd-page flex items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
+          <Loader2 className="w-8 h-8 animate-spin text-[#3B82F6]" />
         </div>
       </>
     );
@@ -420,7 +421,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
 
             {Number.isFinite(Number(venue.rating)) && Number(venue.rating) > 0 && (
               <div className="flex items-center gap-1 mt-2">
-                <Star className="w-5 h-5 text-[#22D3EE] fill-[#22D3EE]" />
+                <Star className="w-5 h-5 text-[#3B82F6] fill-[#3B82F6]" />
                 <span className="font-medium">{Number(venue.rating).toFixed(1)}</span>
               </div>
             )}
@@ -436,15 +437,15 @@ export default function VenueDetailPage({ seoVenue = null }) {
             <section
               role="status"
               data-testid="venue-active-yield-banner"
-              className="cmd-panel p-4 border border-[#22D3EE]"
+              className="cmd-panel p-4 border border-[#2563EB]"
               style={{
                 background: 'linear-gradient(135deg, rgba(12, 85, 192, 0.25), rgba(16, 185, 129, 0.16))',
               }}
             >
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-[#040D18] border border-[#22D3EE]/50 flex items-center justify-center shrink-0">
-                    <Zap className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                  <div className="w-9 h-9 rounded-lg bg-[#040D18] border border-[#2563EB]/50 flex items-center justify-center shrink-0">
+                    <Zap className="w-5 h-5 text-[#3B82F6]" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-sm font-extrabold text-[#F2F7FF]">
@@ -468,7 +469,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   {activeYield.seat_fee_discount_pct > 0 && (
                     <span
                       data-testid="venue-yield-seat-discount-pill"
-                      className="px-2.5 py-1 rounded-full bg-[#22D3EE]/15 border border-[#86DAFF] text-[#86DAFF] text-xs font-extrabold"
+                      className="px-2.5 py-1 rounded-full bg-[#2563EB]/20 border border-[#3B82F6] text-[#F8FAFC] text-xs font-extrabold"
                     >
                       {`${activeYield.seat_fee_discount_pct}% Seat Fee Off`}
                     </span>
@@ -487,11 +488,14 @@ export default function VenueDetailPage({ seoVenue = null }) {
             {tLocale('kiosk_check_in')}
           </button>
 
+          {/* In-Seat Mobile Table-Transfer Queue & Live Runner Order Tracker */}
+          <InSeatServiceAndTransferPanel venueId={venue.id} venueName={venue.name} />
+
           {/* Today's Tournaments - taps into the public live clock */}
           {venueTournaments.length > 0 && (
             <div className="cmd-panel overflow-hidden">
               <div className="p-4 border-b border-[#445E77] flex items-center gap-2">
-                <Zap className="w-5 h-5 text-[#22D3EE]" />
+                <Zap className="w-5 h-5 text-[#3B82F6]" />
                 <h2 className="font-semibold text-white">Today's Tournaments</h2>
               </div>
               <div className="divide-y divide-[#445E77]">
@@ -529,7 +533,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
               <button
                 id="btn-view-social-page"
                 onClick={() => router.push(`/hub/social-pages/${encodeURIComponent(socialPageSlug)}`)}
-                className="w-full h-12 flex items-center justify-center gap-2 text-sm font-semibold rounded-xl border border-[#22D3EE] text-[#22D3EE] bg-transparent hover:bg-[#22D3EE]/10 transition-colors"
+                className="w-full h-12 flex items-center justify-center gap-2 text-sm font-semibold rounded-xl border border-[#2563EB] text-[#F8FAFC] bg-transparent hover:bg-[#2563EB]/15 transition-colors"
               >
                 <ExternalLink className="w-4 h-4" />
                 View Club Social Page
@@ -566,7 +570,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
               {venue.phone && (
                 <a href={`tel:${venue.phone}`} className="flex items-center gap-3 p-4 hover:bg-[#132240]">
                   <Phone className="w-5 h-5 text-[#9FB3C8]" />
-                  <span className="text-[#22D3EE]">{venue.phone}</span>
+                  <span className="text-[#5AA9FF]">{venue.phone}</span>
                 </a>
               )}
               {safeExternalHttpUrl(venue.website) && (
@@ -577,7 +581,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   className="flex items-center gap-3 p-4 hover:bg-[#132240]"
                 >
                   <Globe className="w-5 h-5 text-[#9FB3C8]" />
-                  <span className="text-[#22D3EE]">Official Website</span>
+                  <span className="text-[#5AA9FF]">Official Website</span>
                 </a>
               )}
               {venue.hours && (
@@ -631,7 +635,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
             <div className="cmd-panel overflow-hidden">
               <div className="p-4 border-b border-[#445E77]">
                 <h2 className="font-semibold text-white flex items-center gap-2">
-                  <Gift className="w-5 h-5 text-[#22D3EE]" />
+                  <Gift className="w-5 h-5 text-[#3B82F6]" />
                   Active Promotions
                 </h2>
               </div>
@@ -662,7 +666,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
             <div className="cmd-panel overflow-hidden">
               <div className="p-4 border-b border-[#445E77] flex items-center justify-between">
                 <h2 className="font-semibold text-white flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-[#22D3EE]" />
+                  <Zap className="w-5 h-5 text-[#3B82F6]" />
                   Live Games Now
                 </h2>
                 <span className="cmd-badge cmd-badge-live text-xs">LIVE</span>
@@ -680,9 +684,9 @@ export default function VenueDetailPage({ seoVenue = null }) {
                         )}
                         <span>{game.player_count || 0}/{game.max_players || 9} Players</span>
                         {game.waitlist_count > 0 && (
-                          <span className="text-[#22D3EE]">{game.waitlist_count} Waiting</span>
+                          <span className="text-[#3B82F6]">{game.waitlist_count} Waiting</span>
                         )}
-                        <span className={`text-xs font-medium ${game.status === 'running' ? 'text-[#10B981]' : 'text-[#22D3EE]'}`}>
+                        <span className={`text-xs font-medium ${game.status === 'running' ? 'text-[#10B981]' : 'text-[#5AA9FF]'}`}>
                           {game.status === 'running' ? 'Running' : 'Starting'}
                         </span>
                       </div>
@@ -703,7 +707,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
           <div className="cmd-panel overflow-hidden">
             <div className="p-4 border-b border-[#445E77]">
               <h2 className="font-semibold text-white flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-[#22D3EE]" />
+                <MessageSquare className="w-5 h-5 text-[#3B82F6]" />
                 Reviews
                 {reviewsTotal > 0 && (
                   <span className="text-sm text-[#9FB3C8] font-normal">({reviewsTotal})</span>
@@ -721,11 +725,11 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   <div key={review.id} className="p-4">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-[#22D3EE]/10 flex items-center justify-center overflow-hidden">
+                        <div className="w-8 h-8 rounded-full bg-[#2563EB]/15 flex items-center justify-center overflow-hidden">
                           {review.reviewer?.avatar_url ? (
                             <img src={review.reviewer.avatar_url} alt="" width={32} height={32} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover" />
                           ) : (
-                            <Users className="w-4 h-4 text-[#22D3EE]" />
+                            <Users className="w-4 h-4 text-[#3B82F6]" />
                           )}
                         </div>
                         <span className="font-medium text-white text-sm">
@@ -736,7 +740,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                         {[1, 2, 3, 4, 5].map((s) => (
                           <Star
                             key={s}
-                            className={`w-4 h-4 ${s <= review.overall_rating ? 'text-[#22D3EE] fill-[#22D3EE]' : 'text-[#8FA6BE]'}`}
+                            className={`w-4 h-4 ${s <= review.overall_rating ? 'text-[#3B82F6] fill-[#3B82F6]' : 'text-[#8FA6BE]'}`}
                           />
                         ))}
                       </div>
