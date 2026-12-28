@@ -166,7 +166,7 @@ export default function BragCardModal({
             type="button"
             onClick={onClose}
             aria-label="Close Verified Brag Card"
-            className="p-1.5 rounded-lg text-[#9FB3C8] hover:text-white hover:bg-[#132240] transition-colors"
+            className="min-h-[44px] min-w-[44px] p-2 rounded-lg text-[#9FB3C8] hover:text-white hover:bg-[#132240] flex items-center justify-center transition-colors"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>

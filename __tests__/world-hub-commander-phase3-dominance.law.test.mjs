@@ -161,6 +161,11 @@ function loadTranspiledReactModule(relPath, customMocks = {}) {
           getFreshAccessToken: customMocks.getFreshAccessToken || (async () => 'jwt-phase3-player'),
         };
       }
+      if (spec.endsWith('/usePlayerLocale')) {
+        return {
+          usePlayerLocale: () => ({ locale: 'en', setLocale: () => {}, t: (k) => k }),
+        };
+      }
       if (spec.endsWith('/inSeatPresenceClient') || spec.endsWith('/inSeatPresenceClient.js')) {
         return {
           TABLE_PRESENCE_PREFIX: 'TBLPRES1',
@@ -694,7 +699,7 @@ test('P3-22 & P3-28: InSeatServiceAndTransferPanel validates TBLPRES1 tokens, ca
       openTree = create(React.createElement(autoOpenMod.default, { venueId: 1828 }));
     });
     assert.ok(apiHits.some((h) => h.url.startsWith('/api/commander/waitlist/table-transfer?venue_id=1828')));
-    assert.ok(apiHits.some((h) => h.url.startsWith('/api/commander/services?venue_id=1828')));
+    assert.ok(apiHits.some((h) => h.url.startsWith('/api/commander/services/my?venue_id=1828')));
     const dispatchedStage = openTree.root.findByProps({ 'data-testid': 'runner-stage-ord-1-dispatched' });
     assert.equal(dispatchedStage.props['data-active'], 'true');
   } finally {

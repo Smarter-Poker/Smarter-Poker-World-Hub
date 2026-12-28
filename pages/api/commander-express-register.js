@@ -28,8 +28,24 @@ import { emitServerVenuePulse } from '../../vendor/commander-shared/src/lib/comm
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_ENTRY_TYPES = new Set(['initial', 'reentry']);
-const ELIGIBLE_TOURNAMENT_STATUSES = new Set(['registering', 'running']);
+const ELIGIBLE_TOURNAMENT_STATUSES = new Set([
+  'registration',
+  'scheduled',
+  'paused',
+  'registering',
+  'running',
+]);
 const RESTRICTED_MEMBER_STATUSES = new Set(['banned', 'suspended', 'self_excluded']);
+
+export function isTournamentEligibleForExpressRegister(tournament) {
+  if (!tournament || typeof tournament !== 'object') return false;
+  const status = String(tournament.status || '').trim().toLowerCase();
+  if (!ELIGIBLE_TOURNAMENT_STATUSES.has(status)) return false;
+  if ((status === 'running' || status === 'paused') && tournament.late_reg_open === false) {
+    return false;
+  }
+  return true;
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -186,7 +202,7 @@ export default async function handler(req, res) {
 
     const { data: tournament, error: tournErr } = await supabase
       .from('commander_tournaments')
-      .select('id, venue_id, name, status, buyin_amount, buyin_fee')
+      .select('id, venue_id, name, status, buyin_amount, buyin_fee, late_reg_open')
       .eq('id', tournamentId)
       .maybeSingle();
 
@@ -194,8 +210,7 @@ export default async function handler(req, res) {
       return res.status(404).json({ success: false, error: 'Tournament Not Found' });
     }
 
-    const tournStatus = String(tournament.status || '').trim().toLowerCase();
-    if (!ELIGIBLE_TOURNAMENT_STATUSES.has(tournStatus)) {
+    if (!isTournamentEligibleForExpressRegister(tournament)) {
       return res.status(409).json({
         success: false,
         error: 'Tournament Is Not Currently Open For Express Pre-Registration',

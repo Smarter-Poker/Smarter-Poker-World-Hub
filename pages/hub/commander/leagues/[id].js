@@ -1530,9 +1530,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const [lang, setLang] = usePersistedState('sp-commander-league-lang', 'en');
   const { locale: playerLocale, t: tPlayerUi } = usePlayerLocale();
   useEffect(() => {
-    if (playerLocale === 'es' || playerLocale === 'en') {
-      setLang(playerLocale);
-    }
+    setLang(playerLocale === 'es' ? 'es' : 'en');
   }, [playerLocale, setLang]);
   const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
   const [pickedThisVisit, setPickedThisVisit] = useState(false);

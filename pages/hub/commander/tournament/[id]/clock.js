@@ -282,12 +282,12 @@ export default function TournamentLivePage() {
             description="This Live Tournament Clock Could Not Be Found On Smarter.Poker."
             noindex={true}
           />
-          <div className="min-h-screen bg-[#0B1426] flex flex-col items-center justify-center gap-4 px-4 text-center">
+          <main className="min-h-screen bg-[#0B1426] flex flex-col items-center justify-center gap-4 px-4 text-center">
             <p className="text-white text-xl font-semibold">Tournament Not Found</p>
-            <Link href="/hub/daily-tournaments" className="px-4 py-2.5 rounded-lg bg-[#0369A1] text-white text-sm font-semibold hover:opacity-90">
+            <Link href="/hub/daily-tournaments" className="min-h-[44px] inline-flex items-center px-4 py-2.5 rounded-lg bg-[#0369A1] text-white text-sm font-semibold hover:opacity-90">
               Browse Daily Tournaments
             </Link>
-          </div>
+          </main>
         </>
       </CommanderPageShell>
     );
@@ -370,71 +370,73 @@ export default function TournamentLivePage() {
           )}
         </header>
 
-        {/* Offline Stale-While-Offline Banner */}
-        {isOfflineCached && (
-          <div role="status" className="mx-4 mb-3 px-4 py-2 rounded-lg bg-[#1E293B] border border-[#445E77] text-[#9FB3C8] text-center text-xs font-semibold">
-            Offline: Showing Last Synced Level
-          </div>
-        )}
+        <main className="flex-1 flex flex-col">
+          {/* Offline Stale-While-Offline Banner */}
+          {isOfflineCached && (
+            <div role="status" className="mx-4 mb-3 px-4 py-2 rounded-lg bg-[#1E293B] border border-[#445E77] text-[#9FB3C8] text-center text-xs font-semibold">
+              Offline: Showing Last Synced Level
+            </div>
+          )}
 
-        {/* Floor Announcement Banner */}
-        {currentMessage && (
-          <div className="mx-4 mb-3 px-4 py-3 rounded-lg bg-[#22D3EE]/15 border-2 border-[#22D3EE] text-[#22D3EE] text-center font-semibold text-sm sm:text-base">
-            {currentMessage}
-          </div>
-        )}
+          {/* Floor Announcement Banner */}
+          {currentMessage && (
+            <div className="mx-4 mb-3 px-4 py-3 rounded-lg bg-[#22D3EE]/15 border-2 border-[#22D3EE] text-[#22D3EE] text-center font-semibold text-sm sm:text-base">
+              {currentMessage}
+            </div>
+          )}
 
-        {/* Tab Bar */}
-        <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
-          <div className="max-w-4xl mx-auto px-2 sm:px-4">
-            <div role="tablist" aria-label="Tournament Clock Views" className="flex gap-1 sm:gap-2 overflow-x-auto py-2">
-              {TABS.map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 min-w-[80px] px-3 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors border-2 whitespace-nowrap ${
-                    activeTab === tab.id
-                      ? 'cmd-tab cmd-tab--active'
-                      : 'cmd-tab'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+          {/* Tab Bar */}
+          <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
+            <div className="max-w-4xl mx-auto px-2 sm:px-4">
+              <div role="tablist" aria-label="Tournament Clock Views" className="flex gap-1 sm:gap-2 overflow-x-auto py-2">
+                {TABS.map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex-1 min-h-[44px] min-w-[80px] px-3 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors border-2 whitespace-nowrap ${
+                      activeTab === tab.id
+                        ? 'cmd-tab cmd-tab--active'
+                        : 'cmd-tab'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Tab Content */}
-        <div role="tabpanel" className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
-          {activeTab === 'clock' && (
-            <ClockTab
-              clockState={clockState}
-              currentBlind={currentBlind}
-              nextBlind={nextBlind}
-              playersRemaining={playersRemaining}
-              currentEntries={currentEntries}
-              avgStack={avgStack}
-              prizePool={prizePool}
-            />
-          )}
-          {activeTab === 'structure' && (
-            <StructureTab blindStructure={blindStructure} />
-          )}
-          {activeTab === 'chips' && (
-            <ChipsTab chips={chips} />
-          )}
-          {activeTab === 'payouts' && (
-            <PayoutsTab payouts={payouts} fallbackPrizePool={prizePool} />
-          )}
-        </div>
+          {/* Tab Content */}
+          <div role="tabpanel" className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+            {activeTab === 'clock' && (
+              <ClockTab
+                clockState={clockState}
+                currentBlind={currentBlind}
+                nextBlind={nextBlind}
+                playersRemaining={playersRemaining}
+                currentEntries={currentEntries}
+                avgStack={avgStack}
+                prizePool={prizePool}
+              />
+            )}
+            {activeTab === 'structure' && (
+              <StructureTab blindStructure={blindStructure} />
+            )}
+            {activeTab === 'chips' && (
+              <ChipsTab chips={chips} />
+            )}
+            {activeTab === 'payouts' && (
+              <PayoutsTab payouts={payouts} fallbackPrizePool={prizePool} />
+            )}
+          </div>
 
-        <div className="max-w-4xl w-full mx-auto px-4 pb-8">
-          <TournamentLiveMediaCard tournamentId={id} tournamentName={tournament.name} />
-        </div>
+          <div className="max-w-4xl w-full mx-auto px-4 pb-8">
+            <TournamentLiveMediaCard tournamentId={id} tournamentName={tournament.name} />
+          </div>
+        </main>
       </div>
     </>
     </CommanderPageShell>

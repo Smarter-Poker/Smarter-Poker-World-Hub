@@ -12,6 +12,7 @@
  */
 import { useState, useMemo } from 'react';
 import { Calendar, CalendarPlus, Copy, CheckCircle } from 'lucide-react';
+import { usePlayerLocale } from '../../lib/commander/usePlayerLocale';
 
 const DEFAULT_ORIGIN = 'https://smarter.poker';
 
@@ -58,9 +59,15 @@ export default function CalendarSubscribeButton({
   venueId = null,
   tournamentId = null,
   leagueId = null,
-  label = 'Live Event Calendar (.ICS)',
+  label = '',
   compact = false,
 }) {
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
+  const resolvedHeading = label || tr('calendar_feed_title', 'Live Event Calendar (.ICS)');
   const [copied, setCopied] = useState(false);
 
   const urls = useMemo(
@@ -95,7 +102,7 @@ export default function CalendarSubscribeButton({
           className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1054AE] hover:bg-[#2563EB] border border-[#F2F7FF]/30 text-xs font-bold text-[#F2F7FF] inline-flex items-center gap-2 transition-colors"
         >
           <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Download .ICS Calendar</span>
+          <span>{tr('calendar_download_ics', 'Download .ICS Calendar')}</span>
         </a>
         <a
           href={urls.webcalUrl}
@@ -103,7 +110,7 @@ export default function CalendarSubscribeButton({
           className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0A192F] hover:bg-[#132240] border border-[#445E77] hover:border-[#1054AE] text-xs font-bold text-[#F2F7FF] inline-flex items-center gap-2 transition-colors"
         >
           <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Subscribe Calendar</span>
+          <span>{tr('calendar_subscribe_webcal', 'Subscribe Calendar')}</span>
         </a>
       </div>
     );
@@ -111,14 +118,14 @@ export default function CalendarSubscribeButton({
 
   return (
     <section
-      aria-label={label}
+      aria-label={resolvedHeading}
       data-testid="calendar-subscribe-control"
       className="cmd-panel p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <CalendarPlus className="w-5 h-5 text-[#F2F7FF] shrink-0" aria-hidden="true" />
-          <h3 className="text-sm font-bold text-[#F2F7FF]">{label}</h3>
+          <h3 className="text-sm font-bold text-[#F2F7FF]">{resolvedHeading}</h3>
         </div>
         <span className="text-xs text-[#9FB3C8]">Apple, Google &amp; Outlook (.ICS)</span>
       </div>
@@ -131,7 +138,7 @@ export default function CalendarSubscribeButton({
           className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1054AE] hover:bg-[#2563EB] border border-[#F2F7FF]/30 text-xs font-bold text-[#F2F7FF] inline-flex items-center justify-center gap-2 transition-colors"
         >
           <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Download .ICS Calendar</span>
+          <span>{tr('calendar_download_ics', 'Download .ICS Calendar')}</span>
         </a>
 
         <a
@@ -140,7 +147,7 @@ export default function CalendarSubscribeButton({
           className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0A192F] hover:bg-[#132240] border border-[#445E77] hover:border-[#1054AE] text-xs font-bold text-[#F2F7FF] inline-flex items-center justify-center gap-2 transition-colors"
         >
           <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Subscribe Calendar</span>
+          <span>{tr('calendar_subscribe_webcal', 'Subscribe Calendar')}</span>
         </a>
 
         <button
@@ -152,12 +159,12 @@ export default function CalendarSubscribeButton({
           {copied ? (
             <>
               <CheckCircle className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
-              <span className="text-[#10B981]">Feed URL Copied</span>
+              <span className="text-[#10B981]">{tr('calendar_copied_url', 'Feed URL Copied')}</span>
             </>
           ) : (
             <>
               <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Copy Feed URL</span>
+              <span>{tr('calendar_copy_url', 'Copy Feed URL')}</span>
             </>
           )}
         </button>
