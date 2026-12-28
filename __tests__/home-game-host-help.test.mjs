@@ -69,7 +69,7 @@ test('every fix is a link inside this group or the room camera, and no answer is
 
 test('GameDesk shows Help And Troubleshooting to staff with the manage page data', () => {
   const desk = readFileSync(new URL('../src/components/home-games/GameDesk.jsx', import.meta.url), 'utf8');
-  assert.match(desk, /\{canManage&&<HostHelp groupId=\{groupId\} userId=\{userId\} row=\{row\} gameId=\{gameId\} events=\{events\} members=\{members\}\/>\}/);
+  assert.match(desk, /\{canManage&&!stale&&!away&&<HostHelp groupId=\{groupId\} userId=\{userId\} row=\{row\} gameId=\{gameId\} events=\{events\} members=\{members\} readEvidence=\{readEvidence\} reviewDraft=\{announce\}\/>\}/);
   const manage = readFileSync(new URL('../pages/hub/commander/home-games/[id]/manage.js', import.meta.url), 'utf8');
   assert.match(manage, /<GameDesk manage key=\{id\+currentUserId\} groupId=\{id\} userId=\{currentUserId\} events=\{events\} members=\{members\}/);
   const help = readFileSync(new URL('../src/components/home-games/HostHelp.jsx', import.meta.url), 'utf8');
@@ -341,4 +341,119 @@ test('private invitations require a valid ticket and a fresh owner read and disa
     await submit();
     assert.equal(links().length,0);
   } finally {await view.close();}
+});
+
+import {roomEvidence,forecastEvidence,compareAttendance,alertEngagement,evidenceAnswer,suggestedDraft} from '../src/lib/home-games/hostForecast.mjs';
+describe('selected-room history and demand',()=>{
+  const upcoming={id:'g1',status:'scheduled',scheduled_date:'2027-01-03',game_type:'Omaha',stakes:'$1/$2'};
+  const counts={minimum:6,max:9,yes:8,waiting:0};
+  const history=[7,0,8,6,5,9].map((checked_in,i)=>({
+    scheduled_date:['2026-12-27','2026-12-20','2026-12-13','2026-12-06','2026-11-29','2026-11-22'][i],
+    stakes:'$1/$2',game_type:'Omaha',checked_in,title:'Secret',
+  }));
+  const posts=[
+    {id:'a',author:'Secret',content:'Game Request · Omaha Cash · Saturday · Evening · Social',likes_count:4},
+    {id:'b',author:'Secret',content:'Game Request · Omaha Cash · Saturday · Evening · Social',likes_count:2},
+    {id:'c',content:'Game Request · Secret · Saturday · Evening · Social',likes_count:99},
+  ];
+  const board={staff:true,history,posts};
+  const room=roomEvidence(board);
+  test('the median includes zero visits, compares the same weekday, format and stakes and backtests without future data',()=>{
+    const f=forecastEvidence(room.history,upcoming,counts);
+    assert.equal(f.latest,7);
+    assert.equal(f.basis,'Format, Day And Stakes');
+    assert.equal(f.minimumHits,4);
+    assert.equal(f.capacityHits,1);
+    assert.equal(f.trials,3);
+    assert.equal(f.error,3);
+    const sameDay=roomEvidence({...board,history:history.map(r=>({...r,scheduled_date:'2026-12-27'}))});
+    assert.equal(forecastEvidence(sameDay.history,upcoming,counts).trials,0);
+    assert.equal(forecastEvidence(room.history,{...upcoming,scheduled_date:'2026-11-29'},counts),null);
+    assert.deepEqual(forecastEvidence([...room.history].reverse(),upcoming,counts),f);
+    assert.equal(forecastEvidence(room.history.slice(0,5),upcoming,counts).error,null);
+    assert.equal(forecastEvidence(room.history.slice(0,2),upcoming,counts),null);
+    assert.equal(forecastEvidence(room.history,upcoming,{minimum:10,max:9}),null);
+    assert.equal(forecastEvidence(room.history,{...upcoming,status:'completed'},counts),null);
+    assert.equal(forecastEvidence(room.history,{...upcoming,stakes:'$2/$5'},counts).basis,'Format And Day');
+    assert.equal(forecastEvidence(room.history,{...upcoming,game_type:'Other'},counts).basis,'All Formats');
+    assert.deepEqual(compareAttendance(room.history,'day'),[{name:'Sunday',average:5.8,games:6}]);
+    assert.match(evidenceAnswer('Compare Stakes',room,upcoming,counts),/5.8 Average Check-Ins/);
+    assert.match(evidenceAnswer('Forecast',room,upcoming,counts),/4 Of 6/);
+  });
+  test('invalid histories, unstructured posts and individual identifying text never enter results',()=>{
+    assert.equal(roomEvidence({...board,staff:false}),null);
+    assert.equal(roomEvidence({staff:true}).history,null);
+    assert.deepEqual(roomEvidence({staff:true,history:[null,{...history[0],checked_in:-1},
+      {...history[0],scheduled_date:'2027-02-30'},{...history[0],status:'cancelled'}]}).history,[]);
+    assert.equal(roomEvidence({...board,history:Array(60).fill(history[0])}).history.length,20);
+    assert.equal(room.requests.length,1);
+    assert.doesNotMatch(JSON.stringify(room),/Secret/);
+    assert.match(evidenceAnswer('Demand',room,upcoming,counts),/2 Requests · 6 Likes/);
+    assert.equal(alertEngagement([{kind:'new',created:2,opened:3}]),null);
+    const alerts=[{kind:'new',created:3,opened:2},{kind:'new',created:2,opened:0},{kind:'Secret',created:1,opened:0}];
+    assert.deepEqual(alertEngagement(alerts),[{label:'New Games',created:5,opened:2},{label:'Other Alerts',created:1,opened:0}]);
+    assert.doesNotMatch(evidenceAnswer('Alerts',room,upcoming,counts,alerts),/Secret/);
+  });
+  test('drafts use fixed messages and respect group, game, waiting list and capacity',()=>{
+    const row={staff:true,game:'g1',counts:{...counts,unanswered:3}};
+    const prompt=(q,r=row)=>suggestedDraft(q,r,upcoming);
+    assert.equal(prompt('reconfirm').audience,'confirmed');
+    assert.equal(prompt('Who has not replied?').audience,'unanswered');
+    assert.equal(prompt('fill game').audience,'smart');
+    assert.doesNotMatch(prompt('invite players Secret').message,/Secret/);
+    assert.equal(prompt('invite players to my address'),null);
+    assert.equal(prompt('fill',{...row,game:'g2'}),null);
+    assert.equal(prompt('fill',{...row,staff:false}),null);
+    assert.equal(prompt('fill',{...row,counts:{...counts,waiting:1}}),null);
+    assert.equal(prompt('fill',{...row,counts:{...counts,yes:9}}),null);
+    assert.equal(suggestedDraft('fill',row,{...upcoming,status:'completed'}),null);
+  });
+  test('Game Desk reads group evidence only on demand and drops it after a refusal',async()=>{
+    const row={ok:true,staff:true,owner:true,game:'g1',games:[upcoming],items:[],people:[],help:[],
+      metrics:{completed:6,average:5.8,formats:[],times:[]},recent:{members:4},counts,
+      zone:'America/Chicago',start:'2027-01-03T22:00:00Z',decision:'2027-01-03T20:00:00Z'};
+    let allowed=true;
+    const env=world({server:({rpc,args})=>{
+      if(rpc==='hg_game_desk')return {status:200,body:row};
+      if(rpc==='hg_night')return {status:200,body:allowed?board:null};
+      if(rpc==='hg_alert_control'&&args.p_mode==='report')return {status:200,body:[{kind:'new',created:3,opened:1}]};
+      return {status:200,body:{}};
+    }});
+    const Desk=load('src/components/home-games/GameDesk.jsx',env,{
+      HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{}},
+      HostHelp:{__esModule:true,default:load('src/components/home-games/HostHelp.jsx',env).default},
+    }).default;
+    const view=await mount(Desk,{manage:true,userId:'host',groupId:'room1',initialGame:'g1'},env);
+    const toggle=title=>view.do(()=>{
+      const target={open:true};
+      view.root.find(n=>n.type==='summary'&&n.children[0]===title).parent.props.onToggle({target,currentTarget:target});
+    });
+    try{
+      assert.equal(env.requests.some(r=>r.rpc==='hg_night'),false);
+      await toggle('Game Health And Insights');
+      assert.match(view.text(),/Check-In Forecast · 7/);
+      await toggle('Help And Troubleshooting');
+      await view.do(()=>view.button('Compare Weekdays').props.onClick());
+      assert.match(view.text(),/Sunday · 5.8 Average Check-Ins/);
+      await view.do(()=>view.button('Which Alerts Were Read?').props.onClick());
+      assert.match(view.text(),/New Games · 1 Of 3 Marked Read/);
+      await view.do(()=>view.button('What Are Players Requesting?').props.onClick());
+      assert.match(view.text(),/2 Requests · 6 Likes/);
+      assert.ok(env.requests.filter(r=>r.rpc==='hg_night').every(r=>r.args.p_group==='room1'));
+      const reads=env.requests.length;
+      await view.do(()=>view.button('Draft A Reconfirmation').props.onClick());
+      await view.do(()=>view.button('Review Reconfirmation Draft').props.onClick());
+      const composer=view.find('HomeAnnouncement')[0];
+      assert.equal(composer.props.initialAudience,'confirmed');
+      assert.equal(composer.props.initialGameId,'g1');
+      assert.equal(env.requests.length,reads);
+      await view.do(()=>composer.props.onClose());
+      allowed=false;
+      await view.do(()=>view.button('Refresh Insights').props.onClick());
+      await view.do(()=>view.button('Check Again').props.onClick());
+      assert.doesNotMatch(view.text(),/Check-In Forecast|2 Requests · 6 Likes|Secret/);
+      await env.connect(false);
+      assert.doesNotMatch(view.text(),/Game Health And Insights|Help And Troubleshooting/);
+    }finally{await view.close();}
+  });
 });

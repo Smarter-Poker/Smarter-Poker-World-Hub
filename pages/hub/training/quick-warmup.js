@@ -32,7 +32,7 @@ const GodModeArena = dynamic(() => import('../../../src/components/training/GodM
   loading: () => (
     <div
       style={{
-        minHeight: '100dvh', paddingBottom: 70, width: '100%', maxWidth: '100vw', overflowX: 'clip', boxSizing: 'border-box',
+        minHeight: '100dvh', paddingBottom: 12, width: '100%', maxWidth: '100vw', overflowX: 'clip', boxSizing: 'border-box',
         background: '#040d18',
         display: 'flex',
         alignItems: 'center',

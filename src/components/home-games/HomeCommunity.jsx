@@ -1,3 +1,4 @@
+import {locationProblem,memberPosts} from '../../lib/home-games/memberPrivacy.mjs';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -73,8 +74,8 @@ function Community({groupId,userId,manage,exchangeOnly=false}) {
         setError(exchangeOnly || manage ? 'The Member Board Is Unavailable. Check Your Membership And Refresh.' : '');
         return;
       }
-      verified.current=reply.data;
-      setData(reply.data);
+      verified.current=memberPosts(reply.data);
+      setData(verified.current);
       setStale(false);setAway(false);
       setError('');
       setTime(Date.now());
@@ -129,6 +130,8 @@ function Community({groupId,userId,manage,exchangeOnly=false}) {
     if (locked.current || !data || away) return;
     if (!navigator.onLine) { setError('You Are Offline. Nothing Was Sent. Your Text Is Still Here.'); return; }
     if (stale) { setError('Refresh Before Making Changes.'); return; }
+    const problem=locationProblem(payload.body,...(payload.options||[]));
+    if (problem) {setError(problem);return;}
     if (confirmations[action] && !confirmed) {
       setConfirmState({ message: confirmations[action], action, payload, form });
       return;
@@ -139,14 +142,20 @@ function Community({groupId,userId,manage,exchangeOnly=false}) {
     setBusy(true);setError('');
     try {
       if (action==='post' && form?.elements.photo?.files?.[0]){
+        if (data.private || !form.elements.photoConsent?.checked) {
+          setError('Confirm Permission Before Sharing A Public Photo.');return;
+        }
         const image=form.elements.photo.files[0];
+        const token=getAccessToken();
+        const attempt=generation.current;
+        if (!token) throw new Error('Session');
         if (image.size>4*1024*1024) throw new Error('Image Size');
         const body=new FormData();body.append('image',image);
         const response=await fetch('/api/social/upload-comment-image',{
-          method:'POST',body,headers:{Authorization:'Bearer '+getAccessToken()}
+          method:'POST',body,headers:{Authorization:'Bearer '+token}
         });
         const result=await response.json();
-        if (!response.ok || !result.url) throw new Error('Upload');
+        if (!mounted.current || attempt!==generation.current || token!==getAccessToken() || document.hidden || !response.ok || !result.url) throw new Error('Upload');
         payload.photo=result.url;
       }
       const result=await supabase.rpc('hg_night',{p_group:groupId,p_action:action,p_data:payload});
@@ -281,6 +290,7 @@ function Community({groupId,userId,manage,exchangeOnly=false}) {
           <label>Message Members<textarea required name="body" rows={3} maxLength={1500} placeholder="Share An Update Or Say What You’ll Bring"/></label>
           {!data.private && <label>Optional Public Photo · Anyone With The Image Link Can View It
             <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"/></label>}
+          {!data.private && <label><input type="checkbox" name="photoConsent"/>I Have Permission To Share The Photo Publicly And Checked It For Addresses.</label>}
           <button>Post Update</button>
         </form>
         {data.posts.map(p=><article key={p.id}>

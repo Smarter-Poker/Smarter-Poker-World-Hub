@@ -3968,7 +3968,7 @@ export default function UserProfilePage({ seoProfile = null, seoUsername = '' })
       <div
         style={{
           minHeight: '100vh',
-          paddingBottom: 70,
+          paddingBottom: 12,
           width: '100%',
           maxWidth: '100vw',
           overflowX: 'hidden',

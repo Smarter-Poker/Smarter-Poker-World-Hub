@@ -329,11 +329,14 @@ test('paired phone controls TV levels without sharing the floor or accepting ano
   const module={exports:{}};
   const stub=new Proxy({},{get:(_,key)=>key==='__esModule'?true:()=>null});
   const events=new Proxy({},{get:(_,key)=>key});
-  const window=Object.assign(new EventTarget(),{location:{hash:'#ticket'}});
+  const saved=new Map();
+  const window=Object.assign(new EventTarget(),{location:{hash:'#ticket'},sessionStorage:{
+    setItem:(key,value)=>saved.set(key,value),getItem:key=>saved.get(key),removeItem:key=>saved.delete(key)
+  }});
   new Function('require','module','exports','navigator','document','window',compile(read('src/components/home-games/RoomCompanion.jsx')))(
     key=>key.startsWith('react')?require(key):key.includes('hostPreparation')?preparation:
       key==='livekit-client'?{Room,RoomEvent:events}:stub,module,module.exports,{},new EventTarget(),window);
-  const device=mode=>React.createElement(module.exports.RoomCompanion,{mode,base:'room',title:'Private Room',
+  const device=mode=>React.createElement(module.exports.RoomCompanion,{mode,clockOwner:'test-host',base:'room',title:'Private Room',
     authorize:async()=>({target:'tv',token:mode,ticket:'ticket'}),activity:'Ready'});
   let tv,phone;
   const click=(tree,label)=>act(async()=>tree.root.find(n=>n.type==='button'&&n.props.children===label).props.onClick());
@@ -352,5 +355,16 @@ test('paired phone controls TV levels without sharing the floor or accepting ano
     await click(phone,'Pause');
     assert.match(output(tv),/Paused/);
     assert.doesNotMatch(messages.join(''),/Private Room|ticket/);
+    assert.equal(saved.size,1);
+    assert.doesNotMatch([...saved.values()].join(''),/test-host|Private Room|ticket/);
+    await act(async()=>peers.remote.events.Reconnected());
+    assert.match(messages.at(-2),/Status/);
+    await act(async()=>tv.unmount());
+    await act(async()=>{tv=create(device('tv'));});
+    assert.match(output(tv),/Level 1 ·/);
+    assert.match(output(tv),/Paused/);
+    assert.doesNotMatch(output(tv),/Paired/);
+    await act(async()=>tv.root.find(n=>n.type==='button' && n.props.children?.[0]===5).props.onClick());
+    assert.equal(saved.size,0);
   } finally { await act(async()=>{tv?.unmount();phone?.unmount();}); }
 });

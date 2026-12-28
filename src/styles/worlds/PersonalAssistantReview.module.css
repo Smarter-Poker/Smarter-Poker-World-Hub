@@ -22,6 +22,11 @@
   font-family: Arial, Inter, -apple-system, sans-serif;
 }
 
+/* In World Hub the outer shell already fills the viewport. */
+:global([data-sp-scroll-shell="docked"]) .page {
+  min-height: 0;
+}
+
 .page :is(a, button, select, textarea, input):focus-visible {
   outline: 2px solid var(--pa-cyan-bright);
   outline-offset: 2px;

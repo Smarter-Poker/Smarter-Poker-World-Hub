@@ -1320,12 +1320,23 @@ export function limiterRefusalRows(digest) {
     const l = digest && digest.limiter_refusals;
     if (!l) return [];
     if (l.error) return [['Report Unavailable', 'Unavailable', `api_rate_limit_refusals could not be read: ${String(l.error).slice(0, 160)}`, true]];
-    if (!(l.total > 0)) return [];
-    const rows = [['Refused Requests', fmtInt(l.total),
-        `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]];
-    for (const r of l.routes || []) {
-        const from = r.from ? `Mostly from ${NO_PAGE_CLIENT[r.from.page] || r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
-        rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
+    const nearMisses = Array.isArray(l.near_misses) ? l.near_misses : [];
+    if (!(l.total > 0) && !nearMisses.length) return [];
+    const rows = [];
+    if (l.total > 0) {
+        rows.push(['Refused Requests', fmtInt(l.total),
+            `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]);
+        for (const r of l.routes || []) {
+            const from = r.from ? `Mostly from ${NO_PAGE_CLIENT[r.from.page] || r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
+            rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
+        }
+    }
+    if (nearMisses.length) {
+        rows.push(['Approaching Cap (80%+ Near-Misses)', fmtInt(nearMisses.reduce((s, r) => s + (Number(r.near_misses) || 0), 0)),
+            'Counters that crossed 80% of their cap; inspect before players hit 429', false]);
+        for (const r of nearMisses) {
+            rows.push([`Near-Miss: ${r.route}`, fmtInt(r.near_misses), r.caps?.length ? `cap ${r.caps.join(', ')}` : '', false]);
+        }
     }
     // Four times a year: every route refused in the last 90 days, for a cap review.
     if (l.review && !l.review.error && (l.review.routes || []).length) {

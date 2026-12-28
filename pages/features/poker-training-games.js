@@ -60,7 +60,7 @@ function PokerTrainingGamesPage() {
         style={{
           maxWidth: 920,
           margin: '0 auto',
-          padding: '0 20px 64px',
+          padding: '0 20px 16px',
           background: '#081121',
         }}
       >

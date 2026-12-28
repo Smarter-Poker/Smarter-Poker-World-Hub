@@ -338,13 +338,94 @@ export default function TriviaAchievements() {
         if (!online || claimingAll) return;
         const eligibleIds = items.filter((item) => item.state === 'eligible').map((item) => item.id);
         if (eligibleIds.length === 0) return;
+        const operationScope = accountOperationScopeRef.current.capture();
+        if (operationScope.identity !== (userId || null)) return;
+        const mutation = requestScopeRef.current.beginMutation();
+        if (mutation === null) return;
+        setIsLoading(false);
         setClaimingAll(true);
+        const isCurrent = () => accountOperationScopeRef.current.isCurrent(operationScope)
+            && requestScopeRef.current.isMutationCurrent(mutation);
+        setClaimState((state) => {
+            const next = { ...state };
+            for (const id of eligibleIds) next[id] = 'pending';
+            return next;
+        });
+        setClaimError((state) => {
+            const next = { ...state };
+            for (const id of eligibleIds) next[id] = '';
+            return next;
+        });
         try {
-            for (const achievementId of eligibleIds) {
-                await claim(achievementId);
+            const allResults = [];
+            for (let start = 0; start < eligibleIds.length; start += 50) {
+                const chunk = eligibleIds.slice(start, start + 50);
+                const body = await readResponse(await authedFetch('/api/trivia/achievements', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ achievementIds: chunk }),
+                }));
+                if (!isCurrent()) return;
+                if (body.contract !== ACHIEVEMENT_CONTRACT || body.version !== ACHIEVEMENT_VERSION || !Array.isArray(body.results)) {
+                    throw new Error('invalid_achievement_contract');
+                }
+                allResults.push(...body.results);
             }
+            const byId = new Map();
+            let totalDiamonds = 0;
+            for (const entry of allResults) {
+                const authoritative = safeNormalizeItem(entry?.item);
+                if (authoritative?.id) {
+                    byId.set(authoritative.id, authoritative);
+                    if (entry.ok && hasSettledReceipt(authoritative) && authoritative.settledDiamonds > 0) {
+                        totalDiamonds += authoritative.settledDiamonds;
+                    }
+                }
+            }
+            if (byId.size > 0) {
+                setItems((current) => current.map((item) => byId.get(item.id) || item));
+            }
+            setClaimState((state) => {
+                const next = { ...state };
+                for (const entry of allResults) {
+                    if (!entry?.id) continue;
+                    const authItem = byId.get(entry.id);
+                    next[entry.id] = entry.ok && authItem?.state !== 'error' ? 'complete' : 'error';
+                }
+                return next;
+            });
+            setClaimError((state) => {
+                const next = { ...state };
+                for (const entry of allResults) {
+                    if (!entry?.id) continue;
+                    const authItem = byId.get(entry.id);
+                    next[entry.id] = entry.ok && authItem?.state !== 'error'
+                        ? ''
+                        : ERROR_COPY[authItem?.errorCode || entry.error] || 'The Award Was Not Settled. Retry Uses The Same Server Claim.';
+                }
+                return next;
+            });
+            if (totalDiamonds > 0) {
+                try {
+                    busEmit.diamondsEarned(totalDiamonds, 'Trivia Achievement');
+                } catch (_err) { /* best effort bus emit */ }
+            }
+        } catch (error) {
+            if (!isCurrent()) return;
+            console.warn('[TriviaAchievements] Batch Claim Failed:', error?.message || error);
+            setClaimState((state) => {
+                const next = { ...state };
+                for (const id of eligibleIds) next[id] = 'error';
+                return next;
+            });
+            setClaimError((state) => {
+                const next = { ...state };
+                for (const id of eligibleIds) next[id] = ERROR_COPY[error?.code] || 'The Award Was Not Settled. Retry Uses The Same Server Claim.';
+                return next;
+            });
         } finally {
             setClaimingAll(false);
+            requestScopeRef.current.endMutation(mutation);
         }
     };
 

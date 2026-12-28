@@ -3,7 +3,7 @@
    No yellow, gold, amber, purple, violet, pink or magenta anywhere. */
 .page {
   min-height: 100vh;
-  padding: 24px 14px 120px;
+  padding: 24px 14px 16px;
   background: radial-gradient(ellipse at 50% -10%, #0f2a46 0%, #050e18 62%);
 }
 

@@ -1140,3 +1140,78 @@ test('footer target security headers match its serving scheme', async ({ request
     expect(policy).toContain('upgrade-insecure-requests');
   }
 });
+
+// The mounted footer slides off screen as you read. Its spacer must stay in
+// flow exactly once. Short pages must not scroll through unused viewport space.
+test('world page scroll ends at one footer after direction changes', async ({ page }) => {
+  const css = [
+    'src/styles/global-tokens.css',
+    'src/index.css',
+    'src/styles/training/training-play.module.css',
+    'src/styles/worlds/trivia-console-strategy.css',
+  ].map(file => fs.readFileSync(path.resolve(file), 'utf8')).join('\n').replace(/<\/style>/gi, '');
+
+  for (const [width, height, inset] of [[320, 640, 0], [390, 844, 34], [844, 390, 20], [1280, 900, 0]]) {
+    await page.setViewportSize({ width, height });
+    await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>${css.replace(/env\(safe-area-inset-bottom[^)]*\)/g, inset + 'px')}
+        * { box-sizing: border-box }
+        #__next > div { min-height: inherit }
+        [data-sp-scroll-shell="docked"] { min-height: 100dvh !important }
+        .sd-guest-bar { margin-top: 56px; height: 57px }
+        [data-bottom-nav-clearance], nav { height: var(--sp-footer-dock-height) }
+        nav { position: fixed; bottom: 0; width: 100% }
+      </style>
+      <div id="__next"><div data-sp-scroll-shell="docked">
+        <aside class="sd-guest-bar sd-guest-bar--below-header"></aside>
+        <div data-sp-page-transition style="min-height:100dvh">
+          <main class="notifications-page" style="min-height:100vh; padding-bottom:70px"></main>
+        </div>
+        <div aria-hidden="true" data-bottom-nav-clearance="true"></div>
+        <nav data-global-bottom-nav="true"></nav>
+      </div></div>`);
+    const results = await page.evaluate(() => {
+      const route = document.querySelector<HTMLElement>('[data-sp-page-transition]')!;
+      const nav = document.querySelector('nav')!;
+      return [
+        '<main class="notifications-page" style="min-height:100vh;padding-bottom:70px"><div id="rows"></div></main>',
+        '<div class="shell"><main class="page"><div id="rows"></div></main></div>',
+        '<div class="strategy-trivia-page"><div class="strategy-trivia"><div class="content"><div id="rows"></div></div></div></div>',
+      ].map(html => {
+        route.innerHTML = html;
+        const rows = document.getElementById('rows')!;
+        rows.style.height = '44px';
+        const short = document.documentElement.scrollHeight - innerHeight;
+        rows.style.height = '2400px';
+        const full = document.documentElement.scrollHeight;
+        for (const top of [800, 360, full]) {
+          nav.style.transform = top === 800 ? 'translateY(100%)' : 'none';
+          window.scrollTo({ top, behavior: 'instant' });
+          if (full !== document.documentElement.scrollHeight) throw Error('Footer moved the document');
+        }
+        return { short, gap: nav.getBoundingClientRect().top - rows.getBoundingClientRect().bottom };
+      });
+    });
+    const guest = await page.evaluate(() => {
+      const shell = document.querySelector<HTMLElement>('[data-sp-scroll-shell]')!;
+      shell.removeAttribute('data-sp-scroll-shell');
+      shell.replaceChildren(shell.firstElementChild!);
+      const overflow = () => document.documentElement.scrollHeight - innerHeight;
+      const landing = overflow();
+      shell.insertAdjacentHTML('beforeend', '<main style="min-height:100vh">Short page</main>');
+      const short = overflow();
+      shell.innerHTML = '<div data-sp-signup-dock></div><div><main style="height:1800px;padding-bottom:96px"></main></div>';
+      document.body.style.paddingBottom = '72px';
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      return { landing, short, reserve: innerHeight - shell.querySelector('main')!.getBoundingClientRect().bottom };
+    });
+    expect(guest).toEqual({ landing: 0, short: 0, reserve: 72 });
+    expect(await page.locator('main').evaluate(el => getComputedStyle(el).paddingBottom)).toBe('16px');
+    for (const [index, { short, gap }] of results.entries()) {
+      const label = width + ' ' + ['notifications', 'training', 'trivia'][index];
+      expect.soft(short, label).toBeLessThanOrEqual(1);
+      expect.soft(gap, label).toBeGreaterThanOrEqual(-1);
+      expect.soft(gap, label).toBeLessThanOrEqual(20);
+    }
+  }
+});

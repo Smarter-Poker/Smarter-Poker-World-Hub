@@ -22,12 +22,7 @@ import { eventBus, EventType } from '../../../src/engine/EventBus';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import { GLOSSARY_TERMS, GLOSSARY_CATEGORIES, glossaryTermPath } from '../../../src/content/glossary/terms';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
-import { TOOL_RECORDS_SAVE, notePacedSend } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
-import {
-  KEEPALIVE_BODY_LIMIT_BYTES,
-  classifySnapshotSaveResponse,
-  createSnapshotSaveCoalescer,
-} from '../../../src/lib/training/snapshotSaveCoalescer.mjs';
+import { createToolRecordSnapshotSaver } from '../../../src/lib/training/toolRecordsClient.mjs';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import {
@@ -206,22 +201,9 @@ export default function GlossaryPage() {
 
   const favoritesSaverRef = useRef(null);
   if (!favoritesSaverRef.current) {
-    favoritesSaverRef.current = createSnapshotSaveCoalescer({
-      pauseMs: 1_200,
-      maxWaitMs: 3_000,
-      minIntervalMs: 3_000,
-      send: async (record, { keepalive }) => {
-        if (!getAccessToken()) return { ok: false, terminal: true };
-        notePacedSend(TOOL_RECORDS_SAVE);
-        const body = JSON.stringify(record);
-        const response = await authedFetch('/api/training/tool-records', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body,
-          ...(keepalive && body.length <= KEEPALIVE_BODY_LIMIT_BYTES ? { keepalive: true } : {}),
-        });
-        return classifySnapshotSaveResponse(response);
-      },
+    favoritesSaverRef.current = createToolRecordSnapshotSaver({
+      fetchFn: (url, opts) => authedFetch('/api/training/tool-records', { ...opts, method: 'POST' }),
+      getTokenFn: getAccessToken,
     });
   }
 

@@ -28,9 +28,8 @@ import dynamic from 'next/dynamic';
 import { useNightDirectory, NightBadges, SavedHomeSearch } from '../../src/components/home-games/NightDirectory';
 // One definition of the discovery request, the directory row and the directory
 // filters, shared with the server's saved search alerts.
-import { discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES } from '../../src/lib/home-games/savedSearchMatch.mjs';
+import { coarsePoint, discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES } from '../../src/lib/home-games/savedSearchMatch.mjs';
 import { useAvatar } from '../../src/contexts/AvatarContext';
-import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
@@ -355,7 +354,6 @@ export default function HomeGamesPage() {
         if (changed) {
             router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urlHydrated, filters.selectedState, filters.gameType, filters.format, filters.radius, sortBy, searchQuery]);
 
     // Load home games from the unified public discovery API. This hits
@@ -366,8 +364,6 @@ export default function HomeGamesPage() {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const ac = new AbortController();
-        const token = getAccessToken();
-        const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
         setLoading(true);
         setLoadError('');
 
@@ -395,7 +391,7 @@ export default function HomeGamesPage() {
                 params.set('offset', String(offset));
                 const response = await fetch(
                     `/api/public/home-games/discover?${params.toString()}`,
-                    { signal: ac.signal, headers },
+                    { signal: ac.signal, credentials: 'omit', cache: 'no-store' },
                 );
                 const json = await response.json();
                 if (!response.ok || !json?.success) {
@@ -465,8 +461,11 @@ export default function HomeGamesPage() {
                     if (Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)
                         && Math.abs(parsed.lat) <= 90 && Math.abs(parsed.lng) <= 180
                         && parsed.time && (Date.now() - parsed.time) >= 0 && (Date.now() - parsed.time) < 86400000) {
-                        setUserLocation({ lat: parsed.lat, lng: parsed.lng });
-                        setGpsLocationLabel(parsed.label || `${parsed.lat.toFixed(3)}, ${parsed.lng.toFixed(3)}`);
+                        const area = coarsePoint(parsed);
+                        setUserLocation(area);
+                        // A sibling picker can leave a precise coordinate or street label.
+                        const city = typeof parsed.label === 'string' && /^[\p{L} .'’-]{1,65}, [A-Z]{2}$/u.test(parsed.label);
+                        setGpsLocationLabel(city ? parsed.label : 'General Location');
                     }
                 }
             } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
@@ -512,21 +511,23 @@ export default function HomeGamesPage() {
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 if (!isCurrent()) return;
-                const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                // Round before any state, third-party reverse lookup, discovery or storage.
+                const loc = coarsePoint({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                if (!loc) { setGpsLoading(false); return; }
                 setUserLocation(loc);
-                setGpsLocationLabel(`${loc.lat.toFixed(3)}, ${loc.lng.toFixed(3)}`);
+                setGpsLocationLabel('General Location');
                 setGpsLoading(false);
                 // Reverse geocode
                 const ac = new AbortController();
                 reverseGeocodeRef.current = ac;
-                fetch(`https://nominatim.openstreetmap.org/reverse?lat=${loc.lat}&lon=${loc.lng}&format=json`, { signal: ac.signal })
+                fetch(`https://nominatim.openstreetmap.org/reverse?lat=${loc.lat}&lon=${loc.lng}&format=json&zoom=10`, { signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
                     .then(r => r.json())
                     .then(data => {
                         if (!isCurrent()) return;
                         const city = data?.address?.city || data?.address?.town || data?.address?.village || '';
                         const state = data?.address?.state || '';
                         const stateAbbr = state.length > 2 ? getStateAbbr(state) : state;
-                        const label = city && stateAbbr ? `${city}, ${stateAbbr}` : `${loc.lat.toFixed(3)}, ${loc.lng.toFixed(3)}`;
+                        const label = city && stateAbbr ? `${city}, ${stateAbbr}` : 'General Location';
                         setGpsLocationLabel(label);
                         try {
                             localStorage.setItem('sp-user-gps', JSON.stringify({ ...loc, time: Date.now(), label }));
@@ -534,7 +535,7 @@ export default function HomeGamesPage() {
                     })
                     .catch(() => {
                         if (!isCurrent()) return;
-                        setGpsLocationLabel(`${loc.lat.toFixed(3)}, ${loc.lng.toFixed(3)}`);
+                        setGpsLocationLabel('General Location');
                     });
             },
             (err) => {
@@ -548,7 +549,7 @@ export default function HomeGamesPage() {
                     setShowLocationModal(true);
                 }
             },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
         );
     };
 

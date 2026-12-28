@@ -9,7 +9,7 @@
     max-width: 100%;
     min-height: 100vh;
     margin: 0 auto;
-    padding-bottom: 70px;
+    padding-bottom: 0;
     background: var(--tc-black, #000);
     font-family: Inter, -apple-system, sans-serif;
 }

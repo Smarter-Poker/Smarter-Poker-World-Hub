@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS public.micro_task_owner_ops_do_probe;

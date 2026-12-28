@@ -1045,7 +1045,7 @@ function TournamentsThisWeekendPage({
           .weekend-main {
             max-width: 1300px;
             margin: 0 auto;
-            padding: 24px 20px 80px;
+            padding: 24px 20px 16px;
           }
           .weekend-hero {
             text-align: center;

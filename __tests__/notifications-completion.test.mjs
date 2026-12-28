@@ -172,13 +172,18 @@ test('partial notification receipts await every launched write and retain acknow
     let complete = false;
     const pending = persistNotificationReads(['social', 'poker-failed', 'poker-saved'], 'fixture', async (url, options) => {
         if (url.endsWith('mark-read')) return response(true);
-        if (JSON.parse(options.body).notification_id === 'failed') return response(false);
-        await waiting; return response(true);
+        const body = JSON.parse(options.body);
+        const ids = Array.isArray(body.notification_ids) ? body.notification_ids : [body.notification_id];
+        if (ids.includes('failed')) {
+            await waiting;
+            return response(false);
+        }
+        return response(true);
     }).catch(error => { complete = true; return error; });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(complete, false, 'a fast failure cannot abandon a launched sibling receipt');
     settleLast();
-    assert.deepEqual((await pending).savedIds.sort(), ['poker-saved', 'social']);
+    assert.deepEqual((await pending).savedIds.sort(), ['social']);
 });
 
 test('the actual notification read handler applies partial success, refreshes counts and requires explicit failure retry', async () => {

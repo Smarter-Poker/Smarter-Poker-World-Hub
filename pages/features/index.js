@@ -499,7 +499,7 @@ const styles = {
   container: {
     maxWidth: 1240,
     margin: '0 auto',
-    padding: '48px 24px 80px',
+    padding: '48px 24px 16px',
     color: '#ffffff',
     fontFamily: 'var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif',
   },

@@ -38,10 +38,13 @@ export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
 const ALLOWED_EVENT_SET = new Set(ACADEMY_TELEMETRY_EVENT_TYPES);
 
 const QUEUE_KEY = 'sp_academy_funnel_queue_v1';
+const SHARED_NEXT_AT_KEY = 'sp_academy_funnel_next_at_v1';
 const MAX_PENDING = 256;
+const MAX_BATCH_EVENTS = 20;
+const MAX_BATCH_BYTES = 1800;
 // The anonymous collector allows 30 writes/minute. 3000 ms yields at most 21
 // POSTs per rolling 60 s window (70% of 30), staying below the 80% near-miss
-// threshold (24/30) and leaving headroom for navigation or a second tab.
+// threshold (24/30), and shared across tabs via localStorage.
 const SEND_INTERVAL_MS = 3000;
 const MAX_ATTEMPTS = 3;
 const LAB_IDS = new Set([
@@ -180,11 +183,43 @@ function retryTime(response) {
   return now + 60000;
 }
 
+function readSharedNextAt() {
+  try {
+    const raw = window.localStorage?.getItem?.(SHARED_NEXT_AT_KEY);
+    const val = Number(raw);
+    return Number.isFinite(val) ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeSharedNextAt(ts) {
+  try {
+    const prev = readSharedNextAt();
+    if (ts > prev) window.localStorage?.setItem?.(SHARED_NEXT_AT_KEY, String(ts));
+  } catch {
+    /* ignore storage restrictions */
+  }
+}
+
+function takeNextBatch(pending) {
+  const batch = [];
+  let bytes = 12; // {"events":[]}
+  while (pending.length > 0 && batch.length < MAX_BATCH_EVENTS) {
+    const nextBytes = JSON.stringify(pending[0].payload).length + 1;
+    if (batch.length > 0 && bytes + nextBytes > MAX_BATCH_BYTES) break;
+    batch.push(pending.shift());
+    bytes += nextBytes;
+  }
+  return batch;
+}
+
 async function drainQueue() {
   if (sending || timer !== null || paused || typeof window === 'undefined' || typeof window.fetch !== 'function' || window.navigator?.onLine === false) return;
   refreshQueue();
   if (!queue.pending.length) return;
-  const delay = queue.nextAt - Date.now();
+  const effectiveNextAt = Math.max(queue.nextAt, readSharedNextAt());
+  const delay = effectiveNextAt - Date.now();
   if (delay > 0) {
     timer = window.setTimeout(() => {
       timer = null;
@@ -195,21 +230,31 @@ async function drainQueue() {
 
   sending = true;
   // Commit the dispatch before fetch so navigating away cannot replay an uncertain POST.
-  const item = queue.pending.shift();
-  queue.nextAt = Date.now() + SEND_INTERVAL_MS;
+  const batch = takeNextBatch(queue.pending);
+  queue.nextAt = Math.max(Date.now() + SEND_INTERVAL_MS, readSharedNextAt());
+  writeSharedNextAt(queue.nextAt);
   saveQueue();
+  const bodyObj = batch.length === 1 ? batch[0].payload : { events: batch.map((b) => b.payload) };
   try {
     const response = await window.fetch('/api/training/academy/telemetry', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item.payload),
+      body: JSON.stringify(bodyObj),
       keepalive: true,
     });
     if (response.status === 429) {
       refreshQueue();
-      queue.nextAt = Math.max(queue.nextAt, retryTime(response));
-      item.attempts++;
-      if (item.attempts < MAX_ATTEMPTS && queue.pending.length < MAX_PENDING) queue.pending.unshift(item);
+      const nextRetry = Math.max(queue.nextAt, retryTime(response));
+      queue.nextAt = nextRetry;
+      writeSharedNextAt(nextRetry);
+      const retryable = [];
+      for (const item of batch) {
+        item.attempts++;
+        if (item.attempts < MAX_ATTEMPTS) retryable.push(item);
+      }
+      if (retryable.length > 0) {
+        queue.pending.unshift(...retryable.slice(0, Math.max(0, MAX_PENDING - queue.pending.length)));
+      }
       saveQueue();
     }
   } catch {

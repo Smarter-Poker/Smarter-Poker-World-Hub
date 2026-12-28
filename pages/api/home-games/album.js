@@ -1,3 +1,4 @@
+import {locationProblem,memberText} from '../../../src/lib/home-games/memberPrivacy.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -42,6 +43,7 @@ export default async function handler(req,res) {
       if (consent!==true || typeof caption!=='string' || typeof album!=='string' ||
          !album.trim() || !caption.trim() || caption.length>180 || album.length>60)
         return res.status(400).json({error:'Album, Caption And Permission Required'});
+      if (locationProblem(album,caption)) return res.status(400).json({error:'Contact The Host Directly For The Address'});
       if (!(await call('inspect',{})).data?.ok) return res.status(403).json({error:'Membership Required'});
       const jpeg=await normalize(image);
       if (!jpeg) return res.status(422).json({error:'Choose A Smaller JPEG, PNG Or WebP Photo'});
@@ -50,6 +52,8 @@ export default async function handler(req,res) {
     const {data,error}=await call(action,payload);
     if (error?.message==='ALBUM_FULL') return res.status(409).json({error:'Album Storage Full. Remove A Photo First.'});
     if (error || !data?.ok) return res.status(403).json({error:'Album Access Unavailable'});
+    if (action==='list' && Array.isArray(data.photos))
+      data.photos=data.photos.map(row=>({...row,album:memberText(row.album),caption:memberText(row.caption)}));
     return res.status(200).json(data);
   } catch (error) {
     if (sendServiceKeyMissing(res,error)) return;

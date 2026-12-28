@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 import {
   PACE_WINDOW_MS,
   TOOL_RECORDS_SAVE,
+  notePacedSend,
+  paceDelay,
   resetPaceForTests,
 } from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
@@ -34,6 +36,9 @@ import {
   resetReaderPositionCoalescer,
   saveLastVisitedForReader,
 } from '../src/lib/academy/studyNotesSync.js';
+import { saveToolRecordPaced } from '../src/lib/training/toolRecordsClient.mjs';
+import { playerAlertText } from '../src/lib/rateLimitRefusalAlert.mjs';
+import { limiterRefusalRows } from '../src/lib/dailyDigest/render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -178,16 +183,17 @@ test('Law 2: Academy telemetry queue stays under 80% near-miss threshold and vid
   );
 });
 
-test('Law 3: gto-news and glossary coalesce /api/training/tool-records saves under TOOL_RECORDS_SAVE', () => {
-  for (const rel of ['pages/hub/training/gto-news.js', 'pages/hub/training/glossary.js']) {
+test('Law 3: gto-news, glossary, session-notes, and gto-preloader use unified toolRecordsClient', () => {
+  for (const rel of ['pages/hub/training/gto-news.js', 'pages/hub/training/glossary.js', 'pages/hub/training/session-notes.js']) {
     const src = read(rel);
-    assert.match(src, /createSnapshotSaveCoalescer/, `${rel} must coalesce snapshot saves`);
-    assert.match(src, /notePacedSend\s*\(\s*TOOL_RECORDS_SAVE\s*\)/, `${rel} must record sends against TOOL_RECORDS_SAVE`);
+    assert.match(src, /createToolRecordSnapshotSaver/, `${rel} must use createToolRecordSnapshotSaver`);
     assert.match(src, /pagehide/, `${rel} must flush unsent snapshots on pagehide`);
   }
+  const preloader = read('pages/hub/training/gto-preloader.js');
+  assert.match(preloader, /saveToolRecordPaced/, 'gto-preloader offline sync must use saveToolRecordPaced');
 });
 
-test('Law 4: AvatarContext shares ensure-profile 10-min TTL across tabs via localStorage and ignores redundant same-user SIGNED_IN', () => {
+test('Law 4: AvatarContext shares ensure-profile 10-min TTL across tabs via localStorage, BroadcastChannel lock, and ignores redundant same-user SIGNED_IN', () => {
   const src = read('src/contexts/AvatarContext.jsx');
   assert.match(
     src,
@@ -196,7 +202,107 @@ test('Law 4: AvatarContext shares ensure-profile 10-min TTL across tabs via loca
   );
   assert.match(
     src,
+    /BroadcastChannel\('sp_ensure_profile_sync'\)/,
+    'AvatarContext must coordinate simultaneous multi-tab boots via BroadcastChannel'
+  );
+  assert.match(
+    src,
     /if\s*\(\s*prevUserId\s*!==\s*session\.user\.id\s*\)/,
     'AvatarContext must only clear the ensure-profile TTL on SIGNED_IN when the account actually changed'
   );
+});
+
+test('Law 5: pacedRouteBudget shares lastSentAt across tabs via localStorage', (t) => {
+  const prevLS = globalThis.localStorage;
+  const map = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+  t.after(() => {
+    resetPaceForTests();
+    globalThis.localStorage = prevLS;
+  });
+  notePacedSend(TOOL_RECORDS_SAVE, 10_000);
+  // Simulate a second tab with empty in-memory map by reading via localStorage key.
+  assert.equal(map.get(`sp_paced_route_last_v1:${TOOL_RECORDS_SAVE.name}`), '10000');
+  assert.equal(paceDelay(TOOL_RECORDS_SAVE, 0, 11_000), 1_500);
+});
+
+test('Law 6: saveToolRecordPaced honors 429 Retry-After before retrying once', async (t) => {
+  resetPaceForTests();
+  t.after(() => resetPaceForTests());
+  const waits = [];
+  let calls = 0;
+  const result = await saveToolRecordPaced(
+    { tool_id: 'offline-study-sync', record_key: 'k1', payload: {} },
+    {
+      getTokenFn: () => 'tok',
+      sleep: async (ms) => { waits.push(ms); },
+      fetchFn: async () => {
+        calls += 1;
+        if (calls === 1) {
+          return { ok: false, status: 429, headers: { get: () => '4' }, clone: () => ({ json: async () => ({}) }) };
+        }
+        return { ok: true, status: 200 };
+      },
+    }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(calls, 2);
+  assert.ok(waits.some((ms) => ms >= 4000), `expected >=4000ms Retry-After wait, got ${JSON.stringify(waits)}`);
+});
+
+test('Law 7: server tool-records scopes writes per toolId', () => {
+  const src = read('pages/api/training/tool-records.js');
+  assert.match(src, /scope:\s*`tool-records:\$\{writeToolScope\.toLowerCase\(\)\}`/, 'writes must be scoped per toolId');
+});
+
+test('Law 8: poker notifications and trivia achievements Claim All batch writes to eliminate dataBound 429 cliffs', () => {
+  assert.match(read('pages/api/poker/notifications.js'), /Array\.isArray\(notification_ids\)/);
+  assert.match(read('src/lib/notificationReads.mjs'), /notification_ids:/);
+  assert.match(read('pages/api/trivia/achievements.js'), /Array\.isArray\(req\.body\?\.achievementIds\)/);
+  assert.match(read('pages/hub/trivia/achievements.js'), /achievementIds:\s*chunk/);
+  assert.match(read('pages/hub/trivia/achievements.js'), /start\s*\+=\s*50/, 'Claim All must chunk >50 achievements cleanly');
+});
+
+test('Law 10: studyNotesSync attaches visibilitychange to document (not window), rateLimitRefusals preserves top_page on retry, AvatarContext clears remote lock on SIGNED_OUT, offline flush halts on 429, and telemetry allows 64-char video_watched slugs', () => {
+  const studySrc = read('src/lib/academy/studyNotesSync.js');
+  assert.match(studySrc, /document\.addEventListener\('visibilitychange'/, 'visibilitychange must be attached to document');
+  assert.doesNotMatch(studySrc, /window\.addEventListener\('visibilitychange'/, 'visibilitychange does not fire on window across browsers');
+
+  const refusalsSrc = read('src/lib/rateLimitRefusals.mjs');
+  const postIdx = refusalsSrc.indexOf("fn_record_rate_limit_account_refusals");
+  const deleteIdx = refusalsSrc.indexOf("accountPages.delete(account)");
+  assert.ok(postIdx > 0 && deleteIdx > postIdx, 'accountPages must only be cleared after fn_record_rate_limit_account_refusals succeeds');
+
+  const avatarSrc = read('src/contexts/AvatarContext.jsx');
+  assert.match(avatarSrc, /remoteEnsureInFlight\.delete\(prevUserId\)/, 'SIGNED_OUT must clear any stale cross-tab in-flight lock');
+
+  const offlineSrc = read('src/lib/training/offlineIndexedDbCache.js');
+  assert.match(offlineSrc, /resp\.status === 429/, 'flushOfflineSyncQueue must stop flushing remaining items on 429');
+
+  const telemetrySrc = read('pages/api/training/academy/telemetry.js');
+  assert.match(telemetrySrc, /eventType === 'video_watched' \? 64 : 32/, 'video_watched slugs up to 64 chars must not be truncated to 32');
+});
+
+test('Law 9: refusal alerts include top_page, Daily Digest surfaces near-misses, and CLI health check exists', () => {
+  const alert = playerAlertText({
+    account: '89e1281a-fc02-44a7-842b-4dbfe8ef92dd',
+    hour_refusals: 22,
+    top_route: '/api/training/tool-records',
+    top_page: '/hub/training/academy/phase-1/course-1-4',
+  });
+  assert.match(alert.text, /Top page: \/hub\/training\/academy\/phase-1\/course-1-4/);
+  const rows = limiterRefusalRows({
+    limiter_refusals: {
+      total: 0,
+      route_count: 0,
+      routes: [],
+      near_misses: [{ route: '/api/auth/ensure-profile', near_misses: 25, caps: ['30/60000'] }],
+    },
+  });
+  assert.ok(rows.some((r) => r[0] === 'Approaching Cap (80%+ Near-Misses)'), 'Digest must render near-misses even when total refusals is 0');
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts/ops/rate-limit-check.mjs')), 'CLI health check script must exist');
 });

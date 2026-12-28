@@ -32,7 +32,7 @@
     min-height: 100vh;
     min-height: 100dvh;
     overflow-x: clip;
-    padding: max(76px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(96px, calc(76px + env(safe-area-inset-bottom))) max(8px, env(safe-area-inset-left));
+    padding: max(76px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 12px max(8px, env(safe-area-inset-left));
     color: var(--tc-ink-silver);
     background: var(--tc-black);
     font-family: var(--sd-type, 'Arial Narrow', sans-serif);

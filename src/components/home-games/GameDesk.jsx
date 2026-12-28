@@ -10,6 +10,7 @@ import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
+import {roomEvidence,forecastEvidence} from '../../lib/home-games/hostForecast.mjs';
 import {attendanceGuide} from '../../lib/home-games/hostPreparation.mjs';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
@@ -136,29 +137,48 @@ function Members({row,act}){
 
 // The single Game Health panel. Desk figures come with the desk read; the
 // planner and trust figures load from their own existing RPCs when opened.
-function Insights({row,groupId,gameId}){
+function Insights({row,groupId,gameId,readEvidence}){
   const m=row.metrics, r=row.recent;
   const [extra,setExtra]=useState(null);
   const seq=useRef(0);
   useEffect(()=>()=>{seq.current++;},[]);
   async function load(){
     const n=++seq.current;
-    const [plan,trust]=await Promise.allSettled([
+    setExtra(null);
+    const [plan,trust,board]=await Promise.allSettled([
       supabase.rpc('hg_planner',{p_group:groupId,p_game:gameId||null,p_action:'read',p_data:{}}),
       row.owner?supabase.rpc('hg_trust',{p_group:groupId,p_action:'read',p_data:{}}):Promise.resolve({data:null}),
+      readEvidence(),
     ]);
     if(n!==seq.current)return;
-    const p=plan.status==='fulfilled'&&!plan.value.error?plan.value.data:null;
-    const t=trust.status==='fulfilled'&&!trust.value.error?trust.value.data:null;
-    setExtra({summary:p?.summary||null,feedback:p?.feedback||null,indicators:t?.indicators||null});
+    const p=plan.status==='fulfilled'&&plan.value&&!plan.value.error?plan.value.data:null;
+    const t=trust.status==='fulfilled'&&trust.value&&!trust.value.error?trust.value.data:null;
+    setExtra({summary:p?.summary||null,feedback:p?.feedback||null,indicators:t?.indicators||null,room:board.status==='fulfilled'?board.value:null});
   }
   if(!m||!r)return null;
-  const guide=attendanceGuide(row.games.find(g=>g.id===gameId),m,row.counts);
+  const selected=row.game===gameId?row.games.find(g=>g.id===gameId):null;
+  const guide=attendanceGuide(selected,m,row.counts);
+  const forecast=forecastEvidence(extra?.room?.history,selected,row.counts);
   const sections=gameHealthSections({metrics:m,recent:r,...(extra||{})});
-  return <details id={GAME_HEALTH_ANCHOR} onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)void load();}}><summary>Game Health And Insights</summary>
+  return <details id={GAME_HEALTH_ANCHOR} onToggle={e=>{
+    if(e.target!==e.currentTarget)return;
+    if(e.currentTarget.open) void load();
+    else {seq.current++;setExtra(null);}
+  }}><summary>Game Health And Insights</summary>
+    {forecast&&<article>
+      <h3>Check-In Forecast · {forecast.latest}</h3>
+      <p>Median Of The Last Three Comparable Games. Based On {forecast.games} Games In The Latest 20 Completed Games · {forecast.basis}.</p>
+      <p>Middle Half · {forecast.lower} To {forecast.upper} Check-Ins. Games Reaching The Current Minimum · {forecast.minimumHits} Of {forecast.games}. At Or Above Current Capacity · {forecast.capacityHits}.</p>
+      {forecast.error!==null?<p>Average Absolute Miss · {forecast.error} Check-Ins Across {forecast.trials} Historical Forecasts Using Only Earlier Games.</p>:
+        <p>Three Historical Forecasts With Earlier Games Are Needed To Check Accuracy.</p>}
+      <p>Check-Ins Exclude Guest Counts. Keep All Confirmed Seats And Review The Waitlist Before Inviting More Players.</p>
+    </article>}
+    {extra&&!extra.room?.history&&<p role="status">Could Not Read Recent Game History.</p>}
+    {extra?.room?.history&&!forecast&&['scheduled','confirmed'].includes(selected?.status)&&<p>Check-In Forecast Needs Three Completed Games And A Valid Game Minimum And Capacity.</p>}
+    {extra&&<button type="button" onClick={()=>void load()}>Refresh Insights</button>}
     {guide&&<article>
       <h3>Attendance Planning · Selected Game</h3>
-      <p>Historical Planning Estimate · {guide.baseline} Check-Ins Based On {guide.games} Completed {guide.sameFormat?'Games Of This Type':'Games'} In The Last 90 Days.</p>
+      <p>Capacity-Limited Historical Average · {guide.baseline} Check-Ins Based On {guide.games} Completed {guide.sameFormat?'Games Of This Type':'Games'} In The Last 90 Days.</p>
       <p>Historical Average · {guide.average} Check-Ins. Confirmed Seats Include Guests. Set Up At Least {guide.setup} Seats Including Every Confirmed Seat.</p>
       {guide.low&&<p>Recent Attendance Falls Below Your Minimum. Ask Players To Reconfirm Before The Decision Deadline.</p>}
       {guide.extra&&<p>Recent Attendance Exceeds Capacity. Review The Waitlist And Table Space Before Opening More Seats.</p>}
@@ -394,6 +414,21 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   },[read,groupId]);
   const game=row?.games.find(e=>e.id===gameId);
   const canManage=manage&&row?.staff;
+  // Share only an in-flight request between open panels on this desk.
+  // A fresh open always rechecks membership. No cross-account caches.
+  const historyRead=useRef(null);
+  useEffect(()=>{historyRead.current=null;},[canManage,stale,away,groupId,userId,gameId,row?.owner]);
+  const readEvidence=useCallback(()=>{
+    if (!canManage||stale||away||document.hidden||!navigator.onLine) return Promise.resolve(null);
+    const scope=JSON.stringify([groupId,userId,gameId]);
+    if(historyRead.current?.scope===scope)return historyRead.current.promise;
+    const request={scope};
+    request.promise=Promise.resolve().then(()=>supabase.rpc('hg_night',{p_group:groupId}))
+      .then(result=>result.error?null:roomEvidence(result.data)).catch(()=>null)
+      .finally(()=>{if(historyRead.current===request)historyRead.current=null;});
+    historyRead.current=request;
+    return request.promise;
+  },[groupId,userId,gameId,canManage,stale,away]);
   const announce=(audience,message)=>setDraft({audience,message});
   const lineup=useRef(null);
   // The real seating and Open Table controls live in the embedded lineup's
@@ -506,8 +541,8 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       {planning&&<HomePlanner key={'planner:'+gameId} groupId={groupId} initialGame={gameId}/>}
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
-      {canManage&&<Insights key={gameId} row={row} groupId={groupId} gameId={gameId}/>}
-      {canManage&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members}/>}
+      {canManage&&!stale&&!away&&<Insights key={JSON.stringify([groupId,userId,gameId,row.owner])} row={row} groupId={groupId} gameId={gameId} readEvidence={readEvidence}/>}
+      {canManage&&!stale&&!away&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members} readEvidence={readEvidence} reviewDraft={announce}/>}
     </fieldset>}
     {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}
   </section>;
