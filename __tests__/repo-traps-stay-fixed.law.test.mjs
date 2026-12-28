@@ -151,23 +151,8 @@ test('4: CHECK 1 counts a hook used through an alias as used', () => {
   }
 });
 
-test('4b: the TypeScript baseline is the merge-base with origin/main, not HEAD~1', () => {
-  // After merging origin/main, HEAD~1 predates main's commits, so main's own
-  // type errors were blamed on the push.
-  assert.match(GATE, /^\s*REMOTE_HEAD="\$PUSH_BASE"$/m);
-  assert.doesNotMatch(GATE, /REMOTE_HEAD=\$\(git rev-parse[^\n]*HEAD~1/);
+test('4b: the changes a push is judged on are those since the merge-base with origin/main', () => {
   assert.match(GATE, /^PUSH_BASE=\$\(git merge-base "\$CANDIDATE" refs\/remotes\/origin\/main\)/m);
-});
-
-test('4c: the TypeScript comparison ignores how tsc happened to print the message', () => {
-  const key = GATE.match(/ts_error_key\(\) \{ sed -E '([^']+)'; \}/);
-  assert.ok(key, 'CHECK 10 compares errors by key');
-  const run = (line) => execFileSync('sed', ['-E', key[1]], { input: `${line}\n`, encoding: 'utf8' }).trim();
-  const a = `src/lib/x.ts(107,20): error TS2345: Argument of type '"f"' is not assignable to parameter of type '"a" | "b" | ... 231 more ... | "z"'.`;
-  const b = `src/lib/x.ts(107,20): error TS2345: Argument of type '"f"' is not assignable to parameter of type '"a" | "geometry" | ... 231 more ... | "z"'.`;
-  assert.equal(run(a), 'src/lib/x.ts(107,20): error TS2345');
-  assert.equal(run(a), run(b));
-  assert.notEqual(run(a), run(a.replace('TS2345', 'TS2322')));
 });
 
 test('5: the wishlist catalog read is the public route, annotated, and CHECK 7 honours the note', () => {

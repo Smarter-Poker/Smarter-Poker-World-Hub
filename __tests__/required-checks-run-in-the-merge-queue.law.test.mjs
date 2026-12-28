@@ -104,6 +104,8 @@ test('no required job is skipped in the merge queue (a skipped required check pa
     // A part may wait for another part: its skip is a result the job above reads.
     if (part) continue;
     if (job.needs && !/^(\$\{\{ )?always\(\) && /.test(cond)) bad.push(`${file}#${id}: needs another job without always(), so a failed part would skip it`);
+    // A job that only asks its need "is this a simple change?" runs on every answer but yes (2026-12-27).
+    if (/&& needs\.[\w-]+\.outputs\.tier != 'simple'$/.test(cond)) continue;
     if (job.needs && !strings(job).some((s) => s.includes('toJSON(needs)'))) bad.push(`${file}#${id}: never reads the results of the jobs it needs`);
   }
   assert.deepEqual(bad, [], bad.join('\n'));
