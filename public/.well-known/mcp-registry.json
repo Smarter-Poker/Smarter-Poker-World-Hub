@@ -8,6 +8,8 @@
   "homepage": "https://smarter.poker",
   "documentation_url": "https://smarter.poker/llms.txt",
   "knowledge_graph_url": "https://smarter.poker/knowledge-graph.jsonld",
+  "home_games_rss_url": "https://smarter.poker/api/feeds/home-games.xml",
+  "home_games_api_url": "https://smarter.poker/api/ai/home-games",
   "glama_directory_url": "https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp",
   "glama_schema_url": "https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp/schema",
   "doi": "10.5281/zenodo.24115636",
