@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { getClubArenaTheme, resolveArenaSkinUrl, ARENA_BACKGROUND_SIZE, ARENA_BACKGROUND_REPEAT } from '../../lib/clubArenaTheme';
 import { seatAccessibleName, SEAT_STATE_MARK } from '../../lib/home-games/seatAccessibility.mjs';
 import styles from './HomePokerTable.module.css';
@@ -17,13 +18,25 @@ import styles from './HomePokerTable.module.css';
 export default function HomePokerTable({ number, gameType, stakes, layout, places, onSelect, actionName }) {
   const { shape = 'oval', dealer, rotation = 0, accessible } = layout || {};
   const marked = accessible || [];
+  const feltRef = useRef(null);
+  const [compact, setCompact] = useState('');
+  useEffect(() => {
+    const el = feltRef.current;
+    if (!el) return undefined;
+    const measure = (width) => setCompact(width > 0 && width <= 212 ? 'tight' : width > 0 && width <= 269 ? 'narrow' : '');
+    measure(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(([entry]) => measure(entry?.contentRect?.width ?? el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const theme = getClubArenaTheme();
   // A player's own Club Arena table is respected. Without one the table is blue,
   // not Arena's green. The WebP copy is about a twelfth of the PNG's download.
   const felt = (theme.fromCache ? theme.feltUrl : resolveArenaSkinUrl('ocean_blue')).replace(/\.png$/, '.webp');
   const capacity = places.length;
   return <div className={styles.room} style={{backgroundImage:theme.backgroundLayers,backgroundSize:ARENA_BACKGROUND_SIZE,backgroundRepeat:ARENA_BACKGROUND_REPEAT}}>
-    <div className={styles.felt} data-shape={shape} role="group" aria-label={'Table ' + number + ' Seats, In Order Around The Table'}
+    <div ref={feltRef} className={styles.felt} data-shape={shape} data-compact={compact || undefined} role="group" aria-label={'Table ' + number + ' Seats, In Order Around The Table'}
       data-turned={capacity===10 && rotation%180===90}>
       <div className={styles.surface} aria-hidden="true" style={{backgroundImage:'url(' + felt + ')'}} />
       <span className={styles.stakes}>{gameType?.toUpperCase()}<br/>{stakes}</span>

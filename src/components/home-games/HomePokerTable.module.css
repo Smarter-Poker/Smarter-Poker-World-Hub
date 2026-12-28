@@ -1,6 +1,6 @@
 /* The one Home Games poker table (HomePokerTable.jsx). Keep every seat rule here. */
 .room { background-color:#0b1930; background-position:center; border-radius:16px }
-.felt { position:relative; display:grid; place-items:center; margin:auto; max-width:358px; height:400px; background-position:center; background-size:100% 100%; background-repeat:no-repeat }
+.felt { position:relative; display:grid; place-items:center; margin:auto; width:100%; max-width:358px; height:400px; background-position:center; background-size:100% 100%; background-repeat:no-repeat }
 .stakes { text-align:center; max-width:40%; font-weight:bold; background:#00152cc9; color:#fff; padding:6px 10px; border-radius:12px }
 .chair {
   position:absolute; transform:translate(-50%,-50%); width:min(24%,60px); height:60px;
@@ -21,7 +21,10 @@
 .chair i[data-mark] { position:absolute; bottom:-6px; right:-4px; font-style:normal; font-size:10px; line-height:14px; min-width:14px; border-radius:7px; background:#031426; color:#ffffff; border:1px solid #c4eaff }
 .chair[data-state=Playing],.chair[data-state=Here] { border-color:#93e8ff; background:#0b4562 }
 .chair[data-own=true] { background:#195cca; border-color:white }
-.felt { --seat-radius:164px; --chair-half:30px; isolation:isolate; container-type:inline-size }
+/* Never make .felt or .room a CSS size query container: Chromium skips
+   offscreen out-of-flow seat layout and accessibility attachment after React
+   updates inside an inline size container. ResizeObserver sets data-compact. */
+.felt { --seat-radius:164px; --chair-half:30px; isolation:isolate }
 .surface { position:absolute; z-index:-1; inset:0; background-size:100% 100%; background-repeat:no-repeat }
 .felt[data-shape=rectangle] .surface,.felt[data-shape=round] .surface {
   inset:24px; border:5px solid #6486a9; border-radius:28px; background-color:#073862;
@@ -35,10 +38,9 @@
   font:bold 13px/18px sans-serif; background:white; color:#05234a; box-shadow:0 1px 4px #001
 }
 .chair .access { left:-4px; right:auto; color:white; background:#1257b3; border:1px solid white }
-@container (max-width:269px) { .chair { width:21%; font-size:11px } }
-@container (max-width:212px) {
-  .chair { width:44px }
-  .felt[data-shape] .chair { --seat-radius:150px; --chair-half:22px }
-}
+@media (max-width:340px) { .chair { width:21%; font-size:11px } }
+.felt[data-compact=narrow] .chair,.felt[data-compact=tight] .chair { width:21%; font-size:11px }
+.felt[data-compact=tight] .chair { width:44px }
+.felt[data-compact=tight][data-shape] .chair { --seat-radius:150px; --chair-half:22px }
 .felt[data-turned=true] { height:400px; --seat-radius:168px }
 .felt[data-turned=true] .chair { --seat-radius:168px }

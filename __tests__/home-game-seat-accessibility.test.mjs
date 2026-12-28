@@ -31,8 +31,10 @@ test('the shared table uses the names, keeps every seat focusable and shows a te
   assert.match(table, /role="group" aria-label=\{'Table ' \+ number/);
   const css = read('src/components/home-games/HomePokerTable.module.css');
   assert.doesNotMatch(css, /\.chair:not\(:disabled\)/);
+  assert.doesNotMatch(css, /container-type\s*:\s*inline-size/, 'inline-size containment drops offscreen Chromium seat buttons from layout and accessibility trees');
   assert.match(css, /\.chair:focus-visible/);
   assert.match(css, /\.chair\[data-state=Open\] \{ border-style:dashed/);
+  assert.match(css, /\.felt\[data-compact=tight\]\[data-shape\] \.chair/);
 });
 
 test('the low-light palette meets 4.5:1 for every text colour', () => {
