@@ -385,6 +385,11 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
 
     const trust = getTrustLevel(venue.trust_score || 0);
     const detailUrl = getVenueUrl(venue);
+    const homeEventId = venue.venue_type === 'home_game' && !venue.next_game_rsvp_closed
+        ? venue.next_game_id || (Array.isArray(venue.daily_tournaments)
+            ? venue.daily_tournaments.find(t => t?.id && !t.is_suppressed)?.id : null) : null;
+    const homeSeatUrl = homeEventId && (venue.slug || venue.host_social_page_slug)
+        ? homeGameUrl({ ...venue, seat_event_id: homeEventId }) : null;
     const typeTone = VENUE_TYPE_TONES[venue.venue_type] || 'silver';
     const openStatus = getOpenStatus(venue);
     const logoUrl = getVenueLogoUrl(venue);
@@ -558,7 +563,11 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                             // Resolve event location for charities
                             let displayCity = venue.city || '';
                             let displayState = venue.state || '';
-                            let mapsAddress = [venue.address, venue.city, venue.state].filter(Boolean).join(', ');
+                            // Search the city only for a Home Game, including
+                            // stale bookmarked records from an older response.
+                            let mapsAddress = (venue.venue_type === 'home_game' || venue.is_home_game
+                                ? [venue.city, venue.state]
+                                : [venue.address, venue.city, venue.state]).filter(Boolean).join(', ');
 
                             if (isCharity && venue.is_today && venue.today_event) {
                                 const te = venue.today_event;
@@ -1243,7 +1252,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                             <PokerNearMeConsoleIcon name="phone" />
                         </a>
                     )}
-                    {venue.venue_type !== 'home_game' && <button type="button" className="vc3-icon-btn" aria-label={`Get directions to ${venue.name || 'venue'}`} onClick={e => {
+                    {venue.venue_type !== 'home_game' && !venue.is_home_game && <button type="button" className="vc3-icon-btn" aria-label={`Get directions to ${venue.name || 'venue'}`} onClick={e => {
                             e.stopPropagation();
                             e.preventDefault();
                             openNativeMaps({ address: [venue.address, venue.name, venue.city, venue.state].filter(Boolean).join(' '), lat: parseFloat(venue.latitude), lng: parseFloat(venue.longitude), mode: 'directions' });
@@ -1272,9 +1281,15 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                     ) : <button type="button" className="pnm-card-plate pnm-card-plate--secondary pnm-console-card__checkin-plate" onClick={handleCheckinOpen} title="Check In">
                         <PnmPlateLabel label="Check In" />
                     </button>}
-                    <button type="button" className="pnm-card-plate pnm-card-plate--primary pnm-console-card__details-plate" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl); }} title="Details">
-                        <PnmPlateLabel label="Details" />
-                    </button>
+                    {homeSeatUrl ? (
+                        <button type="button" className="pnm-card-plate pnm-card-plate--primary pnm-console-card__details-plate" onClick={e => { e.stopPropagation(); onNavigate?.(homeSeatUrl); }}>
+                            <PnmPlateLabel label="View Seats" />
+                        </button>
+                    ) : (
+                        <button type="button" className="pnm-card-plate pnm-card-plate--primary pnm-console-card__details-plate" onClick={e => { e.stopPropagation(); onNavigate && onNavigate(detailUrl); }} title="Details">
+                            <PnmPlateLabel label="Details" />
+                        </button>
+                    )}
                 </div>
             </div>
 

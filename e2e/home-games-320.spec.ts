@@ -949,3 +949,76 @@ test('nearby home games: navigation and location labels stay inside the chrome',
     }
   }
 });
+
+test('host actions: review previous capacity, recover unsaved defaults and inspect every audience', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const writes: string[] = [];
+  await page.route('**' + groupApi, route => {
+    if (route.request().method() !== 'GET') writes.push(route.request().method());
+    return route.fulfill({ json: { success: true, group: { ...room.group(), visibility: 'private', updated_at: 'v1' },
+      settings_history: [{ fields: ['max_players'], before: { max_players: 7 }, after: { max_players: 9 }, created_at: '2026-12-22T02:00:00Z' }] } });
+  });
+  await page.goto(managePath + '?tab=settings');
+  const overview = page.locator('[aria-label="Group Overview"]');
+  for (const name of ['Visitor','Poker Near Me','Social Page','Invited Player','Member','Registered Player']) {
+    const button = overview.getByRole('button', { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
+  await overview.getByText('Recent Settings Changes').click();
+  await overview.getByRole('button', { name: 'Review Previous Capacity' }).click();
+  const capacity = page.locator('#hg-setting-capacity');
+  await expect(capacity).toHaveValue('7');
+  await noSidewaysScroll(page, 'reviewing a settings change');
+  await page.reload();
+  await page.getByRole('button', { name: 'Review Unsaved Defaults' }).click();
+  await expect(capacity).toHaveValue('7');
+  await page.getByRole('button', { name: 'Discard Edits' }).click();
+  await expect(capacity).toHaveValue('9');
+  expect(writes).toEqual([]);
+});
+
+test('host actions: only open an active RSVP link in this room and allow closing it', async ({browser, baseURL}) => {
+  const page = await hostPhone(browser,baseURL!);
+  const reads: string[] = [];
+  await page.route('**/events/*/rsvp', route => {
+    reads.push(route.request().method()+' '+new URL(route.request().url()).pathname);
+    return route.fulfill({json:{success:true,rsvps:[]}});
+  });
+  await page.goto(managePath+'?tab=events&eventId='+otherGame);
+  await expect(page.getByText(/No Active Cash Game Matches/)).toBeVisible();
+  expect(reads).toEqual([]);
+  await page.goto(managePath+'?tab=events&eventId='+GAME_ID);
+  await expect.poll(()=>reads).toEqual(['GET '+hostApi+'/events/'+GAME_ID+'/rsvp']);
+  await page.getByRole('button',{name:'Hide RSVPs'}).click();
+  await expect(page.getByRole('button',{name:'Manage RSVPs'})).toBeVisible();
+});
+
+test('host actions: public preview uses anonymous seat counts and retires a paused link', async ({browser, baseURL}) => {
+  const page = await hostPhone(browser,baseURL!);
+  const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
+  await page.route('**'+groupApi, route=>route.fulfill({json:{success:true,
+    group:{...room.group(),is_private:false,visibility:'public',updated_at:'v1'}}}));
+  await page.route('**/rest/v1/social_pages?**', route=>route.request().method()==='GET' ?
+    route.fulfill({headers:cors,json:[{id:'page-1',slug:PUBLIC_SLUG,is_public:true}]}) : route.fallback());
+  await page.route('**/rest/v1/rpc/hg_listing', route=>route.request().method()==='POST' ?
+    route.fulfill({headers:cors,json:{revision:'v1',private:false,fresh:true,listed:true,accepting:true,amenities:[]}}) : route.fallback());
+  let paused = false;
+  await page.route('**/api/public/home-games/'+PUBLIC_SLUG+'?preview=1', route=>{
+    expect(route.request().headers().authorization).toBeUndefined();
+    return route.fulfill({json:{success:true,data:{page:{slug:PUBLIC_SLUG,city:'Austin',state:'TX'},
+      group:{id:GROUP_ID,name:'Fixture Home Game',is_private:paused},
+      upcoming_games:[{id:GAME_ID,status:'scheduled',scheduled_date:room.date,start_time:'19:00',rsvp_closed:false,rsvp_yes:2,rsvp_seats:5,max_players:9}]}}});
+  });
+  await page.goto(managePath+'?tab=settings');
+  await page.getByRole('button',{name:'Preview Public Listing'}).click();
+  await expect(page.getByText(/4 Open Seats/)).toBeVisible();
+  const copy = page.getByRole('button',{name:'Copy Next Game Link'});
+  await usable(copy,'copy the event link');
+  await noSidewaysScroll(page,'public preview in host settings');
+  paused=true;
+  await page.getByRole('button',{name:'Refresh Public Preview'}).click();
+  await expect(page.getByText(/Public Listing Unavailable/)).toBeVisible();
+  await expect(copy).toHaveCount(0);
+  await expect(page.getByText("Your Public Page", {exact:true})).toHaveCount(0);
+});

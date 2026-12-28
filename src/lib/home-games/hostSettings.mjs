@@ -1,3 +1,4 @@
+import { posterTextSafe } from './publicPoster.mjs';
 import { locationProblem } from './hostSchedule.mjs';
 import { listingFieldsProblem } from './listingText.mjs';
 // Only fields the editor actually owns. Never send the staff view or nested settings.
@@ -92,4 +93,97 @@ export function historyLines(change) {
     const show = value => typeof value === 'boolean' ? (value ? 'On' : 'Off') : value;
     return valid(before) && valid(after) ? label + ' · ' + show(before) + ' → ' + show(after) : label;
   });
+}
+
+// Restore only the last known transition for an editable scalar. A later
+// change to the same key, even a change back, makes that transition stale.
+export function restorableSettings(history, index, current) {
+  const entry = history?.[index];
+  if (!Array.isArray(history) || !Array.isArray(entry?.fields) || !current?.updated_at ||
+      !Number.isFinite(Date.parse(entry.created_at))) return {};
+  const values = {};
+  for (const key of ['max_players','requires_approval','is_private']) {
+    if (!entry.fields.includes(key) || history.slice(0,index).some(row => !Array.isArray(row?.fields) || row.fields.includes(key))) continue;
+    const before = entry.before?.[key], after = entry.after?.[key];
+    const valid = value => key === 'max_players'
+      ? Number.isInteger(value) && value >= 2 && value <= 100 : typeof value === 'boolean';
+    if (!valid(before) || !valid(after) || before === after || current[key] !== after) continue;
+    // Publication must be a fresh decision in the visibility control.
+    if (key === 'is_private') {
+      if (before && current.visibility === 'public') values.visibility = 'private';
+    } else values[key] = before;
+  }
+  return values;
+}
+
+export function settingEffects(keys) {
+  const effects = new Set();
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (['visibility','is_private','is_active','settings'].includes(key)) effects.add('Poker Near Me, Social And Public Search');
+    if (['name','description','city','state','contact_phone','website_url','tagline','profile_photo_url','cover_photo_url'].includes(key)) effects.add('Public Profile And Social Page');
+    if (key === 'requires_approval') effects.add('New Member Requests');
+    if (['max_players','default_game_type','stakes','default_stakes','typical_buyin_min','typical_buyin_max'].includes(key)) effects.add('Profile And New Game Defaults');
+    if (['timezone','auto_generate_games','typical_time','typical_day','frequency'].includes(key)) effects.add('Room Schedule');
+  }
+  return [...effects];
+}
+
+// Treat the directory response as untrusted, even inside a host-only session.
+// Return only the public summary and event capacity. Never retain the response.
+export function listingPreview(body, id, slug) {
+  const data = body?.data;
+  const group = data?.group;
+  if (body?.success !== true || !id || group?.id !== id || !slug || data.page?.slug !== slug ||
+      group?.is_private || group.is_active === false || !Array.isArray(data.upcoming_games)) return null;
+  const safeText = value => typeof value === 'string' && posterTextSafe(value) ? value.trim().slice(0,100) : '';
+  return {
+    name: safeText(group.name),
+    area: [safeText(data.page.city),safeText(data.page.state)].filter(Boolean).join(', '),
+    games: data.upcoming_games.filter(g => g && ['scheduled','confirmed'].includes(g.status) &&
+        typeof g.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(g.id)).map(g=>({
+      id:g.id, status:g.status, scheduled_date:g.scheduled_date, start_time:g.start_time,
+      timezone:g.timezone, max_players:g.max_players, rsvp_seats:g.rsvp_seats,
+      closed:g.rsvp_closed !== false, deadline:g.rsvp_closes_at || null,
+      format:safeText(g.game_type), stakes:safeText(g.stakes)
+    })),
+  };
+}
+
+export function canShareGame(game, now=Date.now()) {
+  return !!game && game.closed === false && (!game.deadline || Date.parse(game.deadline)>now) &&
+    Number.isInteger(game.max_players) && Number.isInteger(game.rsvp_seats) &&
+    game.rsvp_seats>=0 && game.max_players>game.rsvp_seats;
+}
+
+export function publicSeatSummary(game, now=Date.now()) {
+  const capacity=game?.max_players, occupied=game?.rsvp_seats;
+  if (!game || game.closed || (game.deadline && !(Date.parse(game.deadline)>now))) return 'Requests Closed';
+  if (!Number.isInteger(capacity) || capacity<1 || !Number.isInteger(occupied) || occupied<0) return 'Check Availability';
+  const free = capacity - occupied;
+  return free < 1 ? 'Full' : free === 1 ? '1 Open Seat' : free + ' Open Seats';
+}
+
+// Only room defaults and membership choices survive a reload in this tab.
+// Never store contact details, free text, invitation codes, roster or location.
+export function recoverableChoices(raw) {
+  const out = {};
+  if (typeof raw?.requires_approval === 'boolean') out.requires_approval=raw.requires_approval;
+  if (raw?.visibility === 'private') out.visibility='private';
+  for (const key of ['max_players','typical_buyin_min','typical_buyin_max']) {
+    const value=raw?.[key];
+    if (value === '' || value === null) {
+      if (key !== 'max_players') out[key]='';
+    } else if (['number','string'].includes(typeof value) && /^\d{1,7}$/.test(String(value)) &&
+        (key==='max_players' ? value>=2 && value<=100 : value<=1000000)) out[key]=value;
+  }
+  if (['NLH','PLO','PLO5','PLO6','Mixed'].includes(raw?.default_game_type)) out.default_game_type=raw.default_game_type;
+  return out;
+}
+
+export function interruptedChoices(record,user,group,now=Date.now()) {
+  if (!record || !user || !group?.id || record.user!==user || record.id!==group.id || !group.updated_at ||
+      record.revision!==group.updated_at || !Number.isFinite(record.at) ||
+      record.at>now || now-record.at>3600000) return null;
+  const values=recoverableChoices(record.values);
+  return Object.keys(changesFor(group,values)).length ? values : null;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {clockReading,clockSnapshot,planLevels,publicFloor,restoreClock,tableAdvice} from '../../lib/home-games/hostPreparation.mjs';
 import { QUEUEABLE, applyLocally, createOfflineQueue, isRefusal, lineupSender } from '../../lib/home-games/offlineQueue.mjs';
 import { MAY_HAVE_CHANGED, isNoAnswer } from '../../lib/home-games/keepLastRead.mjs';
 import { t } from '../../lib/home-games/i18n.mjs';
@@ -20,11 +21,11 @@ import HomePokerTable from './HomePokerTable';
 import { listenToLineup, lineupConnected } from './listenToLineup';
 export { listenToLineup };
 
-export default function HomeGameLineup({ groupId, userId, eventId, arrival=false, embedded = false, readOnly = false, pickerOptions, area = '' }) {
-  return groupId && userId ? <Lineup key={groupId + userId + (eventId || "")} area={area} pickerOptions={pickerOptions} eventId={eventId} arrival={arrival} embedded={embedded} readOnly={readOnly} groupId={groupId} userId={userId} /> : null;
+export default function HomeGameLineup({ groupId, userId, eventId, arrival=false, embedded = false, gameNight = false, readOnly = false, pickerOptions, area = '' }) {
+  return groupId && userId ? <Lineup key={groupId + userId + (eventId || "")} area={area} pickerOptions={pickerOptions} eventId={eventId} arrival={arrival} embedded={embedded} gameNight={gameNight} readOnly={readOnly} groupId={groupId} userId={userId} /> : null;
 }
 
-function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerOptions, area }) {
+function Lineup({ groupId, userId, eventId, arrival, embedded, gameNight, readOnly, pickerOptions, area }) {
   // An offline ticket contains no player names, addresses or action tokens.
   // It is in memory only and is discarded on sign-out, hide or a new room.
   const [cached,setCached] = useState(null);
@@ -78,7 +79,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
     if (offlineQueue.size()) {
       const result = await offlineQueue.replay(lineupSender(supabase));
       setWaiting(offlineQueue.size());
-      setReplayNote(result.stopped ? 'Still Reconnecting · ' + result.left + (result.left === 1 ? ' Change' : ' Changes') + ' Waiting.'
+      setReplayNote(result.storageProblem ? 'Sync Paused. Check Device Storage And Refresh To Review Your Changes.' : result.stopped ? 'Still Reconnecting · ' + result.left + (result.left === 1 ? ' Change' : ' Changes') + ' Waiting.'
         : result.sent.length + ' Offline ' + (result.sent.length === 1 ? 'Change' : 'Changes') + ' Sent' + (result.refused.length ? ' · ' + result.refused.length
           + (result.refused.length === 1 ? ' Needs' : ' Need') + ' Review, The Lineup Changed While You Were Offline.' : '.'));
       if (result.stopped) { workOffline(); return; }
@@ -95,6 +96,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       hosting.current = embedded && !readOnly && Boolean(data?.events?.some(g => g.host));
       verified.current = hosting.current ? data : null;
       if (hosting.current) offlineQueue.saveBoard(data);
+      else if (embedded && !readOnly) offlineQueue.forgetBoard();
       setCached(null);
       setFailure('');
     } catch (error) {
@@ -105,6 +107,8 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
         setStale(unanswered);
         if (unanswered && shown.current) return;
         shown.current = null;
+        verified.current = null;
+        if (embedded && !readOnly) offlineQueue.forgetBoard();
         setBoard(null);
         setFailure('Seat Information Is Unavailable. Refresh To Try Again.');
       }
@@ -118,7 +122,17 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
   }, [offlineHost, stale, refresh]);
   // A cached host board holds player names: it leaves with the session.
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange?.((event) => { if (event === 'SIGNED_OUT') offlineQueue.clear(); }) || {};
+    const { data } = supabase.auth.onAuthStateChange?.((event) => {
+      if (event === 'SIGNED_OUT') offlineQueue.clear();
+      if (event === 'SIGNED_OUT') {
+        request.current++;
+        verified.current = shown.current = null;
+        hosting.current = false;
+        setBoard(null);
+        setCached(null);
+        setOfflineHost(false);
+      }
+    }) || {};
     return () => data?.subscription?.unsubscribe?.();
   }, [offlineQueue]);
 
@@ -215,7 +229,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       </select>}
       {game ? <EventBoard key={game.id + intent} area={area} groupId={groupId} game={game} userId={userId} refresh={refresh}
         pickerOptions={pickerOptions} intent={arrival?'eta':intent} enabled={board.canReserve && !readOnly} preferred={board.preferred} placement={board.placement}
-        locale={locale} offline={offlineHost} queueChange={(action,input) => {
+        locale={locale} gameNight={gameNight} offline={offlineHost} queueChange={(action,input) => {
           const entry = offlineQueue.enqueue(game.id, action, input);
           setBoard(old => applyLocally(old, entry));
           setWaiting(offlineQueue.size());
@@ -250,7 +264,110 @@ const labels = {yes:'Coming', maybe:'Maybe', no:'Not Coming', waitlist:'Waitlist
 const time = value => new Date(value).toLocaleString(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const slots = table => Array.from({length:table.capacity}, (_,i) => i+1);
 const empty = (t,n) => !t.offers?.includes(n) && !t.seats.some(s => s.seat === n);
-function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placement,pickerOptions,area,offline=false,queueChange,locale='en'}) {
+// A host starts the clock explicitly. It only remembers numeric settings and
+// timestamps for this account and event. Nothing here changes a seat or RSVP.
+function useLevelClock(host, userId, gameId) {
+  const key = host && userId && gameId ? 'hg.levels.v1:'+userId+':'+gameId : '';
+  const [session,setSession] = useState(null);
+  const [notice,tell] = useState('');
+  useEffect(()=>{
+    setSession(null);
+    tell('');
+    if (!key) return;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return;
+      const recovered = restoreClock(raw,Date.now());
+      if (!recovered) { window.localStorage.removeItem(key); return; }
+      setSession(recovered);
+      tell('Restored This Device’s Clock. Check The Level Before Play.');
+    } catch { tell('Device Storage Unavailable. Keep This Tab Open.'); }
+  },[key]);
+  function change(action, plan=session?.plan) {
+    if (!key) return;
+    if (!plan) { tell('Allow At Least Five Minutes Per Level After Both Breaks.'); return; }
+    const at = Date.now();
+    const elapsed = session ? clockReading(session.plan,session.clock,at).elapsed : 0;
+    const clock = {elapsed, since:action==='run' ? at : null};
+    const next = action==='clear' ? null : {plan,clock};
+    setSession(next);
+    tell('');
+    try {
+      if (!next) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key,JSON.stringify(clockSnapshot(plan,clock,at)));
+    } catch { tell('Device Storage Unavailable. Keep This Tab Open.'); }
+  }
+  return {session,change,notice};
+}
+
+function LevelReadout({timer}) {
+  const [now,setNow] = useState(Date.now);
+  const {session} = timer;
+  const reading = session && clockReading(session.plan,session.clock,now);
+  const running = !!reading?.current && session.clock.since != null;
+  useEffect(()=>{
+    if (!running) return;
+    setNow(Date.now());
+    const id = setInterval(()=>setNow(Date.now()),1000);
+    return ()=>clearInterval(id);
+  },[running,session]);
+  if (!reading) return null;
+  const {current,next,seconds,breakIn} = reading;
+  const describe = s => s.label + (s.small ? ' · '+s.small+' / '+s.big : '');
+  return <div className={styles.levelReadout}>
+    <strong>{current ? describe(current) : 'Schedule Finished'}</strong>
+    {current && <><div role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</div>
+      <span>{running?'Running':'Paused'} · {next?'Next '+describe(next):'Final Level'}</span>
+      {breakIn!==null && <div>Break In {breakIn} Min</div>}
+      <button type="button" onClick={()=>timer.change(running?'pause':'run')}>{running?'Pause Clock':'Start Clock'}</button>
+    </>}
+  </div>;
+}
+
+function LevelTools({timer, entries, showTV}) {
+  const {session,notice,change} = timer;
+  const [clear,confirmClear] = useState(false);
+  return <details className={styles.host}>
+    <summary>Tournament Clock And Chip Setup</summary>
+    <p>Local Practice Or Live Play · 10 Levels · 5,000 Chips Per Entry. Play May Run Longer. This Clock Never Changes Registrations, Seats Or Results.</p>
+    {!session ? <form onSubmit={event=>{
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      change('plan',planLevels(Number(data.get('minutes')),Number(data.get('entries')),Number(data.get('rest'))));
+    }}>
+      <label>Entries For Chip Count<input type="number" min={2} max={100} required name="entries" defaultValue={Math.min(100,Math.max(2,entries||2))}/></label>
+      <label>Total Minutes Including Breaks<input type="number" min={60} max={480} required name="minutes" defaultValue={180}/></label>
+      <label>Breaks After Levels 4 And 8<select name="rest" defaultValue="10">{[0,5,10,15].map(n=><option key={n} value={n}>{n ? n+' Minutes Each':'No Breaks'}</option>)}</select></label>
+      <button type="submit">Preview Schedule</button>
+    </form> : <>
+      <LevelReadout timer={timer}/>
+      <p>{session.plan.minutes} Minutes · {session.plan.entries} Entries · {session.plan.entries*5000} Total Chips</p>
+      <details><summary>Levels And Chip Inventory</summary>
+        <h3>Chips Per Entry · Total Needed</h3>
+        {session.plan.chips.map(c=><p key={c.value}>{c.value} Chips · {c.each} Each · {c.needed} Total</p>)}
+        <ol>{session.plan.segments.map(s=><li key={s.start}>{s.label}{s.small?' · '+s.small+' / '+s.big:''} · {(s.end-s.start)/60000} Min</li>)}</ol>
+      </details>
+      <button type="button" onClick={showTV}>Show Clock On TV</button>
+      {clear ? <div><p>Discard This Clock And Schedule?</p>
+        <button type="button" onClick={()=>confirmClear(false)}>Keep Clock</button>
+        <button type="button" onClick={()=>{change('clear');confirmClear(false);}}>Discard Clock</button>
+      </div> : <button type="button" onClick={()=>confirmClear(true)}>Reset Schedule</button>}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </details>;
+}
+
+function TableDisplay({floor,offline,timer}) {
+  return <>
+    {offline && <p role="status">Offline · Table Counts May Have Changed</p>}
+    <LevelReadout timer={timer}/>
+    <p>{floor.tables.filter(t=>t.status==='running').length} Running Tables · {floor.tables.reduce((n,t)=>n+t.seats.filter(s=>s.status==='seated').length,0)} Seated · {floor.tables.reduce((n,t)=>n+Math.max(0,t.capacity-t.seats.length-t.offers.length),0)} Empty · {floor.waiting} Waiting</p>
+    <div className={styles.tables}>{floor.tables.map(table=>
+      <VisualTable key={table.number} table={table} personal={false} compact={false}/>)}</div>
+  </>;
+}
+
+function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placement,pickerOptions,area,gameNight,offline=false,queueChange,locale='en'}) {
   const tr = text => t(text,locale);
   const [compact,setCompact]=useState(false);
   const [changing,setChanging] = useState(intent === 'seat');
@@ -273,6 +390,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
   const waiting = queue?.state === 'waiting';
   const expired = offered && new Date(queue.until).getTime() <= now;
   const host = enabled && game.host;
+  const timer = useLevelClock(host && gameNight,userId,game.id);
   const ticking = offered || seats.some(s=>s.late || s.away || s.expires || s.ticket?.deadline);
   useEffect(() => {
     if (!ticking) return;
@@ -363,9 +481,9 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
   }
   const summary = <p aria-live="polite">{running} {running === 1 ? 'Table' : 'Tables'} Running · {playing-away} Playing {away>0 ? '· '+away+' On Break' : ''} · {seats.length - playing} Reserved · {free} Empty · {game.waiting || 0} Waiting · {game.coming || 0} Coming</p>;
   const canClaim = enabled && !own && !offered && !waiting && !game.closed && !full;
-  const tables = viewOnly => <div className={styles.tables}>{game.tables.map(t =>
-    <VisualTable compact={!viewOnly && compact} key={t.number} table={t} now={now} personal={enabled && !viewOnly} placement={placement} preferred={viewOnly ? null : preferred}
-      claim={!viewOnly && canClaim && !busy && t.status === 'open_for_rsvp' ? seat =>
+  const tables = <div className={styles.tables}>{game.tables.map(t =>
+    <VisualTable compact={compact} key={t.number} table={t} now={now} personal={enabled} placement={placement} preferred={preferred}
+      claim={canClaim && !busy && t.status === 'open_for_rsvp' ? seat =>
         confirm('Lock Up Seat ' + seat + '?', 'Table ' + t.number + ' · ' + game.date + '. This Confirms You Are Coming.', 'claim', {table:t.id,seat}, 'Lock It Up') : null} />
   )}</div>;
   return <>
@@ -381,7 +499,8 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       {intent==='confirm' && game.response==='yes' && !own?.ticket?.deadline && <button type="button" onClick={()=>confirm('Confirm Attendance?',game.title+' · '+game.date,'confirm',{},'Confirm')}>Confirm Attendance</button>}
       {intent==='late' && <p role="status">{own?.status==='reserved' && !own.late && !own.arrival ? 'Review Your Ticket And Choose Running Late Below.' : 'A Late Extension Is Not Available For This Seat.'}</p>}
       {['accept','decline'].includes(intent) && <p role="status">{!offered || expired ? 'This Offer Is No Longer Available.' : 'Review The Current Seat Offer Below Before You '+(intent==='accept'?'Accept.':'Decline.')}</p>}
-      {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV}/>}
+      {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV} gameNight={gameNight}/>}
+      {host && gameNight && <LevelTools timer={timer} entries={game.coming} showTV={showTV}/>}
       <PlayerTicket arrival={intent==='eta'} game={game} own={own} act={act} confirm={confirm}/>
       {!host && (own || game.response==='yes') && <GameNightSafety game={game} area={area} locale={locale}/>}
       {managed && !own && <p>Standby · {policies[game.allocation]}{game.paused?' · Offers Paused':''}</p>}
@@ -421,7 +540,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       </button>}
     </fieldset>}
     {changing && picker ? <HomeGamesSeatReservation gameId={game.id} lineupTables={game.tables}
-      {...pickerOptions} currentUserId={userId} isHost={!!manager} onSeatsChanged={refresh} /> : tables(false)}
+      {...pickerOptions} currentUserId={userId} isHost={!!manager} onSeatsChanged={refresh} /> : tables}
     {enabled && <fieldset disabled={busy} className={styles.controls}>
       {own && <label><input type="checkbox" checked={!!own.shared}
         onChange={() => act('share',{reservation:own.mine,shared:!own.shared})} /> Show My Name And Seat To Approved Followers. Members Already See My Name.</label>}
@@ -447,9 +566,9 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
     {host && <dialog ref={tv} className={styles.tv} aria-label="Table Display" onClose={() => {
       if (document.fullscreenElement === tv.current) document.exitFullscreen().catch(() => tv.current?.focus());
     }}>
-      <header><h2>{game.title || 'Home Game'} · {game.date}</h2>
+      <header><h2>Home Game · Table Display</h2>
         <button type="button" onClick={() => tv.current.close()}>Close TV Mode</button></header>
-      {summary}{tables(true)}
+      <TableDisplay floor={publicFloor(game)} offline={offline} timer={timer}/>
     </dialog>}
     <CasinoActionDialog open={!!prompt} eyebrow="Home Game" title={prompt?.title || ''} message={prompt?.message || ''}
       confirmLabel={prompt?.label || 'Confirm'} busy={busy}
@@ -457,14 +576,16 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
   </>;
 }
 
-function HostTools({game, groupId, targets, act, confirm, showTV}) {
+function HostTools({game, groupId, targets, act, confirm, showTV, gameNight}) {
   const running=game.tables.filter(t=>t.status==='running')
     .flatMap(t=>slots(t).filter(n=>empty(t,n)).map(seat=>({table:t.id,number:t.number,seat})));
   const pending=game.unassigned || [];
+  const advice=gameNight && tableAdvice(game);
   const canAssign=!game.closed && game.allocation==='fifo' && !game.queue?.length;
   const options=running.concat(targets);
   return <details className={styles.host}>
     <summary>Host Seat Controls</summary>
+    {advice&&<p>Table {advice.from} Has {advice.gap} More Players Than Table {advice.to}. Review One Move Below After This Hand. Check Accessibility Needs First.</p>
     <HostCommand game={game} groupId={groupId} act={act} confirm={confirm} showTV={showTV}/>
     {pending.length>0 && <details>
       <summary>Expected Players Without Seats · {pending.length}</summary>
@@ -511,9 +632,16 @@ function HostTools({game, groupId, targets, act, confirm, showTV}) {
           <option value="0">Hidden</option>
           {slots(t).map(n=><option key={n} value={n}>Seat {n}</option>)}
         </select></label>
+        {gameNight && t.seats.filter(s=>s.status==='seated' && !s.away).length>=2 &&
+          <button type="button" onClick={e=>{
+            const candidates=t.seats.filter(s=>s.status==='seated' && !s.away);
+            const select=e.currentTarget.form.elements.dealer;
+            select.value=String(candidates[Math.floor(Math.random()*candidates.length)].seat);
+            select.focus();
+          }}>Draw Dealer From Seated Players · Review Before Saving</button>}
         <p>Mark Accessible Seats</p>
         <div className={styles.row}>{slots(t).map(n=><label key={n}>
-          <input type="checkbox" name="accessible" value={n} defaultChecked={t.layout?.accessible.includes(n)}/> Seat {n}
+          <input type="checkbox" name="accessible" value={n} defaultChecked={t.layout?.accessible?.includes(n)}/> Seat {n}
         </label>)}</div>
         <button type="submit">Save Layout</button>
       </form>

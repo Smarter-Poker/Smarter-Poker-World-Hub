@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {attendanceGuide,hostSuggestion,planLevels,clockReading,clockSnapshot,restoreClock,publicFloor,tableAdvice} from '../src/lib/home-games/hostPreparation.mjs';
+import {createOfflineQueue,applyLocally} from '../src/lib/home-games/offlineQueue.mjs';
+import {world,load,mount} from './helpers/home-game-screen.mjs';
+
+const game={id:'g1',game_type:'Omaha',status:'scheduled',title:'Game',start_time:'19:00:00',scheduled_date:'2031-01-01'};
+const counts={yes:8,minimum:6,max:9,waiting:2,unanswered:5};
+const metrics={completed:10,average:8,formats:[{games:4,game_type:'Omaha',players:4.7}],
+  times:[{start_time:'19:00:00',games:3,players:7},{start_time:'20:00:00',games:4,players:8},{start_time:'18:00:00',games:1,players:10}]};
+const row={staff:true,game:'g1',games:[game],metrics,counts};
+
+test('host guidance is specific to the selected game and keeps every confirmed guest seat',()=>{
+  const guide=attendanceGuide(game,metrics,counts);
+  assert.equal(guide.low,true);
+  assert.equal(guide.baseline,5);
+  assert.equal(guide.setup,8);
+  assert.equal(guide.sameFormat,true);
+  assert.equal(attendanceGuide(game,{completed:2,average:11},counts),null);
+  assert.equal(attendanceGuide({...game,status:'completed'},metrics,counts),null);
+  const high=attendanceGuide(game,{completed:20,average:12},counts);
+  assert.equal(high.baseline,9);
+  assert.equal(high.extra,true);
+  assert.match(hostSuggestion('Who has not replied?',row,game),/5 Approved Members/);
+  assert.match(hostSuggestion('Which start time is best?',row,game),/20:00/);
+  assert.match(hostSuggestion('How many should I expect?',row,game),/4.7 Check-Ins Across 4/);
+  assert.match(hostSuggestion('What about Friday?',row,game),/No Breakdown/);
+  assert.equal(hostSuggestion('attendance',{...row,staff:false},game),'');
+  assert.equal(hostSuggestion('attendance',row,{...game,id:'wrong'}),'');
+});
+
+test('clock budget includes both breaks and resumes from elapsed wall time without a network',()=>{
+  const plan=planLevels(180,8,10);
+  assert.equal(plan.total,180*60000);
+  assert.equal(plan.chips.reduce((n,c)=>n+c.value*c.needed,0),40000);
+  const since=1700000000000, clock={since,elapsed:0};
+  const read=minute=>clockReading(plan,clock,since+minute*60000);
+  assert.equal(read(0).breakIn,64);
+  assert.equal(read(64).current.label,'Break');
+  assert.equal(read(64).seconds,600);
+  assert.equal(read(74).current.label,'Level 5');
+  assert.equal(read(138).current.label,'Break');
+  assert.equal(read(179).seconds,60);
+  assert.equal(read(180).current,undefined);
+  assert.equal(clockReading(plan,{since:null,elapsed:read(10).elapsed},since+5e6).seconds,360);
+  const raw=JSON.stringify(clockSnapshot(plan,{...clock,player:'do not save'},since));
+  assert.doesNotMatch(raw,/player|name|seat|address/);
+  const restored=restoreClock(raw,since+74*60000);
+  assert.equal(clockReading(restored.plan,restored.clock,since+74*60000).current.label,'Level 5');
+  for (const input of ['bad','{}','null',raw.replace('"entries":8','"entries":1000')])
+    assert.equal(restoreClock(input,since),null);
+  assert.equal(restoreClock(raw,since+86400001),null);
+  assert.equal(planLevels(60,10,15),null);
+  assert.equal(planLevels(120,0,10),null);
+  assert.equal(planLevels(121.5,8,5),null);
+  assert.equal(planLevels(120,9,0).segments.length,10);
+});
+
+const privateGame={...game,date:'Private Date',title:'Private Address',host:true,waiting:3,coming:6,
+  tables:[{id:'t',number:1,status:'running',capacity:8,offers:[2,'Private Offer'],stakes:'Private Phone',
+    layout:{dealer:1,shape:'round',rotation:90,accessible:[1],location:'Private Room'},
+    seats:[{seat:1,status:'seated',name:'Private Name',avatar:'Private Photo',manage:'Private ID',away:'2026-12-27T22:00:00Z'}]}]};
+
+test('TV has an allowlist of seat positions and occupancy, with no names or host text',()=>{
+  const floor=publicFloor(privateGame);
+  assert.doesNotMatch(JSON.stringify(floor),/Private|avatar|accessible|manage|title|ticket|away/);
+  assert.deepEqual(floor.tables[0].seats,[{seat:1,status:'seated',name:'Seat 1'}]);
+  assert.deepEqual(floor.tables[0].offers,[2]);
+  assert.equal(floor.tables[0].layout.rotation,90);
+  assert.deepEqual(publicFloor({waiting:'Private',tables:[{number:'Private',capacity:8}]}),{tables:[],waiting:0});
+});
+
+function memory() {
+  const map=new Map();
+  return {getItem:key=>map.get(key)??null, setItem:(key,value)=>map.set(key,value), removeItem:key=>map.delete(key)};
+}
+
+test('a failed save never promises a queued change or loops after successful delivery',async()=>{
+  const storage=memory(), params={storage,userId:'u',groupId:'g',makeKey:()=> 'entry'};
+  const q=createOfflineQueue(params);
+  const save=storage.setItem;
+  storage.setItem=()=>{};
+  assert.throws(()=>q.enqueue('game','checkin'),/Cannot Save Offline/);
+  assert.equal(q.size(),0);
+  storage.setItem=save;
+  q.enqueue('game','checkin');
+  let calls=0;
+  const send=async()=>{calls++;if(calls>1)throw new TypeError('duplicate');};
+  storage.setItem=()=>{throw new Error('Quota');};
+  assert.equal((await q.replay(send)).storageProblem,true);
+  const next=createOfflineQueue(params);
+  assert.equal((await next.replay(send)).storageProblem,true);
+  storage.setItem=save;
+  assert.equal((await next.replay(send)).left,0);
+  assert.equal(calls,1);
+  storage.getItem=()=>{throw new Error('Blocked');};
+  assert.throws(()=>q.enqueue('game','move'),/Cannot Save Offline/);
+});
+
+test('a stale destination cannot make a cached player disappear',()=>{
+  const board={events:[privateGame]};
+  for(const [table,seat] of [['t',2],['t',9],['gone',3]]){
+    const moved=applyLocally(board,{game:'g1',action:'move',input:{reservation:'Private ID',table,seat}});
+    assert.deepEqual(moved,board);
+  }
+});
+
+test('only a Commander host gets the clock, and TV omits actual profile and event details',async()=>{
+  for (const [host,gameNight] of [[true,true],[true,false],[false,true]]) {
+    const env=world({server:()=>({status:200,body:{canReserve:true,events:[{...privateGame,host}]}})});
+    env.window.localStorage=memory();
+    env.globals.sessionStorage=memory();
+    env.globals.FormData=class {get(name){return {minutes:'180',entries:'8',rest:'10'}[name];}};
+    const Lineup=load('src/components/home-games/HomeGameLineup.jsx',env).default;
+    const view=await mount(Lineup,{groupId:'group',userId:'ana',eventId:'g1',embedded:true,gameNight},env);
+    try {
+      const dialog=view.root.findAll(n=>n.type==='dialog')[0];
+      assert.equal(!!dialog,host);
+      assert.equal(!!view.button('Preview Schedule'),host&&gameNight);
+      if (dialog) {
+        const words=dialog.findAll(n=>typeof n.type==='string').flatMap(n=>n.children.filter(x=>typeof x==='string')).join(' ');
+        assert.doesNotMatch(words,/Private/);
+        assert.match(words,/Seat 1/);
+      }
+      if (host&&gameNight) {
+        const requests=env.requests.length;
+        await view.do(()=>view.button('Preview Schedule').parent.props.onSubmit({preventDefault(){},currentTarget:{}}));
+        await view.do(()=>view.button('Start Clock').props.onClick());
+        assert.ok(view.button('Pause Clock'));
+        await view.do(()=>view.button('Pause Clock').props.onClick());
+        assert.ok(view.button('Start Clock'));
+        assert.equal(env.requests.length,requests);
+      }
+    } finally {await view.close();}
+  }
+});
+
+test('the host can never confirm a cancellation against a newly selected game',async()=>{
+  const games=[game,{...game,id:'g2'}];
+  const env=world({server:({rpc,args})=>({status:200,body:rpc==='hg_game_desk'?
+    {ok:true,...row,game:args.p_game,zone:'America/Chicago',start:'2031-01-02T01:00:00Z',decision:'2031-01-01T22:00:00Z',
+      games,people:[],items:[],help:[]}:{} })});
+  const Desk=load('src/components/home-games/GameDesk.jsx',env,{
+    HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{}},
+  }).default;
+  const view=await mount(Desk,{groupId:'group',userId:'ana',manage:true,initialGame:'g1'},env);
+  try {
+    await view.do(()=>view.button('Cancel Game').props.onClick());
+    assert.match(view.text(),/Cancel This Game And Notify Players/);
+    const selector=view.root.find(n=>n.type==='select'&&n.props.value==='g1');
+    await view.do(()=>selector.props.onChange({target:{value:'g2'}}));
+    assert.doesNotMatch(view.text(),/Cancel This Game And Notify Players/);
+    assert.ok(!env.requests.some(r=>r.rpc==='cancel_home_game'));
+    await view.do(()=>view.button('Large Text And Contrast').props.onClick());
+    assert.equal(view.button('Large Text And Contrast').props['aria-pressed'],true);
+  } finally {await view.close();}
+});
+
+test('host practice and local questions never publish or grant verification',async()=>{
+  const env=world();
+  const Help=load('src/components/home-games/HostHelp.jsx',env).default;
+  const view=await mount(Help,{row,gameId:'g1',groupId:'group'},env);
+  try {
+    await view.do(()=>view.button('Who Has Not Replied?').props.onClick());
+    assert.match(view.text(),/5 Approved Members/);
+    await view.do(()=>view.button('A Public Street Address').props.onClick());
+    assert.match(view.text(),/Try Again/);
+    for (const label of ['House Rules And A Real Schedule','Use The Waiting List','Review The Audience','Pause Play',
+      'No Host Fees','The Host Before Play','Directly From The Host','A Summary Without Personal Details'])
+      await view.do(()=>view.button(label).props.onClick());
+    assert.match(view.text(),/Practice Complete/);
+    assert.match(view.text(),/Does Not Verify Identity/);
+    assert.equal(env.requests.length,0);
+  } finally {await view.close();}
+});
+
+test('table advice never crosses stakes, active offers, standbys or unconfirmed seats',()=>{
+  const table=(number,n)=>({number,capacity:8,gameType:'Omaha',stakes:'1/2',status:'running',
+    seats:Array.from({length:n},()=>({status:'seated'}))});
+  const game={tables:[table(1,6),table(2,3)]};
+  assert.deepEqual(tableAdvice(game),{from:1,to:2,gap:3});
+  assert.equal(tableAdvice({...game,waiting:1}),null);
+  for (const change of [{stakes:'2/5'},{gameType:'Holdem'},{offers:[7]},{capacity:3},{status:'open_for_rsvp'}])
+    assert.equal(tableAdvice({tables:[game.tables[0],{...game.tables[1],...change}]}),null);
+  game.tables[0].seats[0].pending=true;
+  assert.equal(tableAdvice(game),null);
+});
+
+test('the setup checklist remains private and resets when changing games',async()=>{
+  const env=world();
+  const games=[game,{...game,id:'g2'}];
+  const Planner=load('src/components/home-games/HomePlanner.jsx',env,{
+    HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{}},
+    plannerRpc:{planner:async()=>({staff:true,games,messages:[],active:true,visits:0})},
+  }).default;
+  const view=await mount(Planner,{groupId:'group',initialGame:'g1'},env);
+  try {
+    const first=view.root.findAll(n=>n.type==='input'&&n.props.type==='checkbox')[0];
+    await view.do(()=>first.props.onChange({target:{checked:true}}));
+    assert.match(view.text(),/Setup And Cleanup · 1 Of 6/);
+    const select=view.root.find(n=>n.type==='select'&&n.props.value==='g1');
+    await view.do(()=>select.props.onChange({target:{value:'g2'}}));
+    assert.match(view.text(),/Setup And Cleanup · 0 Of 6/);
+    assert.equal(env.requests.length,0);
+  } finally {await view.close();}
+});

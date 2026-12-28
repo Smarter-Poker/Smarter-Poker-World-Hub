@@ -48,7 +48,7 @@ import {
   candidateAnchorDates,
   candidateAnchorWeekdays,
   collapseDuplicateDailyTournaments,
-  homeGameServesAnchor,
+  homeGameServesAnchor, homeGameTournamentZone, listedHomeGameTournaments,
   parseStartWindow,
   qualifyDailyTournamentRows,
   resolveDailyTournamentAnchor,
@@ -741,7 +741,7 @@ async function handler(req, res) {
           //      scheduled tournaments do NOT count as activity." So
           //      the group itself needs recent human engagement for
           //      its future tournaments to surface.
-          //   4. status must be 'scheduled' or 'in_progress' — not
+          //   4. status must be 'scheduled' or 'confirmed' — not
           //      'cancelled' or 'completed'
           //
           // Follows the same read-time UNION pattern Phase 19 uses for
@@ -760,29 +760,23 @@ async function handler(req, res) {
                       .select(`
                           id,
                           title,
-                          description,
                           game_type,
                           stakes,
                           buyin_min,
                           buyin_max,
                           scheduled_date,
-                          start_time,
+                          start_time, timezone,
                           max_players,
                           rsvp_yes,
                           status,
                           format,
-                          neighborhood,
-                          approximate_lat,
-                          approximate_lng,
                           group:commander_home_groups!inner (
                               id,
                               club_code,
                               name,
                               city,
-                              state,
-                              latitude,
-                              longitude,
-                              profile_photo_url,
+                              state, latitude, longitude,
+                              timezone,
                               is_private,
                               is_active,
                               last_activity_at,
@@ -791,7 +785,7 @@ async function handler(req, res) {
                           )
                       `)
                       .eq('format', 'tournament')
-                      .in('status', ['scheduled', 'confirmed', 'in_progress'])
+                      .in('status', ['scheduled', 'confirmed'])
                       .eq('group.is_private', false)
                       .eq('group.is_active', true);
                   // `day=all` means all scheduled dates. A concrete weekday or
@@ -820,7 +814,7 @@ async function handler(req, res) {
                   const nowMs    = Date.parse(hgNow);
                   const activeHomeGames = dbHomeGameTourneys.filter((hg) => {
                       const g = hg.group;
-                      if (!g || g.is_private || !g.is_active) return false;
+                      if (!g?.id || g.is_private !== false || g.is_active !== true) return false;
                       const lastActivityMs = g.last_activity_at ? Date.parse(g.last_activity_at) : 0;
                       const createdAtMs    = g.created_at        ? Date.parse(g.created_at)        : 0;
                       const overrideMs     = g.visibility_override_until ? Date.parse(g.visibility_override_until) : 0;
@@ -835,44 +829,11 @@ async function handler(req, res) {
                       maxBuyin,
                       targetDate: null,
                   }) && homeGameServesAnchor(hg, {
-                      // The group's own date for this anchor, in its state's
-                      // zone; a game whose date has passed is never served.
+                      // Check the occurrence in its own room timezone.
                       anchor,
                       now,
                       window: startWindow.window,
                   }));
-
-                  // Optional state filter (applied the same way charity/
-                  // tour filters are applied below — but safer to apply
-                  // it at push-time here using the joined group's state).
-                  // UNIFICATION (audit 2026-08-14): batch-resolve public slugs so
-                  // the client can build the CANONICAL /hub/home-games/<slug>
-                  // URL. Before this, the payload carried only home_group_id,
-                  // and the panel deep-linked players into the HOST CONSOLE
-                  // (/hub/commander/home-games/<uuid>) — an auth-walled,
-                  // host-only surface — because it had nothing else to use.
-                  const hgGroupIds = Array.from(new Set(
-                      activeHomeGames.map((hg) => String(hg.group?.id)).filter(Boolean)
-                  ));
-                  const slugByGroupId = {};
-                  if (hgGroupIds.length > 0) {
-                      try {
-                          const { data: hgPages, error: hgPagesError } = await getSupabase()
-                              .from('social_pages')
-                              .select('slug, linked_entity_id')
-                              .eq('linked_entity_type', 'home_group')
-                              .eq('is_public', true)
-                              .not('slug', 'is', null)
-                              .in('linked_entity_id', hgGroupIds);
-                          if (hgPagesError) throw hgPagesError;
-                          for (const pRow of hgPages || []) {
-                              slugByGroupId[String(pRow.linked_entity_id)] = pRow.slug;
-                          }
-                      } catch (slugErr) {
-                          sourceWarnings.push('home_game_slug_lookup_unavailable');
-                          console.warn('[daily-tournaments] slug resolution (non-fatal):', slugErr?.message);
-                      }
-                  }
 
                   const filteredByState = safeStateParam
                       ? activeHomeGames.filter((hg) =>
@@ -880,7 +841,10 @@ async function handler(req, res) {
                       )
                       : activeHomeGames;
 
-                  filteredByState.forEach((hg) => {
+                  // This read is an authorization check. On failure the outer
+                  // source handler withholds Home Games and reports a warning.
+                  const listed = await listedHomeGameTournaments(getSupabase(), filteredByState);
+                  listed.forEach((hg) => {
                       const g = hg.group || {};
                       const groupName = decodeScrapedTournamentText(g.name || 'Home Game');
                       const tournamentName = decodeScrapedTournamentText(
@@ -888,7 +852,7 @@ async function handler(req, res) {
                       );
                       if (!groupName || !tournamentName) return;
                       // Map buyin to the shape charity/tour events use
-                      const buyIn = hg.buyin_min || 0;
+                      const buyIn = hg.buyin_min == null ? null : Number(hg.buyin_min);
 
                       // Only a valid stored time may become a public time.
                       // Missing or malformed source data remains null/TBD.
@@ -917,7 +881,12 @@ async function handler(req, res) {
                           // "for deep-linking to /home-games/{slug}" — it is a
                           // UUID and that route does not exist. These two are
                           // what the shared homeGameUrl() builder consumes.
-                          home_group_slug:   slugByGroupId[String(g.id)] || null,
+                          home_group_slug:   hg.home_group_slug,
+                          latitude:          hg.area.lat,
+                          longitude:         hg.area.lng,
+                          address_redacted:  true,
+                          location_precision: 'approximate',
+                          timezone:          homeGameTournamentZone(hg),
                           home_group_club_code: g.club_code || null,
                           rsvp_yes:          hg.rsvp_yes || 0,
                           max_players:       hg.max_players,
@@ -1184,6 +1153,8 @@ async function handler(req, res) {
                   current_entries: t.current_entries ?? null,
                   status: t.is_commander_tournament ? (t.status ?? null) : null,
                   is_home_game: Boolean(t.is_home_game),
+                  location_precision: t.is_home_game ? 'approximate' : null,
+                  address_redacted: t.is_home_game ? true : null,
                   home_group_id: t.home_group_id ?? null,
                   club_code: t.home_group_club_code ?? t.club_code ?? null,
                   slug: t.home_group_slug ?? t.slug ?? null,
@@ -1218,7 +1189,10 @@ async function handler(req, res) {
               'unsafe_tournament_text_suppressed',
           ]);
           const hasDegradedWarning = sourceWarnings.some(w => !ROUTINE_HYGIENE_WARNINGS.has(w));
-          if (scope || hasDegradedWarning) {
+          // A host can cancel, pause or unlist a game between two reads.
+          // Never replay those occurrences from the Edge or process cache.
+          const containsHomeGames = publicTournaments.some(t => t.is_home_game);
+          if (scope || hasDegradedWarning || containsHomeGames) {
               res.setHeader('Cache-Control', 'private, no-store');
               res.setHeader('CDN-Cache-Control', 'private, no-store');
               res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
@@ -1275,7 +1249,7 @@ async function handler(req, res) {
           if (includeGroups && !effectiveCompactMode) {
               payload.byTimeSlot = groupByTimeSlot(publicTournaments);
           }
-          if (!hasDegradedWarning && !req.query._rt) {
+          if (!hasDegradedWarning && !containsHomeGames && !req.query._rt) {
               const etagHash = crypto
                   .createHash('sha256')
                   .update(JSON.stringify({

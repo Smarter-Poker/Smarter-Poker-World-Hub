@@ -779,11 +779,14 @@ export default function HomeGameDetailPage() {
   // audit 2026-08-14: was `!!userMembership` - ANY row counted, so pending,
   // declined and BANNED users unlocked every member-only block on this page.
   // manage.js, vouch.js and the DB helper all require status === 'approved'.
-  const isMember = userMembership?.status === 'approved';
+  const isMember = userMembership?.status === 'approved' && !!currentUserId &&
+    (!userMembership.user_id || userMembership.user_id === currentUserId);
+  const card = isMember && !stale && group.id === id && members.find(m =>
+    m.user_id === currentUserId && m.status === 'approved' && (!userMembership.id || userMembership.id === m.id));
   // A row that exists but is not approved still matters for the join button:
   const isPendingMember = userMembership?.status === 'pending';
   // A co-host is an approved admin and runs the same desk as the owner.
-  const isStaff = isHost || (isMember && userMembership?.role === 'admin');
+  const isStaff = isHost || (isMember && ['admin','co_host','owner'].includes(userMembership?.role));
 
   return (
     <CommanderPageShell>
@@ -925,7 +928,24 @@ export default function HomeGameDetailPage() {
               </div>
             )}
 
-            {isMember && !isHost && (
+            {card && !isHost && (
+              <details className="cmd-panel min-w-0 p-3 text-white">
+                <summary className="min-h-[44px] cursor-pointer py-3 font-bold">My Membership Card</summary>
+                <div className="flex flex-wrap items-center gap-3">
+                  <img alt="" src={card.profiles?.avatar_url || '/images/smarterdesign/pnm/tile-homegames.webp'}
+                    width={56} height={56} className="h-14 w-14 rounded-full object-cover" referrerPolicy="no-referrer" />
+                  <div className="min-w-0 break-words"><strong>{card.profiles?.display_name || 'Member'}</strong>
+                    <p>{group.name}</p><p className="text-[#86DAFF]">Approved Member</p></div>
+                </div>
+                {typeof card.id === 'string' && /^[a-f0-9-]{36}$/i.test(card.id) &&
+                  <p>Roster Reference · {card.id.slice(-8).toUpperCase()}</p>}
+                {Number.isFinite(Date.parse(card.joined_at)) &&
+                  <p>Member Since {new Date(card.joined_at).toLocaleDateString('en-US',{timeZone:'UTC'})}</p>}
+                <p className="my-2 text-sm">Check The Current Roster With The Host. A Membership Card Does Not Reserve A Seat.</p>
+                <button type="button" className="cmd-btn cmd-btn-secondary min-h-[44px]" onClick={()=>void fetchGroup()}>Refresh Membership</button>
+              </details>
+            )}
+            {isMember && !isHost && !card && !stale && (
               <div className="flex items-center gap-2 p-3 bg-[#86DAFF]/10 rounded-lg">
                 <Check className="w-5 h-5 text-[#86DAFF]" />
                 <span className="text-[#86DAFF] font-medium">You Are A Member</span>

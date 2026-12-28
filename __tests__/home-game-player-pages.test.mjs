@@ -208,8 +208,8 @@ const groups = [
   { ...room, id: 'r1', name: 'Cheap Room', typical_buyin_max: 100, default_game_type: 'nlhe', default_stakes: '$1/$2', profiles: { display_name: 'Ana Rivers' } },
   { ...room, id: 'r2', name: 'Deep Room', typical_buyin_max: 1000, default_game_type: 'plo', default_stakes: '$5/$10', is_private: true, profiles: { display_name: 'Ben Stone' } },
 ];
-async function openIndex(events = []) {
-  const env = world({ server: ({ url = '' }) => ({ status: 200, body: url.includes('/groups') ? { groups } : { events } }) });
+async function openIndex(events = [], rooms = groups) {
+  const env = world({ server: ({ url = '' }) => ({ status: 200, body: url.includes('/groups') ? { groups:rooms } : { events } }) });
   const view = await mount(load('pages/hub/commander/home-games/index.js', env).default, {}, env);
   return { env, view, cards: () => view.find('GroupCard').map(card => card.props.group.name) };
 }
@@ -390,4 +390,20 @@ test('a waitlisted player and one who said no are told different things about pi
   const words = hint => JSON.stringify(answer({ message: 'WAITLISTED_CANNOT_SELF_SEAT', code: 'P0001', hint }));
   assert.match(words('no'), /You Are Marked Not Coming/);
   assert.doesNotMatch(words('waitlist'), /You Are Marked Not Coming/);
+});
+
+test('staff shortcuts lead back into Commander only for approved staff', async()=>{
+  const {view}=await openIndex([],groups.map((g,i)=>({...g,my_membership:{role:'admin',status:i?'pending':'approved'}})));
+  const links=view.root.findAll(n=>n.type==='a' && n.props.href?.includes('/manage?tab=')).map(n=>n.props.href);
+  assert.deepEqual(links.sort(),['events','settings'].map(tab=>'/hub/commander/home-games/r1/manage?tab='+tab));
+});
+
+test('membership card matches the signed-in roster row and is never a seat credential',async()=>{
+  for (const [status,user_id,shown] of [['approved','ana',true],['approved','ben',false],['pending','ana',false],['banned','ana',false]]) {
+    const {view}=await openRoom({membership:{id:'88888888-8888-4888-8888-88881111abcd',status,user_id,role:'member',joined_at:'2023-03-01'}});
+    assert.equal(view.text().includes('My Membership Card'),shown);
+    assert.equal(view.text().includes('1111ABCD'),shown);
+    assert.doesNotMatch(view.text(),/88888888-8888-4888/);
+    await view.close();
+  }
 });

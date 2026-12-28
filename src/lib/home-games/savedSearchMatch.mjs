@@ -113,6 +113,8 @@ export function listingFields(g) {
     variant: g.next_game_type || g.default_game_type,
     stakes: g.next_game_stakes || g.default_stakes,
     format: g.next_game_format,
+    next_game_id: g.next_game_id || null,
+    next_game_rsvp_closed: g.next_game_rsvp_closed === true,
     next_game_format: g.next_game_format,
     next_game_structure: g.next_game_structure,
     next_game_starting_stack: g.next_game_starting_stack,
@@ -165,7 +167,7 @@ export function directoryRow(g) {
     schedule: [g.frequency, g.typical_day].filter(Boolean).join(' · ') || null,
     trust_score: null,
     distance_mi: g.distance_miles ?? null,
-    has_tournaments: !!g.next_game_date,
+    has_tournaments: !!g.next_game_id && !!g.next_game_date && g.next_game_format === 'tournament',
   };
 }
 

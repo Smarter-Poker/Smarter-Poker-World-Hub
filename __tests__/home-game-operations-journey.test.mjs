@@ -59,6 +59,7 @@ test('the route adds the journey after admin authorization, and the page shows i
 test('the public listing counts a view without anything about the viewer', () => {
   const route = read('pages/api/public/home-games/[slug].js');
   assert.match(route, /rpc\('hg_count_listing_view', \{ p_group: group\.id \}\)/);
+  assert.match(route, /if \(req\.query\.preview !== '1' && !LISTING_CRAWLER/);
   const call = route.slice(route.indexOf("rpc('hg_count_listing_view'"), route.indexOf("rpc('hg_count_listing_view'") + 120);
   assert.doesNotMatch(call, /user|ip|forwarded|session/i);
   assert.ok(route.indexOf("hg_count_listing_view") > route.indexOf('!group.is_active'), 'only an active group is counted');

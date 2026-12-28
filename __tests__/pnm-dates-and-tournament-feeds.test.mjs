@@ -10,6 +10,7 @@
 //                 Central, Mon 12:30 AM Eastern.
 //   SATURDAY_NIGHT 2026-11-29T03:30Z = Sat 9:30 PM Central (UTC is Sunday).
 import assert from 'node:assert/strict';
+import { homeGameUrl } from '../src/lib/home-games/urls.js';
 // 2026-12-21: paced routes and their pages read one budget file (src/lib/requestPace/pacedRouteBudget.mjs).
 import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import crypto from 'node:crypto';
@@ -452,4 +453,52 @@ test('daily API changes location before pagination and never reuses a national r
   const empty = await read({lat:'41.71',lng:'-87.75',radius:'25'});
   assert.deepEqual(empty.body.tournaments,[]);
   assert.equal((await read({lat:'41.71',radius:'25'})).statusCode,400);
+});
+
+test('Home Game tournaments require current publication and keep the exact Commander event across compact and full responses', async () => {
+  const group = { id: 'group', name: 'Friday Game', club_code: 'GARAGE', city: 'Chicago', state: 'IL',
+    is_active: true, is_private: false, created_at: RECENT, timezone: 'America/Los_Angeles',
+    latitude: 41.882639, longitude: -87.622879 };
+  const game = { id: 'occurrence', group, format: 'tournament', status: 'confirmed', game_type: 'nlh',
+    scheduled_date: '2026-11-29', start_time: '22:00:00', title: 'Sunday Classic', buyin_min: 45 };
+  const page = { id: 'p', linked_entity_type: 'home_group', linked_entity_id: 'group', slug: 'friday-game', is_public: true };
+  const games = [game, { ...game, id: 'started', start_time: '21:00:00' }, { ...game, id: 'cancelled', status: 'cancelled' },
+    { ...game, id: 'in-progress', status: 'in_progress' }, { ...game, id: 'eastern', timezone: 'America/New_York' }];
+  for (const compact of ['0', '1']) {
+    const pages = [{ ...page }];
+    const db = fakeDb({ poker_venues: VENUES, venue_daily_tournaments: SCHEDULE, commander_home_games: games, social_pages: pages });
+    const api = await compiled('pages/api/poker/daily-tournaments.js', dailyDeps(db));
+    const run = async extra => {
+      const res = fakeRes();
+      await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', headers: {},
+        query: { day: 'all', compact, type: 'home_game', ...extra } }, res));
+      assert.equal(res.statusCode, 200);
+      return res;
+    };
+    const visible = await run();
+    assert.match(visible.headers['Cache-Control'], /no-store/);
+    assert.deepEqual(visible.body.tournaments.map(t => t.id), ['home_game_occurrence']);
+    const row = visible.body.tournaments[0];
+    assert.equal(homeGameUrl(row), '/hub/home-games/friday-game?seatEvent=occurrence');
+    assert.equal(row.timezone, 'America/Los_Angeles');
+    assert.doesNotMatch(JSON.stringify(visible.body), /41\.882639|87\.622879/);
+    assert.equal((await run({ lat: '41.88', lng: '-87.62', radius: '10' })).body.tournaments.length, 1);
+    assert.equal((await run({ lat: '40', lng: '-83', radius: '10' })).body.tournaments.length, 0);
+    pages[0].home_listing = { paused: true };
+    assert.equal((await run()).body.tournaments.length, 0, 'same URL cannot replay a cached listing');
+  }
+});
+
+test('publication checks reject a conflicting page and cannot treat a failed lookup as an unlinked group', async () => {
+  const game = { group: { id: 'g' } };
+  const page = { linked_entity_type: 'home_group', linked_entity_id: 'g', is_public: true, slug: 'friday' };
+  for (const hidden of [{ is_public: false }, { is_public: null }, { home_listing: { paused: true } }]) {
+    const db = fakeDb({ social_pages: [page, { ...page, ...hidden }] });
+    assert.deepEqual(await serving.listedHomeGameTournaments(db, [game]), []);
+  }
+  await assert.rejects(serving.listedHomeGameTournaments({ from() { throw new Error('down'); } }, [game]), /down/);
+  const [unlinked] = await serving.listedHomeGameTournaments(fakeDb({ social_pages: [] }), [game]);
+  assert.equal(unlinked.home_group_slug, null);
+  assert.equal(homeGameUrl({ home_group_id: 'group', is_home_game: true, id: 'home_game_event' }), '/hub/venues/group');
+  assert.equal(homeGameUrl({ slug: 'friday', seat_event_id: 'a/b' }), '/hub/home-games/friday?seatEvent=a%2Fb');
 });

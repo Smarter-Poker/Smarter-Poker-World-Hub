@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Megaphone, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
@@ -7,24 +7,20 @@ import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
-
-import { changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import { recoverableChoices, interruptedChoices, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import SettingsOverview from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
-
 export default function SettingsTab({
-  id, group: current, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
+  id, schedule, group: current, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
   currentUserId, onGroupSaved, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
   deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen,
 }) {
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
-
   async function handleDeleteGroup() {
     if (deletingGroupRef.current) return;
     deletingGroupRef.current = true;
-
     setDeleteError(null);
     try {
         const token = getAccessToken();
@@ -32,7 +28,6 @@ export default function SettingsTab({
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
-
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Group (${res.status})`;
@@ -51,8 +46,8 @@ export default function SettingsTab({
       deletingGroupRef.current = false;
     }
   }
-
   const [notice, setNotice] = useState('');
+  const [previewBlocked,blockSharing] = useState(false);
   const [listing, setListing] = useState(null);
   const [listingBusy, setListingBusy] = useState(!!listingDraft);
   const [saving, setSaving] = useState(false);
@@ -64,14 +59,41 @@ export default function SettingsTab({
   const conflict = current.updated_at !== base.updated_at;
   const status = discoveryState(current, listingBusy ? null : listing, pageSlug);
   const editable = canEdit && !stale && !saving && !listingBusy;
+  const key = JSON.stringify(['hg-room-defaults-v1',currentUserId,id]);
+  const [recovery, offer] = useState(null);
+  function forget() { offer(null);
+    try { window.sessionStorage.removeItem(key); } catch { /* The tab may block storage. */ }
+  }
+  useEffect(()=>{
+    if (!canEdit || !currentUserId || !id || typeof window==='undefined') return;
+    try {
+      if (!draft) {
+        const record=JSON.parse(window.sessionStorage.getItem(key));
+        offer(interruptedChoices(record,currentUserId,current) ? record : null);
+        return;
+      }
+      const values = recoverableChoices(draft.values);
+      if (!Object.keys(values).length) window.sessionStorage.removeItem(key);
+      else window.sessionStorage.setItem(key,JSON.stringify({user:currentUserId,id,values,revision:base.updated_at,at:Date.now()}));
+    } catch { /* The in-memory draft is still available. */ }
+  },[draft,canEdit,key,currentUserId,id,current.updated_at]);
+  const recovered = interruptedChoices(recovery,currentUserId,current);
   function edit(key, value) {
     if (lock.current) return;
     setNotice('');
     const values = { ...draft?.values, [key]: value };
+    forget();
     setDraft(Object.keys(values).some(k => String(values[k] ?? '') !== String(base[k] ?? ''))
       ? {id, user:currentUserId, base, values} : null);
   }
+  function restore(values) {
+    if (!editable || draft || lock.current) return;
+    setDraft({id, user:currentUserId, base:current, values});
+    setNotice('Previous Values Staged. Review Before Saving.');
+    if (typeof document !== 'undefined') document.getElementById('hg-review')?.focus();
+  }
   function review() {
+    forget();
     const next = rebaseDraft(base, draft.values, current);
     setDraft(Object.keys(next.draft).length ? {id, user:currentUserId, base:current, values:next.draft} : null);
     setNotice(next.conflicts.length ? 'Check Overlapping Changes Before Saving. ' + next.conflicts.map(k=>fields[k]).join(', ') : 'Current Settings Loaded. Review Remaining Edits.');
@@ -97,7 +119,7 @@ export default function SettingsTab({
           data?.error?.message || (typeof data?.error === 'string' ? data.error : 'Save Unconfirmed. Refresh And Review Your Edits.'));
         return;
       }
-      setDraft(prev => prev === draft ? null : prev);
+      forget(); setDraft(prev => prev === draft ? null : prev);
       if (changes.visibility) setListing(null);
       onGroupSaved(data.group);
       setNotice('Settings Saved.');
@@ -110,18 +132,21 @@ export default function SettingsTab({
       setSaving(false);
     }
   }
-
   return (
     <div className={styles.editor + ' space-y-4'}>
-      <SettingsOverview {...{group, events, members, setActiveTab, status, socialPageId, draft, history, isGroupOwner}} />
+      {recovered && !draft && editable && <div className={styles.save}>
+        <p>Unsaved Defaults In This Tab · {Object.keys(recovered).map(k=>fields[k]).join(', ')}</p>
+        <button type="button" onClick={()=>{const saved=interruptedChoices(recovery,currentUserId,current);forget();if(saved)restore(saved);}}>Review Unsaved Defaults</button>
+        <button type="button" onClick={forget}>Dismiss</button>
+      </div>}
+      <SettingsOverview {...{group, events, members, setActiveTab, status, socialPageId, draft, history, isGroupOwner, schedule, pageSlug, stale, editable, restore, listingBusy, blockSharing, previewBlocked}} />
       {!canEdit && <p>Only Owners And Administrators Can Edit Group Details.</p>}
-      {isGroupOwner && <HomeListing groupId={id} key={id+current.visibility} onState={setListing} onDirty={setListingBusy}
+      {isGroupOwner && <div tabIndex={-1} id="hg-listing"><HomeListing groupId={id} key={id+current.visibility} onState={setListing} onDirty={setListingBusy}
         recovered={listingDraft?.values} remember={values=>setListingDraft(values ? {id, user:currentUserId, values} : null)}
-        onSaved={() => { void fetchData(); }} locked={!!draft || stale || saving}/>}
+        onSaved={() => { void fetchData(); }} locked={!!draft || stale || saving}/></div>}
       <ExportRoster groupId={id} groupName={group?.name} />
       {isGroupOwner && <div id="transfer-group"><TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} /></div>}
       <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>Private Invitations, Arrival And House Rules</button>
-      {/* Roster + Announce Quick Actions */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           onClick={() => router.push(`/hub/commander/home-games/${id}/roster`)}
@@ -140,13 +165,11 @@ export default function SettingsTab({
           <span className="text-xs text-[#9FB3C8]">Message All Players</span>
         </button>
       </div>
-
       {listingBusy && <p role="status">Finish Listing Changes Before Editing Group Details.</p>}
       <form onSubmit={event => { event.preventDefault(); void handleUpdateSettings(); }}>
       <fieldset disabled={!editable} className="space-y-4">
       <div className="cmd-panel p-6">
         <h3 className="font-semibold text-white mb-4">Group Settings</h3>
-
         <div className="space-y-4">
           <div>
             <label htmlFor="hg-setting-name" className="block text-sm font-medium text-white mb-2">Group Name</label>
@@ -154,22 +177,18 @@ export default function SettingsTab({
               type="text"
               value={group?.name || ''}
               required maxLength={100} onChange={(e) => edit('name',e.target.value)}
-
               className="w-full h-10 px-3 cmd-input"
             />
           </div>
-
           <div>
             <label htmlFor="hg-setting-description" className="block text-sm font-medium text-white mb-2">Description</label>
             <textarea id="hg-setting-description"
               value={group?.description || ''}
               maxLength={2000} onChange={(e) => edit('description',e.target.value)}
-
               rows={3}
               className="w-full px-3 py-2 cmd-input resize-none"
             />
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="hg-setting-stakes" className="block text-sm font-medium text-white mb-2">Default Stakes</label>
@@ -177,7 +196,6 @@ export default function SettingsTab({
                 type="text"
                 value={group?.stakes || ''}
                 maxLength={40} onChange={(e) => edit('stakes',e.target.value)}
-
                 placeholder="$1/$2"
                 className="w-full h-10 px-3 cmd-input"
               />
@@ -197,7 +215,6 @@ export default function SettingsTab({
           </div>
         </div>
       </div>
-
       <div className="cmd-panel space-y-3">
         <h3 className="font-semibold">Game Defaults</h3>
         <label className="block">Game Format
@@ -205,7 +222,7 @@ export default function SettingsTab({
           <datalist id="hg-formats">{['NLH','PLO','PLO5','PLO6','Mixed'].map(x=><option key={x} value={x}/>)}</datalist>
         </label>
         <label className="block">Home Game Time Zone
-          <input className="cmd-input w-full" list="hg-timezones" value={group.timezone ?? scheduleTimeZoneForVenue(group)} required onChange={e=>edit('timezone',e.target.value)}/>
+          <input id="hg-setting-zone" className="cmd-input w-full" list="hg-timezones" value={group.timezone ?? scheduleTimeZoneForVenue(group)} required onChange={e=>edit('timezone',e.target.value)}/>
           <datalist id="hg-timezones">{(Intl.supportedValuesOf?.('timeZone') || []).map(x=><option key={x} value={x}/>)}</datalist>
         </label>
         {['typical_buyin_min','typical_buyin_max'].map(k=><label key={k} className="block">{fields[k]}
@@ -213,13 +230,11 @@ export default function SettingsTab({
         </label>)}
         <p>Use The Game’s Local Time Zone. Check Existing Game Times After Changing This Setting.</p>
       </div>
-      {/* Contact Info - optional public contact details */}
       <div className="cmd-panel p-6">
         <h3 className="font-semibold text-white mb-1">Contact Info</h3>
         <p className="text-sm text-[#9FB3C8] mb-4">
           Optional Public Contact Details. Keep Your Home Address And Entry Instructions Out Of These Fields And The Description.
         </p>
-
         <div className="space-y-4">
           <div>
             <label htmlFor="hg-setting-phone" className="block text-sm font-medium text-white mb-2">Phone Number</label>
@@ -227,21 +242,18 @@ export default function SettingsTab({
               type="tel"
               value={group?.contact_phone || ''}
               onChange={(e) => edit('contact_phone',e.target.value)}
-
               placeholder="(555) 000-0000"
               maxLength={30}
               className="w-full h-10 px-3 cmd-input"
             />
             <p className="text-xs text-[#8FA6BE] mt-1">Appears As A Clickable Tel: Link On Mobile.</p>
           </div>
-
           <div>
             <label htmlFor="hg-setting-website" className="block text-sm font-medium text-white mb-2">Website / Social Link</label>
             <input id="hg-setting-website"
               type="url"
               value={group?.website_url || ''}
               onChange={(e) => edit('website_url',e.target.value)}
-
               placeholder="https://yoursite.com"
               maxLength={255}
               className="w-full h-10 px-3 cmd-input"
@@ -250,12 +262,8 @@ export default function SettingsTab({
           </div>
         </div>
       </div>
-
-      {/* Privacy Settings */}
-
       <div className="cmd-panel p-6">
         <h3 className="font-semibold text-white mb-4">Privacy</h3>
-
         <div className="space-y-3">
           <label className="flex items-center justify-between p-3 bg-[#0D192E] rounded-lg cursor-pointer">
             <div>
@@ -269,7 +277,6 @@ export default function SettingsTab({
               className="w-5 h-5 text-[#22D3EE] border-[#445E77] rounded focus:ring-[#22D3EE]"
             />
           </label>
-
           <div>
             <label htmlFor="hg-setting-visibility" className="block text-sm font-medium text-white mb-2">Visibility</label>
             <select id="hg-setting-visibility"
@@ -286,24 +293,23 @@ export default function SettingsTab({
           </div>
         </div>
       </div>
-
       </fieldset>
-      <div className={styles.save}>
+      <div id="hg-review" tabIndex={-1} className={styles.save}>
         <p role="status">{saving ? 'Saving…' : conflict ? 'Another Update Arrived. Review Your Edits.' : notice || (draft ? 'Unsaved Changes' : 'No Pending Edits')}</p>
-        {draft && <button type="button" disabled={saving} onClick={()=>{setDraft(null);setNotice('');}}>Discard Edits</button>}
+        {draft && <button type="button" disabled={saving} onClick={()=>{forget();setDraft(null);setNotice('');}}>Discard Edits</button>}
         {conflict && <button type="button" disabled={saving} onClick={review}>Review Latest</button>}
         <button type="button" disabled={saving} onClick={()=>void fetchData()}>Refresh</button>
         <button type="submit" disabled={!editable || conflict || !changed.length}>Save Settings</button>
         {draft && <div className="w-full">
           {changed.map(k=><p key={k}>{fields[k]} · {String(current[k] ?? 'unset')} → {String(changes[k] ?? 'clear')}</p>)}
-          {changes.visibility && <p>Changing Visibility Affects The Public Social Page And Poker Near Me. Existing Memberships Stay In Place.</p>}
+          <p>Affects {settingEffects(changed).join(' · ')}</p>
+          {changes.visibility && <p>Existing Members Keep Access. The Address Stays Private.</p>}
         </div>}
       </div>
       </form>
-      {/* Invite Code */}
       <div id="invite-players" className="cmd-panel p-6">
         <a className="cmd-btn cmd-btn-primary" href="?tab=planner" onClick={e=>{e.preventDefault();setActiveTab('planner');}}>Invite A Friend With A One-Time Link</a>
-        <h3 className="font-semibold text-white mb-4">Invite Code</h3>
+        {isGroupOwner && !stale && group.invite_code && <><h3 className="font-semibold text-white mb-4">Invite Code</h3>
         <div className="flex flex-wrap items-center gap-3">
           <code className="flex-1 px-4 py-3 bg-[#0D192E] rounded-lg font-mono text-lg tracking-wider text-center">
             {group?.invite_code || 'N/A'}
@@ -317,7 +323,7 @@ export default function SettingsTab({
                 setCopySuccess(true);
                 setTimeout(() => setCopySuccess(false), 2000);
               } else {
-                toast.error(`Couldn't Copy. Code: ${code}`);
+                toast.error('Could Not Copy. Select The Code To Copy It.');
               }
             }}
             className="cmd-btn cmd-btn-primary px-4 py-3"
@@ -328,11 +334,9 @@ export default function SettingsTab({
         {copySuccess && (
           <p className="text-sm text-[#86DAFF] mt-2 font-medium">Invite Code Copied To Clipboard</p>
         )}
-        <p className="text-sm text-[#9FB3C8] mt-2">Share This Code With Players You Want To Invite</p>
+        <p className="text-sm text-[#9FB3C8] mt-2">Share This Code With Players You Want To Invite</p></>
       </div>
-
-      {/* Public Page - shown only for public groups that have a social page */}
-      {status === 'Listed' && pageSlug && !draft && !stale && (
+      {status === 'Listed' && pageSlug && !draft && !stale && !previewBlocked && (
         <div className="cmd-panel p-6">
           <div className="flex items-start justify-between mb-4 gap-3 flex-wrap">
             <div>
@@ -414,7 +418,6 @@ export default function SettingsTab({
           </div>
         </div>
       )}
-
       {isGroupOwner && (
       <div className="cmd-panel border border-[#EF4444]/30 p-6">
         <h3 className="font-semibold text-[#EF4444] mb-4">Danger Zone</h3>

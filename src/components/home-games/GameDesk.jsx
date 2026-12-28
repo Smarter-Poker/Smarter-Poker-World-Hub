@@ -10,6 +10,7 @@ import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
+import {attendanceGuide} from '../../lib/home-games/hostPreparation.mjs';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
 import {MAY_HAVE_CHANGED} from '../../lib/home-games/keepLastRead.mjs';
@@ -34,7 +35,7 @@ async function desk(group,game,action='read',payload={}) {
 
 const minutes=(n)=>Math.max(0,Math.floor(n/60000));
 const fields=form=>Object.fromEntries(new FormData(form));
-const format=(value,zone)=>new Date(value).toLocaleString(undefined,{timeZone:zone,dateStyle:'medium',timeStyle:'short'});
+const format=(value,zone,hour12)=>new Date(value).toLocaleString(undefined,{timeZone:zone,dateStyle:'medium',timeStyle:'short',hour12});
 function ScreenOptions() {
   const [requested,request]=useState(false);
   const [held,hold]=useState(false);
@@ -152,8 +153,16 @@ function Insights({row,groupId,gameId}){
     setExtra({summary:p?.summary||null,feedback:p?.feedback||null,indicators:t?.indicators||null});
   }
   if(!m||!r)return null;
+  const guide=attendanceGuide(row.games.find(g=>g.id===gameId),m,row.counts);
   const sections=gameHealthSections({metrics:m,recent:r,...(extra||{})});
   return <details id={GAME_HEALTH_ANCHOR} onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)void load();}}><summary>Game Health And Insights</summary>
+    {guide&&<article>
+      <h3>Attendance Planning · Selected Game</h3>
+      <p>Historical Planning Estimate · {guide.baseline} Check-Ins Based On {guide.games} Completed {guide.sameFormat?'Games Of This Type':'Games'} In The Last 90 Days.</p>
+      <p>Historical Average · {guide.average} Check-Ins. Confirmed Seats Include Guests. Set Up At Least {guide.setup} Seats Including Every Confirmed Seat.</p>
+      {guide.low&&<p>Recent Attendance Falls Below Your Minimum. Ask Players To Reconfirm Before The Decision Deadline.</p>}
+      {guide.extra&&<p>Recent Attendance Exceeds Capacity. Review The Waitlist And Table Space Before Opening More Seats.</p>}
+    </article>}
     {sections.map(sec=><article key={sec.title}><h3>{sec.title}</h3>{sec.lines.map((line,i)=><p key={i}>{line}</p>)}</article>)}
     {!extra&&<p role="status">Loading Attendance, Feedback And Recruiting</p>}
     {[['Game Formats',m.formats],['Start Times',m.times]].map(([title,rows])=>rows?.length>0&&<article key={title}>
@@ -199,13 +208,13 @@ function ReviewAttendance({game,refresh}){
       if(n===seq.current)tell('Review Unavailable. Check The Latest Attendance Before Trying Again.');
     }finally{pending.current=false;wait(false);}
   }
-  return <details onToggle={e=>{if(e.currentTarget.open)review();else{seq.current++;setRows(null);tell('');}}}>
+  return <details onToggle={e=>{if(e.currentTarget.open)review();else{seq.current++;setRows(null);setConfirmPerson(null);tell('');}}}>
     <summary>Review RSVPs</summary>
     <p>Players Who Said Yes Still Need Host Confirmation To Count Toward The Minimum.</p>
     <button type="button" disabled={busy} onClick={()=>review()}>Refresh Requests</button>
     {notice&&<p role="status">{notice}</p>}
     {confirmPerson&&<div role="dialog" aria-modal="true" aria-label="Confirm Player Attendance" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
-      <p>{'Confirm Attendance For '+confirmPerson.profiles.display_name+'? This Can Notify The Player And Unlock Arrival Details Under Your Privacy Settings.'}</p>
+      <p>{'Confirm Attendance For '+(confirmPerson.profiles?.display_name||'This Player')+'? The Player May Be Notified And Must Contact You Directly For The Address.'}</p>
       <div style={{display:'flex',gap:8,marginTop:8}}>
         <button type="button" onClick={()=>setConfirmPerson(null)}>Cancel</button>
         <button type="button" disabled={busy} onClick={()=>review(confirmPerson,true)}>Confirm Attendance</button>
@@ -213,13 +222,14 @@ function ReviewAttendance({game,refresh}){
     </div>}
     {rows?.length===0&&<p>No Pending Confirmations</p>}
     {rows?.map(r=><article key={r.id}>
-      <strong>{r.profiles.display_name} {r.bringing_guests>0&&'· Guests '+r.bringing_guests}</strong>
+      <strong>{r.profiles?.display_name||'Player'} {r.bringing_guests>0&&'· Guests '+r.bringing_guests}</strong>
       <button type="button" disabled={busy} onClick={()=>review(r)}>Confirm Attendance</button>
     </article>)}
   </details>;
 }
 
 function Clock({row,game,act}){
+  const [hour12,setHour12]=useState(undefined);
   const [now,tick]=useState(Date.now);
   const until=row.floor?.until?Date.parse(row.floor.until):null;
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),1000);return ()=>clearInterval(t);},[]);
@@ -228,10 +238,13 @@ function Clock({row,game,act}){
   const first=Date.parse(row.counts.started);
   const remaining=Math.ceil((until-now)/1000);
   return <>
-    <strong>{new Date(now).toLocaleTimeString(undefined,{timeZone:row.zone,hour:'numeric',minute:'2-digit'})} · {row.zone}</strong>
+    <strong>{new Date(now).toLocaleTimeString(undefined,{timeZone:row.zone,hour:'numeric',minute:'2-digit',hour12})} · {row.zone}</strong>
+    <label>Room Clock Format<select value={hour12===undefined?'auto':hour12?'12':'24'} onChange={e=>setHour12(e.target.value==='auto'?undefined:e.target.value==='12')}>
+      <option value="auto">Device Default</option><option value="12">12 Hours</option><option value="24">24 Hours</option>
+    </select></label>
     {running?<p>{Number.isFinite(first)?minutes(now-first)+' Minutes Since First Table Opened':'Game In Progress'}</p>:
-      <p>{start>now?Math.ceil((start-now)/60000)+' Minutes Until Start':'Scheduled Start Reached'} · {format(row.start,row.zone)}</p>}
-    {!running&&!row.confirmed&&<p>{Date.parse(row.decision)<=now?'Decision Due':'Decide By'} · {format(row.decision,row.zone)}</p>}
+      <p>{start>now?Math.ceil((start-now)/60000)+' Minutes Until Start':'Scheduled Start Reached'} · {format(row.start,row.zone,hour12)}</p>}
+    {!running&&!row.confirmed&&<p>{Date.parse(row.decision)<=now?'Decision Due':'Decide By'} · {format(row.decision,row.zone,hour12)}</p>}
     {running&&<nav>{until&&<b>{remaining<=0?'Break Over':Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')}</b>}
       {[5,10,15].map(n=><button type="button" key={n} onClick={()=>act('break',{minutes:n})}>{n} Min Break</button>)}
       {until&&<button type="button" onClick={()=>act('break',{minutes:0})}>Clear Break</button>}</nav>}
@@ -307,6 +320,14 @@ function Command({row,game,act,draft,groupId,seating}){
         </form>
       </details>
     </>}
+    <details><summary>Urgent Updates And Attendance</summary>
+      <p>In An Emergency, Contact Local Emergency Services First. Update The Game Before Messaging. Review The Audience And Message Before Sending.</p>
+      <nav>
+        <button type="button" onClick={()=>draft('confirmed','Please Check The Latest Game Details Before Traveling. Contact The Host Privately For Directions.')}>Review Urgent Update</button>
+        {!running&&<button type="button" onClick={()=>draft('confirmed','Please Reconfirm Your Attendance Or Release Your Seat If You Cannot Attend.')}>Review Reconfirmation Request</button>}
+        {!running&&c.unanswered>0&&<button type="button" onClick={()=>draft('unanswered','Please Review The Game Details And Reply If You Can Attend.')}>Review Reminder For Nonresponders</button>}
+      </nav>
+    </details>
     <ScreenOptions/>
   </>;
 }
@@ -317,6 +338,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const [notice,tell]=useState('');
   const [busy,setBusy]=useState(false);
   const [dark,dim]=useState(false);
+  const [large,enlarge]=useState(false);
   const [draft,setDraft]=useState(null);
   const [planning,plan]=useState(false);
   const [confirmAction,setConfirmAction]=useState(null);
@@ -353,11 +375,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     } catch(e) {
       // No answer is not a refusal: the desk stays, and the lineup keeps its waiting changes.
       if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);mark(true);hide(false);return;}
-      if(token===seq.current){kept.current=null;setRow(null);mark(false);hide(false);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
+      if(token===seq.current){kept.current=null;setRow(null);mark(false);hide(false);setDraft(null);setConfirmAction(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
     }
   },[groupId,gameId,manage]);
   useEffect(()=>{
-    setRow(null);plan(false);setDraft(null);tell('');
+    setRow(null);plan(false);setDraft(null);setConfirmAction(null);tell('');
     const update=()=>{if(!locked.current||document.hidden||!navigator.onLine)read();};
     update();
     let pending;
@@ -387,11 +409,18 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     target.focus({preventScroll:true});
   }
   async function act(action,payload={},form=null,confirmed=false){
-    if(!row||locked.current||document.hidden)return;
+    if(!row||locked.current||document.hidden||away)return;
+    if(stale&&confirmed){
+      setConfirmAction(null);tell('Refresh Game Details Before Confirming This Change.');return;
+    }
+    if(confirmed&&(!confirmAction||confirmAction.game!==gameId||confirmAction.action!==action||
+      confirmAction.staff!==row.staff||confirmAction.status!==game?.status||confirmAction.start!==row.start)){
+      setConfirmAction(null);tell('Game Details Changed. Review The Current Game Before Confirming.');return;
+    }
     if(!navigator.onLine){tell('This Change Needs A Connection.');return;}
     if(['layout','reschedule','remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&!confirmed){
       const promptMsg=({layout:'Replace Physical Layout Settings On Matching Tables? Seats Will Stay In Place.',reschedule:'Change This Game Time And Notify Eligible Players?',commit:'Confirm Game And Notify Opted-In Members?',publish:'Publish This Recap To Members?',complete:'End This Game And Prepare A Recap?',start:'Start This Game?',cancel:'Cancel This Game And Notify Players?',help:'Submit This Issue To Support?',award:'Save These Noncash Points?',season:'Update The Season For This Group?'})[action]||'Remove This Item?';
-      setConfirmAction({message:promptMsg,action,payload,form});
+      setConfirmAction({message:promptMsg,action,payload,form,game:gameId,status:game?.status,staff:row.staff,start:row.start});
       return;
     }
     setConfirmAction(null);
@@ -422,12 +451,13 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     }catch{tell('Change Unconfirmed. Check The Latest Details, Required Fields And Your Permissions Before Retrying.');}
     finally{locked.current=false;setBusy(false);if(action!=='cancel'||gameId)await read();}
   }
-  return <section aria-label="Game Night Mode" className={styles.night+' '+(dark?styles.dim:'')}>
+  return <section aria-label="Game Night Mode" className={styles.night+' '+(dark?styles.dim:'')+' '+(large?styles.large:'')}>
     <header><h2>{manage?'Game Night Mode':'Game Night Tools'}</h2>
       <button type="button" disabled={busy} onClick={read}>Refresh Details</button>
+      <button type="button" aria-pressed={large} onClick={()=>enlarge(!large)}>Large Text And Contrast</button>
       {manage&&<button type="button" aria-pressed={dark} onClick={()=>dim(!dark)}>Low Light</button>}</header>
     {notice&&<p role="status">{notice}</p>}
-    {confirmAction&&<div role="dialog" aria-modal="true" aria-label="Confirm Game Night Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
+    {row&&!away&&confirmAction&&<div role="dialog" aria-modal="true" aria-label="Confirm Game Night Action" style={{padding:12,borderRadius:10,border:'1px solid #445E77',background:'#0A1829',margin:'8px 0'}}>
       <p>{confirmAction.message}</p>
       <div style={{display:'flex',gap:8,marginTop:8}}>
         <button type="button" onClick={()=>setConfirmAction(null)}>Cancel</button>
@@ -437,7 +467,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     {stale&&row&&!away&&<p role="status">{MAY_HAVE_CHANGED}</p>}
     {(!row||away)&&<p>Waiting For Verified Game Details</p>}
     {row&&<fieldset disabled={busy} hidden={away}>
-      {row.games.length?<label>Game<select value={gameId} onChange={e=>{setRow(null);pick(e.target.value);}}>
+      {row.games.length?<label>Game<select value={gameId} onChange={e=>{setConfirmAction(null);setRow(null);pick(e.target.value);}}>
         {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
       </select></label>:<p>{PHASE_LABELS[gamePhase({}).phase]} · No Games Scheduled</p>}
       {canManage&&<nav>
@@ -451,7 +481,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         {row.confirmed&&!canManage&&<b>Game Is On</b>}
         {canManage&&<ReviewAttendance key={gameId} game={game} refresh={read}/>}
         {canManage&&<AddressViews gameId={gameId} groupId={groupId}/>}
-        {canManage&&<div id="game-desk-seating" ref={lineup} tabIndex={-1} style={{minWidth:0}}><HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/></div>}
+        {canManage&&<div id="game-desk-seating" ref={lineup} tabIndex={-1} style={{minWidth:0}}><HomeGameLineup key={'lineup:'+gameId} embedded gameNight groupId={groupId} userId={userId} eventId={gameId}/></div>}
         <Supplies row={row} act={act}/>
       </>}
       {game?.status==='completed'&&<article>
@@ -476,7 +506,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       {planning&&<HomePlanner key={'planner:'+gameId} groupId={groupId} initialGame={gameId}/>}
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
-      {canManage&&<Insights row={row} groupId={groupId} gameId={gameId}/>}
+      {canManage&&<Insights key={gameId} row={row} groupId={groupId} gameId={gameId}/>}
       {canManage&&<HostHelp groupId={groupId} row={row} gameId={gameId} events={events} members={members}/>}
     </fieldset>}
     {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}

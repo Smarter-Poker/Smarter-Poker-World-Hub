@@ -286,3 +286,62 @@ test('history records public policy and capacity changes without showing private
  const admin=await mount(empty,{history:[change],isGroupOwner:false});
  assert.doesNotMatch(admin.text(),/Recent Settings Changes|8 → 9/);
 });
+
+test('history stages a review only for the latest matching safe transition',async()=>{
+  const entry={fields:['max_players','is_private','name'],created_at:'2026-12-25T03:00:00Z',
+    before:{max_players:7,is_private:true,name:'Secret'},after:{max_players:9,is_private:false}};
+  assert.deepEqual(rules.restorableSettings([entry],0,base),{max_players:7,visibility:'private'});
+  assert.deepEqual(rules.restorableSettings([entry,entry],1,base),{});
+  assert.deepEqual(rules.restorableSettings([entry],0,{...base,updated_at:null}),{});
+  const p=await mount(()=>assert.fail('no implicit save'),{history:[entry]});
+  const restore=p.view.root.findAllByType('button').find(b=>words(b).includes('Review Previous'));
+  await act(async()=>restore.props.onClick());
+  assert.equal(p.field('capacity').props.value,7);
+  assert.match(p.text(),/Review Before Saving/);
+  assert.doesNotMatch(p.text(),/Review Previous/);
+});
+
+test('recovery never crosses accounts, rooms, expiration or revisions and drops text and publication',()=>{
+  const record={user:'owner',id:'a',at:100,revision:'v1',values:{max_players:8,visibility:'public',
+    name:'Name',contact_phone:'123',invite_code:'x',stakes:'secret',default_game_type:'home'}};
+  const read=(user,group,now=101)=>rules.interruptedChoices(record,user,group,now);
+  assert.deepEqual(read('owner',base),{max_players:8});
+  assert.equal(read('staff',base),null);
+  assert.equal(read('owner',{...base,id:'b'}),null);
+  assert.equal(read('owner',{...base,updated_at:'v2'}),null);
+  assert.equal(read('owner',base,3600101),null);
+});
+
+test('anonymous listing preview rejects an unmatched room and uses seats including guests',async()=>{
+  const payload={success:true,data:{page:{slug:'friday',city:'Austin',state:'TX'},group:{id:'a',name:'12 Main Street',invite_code:'SECRET'},
+    upcoming_games:[{id:'g',status:'confirmed',max_players:9,rsvp_seats:8,rsvp_yes:3,rsvp_closed:false,stakes:'41.111,-87.555',address:'SECRET',scheduled_date:'2099-03-07',start_time:'15:00'}]}};
+  assert.equal(rules.listingPreview(payload,'b','friday'),null);
+  assert.equal(rules.listingPreview(payload,'a','wrong'),null);
+  const preview=rules.listingPreview(payload,'a','friday');
+  assert.doesNotMatch(JSON.stringify(preview),/Street|SECRET|41\.111/);
+  const g=preview.games[0];
+  assert.equal(rules.publicSeatSummary(g),'1 Open Seat');
+  assert.ok(rules.canShareGame(g));
+  for (const patch of [{closed:true},{deadline:'invalid'},{rsvp_seats:null},{rsvp_seats:9}])
+    assert.equal(rules.canShareGame({...g,...patch}),false);
+  let failed=false;
+  const net=async(url,opts)=>{
+    assert.equal(url,'/api/public/home-games/friday?preview=1');
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.cache,'no-store');
+    return {ok:!failed,json:async()=>payload};
+  };
+  const Tab=load('manage/SettingsOverview',{'playerSchedule.mjs':schedule,'pnmToday.mjs':zone,'hostSettings.mjs':rules},net).default;
+  let view;
+  const render=status=>h(Tab,{group:base,status,events:[],members:[],pageSlug:'friday'});
+  await act(async()=>{view=create(render('Listed'));});
+  const click=label=>act(async()=>view.root.findAllByType('button').find(b=>words(b)===label).props.onClick());
+  await click('Preview Public Listing');
+  assert.match(words(view.toJSON()),/1 Open Seat/);
+  failed=true;
+  await click('Refresh Public Preview');
+  assert.match(words(view.toJSON()),/Public Listing Unavailable/);
+  assert.doesNotMatch(words(view.toJSON()),/1 Open Seat/);
+  await act(async()=>view.update(render('Paused')));
+  assert.doesNotMatch(words(view.toJSON()),/Preview Public Listing/);
+});

@@ -553,8 +553,8 @@ export default function PlayerHomeGamesHub() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredGames.map(game => (
+                <div key={game.id} className="min-w-0">
                 <GroupCard
-                  key={game.id}
                   group={{
                     ...game,
                     // B2: prefer server member_count; rsvp_count is a different field
@@ -562,6 +562,13 @@ export default function PlayerHomeGamesHub() {
                   }}
                   onClick={() => handleJoinGame(game)}
                 />
+                {user?.id && !stale && (user.id === game.owner_id ||
+                  (game.my_membership?.status === 'approved' && ['admin','owner','co_host'].includes(game.my_membership.role))) &&
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    <a className="cmd-btn flex items-center justify-center min-h-[44px]" href={'/hub/commander/home-games/'+encodeURIComponent(game.id)+'/manage?tab=events'}>Seat Requests</a>
+                    <a className="cmd-btn cmd-btn-primary flex items-center justify-center min-h-[44px]" href={'/hub/commander/home-games/'+encodeURIComponent(game.id)+'/manage?tab=settings'}>Settings</a>
+                  </div>}
+                </div>
               ))}
             </div>
           )}

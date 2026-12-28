@@ -228,19 +228,26 @@ parentTest('Near Me Now asks for its nearby rooms and a start window, with no ro
  * Home games
  * ------------------------------------------------------------------ */
 
-zoneTest('America/Chicago', 'the lobby Home Games pod keeps tonight\'s game in the evening, on the viewer calendar', async () => {
+zoneTest('America/Chicago', 'the Home Games pod uses the confirmed occurrence and the room calendar', async () => {
   assert.equal(new Date(SATURDAY_NIGHT).getDate(), 28, 'this child really runs on Central time');
   const pod = await compiled('src/components/poker-near-me/lobby/PodHomeGames.jsx', {
     '../../../lib/poker-near-me/pnmToday.mjs': pnmToday,
   });
   await withClock(SATURDAY_NIGHT, async () => {
-    const tonight = pod.buildNextGameTournaments({ id: 'g', next_game_date: '2026-11-28', default_game_type: 'nlh' });
+    const group = { id: 'g', next_game_id: 'event', next_game_date: '2026-11-28', next_game_format: 'tournament',
+      default_game_type: 'nlh', typical_buyin_min: 120, next_game_buyin_min: 45 };
+    const tonight = pod.buildNextGameTournaments(group);
+    assert.equal(tonight[0].id, 'event');
+    assert.equal(tonight[0].buy_in, 45);
+    assert.deepEqual(pod.buildNextGameTournaments({ ...group, next_game_format: 'cash' }), []);
+    assert.deepEqual(pod.buildNextGameTournaments({ ...group, next_game_id: null }), []);
+    assert.equal(pod.buildNextGameTournaments({ ...group, next_game_date: '2026-11-29', next_game_zone: 'Europe/London' })[0]._is_today, true);
     assert.equal(tonight.length, 1, 'UTC says Sunday; the viewer is on Saturday night');
     assert.equal(tonight[0]._is_today, true);
     assert.equal(tonight[0]._days_away, 0);
-    const nextWeek = pod.buildNextGameTournaments({ id: 'g', next_game_date: '2026-12-05' });
+    const nextWeek = pod.buildNextGameTournaments({ ...group, next_game_date: '2026-12-05' });
     assert.equal(nextWeek[0]._days_away, 7);
-    assert.deepEqual(pod.buildNextGameTournaments({ id: 'g', next_game_date: '2026-11-27' }), [], 'yesterday is gone');
+    assert.deepEqual(pod.buildNextGameTournaments({ ...group, next_game_date: '2026-11-27' }), [], 'yesterday is gone');
   });
 });
 

@@ -1,53 +1,168 @@
-import { useState } from 'react';
-import { historyLines } from '../../../lib/home-games/hostSettings.mjs';
-import { gamesAhead } from '../../../lib/home-games/playerSchedule.mjs';
+import { useEffect, useRef, useState } from 'react';
+import { historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
+import { gamesAhead, nextGame, gameStart } from '../../../lib/home-games/playerSchedule.mjs';
 import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import styles from './SettingsOverview.module.css';
 
-export default function SettingsOverview({group, events, members, setActiveTab, status, socialPageId, draft, history, isGroupOwner}) {
+function dateLabel(game, zone) {
+  const at = gameStart(game, zone);
+  if (at == null) return 'Check Start Time';
+  return new Date(at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',
+    hour:'numeric',minute:'2-digit',timeZone:game.timezone || zone,timeZoneName:'short'});
+}
+
+// Only mount for an unchanged, verified public link. Request the same anonymous
+// projection a visitor gets, without attaching the host's signed-in session.
+function PublicPreview({id, slug, zone, blockSharing}) {
+  const sequence = useRef(0);
+  const [result,show] = useState(null);
+  const [now,tick] = useState(Date.now);
+  useEffect(()=>()=>{sequence.current++;},[]);
+  useEffect(()=>{
+    if (!result?.games || typeof window === 'undefined') return;
+    const timer = window.setInterval(()=>tick(Date.now()),15000);
+    return ()=>window.clearInterval(timer);
+  },[result]);
+  async function check() {
+    const request = ++sequence.current;
+    show({loading:true});
+    try {
+      const response = await fetch('/api/public/home-games/'+encodeURIComponent(slug)+'?preview=1',
+        {cache:'no-store',credentials:'omit'});
+      const safe = response.ok && listingPreview(await response.json(),id,slug);
+      if (request !== sequence.current) return;
+      blockSharing?.(!safe);
+      tick(Date.now());
+      show(safe ? {...safe, checked:Date.now()} : {failed:true});
+    } catch {
+      if (request === sequence.current) { blockSharing?.(true); show({failed:true}); }
+    }
+  }
+  const expired = result?.games && now-result.checked >= 60000;
+  const upcoming = gamesAhead(result?.games || [],zone,now);
+  const game = nextGame(upcoming,zone,now);
+  const path = '/hub/home-games/'+encodeURIComponent(slug);
+  const seats = publicSeatSummary(game,now);
+  const [copied,setCopied] = useState('');
+  const eventLink = canShareGame(game,now) && gameStart(game,zone)>now
+    ? path+'?seatEvent='+encodeURIComponent(game.id) : null;
+  return <div className={styles.public}>
+    <button type="button" disabled={result?.loading} onClick={()=>{setCopied('');void check();}}>
+      {result?.loading ? 'Checking Public Listing…' : result?.games ? 'Refresh Public Preview' : 'Preview Public Listing'}
+    </button>
+    {result?.failed && <p role="alert">Public Listing Unavailable. Refresh The Listing Settings.</p>}
+    {expired && <p role="status">Refresh To Check Availability</p>}
+    {result?.games && !expired && <div role="status">
+      <strong>{result.name} · {result.area || 'General Area Only'}</strong>
+      <p>{game ? [dateLabel(game,zone),game.format,game.stakes,seats].filter(Boolean).join(' · ') : 'No Published Upcoming Games'}</p>
+      <div className={styles.top}>
+        <a href={path} target="_blank" rel="noopener noreferrer">View Public Page</a>
+        {eventLink && <button type="button" onClick={async()=>{
+          const request = sequence.current;
+          try {
+            await navigator.clipboard.writeText('https://smarter.poker'+eventLink);
+            if (request===sequence.current) setCopied(eventLink);
+          } catch { if (request===sequence.current) setCopied('failed'); }
+        }}>Copy Next Game Link</button>}
+      </div>
+      {eventLink && copied===eventLink && <p>Game Link Copied</p>}
+      {eventLink && copied==='failed' && <a href={eventLink} target="_blank" rel="noopener noreferrer">Open Game To Copy Link</a>}
+    </div>}
+  </div>;
+}
+
+const views = ['Visitor','Poker Near Me','Social Page','Invited Player','Member','Registered Player'];
+function goToControl(id) {
+  const element = document.getElementById(id);
+  element?.scrollIntoView({block:'center'});
+  element?.focus({preventScroll:true});
+}
+
+export default function SettingsOverview({group, events, members, setActiveTab, status, socialPageId, draft,
+  history, isGroupOwner, pageSlug, stale, editable, restore, schedule, listingBusy, blockSharing, previewBlocked}) {
   const [view, setView] = useState('Visitor');
   const zone = scheduleTimeZoneForVenue(group);
   const upcoming = gamesAhead(events.filter(e => ['scheduled','confirmed'].includes(e.status)), zone);
+  const next = nextGame(upcoming, zone);
   const pending = members.filter(m => m.status === 'pending').length;
-  const publicView = status === 'Listed' && group.visibility === 'public';
+  const privateGroup = group.visibility !== 'public';
+  const available = !stale && status === 'Listed' && !privateGroup && !listingBusy;
+  const listed = available && !previewBlocked;
+  const isPublicView = views.slice(0,3).includes(view);
+  const showGroup = !isPublicView || listed;
+  const checks = [
+    [!!group.name && !!group.description,'Profile','hg-setting-description'],
+    [!!group.default_game_type && !!group.max_players,'Game Defaults','hg-setting-capacity'],
+    [!!group.timezone,'Time Zone','hg-setting-zone'],
+    [!!socialPageId,'Social Page','saves'],
+    [!!upcoming.length,'Schedule','events'],
+  ];
+  if (!privateGroup && isGroupOwner) checks.push([listed,'Public Discovery','hg-listing']);
   const tiles = [
     ['calendar','Upcoming Games',String(upcoming.length),'events'],
     ['social','Member Requests',String(pending),'members'],
     ['favorites','Audience',socialPageId ? 'Connected' : 'Check Link','saves'],
   ];
+  const note = {
+    Visitor: privateGroup ? 'Invitation Required' : !listed ? 'Public Access Is Not Confirmed.' : group.requires_approval !== false ? 'Membership Requires Approval' : 'Open Membership',
+    'Poker Near Me': listed ? 'General Area Only. Players Request Seats On Your Public Page.' : 'Discovery Is Not Confirmed.',
+    'Social Page': listed && socialPageId ? 'Players Can Follow Your Page And Review Upcoming Games.' : 'Public Page Access Is Not Confirmed.',
+    'Invited Player': 'An Invitation Does Not Reserve A Seat. Membership Rules Still Apply.',
+    Member: 'Members Can Check The Schedule And Request A Seat.',
+    'Registered Player': 'A Confirmed Seat Keeps Arrival Details Private.',
+  }[view];
   return <section className={styles.overview} aria-label="Group Overview">
     <div className={styles.top}><h2>Home Game Settings</h2><a href="/hub/home-games/host-guide" target="_blank" rel="noopener noreferrer">Host Guide</a></div>
     <div className={styles.tiles}>
       {tiles.map(([asset,label,count,tab])=><button type="button" key={tab} onClick={()=>setActiveTab(tab)}>
         <img src={'/images/smarterdesign/pnm/tile-'+asset+'.webp'} alt="" width="80" height="60"/>
-        <strong>{count}</strong><span>{label}</span>
+        <strong>{stale ? 'Refresh' : count}</strong><span>{label}</span>
       </button>)}
     </div>
+    <div className={styles.feature}>
+      <img src="/images/smarterdesign/pnm/tile-livegames.webp" alt="" width="88" height="76"/>
+      <div><h3>{stale ? 'Schedule Needs Refresh' : next ? dateLabel(next,zone) : 'No Upcoming Game'}</h3>
+        {!stale && <p>{next ? [next.game_type,next.stakes,Number.isInteger(next.waitlist_count) ? next.waitlist_count+' Waitlisted' : ''].filter(Boolean).join(' · ') : 'Only Confirmed Dates Belong On The Calendar.'}</p>}
+        <button type="button" disabled={stale} onClick={()=>next ? setActiveTab('events') : schedule()}>
+          {next ? 'Manage Games' : 'Schedule A Game'}</button></div>
+    </div>
+    <details className={styles.preview}>
+      <summary>{stale ? 'Refresh To Check Readiness' : 'Setup Checklist · '+checks.filter(([ok])=>ok).length+' Of '+checks.length}</summary>
+      {!stale && checks.map(([ok,label,target])=><button className={styles.check} key={label} type="button"
+        onClick={()=>target.startsWith('hg-') ? goToControl(target) : setActiveTab(target)}>
+        <span>{label}</span><strong>{ok ? 'Ready' : 'Review'}</strong></button>)}
+      <button className={styles.check} type="button" onClick={()=>setActiveTab('night')}>Game Night And Attendance Insights</button>
+      <button className={styles.check} type="button" onClick={()=>setActiveTab('tournaments')}>Tournament Plans</button>
+    </details>
     <div className={styles.preview}>
-      <div className={styles.top}><h3>Visibility Preview</h3><span>{draft ? 'Draft' : 'Saved Settings'}</span></div>
+      <div className={styles.top}><h3>Preview As Player</h3><span>{draft ? 'Draft' : 'Saved Settings'}</span></div>
       <div className={styles.switches}>
-        {['Visitor','Member','Registered Player'].map(label=><button type="button" aria-pressed={view===label} key={label} onClick={()=>setView(label)}>{label}</button>)}
+        {views.map(label=><button type="button" aria-pressed={view===label} key={label} onClick={()=>setView(label)}>{label}</button>)}
       </div>
-      <div className={styles.row}>
+      <div className={styles.row} aria-live="polite">
         <img src="/images/smarterdesign/pnm/tile-homegames.webp" alt="" width="82" height="72"/>
-        <div><strong>{view==='Visitor' && !publicView ? 'No Confirmed Public Listing' : group.name}</strong>
-        {(view!=='Visitor'||publicView) && <p>{[group.city,group.state,group.default_game_type,group.stakes].filter(Boolean).join(' · ')}</p>}
-        <p>{view==='Visitor' ? (group.visibility==='private' ? 'Invitation Required' : group.requires_approval ? 'Membership Requires Approval' : 'Open Membership') :
-          view==='Member' ? 'Members Can Check The Schedule And Request A Seat.' : 'A Confirmed Seat Keeps Arrival Details Private.'}</p></div>
+        <div><strong>{showGroup ? group.name : 'No Confirmed Public Listing'}</strong>
+        {showGroup && <p>{[group.city,group.state,group.default_game_type,group.stakes].filter(Boolean).join(' · ')}</p>}
+        <p>{note}</p></div>
       </div>
-      <p>Poker Near Me · {group.visibility==='private' ? 'Private' : status} · Social Page · {socialPageId ? 'Linked' : 'Unconfirmed'}</p>
+      <p>Poker Near Me · {privateGroup ? 'Private' : stale || previewBlocked ? 'Unconfirmed' : status} · Social Page · {socialPageId ? 'Linked' : 'Unconfirmed'}</p>
       <p>Only The General Area Appears On The Map. Contact The Host Directly For The Address.</p>
       {draft && <p>Public Links Reflect Saved Settings. Review Visibility Again After Saving.</p>}
+      {available && pageSlug && !draft && <PublicPreview blockSharing={blockSharing} key={JSON.stringify([group.id,pageSlug,group.updated_at])} id={group.id} slug={pageSlug} zone={zone}/>}
     </div>
     {isGroupOwner && <details className={styles.preview}>
       <summary>Recent Settings Changes</summary>
       {!Array.isArray(history) ? <p>History Unavailable. Refresh Settings To Check Again.</p> :
         !history.length ? <p>No Recorded Changes Yet.</p> : history.slice(0,10).map((entry,index) => {
           const at = Date.parse(entry?.created_at);
+          const values = restorableSettings(history,index,group);
           return <article key={index}>
             <strong>{entry?.actor === 'Owner' ? 'Owner' : 'Unattributed Update'}</strong>
             {Number.isFinite(at) && <time> · {new Date(at).toLocaleString(undefined,{timeZone:zone})} {zone}</time>}
             <p>{historyLines(entry).join(' · ') || 'Settings Changed'}</p>
+            <p>{settingEffects(entry?.fields).join(' · ')}</p>
+            {Object.keys(values).length>0 && !draft && <button type="button" disabled={!editable}
+              onClick={()=>restore(values)}>Review Previous {Object.keys(values).map(key=>fields[key]).join(', ')}</button>}
           </article>;
         })}
     </details>}
