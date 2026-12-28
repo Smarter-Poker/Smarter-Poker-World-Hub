@@ -66,12 +66,12 @@ export default function LobbyOverlay({
         <button type="button" onClick={onSearchBarClick} aria-label={searchQuery || 'Search Venues, Tours, Series'}><DiscoveryArt index={14}/></button>
       </div>
       {gpsError && <p className="pnm-gps-status" role="alert">{gpsError}</p>}
-      {center && !gpsLoading && <div className="pnm-gps-status" role="status">
+      {center && !gpsLoading && <p className="pnm-gps-status" role="status">
         {liveGps ? 'Live GPS · Updates While Open' : 'Fixed Location'}{' '}
         <button type="button" onClick={() => onGpsClick({disable:liveGps})}>
           {liveGps ? 'Stop GPS' : 'Use Live GPS'}
         </button>
-      </div>}
+      </p>}
       {!center && savedLocation && savedLocationCity && <button onClick={onUseSavedLocation}>Use {savedLocationCity}</button>}
       {searchQuery && <button type="button" className="pnm-query" onClick={onClearSearch}>Clear Search · {searchQuery}</button>}
       {!center ? <button className="pnm-feature" disabled={gpsLoading} onClick={onGpsClick}>
