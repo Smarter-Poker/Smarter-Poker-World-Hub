@@ -56,7 +56,7 @@ async function nearby(supabase, city, state) {
         const { data, error } = await supabase
             .from('venue_daily_tournaments')
             .select('id, venue_id, venue_name, tournament_name, start_time, day_of_week, event_date, is_recurring, last_scraped, scrape_timestamp')
-            .in('venue_id', rooms.map((room) => room.id)) // in-list: bounded by SHOWN (8) rooms
+            .in('venue_id', rooms.slice(0, SHOWN).map((room) => room.id)) // in-list: bounded by SHOWN, 8 rooms
             .eq('is_active', true)
             .eq('is_suppressed', false)
             .limit(300);
