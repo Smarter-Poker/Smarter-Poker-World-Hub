@@ -26,6 +26,7 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import GameStartAlertsPanel from '../../../../src/components/commander/player/GameStartAlertsPanel';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizePlayerNotificationRow } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
@@ -440,6 +441,9 @@ export default function PlayerNotificationsPage() {
             <div className="flex justify-end">
               <PlayerLocaleSwitcher />
             </div>
+
+            {/* P5-25: Game-Start & Friend Alerts (With Strict RG Suppression) */}
+            <GameStartAlertsPanel />
 
             {/* Cross-Hub Navigation Link */}
             <button
