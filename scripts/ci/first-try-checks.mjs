@@ -31,7 +31,11 @@ const RECORD = fileURLToPath(new URL('./first-try-record.json', import.meta.url)
  * broken, so a simple change cannot leave main failing for the next person.
  */
 export const LIMIT = 900;
-/** A test slower than this is left out, unless the change edits it or it refused somebody lately. */
+/**
+ * A test slower than this is left out, unless the change edits it, it names a changed file or it
+ * refused somebody lately. Until 2026-12-28 naming the file was not enough: #5071 changed the events
+ * calendar, its own ten-second test was left out, and every full pull request after it failed.
+ */
 const SLOW = 5;
 /** What starting a test file costs, and what one without a recorded time is taken to need. */
 const START = 0.35;
@@ -107,9 +111,9 @@ export function pick(tests, { refusals = {}, seconds = {} } = readRecord(), limi
   );
   const run = [];
   let spent = 0;
-  for (const { path, own } of order) {
+  for (const { path, own, names } of order) {
     const needs = cost(path, seconds);
-    if (spent + needs > limit || (needs > SLOW && !own && !refusals[path])) continue;
+    if (spent + needs > limit || (needs > SLOW && !own && !names && !refusals[path])) continue;
     spent += needs;
     run.push(path);
   }
