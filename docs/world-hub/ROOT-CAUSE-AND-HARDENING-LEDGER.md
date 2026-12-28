@@ -38,3 +38,14 @@ The room pin test in hub-shortcuts.test.mjs covers refresh and long names.
 A 320px browser check showed that a fixed ratio still capped the card with a
 long name. HubPlaceCard now uses the rail width to set a minimum height so
 additional lines extend the frame. The same test guards this sizing rule.
+
+## 2026-12-27 Equal saved place cards
+
+The minimum height above let long names enlarge individual pins. A character
+count could not predict glyph widths, so Championship broke across two lines.
+The row now gives every item the same 2:3 box. Each saved place borrows only
+the steel and cyan edge of Social Media's approved artwork. A fitted heading
+uses whole words above the logo, with room below for a short detail or activity.
+The complete name remains on the link and in the editor. hub-shortcuts.test.mjs
+guards the frame and size. world-hub-recent-cards.test.mjs renders the actual
+place card for both reported venues, a long word, activity and removal.

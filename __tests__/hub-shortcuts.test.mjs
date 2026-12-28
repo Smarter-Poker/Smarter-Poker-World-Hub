@@ -289,6 +289,8 @@ test('room pins keep their complete name and refresh an old photo to the venue l
   assert.equal(saved.places[room.id].image, '/logo.webp');
   assert.match(roomPlace({ id: 1823, name }).image, /plates\/1823\.webp$/);
   const css = read('src/world/HubPlaceCard.module.css');
-  assert.doesNotMatch(css, /line-clamp|ellipsis|aspect-ratio:/);
-  assert.match(css, /min-height: calc\(var\(--hub-recent-card-width\) \* 1\.5\)/);
+  assert.doesNotMatch(css, /line-clamp|ellipsis|overflow-wrap: anywhere/);
+  assert.match(css, /\.card\s*\{[^}]*height: 100%/);
+  assert.match(css, /border-image: url\('\/cards\/social-media\.webp'\) 42 /);
+  assert.match(read('src/world/WorldHubLayout.module.css'), /\.recentCards > li\s*\{[^}]*aspect-ratio: 2 \/ 3/);
 });

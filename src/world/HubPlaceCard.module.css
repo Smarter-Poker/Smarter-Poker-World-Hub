@@ -2,16 +2,15 @@
 .card {
     display: grid;
     box-sizing: border-box;
-    grid-template-rows: minmax(28px, 1fr) auto;
-    gap: 4px;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    align-items: center;
     width: 100%;
-    /* The art sets a floor. A ratio on this grid caps long labels on narrow phones. */
-    min-height: calc(var(--hub-recent-card-width) * 1.5);
-    padding: 5px 1px 6px;
-    container-type: inline-size;
-    border: 3px solid transparent;
-    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
-    background: linear-gradient(180deg, #123c74, #0a2145 45%, #040d1c) padding-box;
+    height: 100%;
+    padding: 6% 5%;
+    border: 0;
+    /* Reuse just the steel and cyan edge of the approved 1024 x 1536 card. */
+    border-image: url('/cards/social-media.webp') 42 / 2.734375% 4.1015625% stretch;
+    background: radial-gradient(ellipse at center, #164b74, #041324 68%, #010711);
     color: #fff;
     text-align: center;
     text-decoration: none;
@@ -20,29 +19,27 @@
 .card:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .card:active { filter: brightness(.85); }
 
-.picture { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; }
-.picture b { color: #bfe4ff; font: 800 clamp(26px, 3.4vw, 40px)/1 Inter, system-ui, sans-serif; }
-.picture img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain; background: #071a36; }
-.picture img[hidden] { display: none; }
+.picture { align-self: stretch; position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; }
+.picture b { position: absolute; color: #bfe4ff; font: 800 clamp(26px, 3.4vw, 40px)/1 Inter, system-ui, sans-serif; }
+.picture img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain; }
+.picture img[hidden], .picture:has(img:not([hidden])) b { display: none; }
 
-.name {
+.name, .detail {
     display: block;
-    white-space: normal;
-    font: 700 12px/1.15 Inter, system-ui, sans-serif;
-    font-size: clamp(9px, calc(160cqi / var(--longest, 9)), 12px);
-    overflow-wrap: anywhere;
-    text-wrap: balance;
+    width: 100%;
+    fill: #fff;
+    font: 900 17px/1 Arial, sans-serif;
+    text-transform: uppercase;
+    white-space: nowrap;
+    filter: drop-shadow(0 1px 0 #4b6885);
 }
+.detail { font-size: 11px; font-weight: 700; }
 
 button.card { cursor: pointer; font: inherit; }
-.card { position: relative; }
 .gone { filter: grayscale(.8); }
 .activity {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    z-index: 1;
-    padding: 2px 5px;
+    padding: 2px;
+    white-space: nowrap;
     background: #0c55c0;
     color: #fff;
     font: 700 11px/1.2 Inter, system-ui, sans-serif;
