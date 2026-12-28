@@ -53,9 +53,26 @@ const fullZipHoodies = [
   };
 });
 
+const premiumCrewnecks = [
+  ['Smoke', 'Sapphire', 'blue', 'white and blue'],
+  ['Sandshell', 'Onyx', 'black and grey', 'black'],
+  ['Cardinal', 'Platinum', 'silver-tone', 'white and grey'],
+].map(([fabric, finish, spade, lettering]) => {
+  const key = `crew-${fabric}-${finish}`.toLowerCase();
+  return {
+    key,
+    name: `Smarter.Poker Premium Crewneck · ${fabric} ${finish}`,
+    category: 'apparel',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${fabric} crewneck with a ${spade} faceted spade above Smarter.Poker in ${lettering} on one line. Left chest embroidery on the Lane Seven LS14004. Printful mockup. Thread colors and placement may vary.`,
+    preview: true,
+    launchUsd: 69,
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
+  ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies, ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
 
 // Publication requires both design approval here and an active catalog row.

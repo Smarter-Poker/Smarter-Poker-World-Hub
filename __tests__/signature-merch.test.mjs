@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 54);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 54);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 54);
+  assert.equal(signatureMerch.length, 57);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 57);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 57);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -24,6 +24,22 @@ test('each reviewed design has one distinct listing with artwork and no checkout
   }
   assert.equal(art.size, 6);
   assert.equal(spadeDecks.filter(i => i.name.includes('Smarter.Poker') && i.description.includes('directional')).length, 3);
+});
+
+test('premium crewnecks use three approved Printful fronts at $69', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('crew-'));
+  assert.deepEqual(items.map(item => item.key), ['crew-smoke-sapphire', 'crew-sandshell-onyx', 'crew-cardinal-platinum']);
+  const images = new Set();
+  for (const item of items) {
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, 69);
+    assert.match(item.description, /Smarter\.Poker .*on one line.*Left chest embroidery on the Lane Seven LS14004.*Printful mockup/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 3);
 });
 
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
