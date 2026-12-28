@@ -34,11 +34,12 @@ test('verify-phone emits funnel analytics for vip, phone, and skip picks', () =>
     assert.match(src, /showVipUpgradeNudge=\{choice === 'phone'/);
 });
 
-test('WelcomePackageNudge prompts paid VIP subscribers to claim pending 25 signup chips', () => {
+test('WelcomePackageNudge keeps the phone reward separate from paid VIP chips', () => {
     const nudge = read('src/components/hub/WelcomePackageNudge.jsx');
     const hub = read('pages/hub/index.js');
-    assert.match(nudge, /Claim Your 25 VIP Signup Chips/);
-    assert.match(nudge, /Verify Your Phone Number To Unlock Your 25 Chips/);
+    assert.doesNotMatch(nudge, /Claim Your 25 VIP Signup Chips/);
+    assert.match(nudge, /const oneStep = decemberChips === true && phoneUnverified === true;/);
+    assert.match(nudge, /Verify Your Phone For 25 Chips And 500 Diamonds/);
     assert.match(hub, /<WelcomePackageNudge[^>]*isVip=\{/);
 });
 

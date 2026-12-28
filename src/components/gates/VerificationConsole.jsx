@@ -17,8 +17,9 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
     countryCode = '+1', countryCodes = COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
-    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false, toFirstStop = false,
+    choice = 'phone', onChangeChoice, onVipCheckout, checkoutHref, showVipUpgradeNudge = false, toFirstStop = false,
     canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa, signedUpAt = null }) {
+    const isVipPick = choice === 'vip' || choice === 'both';
     if (checking) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
             <h1>Loading Your Account...</h1>
@@ -42,7 +43,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             {Number.isFinite(balance) && <p className={styles.balance}>Diamond Balance · {balance.toLocaleString()}</p>}
             {showVipUpgradeNudge && checkoutHref && packageStatus !== 'mint_refused' && (
                 <p className={styles.confirmationRewards}>
-                    <a href={checkoutHref} data-phone-only-vip-nudge="">Want 500 Diamonds + 25 Chips? Join VIP For $1 Anytime</a>
+                    <a href={checkoutHref} onClick={onVipCheckout} data-phone-only-vip-nudge="">Want 500 Diamonds + 25 Chips? Join VIP For $1 Anytime</a>
                 </p>
             )}
             {packageStatus === 'mint_refused' ? <>
@@ -51,7 +52,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p><Link href="/hub/help" className="sd-button">Contact Support</Link></p>
                 <button className="sd-button sd-primary" type="button" onClick={goHub}>{continueLabel || 'Continue'}</button>
             </> : <>
-                <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...'
+                <span className={styles.confirmationDestination}>{(choice === 'vip' || choice === 'both') ? 'Opening VIP Checkout...'
                     : wheelPath ? 'Opening Diamond Spins...' : returningToRewards ? 'Opening New Player Rewards...'
                     : toFirstStop ? 'Next: Choose Your First Stop'
                     : continueLabel === 'Continue' ? 'Taking You There...'
@@ -59,7 +60,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p style={{ marginTop: 12 }}>
                     <a
                         className="sd-button sd-primary"
-                        href={promoChips > 0 ? '/hub/club-arena/?welcome=chips' : '/hub'}
+                        href={isVipPick && checkoutHref ? checkoutHref : promoChips > 0 ? '/hub/club-arena/?welcome=chips' : '/hub'}
                         data-testid="verify-phone-continue-now"
                         onClick={(event) => {
                             if (typeof goHub === 'function') {
@@ -68,7 +69,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                             }
                         }}
                     >
-                        {promoChips > 0 && !toFirstStop ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
+                        {promoChips > 0 && !toFirstStop && !isVipPick ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
                     </a>
                 </p>
                 {(canInstallPwa || isIosSafari) && (
@@ -119,10 +120,11 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // still get 500 diamonds for verifying there phone number... make that the
     // promo"). The paid $1 VIP signup adds its own 500 Diamonds and 25 chips, so
     // the console owns the subtitle and both reward labels in every visible state.
-    const isVipPick = choice === 'vip';
-    // An account made Dec 23 to 31, 2026 also earns 25 free chips with the phone alone.
+    // An account made Dec 23, 2026 to Feb 28, 2027 also earns 25 free chips with the phone alone.
     const decemberChips = isDecemberSignup(signedUpAt);
-    const headline = isCode
+    const headline = choice === 'both' && decemberChips
+        ? (isCode ? 'Enter The Code For Your First 25 Chips And 500 Diamonds' : 'Verify For 25 Chips + 500 Diamonds. Double Both With $1 VIP')
+        : isCode
         ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : decemberChips ? 'Enter The Code To Claim 25 Free Chips And 500 Diamonds' : 'Enter The Code To Claim 500 Free Diamonds')
         : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : decemberChips ? 'Verify Your Phone Number To Get 25 Free Chips And 500 Diamonds' : 'Verify Your Phone Number To Get 500 Free Diamonds');
     return <main className={styles.page}>
@@ -136,7 +138,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             </p>
             <p className={styles.diamondPlate} data-diamond-plate="">
                 <strong>{complete ? 'Phone Verified' : '500 Diamonds'}</strong>
-                <span>{complete ? 'On This Account' : isVipPick ? '+ 25 Chips With $1 VIP' : decemberChips ? '+ 25 Free Chips' : 'Free With Verification'}</span>
+                <span>{complete ? 'On This Account' : choice === 'vip' ? '+ 25 Chips With $1 VIP' : decemberChips ? '+ 25 Free Chips' : 'Free With Verification'}</span>
             </p>
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
@@ -200,26 +202,29 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <Link href="/hub/help" className={`${styles.hitbox} ${styles.help}`} aria-label="Help" />
         </section>
         {/* Directly under the console: at the end of the page it was 400px below the button that caused it. */}
-        {error && <>
-            <p id="verification-error" role="alert" ref={showError} className={styles.error}>{error}</p>
+        {error && <div className={styles.issue} ref={showError}>
+            <strong>Verification Paused</strong>
+            <p id="verification-error" role="alert" className={styles.error}>{error}</p>
             <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
-        </>}
+        </div>}
         {!complete && !checking && typeof onChangeChoice === 'function' && (
             <section className={styles.choiceBar} aria-label="Your Welcome Pick" data-welcome-pick={choice}>
                 <p className={styles.choiceBarLine}>
-                    {isVipPick
+                    {choice === 'both' && decemberChips
+                        ? 'Your Pick: Both. Verify Your Phone And Join VIP For $1 To Earn 50 Promo Chips And 1,000 Diamonds.'
+                        : isVipPick
                         ? 'Your Pick: Join VIP For $1. Verify Your Phone, Then Pay $1 At Checkout.'
                         : decemberChips
                             ? 'Your Pick: Verify Phone Only. 25 Free Chips And 500 Diamonds, No Card Needed.'
                             : 'Your Pick: Verify Phone Only. 500 Free Diamonds, No Card Needed.'}
                 </p>
                 <div className={styles.choiceBarActions}>
-                    {isVipPick && checkoutHref && (
-                        <a className={styles.choiceBarBtn} href={checkoutHref} data-welcome-pick-checkout="">Go Straight To Checkout</a>
+                    {choice === 'vip' && checkoutHref && (
+                        <a className={styles.choiceBarBtn} href={checkoutHref} onClick={onVipCheckout} data-welcome-pick-checkout="">Go Straight To Checkout</a>
                     )}
                     <button type="button" className={styles.choiceBarBtn} onClick={onChangeChoice} disabled={busy}>Change Pick</button>
                 </div>
-                {isVipPick && <p className={styles.choiceBarNote}>Your 25 Chips Arrive Once Your Phone Is Verified.</p>}
+                {isVipPick && <p className={styles.choiceBarNote}>VIP Rewards Arrive After Payment. Phone Rewards Are Separate.</p>}
             </section>
         )}
         {!complete && !checking && (

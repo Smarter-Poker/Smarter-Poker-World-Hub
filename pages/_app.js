@@ -808,6 +808,10 @@ function NavigationGuard({ children }) {
     };
     let transitionOwned = false;
     const handleStart = (nextUrl, routeOptions) => {
+      if (/^\/hub\/(vip-membership|diamond-store)(?:[/?#]|$)/.test(nextUrl) &&
+          !/^\/hub\/(vip-membership|diamond-store|verify-phone|welcome)(?:[/?#]|$)/.test(location.pathname)) {
+        try { sessionStorage.setItem('vip-prior', location.pathname + location.search); } catch { /* optional */ }
+      }
       // Both the canonical menu and shallow feed tabs change this same page.
       // Reels commits channel media only after its feed response succeeds.
       if (preservesReelsMedia(nextUrl, routeOptions)) return;
