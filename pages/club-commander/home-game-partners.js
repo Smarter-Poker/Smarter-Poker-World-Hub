@@ -177,6 +177,9 @@ export default function HomeGamesPartnersPage() {
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
+      '@id': `${PAGE_URL}#software`,
+      isPartOf: { '@id': 'https://smarter.poker/club-commander#software' },
+      provider: { '@type': 'Organization', '@id': 'https://smarter.poker/#organization', name: 'Smarter.Poker', url: 'https://smarter.poker' },
       name: 'Smarter.Poker Home Game Partner Badges & Embed Generator',
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',

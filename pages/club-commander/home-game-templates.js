@@ -200,6 +200,9 @@ export default function HomeGameTemplatesPage() {
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
+      '@id': `${PAGE_URL}#software`,
+      isPartOf: { '@id': 'https://smarter.poker/club-commander#software' },
+      provider: { '@type': 'Organization', '@id': 'https://smarter.poker/#organization', name: 'Smarter.Poker', url: 'https://smarter.poker' },
       name: 'Smarter.Poker Free Home Game Templates & Host Pack',
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',
@@ -270,11 +273,65 @@ export default function HomeGameTemplatesPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
               type="button"
+              data-testid="print-host-starter-packet"
               onClick={() => typeof window !== 'undefined' && window.print && window.print()}
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}
             >
-              Print All 5 Templates
+              Print Complete Host Starter Packet
             </button>
+            <button
+              type="button"
+              data-testid="templates-weekly-ics-download"
+              onClick={() => {
+                const now = new Date();
+                const pad = (n) => String(n).padStart(2, '0');
+                const dtStart = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T190000Z`;
+                const dtEnd = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T230000Z`;
+                const ics = [
+                  'BEGIN:VCALENDAR',
+                  'VERSION:2.0',
+                  'PRODID:-//Smarter.Poker//Weekly Home Game Template//EN',
+                  'BEGIN:VEVENT',
+                  `UID:sp-weekly-${Date.now()}@smarter.poker`,
+                  `DTSTAMP:${dtStart}`,
+                  `DTSTART:${dtStart}`,
+                  `DTEND:${dtEnd}`,
+                  'RRULE:FREQ=WEEKLY;COUNT=12',
+                  'SUMMARY:Weekly Poker Home Game Night',
+                  'DESCRIPTION:Weekly Friendly Zero-Rake Poker Night. Request A Seat & View Blind Clock Free: https://smarter.poker/hub/home-games',
+                  'URL:https://smarter.poker/hub/home-games',
+                  'END:VEVENT',
+                  'END:VCALENDAR',
+                ].join('\r\n');
+                const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'weekly-poker-home-game.ics';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}
+            >
+              Download Recurring Weekly .ICS
+            </button>
+            <a
+              href={`https://www.reddit.com/submit?url=${encodeURIComponent(PAGE_URL)}&title=${encodeURIComponent('Free Printable Poker Home Game Templates, Rules & Blind Clock (Smarter.Poker)')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="share-templates-reddit"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 13, textDecoration: 'none' }}
+            >
+              Share On Reddit
+            </a>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`Free Poker Home Game Templates, Rules & Blind Clock: ${PAGE_URL}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#06101f', border: '1px solid rgba(148,184,224,0.3)', color: '#cbd5e1', fontWeight: 700, fontSize: 13, textDecoration: 'none' }}
+            >
+              Share On WhatsApp
+            </a>
             <Link
               href="/club-commander/home-game-partners"
               style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', background: '#0f2744', border: '1px solid rgba(56,189,248,0.45)', color: '#e2e8f0', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}

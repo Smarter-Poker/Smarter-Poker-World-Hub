@@ -493,6 +493,21 @@ export default function HomeGamesByCity({
                 All {stateName} Games
               </Link>
               <Link
+                href={`/daily-tournaments/${String(stateName || '').toLowerCase().replace(/\s+/g, '-')}`}
+                data-testid="city-home-games-geo-crosslinks"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-[#7dd3fc] font-medium text-sm transition-colors"
+              >
+                Daily Tournaments In {stateName} →
+              </Link>
+              {['las-vegas', 'austin', 'houston', 'dallas', 'miami', 'tampa', 'los-angeles', 'san-diego', 'phoenix', 'denver', 'chicago', 'detroit', 'atlantic-city', 'philadelphia', 'boston', 'seattle', 'portland', 'atlanta', 'new-orleans', 'st-louis', 'minneapolis', 'cleveland', 'pittsburgh', 'san-antonio', 'orlando'].includes(String(cityTitle || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')) && (
+                <Link
+                  href={`/club-commander/cities/${String(cityTitle || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`}
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#38bdf8]/40 hover:border-[#38bdf8] text-[#e2e8f0] font-medium text-sm transition-colors"
+                >
+                  Club Commander Software In {cityTitle} →
+                </Link>
+              )}
+              <Link
                 href={`/hub/poker-near-me/in/${stateSlug}/${citySlug}`}
                 className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >

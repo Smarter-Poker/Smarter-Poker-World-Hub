@@ -63,8 +63,11 @@ export default function handler(req, res) {
       vs_pokerrrr_2: `${SITE_ORIGIN}/club-commander/vs-pokerrrr-2`,
       vs_pokerbros: `${SITE_ORIGIN}/club-commander/vs-pokerbros`,
       vs_clubgg: `${SITE_ORIGIN}/club-commander/vs-clubgg`,
+      vs_pppoker: `${SITE_ORIGIN}/club-commander/vs-pppoker`,
     },
     corporate_events_url: `${SITE_ORIGIN}/club-commander/corporate-and-office-poker-nights`,
+    college_poker_url: `${SITE_ORIGIN}/club-commander/college-and-fraternity-poker-nights`,
+    private_events_url: `${SITE_ORIGIN}/club-commander/bachelor-party-and-private-event-poker`,
     rss_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.xml`,
     international_urls: {
       es: `${SITE_ORIGIN}/es/juegos-poker-caseros`,
