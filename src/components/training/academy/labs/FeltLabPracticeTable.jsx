@@ -35,6 +35,8 @@ import SandboxPokerTable from '../../../sandbox/SandboxPokerTable';
 import { preflopContributions, feltWagerLimits } from '../../../../lib/academy/feltWagers.mjs';
 import { hasOpenModalDialog } from '../../../../lib/academy/readerShortcuts.mjs';
 import { pct } from '../../../../lib/learn/pokerMath';
+import { copyLabText } from './labClipboard.mjs';
+import { bestFiveRanks, splitFeltPot } from './feltLabResults.mjs';
 import { feltDraw, feltCallGuide, potFractionTotal } from './feltLabDraws.mjs';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import {
@@ -324,7 +326,7 @@ function evaluateBestHand(holeCards, boardCards) {
     return {
       category: 0,
       score: [0, hi, lo],
-      label: `${VAL_NAME[hi]}-${VAL_NAME[lo]} High (${suited})`,
+      label: `${VAL_NAME[hi]}-${VAL_NAME[lo]} (${suited})`,
       detail: 'Unpaired starting hand',
     };
   }
@@ -350,13 +352,13 @@ function evaluateBestHand(holeCards, boardCards) {
     const boardVals = boardCards.map((c) => RANK_VAL[c.rank]).sort((a, b) => b - a);
     const heroVals = holeCards.map((c) => RANK_VAL[c.rank]);
     const isPocketPair = heroVals[0] === heroVals[1] && heroVals[0] === best.pairVal;
-    const kickerName = VAL_NAME[best.topKicker];
+    const kickers = best.score.slice(2).map(value => VAL_NAME[value]).join('-');
     if (isPocketPair && best.pairVal > boardVals[0]) {
       best.label = `Overpair, ${VAL_PLURAL[best.pairVal]}`;
     } else if (best.pairVal === boardVals[0] && heroVals.includes(best.pairVal)) {
-      best.label = `Top Pair, ${VAL_PLURAL[best.pairVal]} - ${kickerName} Kicker`;
+      best.label = `Top Pair, ${VAL_PLURAL[best.pairVal]} - ${kickers} Kickers`;
     } else if (best.pairVal === boardVals[1] && heroVals.includes(best.pairVal)) {
-      best.label = `Second Pair, ${VAL_PLURAL[best.pairVal]} - ${kickerName} Kicker`;
+      best.label = `Second Pair, ${VAL_PLURAL[best.pairVal]} - ${kickers} Kickers`;
     }
   }
 
@@ -415,8 +417,14 @@ function classifyBoardTexture(boardCards) {
   };
 }
 
+function resultLabel(evaluation, folded) {
+  if (folded || [4, 6, 8, 9].includes(evaluation.category)) return evaluation.label;
+  const handName = evaluation.label.split(' - ')[0];
+  return `${handName} (${bestFiveRanks(evaluation.score)})`;
+}
+
 function countLabel(n, singular, plural) {
-  return `${n} ${n === 1 ? singular : plural || `${singular}s`}`;
+  return `${n} ${Math.abs(n) === 1 ? singular : plural || `${singular}s`}`;
 }
 
 const STREET_ORDER = ['preflop', 'flop', 'turn', 'river'];
@@ -565,7 +573,8 @@ export default function FeltLabPracticeTable({
   const [decisionLog, setDecisionLog] = useState([]);
   const [matchFinished, setMatchFinished] = useState(false);
   const [completionFired, setCompletionFired] = useState(false);
-  const [copiedHandLog, setCopiedHandLog] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(null);
+  const copiedHandLog = handOutcome && copiedSummary?.outcome === handOutcome && copiedSummary.copied;
   const [savedToNotes, setSavedToNotes] = useState(false);
   const [championBadgeAwarded, setChampionBadgeAwarded] = useState(null);
 
@@ -830,7 +839,7 @@ export default function FeltLabPracticeTable({
       setSaveNotice('');
       setMatchFinished(false);
       setCompletionFired(false);
-      setCopiedHandLog(false);
+      setCopiedSummary(null);
       setSavedToNotes(false);
       setChampionBadgeAwarded(null);
       setEndlessHandsCompleted(0);
@@ -889,7 +898,7 @@ export default function FeltLabPracticeTable({
       setSaveNotice('');
       setMatchFinished(false);
       setCompletionFired(false);
-      setCopiedHandLog(false);
+      setCopiedSummary(null);
       setSavedToNotes(false);
       setChampionBadgeAwarded(null);
       if (!options.silent) {
@@ -945,7 +954,7 @@ export default function FeltLabPracticeTable({
       setSaveNotice('');
       setMatchFinished(false);
       setCompletionFired(false);
-      setCopiedHandLog(false);
+      setCopiedSummary(null);
       setSavedToNotes(false);
       setChampionBadgeAwarded(null);
       setEndlessHandsCompleted(0);
@@ -1075,7 +1084,7 @@ export default function FeltLabPracticeTable({
     setReplayScrubberIdx(0);
     setLastFeedback(null);
     setHandOutcome(null);
-    setCopiedHandLog(false);
+    setCopiedSummary(null);
     setSavedToNotes(false);
     playCue('deal');
   };
@@ -1099,7 +1108,7 @@ export default function FeltLabPracticeTable({
     setLastFeedback(null);
     setHandOutcome(null);
     setReplayDecisionLog([]);
-    setCopiedHandLog(false);
+    setCopiedSummary(null);
     setSavedToNotes(false);
     playCue('deal');
   };
@@ -1116,6 +1125,7 @@ export default function FeltLabPracticeTable({
     updatedDecisionLog = decisionLog
   ) => {
     setFoldedOnStreet(foldStreet);
+    setPot(finalPot);
     setStreet('showdown');
     setCustomBetAmount(null);
     setHeroStreetBet(0);
@@ -1143,7 +1153,11 @@ export default function FeltLabPracticeTable({
     }
 
     // Do not award a pot when the remaining players have not acted yet.
-    const actionMayContinue = Boolean((hand.pack || (foldStreet === 'preflop' && preflopBets.villainPosted === 0)) && foldStreet && winner === 'villain');
+    const heroFolded = Boolean(foldStreet && winner === 'villain');
+    const seats = hand.seats || SIX_MAX_SEATS;
+    const seatsBehind = seats.indexOf(hand.heroPos) < seats.length - 1;
+    const actionMayContinue = heroFolded && (liveExtras.length > 0 ||
+      (foldStreet === 'preflop' && (seatsBehind || preflopBets.villainPosted === 0)));
     let endHero = prePotHeroStack;
     let endVillain = prePotVillainStack;
     if (winner === 'hero') {
@@ -1151,9 +1165,9 @@ export default function FeltLabPracticeTable({
     } else if (winner === 'villain') {
       if (!actionMayContinue) endVillain += finalPot;
     } else if (winner === 'split') {
-      const shareCount = splitWinners.length;
-      if (splitWinners.includes('hero')) endHero += Math.floor(finalPot / shareCount);
-      if (splitWinners.includes('villain')) endVillain += Math.ceil(finalPot / shareCount);
+      const shares = splitFeltPot(finalPot, splitWinners, hand);
+      endHero += shares.hero || 0;
+      endVillain += shares.villain || 0;
     }
     const winnerName =
       winner === 'hero' || winner === 'split'
@@ -1167,7 +1181,7 @@ export default function FeltLabPracticeTable({
 
     const showdownSnapshot = {
       street: 'showdown',
-      label: 'Showdown',
+      label: foldStreet ? 'Hand Ended' : 'Showdown',
       board: dealtBoard,
       pot: finalPot,
       heroStack: endHero,
@@ -1177,7 +1191,7 @@ export default function FeltLabPracticeTable({
           ? 'Hero Wins Pot'
           : winner === 'split'
           ? 'Split Pot'
-          : actionMayContinue
+          : heroFolded
           ? 'You Folded'
           : `${winnerName} Wins`,
       actionAmount: finalPot,
@@ -1238,17 +1252,18 @@ export default function FeltLabPracticeTable({
       winner,
       reason,
       finalPot,
-      heroLabel: hFinal.label,
-      villainLabel: vFinal.label,
+      heroLabel: resultLabel(hFinal, foldStreet),
+      villainLabel: resultLabel(vFinal, foldStreet),
       processNote: hand.processOverResultsNote,
       isReplay: isPracticeReplay,
       winnerName,
-      heroFolded: actionMayContinue,
+      heroFolded,
+      actionMayContinue,
       extraHands: showdownExtras.map((other) => ({
         id: other.id,
         name: AI_PERSONAS[other.id]?.name || other.id,
         accent: AI_PERSONAS[other.id]?.accent || '#CBD5E1',
-        label: evaluateHandFor(hand, other.cards, dealtBoard).label,
+        label: resultLabel(evaluateHandFor(hand, other.cards, dealtBoard), foldStreet),
       })),
       ploCardsUsed: hand.variant === 'plo' ? describePloCardsUsed(hFinal) : '',
     });
@@ -1270,7 +1285,7 @@ export default function FeltLabPracticeTable({
       betIntent !== streetCfg.goodIntent;
 
     const isCorrect = isGoodAction && !intentMismatch;
-    const prevHandDecisions = decisionLog.filter((d) => d.handNumber === handIdx + 1);
+    const prevHandDecisions = isPracticeReplay ? replayDecisionLog : decisionLog.filter((d) => d.handNumber === handIdx + 1);
     const handWasCorrect = isCorrect && prevHandDecisions.every((d) => d.isCorrect);
 
     playCue('chipClick');
@@ -1300,7 +1315,7 @@ export default function FeltLabPracticeTable({
       lessonId: streetCfg.lessonId || null,
       handTitle: hand.title,
       street,
-      action: actionType,
+      action: street === 'preflop' && actionType === 'bet' ? 'raise' : actionType,
       amount: actionAmt,
       isCorrect,
       feedback: feedbackText,
@@ -1354,7 +1369,7 @@ export default function FeltLabPracticeTable({
       pot: nextPot,
       heroStack: nextHeroStack,
       villainStack: nextVillainStack,
-      action: actionType.toUpperCase(),
+      action: logEntry.action.toUpperCase(),
       actionAmount: actionAmt,
       isCorrect,
       coachNote: feedbackText,
@@ -1364,7 +1379,8 @@ export default function FeltLabPracticeTable({
 
     if (actionType === 'fold') {
       // In a pack hand other players may still be in, so the chips stay in the pot.
-      const uncalled = hand.pack ? 0 : Math.max(0, villainStreetPosted - posted);
+      const unresolved = liveExtras.length > 0 || (street === 'preflop' && hand.pack);
+      const uncalled = unresolved ? 0 : Math.max(0, villainStreetPosted - posted);
       finishHandToShowdown(
         nextPot - uncalled,
         `You folded ${street === 'preflop' ? 'before the flop' : `on the ${street}`}.`,
@@ -1385,7 +1401,7 @@ export default function FeltLabPracticeTable({
         setPot(nextPot - uncalled);
         finishHandToShowdown(
           nextPot - uncalled,
-          `${villain.name} folded to your ${street} aggression!`,
+          `${villain.name} folded to your ${logEntry.action} ${street === 'preflop' ? 'before the flop' : 'on the ' + street}.`,
           'hero',
           nextHeroStack + uncalled,
           nextVillainStack,
@@ -1460,7 +1476,7 @@ export default function FeltLabPracticeTable({
       setPot(nextPot);
       finishHandToShowdown(
         nextPot,
-        'Showdown reached - best 5-card hand wins the pot!',
+        'Compare the best five cards for each player. Equal hands split the pot.',
         null,
         nextHeroStack,
         nextVillainStack,
@@ -1517,16 +1533,20 @@ export default function FeltLabPracticeTable({
   const formatCardListText = (cards) =>
     (cards || []).map((c) => (typeof c === 'string' ? c : `${c.rank}${c.suit}`)).join(' ');
 
-  const runLabel = isPackMode ? `${activePack.title} Pack` : `Tier ${tier} - 1/2 Blinds 6-Max`;
-  const runShortLabel = isPackMode ? `${activePack.title} Pack` : `Tier ${tier}`;
+  const runLabel = isPackMode ? `${activePack.title} Pack` : isOrbitMode ? 'Six-Hand Orbit' : `Tier ${tier} - 1/2 Blinds 6-Max`;
+  const runShortLabel = isPackMode || isOrbitMode ? runLabel : `Tier ${tier}`;
+  const boardText = formatCardListText(visibleBoard) || 'No board cards dealt';
+  const outcomeText = handOutcome?.heroFolded ? 'You folded'
+    : handOutcome?.winner === 'hero' ? 'You won'
+    : handOutcome?.winner === 'split' ? 'Split pot' : `${handOutcome?.winnerName} won`;
 
   const buildHandSummaryText = () => {
     if (!handOutcome) return '';
     return [
       `[Smarter.Poker 15-Sec Hand Log] Felt Lab ${runLabel}`,
       `Seat: Hero (${hand.heroPos || 'BTN'}) vs ${villain.name} (${villain.style})`,
-      `Hero Hand: ${formatCardListText(hand.hero)} | Board: ${formatCardListText(visibleBoard) || 'Preflop Fold'}`,
-      `Final Pot: ${handOutcome.finalPot} chips | Result: ${handOutcome.heroLabel}`,
+      `Hero Hand: ${formatCardListText(hand.hero)} | Board: ${boardText}`,
+      `${handOutcome.actionMayContinue ? 'Pot at fold' : 'Final pot'}: ${countLabel(handOutcome.finalPot, 'chip')} | Result: ${outcomeText} | Hand: ${handOutcome.heroLabel}`,
       `Coach Note: ${handOutcome.processNote || handOutcome.reason}`,
     ].join('\n');
   };
@@ -1543,7 +1563,7 @@ export default function FeltLabPracticeTable({
       villainName: villain.name,
       villainStyle: villain.style,
       heroCards: formatCardListText(hand.hero),
-      boardCards: formatCardListText(visibleBoard) || 'Preflop Fold',
+      boardCards: boardText,
       finalPot: handOutcome.finalPot,
       heroLabel: handOutcome.heroLabel,
       coachNote: handOutcome.processNote || handOutcome.reason,
@@ -1551,11 +1571,10 @@ export default function FeltLabPracticeTable({
       createdAt: new Date().toISOString(),
     };
     try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem(PA_PREFILL_STORAGE_KEY, JSON.stringify(payload));
-      }
+      window.sessionStorage.setItem(PA_PREFILL_STORAGE_KEY, JSON.stringify(payload));
     } catch {
-      // Ignore private-browsing storage restrictions
+      setSaveNotice('Could not send this hand to the assistant. Copy the hand log to keep it.');
+      return;
     }
     router.push('/hub/personal-assistant/review');
   };
@@ -1563,8 +1582,7 @@ export default function FeltLabPracticeTable({
   const handleSaveToSessionNotes = () => {
     if (!handOutcome) return;
     const heroCardsText = formatCardListText(hand.hero);
-    const boardCardsText = formatCardListText(visibleBoard) || 'Preflop Fold';
-    const handDecisions = decisionLog.filter((d) => d.handNumber === handIdx + 1);
+    const handDecisions = currentHandDecisions;
     const handCorrect = handDecisions.filter((d) => d.isCorrect).length;
     const handPct =
       handDecisions.length > 0
@@ -1576,13 +1594,7 @@ export default function FeltLabPracticeTable({
         ? `Felt Lab ${runShortLabel} (${hand.title}): Won a pot of ${handOutcome.finalPot} chips with ${handOutcome.heroLabel} (${heroCardsText}) vs ${villain.name}.`
         : `Felt Lab ${runShortLabel} (${hand.title}): Practiced decision discipline (${heroCardsText}) vs ${villain.name} (${villain.style}).`;
     const toImprove = handOutcome.processNote || handOutcome.reason;
-    const freeText = [
-      `[Smarter.Poker 15-Sec Hand Log] Felt Lab ${runLabel}`,
-      `Seat: Hero (${hand.heroPos || 'BTN'}) vs ${villain.name} (${villain.style})`,
-      `Hero Hand: ${heroCardsText} | Board: ${boardCardsText}`,
-      `Final Pot: ${handOutcome.finalPot} chips | Best 5: ${handOutcome.heroLabel}`,
-      `Coach Note: ${toImprove}`,
-    ].join('\n');
+    const freeText = buildHandSummaryText();
 
     const newNote = {
       id: `note-${Date.now()}`,
@@ -1600,14 +1612,14 @@ export default function FeltLabPracticeTable({
     try {
       const raw = typeof window !== 'undefined' ? localStorage.getItem('session-notes') : null;
       const existing = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(existing)) {
-        updated = [newNote, ...existing];
-      }
+      if (!Array.isArray(existing)) throw new Error('Invalid notes');
+      updated = [newNote, ...existing];
       if (typeof window !== 'undefined') {
         localStorage.setItem('session-notes', JSON.stringify(updated));
       }
-    } catch (_) {
-      // Ignore storage errors
+    } catch {
+      setSaveNotice('Could not save on this device. Copy the hand log to keep your notes.');
+      return;
     }
 
     if (getAccessToken()) {
@@ -1622,7 +1634,9 @@ export default function FeltLabPracticeTable({
           summary: 'Academy Felt Lab Hand Log',
           payload: { notes: updated },
         }),
-      }).catch(() => {});
+      }).then(response => {
+        if (!response.ok) setSaveNotice('Saved on this device. Account sync was not confirmed.');
+      }).catch(() => setSaveNotice('Saved on this device. Account sync was not confirmed.'));
     }
 
     setSavedToNotes(true);
@@ -1708,7 +1722,7 @@ export default function FeltLabPracticeTable({
     } else if (street === 'showdown' && handOutcome) {
       if (e.key === 'Enter' || lower === 'n') {
         e.preventDefault();
-        setCopiedHandLog(false);
+        setCopiedSummary(null);
         setSavedToNotes(false);
         handleContinueAfterHand();
       }
@@ -2351,8 +2365,7 @@ export default function FeltLabPracticeTable({
 
             <button
               type="button"
-              aria-pressed={activeDeckStyle !== '2color'}
-              aria-label="Cycle Card Deck Style"
+              aria-label={`Change card deck. Current deck is ${activeDeckStyle === 'colorblind' ? 'color-blind safe' : activeDeckStyle === '4color' ? 'four colors' : 'two colors'}.`}
               onClick={() => {
                 if (activeDeckStyle === '4color') {
                   updatePrefs({ fourColorDeck: false, colorBlindDeck: false });
@@ -2596,7 +2609,7 @@ export default function FeltLabPracticeTable({
                 <RefreshCw size={15} color="#00D4FF" aria-hidden="true" />
                 <strong style={{ color: '#F8FAFC' }}>
                   Orbit Hand {Math.min((hand.orbitIndex || handIdx + 1), 6)}/6 · Your Seat:{' '}
-                  {hand.heroPos} · Blinds Posted (1 And 2 Chips) · Carryover Stack: {heroStack} Chips
+                  {hand.heroPos} · Blinds Posted (1 And 2 Chips) · Carryover Stack: {countLabel(heroStack, 'Chip')}
                 </strong>
               </div>
               {orbitAutoRebuyNote && (
@@ -2761,7 +2774,7 @@ export default function FeltLabPracticeTable({
               <summary>Seats And Opponents</summary>
             {/* Phase 1 Wheel: Position Seat Ring */}
             {showPhase1Wheels && (
-              <div className="sp-fl-seat-ring" aria-label="6-Max position seat ring">
+              <div className="sp-fl-seat-ring" aria-label={`${seatRing.length}-seat position ring`}>
                 {seatRing.map((s) => {
                   const isInspected = Boolean(s.aiId && inspectedArchetype === s.aiId);
                   const seatStyle = {
@@ -2941,7 +2954,7 @@ export default function FeltLabPracticeTable({
                   <button
                     type="button"
                     onClick={() => {
-                      setCopiedHandLog(false);
+                      setCopiedSummary(null);
                       setSavedToNotes(false);
                       handleContinueAfterHand();
                     }}
@@ -2968,7 +2981,7 @@ export default function FeltLabPracticeTable({
             )}
 
             {/* Phase 2 Wheel: Live Etiquette Guard & Stack Counter */}
-            {showPhase2Wheels && (
+            {showPhase2Wheels && streetCfg && (
               <div
                 style={{
                   display: 'flex',
@@ -2986,12 +2999,11 @@ export default function FeltLabPracticeTable({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#BAE6FD' }}>
                   <MessageSquare size={16} color="#38BDF8" aria-hidden="true" />
                   <span>
-                    <strong>Etiquette Guard:</strong> Action Is On YOU - Announce &quot;Raise&quot;
-                    Verbally Before Pushing Chips To Avoid A String-Bet.
+                    <strong>Etiquette Guard:</strong> State Your Intended Action And Any Bet Or Raise Total Before Moving Chips.
                   </span>
                 </div>
                 <span style={{ fontWeight: 800, color: '#4ADE80' }}>
-                  Your Stack: {heroStack} Chips ({(heroStack / BIG_BLIND).toFixed(1)} BB)
+                  Your Stack: {countLabel(heroStack, 'Chip')} ({(heroStack / BIG_BLIND).toFixed(1)} BB)
                 </span>
               </div>
             )}
@@ -3257,7 +3269,7 @@ export default function FeltLabPracticeTable({
                 <details className="sp-fl-extra">
                   <summary>What Do My Actions Cost?</summary>
                   <p>Fold Adds 0 Chips And Gives Up The Hand. {isPushOrFold && !isFacingAllIn ? null : wager.call > 0
-                    ? `Call adds ${wager.call} chips to the ${pot} already in the pot.`
+                    ? `Call adds ${countLabel(wager.call, 'chip')} to the ${pot} already in the pot.`
                     : 'Check adds 0 chips and keeps you in the hand.'}</p>
                   {isPushOrFold ? null : wager.canRaise ? <p>{wager.call || street === 'preflop' ? 'Raise' : 'Bet'} To {activeAggroSize} Chips Adds {activeAggroSize - posted} From Your Stack.
                     {' '}You Can Choose A Total From {wager.minimum} To {wager.maximum} Chips.</p> :
@@ -3279,7 +3291,7 @@ export default function FeltLabPracticeTable({
                   }}
                 >
                   <span style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#94A3B8' }}>
-                    {wager.call ? 'Raise by a share of the pot after calling' : 'Bet a share of the pot'} (Within Legal Limits)
+                    {wager.call ? 'Raise by a share of the pot after calling' : street === 'preflop' ? 'Raise by a share of the pot' : 'Bet a share of the pot'} (Within Legal Limits)
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {potFractionPresets.map((preset) => {
@@ -3435,12 +3447,12 @@ export default function FeltLabPracticeTable({
                       }}
                     >
                       {handOutcome.winner === 'hero'
-                        ? `You Win ${formatAmount(handOutcome.finalPot)} Pot!`
+                        ? `You Win · Pot ${formatAmount(handOutcome.finalPot)}`
                         : handOutcome.winner === 'split'
                         ? `Split Pot (${formatAmount(handOutcome.finalPot)})`
                         : handOutcome.heroFolded
                         ? 'You Folded'
-                        : `${handOutcome.winnerName || villain.name} Takes ${formatAmount(handOutcome.finalPot)} Pot`}
+                        : `${handOutcome.winnerName || villain.name} Wins · Pot ${formatAmount(handOutcome.finalPot)}`}
                     </strong>
                     {isPracticeReplay && (
                       <span
@@ -3460,7 +3472,7 @@ export default function FeltLabPracticeTable({
                   </div>
                   <span style={{ fontSize: 'var(--academy-detail)', color: '#94a3b8' }}>
                     {foldedOnStreet ? 'Your Hand' : 'Your Best Five'}: <strong style={{ color: '#f8fafc' }}>{handOutcome.heroLabel}</strong>
-                    {!handOutcome.reason.includes('folded') && (
+                    {!foldedOnStreet && (
                       <>
                         {' '}
                         · {villain.name}:{' '}
@@ -3532,8 +3544,8 @@ export default function FeltLabPracticeTable({
                           ? `All Actions Matched The Drill (${countLabel(currentHandDecisions.length, 'Street')})`
                           : `${countLabel(
                               currentHandMistakes.length,
-                              'Suboptimal Decision'
-                            )} To Lock In`}
+                              'Decision'
+                            )} To Review`}
                       </span>
                     </div>
 
@@ -3661,16 +3673,9 @@ export default function FeltLabPracticeTable({
 
                       <button
                         type="button"
-                        onClick={() => {
-                          const summaryText = buildHandSummaryText();
-                          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                            navigator.clipboard
-                              .writeText(summaryText)
-                              .then(() => setCopiedHandLog(true))
-                              .catch(() => {});
-                          } else {
-                            setCopiedHandLog(true);
-                          }
+                        onClick={async () => {
+                          const copied = await copyLabText(buildHandSummaryText());
+                          setCopiedSummary({ outcome: handOutcome, copied });
                         }}
                         style={{
                           minHeight: 44,
@@ -3692,8 +3697,14 @@ export default function FeltLabPracticeTable({
                         }}
                       >
                         <Copy size={14} aria-hidden="true" />
-                        <span>{copiedHandLog ? '15-Sec Log Copied!' : 'Copy 15-Sec Hand Log'}</span>
+                        <span aria-live="polite">{copiedHandLog ? '15-Sec Log Copied!' : 'Copy 15-Sec Hand Log'}</span>
                       </button>
+                      {copiedSummary?.outcome === handOutcome && !copiedHandLog && (
+                        <label role="status">
+                          Copy Your Hand Log Manually
+                          <textarea readOnly value={buildHandSummaryText()} onFocus={event => event.target.select()} />
+                        </label>
+                      )}
 
                       <button
                         type="button"
@@ -3741,7 +3752,7 @@ export default function FeltLabPracticeTable({
                         }}
                       >
                         <BookmarkCheck size={14} aria-hidden="true" />
-                        <span>{savedToNotes ? 'Saved To Session Notes' : 'Save To Session Notes'}</span>
+                        <span>{savedToNotes ? 'Saved On This Device' : 'Save To Session Notes'}</span>
                       </button>
 
                       {savedToNotes && (
@@ -3797,7 +3808,7 @@ export default function FeltLabPracticeTable({
                           type="button"
                           className="sp-fl-primary-btn"
                           onClick={() => {
-                            setCopiedHandLog(false);
+                            setCopiedSummary(null);
                             setSavedToNotes(false);
                             setCoachWhyOpen(false);
                             handleContinueAfterHand();
@@ -4043,8 +4054,8 @@ export default function FeltLabPracticeTable({
                   </span>
                 </div>
                 <h4 style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#f8fafc' }}>
-                  Decision Quality: {scorecardStats.pctScore}% ({scorecardStats.correct} /{' '}
-                  {scorecardStats.total} Actions Matched)
+                  Drill Accuracy: {scorecardStats.pctScore}% ({scorecardStats.correct} /{' '}
+                  {countLabel(scorecardStats.total, 'Action')} Matched)
                 </h4>
               </div>
 
@@ -4073,7 +4084,7 @@ export default function FeltLabPracticeTable({
                     }}
                   >
                     {orbitScorecard.netDollars >= 0 ? '+' : '-'}
-                    {Math.abs(orbitScorecard.netDollars)} Chips ({orbitScorecard.netBb >= 0 ? '+' : ''}
+                    {countLabel(Math.abs(orbitScorecard.netDollars), 'Chip')} ({orbitScorecard.netBb >= 0 ? '+' : ''}
                     {orbitScorecard.netBb} BB)
                   </div>
                 ) : (
@@ -4084,8 +4095,8 @@ export default function FeltLabPracticeTable({
                       color: heroStack >= STARTING_STACK ? '#4ADE80' : '#60A5FA',
                     }}
                   >
-                    {heroStack} Chips ({heroStack >= STARTING_STACK ? '+' : ''}
-                    {heroStack - STARTING_STACK} Chips)
+                    {countLabel(heroStack, 'Chip')} ({heroStack >= STARTING_STACK ? '+' : ''}
+                    {countLabel(heroStack - STARTING_STACK, 'Chip')})
                   </div>
                 )}
               </div>
@@ -4127,7 +4138,7 @@ export default function FeltLabPracticeTable({
                     6-Seat Rotation Breakdown (BTN To SB)
                   </span>
                   <span style={{ fontSize: 'var(--academy-detail)', color: '#CBD5E1', fontWeight: 700 }}>
-                    Ending Carryover Stack: {heroStack} Chips
+                    Ending Carryover Stack: {countLabel(heroStack, 'Chip')}
                     {orbitAutoRebuyCount > 0
                       ? ` · Auto-Topped Up ${orbitAutoRebuyCount}x`
                       : ''}
@@ -4159,7 +4170,7 @@ export default function FeltLabPracticeTable({
                         <div style={{ fontSize: 'var(--academy-copy)', fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>
                           {orbitScorecard.bestSeat.heroPos} · {orbitScorecard.bestSeat.accuracyPct}%
                           Accuracy ({orbitScorecard.bestSeat.netDelta >= 0 ? '+' : '-'}
-                          {Math.abs(orbitScorecard.bestSeat.netDelta)} Chips)
+                          {countLabel(Math.abs(orbitScorecard.bestSeat.netDelta), 'Chip')})
                         </div>
                       </div>
                     )}
@@ -4186,7 +4197,7 @@ export default function FeltLabPracticeTable({
                         <div style={{ fontSize: 'var(--academy-copy)', fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>
                           {orbitScorecard.worstSeat.heroPos} · {orbitScorecard.worstSeat.accuracyPct}%
                           Accuracy ({orbitScorecard.worstSeat.netDelta >= 0 ? '+' : '-'}
-                          {Math.abs(orbitScorecard.worstSeat.netDelta)} Chips)
+                          {countLabel(Math.abs(orbitScorecard.worstSeat.netDelta), 'Chip')})
                         </div>
                       </div>
                     )}
@@ -4224,7 +4235,7 @@ export default function FeltLabPracticeTable({
                             color: delta >= 0 ? '#4ADE80' : '#F87171',
                           }}
                         >
-                          {delta >= 0 ? '+' : '-'}{Math.abs(delta)} Chips
+                          {delta >= 0 ? '+' : '-'}{countLabel(Math.abs(delta), 'Chip')}
                         </span>
                         <span style={{ fontSize: 'var(--academy-detail)', color: '#CBD5E1', fontWeight: 700 }}>
                           {acc}% Accuracy
@@ -4560,7 +4571,7 @@ export default function FeltLabPracticeTable({
                       <span>
                         {tier === 5
                           ? 'Enter Tier 6 Endless Arena'
-                          : `Advance To Phase ${tier + 1}`}
+                          : `Advance To Tier ${tier + 1}`}
                       </span>
                       <ChevronRight size={16} aria-hidden="true" />
                     </button>

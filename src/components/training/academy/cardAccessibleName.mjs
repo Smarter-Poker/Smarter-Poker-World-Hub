@@ -114,6 +114,6 @@ export function handDiagramAccessibleName({
   const street = ({ 0: 'Preflop, no board cards yet', 3: 'Flop', 4: 'Turn', 5: 'River' })[board.length];
   if (board.length) parts.push(`${street || 'Board'}: ${cardsAccessibleName(board)}`);
   else parts.push(street || 'No board cards');
-  if (Number.isFinite(pot)) parts.push(`Pot ${pot} chips`);
+  if (Number.isFinite(pot)) parts.push(`Pot ${pot} ${pot === 1 ? 'chip' : 'chips'}`);
   return parts.join('. ') + '.';
 }

@@ -31,6 +31,7 @@ import { placementTestStatusFromRows } from '../../../../src/lib/academy/placeme
 import { loadPlayLimits } from '../../../../src/lib/academy/firstWeekPlan.server.mjs';
 import {
   buildDays31To60Roadmap,
+  chicagoDateString,
   computeBeginnerLeakRadar,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
@@ -70,6 +71,23 @@ export function reviewLessonInfo(lessonId) {
   const course2 = getCourse2LessonMeta(lessonId);
   if (course2) return { title: course2.title, href: course2LessonHref(lessonId) };
   return null;
+}
+
+// Only receipts from this Chicago day can earn daily study credit. A lab
+// also extends the streak, so enrollment.last_activity_date is insufficient.
+export function dailyStudySnapshot(lessonRows, coreAttempts, recentAttempts, now) {
+  const date = chicagoDateString(now);
+  function today(value) {
+    if (!value) return false;
+    const at = new Date(value);
+    return at <= now && chicagoDateString(at) === date;
+  }
+  return {
+    date,
+    warmup: recentAttempts.some(row => row.assessment_type === 'warmup' && today(row.graded_at)),
+    lesson: lessonRows.some(row => row.status === 'completed' && today(row.completed_at)),
+    assessment: coreAttempts.some(row => isCurriculumAttempt(row) && today(row.graded_at)),
+  };
 }
 
 export async function loadAcademyProgressSnapshot(supabase, userId) {
@@ -268,6 +286,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       feltLabTiersClearedCount: labSummary.feltLabTiersCleared.length,
       feltLabChampion: labSummary.feltLabChampion,
     },
+    dailyStudy: dailyStudySnapshot(lessonRows, coreAttempts, recentAttemptsAll, snapshotNow),
     completedLessonIds: [...completedLessonIds],
     readerPages: Object.fromEntries(lessonRows.filter(row => row.status === 'in_progress')
       .map(row => [row.lesson_id, row.reader_page || 1])),

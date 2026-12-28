@@ -70,3 +70,39 @@ test('the tournament slider keeps its Spanish denominations after English typogr
     '25 ciegas (apertura normal)',
   ]);
 });
+
+test('breathing countdown never interprets suited card notation as seconds', () => {
+  const source = readFileSync(new URL('../src/components/training/academy/AcademyInlineWidgets.jsx', import.meta.url), 'utf8');
+  const table = source.match(/const SEAT_RANGE_PROFILES = (\[[\s\S]*?\n\]);/)[1];
+  const ranges = vm.runInNewContext(table).flatMap(row => row.sampleHands)
+    .filter(label => /^[AKQJT2-9so +,-]+$/.test(label));
+  assert.ok(ranges.includes('T8s, 98s - 65s'));
+  for (const label of ranges) assert.equal(spanishPracticeText(label), label);
+  for (const [phase, label] of [['Inhale', 'Inhala'], ['Hold', 'Pausa'], ['Exhale', 'Exhala']]) {
+    for (let second = 1; second <= 4; second++) {
+      assert.equal(spanishPracticeText(phase + ' (4s) - ' + second + 's'), label + ' (4 s) · ' + second + ' s');
+    }
+  }
+});
+
+test('Spanish decisions put the amount after the bet and separate chips from the number', () => {
+  for (const amount of [33, 66, 100]) {
+    assert.equal(spanishPracticeText('Defend Vs ' + amount + '% Pot Bet'), 'Defensa ante una apuesta del ' + amount + '% del bote');
+  }
+  assert.equal(spanishPracticeText('Chip Stack Visual For Your 60-Chip Raise'), 'Fichas para tu subida a 60');
+  const shortRaise = spanishPracticeText('If A Short-Stacked Opponent Goes All-In For 80 Chips (A Smaller Increase Than The 40-Chip Increment Needed To Reach 100 Chips), The All-In Stands But Does');
+  assert.match(shortRaise, /80 fichas.*40 fichas.*100 fichas/);
+  assert.match(spanishPracticeText('CO Seat · 10 BB Effective · Low ICM Pressure'), /^Posición CO · 10 ciegas grandes efectivas · Poca presión/);
+  assert.match(spanishPracticeText('From SB At 10BB With 1 Player Behind, The Example Starts At 58%. More Players Behind Increase The Chance Of Facing A Strong Hand.'),
+    /SB.*10 ciegas grandes.*1 jugador.*58%/);
+});
+
+test('Spanish preserves signs, precision and singular units in bankroll and equity results', () => {
+  for (const [amount, word] of [['-1.0', 'entrada'], ['+1.0','entrada'], ['+3.1','entradas'], ['0.0','entradas']]) {
+    assert.equal(spanishPracticeText(amount + ' Buy-In' + (word === 'entrada' ? '' : 's')), amount + ' ' + word);
+  }
+  assert.match(spanishPracticeText('CALL (+EV) - Your 26% Exact Equity Beats The 25% Break-Even Threshold By 1.0 Percentage Point.'), /26%.*25%.*1\.0 punto porcentual\.$/);
+  assert.match(spanishPracticeText('FOLD (Call Is -EV) - Your 24% Exact Equity Falls Short Of The 25% Break-Even Threshold By 1.0 Percentage Point.'), /24%.*1\.0 punto porcentual.*25%/);
+  assert.match(spanishPracticeText('CALL (+EV) - Your 25.001% Exact Equity Beats The 25% Break-Even Threshold By 0.001 Percentage Points.'), /25\.001%.*25%.*0\.001 puntos porcentuales/);
+  assert.match(spanishPracticeText('BREAK EVEN (0 EV). Calling and folding have the same expected value under these assumptions.'), /mismo valor esperado/);
+});

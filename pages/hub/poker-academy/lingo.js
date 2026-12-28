@@ -661,7 +661,7 @@ export default function PokerAcademyBilingualLingoPage({
                     <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.55 }}>
                       {unmasteredOnly && drillState.total === 0
                         ? `You Have Saved Mastery For Every Term In ${selectedCategory}. Practice The Full Category Anytime To Keep Recall Sharp.`
-                        : `Mastered ${drillState.knownCount} Of ${drillState.total} Poker Terms In ${selectedCategory} Across ${drillState.reviewedCount} Reviews.`}
+                        : `Mastered ${drillState.knownCount} Of ${drillState.total} ${drillState.total === 1 ? 'Poker Term' : 'Poker Terms'} In ${selectedCategory} Across ${drillState.reviewedCount} ${drillState.reviewedCount === 1 ? 'Review' : 'Reviews'}.`}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       {unmasteredOnly && drillState.total === 0 ? (

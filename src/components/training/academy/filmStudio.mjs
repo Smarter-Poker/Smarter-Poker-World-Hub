@@ -198,42 +198,6 @@ export async function studio(canvas, plan, backdrop, signal, director) {
   const spot=glint.clone();
   marker.add(spot);
   spot.scale.setScalar(.32);
-  const pad=new T.Group();
-  world.add(pad);
-  const felt=own(studioTexture(ctx=>{
-    ctx.fillStyle='#043051';
-    ctx.fillRect(0,0,512,512);
-    for(let i=0;i<512;i+=3){
-      ctx.fillStyle=i%2?'#0d4466':'#092e4c';
-      ctx.fillRect(i,0,1,512);
-      ctx.fillRect(0,i,512,1);
-    }
-  }));
-  if(!director && plan.seats){
-    mesh(pad,new T.CylinderGeometry(1.45,1.45,.31,96),enamel).rotation.x=Math.PI/2;
-    mesh(pad,new T.CircleGeometry(1.35,96),new T.MeshStandardMaterial({map:felt,roughness:1}),.16);
-    mesh(pad,new T.TorusGeometry(1.4,.063,12,96),silver,.17);
-    mesh(pad,new T.TorusGeometry(.8,.008,8,96),gold,.17);
-    plan.seats.forEach((seat,i)=>{
-      const a=Math.PI/2-i*tau/plan.seats.length;
-      const lit=plan.active.includes(seat);
-      const puck=mesh(pad,new T.CylinderGeometry(.293,.293,.12,64),lit?gold:silver,.236);
-      puck.rotation.x=Math.PI/2;
-      puck.position.x=1.13*Math.cos(a);
-      puck.position.y=1.13*Math.sin(a);
-      const tag=own(studioTexture(ctx=>{
-        ctx.fillStyle=lit?'#0759c4':'#091933';
-        ctx.fillRect(0,0,512,512);
-        ctx.fillStyle='#fff';
-        ctx.textAlign='center';
-        ctx.font='bold 168px Arial';
-        ctx.fillText(seat,256,316,455);
-      }));
-      const badge=mesh(pad,new T.CircleGeometry(.266,64),new T.MeshBasicMaterial({map:tag,toneMapped:false}),.3);
-      badge.position.x=puck.position.x;
-      badge.position.y=puck.position.y;
-    });
-  }
   const accent = new T.PointLight(0xffc581,32);
   world.add(accent);
   // Each raised key represents one class, with ranks ordered high to low.
@@ -280,7 +244,6 @@ export async function studio(canvas, plan, backdrop, signal, director) {
     grid.visible=!!plan.matrix&&!beat.cards.length;
     if(!grid.visible)return;
     hero.visible=false;
-    pad.visible=false;
     grid.position.set(-2.01,.09,.05);
     grid.rotation.set(-.09+.046*Math.sin(t),.15*Math.cos(t*.7),.018*Math.sin(t));
     if(cue!==beat){
@@ -343,17 +306,15 @@ export async function studio(canvas, plan, backdrop, signal, director) {
     const rush = reduced ? 0 : Math.exp(-age*3.6);
     const angle = phase+seed*3;
     const stacked = !!beat.count;
-    pad.visible = !director && !!plan.seats && !focus && !stacked;
-    pad.position.set(-2,.12,.18);
-    pad.rotation.set(-.38+.17*Math.cos(phase),.19*Math.cos(angle),.04*Math.sin(angle));
-    hero.visible = !stacked && !pad.visible;
+    const diagram = !director && !!plan.seats && !focus && !stacked;
+    hero.visible = !stacked && !diagram;
     const pulse = reduced ? 0 : Math.exp(-t*1.74);
     streaks.position.copy(hero.position);
     streaks.rotation.set(.52*Math.cos(angle),.55*Math.sin(phase),phase*.6-pulse*5);
     streaks.scale.setScalar(.94+1.3*pulse+.05*Math.cos(phase));
     flash.position.set(hero.position.x+1.39*Math.cos(angle),hero.position.y+1.39*Math.sin(angle),.49);
     flash.scale.set(6.3,.31,1);
-    flash.material.opacity=stacked||pad.visible?0:.25+.68*Math.max(0,Math.sin(angle*2));
+    flash.material.opacity=stacked||diagram?0:.25+.68*Math.max(0,Math.sin(angle*2));
     glow.position.set(hero.position.x,hero.position.y,hero.position.z-.6);
     glow.scale.setScalar(12+7*pulse);
     glow.material.opacity=.41+pulse*.56;

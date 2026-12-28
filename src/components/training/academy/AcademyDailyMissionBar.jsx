@@ -9,7 +9,7 @@
  * ===========================================================================
  */
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -21,6 +21,8 @@ import {
   Target,
 } from 'lucide-react';
 import { ACADEMY_PHASES } from '../../../content/academy/curriculum';
+import { savedDailyHand } from './dailyHandHistory.mjs';
+import { safeGetItem } from '../../../lib/academy/academyPrefs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 function getChicagoDateString() {
@@ -42,12 +44,8 @@ export default function AcademyDailyMissionBar({
   dueWarmupCount = 0,
   highestUnlockedPhase = 1,
   labSummary = null,
-  completedLessonsCount = 0,
-  isSignedIn = null,
-  todayCompleted = null,
-  lastActivityDate = null,
-  streakDays = null,
-  enrollment = null,
+  isSignedIn = false,
+  dailyStudy = null,
 }) {
   const weakestUnlockedPillar = useMemo(() => {
     const unlocked = (pillars || []).filter((p) => {
@@ -64,28 +62,19 @@ export default function AcademyDailyMissionBar({
   }, [weakestUnlockedPillar]);
 
   const firstCourse = targetPhase?.courses?.[0] || ACADEMY_PHASES[0].courses[0];
-  const totalLabRuns = Math.max(0, Number(labSummary?.totalLabRuns) || 0);
   const safeDueCount = Math.max(0, Number(dueWarmupCount) || 0);
-  const safeCompletedLessons = Math.max(0, Number(completedLessonsCount) || 0);
-  const resolvedLastActivity = lastActivityDate || enrollment?.lastActivityDate || null;
-  const resolvedStreak = Math.max(0, Number(streakDays ?? enrollment?.streakDays) || 0);
   const todayChicago = getChicagoDateString();
-  const hasTodaySignal =
-    todayCompleted !== null || Boolean(resolvedLastActivity) || enrollment !== null;
-  const activeToday =
-    Boolean(todayCompleted) ||
-    (Boolean(resolvedLastActivity) && resolvedLastActivity === todayChicago);
-  const signedInState = isSignedIn === null ? Boolean(enrollment) || safeCompletedLessons > 0 || safeDueCount > 0 : Boolean(isSignedIn);
-
-  const step1Href =
-    signedInState && safeDueCount > 0 ? '#mistake-vault' : '#daily-hand-of-the-day';
-  const step1Done = signedInState
-    ? safeDueCount === 0 && Boolean(activeToday)
-    : Boolean(activeToday);
-  const step2Done = hasTodaySignal
-    ? Boolean(todayCompleted) || (activeToday && safeCompletedLessons > 0) || safeCompletedLessons >= 100
-    : safeCompletedLessons > 0;
-  const step3Done = Boolean(labSummary?.labActiveToday);
+  const [solvedDate, setSolvedDate] = useState(null);
+  useEffect(() => {
+    setSolvedDate(savedDailyHand(safeGetItem, todayChicago) ? todayChicago : null);
+  }, [isSignedIn, todayChicago]);
+  const today = isSignedIn && dailyStudy?.date === todayChicago;
+  const reviewed = today && dailyStudy.warmup;
+  const due = isSignedIn && safeDueCount > 0;
+  const step1Href = due || reviewed ? '#mistake-vault' : '/hub/poker-academy?tab=practice#daily-hand-of-the-day';
+  const step1Done = reviewed || (!due && solvedDate === todayChicago);
+  const step2Done = today && (dailyStudy.lesson || dailyStudy.assessment);
+  const step3Done = today && Boolean(labSummary?.labActiveToday);
   const completedStepsCount = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
 
   const nextUnit = courseOrder?.next;
@@ -123,14 +112,14 @@ export default function AcademyDailyMissionBar({
               padding: '3px 9px',
               borderRadius: 6,
               background:
-                completedStepsCount >= 2
+                completedStepsCount === 3
                   ? 'rgba(74, 222, 128, 0.14)'
                   : 'rgba(0, 212, 255, 0.14)',
               border:
-                completedStepsCount >= 2
+                completedStepsCount === 3
                   ? '1px solid rgba(74, 222, 128, 0.4)'
                   : '1px solid rgba(0, 212, 255, 0.36)',
-              color: completedStepsCount >= 2 ? '#86EFAC' : '#BAE6FD',
+              color: completedStepsCount === 3 ? '#86EFAC' : '#BAE6FD',
               fontSize: 12,
               fontWeight: 800,
               display: 'inline-flex',
@@ -138,7 +127,7 @@ export default function AcademyDailyMissionBar({
               gap: 5,
             }}
           >
-            {completedStepsCount >= 2 && <CheckCircle2 size={12} color="#4ADE80" aria-hidden="true" />}
+            {completedStepsCount === 3 && <CheckCircle2 size={12} color="#4ADE80" aria-hidden="true" />}
             <span>Daily Loop Progress: {completedStepsCount}/3 Complete</span>
           </span>
         </div>
@@ -169,6 +158,7 @@ export default function AcademyDailyMissionBar({
           gap: 10,
         }}
       >
+        {!isSignedIn && <span style={{ gridColumn: '1 / -1' }}>Sign In To Track Lessons, Assessments And Labs.</span>}
         {/* Step 1 (2 Min): Mistake Vault Review OR Daily Hand Warm-Up */}
         {step1Done ? (
           <a
@@ -203,7 +193,7 @@ export default function AcademyDailyMissionBar({
                 <span>Step 1 (2 Min) · Daily Warm-Up</span>
               </div>
               <div style={{ fontSize: 13.5, fontWeight: 700, color: '#86EFAC', marginTop: 3 }}>
-                Vault Clear · Play Daily Hand
+                {reviewed ? 'Mistake Vault Warm-Up Completed' : 'Daily Hand Completed On This Device'}
               </div>
             </div>
             <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0 }} aria-hidden="true" />
@@ -217,7 +207,7 @@ export default function AcademyDailyMissionBar({
               borderRadius: 6,
               background: '#06101F',
               border:
-                signedInState && safeDueCount > 0
+                due
                   ? '1px solid rgba(248, 113, 113, 0.4)'
                   : '1px solid rgba(56, 189, 248, 0.34)',
               color: '#F8FAFC',
@@ -233,7 +223,7 @@ export default function AcademyDailyMissionBar({
                 style={{
                   fontSize: 12,
                   fontWeight: 800,
-                  color: signedInState && safeDueCount > 0 ? '#FCA5A5' : '#38BDF8',
+                  color: due ? '#FCA5A5' : '#38BDF8',
                   textTransform: 'uppercase',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -242,20 +232,20 @@ export default function AcademyDailyMissionBar({
               >
                 <Brain size={13} aria-hidden="true" />
                 <span>
-                  {signedInState && safeDueCount > 0
+                  {due
                     ? 'Step 1 (2 Min) · Mistake Vault'
                     : 'Step 1 (2 Min) · Daily Hand Warm-Up'}
                 </span>
               </div>
               <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>
-                {signedInState && safeDueCount > 0
+                {due
                   ? `${countLabel(safeDueCount, 'Card')} Due`
                   : 'Play Today\'s Daily Hand'}
               </div>
             </div>
             <ArrowRight
               size={15}
-              color={signedInState && safeDueCount > 0 ? '#FCA5A5' : '#38BDF8'}
+              color={due ? '#FCA5A5' : '#38BDF8'}
               style={{ flexShrink: 0 }}
               aria-hidden="true"
             />
@@ -298,7 +288,7 @@ export default function AcademyDailyMissionBar({
               ) : (
                 <BookOpen size={13} aria-hidden="true" />
               )}
-              <span>Step 2 (8 Min) · Next Course Page</span>
+              <span>Step 2 (8 Min) · {step2Done ? 'Course Work Logged' : 'Lesson Or Assessment'}</span>
             </div>
             <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>
               {nextUnit?.title || 'Open Poker Academy'}
@@ -351,10 +341,8 @@ export default function AcademyDailyMissionBar({
               <span>{"Step 3 (5 Min) · Today's Lab"}</span>
             </div>
             <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>
+              {step3Done ? 'Lab Practice Logged Today · ' : ''}
               {suggestedLabAvailable ? firstCourse.labTitle : 'Open Practice'}
-              {step3Done
-                ? ` · Completed Today (${countLabel(Math.max(1, totalLabRuns), 'Run')})`
-                : suggestedLabAvailable ? ` · Felt Lab Tier ${targetPhase.feltLabTier}` : ''}
             </div>
           </div>
           <ArrowRight

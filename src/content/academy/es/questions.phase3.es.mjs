@@ -268,7 +268,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Quita los flops con as alto del rango del rival',
       d: 'Bloquea ases fuertes y puede formar colores máximos',
     },
-    explanation: 'Los bloqueadores importan. Tener As reduce las AA del rival de 6 combinaciones a 3 combinaciones y las AK de 16 a 12. Súmale la jugabilidad de color máximo y de escalera al cinco, y A5s se vuelve una mano estándar de 3-bet ligero.',
+    explanation: 'Los bloqueadores importan. Tener A♠ reduce las combinaciones de AA del rival de 6 a 3 y las de AK de 16 a 12. Con A5s también puedes formar el color máximo o una escalera al cinco. Por eso es una candidata para un 3-bet ligero contra quien abre y se retira con suficiente frecuencia ante una resubida.',
     caption: 'A5s: bloquea ases y puede formar una escalera al cinco o un color',
   },
   'c33-q5': {
@@ -556,7 +556,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
     caption: 'KQ en J-T-4 de tres palos: cuenta solo los outs de escalera',
   },
   'ex3-q11': {
-    prompt: 'Ligas un gran proyecto combinado en el flop: Qh Jh en Th 9h 2c (9 outs de color de corazones + 6 outs de escalera que no son corazones: Kc, Kd, Ks, 8c, 8d, 8s = 15 outs para escalera o color). ¿Por qué la regla del 4 (15 x 4 = 60%) sobreestima un poco tu probabilidad real de ligar del flop al river (54.1%)?',
+    prompt: 'Ligas un gran proyecto combinado en el flop: Qh Jh en Th 9h 2c (9 outs de color de corazones + 6 outs de escalera que no son corazones: Kc, Kd, Ks, 8c, 8d, 8s = 15 outs para escalera o color). ¿Por qué la regla del 4 (15 x 4 = 60%) sobreestima tu probabilidad real de ligar del flop al river (54.1%)?',
     options: {
       a: 'La aproximación trata el turn como la última carta repartida',
       b: 'La aproximación cuenta solo los seis outs de escalera sin corazones',
@@ -574,8 +574,8 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: '12.8%',
       d: '17.0%',
     },
-    explanation: 'Descontando el Ts sucio quedan 3 dieces limpios (Th, Td, Tc) entre 47 cartas no vistas ≈ 6.4% en el turn. Igualar apuestas grandes en el flop solo con un gutshot pierde fichas rápidamente.',
-    caption: '3 dieces limpios / 47 cartas no vistas en el flop ≈ 6.4% (regla del 2 = 6%)',
+    explanation: 'Descontando el Ts sucio quedan 3 dieces limpios (Th, Td, Tc) entre 47 cartas no vistas ≈ 6.4% en el turn. Compara esa probabilidad con el precio de igualar y ten en cuenta las fichas adicionales que podrías ganar o perder después.',
+    caption: '3 dieces limpios / 47 cartas no vistas ≈ 6.4% (regla del 2 = 6%)',
   },
   'ex3-q13': {
     prompt: 'El bote es de 75 fichas y tu rival apuesta 50 fichas (2/3 del bote). Sin comisión ni apuestas posteriores, ¿qué equity mínima aproximada necesitas para que un call quede en equilibrio?',
@@ -673,7 +673,7 @@ export const QUESTIONS_ES_PHASE_3 = Object.freeze({
       c: 'Cerca de 56 fichas extra en los rivers de color para el equilibrio',
       d: 'Cerca de 150 fichas extra en los rivers de color para el equilibrio',
     },
-    explanation: 'Con 19.6% (9/46), igualar 50 en 150 requiere ganar cerca de 56 fichas extra en el river (cerca del 28% del stack de 200 fichas del rival). Contra un rival con 200 detrás que paga colores, eso es muy probable.',
+    explanation: 'Con 19.6% (9/46), igualar 50 en 150 requiere ganar cerca de 56 fichas extra en el river (cerca del 28% del stack de 200 fichas del rival). Necesitas ganar esa cantidad en promedio cada vez que completes el color en el river, incluso contando las veces que tu rival se retire. Las 200 fichas que le quedan hacen posible ese pago, pero debes estimar con qué frecuencia igualará.',
     caption: 'Las probabilidades directas exigen 25% | Acierto en el river ≈ 19.6% | Fichas extra necesarias en el river = cerca de 56',
   },
   'cap-q14': {

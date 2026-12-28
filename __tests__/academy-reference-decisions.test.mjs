@@ -178,3 +178,145 @@ test('practice answers, FAQs and metadata agree with the actual lesson and chapt
     seo.renderPokerAcademyMarkdown(), seo.renderPokerAcademyLingoMarkdown()]);
   assert.doesNotMatch(copy, /13 Spanish|42 Spanish|54 Dual-Captioned|54 Videos Con Subtítulos|13 Also Include|13 Of Them/i);
 });
+
+test('the closest flop decisions preserve a visible edge and singular percentage points', async () => {
+  await exercise(widgets.InlinePotOddsSandbox, async ({ set, display }) => {
+    await set('sp-pot-odds-outs', 8);
+    await set('sp-pot-odds-pot', 230);
+    await set('sp-pot-odds-bet', 195);
+    assert.match(display(), /31\.4524% Exact Equity Beats The 31\.4516% Break-Even Threshold By 0\.0007 Percentage Points\./);
+    await set('sp-pot-odds-outs', 13);
+    await set('sp-pot-odds-pot', 20);
+    await set('sp-pot-odds-bet', 165);
+    assert.match(display(), /By 1\.0 Percentage Point\./);
+  });
+});
+
+test('the printed and interactive calendars follow all 126 curriculum gates including the last three assessments', async () => {
+  const { studyDays, studyDayComplete } = await import('../src/components/training/academy/studyCalendar.mjs');
+  const { academyCourseOrder } = await import('../src/lib/academy/courseOrder.mjs');
+  const completed = new Set();
+  const scores = {};
+  assert.equal(studyDays.length, 30);
+  for (const plan of studyDays) {
+    assert.equal(studyDayComplete(plan, completed, scores), false);
+    for (const lesson of plan.lessons) {
+      assert.equal(academyCourseOrder(completed, scores).next.id, lesson.id);
+      completed.add(lesson.id);
+    }
+    for (const exam of plan.exams) {
+      const order = academyCourseOrder(completed, scores);
+      assert.equal(order.next.id, exam.id);
+      assert.equal(order.canTakeAssessment('capstone'), exam.id === 'capstone');
+      scores[exam.id] = { passed: true, pendingFinalization: true };
+      assert.equal(studyDayComplete(plan, completed, scores), false);
+      scores[exam.id] = { passed: true };
+    }
+    assert.equal(studyDayComplete(plan, completed, scores), true);
+  }
+  assert.equal(completed.size, 100);
+  assert.equal(Object.keys(scores).length, 26);
+  assert.equal(academyCourseOrder(completed, scores).next.kind, 'complete');
+  const home = readFileSync(new URL('../pages/hub/training/academy/index.js', import.meta.url), 'utf8');
+  assert.match(home, /capstoneAvailable = courseOrder\.canTakeAssessment\(CAPSTONE_EXAM\.id\)/);
+  assert.match(home, /href=\{capstoneAvailable \?.* : null\}/);
+  assert.match(home, /studyDayComplete\(plan, completedSet, bestScores\)/);
+  assert.doesNotMatch(home, /LESSON_PAGES|WALL_TRACKER_EXAM_LABELS|Unlock Phase 5 To Take Capstone/);
+  const course = readFileSync(new URL('../pages/hub/training/academy/[phaseId]/[courseId].js', import.meta.url), 'utf8');
+  assert.match(course, /quizAvailable = orderedCourse\.canTakeAssessment\(courseQuizId\)/);
+  assert.equal(course.match(/\{quizAvailable\s*\? <Link/g).length, 2);
+  assert.match(course, /orderedCourse\.canTakeAssessment\(phase.examId\)/);
+  assert.match(course, /orderedCourse\.canReadLesson\(nextCourseMeta.lessons\[0\].id\)/);
+});
+
+test('a lab alone credits one daily step even for a graduate with many prior runs', async () => {
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  let daily = null;
+  const Mission = load('AcademyDailyMissionBar', {
+    'next/link': ({children}) => children,
+    '../../../lib/academy/academyPrefs': { safeGetItem: () => daily },
+  }).default;
+  for (const [dailyStudy, dueWarmupCount, expected] of [
+    [{ date }, 0, 1],
+    [{ date, lesson: true }, 0, 2],
+    [{ date, warmup: true, assessment: true }, 2, 3],
+    [{ date: '2001-01-01', warmup: true, lesson: true }, 0, 0],
+  ]) {
+    const enrollment = { lastActivityDate: date };
+    await exercise(() => React.createElement(Mission, {
+      enrollment, completedLessonsCount: 100, isSignedIn: true, dailyStudy, dueWarmupCount,
+      labSummary: { labActiveToday: true, totalLabRuns: 534 },
+    }), ({ display }) => {
+      assert.ok(display().includes('Daily Loop Progress: ' + expected + '/3 Complete'));
+      assert.doesNotMatch(display(), /534 Runs|Vault Clear/);
+    });
+  }
+  daily = JSON.stringify({ [date]: { handId: 'daily-01', picks: ['', '', ''] } });
+  await exercise(Mission, ({display}) => assert.match(display(), /0\/3 Complete/));
+  daily = JSON.stringify({ [date]: { handId: 'daily-01', picks: ['raise', 'bet33', 'bet66'] } });
+  await exercise(Mission, ({display}) => assert.match(display(), /1\/3 Complete.*Daily Hand Completed On This Device/));
+});
+
+test('activity text distinguishes pocket pairs, postflop order, same-category hands and singular forms', async () => {
+  const { activityCopy } = await import('../src/components/training/academy/teachingPageActivities.mjs');
+  const { handDiagramAccessibleName } = await import('../src/components/training/academy/cardAccessibleName.mjs');
+  const en = activityCopy('en'), es = activityCopy('es');
+  assert.match(en.notationExplain.pair('AA'), /AA without a suited or offsuit suffix/);
+  assert.match(es.notationExplain.pair('KK'), /KK sin sufijo/);
+  assert.match(en.suitCountExplain('Hearts', 1), /Only one suit/);
+  assert.match(es.suitCountExplain('Picas', 1), /único palo/);
+  assert.match(es.streak(1, 1, 1), /1 De 1 Correcta$/);
+  assert.match(en.lastExplain('CO', 'cutoff'), /first player who can act.*CO \(cutoff\) acts last/);
+  assert.match(es.lastExplain('CO', 'cutoff'), /quien pueda actuar.*CO \(cutoff\) actúa al final/);
+  assert.match(en.showdownExplain('Two Pair', 'Two Pair', 'hero', true), /ranks that make each hand first, then any kickers/);
+  assert.doesNotMatch(en.showdownExplain('Two Pair', 'Two Pair', 'split', true), /kicker/i);
+  assert.match(handDiagramAccessibleName({ pot: 1 }), /Pot 1 chip\./);
+  assert.match(handDiagramAccessibleName({ pot: 2 }), /Pot 2 chips\./);
+});
+
+test('feedback covers the last flashcard, heads-up showdown and multiway out-of-turn betting', () => {
+  const modal = source('LingoEncyclopediaModal');
+  assert.match(modal, /Math\.min\(3, Math\.max\(0, deckSlugs.length - 1\)\)/);
+  assert.match(modal, /gap === 0 \? 'Again Now'/);
+  assert.doesNotMatch(modal, /Re-Queue \+3|3 Cards Later/);
+  const duel = source('ChallengeFriendDuelCard');
+  assert.match(duel, /Seats 3, 5 and 7 are still in the hand.*\n[\s\S]*?Rule 55A/);
+  assert.match(duel, /Neither player is all-in/);
+  assert.doesNotMatch(duel, /5-Hand Friend Duel|\{total\}-Hand Duel Complete/);
+  assert.doesNotMatch(source('CheatSheetEquityTab'), /0 Stack \/ Folded/);
+  assert.doesNotMatch(source('AcademyInlineWidgets'), /stackDepthPlaybook\[2\]\.underdogPlan/);
+});
+
+test('context-specific advice distinguishes hand frequency, hand construction and room procedures', async () => {
+  const { activityCopy } = await import('../src/components/training/academy/teachingPageActivities.mjs');
+  assert.match(activityCopy('en').bestHandOmahaPrompt, /exactly two hole cards and three board cards/);
+  assert.match(activityCopy('es').bestHandOmahaPrompt, /dos cartas propias y tres comunitarias/);
+  assert.match(activityCopy('en').buttonExplain, /Heads-up, the button posts the small blind/);
+  assert.match(activityCopy('es').buttonExplain, /dos jugadores, el botón pone la ciega pequeña/);
+  assert.doesNotMatch(source('AcademyPhaseFinalWidgets'), /Connector Value When Paired|Covers Almost Two Full/);
+  assert.doesNotMatch(source('FirstNightCasinoWalkthrough'), /You Now Know|You buy in for 200 chips|You Will Never Make/);
+  assert.match(source('CheatSheetPreflopAndTools'), /VPIP Alone Does Not Tell You How Often A Player Raises/);
+  for (const stakesId of ['live-1-2', 'live-2-5', 'club-arena']) {
+    for (const userVpip of [45, 32, 22]) {
+      const row = tools.calculateLiveRakeReality({ stakesId, userVpip });
+      assert.equal(row.hourlySaved === 0, userVpip === 22);
+      assert.equal(row.saved100Hr, Math.round(row.hourlySaved * 100));
+    }
+  }
+});
+
+test('all ten menu categories become grammatical hand descriptions in reader sentences', async () => {
+  const { activityCopy } = await import('../src/components/training/academy/teachingPageActivities.mjs');
+  for (const [language, phrases] of [
+    ['en', ['a high-card hand', 'one pair', 'two pair', 'three of a kind', 'a straight', 'a flush',
+      'a full house', 'four of a kind', 'a straight flush', 'a royal flush']],
+    ['es', ['una mano de carta alta', 'una pareja', 'doble pareja', 'un trío', 'una escalera', 'color',
+      'un full', 'póker', 'una escalera de color', 'una escalera real']],
+  ]) {
+    const copy = activityCopy(language);
+    for (const [index, name] of copy.categories.entries()) {
+      assert.ok(copy.bestHandExplain('...', name).endsWith(phrases[index] + '.'));
+      assert.ok(copy.showdownExplain(name, name, 'split', true).includes(phrases[index] + '.'));
+    }
+  }
+});

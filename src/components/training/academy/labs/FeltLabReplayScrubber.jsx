@@ -1,4 +1,5 @@
 import React from 'react';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { History, ChevronLeft, ChevronRight } from 'lucide-react';
 import { TableCard } from '../../../sandbox/TableCard';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
@@ -34,7 +35,7 @@ export default function FeltLabReplayScrubber({
 
   const clampedIdx = Math.max(0, Math.min(streetSnapshots.length - 1, activeIdx));
   const activeSnapshot = streetSnapshots[clampedIdx] || streetSnapshots[0];
-  const fmt = typeof formatAmount === 'function' ? formatAmount : (n) => `${Number(n) || 0} Chips`;
+  const fmt = typeof formatAmount === 'function' ? formatAmount : (n) => countLabel(n, 'Chip');
 
   return (
     <div
@@ -72,7 +73,7 @@ export default function FeltLabReplayScrubber({
           <span>Street-By-Street Hand Replay</span>
         </span>
         <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#38BDF8' }}>
-          {isOpen ? 'Hide Replay' : `Inspect ${streetSnapshots.length} Streets`}
+          {isOpen ? 'Hide Replay' : `Inspect ${countLabel(streetSnapshots.length, 'Replay Step')}`}
         </span>
       </button>
 
@@ -145,7 +146,7 @@ export default function FeltLabReplayScrubber({
                 }}
               >
                 <ChevronLeft size={14} aria-hidden="true" />
-                <span>Prev Street</span>
+                <span>Previous Step</span>
               </button>
               <button
                 type="button"
@@ -168,7 +169,7 @@ export default function FeltLabReplayScrubber({
                   gap: 4,
                 }}
               >
-                <span>Next Street</span>
+                <span>Next Step</span>
                 <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
@@ -212,7 +213,7 @@ export default function FeltLabReplayScrubber({
                     color: activeSnapshot.isCorrect ? '#4ADE80' : '#FCA5A5',
                   }}
                 >
-                  {activeSnapshot.action}
+                  {activeSnapshot.action === 'RAISE' ? 'RAISE TO' : activeSnapshot.action}
                   {activeSnapshot.actionAmount > 0 && activeSnapshot.street !== 'showdown'
                     ? ` ${fmt(activeSnapshot.actionAmount)}`
                     : ''}

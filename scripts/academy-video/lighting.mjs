@@ -1,4 +1,4 @@
-import {filigree} from './filigree.mjs';
+import {filigree,bullion} from './filigree.mjs';
 import {instrument} from './instrument.mjs';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as T from 'three';
@@ -69,6 +69,7 @@ export function lightStage(shot,beats,duration,setup){
     }
     const blue=own(new T.MeshPhysicalMaterial({color:0x0a377d,metalness:.82,roughness:.19,clearcoat:1}));
     const illuminate=filigree({world,own,gold,silver,lights},shot,setup);
+    const scatter=bullion({world,own,gold,lights},shot,setup);
     // Printed ink with a satin finish. Soft fill keeps suits legible.
     for(const card of cards){
       const face=card.children[1];
@@ -78,11 +79,12 @@ export function lightStage(shot,beats,duration,setup){
 
     const muck=[];
     if(shot.hands||shot.burn||shot.discard||shot.guard){
+      const backInk=own(new T.MeshStandardMaterial({color:0x102343,roughness:.63,metalness:.12}));
       const box=own(new RoundedBoxGeometry(.78,1.11,.043,3,.035));
       const inset=own(new RoundedBoxGeometry(.71,1.03,.035,3,.026));
       for(let j=0;j<6;j++){
         const back=new T.Mesh(box,silver);
-        const panel=new T.Mesh(inset,dark);
+        const panel=new T.Mesh(inset,backInk);
         panel.position.z=.012;
         const logo=new T.Mesh(symbol,gold);
         logo.scale.setScalar(.235);
@@ -152,20 +154,10 @@ export function lightStage(shot,beats,duration,setup){
       rig.add(node);
       return {node,rim};
     }
-    const plates=new Map();
-    if(shot.table){
-      const cloth=new T.Mesh(own(new T.CylinderGeometry(1.68,1.68,.21,128)),dark);
-      cloth.rotation.x=Math.PI/2;
-      cloth.scale.set(1.71,1,1);
-      cloth.position.set(0,.33,-.44);
-      const rail=new T.Mesh(own(new T.TorusGeometry(1.64,.074,10,112)),silver);
-      rail.scale.x=1.71;
-      rail.position.set(0,.33,-.31);
-      rig.add(cloth,rail);
-      for(const label of ['BTN','SB','BB','UTG','HJ','CO','BTN / SB','UTG+1','UTG+2','LJ'])plates.set(label,medal(label,.445));
-    }
     const banks=[],bankLabels=[];
     if(shot.wagers){
+      const insert=own(new T.BoxGeometry(.099,.148,.058));
+      const stamp=own(new T.CircleGeometry(.435,64));
       for(let n=0;n<2;n++){
         const x=n?1.41:-1.41;
         const {node}=medal(shot.wagers(7,1)[n],.38);
@@ -178,6 +170,19 @@ export function lightStage(shot,beats,duration,setup){
           ring.rotation.x=Math.PI/2;
           ring.position.y=.091;
           chip.add(ring);
+          const seal=new T.Mesh(stamp,dark);
+          seal.rotation.x=-Math.PI/2;
+          seal.position.y=.091;
+          const mark=new T.Mesh(symbol,gold);
+          mark.scale.setScalar(.327);
+          seal.add(mark);
+          chip.add(seal);
+          for(let slot=0;slot<12;slot++){
+            const tab=new T.Mesh(insert,slot%3?silver:blue);
+            tab.rotation.y=slot*Math.PI/6;
+            tab.position.set(.615*Math.sin(tab.rotation.y),0,.615*Math.cos(tab.rotation.y));
+            chip.add(tab);
+          }
           world.add(chip);
           chips.push(chip);
         }
@@ -254,21 +259,6 @@ export function lightStage(shot,beats,duration,setup){
         contactPlaque.rotation.y=.2*Math.sin((i+p)*1.4);
         contactPlaque.rotation.x=.065*Math.cos(i+p);
       }
-      const labels=shot.table?.(i,p,beats.length);
-      rig.visible=!!labels;
-      if(labels){
-        for(const {node} of plates.values())node.visible=false;
-        labels.labels.forEach((label,j)=>{
-          const {node,rim}=plates.get(label);
-          const a=Math.PI/2-(j+labels.turn)*2*Math.PI/labels.labels.length;
-          const lit=labels.lit.includes(j);
-          node.visible=true;
-          node.position.set(2.25*Math.cos(a),.33+1.19*Math.sin(a),lit?.22:-.17);
-          node.scale.setScalar((lit?1.18:.91)*(labels.labels.length>6?.79:1));
-          rim.material=lit?gold:silver;
-        });
-        rig.scale.setScalar(burst);
-      }
       const wager=shot.wagers?.(i,p);
       for(const label of bankLabels)label.visible=!!wager;
       if(!wager)return;
@@ -277,12 +267,12 @@ export function lightStage(shot,beats,duration,setup){
         bankLabels[n].scale.setScalar(burst);
         banks[n].forEach((chip,j)=>{
           chip.visible=j<count;
-          chip.rotation.x=.42;
+          chip.rotation.set(.42,.29*j+.17*Math.sin(i+p),0);
           chip.scale.setScalar(burst);
-          chip.position.set(n?1.41:-1.41,.02+j*.211+Math.max(0,j+1-count)*2,j*.1);
+          chip.position.set(n?1.41:-1.41,.02+j*.18*Math.cos(.42)+Math.max(0,j+1-count)*2,j*.18*Math.sin(.42));
         });
       }
-      if(!shot.table)rig.visible=true;
+
     }
     const columns=[];
     if(shot.rack){
@@ -484,6 +474,7 @@ export function lightStage(shot,beats,duration,setup){
       shards.position.z=-3.7;
       for(const g of [bodies,inserts,rims])g.visible=false;
       illuminate(time,burst,shine);
+      scatter(time,burst,shine);
       halo.material.color.setHex(setup.tint);
       glow.material.color.setHex(0xffa04a);
       bokeh.material.color.setHex(0xffdaa6);

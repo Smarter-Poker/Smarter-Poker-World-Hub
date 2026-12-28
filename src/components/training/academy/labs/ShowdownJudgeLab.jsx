@@ -23,6 +23,7 @@ import AcademyHandDiagram from '../AcademyHandDiagram';
 import Card from '../AcademyLessonCard';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
+import { copyLabText } from './labClipboard.mjs';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
@@ -547,7 +548,7 @@ function evaluateFiveCardCodes(codes) {
         return {
             category: 5,
             score: [5, ...vals],
-            name: `${VAL_NAME[vals[0]]}-High Flush (${VAL_NAME[vals[0]]}-${VAL_NAME[vals[1]]})`,
+            name: `${VAL_NAME[vals[0]]}-High Flush (${vals.map(value => VAL_NAME[value]).join('-')})`,
             cards: codes,
         };
     }
@@ -591,7 +592,7 @@ function evaluateFiveCardCodes(codes) {
         return {
             category: 1,
             score: [1, groups[0].val, k1, k2, k3],
-            name: `Pair Of ${VAL_PLURAL[groups[0].val]} (${VAL_NAME[k1]} Kicker)`,
+            name: `Pair Of ${VAL_PLURAL[groups[0].val]} (${VAL_NAME[k1]}-${VAL_NAME[k2]}-${VAL_NAME[k3]} Kickers)`,
             cards: codes,
         };
     }
@@ -599,7 +600,7 @@ function evaluateFiveCardCodes(codes) {
     return {
         category: 0,
         score: [0, ...vals],
-        name: `${VAL_NAME[vals[0]]}-High (${VAL_NAME[vals[0]]}-${VAL_NAME[vals[1]]})`,
+        name: `${VAL_NAME[vals[0]]}-High (${vals.map(value => VAL_NAME[value]).join('-')})`,
         cards: codes,
     };
 }
@@ -673,7 +674,7 @@ function dealLiveShowdownHand(rngFn, handNumber) {
     } else if (winner === 'villain') {
         explanation = `Villain wins the ${pot}-Chip pot! Villain's best 5-card hand is ${villainEval.name}, beating Hero's ${heroEval.name}.`;
     } else {
-        explanation = `Exact Split Pot (${pot} Chips)! Both Hero and Villain play the exact same best 5-card hand: ${heroEval.name}.`;
+        explanation = `Both players have ${heroEval.name}. Their best five cards tie in rank, so each gets ${pot / 2} chips.`;
     }
 
     const winningCards =
@@ -733,7 +734,6 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
     const [streak, setStreak] = useState(0);
     const [bestStreak, setBestStreak] = useState(0);
     const [localSound, setLocalSound] = useState(soundEnabled);
-    const [roundCompleteBanner, setRoundCompleteBanner] = useState(false);
     const completedRef = useRef(false);
 
     // Endless Live Deck state
@@ -858,7 +858,6 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
 
             if (nextAnswered >= ROUND_TARGET && !completedRef.current) {
                 completedRef.current = true;
-                setRoundCompleteBanner(true);
                 playSfx('mastery');
                 persistEndlessRun(nextScore, nextAnswered, nextBest, true);
             } else if (nextAnswered >= ROUND_TARGET && nextAnswered % 5 === 0) {
@@ -887,7 +886,6 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
 
         if (nextAnswered >= ROUND_TARGET && !completedRef.current) {
             completedRef.current = true;
-            setRoundCompleteBanner(true);
             playSfx('mastery');
             persistCuratedRunAndComplete(nextScore, nextAnswered, nextBest);
         }
@@ -939,7 +937,6 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
             setEndlessAnswered(0);
             setEndlessStreak(0);
             setEndlessBestStreak(0);
-            setRoundCompleteBanner(false);
             return;
         }
         completedRef.current = false;
@@ -950,18 +947,17 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
         setAnswered(0);
         setStreak(0);
         setBestStreak(0);
-        setRoundCompleteBanner(false);
     };
 
-    const handleCopyDuelLink = () => {
+    const [manualLink, setManualLink] = useState('');
+    const handleCopyDuelLink = async () => {
         haptic('light');
         const nextSeed = duelSeed || Math.floor(100000 + Math.random() * 899999);
         const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
         const url = `${origin}/hub/training/academy?challenge=showdown&seed=${nextSeed}`;
-        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(url).catch(() => {});
-        }
-        setDuelCopied(true);
+        const copied = await copyLabText(url);
+        setManualLink(copied ? '' : url);
+        setDuelCopied(copied);
         setTimeout(() => setDuelCopied(false), 3000);
     };
 
@@ -1518,8 +1514,14 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                         onClick={handleCopyDuelLink}
                     >
                         {duelCopied ? <Check size={14} /> : <Share2 size={14} />}
-                        <span>{duelCopied ? 'Duel Link Copied!' : 'Challenge A Friend (5-Hand Duel)'}</span>
+                        <span aria-live="polite">{duelCopied ? 'Duel Link Copied!' : 'Challenge A Friend (5-Hand Duel)'}</span>
                     </button>
+                {manualLink && (
+                    <label role="status">
+                        Copy This Challenge Link Manually
+                        <input readOnly value={manualLink} onFocus={event => event.target.select()} />
+                    </label>
+                )}
                     <button
                         type="button"
                         className="sj-icon-btn"
@@ -1614,12 +1616,12 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true, scoreOwner =
                 </div>
             </div>
 
-            {roundCompleteBanner && (
+            {activeAnswered >= ROUND_TARGET && (
                 <div className="sj-complete-banner" role="status">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <Award size={18} />
                         {isEndless
-                            ? `5-Hand Live Deck Milestone Complete! A Run Is Recorded Every Five Hands When Signed In And Connected.`
+                            ? `Five Hands Played · Sign In To Save Live Deck Results.`
                             : `5-Hand Showdown Round Complete! Keep Judging All ${countLabel(PUZZLES.length, 'Hand')} To Sharpen Your Eye.`}
                     </span>
                 </div>

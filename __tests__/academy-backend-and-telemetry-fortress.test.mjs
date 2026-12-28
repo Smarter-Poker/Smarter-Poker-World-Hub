@@ -193,7 +193,26 @@ function createAcademyGradeHandler(deps = {}) {
   };
 }
 const { createAcademyLabRunHandler } = loadNextApiModule('pages/api/training/academy/lab-run.js');
-const { loadAcademyProgressSnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
+const { loadAcademyProgressSnapshot, dailyStudySnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
+
+test('daily study counts only the correct receipt types on the current Chicago day', () => {
+  const now = new Date('2027-01-01T05:55:00Z');
+  const prior = '2026-12-31T05:55:00Z';
+  const recent = '2027-01-01T03:01:00Z';
+  const empty = { date: '2026-12-31', warmup: false, lesson: false, assessment: false };
+  assert.deepEqual(dailyStudySnapshot([
+    { status: 'completed', completed_at: prior },
+    { status: 'in_progress', completed_at: recent },
+    { status: 'completed', completed_at: 'invalid' },
+  ], [{ assessment_type: 'placement', graded_at: recent }], [{ assessment_type: 'warmup', graded_at: prior }], now), empty);
+  const attempts = [{ assessment_type: 'phase_exam', target_id: 'phase-4', graded_at: recent }];
+  const warmups = [{ assessment_type: 'warmup', graded_at: recent }];
+  const lessons = [{ status: 'completed', completed_at: recent }];
+  assert.deepEqual(dailyStudySnapshot(lessons, attempts, warmups, now),
+    { ...empty, warmup: true, lesson: true, assessment: true });
+  assert.deepEqual(dailyStudySnapshot(lessons, attempts, warmups, new Date('2027-01-01T06:00:00Z')),
+    { ...empty, date: '2027-01-01' });
+});
 const { ALLOWED_EVENT_TYPES, createAcademyTelemetryHandler } = loadNextApiModule(
   'pages/api/training/academy/telemetry.js'
 );

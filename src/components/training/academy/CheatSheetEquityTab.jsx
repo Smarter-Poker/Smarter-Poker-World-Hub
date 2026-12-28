@@ -1164,19 +1164,19 @@ export function SidePotSplitterPanel() {
     uncalledDetail =
       uncalledReturned > 0
         ? `Returned To Deepest Stack (${deepPotPlayer.label}) - ${maxStack} - ${midStack}`
-        : `Returned To Deepest Stack (${deepPotPlayer.label}) - 0 Uncalled`;
+        : `No Uncalled Chips To Return`;
   } else if (activePotPlayers.length === 2) {
     const [activeShort, activeDeep] = activePotPlayers;
     const satOutLabel = inactivePotPlayers[0]?.label || 'Short Stack';
     mainPot = activeShort.stack * 2;
     sidePot1 = 0;
     uncalledReturned = activeDeep.stack - activeShort.stack;
-    mainPotDetail = `Eligible: 2 Active Players (${activeShort.label}, ${activeDeep.label}) - ${activeShort.stack} X 2 (${satOutLabel} Has 0 Stack / Folded)`;
+    mainPotDetail = `Eligible: 2 Active Players (${activeShort.label}, ${activeDeep.label}) - ${activeShort.stack} X 2 (${satOutLabel} Has No Chips Committed)`;
     sidePotDetail = `No Side Pot With 2 Active Players (${satOutLabel} Not In Pot)`;
     uncalledDetail =
       uncalledReturned > 0
         ? `Returned To Deeper Stack (${activeDeep.label}) - ${activeDeep.stack} - ${activeShort.stack}`
-        : `Returned To Deeper Stack (${activeDeep.label}) - 0 Uncalled`;
+        : `No Uncalled Chips To Return`;
   } else if (activePotPlayers.length === 1) {
     const [onlyActive] = activePotPlayers;
     mainPot = 0;
@@ -1184,7 +1184,7 @@ export function SidePotSplitterPanel() {
     uncalledReturned = onlyActive.stack;
     mainPotDetail = `No Contested Main Pot (Only ${onlyActive.label} Has Chips Committed)`;
     sidePotDetail = 'No Side Pot With 1 Active Stack';
-    uncalledDetail = `Full Stack Returned Uncalled To ${onlyActive.label} (${onlyActive.stack} Play Credits)`;
+    uncalledDetail = `Full Stack Returned Uncalled To ${onlyActive.label} (${countLabel(onlyActive.stack, 'Play Credit')})`;
   }
 
   const totalCommitted = safeA + safeB + safeC;

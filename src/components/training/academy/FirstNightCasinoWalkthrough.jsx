@@ -69,7 +69,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'ask-dealer',
         label: 'Tap a seated dealer on the shoulder mid-hand to ask for a seat',
         feedback:
-          'Beginner Trap: Dealers manage the active pot and cannot add names to the board. The podium desk (brush) handles all seating smoothly.',
+          'The dealer is running a hand. Ask the staff at the podium to put your name on the waiting list.',
       },
       {
         id: 'wait-silently',
@@ -85,14 +85,14 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
     title: 'Buying Chips At The Cage Or Brush',
     subtitle: 'Table Buy-In Minimums & Keeping Large Chips Visible',
     scenario:
-      'Your name is called for Seat 4 in a 1/2 no-limit game. You buy in for 200 chips, or 100 big blinds. How should you arrange your stack?',
+      'Your name is called for Seat 4 in a 1/2 no-limit game. You buy chips worth 200, or 100 big blinds. How should you arrange your stack?',
     optimalId: 'visible-big-chips',
     choices: [
       {
         id: 'visible-big-chips',
         label: 'Stack chips cleanly in neat stacks of 20 with your highest-denomination chips clearly visible in front',
         feedback:
-          'Pro habit right away! Stacking in 20s makes counting effortless, and cardroom rules require your largest chips to remain clearly visible at all times.',
+          'Stacks of 20 are easy to count. Keep high denominations visible so others can estimate how much you have.',
       },
       {
         id: 'hide-green',
@@ -110,7 +110,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'keep-rack',
         label: 'Leave your entire buy-in sitting inside the plastic chip rack throughout the session',
         feedback:
-          'Beginner Trap: Players must remove chips from the rack onto the felt once seated so the dealer and opponents can clearly see active chips in play.',
+          'Many rooms require chips to be out of the rack during play. Follow the dealer’s instructions and keep the whole stack visible.',
       },
     ],
   },
@@ -153,7 +153,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
     id: 'scene-4-verbal-raises',
     number: 4,
     title: 'Verbalizing Raises & Avoiding String Bets',
-    subtitle: 'One-Chip Rule & Saying "Raise" Before Touching Chips',
+    subtitle: 'One-Chip Rule & Declaring Your Raise Before Betting',
     scenario:
       'A player bets 10 units on the flop. You have Top Pair and want to raise to 30 using a single large 100-unit chip. How do you guarantee your raise stands?',
     optimalId: 'say-raise-first',
@@ -168,7 +168,7 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         id: 'two-trips',
         label: 'Push 10 units forward to call, then reach back to your stack to add 20 more',
         feedback:
-          'Beginner Trap: Reaching back twice without speaking first is an illegal String Bet - only the initial 10-unit call will be allowed.',
+          'Beginner Trap: The first motion calls 10. Reaching back for more chips without declaring a raise first is a string raise.',
       },
       {
         id: 'say-raise-first',
@@ -717,7 +717,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
             }}
           >
             <Clock size={14} aria-hidden="true" />
-            <span>Spoken Live Dealer Shot-Clock ({clockScore}/5 Live Ready)</span>
+            <span>Spoken Live Dealer Shot-Clock ({clockScore}/{DEALER_SHOT_CLOCK_CALLOUTS.length} Correct)</span>
           </button>
         </div>
 
@@ -793,13 +793,13 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 }}
               >
                 <span>
-                  {clockScore}/5 Live Ready
+                  {clockScore}/{DEALER_SHOT_CLOCK_CALLOUTS.length} Correct
                   {clockBestScore > 0 ? ` · Best ${clockBestScore}/5` : ''}
                 </span>
               </span>
               <span
                 role="timer"
-                aria-label={`${clockTimeLeft} seconds remaining`}
+                aria-label={`${clockTimeLeft} ${clockTimeLeft === 1 ? 'second' : 'seconds'} remaining`}
                 style={{
                   padding: '5px 10px',
                   borderRadius: 6,
@@ -847,14 +847,14 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                     Spoken Shot-Clock Complete
                   </div>
                   <strong style={{ fontSize: 18, color: '#F8FAFC' }}>
-                    Final Score: {clockScore}/5 Live Ready
+                    Final Score: {clockScore}/{DEALER_SHOT_CLOCK_CALLOUTS.length} Correct
                   </strong>
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-                {clockScore >= 4
+                {clockScore === DEALER_SHOT_CLOCK_CALLOUTS.length
                   ? 'Ice-cold live composure! You handled verbal declarations, the One-Chip Rule, string motions, river etiquette, and all-in card reveals under an 8-second clock.'
-                  : 'Solid rehearsal! Run the 5 dealer callouts one more time until all 5 verbal and chip rules feel automatic before sitting down at a live table.'}
+                  : 'Review the rulings you missed, then try the dealer callouts again.'}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                 <button
@@ -1086,7 +1086,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                         ? `Sharp Live Response! (${clockTimeLeft}s Left On Shot Clock)`
                         : isCurrentClockTimeout
                           ? 'Shot Clock Expired (0s) - Review The Official Dealer Ruling'
-                          : 'Rookie Mistake Caught - Review The Official Dealer Ruling'}
+                          : 'Review The Ruling'}
                     </span>
                   </div>
                   <p style={{ margin: 0, fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.55 }}>
@@ -1225,7 +1225,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
           </div>
 
           <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-            You Now Know How To Join A Waitlist At The Podium, Stack Chips Cleanly With Big Chips In Front, Wait For The Big Blind, Protect Raises Verbally, Guard Your Cards, And Tip Or Color Up Like A Seasoned Regular.
+            You Practiced Joining A Waiting List, Stacking Chips, Posting Blinds, Declaring Raises, Protecting Your Cards And Leaving Between Hands. Review Any Decisions You Missed Before Your First Visit.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -1375,7 +1375,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 <span>
                   {isOptimal
                     ? 'Optimal Table Etiquette!'
-                    : 'Reassuring Coach Correction - Now You Will Never Make This Rookie Mistake'}
+                    : 'Review The Ruling Before Your Next Hand'}
                 </span>
               </div>
 

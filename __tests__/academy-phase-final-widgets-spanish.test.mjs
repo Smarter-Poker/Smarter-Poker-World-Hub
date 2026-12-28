@@ -53,11 +53,13 @@ test('the deck and chips preserve suit, rank, denomination and stakes across lan
   await w.click('Rey de corazones');
   assert.match(w.text(), /Rey de corazones/);
   assert.deepEqual(w.cards(), [['Kh', 'es']]);
-  await w.click('25 fichasVerde');
+  await w.click('Ficha de 25Verde');
   await w.click('Entrada 1/3');
   assert.match(w.text(), /4 verdes \(100\) \+ 40 rojas \(200\) = 300/);
   await w.english();
   assert.match(w.text(), /King Of Hearts/);
+  assert.match(w.text(), /Value: 25Emerald/);
+  assert.doesNotMatch(w.text(), /25 Chips/);
   assert.match(w.text(), /4 Emerald \(100\) \+ 2 Red Barrels \(200\)/);
 });
 

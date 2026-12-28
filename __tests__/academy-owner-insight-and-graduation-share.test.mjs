@@ -426,7 +426,7 @@ test('reminder copy names cards from the lessons just finished, and is unchanged
   const by = Object.fromEntries(out.reminders.map((r) => [r.userId, r]));
   assert.equal(by[uid(1)].kind, 'streak');
   assert.equal(by[uid(1)].recentDueCount, 2);
-  assert.equal(by[uid(1)].body, '2 review cards from the lessons you just finished are due, plus 1 more. Three minutes keeps your 4 day streak.');
+  assert.equal(by[uid(1)].body, '2 review cards from the lessons you just finished are due, plus 1 more. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
   assert.equal(by[uid(2)].kind, 'review');
   assert.equal(by[uid(2)].title, 'A Review Card From The Lessons You Just Finished');
   assert.equal(by[uid(2)].body, '1 review card from the lessons you just finished is due. A short review now keeps it fresh.');
@@ -470,9 +470,9 @@ test('runner: reads the recent lesson bounded per chunk, keeps the channel, and 
   const one = sent.find((s) => s.userId === uid(1));
   const two = sent.find((s) => s.userId === uid(2));
   assert.equal(one.type, 'academy_reminder');
-  assert.equal(one.body, '1 review card from the lessons you just finished is due. Three minutes keeps your 4 day streak.');
+  assert.equal(one.body, '1 review card from the lessons you just finished is due. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
   assert.deepEqual(one.data, { source: 'academy_retention_reminder', reminder_date: '2026-12-04', kind: 'streak', streak_days: 4, due_cards: 1, recent_due_cards: 1, recent_course_id: 'course-1-2' });
-  assert.equal(two.body, '1 review card is due. Three minutes keeps your 4 day streak.', 'a card from another phase gets the plain copy');
+  assert.equal(two.body, '1 review card is due. Finish a new lesson or complete a lab today to extend your streak of 4 days.', 'a card from another phase gets the plain copy');
   assert.equal(two.data.recent_due_cards, undefined);
   const progressReads = db.calls.filter((c) => c.table === 'academy_lesson_progress');
   assert.equal(progressReads.length, 1);
@@ -484,7 +484,7 @@ test('runner: reads the recent lesson bounded per chunk, keeps the channel, and 
   const out2 = await runAcademyRetentionReminders(fakeDb(failing), { notify: async (_sb, a) => { sent2.push(a); return { ok: true }; }, now: NOW });
   assert.equal(out2.sent, 2, 'a failed recent-lesson read never costs a reminder');
   assert.equal(out2.chunksSkipped, 0);
-  assert.equal(sent2.find((s) => s.userId === uid(1)).body, '1 review card is due. Three minutes keeps your 4 day streak.');
+  assert.equal(sent2.find((s) => s.userId === uid(1)).body, '1 review card is due. Finish a new lesson or complete a lab today to extend your streak of 4 days.');
 });
 
 // ---------------------------------------------------------------------------

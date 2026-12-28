@@ -432,9 +432,9 @@ function generateProceduralPotOddsHand(handNum) {
       ];
       return {
         drawType: 'Gutshot Straight Draw',
-        title: `Gutshot Inside Straight On The ${isFlop ? 'Flop' : 'Turn'}`,
+        title: `Gutshot Straight Draw On The ${isFlop ? 'Flop' : 'Turn'}`,
         cleanOuts: 4,
-        outsNote: 'Only one single rank fills the inside gap of your straight (4 unseen cards = 4 clean outs).',
+        outsNote: 'Only one rank fills the gap in your straight. All four cards of that rank are unseen.',
         hero,
         board,
       };
@@ -502,21 +502,13 @@ function generateProceduralPotOddsHand(handNum) {
   // Pick realistic pot (20-180 Chips, step 10) and bet (10-150 Chips, step 5) with balanced +EV/-EV decisions
   const pot = (Math.floor(Math.random() * 17) + 2) * 10;
   const wantCall = Math.random() < 0.5;
-  let bet = 20;
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    const candidate = (Math.floor(Math.random() * 29) + 2) * 5; // 10..150 Chips
-    const req = requiredEquity(candidate, pot);
-    const diff = exactEq - req;
-    if (Math.abs(diff) >= 0.018 && (wantCall ? diff > 0 : diff < 0)) {
-      bet = candidate;
-      break;
-    }
-    if (attempt === 24) {
-      // Deterministic clean fallback inside 10..150 Chips
-      const targetMult = wantCall ? 0.25 : 1.1;
-      bet = Math.max(10, Math.min(150, Math.round((pot * targetMult) / 5) * 5));
-    }
-  }
+  // The two-answer drill must never grade a break-even decision as profitable.
+  // Some draws cannot get the requested side of the price at any available bet.
+  const candidates = Array.from({ length: 29 }, (_, i) => 10 + 5 * i);
+  const edge = amount => exactEq - requiredEquity(amount, pot);
+  const clear = candidates.filter(amount => Math.abs(edge(amount)) >= 0.018);
+  const preferred = clear.filter(amount => (edge(amount) > 0) === wantCall);
+  const bet = pickRandom(preferred.length ? preferred : clear);
 
   return {
     id: `proc-${handNum}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -701,7 +693,9 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
   const [curatedStreak, setCuratedStreak] = useState(0);
   const [curatedBestStreak, setCuratedBestStreak] = useState(0);
   const [finishedAll, setFinishedAll] = useState(false);
-  const [completionFired, setCompletionFired] = useState(false);
+  const [completedModes, setCompletedModes] = useState({});
+  const completionFired = Boolean(completedModes[activeTab]);
+  const setCompletionFired = value => setCompletedModes(previous => ({ ...previous, [activeTab]: value }));
 
   const playSfx = useCallback(
     (name) => {
@@ -1231,7 +1225,11 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               }}
             >
               {completionFired && <Award size={14} />}
-              {completedIds.size} / 6 Hands To Complete ({completedIds.size} Of {SCENARIOS.length} Played)
+              {activeTab === 'sandbox' ? 'Explore Pot Odds' : activeTab === 'icm'
+                ? `${icmAnswered} Of ${ICM_SPOTS.length} ICM Spots Played`
+                : activeTab === 'endless'
+                ? `${countLabel(procAnswered, 'Hand')} Played · Goal 6`
+                : `${completedIds.size} Of ${countLabel(SCENARIOS.length, 'Hand')} Played · Goal 6`}
             </span>
           </div>
         </div>
@@ -1574,7 +1572,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               onClick={handleRestartIcm}
             >
               <RotateCcw size={16} />
-              <span>Replay All 8 ICM Spots</span>
+              <span>Replay All {ICM_SPOTS.length} ICM Spots</span>
             </button>
           </div>
         )}
@@ -2392,16 +2390,16 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               {correctDecisions} / {SCENARIOS.length} Correct Calls &amp; Folds
             </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
-              All 10 Pot Odds Scenarios Completed
+              All {countLabel(SCENARIOS.length, 'Pot Odds Scenario')} Completed
             </div>
             <p style={{ margin: 0, maxWidth: 500, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#cbd5e1' }}>
               Here The Call Buys Every Remaining Card And Each Listed Out Wins. In A Live Hand, Allow For Later Bets, Ties And Draws That Can Still Lose.
-              Experiment With Any Bet Size In The Sandbox Tab Or Replay The 10-Hand Gauntlet.
+              Experiment With Any Bet Size In The Sandbox Tab Or Replay The {countLabel(SCENARIOS.length, 'Hand')}.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 6 }}>
               <button type="button" className="sp-po-primary-btn" onClick={handleRestartTrainer}>
                 <RotateCcw size={16} />
-                <span>Replay All 10 Hands</span>
+                <span>Replay All {countLabel(SCENARIOS.length, 'Hand')}</span>
               </button>
               <button
                 type="button"
@@ -2504,7 +2502,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   <label htmlFor="sp-po-outs" style={{ fontWeight: 700, color: '#cbd5e1' }}>
                     Your Clean Outs
                   </label>
-                  <strong style={{ color: '#00D4FF' }}>{sbOuts} Outs</strong>
+                  <strong style={{ color: '#00D4FF' }}>{countLabel(sbOuts, 'Out')}</strong>
                 </div>
                 <input
                   id="sp-po-outs"

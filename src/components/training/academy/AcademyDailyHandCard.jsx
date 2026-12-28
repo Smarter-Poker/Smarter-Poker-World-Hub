@@ -39,7 +39,7 @@ import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTh
 import { shareOrCopy } from '../../../lib/academy/shareUtils';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 
-const DAILY_HAND_STORAGE_KEY = 'sp_academy_daily_hand_v1';
+import { DAILY_HAND_STORAGE_KEY, loadSavedDailyMap, savedDailyHand } from './dailyHandHistory.mjs';
 const PUZZLE_EPOCH_OFFSET = 20747; // 2026-12-02 UTC => Daily Hand #42
 
 export const DAILY_HANDS = Object.freeze([
@@ -1458,21 +1458,10 @@ function getChicagoDayContext(nowMs = Date.now()) {
   return { dayNumber, dateKey, handIndex, puzzleNumber };
 }
 
-function loadSavedDailyMap() {
-  const raw = safeGetItem(DAILY_HAND_STORAGE_KEY);
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 function saveDailyEntry(dateKey, entry) {
-  const map = loadSavedDailyMap();
+  const map = loadSavedDailyMap(safeGetItem);
   const next = { ...map, [dateKey]: entry };
-  // Keep only most recent 30 UTC days
+  // Keep only most recent 30 Chicago days
   const keys = Object.keys(next).sort().slice(-30);
   const trimmed = {};
   for (const k of keys) trimmed[k] = next[k];
@@ -1495,17 +1484,12 @@ export default function AcademyDailyHandCard() {
   useEffect(() => {
     const freshCtx = getChicagoDayContext();
     setDayCtx(freshCtx);
-    const savedMap = loadSavedDailyMap();
-    const todaySaved = savedMap[freshCtx.dateKey];
-    if (
-      todaySaved &&
-      todaySaved.handId === (DAILY_HANDS[freshCtx.handIndex]?.id || '') &&
-      Array.isArray(todaySaved.picks) &&
-      todaySaved.picks.length === 3 &&
-      todaySaved.picks.every((p) => typeof p === 'string')
-    ) {
-      setPicks(todaySaved.picks);
-      setStreetIdx(2);
+    const saved = savedDailyHand(safeGetItem, freshCtx.dateKey);
+    const current = DAILY_HANDS[freshCtx.handIndex];
+    if (saved?.handId === current.id &&
+        current.streets.every((street, i) => street.choices.some(choice => choice.id === saved.picks[i]))) {
+      setPicks(saved.picks);
+      setStreetIdx(current.streets.length - 1);
     }
   }, []);
 
@@ -1563,14 +1547,14 @@ export default function AcademyDailyHandCard() {
 
   const shareGridText = useMemo(() => {
     const squares = streetResults.map((ok) => (ok ? '🟩' : '🟧')).join('');
-    return `Smarter.Poker Daily Hand #${dayCtx.puzzleNumber} (${dayCtx.dateKey}) - ${optimalCount}/3 Coach Picks Matched ${squares} Play Free: https://smarter.poker/hub/training/academy`;
+    return `Smarter.Poker Daily Hand #${dayCtx.puzzleNumber} (${dayCtx.dateKey}) - ${optimalCount}/${streetResults.length} Coach Picks Matched ${squares}`;
   }, [dayCtx.puzzleNumber, dayCtx.dateKey, optimalCount, streetResults]);
 
   async function handleCopyShareGrid() {
     const result = await shareOrCopy({
       title: `Smarter.Poker Daily Hand #${dayCtx.puzzleNumber}`,
       text: shareGridText,
-      url: 'https://smarter.poker/hub/training/academy',
+      url: 'https://smarter.poker/hub/poker-academy?tab=practice#daily-hand-of-the-day',
     });
     if (result?.cancelled) {
       return;
@@ -1829,7 +1813,7 @@ export default function AcademyDailyHandCard() {
                     gap: 6,
                   }}
                 >
-                  <span>Continue To {hand.streets[streetIdx + 1]?.name}</span>
+                  <span>{isCurrentOptimal ? 'Continue To' : 'Follow The Coach’s Line To The'} {hand.streets[streetIdx + 1]?.name}</span>
                   <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </div>
@@ -1858,12 +1842,12 @@ export default function AcademyDailyHandCard() {
                   Daily Hand #{dayCtx.puzzleNumber} Complete · {dayCtx.dateKey}
                 </div>
                 <strong style={{ fontSize: 18, fontWeight: 900, color: '#F8FAFC' }}>
-                  {optimalCount}/3 Coach Picks Matched
+                  {optimalCount}/{streetResults.length} Coach Picks Matched
                 </strong>
               </div>
             </div>
 
-            <div style={{ fontSize: 22, letterSpacing: 4 }} aria-label={`Result grid ${optimalCount} of 3`}>
+            <div style={{ fontSize: 22, letterSpacing: 4 }} role="img" aria-label={`Matched ${optimalCount} of ${streetResults.length} coach picks`}>
               {streetResults.map((ok) => (ok ? '🟩' : '🟧')).join('')}
             </div>
           </div>

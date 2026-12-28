@@ -11,27 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Award, Calendar, CheckCircle2, Lock, Play } from 'lucide-react';
 import { academyCourseOrder } from '../../../lib/academy/courseOrder.mjs';
-import { ACADEMY_PHASES, CAPSTONE_EXAM, getCourseById, getLessonsForDay } from '../../../content/academy/curriculum';
-
-const BOSS_EXAM_DAYS = {
-  5: { id: 'phase-1', title: 'Phase 1 Boss Exam: Rules & Mechanics', phaseNumber: 1 },
-  10: { id: 'phase-2', title: 'Phase 2 Boss Exam: Casino Rules & Etiquette', phaseNumber: 2 },
-  16: { id: 'phase-3', title: 'Phase 3 Boss Exam: Preflop & Poker Math', phaseNumber: 3 },
-  23: { id: 'phase-4', title: 'Phase 4 Boss Exam: Postflop Tactics', phaseNumber: 4 },
-  30: { id: 'phase-5', title: 'Phase 5 Boss Exam: Winning Player & Mindset', phaseNumber: 5 },
-};
-
-const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
-
-function dayAssessments(day, lessons) {
-  const exams = lessons.flatMap(lesson => {
-    const course = getCourseById(lesson.courseId);
-    return course?.lessons.at(-1)?.id === lesson.id ? [{ id: course.id, title: `Course ${course.number} Quiz` }] : [];
-  });
-  if (BOSS_EXAM_DAYS[day]) exams.push(BOSS_EXAM_DAYS[day]);
-  if (day === 30) exams.push({ id: CAPSTONE_EXAM.id, title: CAPSTONE_EXAM.title });
-  return exams;
-}
+import { assessmentComplete, studyDays, studyDayComplete } from './studyCalendar.mjs';
 
 function CalendarRow({ href, style, children }) {
   return href ? <Link href={href} style={style}>{children}</Link>
@@ -44,7 +24,7 @@ export default function ThirtyDayCalendarStrip({
   bestScores = {},
   courseOrder,
 }) {
-  const [selectedDay, setSelectedDay] = useState(Math.min(30, Math.max(1, Number(currentDay) || 1)));
+  const [selectedDay, setSelectedDay] = useState(Math.min(30, Math.max(1, Math.trunc(Number(currentDay)) || 1)));
   const userPickedRef = useRef(false);
   const order = useMemo(() => courseOrder || academyCourseOrder(completedLessonIds, bestScores), [courseOrder, completedLessonIds, bestScores]);
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
@@ -52,16 +32,11 @@ export default function ThirtyDayCalendarStrip({
   // Sync to learner's real server-loaded currentDay unless they manually selected another day
   useEffect(() => {
     if (!userPickedRef.current) {
-      setSelectedDay(Math.min(30, Math.max(1, Number(currentDay) || 1)));
+      setSelectedDay(Math.min(30, Math.max(1, Math.trunc(Number(currentDay)) || 1)));
     }
   }, [currentDay]);
 
-  const selectedLessons = useMemo(() => getLessonsForDay(selectedDay), [selectedDay]);
-  const selectedExams = dayAssessments(selectedDay, selectedLessons);
-  const selectedPhase = useMemo(
-    () => ACADEMY_PHASES.find((p) => selectedDay >= p.dayRange[0] && selectedDay <= p.dayRange[1]) || ACADEMY_PHASES[0],
-    [selectedDay]
-  );
+  const { lessons: selectedLessons, exams: selectedExams, phase: selectedPhase } = studyDays[selectedDay - 1];
 
   return (
     <section
@@ -97,13 +72,10 @@ export default function ThirtyDayCalendarStrip({
           gap: 6,
         }}
       >
-        {DAYS.map((day) => {
-          const dayLessons = getLessonsForDay(day);
-          const exams = dayAssessments(day, dayLessons);
-          const exam = BOSS_EXAM_DAYS[day];
-          const allLessonsDone = dayLessons.every((l) => completedSet.has(l.id));
-          const examDone = exams.every(item => bestScores[item.id]?.passed);
-          const isComplete = (dayLessons.length > 0 || Boolean(exam)) && allLessonsDone && examDone;
+        {studyDays.map(plan => {
+          const { day, exams } = plan;
+          const exam = exams.length > 0;
+          const isComplete = studyDayComplete(plan, completedSet, bestScores);
           const isToday = day === currentDay;
           const isSelected = day === selectedDay;
 
@@ -134,6 +106,8 @@ export default function ThirtyDayCalendarStrip({
               type="button"
               role="tab"
               aria-selected={isSelected}
+              aria-label={[`Day ${day}`, ...exams.map(item => item.title), isComplete && 'Complete'].filter(Boolean).join(', ')}
+              aria-current={isToday ? 'date' : undefined}
               aria-controls="thirty-day-agenda-panel"
               onClick={() => {
                 userPickedRef.current = true;
@@ -254,7 +228,7 @@ export default function ThirtyDayCalendarStrip({
                 <span>{selectedExam.title}</span>
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <span>{bestScores[selectedExam.id]?.passed ? 'Review Exam' : order.canTakeAssessment(selectedExam.id) ? 'Open Exam' : 'Locked'}</span>
+                <span>{assessmentComplete(bestScores[selectedExam.id]) ? 'Review Exam' : order.canTakeAssessment(selectedExam.id) ? 'Open Exam' : 'Locked'}</span>
                 {order.canTakeAssessment(selectedExam.id) ? <ArrowRight size={13} aria-hidden="true" /> : <Lock size={13} aria-hidden="true" />}
               </span>
             </CalendarRow>

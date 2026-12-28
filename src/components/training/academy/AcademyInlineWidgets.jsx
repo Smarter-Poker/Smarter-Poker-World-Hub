@@ -146,6 +146,13 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
   const isBreakEven = Math.abs(exactEquity - breakEven) < Number.EPSILON;
   const isPlusEv = exactEquity > breakEven;
   const edgePct = (exactEquity - breakEven) * 100;
+  // Preserve a nonzero margin when ordinary one-decimal display would
+  // show a tie. All slider positions are distinguishable at five places.
+  const digits = isBreakEven ? 1 : [1, 2, 3, 4, 5].find(n =>
+    Number(Math.abs(edgePct).toFixed(n)) > 0 && pct(exactEquity, n) !== pct(breakEven, n)
+  ) || 5;
+  const margin = Math.abs(edgePct).toFixed(digits);
+  const difference = `${margin} Percentage ${Number(margin) === 1 ? 'Point' : 'Points'}`;
   const oddsRatio = ((potSize + facingBet) / Math.max(facingBet, 1)).toFixed(2);
 
   return (
@@ -362,7 +369,7 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         >
           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Exact Deck Math</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8', marginTop: 4 }}>
-            {pct(exactEquity, 1)}
+            {pct(exactEquity, digits)}
           </div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
             {street === 'flop' ? 'Hit By River (2 Cards)' : 'Hit On River (1 Card)'}
@@ -379,7 +386,7 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         >
           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Break-Even Pot Odds</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#F8FAFC', marginTop: 4 }}>
-            {pct(breakEven, 1)}
+            {pct(breakEven, digits)}
           </div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
             {oddsRatio}:1 Pot Price
@@ -405,8 +412,8 @@ export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
         {isBreakEven
           ? 'BREAK EVEN (0 EV). Calling and folding have the same expected value under these assumptions.'
           : isPlusEv
-          ? `CALL (+EV) - Your ${pct(exactEquity, 1)} Exact Equity Beats The ${pct(breakEven, 1)} Break-Even Threshold By ${edgePct.toFixed(1)} Percentage Points.`
-          : `FOLD (Call Is -EV) - Your ${pct(exactEquity, 1)} Exact Equity Falls Short Of The ${pct(breakEven, 1)} Break-Even Threshold By ${Math.abs(edgePct).toFixed(1)} Percentage Points.`}
+          ? `CALL (+EV) - Your ${pct(exactEquity, digits)} Exact Equity Beats The ${pct(breakEven, digits)} Break-Even Threshold By ${difference}.`
+          : `FOLD (Call Is -EV) - Your ${pct(exactEquity, digits)} Exact Equity Falls Short Of The ${pct(breakEven, digits)} Break-Even Threshold By ${difference}.`}
       </div>
     </section></PracticeLanguage>
   );
@@ -768,7 +775,7 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
         {insights && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
             <div style={{ padding: 10, borderRadius: 6, background: '#040D18', border: '1px solid rgba(148,163,184,0.16)' }}>
-              <div style={{ fontSize: 12, color: '#94A3B8' }}>100BB Net EV Edge</div>
+              <div style={{ fontSize: 12, color: '#94A3B8' }}>Net EV In A 100 BB Pot</div>
               <strong style={{ fontSize: 14, color: insights.netEv100BB < 0 ? '#F87171' : '#4ADE80' }}>{formatSigned(insights.netEv100BB)} BB</strong>
             </div>
             <div style={{ padding: 10, borderRadius: 6, background: '#040D18', border: '1px solid rgba(148,163,184,0.16)' }}>
@@ -796,11 +803,11 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
           <strong style={{ color: '#00D4FF' }}>Domination &amp; Equity Takeaway:</strong> {active.lessonNote}
         </div>
 
-        {insights?.stackDepthPlaybook?.[2] && (
+        {insights && (
           <div style={{ fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
             <ArrowRight size={14} color="#38BDF8" style={{ flexShrink: 0, marginTop: 3 }} aria-hidden="true" />
             <span>
-              <strong style={{ color: '#F8FAFC' }}>100BB Deep Note:</strong> {insights.stackDepthPlaybook[2].underdogPlan}
+              <strong style={{ color: '#F8FAFC' }}>All-In Equity And Stack Depth:</strong>{' '}<span>With 50 BB Each In A 100 BB Pot And No Fees, The Net EV Shown Is For The First Hand. Deeper Stacks Change How Much You Risk, But The Same Two Hands Keep The Same Preflop All-In Equity.</span>
             </span>
           </div>
         )}
@@ -812,6 +819,11 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
 /**
  * 4. Deterministic 100-Session Play-Credit Educational Variance Simulator
  */
+function signedBuyIns(value) {
+  const amount = Math.abs(value).toFixed(1);
+  return `${value < 0 ? '-' : '+'}${amount} ${Number(amount) === 1 ? 'Buy-In' : 'Buy-Ins'}`;
+}
+
 function createSeededRng(seed) {
   let a = seed >>> 0;
   return function next() {
@@ -1099,20 +1111,19 @@ export function InlineVarianceSimulator({ lang = 'en' } = {}) {
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>100-Session Result</div>
           <strong style={{ fontSize: 15, color: sim.actualEnd >= 0 ? '#4ADE80' : '#F87171' }}>
-            {sim.actualEnd >= 0 ? '+' : ''}
-            {sim.actualEnd.toFixed(1)} Buy-Ins
+            {signedBuyIns(sim.actualEnd)}
           </strong>
         </div>
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>Max Peak-To-Trough</div>
           <strong style={{ fontSize: 15, color: '#FCA5A5' }}>
-            -{sim.maxDownswing.toFixed(1)} Buy-Ins
+            {signedBuyIns(-sim.maxDownswing)}
           </strong>
         </div>
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>Expected EV Line</div>
           <strong style={{ fontSize: 15, color: '#38BDF8' }}>
-            +{sim.expectedEnd.toFixed(1)} Buy-Ins
+            {signedBuyIns(sim.expectedEnd)}
           </strong>
         </div>
         <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
@@ -1835,7 +1846,7 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
         }}
       >
         <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Chip Stack Visual For Your {effectiveRaise}-Chip Raise
+          {`Chip Stack Visual For Your ${effectiveRaise}-Chip Raise`}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
           {chipBreakdown.map((item) => (
@@ -1865,7 +1876,7 @@ export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
         }}
       >
         <strong style={{ color: '#60A5FA' }}>Short All-In (TDA Rule 49):</strong>{' '}
-        If A Short-Stacked Opponent Goes All-In For {shortAllInExample} Chips (A Smaller Increase Than The {raiseIncrement}-Chip Increment Needed To Reach {minLegalReRaise} Chips), The All-In Stands But Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For You If Nobody Else Raises. The Original Opener Still Faces Your Full Raise.
+        {`If A Short-Stacked Opponent Goes All-In For ${shortAllInExample} Chips (A Smaller Increase Than The ${raiseIncrement}-Chip Increment Needed To Reach ${minLegalReRaise} Chips), The All-In Stands But Does`}{' '}<strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For You If Nobody Else Raises. The Original Opener Still Faces Your Full Raise.
       </div>
     </section></PracticeLanguage>
   );
@@ -3527,7 +3538,7 @@ export function InlineTurnRiverDecisionTree({ lang = 'en' } = {}) {
           <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Minimum Defense (MDF)</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 4 }}>{pct(mdf, 1)}</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-            Defend Vs {activeSizing.label} Bet
+            {`Defend Vs ${activeSizing.label} Bet`}
           </div>
         </div>
 
@@ -4183,7 +4194,7 @@ export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
             </span>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD', textTransform: 'uppercase' }}>
-                {seatObj.label} Seat · {stackBb} BB Effective · {stageObj.pressureLabel}
+                {`${seatObj.label} Seat · ${stackBb} BB Effective · ${stageObj.pressureLabel}`}
               </div>
               <div style={{ fontSize: 12.5, color: '#CBD5E1' }}>
                 {seatObj.playersBehind} {seatObj.playersBehind === 1 ? 'Player' : 'Players'} Left To Act · Example Range Divisor {stageObj.factorText}

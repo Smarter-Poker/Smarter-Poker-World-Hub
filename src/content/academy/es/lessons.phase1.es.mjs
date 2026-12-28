@@ -962,7 +962,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       feedback: 'Las fichas de cash conservan su valor cuando te vas. En un torneo, tu puesto final determina el premio.',
     },
     transferExample: {
-      prompt: 'Entras a un torneo con 1,500 fichas y sales con 900. ¿Puedes cambiar esas fichas?',
+      prompt: 'Empiezas un torneo con 1,500 fichas. Te quedan 900 fichas. ¿Puedes cambiarlas por dinero si te retiras del torneo?',
       options: ['Sí', 'No'],
       explanation: 'Las fichas de torneo miden tu stack. Los premios siguen las reglas de pago del torneo.',
       retryExample: 'Un jugador de torneo con 3,000 fichas de torneo pide canjear la mitad en la caja. Esas fichas representan un stack de torneo. El premio depende de la tabla de pagos.',

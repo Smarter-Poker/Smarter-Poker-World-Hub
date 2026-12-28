@@ -216,6 +216,9 @@ const LessonVoiceBar = dynamic(() => import('./LessonVoiceBar'), {
 // the practice implementations into the server compilation.
 function EmptyPractice() { return null; }
 
+const AcademySeatView = typeof window === 'undefined' ? EmptyPractice : dynamic(
+  () => import('./AcademySeatView'), { ssr: false }
+);
 const SvgOvalPokerTable = typeof window === 'undefined' ? EmptyPractice : dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
   { ssr: false }
@@ -326,7 +329,7 @@ const FONT_SIZE_OPTIONS = [
   { id: 'xl', label: 'A++', ariaLabel: 'Extra Large Lesson Text Size' },
 ];
 
-function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBlindDeck = false) {
+function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBlindDeck = false, lang = 'en') {
   if (typeof text !== 'string' || !text) return text;
   if (!/[♠♥♦♣]/.test(text)) return <AcademyCopy text={text} />;
 
@@ -353,7 +356,7 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
       <span
         key={`${keyPrefix}-c-${partIdx}`}
         role="img"
-        aria-label={cardAccessibleName(rank, suit)}
+        aria-label={cardAccessibleName(rank, suit, lang)}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -528,13 +531,7 @@ function ReaderIllustration({ page, deckPrefs, ui }) {
   if (page.tableHighlight) {
     const { seats, highlightSeats, label, caption } = buildTableHighlightProps(page.tableHighlight);
     return <figure className={reader.table} aria-label={label || 'Table positions'}>
-      <div className={reader.seats}>
-        {seats.map((seat, index) => {
-          const angle = index * Math.PI * 2 / seats.length + Math.PI / 2;
-          return <span key={seat} className={reader.seat} data-active={highlightSeats.includes(seat)}
-            style={{ left: (50 + 41 * Math.cos(angle)) + '%', top: (50 + 40 * Math.sin(angle)) + '%' }}>{seat}</span>;
-        })}
-      </div>
+      <AcademySeatView seats={seats} active={highlightSeats} />
       {(caption || label) && <figcaption>{caption || label}</figcaption>}
     </figure>;
   }
@@ -1367,9 +1364,9 @@ export default function LessonCanvas({
     ? choiceNote(choiceNotes.notes, page.kind, page.question, choice) : null;
   const choiceFeedback = choiceWhy || feedback;
   const isLast = pageNumber === pages.length;
-  const deckPrefs = { fourColorDeck, colorBlindDeck };
+  const deckPrefs = { fourColorDeck, colorBlindDeck, lang: courseLang };
   const hasIllustration = Boolean(page.examples || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
-  const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
+  const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck, courseLang);
 
   const alreadyPassed = pageNumber < progress.frontier || progress.completed;
   const needsAnswer = page.question && choice !== answer && !alreadyPassed;
@@ -1682,14 +1679,14 @@ export default function LessonCanvas({
               {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
                 <p key={paragraphIndex} style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
                   <GlossaryText text={paragraph} maxHighlights={3}
-                    renderText={(value) => renderTextWithCardPills(value, fourColorDeck, `full-p-${idx}-${paragraphIndex}`, colorBlindDeck)} />
+                    renderText={(value) => renderText(value, `full-p-${idx}-${paragraphIndex}`)} />
                 </p>
               ))}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
             <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
               {section.bullets.map((b, bIdx) => (
-                <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`, colorBlindDeck)}</li>
+                <li key={bIdx}>{renderText(b, `bul-${idx}-${bIdx}`)}</li>
               ))}
             </ul>
           )}
@@ -1872,10 +1869,10 @@ export default function LessonCanvas({
               <Sparkles size={14} aria-hidden="true" /> {ui.mythBuster}
             </div>
             <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight, marginBottom: 6 }}>
-              <strong>{ui.myth}</strong> &ldquo;{renderTextWithCardPills(lesson.mythBuster.myth, fourColorDeck, 'myth', colorBlindDeck)}&rdquo;
+              <strong>{ui.myth}</strong> &ldquo;{renderText(lesson.mythBuster.myth, 'myth')}&rdquo;
             </div>
             <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-              <strong>{ui.truth}</strong> {renderTextWithCardPills(lesson.mythBuster.truth, fourColorDeck, 'truth', colorBlindDeck)}
+              <strong>{ui.truth}</strong> {renderText(lesson.mythBuster.truth, 'truth')}
             </div>
           </div>
         )}
@@ -1887,7 +1884,7 @@ export default function LessonCanvas({
                 <AlertTriangle size={14} aria-hidden="true" /> {ui.beginnerTrap}
               </div>
               <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
-                {renderTextWithCardPills(lesson.beginnerTrap, fourColorDeck, 'trap', colorBlindDeck)}
+                {renderText(lesson.beginnerTrap, 'trap')}
               </div>
             </div>
             <div>
@@ -1924,7 +1921,7 @@ export default function LessonCanvas({
                 <Lightbulb size={14} aria-hidden="true" /> {ui.winningHabit}
               </div>
               <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
-                {renderTextWithCardPills(lesson.proTip, fourColorDeck, 'protip', colorBlindDeck)}
+                {renderText(lesson.proTip, 'protip')}
               </div>
             </div>
             <div>
@@ -1994,7 +1991,7 @@ export default function LessonCanvas({
           </div>
           <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
             {lesson.keyTakeaways.map((k, idx) => (
-              <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`, colorBlindDeck)}</li>
+              <li key={idx}>{renderText(k, `tk-${idx}`)}</li>
             ))}
           </ul>
         </div>
@@ -2038,7 +2035,7 @@ export default function LessonCanvas({
               <span style={{ color: primaryTextColor }}><AcademyCopy text={activeLingo.shortDef} /></span>
               {activeLingo.example && (
                 <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
-                  <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`, colorBlindDeck)}
+                  <em>Example:</em> {renderText(activeLingo.example, `chip-${activeLingo.slug}`)}
                 </div>
               )}
             </div>

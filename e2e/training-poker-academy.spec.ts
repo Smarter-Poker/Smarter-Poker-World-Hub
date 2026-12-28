@@ -708,7 +708,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(plan.getByRole('heading', { name: 'First Week At The Tables' })).toBeVisible({ timeout: 30000 });
     await expect(plan.getByRole('list', { name: 'Your Seven Days' }).getByRole('listitem')).toHaveCount(7);
     await expect(plan.getByText('0 Of 7 Days Done')).toBeVisible();
-    await expect(plan.locator('[data-first-week-coaching="not_enough_hands"]')).toContainText("Play At Least 20 Hold'em Hands At Club Arena");
+    await expect(plan.locator('[data-first-week-coaching="not_enough_hands"]')).toContainText("Your Coach Needs At Least 20 Recent Hold'em Hands At Club Arena To Look For Patterns. Hands Available So Far · 0.");
     const complete = plan.getByRole('button', { name: 'Complete Day 1', exact: true });
     await expect(complete).toBeDisabled();
     await plan.getByRole('radio', { name: 'End the session and review a few hands later' }).check();
@@ -860,11 +860,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const radar = page.getByRole('region', { name: 'Rotating Dealer Button Position Radar' });
     await expect(radar.locator('[data-arena-seat]')).toHaveCount(6);
     await radar.getByRole('button', { name: 'Seat 4', exact: true }).click();
-    await expect(radar.locator('.pr-seat-btn.correct')).toHaveAccessibleName('Seat 4');
+    await expect(radar.locator('.pr-seat-btn.correct')).toHaveAccessibleName(/^Seat 4, Under The Gun \(UTG\)$/i);
     await radar.getByRole('button', { name: '9-Max Full Ring' }).click();
     await expect(radar.locator('[data-arena-seat]')).toHaveCount(9);
     await radar.getByRole('button', { name: 'Seat 9', exact: true }).click();
-    await expect(radar.getByRole('button', { name: 'Seat 9', exact: true })).toBeDisabled();
+    await expect(radar.getByRole('button', { name: 'Seat 9, Cutoff (CO)', exact: true })).toBeDisabled();
+    await expect(radar.locator('.pr-seat-btn.correct')).toHaveAccessibleName(/^Seat 4, Under The Gun \(UTG\)$/i);
     await expect(radar.locator('[data-arena-pot]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
   });

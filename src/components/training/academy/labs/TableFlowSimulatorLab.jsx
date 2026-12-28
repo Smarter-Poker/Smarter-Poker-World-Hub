@@ -270,7 +270,7 @@ function generateActionOrderQuestion(roundNum) {
                     category: 'Action Order',
                     street: 'Preflop',
                     activeSeats: ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'],
-                    prompt: 'Six Players Are Dealt Cards. Everyone Just Limps (Calls The Big Blind) With Zero Raises. Who Acts LAST Preflop?',
+                    prompt: 'Six Players Are Dealt Cards. Five Players Call The Big Blind. Who Has The Option To Check Or Raise?',
                     options,
                     answer,
                     explanation:
@@ -313,12 +313,12 @@ function generateActionOrderQuestion(roundNum) {
             activeSeats: sortedSeats,
             prompt: askFirst
                 ? `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Which Seat Acts FIRST?`
-                : `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Which Seat Acts LAST (In Position)?`,
+                : `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Who Acts Last On The First Pass Around The Table?`,
             options,
             answer,
             explanation: askFirst
                 ? `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} sits earliest clockwise from D and must act first on the ${street}.`
-                : `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} acts last on the ${street}, seeing every opponent act first.`,
+                : `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} acts last on the first pass. A bet or raise can send the action back around.`,
         };
     }
 
@@ -415,8 +415,9 @@ function generateActionOrderQuestion(roundNum) {
 
         const street = ['Flop', 'Turn', 'River'][Math.floor(Math.random() * 3)];
         const baseBets = [10, 15, 20, 25, 30, 40];
-        const increments = [15, 20, 25, 30, 40, 50];
         const initialBet = baseBets[Math.floor(Math.random() * baseBets.length)];
+        // This spot is a full raise. A smaller all-in would not reopen the action.
+        const increments = [15, 20, 25, 30, 40, 50].filter(amount => amount >= initialBet);
         const raiseInc = increments[Math.floor(Math.random() * increments.length)];
         const raiseTotal = initialBet + raiseInc;
         const minReraise = raiseTotal + raiseInc;
@@ -462,10 +463,10 @@ function generateActionOrderQuestion(roundNum) {
             category: 'Showdown Order',
             street: 'Showdown',
             activeSeats: [aggressor, caller, `River Bet ${betSize} Chips`],
-            prompt: `On The River, ${aggressor} Bets ${betSize} Chips And ${caller} Calls. Who Is Required To Table Their Cards FIRST At Showdown?`,
+            prompt: `${aggressor} Bets ${betSize} Chips On The River And ${caller} Calls. Both Have Chips Left. Under TDA Rules, Who Shows First If Nobody Volunteers?`,
             options,
             answer,
-            explanation: `At showdown, the last player to make an aggressive action (bet or raise) on the River must show first. Because ${aggressor} bet and ${caller} called, ${aggressor} tables first.`,
+            explanation: `At this non-all-in showdown, the last river bettor or raiser shows first if nobody volunteers. Because ${aggressor} bet and ${caller} called, ${aggressor} tables first.`,
         };
     }
 
@@ -489,7 +490,7 @@ function generateActionOrderQuestion(roundNum) {
             category: 'Showdown Order',
             street: 'Showdown',
             activeSeats: [firstSeat, secondSeat, 'River Checked'],
-            prompt: `On The River, Both ${firstSeat} And ${secondSeat} Check (No River Bet). Who Must Show FIRST At Showdown?`,
+            prompt: `${firstSeat} And ${secondSeat} Both Check The River. Under TDA Rules, Who Shows First If Nobody Volunteers?`,
             options,
             answer,
             explanation: `When the River checks through with no bet, showdown order follows normal postflop order clockwise from the Dealer Button - so ${firstSeat} shows first.`,
