@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { checkSettlementLock, sendLockedResponse } from '../../../src/lib/settlement-lock';
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { normalizeClubPurchaseRpcSuccess } from '../../../src/lib/store/clubCardCheckout.mjs';
@@ -146,6 +147,10 @@ export default async function handler(req, res) {
         reason: 'fulfillment_unavailable',
       });
     }
+
+    // No Diamonds are spent during the break. The buyer keeps the same request
+    // id, so trying again afterwards cannot charge twice.
+    if (await refuseWhileFrozen(supabase, res, { route: 'marketplace-purchase' })) return;
 
     // Bind the short response cache to the normalized intent. The permanent
     // financial reference intentionally remains key-only below, so a changed

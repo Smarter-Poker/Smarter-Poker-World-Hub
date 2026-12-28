@@ -4,7 +4,7 @@
  * /src/contracts/orb4_syndicate.ts
  *
  * Zod schemas for all ORB-4 domain payloads.
- * Used by union-wallet, settle-period, mint-chips, manage-union APIs.
+ * Used by union-wallet, mint-chips, manage-union APIs.
  * Any payload that fails validation is rejected with 400 before touching DB.
  * ═══════════════════════════════════════════════════════════════════
  */
@@ -101,19 +101,6 @@ export const WalletType = z.enum([
     'insurance_wallet',
     'spin_reserve_wallet',
 ]);
-
-// ─── UnionSettlement Contract ─────────────────────────────────
-export const UnionSettlementSchema = z.object({
-    clubId: UUID,
-    action: z.enum(['open', 'close', 'pay', 'pay_all', 'status', 'history', 'dispute', 'list_disputes', 'resolve_dispute']),
-    periodId: UUID.optional(),
-    commissionId: UUID.optional(),
-    reason: z.string().max(500).optional(),
-    invoiceId: UUID.optional(),
-    resolution: z.enum(['approve', 'reject']).optional(),
-}).strict();
-
-export type UnionSettlement = z.infer<typeof UnionSettlementSchema>;
 
 // ─── BBJ Payout Contract ──────────────────────────────────────
 export const BBJPayoutSchema = z.object({
@@ -318,10 +305,6 @@ export function validatePayload<T>(schema: z.ZodSchema<T>, body: unknown) {
 
 export function validateBBJPayout(body: unknown) {
     return validatePayload(BBJPayoutSchema, body);
-}
-
-export function validateSettlement(body: unknown) {
-    return validatePayload(UnionSettlementSchema, body);
 }
 
 export function validateMintChips(body: unknown) {

@@ -20,6 +20,7 @@ const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena/idempotency');
 const { logAudit, extractIP } = require('../../../src/lib/club-arena/auditLogger');
 const { safeErrorResponse } = require('../../../src/lib/club-arena/sanitize');
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 let _supabase = null;
@@ -111,6 +112,10 @@ export default async function handler(req, res) {
     } catch (authCheckErr) {
       return res.status(500).json({ success: false, error: 'Authorization check failed' });
     }
+
+    // The mint runs as the player, so the database refuses it during the break;
+    // the refused-mint notes below are written with the service key.
+    if (await refuseWhileFrozen(supabaseAdmin, res, { route: 'mint-chips' })) return;
 
     // MANDATE 3: Per-request cap (role-tiered)
     const requestCap = MINT_CAPS[callerRole] || MINT_CAPS.club_owner;

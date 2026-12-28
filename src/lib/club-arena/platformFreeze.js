@@ -35,10 +35,16 @@
  * CHECK 18 accepts. See record-rake.js.
  */
 
-/** Message a player sees. Title Case, no em dashes (Dan 2026-08-20). */
-const FROZEN_MESSAGE =
-  'The Platform Is Paused For Its Scheduled Maintenance Break. ' +
-  'Nothing Is Lost. Please Try Again When The Break Ends.';
+/**
+ * What a person sees. Title Case, no em dashes (Dan 2026-08-20), and the same
+ * sentence as PLATFORM_FROZEN_MESSAGE in Club Arena.
+ *
+ * It is the `error` field, because `error` is what every screen shows. The word
+ * a program checks is `code`. Until 2026-12-28 `error` held that word, and an
+ * owner who touched the Spin switch during the break was shown "platform_frozen".
+ */
+export const FROZEN_MESSAGE =
+  'The Platform Is On A Short Maintenance Break. Nothing Is Lost. Please Try Again In A Few Minutes.';
 
 /**
  * Answer 503 and return true when the platform is frozen (or unreadable).
@@ -71,7 +77,8 @@ export async function refuseWhileFrozen(supabase, res, { route } = {}) {
     );
     res.status(503).json({
       success: false,
-      error: 'freeze_unknown',
+      error: FROZEN_MESSAGE,
+      code: 'freeze_unknown',
       message: FROZEN_MESSAGE,
       retryable: true,
     });
@@ -81,7 +88,8 @@ export async function refuseWhileFrozen(supabase, res, { route } = {}) {
   if (frozen) {
     res.status(503).json({
       success: false,
-      error: 'platform_frozen',
+      error: FROZEN_MESSAGE,
+      code: 'platform_frozen',
       message: FROZEN_MESSAGE,
       retryable: true,
     });

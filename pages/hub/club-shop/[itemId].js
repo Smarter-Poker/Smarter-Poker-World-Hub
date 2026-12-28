@@ -607,6 +607,10 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
             'Your Signed-In Account Changed. The Original Purchase Still Needs Verification.'
           );
         }
+        if (body?.code === 'platform_frozen' || body?.code === 'freeze_unknown') {
+          setState({ kind: 'error', message: body.error });
+          return false;
+        }
         if (!response.ok || !body?.success) {
           const refusal = classifyClubPurchaseRefusal(response.status, body, {
             accountId: expectedAccountId,

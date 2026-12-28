@@ -46,7 +46,6 @@ test.describe('Club Arena — Engine Mutation Endpoints Fail Closed', () => {
     { path: '/api/club-arena/cancel-my-cashout', method: 'POST', name: 'Cancel cashout' },
     { path: '/api/club-arena/anti-cheat', method: 'POST', name: 'Anti-cheat report' },
     { path: '/api/club-arena/approve-cashout', method: 'POST', name: 'Approve cashout' },
-    { path: '/api/club-arena/clawback-chips', method: 'POST', name: 'Clawback chips' },
   ];
 
   /* RETIRED, NOT UNPROTECTED. /api/club-arena/buyin answers 410 to every

@@ -2832,6 +2832,9 @@ export default function DiamondStorePage({
         accountChangedError.ambiguous = true;
         throw accountChangedError;
       }
+      if (responseData.code === 'platform_frozen' || responseData.code === 'freeze_unknown') {
+        throw new Error(responseData.error);
+      }
       if (!response.ok || !responseData.success) {
         const refusal = classifyClubPurchaseRefusal(response.status, responseData, {
           accountId: expectedAccountId,
