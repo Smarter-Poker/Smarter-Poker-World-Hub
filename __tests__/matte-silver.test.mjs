@@ -84,3 +84,16 @@ test('long archive identifiers can wrap on phones without truncation', () => {
   assert.match(links, /overflowWrap: 'anywhere'/);
   assert.doesNotMatch(links, /textOverflow: 'ellipsis'/);
 });
+
+test('recent artwork clips to the same curve as the compiled silver frame', async () => {
+  const source = readFileSync('src/world/WorldHubLayout.module.css', 'utf8');
+  const { root } = await postcss([matte()]).process(source, { from: undefined });
+  const card = '.recentCards > li > :is(a, button)';
+  const property = (selector, name) => root.nodes.find(rule => rule.selector === selector)
+    ?.nodes.find(decl => decl.prop === name)?.value;
+  assert.equal(property(card, 'overflow'), 'hidden');
+  for (const selector of [card, card + '::after']) {
+    assert.match(property(selector, 'border-radius'), /^var\(--sd-body-radius,/);
+  }
+  assert.match(property(card + '::after', 'outline'), /^var\(--sd-body-outline,/);
+});

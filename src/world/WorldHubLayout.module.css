@@ -83,7 +83,8 @@
 .recentCards > li > :is(a, button) {
     position: relative;
     overflow: hidden;
-    border-radius: 4px;
+    --sd-body-radius: 4px;
+    border-radius: var(--sd-body-radius, 4px);
 }
 
 .recentCards > li > :is(a, button)::after {
@@ -93,7 +94,8 @@
     pointer-events: none;
     border: 3px solid transparent;
     border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
-    filter: contrast(.6) brightness(1.6);
+    /* Focus belongs to the control outside the clipped artwork. */
+    --sd-body-offset: -2px;
 }
 
 .recentCard {
@@ -124,10 +126,12 @@
     aspect-ratio: 2 / 3;
     object-fit: contain;
     /* Tuck the printed rim under the chrome without stretching the art. */
-    transform: scale(1.035);
+    transform: scale(1.05);
 }
 
 @media (max-width: 767px) {
+    .recentImage { transform: scale(1.04); }
+
     .shell {
         --hub-recent-card-width: min(92px, calc((100vw - 64px) / 4));
         --hub-recent-gap: 10px;
