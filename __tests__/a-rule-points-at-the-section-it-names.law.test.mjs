@@ -73,3 +73,20 @@ test('a catch that only logs is an ERROR where the money decisions live', () => 
     assert.match(block, /'no-restricted-syntax': \[\s*'error'/, 'error, not warn, in this scope');
     assert.match(block, /CatchClause\[body\.body\.length=1\]/);
 });
+
+// On 2026-12-28 nine statements in CLAUDE.md described an estate that had moved
+// on (Next.js 14, 40 Vercel crons, an hourly engine restart). A number an agent
+// is told to work from is compared here with the file it describes.
+test('the numbers CLAUDE.md states are the numbers this repository has', () => {
+    const claude = read('CLAUDE.md');
+    const major = /\d+/.exec(JSON.parse(read('package.json')).dependencies.next)[0];
+    assert.equal(/\*\*Stack:\*\* Next\.js (\d+)/.exec(claude)?.[1], major);
+    const crons = JSON.parse(read('vercel.json')).crons.length;
+    assert.equal(Number(/the (\d+) jobs currently in `vercel\.json`/.exec(claude)?.[1]), crons);
+    const gate = read('.github/workflows/build-safety-gate.yml');
+    assert.equal(/`vercel\.json` crons array grows beyond its limit \((\d+)\)/.exec(claude)?.[1],
+        /MAX_VERCEL_CRONS=(\d+)/.exec(gate)?.[1]);
+    assert.equal(/file count grows beyond its limit \((\d+)\)/.exec(claude)?.[1],
+        /MAX_CRON_FILES=(\d+)/.exec(gate)?.[1]);
+    assert.doesNotMatch(claude, /~:57 engine restart/);
+});

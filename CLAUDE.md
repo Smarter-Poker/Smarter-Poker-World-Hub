@@ -20,7 +20,7 @@ There is exactly ONE deployment path. No exceptions. No alternatives.
 |------------|----------------------------------|-----------------------------------------------------|
 | Vercel     | Frontend hosting (smarter.poker) | `hub-vanguard` / `prj_op66GkZyZcygXQKm76iyycfVFAQx` |
 | Supabase   | Database + Auth + Realtime       | `kuklfnapbkmacvwxktbh.supabase.co`                  |
-| Hetzner    | Poker engine server (Node.js)    | `server/` directory, deployed via SSH               |
+| Hetzner    | Poker engine server (Node.js)    | Club Arena repository, its own sealed release       |
 
 **Canonical Vercel project for this repo: `hub-vanguard` ONLY.** Never re-link this
 GitHub repo (`Smarter-Poker-World-Hub`) to any other Vercel project. Doing so
@@ -58,9 +58,10 @@ canonical thing is what you write into. Resolve the assigned requirement in its 
 Only assigned database changes require migrations. Follow `.agent/workflows/migration-safety.md`, use the maintained naming/installation path, qualify compatibility, and verify the exact installed history and readback. Neither SQL-first nor SQL-last is a universal rule. Never replay an installed migration. The database safety requirements remain:
 
 **NO DDL IN THE HOURLY BREAK WINDOW, :50-:03 UTC (2026-09-10, BINDING).**
-   The database is shared with Club Arena, so its hourly maintenance break
-   binds here: :53 announce, :55 freeze, ~:57 engine restart, :00 thaw
-   (Club Arena CLAUDE.md section 13). A migration at 23:52 UTC on 2026-09-09
+   The database is shared with Club Arena, so this window binds here every
+   hour. The hourly engine restart it was built for ended 2026-10-20 (the
+   engine now cuts over every three hours, Club Arena CLAUDE.md section 13);
+   the refusal of schema changes stays. A migration at 23:52 UTC on 2026-09-09
    cancelled the 00:00 break, so the database now enforces the window
    itself. Event triggers `ca_break_window_refuses_ddl` (ddl_command_end)
    and `ca_break_window_refuses_drops` (sql_drop) roll back the whole
@@ -202,7 +203,8 @@ shared-clone local-build script and its skip flags are not the active route.
 
 ### 2.2 GitHub Actions Safety Gate
 
-`.github/workflows/build-safety-gate.yml` runs on every push to main:
+`.github/workflows/build-safety-gate.yml` tests a pull request or merge group.
+It also wakes on a push to main, but its test job does not run there:
 - CHECK 1: No `.single()` calls (must use `.maybeSingle()`)
 - CHECK 2: No unused React hook imports
 - CHECK 3: No raw `@supabase/supabase-js` imports in API routes
@@ -367,7 +369,7 @@ How to know if you're a Club Arena agent: your task mentions "Club Arena", "poke
 "club-arena", or references `~/Documents/club-arena/`.
 
 ### Shared Resources -- Do Not Touch
-- `rm -rf .next` -- kills all agents' compilations
+- `rm -rf .next` in a shared checkout -- kills all agents' compilations
 - `npm run build` -- blocks dev server for minutes
 - `npm install` -- modifies node_modules mid-compilation
 - Dev server restart -- wait 10s, another agent may be restarting
@@ -386,8 +388,8 @@ may have been overwritten. Re-apply them and re-run the script.
 | `.single()` crash (PGRST116) | Query returned 0 rows | Replace with `.maybeSingle()` |
 | Build fails with "Unexpected character" | Bare emoji in JSX | Wrap in `{'emoji'}` or remove |
 | "Loading..." hangs forever | Query param mismatch (`?club` vs `?club_id`) | Align URL params |
-| Server 500 on page load | Corrupted `.next` cache | `rm -rf .next && npm run dev` |
-| "Cannot find module vendor-chunks" | `.next` corruption | `rm -rf .next && npm run dev` |
+| Server 500 on page load | Corrupted `.next` cache | In your own worktree only: `rm -rf .next && npm run dev` |
+| "Cannot find module vendor-chunks" | `.next` corruption | In your own worktree only: `rm -rf .next && npm run dev` |
 | Page works for admin only | Hardcoded user ID | Check role/ID conditionals |
 | Styles not updating | Browser cache / Vercel CDN | Hard refresh, check incognito |
 | Unused hook ReferenceError | Hook imported but not called | Remove unused import or call it |
@@ -397,7 +399,7 @@ may have been overwritten. Re-apply them and re-run the script.
 
 ## 9. PROJECT DETAILS
 
-**Stack:** Next.js 14 (Pages Router), React 18, Supabase (PostgreSQL + Auth + Realtime),
+**Stack:** Next.js 16 (Pages Router), React 18, Supabase (PostgreSQL + Auth + Realtime),
 Tailwind CSS + DaisyUI, Zustand.
 
 **Auth:** Same-origin Supabase via `smarter-poker-auth` localStorage key.
@@ -706,7 +708,7 @@ lone horse was denied a dealing engine that a lone human would have received.
 
 ### Decided retention exception
 
-The owner retained seven-day horse-only hand history and indefinite human-hand history, as recorded in Club Arena CLAUDE.md section 10.5. This is an approved storage exception, not an unresolved permission request or unequal gameplay treatment. Preserve the configured retention policy; a new change remains the owner's decision.
+The owner set eight-day horse-only hand history (September 17, 2026; it was seven) and indefinite human-hand history, as recorded in Club Arena CLAUDE.md section 10.5. This is an approved storage exception, not an unresolved permission request or unequal gameplay treatment. Preserve the configured retention policy; a new change remains the owner's decision.
 
 ---
 
@@ -1015,7 +1017,7 @@ This section does not authorize new scheduled work. The operating law and harden
 **All new scheduled jobs go to Open Claw on Hetzner. Never to `vercel.json`.**
 
 The platform is mid-migration (Phase 2 of `smarter-poker-optimization-plan.md`).
-Until Phase 2A.4 closes, the 40 jobs currently in `vercel.json` stay there,
+Until Phase 2A.4 closes, the 16 jobs currently in `vercel.json` stay there,
 but NO new entries are permitted. The 16 overflow jobs are already on Hetzner.
 
 ### 11.1 Where scheduled jobs live
@@ -1150,7 +1152,8 @@ GitHub's environment to execute:
   drives a real browser (Playwright) against production as the isolated
   Academy test learner and opens or closes one `academy-nightly` GitHub issue,
   which is CI-side work with no application logic, the same reason
-  `publish-watchdog` lives here and not in Open Claw. It never deploys,
+  `publish-watchdog` (switched off since September) lived here and not in Open
+  Claw. It never deploys,
   retries, repairs or certifies a release. Since 2026-12-11 the same run, with
   no second schedule, also checks that every recorded voice manifest and a
   sample of its audio files answer from production (no sign-in needed, so it
@@ -1263,8 +1266,8 @@ why Open Claw won't work.
 `.github/workflows/build-safety-gate.yml` has a dedicated check
 (CHECK 6: Cron governance) that fails the build if:
 
-- `vercel.json` crons array grows beyond its current size (40)
-- `pages/api/cron/` file count grows beyond its current size (45)
+- `vercel.json` crons array grows beyond its limit (16)
+- `pages/api/cron/` file count grows beyond its limit (45)
 - Any workflow file gets a new `schedule:` trigger that's not on the
   allowlist in section 11.4
 
