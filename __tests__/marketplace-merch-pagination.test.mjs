@@ -26,7 +26,8 @@ test('detail mode remains a single-product surface and the load control is acces
 test('preview selection cannot expose seed prices, purchase links or wishlist actions', () => {
   const selection = component.slice(component.indexOf('const previewOrder ='), component.indexOf('function PreviewCollection'));
   const keys = [...selection.split('];')[0].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
-  assert.equal(new Set(keys).size, 17);
+  assert.equal(new Set(keys).size, 16);
+  assert.ok(!keys.includes('stack-pressure-zip-hoodie'));
   assert.ok(!keys.includes('midnight-circuit-beanie'));
   const seed = readFileSync(resolve(root, 'src/data/diamondStoreData.js'), 'utf8');
   for (const key of keys) assert.ok(seed.includes(`id: '${key}'`), key);
