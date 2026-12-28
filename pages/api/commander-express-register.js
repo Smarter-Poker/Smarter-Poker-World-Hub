@@ -263,7 +263,7 @@ export default async function handler(req, res) {
     const [profileRes, memberRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, display_name, full_name, username')
+        .select('id, display_name, username')
         .eq('id', user.id)
         .maybeSingle(),
       supabase
@@ -287,15 +287,13 @@ export default async function handler(req, res) {
       }
     }
 
-    const memberFullName = member
+    const memberCardName = member
       ? [member.first_name, member.last_name].filter(Boolean).join(' ')
       : '';
     const playerName =
-      sanitizePlayerName(memberFullName)
-      || sanitizePlayerName(profile?.full_name)
+      sanitizePlayerName(memberCardName)
       || sanitizePlayerName(profile?.display_name)
       || sanitizePlayerName(profile?.username)
-      || sanitizePlayerName(user?.user_metadata?.full_name)
       || 'Commander Player';
 
     const buyinCents = toCents(tournament.buyin_amount, tournament.buyin_cents);

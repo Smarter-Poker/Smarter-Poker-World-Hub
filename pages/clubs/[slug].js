@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
+import { usePrefersReducedMotion } from '../../src/hooks/usePrefersReducedMotion';
 import { createClient } from '../../src/lib/supabaseServerClient.js';
 import { serviceRoleKeyOrNull } from '../../src/lib/server/serviceRoleKey.js';
 import { safeExternalHttpUrl } from '../../src/lib/commander/safeExternalHttpUrl.mjs';
@@ -244,19 +245,7 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot }) {
   const [expressToken, setExpressToken] = useState('');
   const [expressError, setExpressError] = useState('');
   const [expressClockMs, setExpressClockMs] = useState(() => Date.now());
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
-    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducedMotion(Boolean(mql.matches));
-    const handler = (ev) => setReducedMotion(Boolean(ev.matches));
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', handler);
-      return () => mql.removeEventListener('change', handler);
-    }
-    return undefined;
-  }, []);
+  const reducedMotion = usePrefersReducedMotion();
 
   const resolveBearer = useCallback(async () => {
     try {

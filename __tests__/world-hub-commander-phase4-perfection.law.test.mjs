@@ -189,6 +189,12 @@ function loadTranspiledModule(relPath, customMocks = {}) {
       if (spec.endsWith('/useTrainingBus')) {
         return { __esModule: true, default: () => ({ emit: () => {} }) };
       }
+      if (spec.endsWith('/usePrefersReducedMotion') || spec.endsWith('/usePrefersReducedMotion.js')) {
+        return {
+          usePrefersReducedMotion: () =>
+            Boolean(customMocks.window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+        };
+      }
       if (spec.endsWith('/authUtils')) {
         return {
           useRequireAuth: () => ({ user: customMocks.authUser || { id: USER_A_UUID }, checking: false }),

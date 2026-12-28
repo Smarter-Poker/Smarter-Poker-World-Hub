@@ -80,13 +80,16 @@ export default function PlayerCard() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const syncOnline = () => setIsOffline(navigator.onLine === false);
+    const syncOnline = () => setIsOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
     syncOnline();
+    if (typeof window.addEventListener !== 'function') return undefined;
     window.addEventListener('online', syncOnline);
     window.addEventListener('offline', syncOnline);
     return () => {
-      window.removeEventListener('online', syncOnline);
-      window.removeEventListener('offline', syncOnline);
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('online', syncOnline);
+        window.removeEventListener('offline', syncOnline);
+      }
     };
   }, []);
 

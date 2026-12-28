@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getAccessToken, getFreshAccessToken } from '../../../lib/authUtils';
+import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 import {
   isMysteryBountyTournament,
   normalizeMysteryBountyReveals,
@@ -400,21 +401,7 @@ export function MysteryBountyRevealFeed({
   tournaments = [],
   snapshotReveals = [],
 }) {
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined;
-    }
-    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setPrefersReducedMotion(Boolean(mql.matches));
-    const onChange = (ev) => setPrefersReducedMotion(Boolean(ev.matches));
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', onChange);
-      return () => mql.removeEventListener('change', onChange);
-    }
-    return undefined;
-  }, []);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const mysteryTournaments = useMemo(
     () => (Array.isArray(tournaments) ? tournaments.filter(isMysteryBountyTournament) : []),
