@@ -264,13 +264,15 @@ export default async function handler(req, res) {
     let ratingSummary = null;
     try {
       const { data: reviewRows } = await supabase
-        .from('commander_home_reviews')
-        .select('overall_rating')
-        .eq('group_id', group.id)
-        .eq('is_visible', true)
+        .from('commander_home_game_reviews')
+        .select('rating, is_hidden, commander_home_games!inner(group_id)')
+        .eq('commander_home_games.group_id', group.id)
         .limit(200);
       if (Array.isArray(reviewRows) && reviewRows.length > 0) {
-        const ratings = reviewRows.map((r) => Number(r?.overall_rating)).filter((n) => Number.isFinite(n) && n >= 1 && n <= 5);
+        const ratings = reviewRows
+          .filter((r) => r?.is_hidden !== true)
+          .map((r) => Number(r?.rating))
+          .filter((n) => Number.isFinite(n) && n >= 1 && n <= 5);
         if (ratings.length > 0) {
           ratingSummary = {
             count: ratings.length,
@@ -278,7 +280,7 @@ export default async function handler(req, res) {
           };
         }
       }
-    } catch { /* Non-fatal if reviews table is empty or omitted in minimal mocks */ }
+    } catch { /* Non-fatal if reviews query is omitted in minimal mocks */ }
     return res.status(200).json({
       success: true,
       data: {

@@ -23,8 +23,6 @@ import {
 import { invalidateMessengerClubMetadataCache } from '../../../../src/lib/messenger/clubMetadataCache.mjs';
 import { maySeePrivatePage } from '../../../../src/lib/social/privatePageViewer.mjs';
 import { CURRENT_MEMBER } from '../../../../src/lib/clubMembership.mjs';
-import { locationProblem } from '../../../../src/lib/home-games/memberPrivacy.mjs';
-import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -809,6 +807,10 @@ export default async function handler(req, res) {
 
           const isHomeGamePage = existing.page_type === 'home_game' || existing.linked_entity_type === 'home_group';
           if (isHomeGamePage) {
+              const [{ locationProblem }, { listingFieldsProblem }] = await Promise.all([
+                  import('../../../../src/lib/home-games/memberPrivacy.mjs'),
+                  import('../../../../src/lib/home-games/listingText.mjs'),
+              ]);
               const privacyIssue = locationProblem(updates.name, updates.description, updates.website, updates.phone);
               if (privacyIssue) {
                   return res.status(400).json({ success: false, error: privacyIssue });
