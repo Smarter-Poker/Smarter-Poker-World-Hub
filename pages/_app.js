@@ -6,6 +6,8 @@ import '../src/components/messenger/dock/MessengerDock.css';
    FIX: Global navigation guard to prevent loading freeze on back button
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { getAuthUser } from '../src/lib/authUtils';
+import { vipPriorKey } from '../src/lib/store/phoneWelcomeOfferTerms.mjs';
 import '../src/lib/server-stability'; // Server-side crash prevention (dev mode only)
 import '../src/lib/hmr-reconnect-guard'; // Client-side HMR death loop prevention (dev mode only)
 import '../src/lib/iosHaptics'; // navigator.vibrate on iOS, where WebKit has never shipped it
@@ -810,7 +812,10 @@ function NavigationGuard({ children }) {
     const handleStart = (nextUrl, routeOptions) => {
       if (/^\/hub\/(vip-membership|diamond-store)(?:[/?#]|$)/.test(nextUrl) &&
           !/^\/hub\/(vip-membership|diamond-store|verify-phone|welcome)(?:[/?#]|$)/.test(location.pathname)) {
-        try { sessionStorage.setItem('vip-prior', location.pathname + location.search); } catch { /* optional */ }
+        try {
+          const key = vipPriorKey(getAuthUser());
+          if (key) sessionStorage.setItem(key, location.pathname + location.search);
+        } catch { /* optional */ }
       }
       // Both the canonical menu and shallow feed tabs change this same page.
       // Reels commits channel media only after its feed response succeeds.

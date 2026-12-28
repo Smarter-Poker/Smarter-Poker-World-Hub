@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { arrivalSession, vipLanding } from '../../lib/store/vipArrival.mjs';
+import { arrivalSession, vipLanding, firstVipSession } from '../../lib/store/vipArrival.mjs';
 import { createPortal } from 'react-dom';
-import { safeHubReturnPath } from '../../lib/store/phoneWelcomeOfferTerms.mjs';
+import { safeHubReturnPath, vipPriorKey } from '../../lib/store/phoneWelcomeOfferTerms.mjs';
 
 export function rememberVipOrigin(account, session, next, user) {
   try {
     const from = new URL(document.referrer || '/hub', location.origin);
     const prior = from.origin === location.origin ? from.pathname + from.search : null;
+    const key = vipPriorKey(user);
     const path =
       safeHubReturnPath(next) ||
-      safeHubReturnPath(sessionStorage.getItem('vip-prior')) ||
+      (key && safeHubReturnPath(sessionStorage.getItem(key))) ||
       safeHubReturnPath(prior) ||
       '/hub';
-    const welcome =
-      sessionStorage.getItem('vip-welcome:' + account) === '1' ||
-      (user?.id === account &&
-        Math.abs(Date.parse(user.last_sign_in_at) - Date.parse(user.created_at)) < 60000);
-    sessionStorage.removeItem('vip-prior');
+    const welcome = firstVipSession(user, account);
+    if (key) sessionStorage.removeItem(key);
     sessionStorage.setItem('vip-origin:' + session, JSON.stringify({ account, welcome, path }));
   } catch {
     /* A verified receipt still works without storage. */
@@ -46,7 +44,6 @@ export function VipArrival({ state, account }) {
       const source = JSON.parse(sessionStorage.getItem(key) || 'null');
       sessionStorage.setItem('vip-seen:' + session, '1');
       sessionStorage.removeItem(key);
-      sessionStorage.removeItem('vip-welcome:' + account);
       const landing = vipLanding(source, account);
       destination = landing.destination;
       if (landing.tour) {

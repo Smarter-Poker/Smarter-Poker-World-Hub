@@ -307,7 +307,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
             const freshToken = await getFreshAccessToken().catch(() => null);
             if (!freshToken) return;
           }
-          try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
+          // Resuming a valid session is navigation, not another login.
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {
           // Show "already signed in" banner instead of auto-redirecting
@@ -830,11 +830,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
               type="button"
               className="bridge-primary"
               title="Continue To Hub"
-              onClick={async () => {
-                await beginOpening();
-                try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
-                router.push('/hub');
-              }}
+              onClick={() => router.push('/hub')}
               disabled={isLoading}
             >
               Continue To Hub

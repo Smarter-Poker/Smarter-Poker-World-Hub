@@ -120,3 +120,8 @@ export function decidePhoneWelcomeOffer({ profile, email, disposable, paid } = {
     diamonds: PHONE_WELCOME_DIAMONDS,
   };
 }
+
+// An abandoned checkout must not carry an earlier login's destination into a new one.
+export function vipPriorKey(user) {
+  return user?.id && user.last_sign_in_at ? 'vip-prior:' + user.id + ':' + user.last_sign_in_at : null;
+}
