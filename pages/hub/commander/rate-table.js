@@ -185,16 +185,16 @@ export default function RateTable() {
     return (
       <CommanderPageShell>
         {pageHead}
-        <div className="cmd-page min-h-screen flex items-center justify-center px-4">
+        <main className="cmd-page min-h-screen flex items-center justify-center px-4">
           <div className="cmd-panel text-center p-8 max-w-md w-full">
             <CheckCircle2 size={56} color="#31A24C" className="mx-auto mb-4" aria-hidden="true" />
             <h1 className="text-2xl font-extrabold text-[#F2F7FF] mb-1.5">Thanks For Rating</h1>
             <p className="text-sm text-[#BDD0E2] mb-6">Your Feedback Helps Other Players Find The Right Game.</p>
-            <button type="button" onClick={() => router.back()} className="cmd-btn cmd-btn-primary h-12 px-8 justify-center font-bold">
+            <button type="button" onClick={() => router.back()} className="cmd-btn cmd-btn-primary min-h-[44px] h-12 px-8 justify-center font-bold">
               Done
             </button>
           </div>
-        </div>
+        </main>
       </CommanderPageShell>
     );
   }
@@ -225,7 +225,7 @@ export default function RateTable() {
           </div>
         </header>
 
-        <div className="px-4 pb-6 max-w-[480px] mx-auto flex flex-col gap-3">
+        <main className="px-4 pb-6 max-w-[480px] mx-auto flex flex-col gap-3">
           <p className="text-sm text-[#BDD0E2] text-center">How Was The Game?</p>
 
           {/* Guided Venue & Table Selector when opened without query params */}
@@ -324,11 +324,11 @@ export default function RateTable() {
           )}
 
           <button type="button" onClick={handleSubmit} disabled={submitting}
-            className="cmd-btn cmd-btn-primary w-full h-12 justify-center gap-2 text-base font-bold disabled:opacity-70 flex items-center">
+            className="cmd-btn cmd-btn-primary w-full min-h-[44px] h-12 justify-center gap-2 text-base font-bold disabled:opacity-70 flex items-center">
             {submitting ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
             Submit Rating
           </button>
-        </div>
+        </main>
       </div>
     </CommanderPageShell>
   );

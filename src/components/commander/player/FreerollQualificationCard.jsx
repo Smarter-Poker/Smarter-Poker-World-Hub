@@ -16,6 +16,26 @@ function cleanAscii(value) {
   return String(value ?? '').replace(/[\u2012\u2013\u2014\u2015]/g, '-').trim();
 }
 
+function formatFreerollScheduledDate(rawDate) {
+  const str = cleanAscii(rawDate);
+  if (!str) return '';
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(str) ? `${str}T12:00:00Z` : str;
+  const ms = Date.parse(normalized);
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function resolveUnitLabel(metricType) {
+  if (metricType === 'tournament_points') return 'Tournament Points';
+  if (metricType === 'high_hand') return 'High Hands';
+  if (metricType === 'points') return 'Points';
+  return 'Hours';
+}
+
 export function normalizeFreerollQualificationList(rawPayload) {
   if (!rawPayload || typeof rawPayload !== 'object') return [];
   const root = rawPayload.data && typeof rawPayload.data === 'object' && !Array.isArray(rawPayload.data)
@@ -37,43 +57,72 @@ export function normalizeFreerollQualificationList(rawPayload) {
   return list
     .map((item, idx) => {
       if (!item || typeof item !== 'object') return null;
-      const hoursCurrent = Number(
-        item.hours_logged
-        ?? item.current_hours
-        ?? item.hours_played
-        ?? item.player_hours
-        ?? 0
-      ) || 0;
-      const hoursTarget = Number(
+      const qualTypeRaw = String(item.qualification_type || '').trim().toLowerCase();
+
+      const explicitHoursTarget = Number(
         item.hours_required
         ?? item.target_hours
         ?? item.min_hours
         ?? item.qualification_hours
         ?? 0
       ) || 0;
-
-      const pointsCurrent = Number(
-        item.points_earned
-        ?? item.current_points
-        ?? item.player_points
-        ?? 0
-      ) || 0;
-      const pointsTarget = Number(
+      const explicitPointsTarget = Number(
         item.points_required
+        ?? item.points_threshold
         ?? item.target_points
         ?? item.min_points
         ?? item.qualification_points
         ?? 0
       ) || 0;
+      const genericThreshold = Number(item.qualification_threshold ?? 0) || 0;
 
-      const metricType = hoursTarget > 0 || (pointsTarget <= 0 && String(item.qualification_type || '').toLowerCase() !== 'points')
-        ? 'hours'
-        : 'points';
+      let metricType = 'hours';
+      if (qualTypeRaw === 'tournament_points') {
+        metricType = 'tournament_points';
+      } else if (qualTypeRaw === 'high_hand' || qualTypeRaw === 'high_hands') {
+        metricType = 'high_hand';
+      } else if (
+        qualTypeRaw === 'points'
+        || (explicitHoursTarget <= 0 && explicitPointsTarget > 0)
+      ) {
+        metricType = 'points';
+      } else {
+        metricType = 'hours';
+      }
+
+      const hoursCurrent = Number(
+        item.hours_logged
+        ?? item.current_hours
+        ?? item.hours_played
+        ?? item.player_hours
+        ?? item.cash_hours
+        ?? (metricType === 'hours' ? item.current_progress ?? item.progress_value ?? item.current_value : undefined)
+        ?? 0
+      ) || 0;
+      const hoursTarget = explicitHoursTarget > 0
+        ? explicitHoursTarget
+        : (metricType === 'hours' ? genericThreshold : 0);
+
+      const pointsCurrent = Number(
+        item.points_earned
+        ?? item.current_points
+        ?? item.player_points
+        ?? item.tournament_points
+        ?? item.high_hands_count
+        ?? item.high_hands
+        ?? (metricType !== 'hours' ? item.current_progress ?? item.progress_value ?? item.current_value : undefined)
+        ?? 0
+      ) || 0;
+      const pointsTarget = explicitPointsTarget > 0
+        ? explicitPointsTarget
+        : (metricType !== 'hours'
+          ? (Number(item.high_hands_required ?? genericThreshold) || 0)
+          : 0);
 
       const currentVal = metricType === 'hours' ? Number(hoursCurrent.toFixed(1)) : Math.round(pointsCurrent);
       const targetVal = metricType === 'hours' ? Number(hoursTarget.toFixed(1)) : Math.round(pointsTarget);
 
-      let pct = Number(item.progress_pct ?? item.percent_complete);
+      let pct = Number(item.progress_pct ?? item.progress_percent ?? item.percent_complete);
       if (!Number.isFinite(pct)) {
         pct = targetVal > 0 ? Math.min(100, Math.round((currentVal / targetVal) * 100)) : (item.qualified ? 100 : 0);
       }
@@ -90,13 +139,31 @@ export function normalizeFreerollQualificationList(rawPayload) {
         : Number(item.prize_pool ?? item.guarantee ?? item.guaranteed_prize_pool ?? 0);
       const prizePoolUsd = Number.isFinite(prizeRaw) && prizeRaw > 0 ? prizeRaw : 0;
 
+      const scheduledAt =
+        item.scheduled_at
+        || item.scheduled_date
+        || item.start_time
+        || item.tournament_date
+        || null;
+
+      const resolvedVenueName = cleanAscii(
+        item.venue_name
+        || item.venue?.name
+        || item.poker_venues?.name
+        || item.commander_venues?.name
+        || 'Club Commander Room'
+      );
+
       return {
         id: String(item.id || item.freeroll_id || `freeroll-${idx}`),
         tournament_id: item.tournament_id || null,
         name: cleanAscii(item.name || item.title || item.freeroll_name || 'Club Loyalty Freeroll'),
-        venue_name: cleanAscii(item.venue_name || item.poker_venues?.name || 'Club Commander Room'),
-        scheduled_at: item.scheduled_at || item.start_time || item.tournament_date || null,
+        venue_name: resolvedVenueName,
+        scheduled_at: scheduledAt,
+        scheduled_date_label: formatFreerollScheduledDate(scheduledAt),
+        qualification_type: qualTypeRaw || metricType,
         metric_type: metricType,
+        unit_label: resolveUnitLabel(metricType),
         current_value: currentVal,
         target_value: targetVal,
         progress_pct: isQualified ? 100 : clampedPct,
@@ -178,7 +245,7 @@ export default function FreerollQualificationCard({ className = '' }) {
 
       <div className="space-y-3">
         {freerolls.map((fr) => {
-          const unitLabel = fr.metric_type === 'hours' ? 'Hours' : 'Points';
+          const unitLabel = fr.unit_label || resolveUnitLabel(fr.metric_type);
           const progressText = fr.target_value > 0
             ? `${fr.current_value} / ${fr.target_value} ${unitLabel}`
             : `${fr.current_value} ${unitLabel} Logged`;
@@ -198,8 +265,13 @@ export default function FreerollQualificationCard({ className = '' }) {
                     {fr.name}
                   </Link>
                   <p className="text-xs text-[#9FB3C8] truncate">
-                    {fr.venue_name}
-                    {fr.prize_pool_usd > 0 ? ` · $${fr.prize_pool_usd.toLocaleString('en-US')} Prize Pool` : ''}
+                    {[
+                      fr.venue_name,
+                      fr.scheduled_date_label || null,
+                      fr.prize_pool_usd > 0 ? `$${fr.prize_pool_usd.toLocaleString('en-US')} Prize Pool` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 </div>
 

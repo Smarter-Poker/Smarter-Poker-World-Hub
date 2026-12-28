@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows, weeklyInvoiceCalculation,
     INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
+    invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoicePromoOffsetSummary, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
     isAwaitingConfirmation, isPayableInvoiceMeta } from '../../lib/accountingMessage.mjs';
 
 const periodDay = value => { const time = Date.parse(value); return Number.isFinite(time) ? new Date(time).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' }) : 'Unavailable'; };
@@ -71,6 +71,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
     const unavailable = live?.state === 'error';
     const known = row.paid !== null && row.paid !== undefined && row.remaining !== null && row.remaining !== undefined;
     const calculation = weeklyInvoiceCalculation(row);
+    const promoOffsets = invoicePromoOffsetSummary(row);
     const details = Array.isArray(row.details) ? row.details : [];
     const receipts = Array.isArray(row.receipts) ? row.receipts : [];
     const fact = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 12, alignItems: 'center', padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 };
@@ -85,6 +86,14 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         <div style={{ fontSize: variant === 'compact' ? 24 : 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: headline ? 2 : 12, lineHeight: 1.2 }}>
             {viewerHeadline || <>{formatInvoiceAmount(invoiceHeadlineAmount(row))} <span style={{ fontSize: 13, fontWeight: 600, ...quiet }}>Chips</span></>}
         </div>
+        {(promoOffsets.promoCredit > 0 || promoOffsets.promoCarried > 0) && <div data-invoice-promo-offsets="true" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {promoOffsets.promoCredit > 0 && <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: `${C.blue}18`, color: C.blue, border: `1px solid ${C.blue}44` }}>
+                Promo Credit: {formatInvoiceChips(promoOffsets.promoCredit)}
+            </span>}
+            {promoOffsets.promoCarried > 0 && <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: `${C.blue}18`, color: C.blue, border: `1px solid ${C.blue}44` }}>
+                Carried Over: {formatInvoiceChips(promoOffsets.promoCarried)}
+            </span>}
+        </div>}
         <dl style={{ margin: '12px 0 0' }}>
             <div style={fact}><dt style={quiet}>Week</dt><dd style={{ margin: 0, textAlign: 'right' }}>{week || 'Not Available'}</dd></div>
             <div style={fact}><dt style={quiet}>Due</dt><dd style={{ margin: 0, textAlign: 'right' }}>{due || 'No Due Date'}</dd></div>
@@ -113,7 +122,11 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
                 <span>{invoiceReceiptLine(receipt)}</span><span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceChips(receipt.amount)}</span>
             </li>)}
         </ul>}
-        {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ display: 'inline-block', marginTop: 8, color: C.blue }}>Ask About This Invoice</a>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8 }}>
+            {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ color: C.blue }}>Ask About This Invoice</a>}
+            {typeof window !== 'undefined' && typeof window.print === 'function' && <button type="button" data-invoice-action="print" onClick={() => window.print()}
+                style={{ background: 'transparent', border: 'none', padding: 0, color: C.textSec, fontSize: 12, cursor: 'pointer' }}>Print / Save</button>}
+        </div>
         {loading && <p role="status" style={{ fontSize: 12, margin: '10px 0 0', ...quiet }}>Checking Current Payment Status...</p>}
         {unavailable && <p role="status" style={{ fontSize: 12, margin: '10px 0 0' }}>Current Payment Status Unavailable.{' '}
             {typeof live.retry === 'function' && <button type="button" onClick={live.retry} style={{ color: C.blue, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12 }}>Retry</button>}</p>}

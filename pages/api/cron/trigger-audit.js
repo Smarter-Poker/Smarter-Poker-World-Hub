@@ -29,7 +29,6 @@ import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 
 let _admin = null;
 function getAdmin() {
@@ -181,24 +180,9 @@ async function handler(req, res) {
             });
         }
 
-        // Optional email alert
-        if (resendApiKey() && process.env.OPS_ALERT_EMAIL) {
-            try {
-                await fetch('https://api.resend.com/emails', {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Bearer ${resendApiKey()}`,
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        from: resendFrom(process.env.RESEND_FROM_EMAIL || 'alerts@smarter.poker'),
-                        to: process.env.OPS_ALERT_EMAIL,
-                        subject: `[smarter.poker] Trigger audit FAILED - ${failures.length} assertions`,
-                        text: JSON.stringify({ failures, allResults: results }, null, 2),
-                    }),
-                });
-            } catch (_) { /* never fail cron because of alerting */ }
-        }
+        // Standalone OPS_ALERT_EMAIL emails retired (2026-12-28): trigger-audit
+        // failures are recorded in probe_heartbeats and rolled up into the single Daily Digest email.
+        console.warn(`[trigger-audit] ${failures.length} assertion failure(s) recorded for daily digest`);
 
         return res.status(503).json({
             status: 'failed',

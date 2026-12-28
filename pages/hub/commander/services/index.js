@@ -554,9 +554,9 @@ function InSeatMenuBrowser({
                     data-testid={`menu-qty-minus-${item.id}`}
                     onClick={() => adjustQty(item.id, -1)}
                     disabled={qty === 0 || !isSeated}
-                    className="w-8 h-8 rounded-lg bg-[#0A1525] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] hover:border-[#3B82F6] disabled:opacity-40"
+                    className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-lg bg-[#0A1525] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] hover:border-[#3B82F6] disabled:opacity-40"
                   >
-                    <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <span
                     data-testid={`menu-qty-count-${item.id}`}
@@ -570,9 +570,9 @@ function InSeatMenuBrowser({
                     data-testid={`menu-qty-plus-${item.id}`}
                     onClick={() => adjustQty(item.id, 1)}
                     disabled={!isSeated}
-                    className="w-8 h-8 rounded-lg bg-[#2563EB] border border-[#3B82F6] flex items-center justify-center text-[#F2F7FF] hover:bg-[#1D4ED8] disabled:opacity-40"
+                    className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-lg bg-[#2563EB] border border-[#3B82F6] flex items-center justify-center text-[#F2F7FF] hover:bg-[#1D4ED8] disabled:opacity-40"
                   >
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -930,9 +930,9 @@ function TournamentDinnerPreOrderPanel({
                           data-testid={`dinner-qty-minus-${item.id}`}
                           onClick={() => adjustDinnerQty(item.id, -1)}
                           disabled={qty === 0}
-                          className="w-7 h-7 rounded bg-[#0F1C32] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] disabled:opacity-40"
+                          className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-lg bg-[#0F1C32] border border-[#445E77] flex items-center justify-center text-[#F2F7FF] disabled:opacity-40"
                         >
-                          <Minus className="w-3 h-3" aria-hidden="true" />
+                          <Minus className="w-4 h-4" aria-hidden="true" />
                         </button>
                         <span className="w-5 text-center text-xs font-bold text-[#F2F7FF] tabular-nums">
                           {qty}
@@ -942,9 +942,9 @@ function TournamentDinnerPreOrderPanel({
                           aria-label="Increase Dinner Item Quantity"
                           data-testid={`dinner-qty-plus-${item.id}`}
                           onClick={() => adjustDinnerQty(item.id, 1)}
-                          className="w-7 h-7 rounded bg-[#2563EB] border border-[#3B82F6] flex items-center justify-center text-[#F2F7FF]"
+                          className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-lg bg-[#2563EB] border border-[#3B82F6] flex items-center justify-center text-[#F2F7FF]"
                         >
-                          <Plus className="w-3 h-3" aria-hidden="true" />
+                          <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1073,7 +1073,7 @@ function RequestModal({ type, session, onSubmit, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close Request Modal"
-            className="p-2 hover:bg-[#0A1525] rounded-lg transition-colors"
+            className="min-h-[44px] min-w-[44px] p-2 flex items-center justify-center hover:bg-[#0A1525] rounded-lg transition-colors"
           >
             <X className="w-5 h-5 text-[#9FB3C8]" />
           </button>

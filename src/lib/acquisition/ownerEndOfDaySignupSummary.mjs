@@ -462,26 +462,14 @@ export async function runOwnerEndOfDaySignupSummary(
     /* non-blocking */
   }
 
-  let emailOk = false;
-  try {
-    const ownerEmail = String(process.env.OWNER_SIGNUP_ALERT_EMAIL || 'support@smarter.poker').trim();
-    const sendEmailFn = sendEmail || defaultSendEmail;
-    if (typeof sendEmailFn === 'function' && ownerEmail) {
-      const r = await sendEmailFn({
-        to: [ownerEmail],
-        subject: payload.subject,
-        html: payload.html,
-        text: payload.text,
-        idempotencyKey: force ? undefined : payload.tag,
-      });
-      emailOk = Boolean(r?.ok !== false);
-    }
-  } catch {
-    /* non-blocking */
-  }
+  // Owner policy (2026-12-28): do NOT send a second standalone daily email.
+  // The morning Smarter.Poker Daily Digest (`pages/api/cron/daily-digest.js`)
+  // carries the independent/non-KINGS-CLUB signup breakdown in the single daily
+  // summary email. This 11 PM job still delivers the in-app bell + push summary.
+  const emailOk = false;
 
   return {
-    ok: notifyOk || pushSent || emailOk,
+    ok: notifyOk || pushSent,
     day,
     notifyOk,
     pushSent,

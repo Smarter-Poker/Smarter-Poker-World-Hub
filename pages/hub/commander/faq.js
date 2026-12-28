@@ -425,13 +425,13 @@ export default function PlayerFAQPage() {
                 autoComplete="off"
                 spellCheck={false}
                 onKeyDown={(e) => { if (e.key === 'Escape' && (searchTerm)) { e.preventDefault(); e.stopPropagation(); setSearchTerm(''); } }}
-                className="cmd-input w-full pl-10 h-9 text-base"
+                className="cmd-input w-full pl-10 min-h-[44px] h-11 text-base"
               />
             </div>
           </div>
         </header>
 
-        <div className="max-w-4xl mx-auto px-4 py-6">
+        <main className="max-w-4xl mx-auto px-4 py-6">
           {/* Category Tabs */}
           {!searchTerm && (
             <div className="flex gap-2 overflow-x-auto pb-4 mb-6 scrollbar-hide">
@@ -440,11 +440,12 @@ export default function PlayerFAQPage() {
                 return (
                   <button
                     key={cat.id}
+                    type="button"
                     onClick={() => {
                       setActiveCategory(cat.id);
                       setExpandedFAQ(null);
                     }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg whitespace-nowrap transition-colors ${
+                    className={`min-h-[44px] flex items-center gap-2 px-4 py-2 rounded-lg whitespace-nowrap transition-colors ${
                       activeCategory === cat.id
                         ? 'cmd-tab cmd-tab--active'
                         : 'cmd-tab'
@@ -539,12 +540,12 @@ export default function PlayerFAQPage() {
             </p>
             <a
               href="mailto:support@smarter.poker"
-              className="cmd-btn cmd-btn-primary inline-flex items-center gap-2"
+              className="cmd-btn cmd-btn-primary min-h-[44px] inline-flex items-center gap-2"
             >
               Contact Support
             </a>
           </div>
-        </div>
+        </main>
       </div>
     </>
     </CommanderPageShell>

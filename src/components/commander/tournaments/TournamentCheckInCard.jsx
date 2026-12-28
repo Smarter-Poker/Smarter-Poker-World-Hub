@@ -219,11 +219,16 @@ function TournamentCheckInCardState({ tournamentId, className }) {
             aria-labelledby={`checkin-remind-${tournamentId}`}
             onClick={toggleAlerts}
             disabled={saving}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${alertsOn ? 'bg-[#0C55C0]' : 'bg-[#445E77]'}`}
+            className="min-h-[44px] min-w-[48px] shrink-0 inline-flex items-center justify-center rounded-xl disabled:opacity-50"
           >
             <span
-              className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${alertsOn ? 'translate-x-6' : 'translate-x-1'}`}
-            />
+              aria-hidden="true"
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${alertsOn ? 'bg-[#0C55C0]' : 'bg-[#445E77]'}`}
+            >
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${alertsOn ? 'translate-x-6' : 'translate-x-1'}`}
+              />
+            </span>
           </button>
         </div>
         <p className="text-xs text-[#93A9C0] mt-2">

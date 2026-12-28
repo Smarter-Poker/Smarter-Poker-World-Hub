@@ -3429,6 +3429,18 @@
       "installedName": "notice_board_payouts_are_for_club_management"
     },
     {
+      "path": "supabase/migrations/20261228210500_notice_board_alerts_follow_the_post.sql",
+      "sha256": "297cb9e09e82507925e5afde61a1551f63d2d0948db758270754b65be7d2852a",
+      "installedVersion": "20261228210516",
+      "installedName": "notice_board_alerts_follow_the_post"
+    },
+    {
+      "path": "supabase/migrations/20261228210600_notice_board_admins_hear_every_post.sql",
+      "sha256": "8037cc61eafdb025fb6d104c65d04eaa9bebe7767dbdff53c6408017baabf173",
+      "installedVersion": "20261228210535",
+      "installedName": "notice_board_admins_hear_every_post"
+    },
+    {
       "path": "supabase/migrations/20261228211835_poker_growth_lead_engine_phase2.sql",
       "sha256": "d1e95e6f92898dc82d0d5ea15a749b74cf3daf8d2fda260e97acdb9123738ed5",
       "installedVersion": "20261228211835",

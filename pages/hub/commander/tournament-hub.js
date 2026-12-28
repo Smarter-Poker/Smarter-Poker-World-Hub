@@ -72,7 +72,12 @@ export default function TournamentOverviewPage() {
   }, [id]);
 
   useEffect(() => {
-    if (!router.isReady || !id) return undefined;
+    if (!router.isReady) return undefined;
+    if (!id) {
+      setTournament(null);
+      setLoading(false);
+      return undefined;
+    }
     setLoading(true);
     const controller = new AbortController();
     loadTournament(controller.signal);
@@ -174,6 +179,31 @@ export default function TournamentOverviewPage() {
                 <Loader2 className="w-5 h-5 animate-spin text-[#86DAFF]" aria-hidden="true" />
                 <span>Loading Tournament Overview...</span>
               </div>
+            ) : !cleanId ? (
+              <section
+                data-testid="tournament-hub-missing-id"
+                className="rounded-2xl bg-[#0A192F] border border-[#445E77] p-8 text-center space-y-4"
+              >
+                <div className="w-12 h-12 rounded-xl bg-[#1054AE]/30 border border-[#86DAFF]/50 flex items-center justify-center mx-auto">
+                  <Trophy className="w-6 h-6 text-[#86DAFF]" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-[#F2F7FF]">Select A Live Or Upcoming Tournament</h2>
+                  <p className="text-sm text-[#9FB3C8]">
+                    Open The Tournament Directory To View Live Clocks, Check-In Passes, And Media Feeds.
+                  </p>
+                </div>
+                <div>
+                  <Link
+                    href="/hub/commander/tournaments"
+                    data-testid="tournament-hub-browse-tournaments-link"
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1054AE] hover:bg-[#2563EB] border border-[#86DAFF]/60 text-sm font-bold text-[#F2F7FF] inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Trophy className="w-4 h-4" aria-hidden="true" />
+                    <span>Browse Live Tournaments</span>
+                  </Link>
+                </div>
+              </section>
             ) : (
               <>
                 {tournament && (

@@ -22,6 +22,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
+import { usePlayerLocale } from '../../lib/commander/usePlayerLocale';
 
 function sanitizeAscii(val, fallback = '') {
   if (val === null || val === undefined) return fallback;
@@ -30,6 +31,11 @@ function sanitizeAscii(val, fallback = '') {
 
 export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room' }) {
   const router = useRouter();
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -48,6 +54,35 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
 
   const cleanVenueId = venueId !== null && venueId !== undefined ? String(venueId).trim() : '';
   const cleanVenueName = sanitizeAscii(venueName, 'Poker Room');
+
+  // Reset venue-scoped state whenever cleanVenueId changes so stale passes/rules never leak across rooms
+  useEffect(() => {
+    setMemberPass(null);
+    setHouseRules('');
+    setAcceptedRules(false);
+    setError('');
+    setQrDataUrl('');
+    setNeedsSignIn(false);
+    setCopiedCode(false);
+  }, [cleanVenueId]);
+
+  // Dismiss modal on Escape key press
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return undefined;
+    }
+    const handleKeyDown = (e) => {
+      if (e?.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('keydown', handleKeyDown);
+      }
+    };
+  }, [open]);
 
   const resolveToken = useCallback(async () => {
     try {
@@ -245,10 +280,13 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
           </div>
           <div>
             <h3 className="text-sm font-bold text-[#F2F7FF]">
-              Express Door Pre-Check &amp; QR Pass
+              {tr('express_door_title', 'Express Door Pre-Check & QR Pass')}
             </h3>
             <p className="text-xs text-[#9FB3C8] mt-0.5">
-              First Visit? Pre-Fill Your Club Card Now And Flash Your QR Pass At The Front Desk Or Cage.
+              {tr(
+                'express_door_subtitle',
+                'First Visit? Pre-Fill Your Club Card Now And Flash Your QR Pass At The Front Desk Or Cage.'
+              )}
             </p>
           </div>
         </div>
@@ -260,7 +298,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
           className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1054AE] hover:bg-[#2563EB] border border-[#F2F7FF]/30 text-xs font-bold text-[#F2F7FF] inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
         >
           <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Express Door Pre-Check &amp; QR Pass</span>
+          <span>{tr('express_door_title', 'Express Door Pre-Check & QR Pass')}</span>
         </button>
       </section>
 
@@ -270,14 +308,19 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
           aria-modal="true"
           aria-labelledby="express-door-modal-title"
           data-testid="express-door-pass-modal"
+          onClick={() => setOpen(false)}
           className="fixed inset-0 z-50 bg-[#040D18]/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-md rounded-2xl bg-[#0A192F] border border-[#445E77] shadow-2xl overflow-hidden">
+          <div
+            data-testid="express-door-pass-dialog-panel"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-[#0A192F] border border-[#445E77] shadow-2xl overflow-hidden"
+          >
             <div className="px-5 py-4 border-b border-[#445E77] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <ShieldCheck className="w-5 h-5 text-[#10B981] shrink-0" aria-hidden="true" />
                 <h2 id="express-door-modal-title" className="text-base font-bold text-[#F2F7FF] truncate">
-                  Express Door Pre-Check &amp; QR Pass
+                  {tr('express_door_title', 'Express Door Pre-Check & QR Pass')}
                 </h2>
               </div>
               <button
@@ -292,6 +335,17 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
             </div>
 
             <div className="p-5 space-y-4">
+              {error && !loading && (
+                <div
+                  role="alert"
+                  data-testid="express-door-error-alert"
+                  className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 p-3 flex items-center gap-2 text-xs font-semibold text-[#EF4444]"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               {loading ? (
                 <div className="py-10 flex flex-col items-center justify-center gap-3 text-sm text-[#BDD0E2]">
                   <Loader2 className="w-6 h-6 animate-spin text-[#F2F7FF]" aria-hidden="true" />
@@ -316,7 +370,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                     className="w-full min-h-[44px] rounded-xl bg-[#1054AE] hover:bg-[#2563EB] text-sm font-bold text-[#F2F7FF] inline-flex items-center justify-center gap-2"
                   >
                     <LogIn className="w-4 h-4" aria-hidden="true" />
-                    <span>Sign In To Pre-Register</span>
+                    <span>{tr('express_door_signin_cta', 'Sign In To Pre-Register')}</span>
                   </button>
                 </div>
               ) : memberPass ? (
@@ -326,7 +380,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                     <span>
                       {memberPass.membership_payment_required
                         ? 'Express Pre-Check Ready - Complete ID & Dues At Front Desk'
-                        : 'Active Club Door QR Pass Ready For Scanner'}
+                        : tr('express_door_pass_ready', 'Active Club Door QR Pass Ready For Scanner')}
                     </span>
                   </div>
 
@@ -344,7 +398,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                         alt={`Express Check-In QR Pass For ${cleanVenueName}`}
                         width={216}
                         height={216}
-                        className="w-54 h-54 object-contain"
+                        className="w-[216px] h-[216px] object-contain"
                       />
                     ) : (
                       <div className="text-xs font-mono font-bold text-[#040D18] break-all px-2">
@@ -391,16 +445,6 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                   <p className="text-xs text-[#BDD0E2]">
                     Pre-Populate Your {cleanVenueName} Membership Profile Before Arriving So Staff Can Scan Your QR Pass And Verify Your Photo ID In Seconds.
                   </p>
-
-                  {error && (
-                    <div
-                      role="alert"
-                      className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 p-3 flex items-center gap-2 text-xs font-semibold text-[#EF4444]"
-                    >
-                      <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{error}</span>
-                    </div>
-                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -482,7 +526,10 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                       className="w-5 h-5 accent-[#1054AE] shrink-0"
                     />
                     <span className="text-xs font-semibold text-[#F2F7FF]">
-                      I Acknowledge Venue House Rules &amp; Agree To Present Valid Photo ID At The Door
+                      {tr(
+                        'express_door_accept_rules',
+                        'I Acknowledge Venue House Rules & Agree To Present Valid Photo ID At The Door'
+                      )}
                     </span>
                   </label>
 
@@ -500,7 +547,7 @@ export default function ExpressDoorPassModal({ venueId, venueName = 'Poker Room'
                     ) : (
                       <>
                         <QrCode className="w-4 h-4" aria-hidden="true" />
-                        <span>Complete Pre-Check &amp; Mint QR Pass</span>
+                        <span>{tr('express_door_submit_cta', 'Complete Pre-Check & Mint QR Pass')}</span>
                       </>
                     )}
                   </button>

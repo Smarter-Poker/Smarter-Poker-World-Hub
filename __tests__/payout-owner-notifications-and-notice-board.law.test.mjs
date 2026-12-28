@@ -111,7 +111,7 @@ test('LAW 6: Configurable overdue escalation ladder, management overdue escalati
     assert.match(routeLib, /t === 'notice_board_mention'/);
     assert.match(bellUi, /notice_board_mention:/);
     assert.match(pushDispatch, /cashout_overdue:\s*'unfulfilled payouts'/);
-    assert.match(pushDispatch, /notice_board_mention:\s*'notice board mentions'/);
+    assert.match(pushDispatch, /notice_board_mention:\s*'notice board posts'/);
 });
 
 test('LAW 7: Phase 3 hardening migration preserves zero live-table DDL locks, receipt-verified auto-escalation, card can_escalate parity, reactions realtime RLS, and attachment replay check', () => {

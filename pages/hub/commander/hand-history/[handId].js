@@ -13,11 +13,136 @@ import {
   Clock,
   Share2,
   Lightbulb,
-  ChevronDown
+  ChevronDown,
+  AlertCircle,
+  CheckCircle
 } from 'lucide-react';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import { getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
+
+function sanitizeHandAscii(val) {
+  return String(val ?? '').replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-').trim();
+}
+
+export function normalizeHandAnalysisPayload(result) {
+  if (typeof result === 'string') {
+    const trimmed = sanitizeHandAscii(result);
+    if (!trimmed) return null;
+    return {
+      overall_grade: '',
+      game_summary: trimmed,
+      street_breakdown: [],
+      key_takeaways: [],
+      ev_leak_warning: '',
+    };
+  }
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
+
+  const src =
+    result.analysis && typeof result.analysis === 'object' && !Array.isArray(result.analysis)
+      ? { ...result, ...result.analysis }
+      : result;
+
+  const overallGrade = sanitizeHandAscii(src.overall_grade || src.grade || '');
+  const summaryCandidate =
+    (typeof src.game_summary === 'string' && src.game_summary.trim())
+    || (typeof src.analysis === 'string' && src.analysis.trim())
+    || (typeof src.summary === 'string' && src.summary.trim())
+    || '';
+  const gameSummary = sanitizeHandAscii(summaryCandidate);
+
+  const streetBreakdown = [];
+  if (Array.isArray(src.street_breakdown)) {
+    for (let i = 0; i < src.street_breakdown.length; i += 1) {
+      const item = src.street_breakdown[i];
+      if (typeof item === 'string' && item.trim()) {
+        streetBreakdown.push({
+          street: `Street ${i + 1}`,
+          grade: '',
+          text: sanitizeHandAscii(item),
+        });
+      } else if (item && typeof item === 'object') {
+        const streetRaw = sanitizeHandAscii(item.street || item.name || item.round || `Street ${i + 1}`);
+        const streetTitle = streetRaw.replace(/\b\w/g, (c) => c.toUpperCase());
+        const detail = sanitizeHandAscii(
+          item.analysis || item.summary || item.comment || item.notes || item.ev_note || item.action || ''
+        );
+        const stGrade = sanitizeHandAscii(item.grade || item.rating || '');
+        if (detail || stGrade) {
+          streetBreakdown.push({
+            street: streetTitle,
+            grade: stGrade,
+            text: detail,
+          });
+        }
+      }
+    }
+  } else if (src.street_breakdown && typeof src.street_breakdown === 'object') {
+    for (const [stKey, stVal] of Object.entries(src.street_breakdown)) {
+      const streetTitle = sanitizeHandAscii(stKey).replace(/\b\w/g, (c) => c.toUpperCase());
+      if (typeof stVal === 'string' && stVal.trim()) {
+        streetBreakdown.push({
+          street: streetTitle,
+          grade: '',
+          text: sanitizeHandAscii(stVal),
+        });
+      } else if (stVal && typeof stVal === 'object') {
+        const detail = sanitizeHandAscii(
+          stVal.analysis || stVal.summary || stVal.comment || stVal.notes || stVal.action || ''
+        );
+        const stGrade = sanitizeHandAscii(stVal.grade || stVal.rating || '');
+        if (detail || stGrade) {
+          streetBreakdown.push({
+            street: streetTitle,
+            grade: stGrade,
+            text: detail,
+          });
+        }
+      }
+    }
+  }
+
+  const keyTakeaways = [];
+  if (Array.isArray(src.key_takeaways)) {
+    for (const item of src.key_takeaways) {
+      const text = typeof item === 'string'
+        ? sanitizeHandAscii(item)
+        : item && typeof item === 'object'
+          ? sanitizeHandAscii(item.text || item.takeaway || item.point || item.title || '')
+          : '';
+      if (text) keyTakeaways.push(text);
+    }
+  } else if (typeof src.key_takeaways === 'string' && src.key_takeaways.trim()) {
+    keyTakeaways.push(sanitizeHandAscii(src.key_takeaways));
+  }
+
+  const evLeakWarning = typeof src.ev_leak_warning === 'string'
+    ? sanitizeHandAscii(src.ev_leak_warning)
+    : src.ev_leak_warning && typeof src.ev_leak_warning === 'object'
+      ? sanitizeHandAscii(src.ev_leak_warning.message || src.ev_leak_warning.warning || src.ev_leak_warning.text || '')
+      : '';
+
+  if (
+    !overallGrade
+    && !gameSummary
+    && streetBreakdown.length === 0
+    && keyTakeaways.length === 0
+    && !evLeakWarning
+  ) {
+    return null;
+  }
+
+  return {
+    overall_grade: overallGrade,
+    game_summary: gameSummary,
+    street_breakdown: streetBreakdown,
+    key_takeaways: keyTakeaways,
+    ev_leak_warning: evLeakWarning,
+  };
+}
 
 function formatDetailProfit(profit) {
   if (profit === null || profit === undefined || profit === '') {
@@ -56,8 +181,8 @@ function formatDetailProfit(profit) {
   };
 }
 
-function CardDisplay({ cards, size = 'md' }) {
-  if (!cards || cards.length === 0) return null;
+export function CardDisplay({ cards, size = 'md' }) {
+  if (!Array.isArray(cards) || cards.length === 0) return null;
 
   const sizeClasses = {
     sm: 'px-1.5 py-0.5 text-sm',
@@ -66,13 +191,16 @@ function CardDisplay({ cards, size = 'md' }) {
   };
 
   function getCardColor(card) {
-    const suit = card.slice(-1);
+    const str = String(card ?? '');
+    const suit = str.slice(-1);
     return suit === 'h' || suit === 'd' ? '#DC2626' : '#C0CDE0';
   }
 
   function formatCard(card) {
-    const rank = card.slice(0, -1);
-    const suit = card.slice(-1);
+    const str = String(card ?? '');
+    if (!str) return '-';
+    const rank = str.slice(0, -1);
+    const suit = str.slice(-1);
     const suitSymbols = { h: '\u2665', d: '\u2666', c: '\u2663', s: '\u2660' };
     return rank + (suitSymbols[suit] || suit);
   }
@@ -92,7 +220,9 @@ function CardDisplay({ cards, size = 'md' }) {
   );
 }
 
-function ActionLine({ action, isLast }) {
+export function ActionLine({ action, isLast }) {
+  if (!action || typeof action !== 'object') return null;
+
   const actionColors = {
     fold: '#9FB3C8',
     check: '#9FB3C8',
@@ -102,23 +232,26 @@ function ActionLine({ action, isLast }) {
     'all-in': '#DC2626'
   };
 
+  const actionLabel = String(action?.action || action?.type || '');
+  const actionKey = actionLabel.toLowerCase();
+
   return (
     <div className={`flex items-center gap-3 py-2 ${!isLast ? 'border-b border-[#445E77]' : ''}`}>
       <div className="w-8 h-8 bg-[#0D192E] rounded-full flex items-center justify-center text-sm font-medium text-[#9FB3C8]">
-        {action.seat}
+        {action?.seat ?? '-'}
       </div>
       <div className="flex-1">
         <span
           className="font-medium"
-          style={{ color: actionColors[action.action.toLowerCase()] || '#FFFFFF' }}
+          style={{ color: actionColors[actionKey] || '#FFFFFF' }}
         >
-          {action.action}
+          {actionLabel || '-'}
         </span>
-        {action.amount && (
+        {action?.amount != null && action?.amount !== '' && (
           <span className="text-[#9FB3C8] ml-2">${action.amount}</span>
         )}
       </div>
-      <span className="text-xs text-[#8FA6BE]">{action.pot_after && `Pot: $${action.pot_after}`}</span>
+      <span className="text-xs text-[#8FA6BE]">{action?.pot_after ? `Pot: $${action.pot_after}` : ''}</span>
     </div>
   );
 }
@@ -173,11 +306,17 @@ export default function HandDetailPage() {
 
 function Hand({ handId, ready }) {
   const router = useRouter();
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const res = typeof t === 'function' ? t(key) : '';
+    return res && res !== key ? res : fallback;
+  };
   const [loading, setLoading] = useState(true);
   const [hand, setHand] = useState(null);
   const [retry, setRetry] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
-  const [analysis, setAnalysis] = useState('');
+  const [analysisData, setAnalysisData] = useState(null);
+  const [analysisError, setAnalysisError] = useState('');
   const [shareResult, setShareResult] = useState('');
 
   useEffect(() => {
@@ -206,7 +345,8 @@ function Hand({ handId, ready }) {
     if (analyzing) return;
     const origin = router.asPath;
     setAnalyzing(true);
-    setAnalysis('');
+    setAnalysisData(null);
+    setAnalysisError('');
     try {
       const res = await fetch(`/api/commander/hands/${handId}/analyze`, {
         method: 'POST',
@@ -215,18 +355,18 @@ function Hand({ handId, ready }) {
       const data = await res.json();
       if (!res.ok || data?.success !== true || data.error) throw new Error();
       if (origin !== router.asPath) return;
-      const result = data.data;
+      const result = data.data ?? data;
       if (result?.redirect_url) {
         const url = new URL(result.redirect_url, window.location.origin);
         if (url.origin !== window.location.origin || !url.pathname.startsWith('/hub/')) throw new Error();
         if (!await router.push(url.pathname + url.search + url.hash)) throw new Error();
       } else {
-        const text = typeof result === 'string' ? result : result?.analysis || result?.summary;
-        if (typeof text !== 'string' || !text.trim()) throw new Error();
-        setAnalysis(text);
+        const parsed = normalizeHandAnalysisPayload(result);
+        if (!parsed) throw new Error();
+        setAnalysisData(parsed);
       }
     } catch {
-      setAnalysis('Analysis Unavailable. Please Try Again Later.');
+      setAnalysisError(tr('hh_analysis_unavailable', 'Analysis Unavailable. Please Try Again Later.'));
     } finally {
       setAnalyzing(false);
     }
@@ -271,9 +411,10 @@ function Hand({ handId, ready }) {
     );
   }
 
-  const flopBoard = hand.board?.slice(0, 3) || [];
-  const turnBoard = hand.board?.slice(3, 4) || [];
-  const riverBoard = hand.board?.slice(4, 5) || [];
+  const boardCards = Array.isArray(hand.board) ? hand.board : [];
+  const flopBoard = boardCards.slice(0, 3);
+  const turnBoard = boardCards.slice(3, 4);
+  const riverBoard = boardCards.slice(4, 5);
 
   return (
     <CommanderPageShell>
@@ -316,6 +457,9 @@ function Hand({ handId, ready }) {
         </header>
 
         <main className="max-w-2xl mx-auto px-4 py-6 space-y-4">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
           {shareResult && <p role="status" className="break-all select-all">{shareResult}</p>}
           {/* Result Card */}
           {(() => {
@@ -333,7 +477,7 @@ function Hand({ handId, ready }) {
                     )}
                   </div>
                   <div className="text-right">
-                    <p className="text-sm text-[#9FB3C8]">Pot Size</p>
+                    <p className="text-sm text-[#9FB3C8]">{tr('hh_detail_pot_size', 'Pot Size')}</p>
                     <p className="text-xl font-bold text-white">{hand.pot_size != null ? `$${hand.pot_size}` : '-'}</p>
                   </div>
                 </div>
@@ -344,21 +488,21 @@ function Hand({ handId, ready }) {
           {/* Your Cards */}
           <div className="cmd-panel p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-sm text-[#9FB3C8]">Your Hand (Seat {hand.player_seat})</p>
+              <p className="text-sm text-[#9FB3C8]">{`${tr('hh_detail_your_hand', 'Your Hand')} (Seat ${hand.player_seat})`}</p>
               {Boolean(hand.rfid_captured) && hand.embargo_cleared !== false && (
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span
                     data-testid="detail-rfid-stream-badge"
                     className="px-2.5 py-0.5 rounded bg-[#1054AE]/30 border border-[#1054AE] text-xs font-bold text-[#F2F7FF]"
                   >
-                    RFID Stream
+                    {tr('hh_rfid_stream_badge', 'RFID Stream')}
                   </span>
                   {(Boolean(hand.has_showdown_cards) || (Array.isArray(hand.showdown_cards) && hand.showdown_cards.length > 0)) && (
                     <span
                       data-testid="detail-rfid-showdown-badge"
                       className="px-2.5 py-0.5 rounded bg-[#10B981]/15 border border-[#10B981]/40 text-xs font-bold text-[#10B981]"
                     >
-                      Hole-Card Showdown
+                      {tr('hh_showdown_badge', 'Hole-Card Showdown')}
                     </span>
                   )}
                 </div>
@@ -386,15 +530,15 @@ function Hand({ handId, ready }) {
           </div>
 
           {/* Final Board */}
-          {hand.board && hand.board.length > 0 && (
+          {boardCards.length > 0 && (
             <div className="cmd-panel p-4">
-              <p className="text-sm text-[#9FB3C8] mb-2">Board</p>
-              <CardDisplay cards={hand.board} size="lg" />
+              <p className="text-sm text-[#9FB3C8] mb-2">{tr('hh_detail_board', 'Board')}</p>
+              <CardDisplay cards={boardCards} size="lg" />
             </div>
           )}
 
           {/* Action Replay */}
-          <h2 className="font-semibold text-white pt-2">Action Replay</h2>
+          <h2 className="font-semibold text-white pt-2">{tr('hh_detail_action_replay', 'Action Replay')}</h2>
 
           <div className="space-y-3">
             {hand.actions_by_street?.preflop && (
@@ -431,6 +575,7 @@ function Hand({ handId, ready }) {
             <button
               onClick={handleAnalyze}
               disabled={analyzing}
+              data-testid="analyze-with-godmode-btn"
               className="cmd-btn cmd-btn-primary w-full h-14 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {analyzing ? (
@@ -438,16 +583,115 @@ function Hand({ handId, ready }) {
               ) : (
                 <>
                   <Lightbulb className="w-5 h-5" />
-                  Analyze With GodMode
+                  <span>{tr('hh_analyze_godmode', 'Analyze With GodMode')}</span>
                 </>
               )}
             </button>
             <p className="text-center text-xs text-[#9FB3C8] mt-2">
-              Get AI-Powered Analysis Of Your Decisions
+              {tr('hh_analyze_subtitle', 'Get AI-Powered Analysis Of Your Decisions')}
             </p>
           </div>
 
-          {analysis && <p role="status" className="cmd-panel p-4 whitespace-pre-wrap break-words">{analysis}</p>}
+          {analysisError && (
+            <p role="status" data-testid="hand-godmode-analysis-error" className="cmd-panel p-4 whitespace-pre-wrap break-words text-[#EF4444]">
+              {analysisError}
+            </p>
+          )}
+
+          {analysisData && (
+            <section
+              role="status"
+              data-testid="hand-godmode-analysis-panel"
+              aria-labelledby="hand-godmode-analysis-heading"
+              className="cmd-panel p-4 space-y-3.5"
+            >
+              <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[#445E77]/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
+                  <h3 id="hand-godmode-analysis-heading" className="text-sm font-bold text-[#F2F7FF]">
+                    {tr('hh_godmode_analysis_title', 'GodMode Hand Analysis')}
+                  </h3>
+                </div>
+                {analysisData.overall_grade && (
+                  <span
+                    data-testid="hand-analysis-grade-badge"
+                    className="px-3 py-1 rounded-full bg-[#1054AE] border border-[#F2F7FF]/40 text-xs font-extrabold text-[#F2F7FF]"
+                  >
+                    {`Grade: ${analysisData.overall_grade}`}
+                  </span>
+                )}
+              </div>
+
+              {analysisData.game_summary && (
+                <p
+                  data-testid="hand-analysis-summary"
+                  className="text-sm text-[#BDD0E2] leading-relaxed whitespace-pre-wrap break-words"
+                >
+                  {analysisData.game_summary}
+                </p>
+              )}
+
+              {analysisData.street_breakdown.length > 0 && (
+                <div data-testid="hand-analysis-street-breakdown" className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-[#9FB3C8]">
+                    {tr('hh_analysis_street_breakdown', 'Street Breakdown')}
+                  </h4>
+                  <div className="space-y-2">
+                    {analysisData.street_breakdown.map((st, idx) => (
+                      <div
+                        key={`st-${st.street}-${idx}`}
+                        className="rounded-xl bg-[#040D18] border border-[#445E77] p-3 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#F2F7FF]">{st.street}</span>
+                          {st.grade && (
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#1054AE]/30 border border-[#1054AE] text-[#F2F7FF]">
+                              {st.grade}
+                            </span>
+                          )}
+                        </div>
+                        {st.text && (
+                          <p className="text-xs text-[#BDD0E2] leading-relaxed">{st.text}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {analysisData.key_takeaways.length > 0 && (
+                <div data-testid="hand-analysis-key-takeaways" className="space-y-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-[#9FB3C8]">
+                    {tr('hh_analysis_key_takeaways', 'Key Takeaways')}
+                  </h4>
+                  <ul className="space-y-1.5 text-xs text-[#F2F7FF]">
+                    {analysisData.key_takeaways.map((item, idx) => (
+                      <li key={`takeaway-${idx}`} className="rounded-lg bg-[#0A192F] border border-[#445E77] px-3 py-2">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {analysisData.ev_leak_warning && (
+                <div
+                  data-testid="hand-analysis-ev-leak-warning"
+                  className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 p-3 flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-[#EF4444]">
+                      {tr('hh_analysis_ev_leak_warning', 'EV Leak Warning')}
+                    </p>
+                    <p className="text-xs text-[#F2F7FF] leading-relaxed">
+                      {analysisData.ev_leak_warning}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
           {/* Metadata */}
           <div className="flex items-center justify-center gap-4 text-xs text-[#8FA6BE] pt-4">
             <span className="flex items-center gap-1">

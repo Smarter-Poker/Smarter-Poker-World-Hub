@@ -75,7 +75,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { isDedicatedProbeAccount } from '../../../src/lib/probeIdentity';
 import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
 
@@ -114,31 +113,10 @@ export {
     isDedicatedProbeAccount,
 } from '../../../src/lib/probeIdentity';
 
-// ── Ops alert (mirrors auth-integrity-audit.js's Resend block) ────────────
-// A probe_heartbeats row alone is not an alert — nobody is watching the
-// dashboard at 3am. Failure of THIS probe emails OPS_ALERT_EMAIL directly.
+// Standalone OPS_ALERT_EMAIL emails retired (2026-12-28): probe_heartbeats
+// failures are rolled up into the single Daily Digest email.
 async function alertOps(subject, text) {
-    try {
-        const key = resendApiKey();
-        const to = (process.env.OPS_ALERT_EMAIL || '').trim();
-        if (!key || !to) {
-            console.warn('[login-probe] alert email skipped: RESEND_API_KEY / OPS_ALERT_EMAIL unset');
-            return;
-        }
-        await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            signal: AbortSignal.timeout(5000),
-            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                from: resendFrom((process.env.RESEND_FROM_EMAIL || 'alerts@smarter.poker').trim()),
-                to,
-                subject,
-                text,
-            }),
-        });
-    } catch (e) {
-        console.warn('[login-probe] alert email failed:', e?.message || e);
-    }
+    console.warn('[login-probe] alert recorded for daily digest:', subject, text.slice(0, 240));
 }
 
 async function handler(req, res) {

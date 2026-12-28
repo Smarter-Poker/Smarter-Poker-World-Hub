@@ -164,6 +164,23 @@
       ]
     },
     {
+      "source": "/api/commander/public/calendar-feed",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, s-maxage=300"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        },
+        {
+          "key": "Expires",
+          "value": ""
+        }
+      ]
+    },
+    {
       "source": "/api/notifications/feed",
       "headers": [
         {

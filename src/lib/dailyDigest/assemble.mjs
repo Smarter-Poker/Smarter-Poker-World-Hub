@@ -1577,6 +1577,23 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             }
         } catch { /* non-blocking ad creative ROI digest summary */ }
     }
+    if (digest && !digest.independent_signups) {
+        try {
+            const { loadOwnerEodSignupSummary } = await import('../acquisition/ownerEndOfDaySignupSummary.mjs');
+            const summary = await loadOwnerEodSignupSummary(sb, day);
+            if (summary && typeof summary.totalSignups === 'number') {
+                digest.independent_signups = {
+                    day,
+                    total_signups: summary.totalSignups,
+                    kings_club_count: summary.kingsClubCount,
+                    non_kings_club_count: summary.nonKingsClubCount,
+                    non_kings_club_usernames: (summary.nonKingsClubUsers || [])
+                        .slice(0, 25)
+                        .map((u) => u.username || u.fullName || 'New Player'),
+                };
+            }
+        } catch { /* non-blocking independent signup digest summary */ }
+    }
     const [costs, stripeSummary] = withCosts
         ? await Promise.all([
             providerSpend(day).catch(() => null),
