@@ -154,7 +154,7 @@ test('required TypeScript setup keeps cache failures outside dependency and comp
   const job = yaml.load(read('.github/workflows/build-safety-gate.yml')).jobs['type-check'];
   // Twenty since 2026-12-22: this job also runs every test no workflow lists.
   assert.equal(job['timeout-minutes'], 20);
-  assert.equal(job.if, "github.event_name == 'pull_request' || github.event_name == 'merge_group'");
+  assert.equal(job.if, "always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.change.outputs.tier != 'simple'");
   const steps = job.steps;
   const node = steps.find(step => step.name === 'Setup Node.js');
   assert.equal(node.uses, pinned('actions/setup-node@v4'));

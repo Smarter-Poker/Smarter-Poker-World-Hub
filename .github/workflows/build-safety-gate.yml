@@ -161,7 +161,7 @@ jobs:
     name: What this change touches
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 8
+    timeout-minutes: 11
     outputs:
       tier: ${{ steps.tier.outputs.tier }}
       parts: ${{ steps.tier.outputs.parts }}

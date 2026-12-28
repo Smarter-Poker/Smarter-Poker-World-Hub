@@ -31,7 +31,7 @@ const ALWAYS_FULL = [
     [/^supabase\//, 'the database'],
     [/^\.github\/workflows\/(?:build-safety-gate|global-footer-e2e|supabase-invariants|no-conflict-markers|undefined-identifier-guard|audit-marker-guard|safe-area-top-guard)\.yml$/, 'one of the checks'],
     [SCRAPERS, 'the venue and tournament scrapers'],
-    [/^(?:\.github(?!\/workflows)|\.husky|config|patches|vendor|e2e(?!\/(?:hub-live|first-sign-in-live))|scripts\/(?:ci|hooks|qualification|security))\/|^scripts\/(?:patch|copy|run|build|prebuild|postbuild|vercel|deploy|install|push|git|agent|guard|openclaw|yt-transcode-worker)/, 'how the site is built and checked'],
+    [/^(?:\.github(?!\/workflows)|\.husky|config|patches|vendor|e2e(?!\/(?:hub-live|first-sign-in-live))|scripts\/(?:ci|hooks|qualification|security))\/|^scripts\/(?:vercel|patch|copy|run|build|prebuild|postbuild|deploy|install|push|git|agent|guard|openclaw|yt-transcode-worker)/, 'how the site is built and checked'],
     [/^[^/]+\.(?:[cm]?[jt]s|json)$|^\.(?:vercelignore|npmrc|nvmrc|gitattributes)$/, 'how the site is built'],
     [/^public\/(?:sw|service-worker|OneSignal|workbox)[^/]*$/, 'the service worker'],
     [/^pages\/_/, 'part of every page'],
