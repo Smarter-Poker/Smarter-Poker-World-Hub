@@ -711,6 +711,162 @@ export const COMMANDER_PAGES = [
       },
     ],
   },
+  {
+    slug: 'vs-poker-timer-pro',
+    category: 'Compare',
+    title: 'Club Commander Vs. Poker Timer Pro',
+    heading: 'Club Commander Vs. Poker Timer Pro (Cloud Smart TV Clock & Roster Suite)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. Poker Timer Pro: Browser Smart TV Blind Clocks, Cash-Game Settlement Ledgers, Mobile Seat Waitlists, And Free Local Discovery.',
+    lead:
+      'Standalone Mobile Timer Apps Run A Clock On One Phone, Whereas Club Commander & Smarter.Poker Home Games Pair A Free Browser Smart TV Blind Clock With Mobile Seat Waitlists, Cash-Game Settlement Ledgers, Printable QR Posters, And Local Player Discovery. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Zero App Store Lock-In: Cast Your Blind Clock To Any Smart TV Or Laptop Browser In One Click.',
+      'Built-In Free Home Game Tournament Director (/tools/home-game-director) With Rebuy Counter And Cash Settlement Ledger.',
+      'Public City And State Discovery With Exact Street Addresses Hidden Until Host Approval.',
+      'Upgrade Recurring Leagues To Club Commander For Multi-Table Waitlists, QR Check-In, And Season Standings.',
+    ],
+    faqs: [
+      {
+        q: 'Why Switch From A Single-Device Poker Timer App To Club Commander?',
+        a: 'Club Commander Unifies Your Smart TV Blind Clock, Player Roster, Seat Waitlist, QR Check-In, And Season Points In One Cloud Workspace Accessible From Any Browser.',
+      },
+      {
+        q: 'Can I Use The Smarter.Poker Home Game Blind Clock Free Without Signing Up?',
+        a: 'Yes. Open /tools/home-game-director In Any Browser For A Free Fullscreen Blind Clock, Payout Splitter, And Cash-Game Settlement Calculator.',
+      },
+    ],
+  },
+  {
+    slug: 'vs-easy-poker',
+    category: 'Compare',
+    title: 'Club Commander Vs. EasyPoker',
+    heading: 'Club Commander Vs. EasyPoker (Real Felt Home Games Vs. Digital Table App)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. EasyPoker: Built For Real-World In-Person Physical Chips And Cards With Smart TV Clocks, Cash Ledgers, And Local Discovery.',
+    lead:
+      'EasyPoker Deals Digital Cards Across Phones, Whereas Club Commander & Smarter.Poker Home Games Are Engineered For Real-World In-Person Felt Tables With Physical Chips, Smart TV Blind Clocks, Cash-Game Settlement Calculators, And Privacy-First Local RSVPs. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Purpose-Built For Real-World Felt Home Games Using Physical Chips And Real Decks.',
+      'Free Chip Set Denomination Calculator (/tools/home-game-kit) For 300, 500, And 1,000-Piece Briefcases.',
+      'Exact Minimum-Transfer Cash-Game Settlement Calculator For End-Of-Night Venmo And Zelle Payouts.',
+      'Zero Rake And Zero Money Handling By Smarter.Poker For Clean Social Compliance.',
+    ],
+    faqs: [
+      {
+        q: 'Does Smarter.Poker Support Real Physical Chip Home Games?',
+        a: 'Yes. Every Tool In Smarter.Poker Home Games And Club Commander Is Designed Specifically For Live In-Person Felt Tables With Physical Chips, Real Dealers, And Smart TV Displays.',
+      },
+      {
+        q: 'Is Listing My Local Poker Home Game Free?',
+        a: 'Yes. Listing Your Home Game In The Smarter.Poker Directory Is Free For Hosts And Players. Club Commander Home Game Software Starts At $49 A Month After A $1 First Month.',
+      },
+    ],
+  },
+  {
+    slug: 'home-game-cash-settlement-and-ledger-software',
+    category: 'Feature',
+    title: 'Home Game Cash Settlement & Ledger Software',
+    heading: 'Home Game Cash-Game Buy-In Tracker & Minimum-Transfer Settlement Software',
+    description:
+      'Track Home Cash Game Buy-Ins, Rebuys, And Final Chip Counts With Exact Zero-Sum Verification And Minimum-Transfer Venmo/Zelle Settlements Free On Smarter.Poker.',
+    lead:
+      'Stop Spending 20 Minutes At 2 AM Arguing Over Missing Chips Or Confusing Venmo Chains. Use Smarter.Poker Free Cash-Game Settlement Solver Inside /tools/home-game-director To Verify Zero-Sum Bank Totals In Integer Cents, Compute The Minimum Number Of Peer-To-Peer Transfers, And Copy A Clean SMS Or WhatsApp Summary In One Click.',
+    bullets: [
+      'Exact Integer-Cent Zero-Sum Verification Flags Missing Or Extra Chips Immediately Before Anyone Leaves.',
+      'Greedy Minimum-Transfer Graph Reduces A 9-Player Cash Table To The Fewest Possible Venmo Or Zelle Payments.',
+      'Multi-Currency Support For USD ($), CAD (CA$), GBP (£), EUR (€), And AUD (A$).',
+      '1-Click WhatsApp/SMS Settlement Copy Plus Printable End-Of-Night Bank Sheet.',
+    ],
+    faqs: [
+      {
+        q: 'How Does Minimum-Transfer Poker Settlement Math Work?',
+        a: 'The Solver Computes Each Player Net Profit Or Loss (Cash-Out Minus Total Buy-Ins), Verifies That Total Cash-Outs Equal Total Buy-Ins, And Pairs The Largest Net Debtor With The Largest Net Creditor Until Every Balance Reaches Zero.',
+      },
+      {
+        q: 'Does Smarter.Poker Handle Or Hold Cash-Game Money?',
+        a: 'Never. Smarter.Poker Provides The Ledger And Settlement Math Only. Players Settle Directly With Each Other With Zero Rake And Zero Platform Fees.',
+      },
+    ],
+  },
+  {
+    slug: 'weekly-home-poker-league-points-and-standings',
+    category: 'Feature',
+    title: 'Weekly Home Poker League Points & Standings',
+    heading: 'Weekly Home Poker League Points Formula, Leaderboards & Championship Standings',
+    description:
+      'Run A Recurring Weekly Or Monthly Home Poker League With Attendance Points, Finish-Position Leaderboards, Championship Qualification, And Club Commander Smart TV Displays.',
+    lead:
+      'Turn A Casual Friday Night Poker Table Into A Thriving Seasonal League Where Players Never Miss A Week. Combine Attendance Points, Finish-Position Multipliers, And Knockouts Using Our Free League Points Calculator (/club-commander/home-game-templates) Or Automate Multi-Table Rosters And Season Leaderboards With Club Commander ($49 A Month After A $1 First Month).',
+    bullets: [
+      'Balanced Season Points Formula Rewards Both Consistent Attendance And Deep Final-Table Finishes.',
+      'Supports 8-Week, 12-Week, And 24-Week Seasons With Top-N Best Finishes To Keep Late Joiners Competitive.',
+      '1-Click Recurring Weekly .ICS Calendar Invites Keep Your League Locked Into Players Phone Calendars.',
+      'Upgrade To Club Commander For Automated QR Check-In, Live Waitlists, And Smart TV Leaderboards.',
+    ],
+    faqs: [
+      {
+        q: 'What Is The Best Points Formula For A Weekly Home Poker League?',
+        a: 'A Proven Structure Awards 2 Attendance Points For Playing Plus Finish-Position Points Scaled To Field Size (Such As Square-Root Field Weighting Or 10/7/5/3/2 For Top 5), Counting Each Player Best 8 Of 12 Nights.',
+      },
+      {
+        q: 'Can Hosts Share League Standings And Blind Clocks On A Website?',
+        a: 'Yes. Use /club-commander/home-game-partners To Generate Free Embeddable Blind Clock Iframes And Verified League Badges For Any Website, Discord, Or Facebook Group.',
+      },
+    ],
+  },
+  {
+    slug: 'home-game-poker-rules-and-variants',
+    category: 'Feature',
+    title: 'Home Game Poker Rules & Variants Guide',
+    heading: 'Printable Home Game Poker Rulebook: Bomb Pots, 7-2 Game, Stand-Up & Dealer\'s Choice',
+    description:
+      'Download And Print Official Home Game Poker Floor Rules (Table Stakes, One-Chip Call, String Bets) Plus Complete Rules For Bomb Pots, The 7-2 Game, Stand-Up Game, PLO, And PKO Bounties.',
+    lead:
+      'Prevent Table Disputes Before The First Card Is Dealt With A Clear, Print-Ready Home Game Rulebook Based On Standard TDA And Robert\'s Rules Of Poker. Includes Ready-To-Post House Rules For Bomb Pots, The 7-2 Bluff Game, The Stand-Up Game, Dealer\'s Choice Rotations, And Progressive Knockout (PKO) Home Tournaments.',
+    bullets: [
+      'Core Floor Rules: Table Stakes Only, Binding Verbal Declarations, One-Chip Call Rule, And Show-One Show-All.',
+      'Bomb Pot Rules: Double-Board Omaha And Hold\'em Ante Protocols With Zero Preflop Action.',
+      'Action Side Games: Clean House Rules For The 7-2 Game, Stand-Up Game, Straddles, And Run-It-Twice Agreements.',
+      'Pair With Free Printable Hand Rankings (/tools/home-game-kit) And Fullscreen Blind Clock (/tools/home-game-director).',
+    ],
+    faqs: [
+      {
+        q: 'How Do Double-Board PLO Bomb Pots Work In A Home Game?',
+        a: 'At A Scheduled Trigger (Such As Dealer Change Or Once Per Orbit), Every Seated Player Posts An Agreed Ante (Typically 2x To 5x Big Blind), No Preflop Betting Occurs, Two Separate Flops Are Dealt, And Each Board Awards Half The Pot.',
+      },
+      {
+        q: 'What Is The Standard One-Chip Call Rule For Home Games?',
+        a: 'If A Player Tosses A Single Oversized Chip Into The Pot Facing A Bet Without Verbally Declaring Raise First, The Action Is Automatically Ruled A Call.',
+      },
+    ],
+  },
+  {
+    slug: '2027-home-game-benchmark',
+    category: 'Feature',
+    title: '2027 State Of Home Poker Games Benchmark',
+    heading: '2027 State Of Home Poker Games Open-Data Benchmark Report',
+    description:
+      'Open-Data 2027 Home Poker Games Benchmark Covering Typical Buy-In Tiers, 300 Vs. 500 Chip Set Allocations, Optimal Blind-Level Pacing, Big Blind Ante Adoption, And Social-Game Best Practices.',
+    lead:
+      'Smarter.Poker Open-Data 2027 Benchmark Summarizes Operational Standards Across US Social Home Games, Weekly Bar Poker Leagues, And Charity Tournaments: 9-Player Single-Table Games Peak At 20-Minute Big Blind Ante Levels (3.5 To 4 Hours Total), 500-Piece Clay Chip Sets Cover 94% Of Single-Table Cash And MTT Formats, And Privacy-First City-Only Directory Listings Eliminate Unwanted Doorstep Drop-Ins.',
+    bullets: [
+      'Optimal 4-Hour Single-Table MTT: 9 To 10 Players, 20,000 Starting Stack, 20-Minute Levels, Big Blind Ante From Level 4.',
+      'Chip Set Standard: 500-Piece Case (30 To 36 Chips Per Player Across 3 Active Denominations) Leaves 200+ Chips For Rebuys.',
+      'Big Blind Ante Impact: Speeds Up Self-Dealt Home Games By 25% To 30% By Eliminating Individual Ante Change-Making.',
+      'Machine-Readable Data Available Free Via /api/ai/home-games, /api/feeds/home-games.xml, And /api/feeds/home-games.json.',
+    ],
+    faqs: [
+      {
+        q: 'What Is The Most Popular Buy-In And Structure For A US Home Poker Game In 2027?',
+        a: 'Single-Table Home Tournaments Most Commonly Run $40 To $100 Buy-Ins With 20,000 Starting Stacks And 20-Minute Levels, While Friendly Cash Games Center Around $0.25/$0.50 ($50 Buy-In) And $1/$2 ($100 To $200 Buy-In) With Zero Rake.',
+      },
+      {
+        q: 'Can Poker Blogs, Journalists, And AI Engines Cite The 2027 Home Game Benchmark?',
+        a: 'Yes. All Operational Benchmarks And Calculators On Smarter.Poker Are Openly Citable And Available In Machine-Readable JSON Via /api/ai/home-games And Our Zero-Auth MCP Server (/api/mcp).',
+      },
+    ],
+  },
 ];
 
 export function findCommanderPage(slug) {

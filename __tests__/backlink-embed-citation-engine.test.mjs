@@ -620,7 +620,7 @@ test('Schema.org JSON-LD & Google Scholar citation structured data pass rich-res
   const { resolveToolWikidataLinks } = await import('../src/lib/seo/wikidataRegistry.mjs');
   assert.ok(resolveToolWikidataLinks('/tools/plo-bet-calculator').some((u) => u.includes('Q649282')), 'PLO tool resolves Omaha Holdem Q649282');
   assert.ok(resolveToolWikidataLinks('/tools/payout-calculator').some((u) => u.includes('Q1156823')), 'Payout tool resolves Prize Money Q1156823');
-  assert.ok(resolveToolWikidataLinks('/tools/3bet-calculator').some((u) => u.includes('Q131476')), '3-Bet tool resolves Game Theory Q131476');
+  assert.ok(resolveToolWikidataLinks('/tools/3bet-calculator').some((u) => u.includes('Q131478')), '3-Bet tool resolves Game Theory Q131478');
 });
 
 test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press Kit, Search & AI Agent Protocols Suite', async () => {
@@ -637,12 +637,12 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 76, '76 zero-auth MCP tools');
+  assert.equal(MCP_TOOLS.length, 78, '78 zero-auth MCP tools');
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 76);
+  assert.equal(a2a.capabilities.mcpTools, 78);
   assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
@@ -761,7 +761,7 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
 
   const calcOembed = buildOembedPayload({
     url: 'https://smarter.poker/tools/poker-odds-calculator',
-    maxwidth: 760,
+    maxwidth: 780,
     partner: 'rec.poker',
   });
   assert.equal(calcOembed.status, 200);
@@ -815,10 +815,10 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 76 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 78 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 76 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('76 zero-auth MCP tools'));
+  assert.ok(llmsFullTxt.includes('All 78 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('78 zero-auth MCP tools'));
   assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();
