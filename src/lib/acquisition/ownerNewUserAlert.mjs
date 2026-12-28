@@ -1,19 +1,21 @@
 /**
  * Owner Independent / Non-Club New User Alert
  * ============================================================================
- * Fires an idempotent alert (in-app notification bell + Web Push via notify()
- * AND transactional email via Resend) to the platform owner (kingfish,
- * player_number = 1) whenever a real human user signs up who:
- *   1. Did NOT come from the owner's referral/club invite link, AND
- *   2. Has NOT joined any club.
+ * Owner policy update (2026-12-28):
+ *   - Real-time push/bell/email alerts for general Smarter.Poker signups are
+ *     disabled. Only KINGS CLUB joins send real-time push notifications.
+ *   - Instead, the owner receives ONE end-of-day notification (and summary
+ *     email) at 11:00 PM Central via `ownerEndOfDaySignupSummary.mjs` showing
+ *     daily signup totals and every player who signed up for Smarter.Poker but
+ *     did not join KINGS CLUB.
  *
- * Excludes AI horses, automated CI probes (PostDeploy*, crest_cert_*,
- * example.invalid, @smarter.poker, @hydra.bot), and users already alerted
- * (`owner_organic_alert_sent_at`). Never throws.
+ * Eligibility helpers (`isRealHumanSignup`, `isIndependentNonClubUser`,
+ * `isOwnerSignupAlertEligible`, `buildOwnerAlertSummary`,
+ * `isUnfinishedSocialSignup`) remain exported for shared attribution,
+ * reminders, and end-of-day reporting. Never throws.
  */
 
 import { classifySignupChannel } from './attributionSummary.mjs';
-import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
 import { isPlaceholderPlayerUsername } from '../signupAvatars.mjs';
 
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
@@ -231,211 +233,18 @@ async function hasExistingOwnerAlertOutboxRow(supabase, alertTag) {
 export async function notifyOwnerOfIndependentSignup(
   supabase,
   user,
-  {
-    profile = null,
-    inClub = null,
-    ownerInvited: callerOwnerInvited = false,
-    includeAllOrganicSignups = false,
-    sendEmail = null,
-    notifyFn = null,
-  } = {}
+  _options = {}
 ) {
   if (!supabase || !user?.id) return { alerted: false, reason: 'missing_args' };
-  const resolvedUser = await hydrateAuthUser(supabase, user);
-  const meta = getUserMeta(resolvedUser);
-  if (meta.owner_organic_alert_sent_at) {
-    return { alerted: false, reason: 'already_alerted' };
-  }
-
-  // Social signup may have a signed referral before the membership exists.
-  // Do not classify an unfinished profile as an independent signup.
-  if (resolvedUser.app_metadata?.signup_profile_details_pending === true ||
-      resolvedUser.raw_app_meta_data?.signup_profile_details_pending === true) {
-    return { alerted: false, reason: 'profile_pending' };
-  }
-  if (isUnfinishedSocialSignup(resolvedUser, profile)) {
-    return { alerted: false, reason: 'profile_pending' };
-  }
-  const alertTag = `owner-independent-signup-${resolvedUser.id}`;
-  if (await hasExistingOwnerAlertOutboxRow(supabase, alertTag)) {
-    return { alerted: false, reason: 'already_alerted' };
-  }
-
-  let resolvedInClub = inClub;
-  let ownerInvited = Boolean(callerOwnerInvited);
-  if (resolvedInClub === null || includeAllOrganicSignups) {
-    try {
-      const { data: memberships, error } = await supabase
-        .from('club_members')
-        .select('club_id, invited_by')
-        .eq('user_id', resolvedUser.id)
-        .limit(5);
-      if (error || !Array.isArray(memberships)) return { alerted: false, reason: 'membership_unavailable' };
-      if (resolvedInClub === null) resolvedInClub = memberships.length > 0;
-      if (memberships.some((m) => String(m?.invited_by || '').trim() === OWNER_USER_ID)) ownerInvited = true;
-    } catch {
-      return { alerted: false, reason: 'membership_unavailable' };
-    }
-  }
-  if (!ownerInvited && typeof supabase.from === 'function') {
-    try {
-      const { data: attrs, error } = await supabase
-        .from('club_invite_attributions')
-        .select('code, inviter_id')
-        .eq('user_id', resolvedUser.id)
-        .limit(3);
-      if (error || !Array.isArray(attrs)) return { alerted: false, reason: 'attribution_unavailable' };
-      if (attrs.some((a) =>
-        String(a?.inviter_id || '').trim() === OWNER_USER_ID
-        || String(a?.code || '').trim().length > 0
-      )) {
-        ownerInvited = true;
-      }
-    } catch {
-      return { alerted: false, reason: 'attribution_unavailable' };
-    }
-  }
-  // Paid Facebook Lead Ad players who jumped to an external browser without
-  // carrying ?invite= are still matched in meta_lead_ads_intake (and already
-  // texted to the owner by Lead Watcher); never mislabel them as "Independent".
-  if (!ownerInvited && typeof supabase.from === 'function') {
-    try {
-      const { data: metaLeads, error } = await supabase
-        .from('meta_lead_ads_intake')
-        .select('leadgen_id')
-        .eq('matched_user_id', resolvedUser.id)
-        .limit(1);
-      if (!error && Array.isArray(metaLeads) && metaLeads.some((m) => String(m?.leadgen_id || '').trim().length > 0)) {
-        ownerInvited = true;
-      }
-    } catch {
-      /* fail-open when mock/env does not expose meta_lead_ads_intake */
-    }
-  }
-
-  const eligible = includeAllOrganicSignups
-    ? isOwnerSignupAlertEligible(resolvedUser, { profile, ownerInvited })
-    : !ownerInvited && isIndependentNonClubUser(resolvedUser, { profile, inClub: resolvedInClub });
-
-  if (!eligible) {
-    return { alerted: false, reason: includeAllOrganicSignups ? 'not_eligible_signup' : 'not_independent_non_club' };
-  }
-
-  const summary = buildOwnerAlertSummary(resolvedUser, profile, { inClub: Boolean(resolvedInClub) });
-  const sentAt = new Date().toISOString();
-
-  // Stamp idempotency marker first (best effort) so concurrent paths never double-alert;
-  // rolled back below if every delivery channel fails.
-  let stampedMeta = false;
-  try {
-    if (supabase?.auth?.admin?.updateUserById) {
-      const stampRes = await supabase.auth.admin.updateUserById(resolvedUser.id, {
-        user_metadata: {
-          ...meta,
-          owner_organic_alert_sent_at: sentAt,
-        },
-      });
-      if (!stampRes?.error) stampedMeta = true;
-    }
-  } catch {
-    /* non-blocking */
-  }
-
-  let inAppPushOk = false;
-  let pushSent = false;
-  try {
-    const deliver = notifyFn || (await import('../notify.js')).notify;
-    if (typeof deliver === 'function') {
-      const res = await deliver(supabase, {
-        userId: OWNER_USER_ID,
-        type: 'system',
-        title: summary.title,
-        body: summary.body,
-        url: '/admin/signup-health#latest-signups',
-        withPush: true,
-        tag: alertTag,
-        data: {
-          kind: 'owner_independent_signup',
-          newUserId: resolvedUser.id,
-          username: summary.username,
-          channel: summary.channel,
-          landingPath: summary.landingPath,
-          unlockKey: summary.unlockKey,
-        },
-      });
-      inAppPushOk = Boolean(res?.ok);
-      pushSent = Boolean(res?.push?.sent);
-    }
-  } catch {
-    /* non-blocking */
-  }
-
-  let emailOk = false;
-  try {
-    const ownerEmail = String(process.env.OWNER_SIGNUP_ALERT_EMAIL || 'support@smarter.poker').trim();
-    const apiKey = resendApiKey(process.env);
-    const fromAddr = resendFrom('Smarter.Poker Alerts <noreply@smarter.poker>', process.env);
-    const heading = summary.inClub ? 'New Smarter.Poker Signup' : 'New Independent Smarter.Poker User';
-    const intro = summary.inClub
-      ? 'A new player signed up and joined a club organically (not via your invite link):'
-      : 'A new user joined without your referral/club invite link and has not joined a club:';
-    const html = [
-      `<h2 style="margin:0 0 12px;">${escapeHtml(heading)}</h2>`,
-      `<p style="margin:0 0 8px;">${escapeHtml(intro)}</p>`,
-      `<ul>`,
-      `<li><strong>Username:</strong> ${escapeHtml(summary.username)}</li>`,
-      `<li><strong>Channel:</strong> ${escapeHtml(summary.channel)}</li>`,
-      `<li><strong>Auth Provider:</strong> ${escapeHtml(summary.provider)}</li>`,
-      `<li><strong>Landing Page:</strong> ${escapeHtml(summary.landingPath)}</li>`,
-      `<li><strong>Conversion Gate:</strong> ${escapeHtml(summary.unlockKey)}</li>`,
-      `</ul>`,
-      `<p><a href="https://smarter.poker/admin/signup-health#latest-signups">Open Signup Health Dashboard</a></p>`,
-    ].join('');
-
-    if (typeof sendEmail === 'function') {
-      const r = await sendEmail({
-        to: ownerEmail,
-        subject: summary.title,
-        html,
-        text: `${summary.title}\n${summary.body}\nhttps://smarter.poker/admin/signup-health#latest-signups`,
-      });
-      emailOk = Boolean(r?.ok !== false);
-    } else if (apiKey && ownerEmail) {
-      const resp = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': alertTag,
-        },
-        body: JSON.stringify({
-          from: fromAddr,
-          to: [ownerEmail],
-          subject: summary.title,
-          html,
-          text: `${summary.title}\n${summary.body}\nhttps://smarter.poker/admin/signup-health#latest-signups`,
-        }),
-        signal: AbortSignal.timeout(6000),
-      });
-      emailOk = resp.ok;
-    }
-  } catch {
-    /* non-blocking */
-  }
-
-  const alerted = inAppPushOk || pushSent || emailOk;
-  if (!alerted && stampedMeta && supabase?.auth?.admin?.updateUserById) {
-    try {
-      await supabase.auth.admin.updateUserById(resolvedUser.id, {
-        user_metadata: {
-          ...meta,
-          owner_organic_alert_sent_at: null,
-        },
-      });
-    } catch {
-      /* non-blocking rollback */
-    }
-  }
-
-  return { alerted, inAppPushOk, pushSent, emailOk, summary };
+  // Owner policy (2026-12-28): no per-signup push/bell/email alerts for
+  // Smarter.Poker signups (only KINGS CLUB joins send real-time push alerts).
+  // Daily signup totals and non-KINGS-CLUB signups are delivered once at the
+  // end of the day via `ownerEndOfDaySignupSummary.mjs`.
+  return {
+    alerted: false,
+    reason: 'deferred_to_end_of_day_summary',
+    inAppPushOk: false,
+    pushSent: false,
+    emailOk: false,
+  };
 }
