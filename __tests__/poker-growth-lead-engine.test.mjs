@@ -291,6 +291,7 @@ test('compare-markdown: serves 200 text/markdown for smarter-poker-vs-meetup, cl
     .map((f) => f.replace(/\.js$/, ''))
     .sort();
 
+  assert.ok(standaloneSlugs.length >= 20, 'found standalone compare pages');
   assert.ok(standaloneSlugs.includes('smarter-poker-vs-meetup'));
   assert.ok(standaloneSlugs.includes('club-commander-vs-pokeratlas'));
 
