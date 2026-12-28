@@ -181,12 +181,12 @@ async function sendAccounts(send, url, key, deps) {
         if (pages && pages.size > 0) {
             const [topPage] = [...pages.entries()].sort((a, b) => b[1] - a[1])[0];
             if (topPage && topPage !== 'unknown') topPageByAccount.set(account, topPage);
-            accountPages.delete(account);
         }
     }
     try {
         const response = await post(send, url, key, 'fn_record_rate_limit_account_refusals', rows);
         if (!response?.ok) throw new Error(`account refusal record answered ${response?.status}`);
+        for (const { account } of rows) accountPages.delete(account);
         const rawAnswer = await response.json().catch(() => null);
         const answer = Array.isArray(rawAnswer)
             ? rawAnswer.map((entry) => {

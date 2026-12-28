@@ -154,7 +154,7 @@ export function createAcademyTelemetryHandler(deps = {}) {
       }
       validatedMetrics.push({
         eventType,
-        phaseId: sanitizeSafeToken(item.phaseId, 32),
+        phaseId: sanitizeSafeToken(item.phaseId, eventType === 'video_watched' ? 64 : 32),
         courseId: sanitizeSafeToken(item.courseId, 32),
         lessonId: sanitizeSafeToken(item.lessonId, 40),
         labId: sanitizeSafeToken(item.labId, 40),

@@ -581,10 +581,22 @@ export async function flushOfflineSyncQueue({ userId, submitFn } = {}) {
   const remaining = [];
   const errors = [];
 
+  let rateLimited = false;
   for (const entry of items) {
+    if (rateLimited) {
+      remaining.push(entry);
+      continue;
+    }
     try {
       const resp = await submitFn(entry);
       if (resp && typeof resp === 'object' && resp.ok === false) {
+        if (resp.status === 429) {
+          rateLimited = true;
+          failedCount += 1;
+          errors.push({ id: entry.id, error: String(resp.error || 'HTTP 429') });
+          remaining.push(entry);
+          continue;
+        }
         throw new Error(String(resp.error || 'sync_rejected'));
       }
       flushedCount += 1;

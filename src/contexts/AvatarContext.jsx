@@ -336,6 +336,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
 
             // SIGNED_OUT — always respect it
             if (event === 'SIGNED_OUT') {
+                if (prevUserId) remoteEnsureInFlight.delete(prevUserId);
                 setUser(null);
                 setIsVip(false);
                 setVipResolved(true);

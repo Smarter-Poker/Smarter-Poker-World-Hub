@@ -357,18 +357,23 @@ export default function TriviaAchievements() {
             return next;
         });
         try {
-            const body = await readResponse(await authedFetch('/api/trivia/achievements', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ achievementIds: eligibleIds }),
-            }));
-            if (!isCurrent()) return;
-            if (body.contract !== ACHIEVEMENT_CONTRACT || body.version !== ACHIEVEMENT_VERSION || !Array.isArray(body.results)) {
-                throw new Error('invalid_achievement_contract');
+            const allResults = [];
+            for (let start = 0; start < eligibleIds.length; start += 50) {
+                const chunk = eligibleIds.slice(start, start + 50);
+                const body = await readResponse(await authedFetch('/api/trivia/achievements', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ achievementIds: chunk }),
+                }));
+                if (!isCurrent()) return;
+                if (body.contract !== ACHIEVEMENT_CONTRACT || body.version !== ACHIEVEMENT_VERSION || !Array.isArray(body.results)) {
+                    throw new Error('invalid_achievement_contract');
+                }
+                allResults.push(...body.results);
             }
             const byId = new Map();
             let totalDiamonds = 0;
-            for (const entry of body.results) {
+            for (const entry of allResults) {
                 const authoritative = safeNormalizeItem(entry?.item);
                 if (authoritative?.id) {
                     byId.set(authoritative.id, authoritative);
@@ -382,7 +387,7 @@ export default function TriviaAchievements() {
             }
             setClaimState((state) => {
                 const next = { ...state };
-                for (const entry of body.results) {
+                for (const entry of allResults) {
                     if (!entry?.id) continue;
                     const authItem = byId.get(entry.id);
                     next[entry.id] = entry.ok && authItem?.state !== 'error' ? 'complete' : 'error';
@@ -391,7 +396,7 @@ export default function TriviaAchievements() {
             });
             setClaimError((state) => {
                 const next = { ...state };
-                for (const entry of body.results) {
+                for (const entry of allResults) {
                     if (!entry?.id) continue;
                     const authItem = byId.get(entry.id);
                     next[entry.id] = entry.ok && authItem?.state !== 'error'

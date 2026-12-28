@@ -155,8 +155,10 @@ function enqueueReaderPosition(userId, visit, authedFetchFn) {
     _rpWindow = window;
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('pagehide', () => { void flushPendingReaderPosition({ keepalive: true }); });
-      window.addEventListener('visibilitychange', () => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
           void flushPendingReaderPosition({ keepalive: true });
         }
       });
