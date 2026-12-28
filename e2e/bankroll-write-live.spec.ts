@@ -148,7 +148,7 @@ async function install(page: Page, ctx: Ctx) {
       ctx.supabase = new URL(url).origin;
       ctx.apikey = request.headers().apikey;
     }
-    const verdict: any = judgeRequest({ method: request.method(), url, headers: request.headers(), body: request.postData() }, ctx);
+    const verdict: any = judgeRequest({ method: request.method(), url, headers: request.headers(), body: request.postData() as any }, ctx);
     const label = describeRequest(request.method(), url);
     if (verdict.kind === 'read' || verdict.kind === 'session') return route.continue();
     if (verdict.kind === 'shell') { ctx.shell++; return route.abort('blockedbyclient'); }

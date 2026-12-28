@@ -185,12 +185,16 @@ change touches".
 | | runs |
 | --- | --- |
 | Before a push | the branch is still open, the pushed commit is the one on disk, the changed files parse. No tests |
+| Every merge | TypeScript with no errors, no conflict marker, no undefined name, every changed code file parses, every changed picture and data file opens |
 | Simple: nothing about money, sign-in, the database, every page or the checks | one build, and one job with the secret scan, the live database's tables and functions, the wording rules and the tests that read what changed |
 | Full: the rest | the parts it can break. The scrapers only for scrapers, PostgreSQL only for server code and migrations, the browser groups only when a page can look different |
 
 A change that cannot be read is full. Every path in `.github/CODEOWNERS` is full.
 
-**What was given up.** A new TypeScript error no longer stops a push; GitHub lists it as advice. A simple
+**No merge has zero checks** (owner, the same evening). The TypeScript check only listed errors until then; the
+push hook was what stopped a new one. The three errors main had are fixed and any error now stops the merge.
+
+**What was given up.** A simple
 change is built but not opened in a browser before it merges.
 
 **Guard.** `__tests__/not-every-change-is-the-same.law.test.mjs`.

@@ -177,6 +177,8 @@ background push service may repair, advance or certify a release.
 No test runs before a push. On GitHub `scripts/ci/change-tier.mjs` decides what
 runs: money, sign-in, the database, the frame of every page and the checks
 themselves are **full**; everything else is **simple** (one build, one job).
+No merge has zero checks: every one is
+compiled with no TypeScript errors, and every changed file must open.
 Before adding a check, say which changes can break it and run it only for
 those. Never add one that every change waits for. Law:
 `__tests__/not-every-change-is-the-same.law.test.mjs`; why:
