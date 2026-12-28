@@ -472,7 +472,7 @@ export function BottomSheet({
                     key="pa-backdrop"
                     className={centered ? 'pa-sheet-backdrop pa-sheet-centered' : 'pa-sheet-backdrop'}
                     data-modal-placement={centered ? 'center' : 'bottom'}
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     transition={{ duration: reduce ? 0 : 0.18 }}
                     style={{
                         ...sheetBackdrop,
