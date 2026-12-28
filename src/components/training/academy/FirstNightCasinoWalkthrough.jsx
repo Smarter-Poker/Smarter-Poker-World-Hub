@@ -1225,7 +1225,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
           </div>
 
           <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-            You practiced joining a waiting list, stacking chips, posting blinds, declaring raises, protecting your cards and leaving between hands. Review any decisions you missed before your first visit.
+            You Practiced Joining A Waiting List, Stacking Chips, Posting Blinds, Declaring Raises, Protecting Your Cards And Leaving Between Hands. Review Any Decisions You Missed Before Your First Visit.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

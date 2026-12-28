@@ -978,7 +978,7 @@ export default function PloVariantTrapLab({
               PLO Hand Review
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              Use exactly two hole cards and three board cards. Try the hands again and identify all five cards before choosing an answer.
+              Use Exactly Two Hole Cards And Three Board Cards. Try The Hands Again And Identify All Five Cards Before Choosing An Answer.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
               <button
@@ -1233,7 +1233,7 @@ export default function PloVariantTrapLab({
               Live Variant Review
             </div>
             <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
-              Read each board separately in a double-board bomb pot. Count stack depth in live straddles. Running it twice can reduce variance without changing the expected share of the pot.
+              Read Each Board Separately In A Double-Board Bomb Pot. Count Stack Depth In Live Straddles. Running It Twice Can Reduce Variance Without Changing The Expected Share Of The Pot.
             </p>
             <button
               type="button"

@@ -807,7 +807,7 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
           <div style={{ fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
             <ArrowRight size={14} color="#38BDF8" style={{ flexShrink: 0, marginTop: 3 }} aria-hidden="true" />
             <span>
-              <strong style={{ color: '#F8FAFC' }}>All-In Equity And Stack Depth:</strong>{' '}<span>With 50 BB each in a 100 BB pot and no fees, the net EV shown is for the first hand. Deeper stacks change how much you risk, but the same two hands keep the same preflop all-in equity.</span>
+              <strong style={{ color: '#F8FAFC' }}>All-In Equity And Stack Depth:</strong>{' '}<span>With 50 BB Each In A 100 BB Pot And No Fees, The Net EV Shown Is For The First Hand. Deeper Stacks Change How Much You Risk, But The Same Two Hands Keep The Same Preflop All-In Equity.</span>
             </span>
           </div>
         )}

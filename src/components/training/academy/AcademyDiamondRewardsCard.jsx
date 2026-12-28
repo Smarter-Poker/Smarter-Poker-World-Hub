@@ -90,7 +90,7 @@ export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = 
         )}
       </div>
       <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-        Each reward pays once. If payment is pending, use Collect My Diamonds when it appears here. Retakes are free.
+        Each Reward Pays Once. If Payment Is Pending, Use Collect My Diamonds When It Appears Here. Retakes Are Free.
       </p>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
         {rows.map(row => (

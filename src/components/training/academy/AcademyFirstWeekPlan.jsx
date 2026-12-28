@@ -114,7 +114,7 @@ function Coaching({ coaching }) {
     return (
       <div className={ui.coach} data-first-week-coaching="ready">
         <h3>Your Coach: {leak.title}</h3>
-        <p>Of the {coaching.handsAnalyzed} Hold'em hands reviewed, {leak.hands} losing hands fit this pattern. You lost about {countLabel(leak.costBb, 'Big Blind')} across those hands. A loss alone does not show whether a decision was wrong.</p>
+        <p>Of The {coaching.handsAnalyzed} Hold'em Hands Reviewed, {leak.hands} Losing Hands Fit This Pattern. You Lost About {countLabel(leak.costBb, 'Big Blind')} Across Those Hands. A Loss Alone Does Not Show Whether A Decision Was Wrong.</p>
         <p>{leak.advice}</p>
         {sampleHand && <CoachingHandReplayer sampleHand={sampleHand} />}
         {leak.lessonHref && <div className={ui.actions}><Link className="sd-button" href={leak.lessonHref}>Review: {leak.lessonTitle}</Link></div>}

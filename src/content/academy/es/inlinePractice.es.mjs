@@ -53,7 +53,7 @@ const TEXT = {
   "Underdog Break-Even Odds": "Relación mínima entre el bote y el costo de igualar para la mano no favorita",
   "Domination & Equity Takeaway:": "Qué nos dicen el dominio y la equidad:",
   "All-In Equity And Stack Depth:": "Equidad en un all-in y profundidad de las pilas:",
-  "With 50 BB each in a 100 BB pot and no fees, the net EV shown is for the first hand. Deeper stacks change how much you risk, but the same two hands keep the same preflop all-in equity.": "El valor esperado neto corresponde a la primera mano. Cada jugador aporta 50 BB al bote de 100 BB y no hay comisión. Con más fichas cambia la cantidad que arriesgas. La equidad de estas dos manos en un all-in preflop sigue siendo la misma.",
+  "With 50 BB Each In A 100 BB Pot And No Fees, The Net EV Shown Is For The First Hand. Deeper Stacks Change How Much You Risk, But The Same Two Hands Keep The Same Preflop All-In Equity.": "El valor esperado neto corresponde a la primera mano. Cada jugador aporta 50 BB al bote de 100 BB y no hay comisión. Con más fichas cambia la cantidad que arriesgas. La equidad de estas dos manos en un all-in preflop sigue siendo la misma.",
   "Play-Credit Educational Math Simulation Of 100-Session Variance": "Simulación educativa de 100 sesiones con créditos de práctica",
   "100-Session Variance & Bankroll Simulator": "Simulador de variación y banca durante 100 sesiones",
   "Play-Credit Educational Math Simulation (30,000 Hands / 100 Sessions)": "Simulación con créditos de práctica (30 000 manos en 100 sesiones)",

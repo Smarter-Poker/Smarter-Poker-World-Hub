@@ -650,7 +650,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           </h3>
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. VPIP alone does not tell you how often a player raises. Actual fees and results vary.
+          Compare Example Costs At Different Rates Of Voluntarily Putting Chips In Preflop. The Model Assigns A Cost To 48% Of Those Hands. VPIP Alone Does Not Tell You How Often A Player Raises. Actual Fees And Results Vary.
         </p>
 
         {/* Stakes Selector */}

@@ -295,7 +295,7 @@ test('context-specific advice distinguishes hand frequency, hand construction an
   assert.match(activityCopy('es').buttonExplain, /dos jugadores, el botón pone la ciega pequeña/);
   assert.doesNotMatch(source('AcademyPhaseFinalWidgets'), /Connector Value When Paired|Covers Almost Two Full/);
   assert.doesNotMatch(source('FirstNightCasinoWalkthrough'), /You Now Know|You buy in for 200 chips|You Will Never Make/);
-  assert.match(source('CheatSheetPreflopAndTools'), /VPIP alone does not tell you how often a player raises/);
+  assert.match(source('CheatSheetPreflopAndTools'), /VPIP Alone Does Not Tell You How Often A Player Raises/);
   for (const stakesId of ['live-1-2', 'live-2-5', 'club-arena']) {
     for (const userVpip of [45, 32, 22]) {
       const row = tools.calculateLiveRakeReality({ stakesId, userVpip });
