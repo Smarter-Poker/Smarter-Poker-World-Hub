@@ -173,11 +173,12 @@ export default function CharityDirectoryPage({
       <Head>
         <title>Charity Poker And Bar Leagues | Smarter.Poker</title>
         <meta
+          key="description"
           name="description"
           content="Browse Public Charity Poker Fundraisers, Nonprofit Casino Galas, And Free Bar Poker Leagues Across All 50 States With Official State Charitable Gaming Guides And Table Sponsorships."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="canonical" href={CANONICAL_URL} />
+        <link key="canonical" rel="canonical" href={CANONICAL_URL} />
         <link rel="alternate" type="text/markdown" href={`${CANONICAL_URL}?format=md`} />
         <script
           type="application/ld+json"
