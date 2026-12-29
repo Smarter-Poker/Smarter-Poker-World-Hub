@@ -1,3 +1,4 @@
+import {prepareCaptions} from './readerCaptions.mjs';
 import { masterIdentity, reusableMaster } from './masterIdentity.mjs';
 import { arenaCamera } from './arenaCamera.mjs';
 import { direction, readingCards, reelKeys } from './direction.mjs';
@@ -22,7 +23,7 @@ import scenes from '../../src/content/academy/openerScenes.json' with {type:'jso
 
 // Invalidate cached shots when a cut, material or caption treatment changes.
 const edition=createHash('sha256');
-for(const name of ['arenaCamera.mjs','arenaTake.jsx','../../src/components/training/academy/AcademySeatView.jsx',
+for(const name of ['readerCaptions.mjs','../../src/lib/academy/filmStudy.mjs','arenaCamera.mjs','arenaTake.jsx','../../src/components/training/academy/AcademySeatView.jsx',
   '../../src/components/sandbox/SandboxPokerTable.jsx','../../src/lib/training/clubArenaTableGeometry.mjs',
   '../../src/lib/clubArenaTheme.js','exposure.mjs','filigree.mjs','instrument.mjs','direction.mjs','lighting.mjs','encodeMaster.mjs','../../src/components/training/academy/filmStudio.mjs','../../src/components/training/academy/filmPlan.mjs']){
   edition.update(await fs.readFile(new URL(name,import.meta.url)));
@@ -128,6 +129,7 @@ async function prepare(n){
   const duration=demo?Number((await probe(item.url))[0].duration):Number(voice.duration);
   const plan=item.beats?{beats:item.beats,seed:147+item.index*158}:filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
   readingCards(plan,item.topic,item.index,item.lang);
+  prepareCaptions(plan.beats,item,duration);
   return {n,item,audio,hash,duration,plan,backdrop,identity};
 }
 async function render({n,item,audio,hash,duration,plan,backdrop,identity}){
@@ -168,9 +170,12 @@ async function render({n,item,audio,hash,duration,plan,backdrop,identity}){
   await fs.rename(scratch+'.receipt',result);
   console.log(n,topic,index,lang,frames,bytes.length,Math.round(frames*1000/(Date.now()-start))+'fps');
 }
+const selection=process.argv[7] ? new Set(JSON.parse(await fs.readFile(process.argv[7],'utf8'))) : null;
+if(selection&&[...selection].some(n=>!Number.isInteger(n)||!catalogue[n]))throw Error('Invalid master index');
 try{
   for(let n=+first;n<Math.min(+limit,catalogue.length);n+=+step){
     try {
+      if(selection&&!selection.has(n))continue;
       const job=await prepare(n);
       if(job)await render(job);
     } catch(error) {

@@ -81,11 +81,15 @@ async function encodePass({plan,frames,backdrop,title,topic,index,arena},paced){
       return {image,active};
     }));
     const opening=Math.min(1.34,(plan.beats[1]?.start||frames/30)*.88);
-    let previous;
+    let previous,previousText;
+    const ends=new Map(plan.beats.map((b,n)=>[b,plan.beats[n+1]?.start??frames/30]));
     for(let i=0;i<frames;i++){
       const beat=draw((i+.01)/30,false);
-      if(previous!==beat&&topic!=='supplement')caption(beat,title,shot);
-      previous=beat;
+      const pages=beat.captionPages;
+      const fraction=Math.min(.999999,Math.max(0,((i+.01)/30-beat.start)/Math.max(.001,ends.get(beat)-beat.start)));
+      const text=pages?pages[beat.captionCuts?.findLastIndex(start=>start<=fraction)??Math.floor(fraction*pages.length)]:beat.text;
+      if((previous!==beat||previousText!==text)&&topic!=='supplement')caption({...beat,text},title,shot);
+      previous=beat;previousText=text;
       ctx.drawImage(screen,0,0);
       const view=plates[arena?.keys[i]];
       if(view){
