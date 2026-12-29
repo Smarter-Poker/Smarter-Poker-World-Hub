@@ -3273,6 +3273,23 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         result=self.scrape(self.ccg,{DAEMON.CCG_EVENTS:listing()})
         self.assertEqual(result["scope_check"]["end"],"2027-01-08")
         self.assertFalse(result["valid_empty"] or result["found"] or result["records"])
+        # Production sees the post-initialization DOM with data-sc cleared.
+        rendered = listing().replace(json.dumps(cfg), "")
+        with mock.patch.object(DAEMON.urllib.request,"urlopen") as get:
+            response = get.return_value.__enter__.return_value
+            response.status = 200
+            response.url = DAEMON.CCG_EVENTS
+            response.read.return_value = listing().encode()
+            current = self.scrape(self.ccg,{DAEMON.CCG_EVENTS:rendered})
+            self.assertEqual(current["scope_check"]["html_hash"],DAEMON.sha256h(listing().encode()))
+            self.assertFalse(current["valid_empty"])
+            response.read.return_value = listing(dict(cfg,show_limit="yes")).encode()
+            self.assertNotIn("scope_check",self.scrape(self.ccg,{DAEMON.CCG_EVENTS:rendered}))
+            response.read.return_value = listing().encode()
+            response.url += "?filter=partial"
+            self.assertNotIn("scope_check",self.scrape(self.ccg,{DAEMON.CCG_EVENTS:rendered}))
+            get.side_effect = TimeoutError()
+            self.assertNotIn("scope_check",self.scrape(self.ccg,{DAEMON.CCG_EVENTS:rendered}))
         for page in [listing(dict(cfg,show_limit="yes")),listing(dict(cfg,fixed_day="28")),
                      listing(item=dict(event,location=[])),listing(item=dict(event,description="unknown")),
                      listing().replace(street,"7800 Kingery Highway, Willowbrook, IL 60527"),
