@@ -170,14 +170,28 @@ def fuzzy_match(venue_name, pa_name):
     return len(overlap) >= max(1, min(len(vn), len(pn)) * 0.5)
 
 
+# A shared organizer and phone do not make two charity hosts interchangeable.
+# Match these hosts before fuzzy discovery. A changed identity needs review.
+WESTLAND_HOSTS = {
+    2968: ("Krazy Kopz at Vision Lanes", "krazy-kopz-westland"),
+    3091: ("Krazy Kopz @ The Ivory Room", "krazy-kopz-the-ivory-room-westland"),
+}
+
+def westland_source(venue):
+    host = WESTLAND_HOSTS.get(venue.get("id"))
+    if not host or (venue.get("name"), venue.get("city"), venue.get("state")) != (host[0], "Westland", "MI"):
+        return None
+    slug = host[1]
+    return {"type": "pokeratlas", "slug": slug, "method": "verified_host",
+            "url": f"https://www.pokeratlas.com/poker-room/{slug}/tournaments"}
+
+
 # ── Gemini-verified URLs ──
 GEMINI_URLS = {
     "Commerce Casino": "https://commercecasino.com/tournaments/",
     "FireKeepers Casino": "https://firekeeperscasino.com/casino/games/poker/",
     "Fortune Poker Room": "https://www.pokeratlas.com/poker-room/fortune-poker-room-renton/tournaments",
     "Casino Caribbean Kirkland Casino": "https://www.pokeratlas.com/poker-room/caribbean-kirkland/tournaments",
-    "Krazy Kopz at Vision Lanes": "https://www.pokeratlas.com/poker-room/krazy-kopz-westland/tournaments",
-    "Krazy Kopz @ The Ivory Room": "https://www.pokeratlas.com/poker-room/krazy-kopz-westland/tournaments",
     "Rivers Casino": "https://www.riverscasino.com/schenectady/casino/poker-room",
     "Bellagio Poker Room": "https://bellagio.mgmresorts.com/en/casino/poker.html",
     "Horseshoe Las Vegas": "https://www.caesars.com/horseshoe-las-vegas/casino/poker",
@@ -285,10 +299,14 @@ def main():
         city = v.get("city", "")
         state = v.get("state", "")
         
-        found_source = None
-        
+        found_source = westland_source(v)
+        if vid in WESTLAND_HOSTS and not found_source:
+            print(f"Review changed Westland host {vid} before discovering a feed")
+            unmatched += 1
+            continue
+
         # Method 1: Direct PA slug match from library
-        for pa_slug, pa_name in pa_library.items():
+        for pa_slug, pa_name in (() if found_source else pa_library.items()):
             if fuzzy_match(name, pa_name):
                 found_source = {
                     "type": "pokeratlas",
