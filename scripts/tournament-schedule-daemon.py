@@ -4558,12 +4558,19 @@ def _sb_get_all_checked(table: str, base_params: str, page_size: int = 1000, max
 
 
 # ── Load venues ───────────────────────────────────────────────────────────────
+# public.poker_venues has no bravo_slug or bravo_url. Selecting a missing
+# field rejects every room, including those with a valid official website.
+SCHEDULE_VENUE_FIELDS = (
+    "id,name,state,city,address,venue_type,website,poker_atlas_url,"
+    "pokeratlas_url,pokeratlas_slug,"
+    "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
+)
+
+
 def load_venues(batch_num: int = 0) -> list | None:
     excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
-        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
-        "pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url,"
-        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
+        f"?select={SCHEDULE_VENUE_FIELDS}"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&canonical_venue_id=is.null"
@@ -4591,9 +4598,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     # PostgREST querystring ("+" decodes to a space → HTTP 400).
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETRY_UNPROVEN_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     retry_params=(
-        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
-        "pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url,"
-        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
+        f"?select={SCHEDULE_VENUE_FIELDS}"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&canonical_venue_id=is.null"
@@ -4656,9 +4661,7 @@ def load_missing_venues(venue_ids: list = None) -> list | None:
     """Load venues that have NO tournament data yet. Ignores has_tournaments filter."""
     excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
-        "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
-        "pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url,"
-        "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
+        f"?select={SCHEDULE_VENUE_FIELDS}"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
         "&canonical_venue_id=is.null"
