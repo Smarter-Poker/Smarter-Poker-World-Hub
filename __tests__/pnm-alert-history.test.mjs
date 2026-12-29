@@ -123,6 +123,7 @@ test('real Alerts component limits history to its account, explains distance and
                 assert.equal(opts.cache,'no-store');
                 return {ok:true,json:async()=>({account:owner,registered:true,items:[
                     {digest,total:4,venue:'123',status:'sent',created:stamp,sent},
+                    {digest:'cfbd23',total:2,status:'failed',created:stamp,frequency:'weekly'},
                 ]})};
             }
             return {ok:true,json:async()=>({prefs:{user_id:'me',enabled:true,notify_via_push:true,
@@ -144,6 +145,9 @@ test('real Alerts component limits history to its account, explains distance and
     await press('Alert History');
     assert.equal(reads,1);
     assert.match(text(),/Push Sent/);
+    assert.match(text(),/Weekly Digest/);
+    const recovery=tree.root.findAllByType('a').find(a=>a.children.join('').includes('Check Devices And Quiet Hours'));
+    assert.equal(recovery.props.href,'/hub/settings/notifications');
     assert.ok(text().includes('/hub/venues/123?pnm_digest='+digest));
     await renderer.act(async()=>{tree.update(element(10));});
     assert.doesNotMatch(text(),/Deepstack/);
@@ -182,4 +186,51 @@ test('a delayed preference read cannot put the digest back on yesterday’s radi
     assert.match(JSON.stringify(tree.toJSON()),/Automatic Alerts On · 25 Mi/);
     assert.match(JSON.stringify(tree.toJSON()),/No Schedule Available To Preview/);
     await renderer.act(async()=>tree.unmount());
+});
+
+test('weekly preview respects named and numeric venue restrictions, shows every match and restores saved push filters without a write',async()=>{
+    const at = new Date(Date.now()+3*86400000);
+    const rows = Array.from({length:12},(_,i)=>({
+        id:100+i,venue_id:i<10?12:i===10?13:14,venue_name:i===10?'East Room':'Other',
+        tournament_name:'Weekly Event '+i,game_type:'NLH',buy_in:60,timezone:'Etc/UTC',
+        event_date:at.toISOString().slice(0,10),start_time:at.toISOString().slice(11,16),
+    }));
+    const writes=[];
+    const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
+        'alertSchedule.mjs':{alertDates:(_,cadence)=>[cadence],loadAlertSchedule:async()=>rows},
+        react:React,authUtils:{getFreshAccessToken:async()=>'session'},
+        'alertWindow.mjs':windowRules,'tournamentValue.mjs':value,'normalize-game':games,
+        'showTournamentMatch.mjs':foreground,'localDiscovery.mjs':discovery,
+        PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null},
+    },{window:new EventTarget(),localStorage:{getItem:()=>null,setItem(){}},
+        fetch:async(url,opts)=>{
+            if(opts.method) writes.push(opts.method);
+            return {ok:true,json:async()=>({prefs:{user_id:'me',enabled:true,notify_via_push:true,
+                distance_mi:25,days:[],preferred_formats:['NLH'],digest_frequency:'weekly',
+                venues_filter:['12',' east ROOM '],center_lat:41,center_lng:-87,updated_at:stamp}})};
+        }});
+    let tree;
+    const text=()=>JSON.stringify(tree.toJSON());
+    const press=label=>renderer.act(async()=>{tree.root.findAllByType('button').find(b=>b.children.some(child=>typeof child==='string' && child.trim()===label)).props.onClick();});
+    try {
+        await renderer.act(async()=>{tree=renderer.create(React.createElement(Alerts,{
+            userId:'me',authToken:'session',userLocation:{lat:41,lng:-87},searchRadius:25,
+            venues:[12,13,14].map(id=>({id,latitude:41.25,longitude:-87})),
+        }));});
+        assert.match(text(),/Saved Push Filters/);
+        assert.match(text(),/Show All 11 Matches/);
+        assert.doesNotMatch(text(),/Weekly Event 10/);
+        await press('Show All 11 Matches');
+        assert.match(text(),/Weekly Event 10/);
+        assert.doesNotMatch(text(),/Weekly Event 11/);
+        await press('Show First 10');
+        assert.doesNotMatch(text(),/Weekly Event 10/);
+        await press('Daily');
+        assert.match(text(),/Preview Changes Only/);
+        assert.doesNotMatch(text(),/Weekly Event/);
+        await press('Restore Saved Filters');
+        assert.match(text(),/Show All 11 Matches/);
+        assert.doesNotMatch(text(),/Preview Changes Only/);
+        assert.deepEqual(writes,[]);
+    } finally { await renderer.act(async()=>tree?.unmount()); }
 });

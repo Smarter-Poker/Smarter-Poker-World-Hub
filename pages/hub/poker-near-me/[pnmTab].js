@@ -2926,6 +2926,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   };
 
   const fetchDailyTournaments = async (dayOverride) => {
+    const currentSeq = ++fetchDailySeqRef.current;
+    const requestedDay = dayOverride || filters.selectedDay;
+    // localRows returns a new array every render. Track the actual request instead
+    // of treating an unrelated render as evidence that a new schedule arrived.
+    setDbStats(prev => ({ ...prev, tournamentsPending: true }));
     try {
       const params = new URLSearchParams({ limit: '999', compact: '1' });
       params.set('day', dayOverride || filters.selectedDay);
@@ -2958,12 +2963,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       }
 
       const url = '/api/poker/daily-tournaments?' + params;
-      const currentSeq = ++fetchDailySeqRef.current;
       const json = await cachedFetch(url);
 
       if (fetchDailySeqRef.current !== currentSeq) return;
 
-      const tournamentList = json.tournaments || [];
+      if (!Array.isArray(json?.tournaments) || json.error) throw new Error('Invalid tournament schedule');
+      const tournamentList = json.tournaments;
       setDailyTournaments(tournamentList.map(row => {
         const meta = json.venueMeta?.[row.venue_id];
         return meta ? {...row, latitude: row.latitude ?? meta.lat, longitude: row.longitude ?? meta.lng,
@@ -2978,13 +2983,15 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         ...prev,
         tournaments: json.stats?.total ?? tournamentList.length,
         tournamentsUnavailable: false,
-        tournamentsDay: dayOverride || filters.selectedDay,
+        tournamentsDay: requestedDay,
+        tournamentsPending: false,
       }));
     } catch (e) {
+      if (fetchDailySeqRef.current !== currentSeq) return;
       console.warn('Fetch daily tournaments error:', e);
       setDailyTournaments([]);
       // A failed read is "unavailable", never "no events reported".
-      setDbStats((prev) => ({ ...prev, tournaments: null, tournamentsUnavailable: true }));
+      setDbStats((prev) => ({ ...prev, tournaments: null, tournamentsUnavailable: true, tournamentsPending: false, tournamentsDay: requestedDay }));
     }
   };
 
@@ -3656,6 +3663,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       dailyTournaments={localRows(dailyTournaments, discoveryCenter, filters.radius)}
                       filters={filters}
                       setFilters={setFilters}
+                      pendingDay={dbStats.tournamentsPending && dbStats.tournamentsDay !== filters.selectedDay}
+                      unavailable={dbStats.tournamentsUnavailable || dbStats.tournamentsDay !== filters.selectedDay}
                       fetchDailyTournaments={fetchDailyTournaments}
                     />
                   </LazyPanel>
