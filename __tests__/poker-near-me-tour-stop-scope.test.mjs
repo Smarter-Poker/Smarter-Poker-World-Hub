@@ -140,3 +140,19 @@ test('new tour codes use the live source registry and the Wynn PDF is scoped to 
   assert.equal(databaseTourStops([{ ...summary, source_url: pdf }], [{ tour_code: 'TEST' }]).length, 0);
   assert.equal(databaseTourStops([{ ...summary, tour_code: 'WPT', source_url: pdf + '.other' }], [{ tour_code: 'WPT' }]).length, 0);
 });
+
+test('Wynn rules require exact championship, venue, full dates and scoped CDN path', async () => {
+  const source_url = 'https://cdn.wynnresorts.com/image/upload/v1750864036/visitwynn_pdfs_files/Poker/WPT/WPT_World_Championship_Structures.pdf';
+  for (const [tour_code, stop_name] of [['CLUBWPTG','Super Gold Million Mystery Bounty'],['WPTPRIME','WPT Prime Championship']]) {
+    const tour = {tour_code, official_website:'https://www.worldpokertour.com'};
+    const event = {...summary, tour_code, stop_name, source_url, stop_venue:'Wynn Las Vegas', stop_city:'Las Vegas', stop_state:'NV'};
+    assert.equal((await request([event],{tour_code,all_stops:'true'},null,-1,tour)).body.stops[0].source_url,source_url);
+    for (const patch of [{stop_name:'Other Series'}, {stop_venue:'Other Room'}, {stop_end_date:null},
+      {source_url:source_url+'.other'}, {source_url:source_url.replace('cdn.wynnresorts.com','foreign.test')}]) {
+      assert.deepEqual(databaseTourStops([{...event,...patch}],[tour]),[]);
+    }
+  }
+  const article = 'https://www.worldpokertour.com/article/everything-you-need-to-know-about-the-clubwpt-gold-5m-freeroll/';
+  assert.deepEqual(databaseTourStops([{...summary, tour_code:'CLUBWPTG', source_url:article, data_quality:'scraped_inferred',
+    scrape_script:'tour_stealth_scraper.py',scrape_html_hash:'a'.repeat(64)}],[{tour_code:'CLUBWPTG',official_website:'https://www.worldpokertour.com'}]),[]);
+});

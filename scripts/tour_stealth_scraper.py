@@ -409,6 +409,17 @@ def tour_page_identity(code: str, tour_name: str, requested_url: str,
     # the request did not redirect; it does not prove which tour owns the
     # schedule. Generic routes must still name the requested tour in a
     # source-owned title or heading below.
+    if str(code).upper() == 'CLUBWPTG':
+        # An old freeroll article contains other tours in the navigation. The
+        # only eligible primary source is a branded special-event schedule.
+        live = re.sub(r'<!--.*?-->|<(script|style|noscript)\b[^>]*>.*?</\1>', ' ',
+                      page_html or '', flags=re.I | re.S)
+        own_card = bool(re.search(
+            r'/event/special-events-(?:special-event-)?clubwpt-gold-[a-z0-9-]+-season-20\d{2}', live))
+        if (exact_route and canonical_contract and final_identity == ('worldpokertour.com', '/event/schedule')
+                and own_card and urllib.parse.urlsplit(final_url).scheme == 'https'):
+            return True, 'source_owned_clubwpt_gold_schedule'
+        return False, 'tour_identity_mismatch'
     if exact_route and canonical_contract and route_words:
         return True, "exact_route"
 
@@ -561,6 +572,8 @@ def schedule_pdf_text(url: str, asset_host: str = "assets.contentstack.io") -> s
         limit = WYNN_PDF_MAX_BYTES if asset_host == 'cdn.wynnresorts.com' else PDF_TEXT_MAX_BYTES
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as response:
+            if asset_host == 'cdn.wynnresorts.com' and getattr(response, 'url', url) != url:
+                return ''
             data = response.read(limit + 1)
     except Exception as e:
         log(f"    [PDF] download failed: {str(e)[:100]}")
@@ -668,7 +681,7 @@ WYNN_CHAMPIONSHIPS = {
 }
 
 
-def wynn_championship_schedule(code, page, today):
+def wynn_championship_schedule(code, page, today, *, include_ended=False):
     """Read the host venue's linked WPT schedule, from first flight through final table."""
     links = set(re.findall(
         r'href=["\'](https://cdn\.wynnresorts\.com/[^"\'?#]+/Poker/WPT/WPT_World_Championship_Schedule\.pdf)["\']',
@@ -701,11 +714,118 @@ def wynn_championship_schedule(code, page, today):
     except (ValueError, KeyError):
         return [], '', ''
     start, end = dates.get('Day 1A'), dates.get('Final Table')
-    if not start or not end or end < start or end < today - timedelta(days=14):
+    if not start or not end or end < start or (not include_ended and end < today - timedelta(days=14)):
         return [], '', ''
     stop = {'stop_name': name, 'start': start.isoformat(), 'end': end.isoformat(),
             'venue': 'Wynn Las Vegas', 'city': 'Las Vegas', 'state': 'NV'}
     return [stop], url, hashlib.sha256(schedule.encode()).hexdigest()
+
+
+def wynn_championship_terms(code, page, today):
+    """Independently read the venue's rules, never carry over a nearby event's dates."""
+    titles = {'WPTPRIME': 'WPT Prime Championship', 'CLUBWPTG': 'Super Gold Million'}
+    missing = ([], '', '')
+    if code not in titles:
+        return missing
+    links = set(re.findall(
+        r"""<a\b[^>]*\bhref=["'](https://cdn\.wynnresorts\.com/image/upload/v[0-9]+/visitwynn_pdfs_files/Poker/WPT/WPT_World_Championship_Structures\.pdf)["']""",
+        page, re.I))
+    if len(links) != 1:
+        return missing
+    url = links.pop()
+    text = schedule_pdf_text(url, 'cdn.wynnresorts.com')
+    # The structures sheet and the actual rules each have a title page.
+    # Only the latter binds a date span and flights to this championship.
+    heading = re.compile(r'^\$[\d,]+ ' + re.escape(titles[code]) + r'(?:\r?\n|$)')
+    pages = [section.strip() for section in text.split('\f') if heading.match(section.strip())]
+    if len(pages) != 1:
+        return missing
+    terms = pages[0]
+    lines = [line.strip() for line in terms.splitlines()]
+    if (len(lines) < 5 or 'TERMS AND CONDITIONS' not in lines[1:3]
+            or not any(re.fullmatch(r'\$[\d,]+ GUARANTEED?', line, re.I) for line in lines[1:3])
+            or re.search(r'\b(?:cancelled|canceled|postponed)\b', terms, re.I)):
+        return missing
+    if code == 'CLUBWPTG' and 'Mystery Bounty Prize Pool' not in terms:
+        return missing
+    dates = re.fullmatch(r'([A-Z][a-z]+) (\d{1,2})[-–](\d{1,2}), (20\d\d)', lines[3])
+    if not dates:
+        return missing
+    try:
+        start, end = [datetime.strptime(f'{dates[1]} {day} {dates[4]}', '%B %d %Y').date()
+                      for day in (dates[2], dates[3])]
+    except ValueError:
+        return missing
+    if end < start or end < today - timedelta(days=120) or start > today + timedelta(days=366):
+        return missing
+    # Later terms also use 'Final Table:' to describe blind levels. The
+    # dated sessions are above Entry Fee, never in those general rules.
+    flights = terms.partition('Entry Fee:')[0].splitlines()
+    for marker, day in (('Day 1A', start), ('Final Table', end)):
+        matches = [line.strip() for line in flights if line.strip().startswith(marker + ':')]
+        expected = f'{marker}: {day:%A, %B} {day.day}, {day.year} at '
+        if len(matches) != 1 or not re.fullmatch(
+                re.escape(expected) + r'(?:[1-9]|1[012])(?::[0-5]\d)? [ap]\.m\.', matches[0]):
+            return missing
+    stop = {'stop_name': WYNN_CHAMPIONSHIPS[code], 'start': start.isoformat(), 'end': end.isoformat(),
+            'venue': 'Wynn Las Vegas', 'city': 'Las Vegas', 'state': 'NV'}
+    return [stop], url, hashlib.sha256(text.encode()).hexdigest()
+
+
+def verified_wynn_sources(code, page, today):
+    """Return current rows and optional proof of a completed championship.
+
+    Never renew expired dates. For a recently finished event require two
+    independently parsed PDFs on the current host page before checking the
+    persisted schedule evidence. Neither parser silence nor an old URL counts.
+    """
+    visible = re.sub(r'<!--.*?-->|<(script|style|noscript)\b[^>]*>.*?</\1>', ' ', page, flags=re.I | re.S)
+    schedule = wynn_championship_schedule(code, visible, today, include_ended=True)
+    empty = ([], '', '')
+    if schedule[0] and date.fromisoformat(schedule[0][0]['end']) >= today - timedelta(days=14):
+        return schedule, None
+    terms = wynn_championship_terms(code, visible, today)
+    if not terms[0]:
+        return empty, None
+    if date.fromisoformat(terms[0][0]['end']) >= today - timedelta(days=14):
+        return terms, None
+    if not schedule[0] or terms[0] != schedule[0]:
+        return empty, None
+    # A newer festival schedule on the same page must be read, never hidden.
+    for href in re.findall(r"""<a\b[^>]*\bhref=["']([^"']+)["']""", visible, re.I):
+        if ('wpt' in href.lower() and re.search('schedule|structures', href, re.I)
+                and href.strip() not in {schedule[1], terms[1]}):
+            return empty, None
+    return empty, schedule
+
+
+def unread_wpt_domestic_listing(code, page, proof):
+    """An unparsed US card or a newer linked schedule beats historical evidence."""
+    family = {'WPTPRIME': 'prime-', 'CLUBWPTG': 'special-events-(?:special-event-)?clubwpt-gold-'}[code]
+    visible = re.sub(r'<!--.*?-->|<(script|style|noscript)\b[^>]*>.*?</\1>', ' ', page or '', flags=re.I | re.S)
+    for _, body in re.findall(r'<(tr|li|article)\b[^>]*>(.*?)</\1>', visible, re.I | re.S):
+        if (re.search(r'/event/' + family, body, re.I)
+                and re.search(r'\b(?:USA|United States)\b', normalize_stop_name(body), re.I)):
+            return True
+    return bool(next_season_links(visible, 'https://www.worldpokertour.com/event/schedule', proof[0]))
+
+
+def held_wynn_championship(code, proof, today):
+    """Confirm the exact original source, date span, venue and content digest."""
+    rows, source, digest = proof
+    held = sb_get('tour_stop_events',
+                  '?select=stop_name,stop_start_date,stop_end_date,start_date,stop_venue,stop_city,stop_state,'
+                  'data_quality,source_url,scrape_script,scrape_html_hash'
+                  f'&tour_code=eq.{code}&stop_start_date=eq.{rows[0]["start"]}')
+    if held is None:
+        return None
+    exact = [row for row in held if row.get('source_url') == source
+             and row.get('scrape_script') == 'tour_stealth_scraper.py'
+             and row.get('data_quality') == 'scraped_inferred' and row.get('scrape_html_hash') == digest
+             and row.get('stop_end_date') == rows[0]['end'] and row.get('start_date') == rows[0]['start']
+             and (row.get('stop_venue'), row.get('stop_city'), row.get('stop_state')) ==
+             ('Wynn Las Vegas', 'Las Vegas', 'NV')]
+    return len(exact) == 1 and season_ended_on_known_page(rows, exact, source, today, code)
 
 
 def ante_up_finale_dates_pending(code: str, url: str, page: str, today: date) -> bool:
@@ -1333,7 +1453,7 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         return [{'stop_name': f'World Tavern Poker {season[1]}', 'start': dates[0].isoformat(),
                  'end': dates[1].isoformat(), 'venue': announced[2].strip(),
                  'source_scope': 'announced festival span'}]
-    if code in {'WPT', 'WPTPRIME'}:
+    if code in {'WPT', 'WPTPRIME', 'CLUBWPTG'}:
         # The current combined schedule contains multiple tour families and
         # incidental international navigation. Only its dated USA table cards
         # prove a domestic stop; the displayed date is not a festival span.
@@ -1343,7 +1463,8 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             return []
         stops, seen = [], set()
         cutoff = (today or datetime.now(timezone.utc).date()) - timedelta(days=14)
-        family = 'main-tour' if code == 'WPT' else 'prime'
+        family = {'WPT': 'main-tour', 'WPTPRIME': 'prime',
+                  'CLUBWPTG': 'special-events-(?:special-event-)?clubwpt-gold'}[code]
         visible = re.sub(r'<(script|style|noscript)\b[^>]*>.*?</\1>', ' ', html, flags=re.I | re.S)
         for card in re.findall(r'<tr\b[^>]*>(.*?)</tr>', visible, re.I | re.S):
             spans = [normalize_stop_name(s) for s in re.findall(r'<span\b[^>]*>(.*?)</span>', card, re.I | re.S)]
@@ -1369,6 +1490,9 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
                     or venue_url != event_url):
                 continue
             name, venue = normalize_stop_name(links[0][1]), normalize_stop_name(links[1][1])
+            if code == 'CLUBWPTG' and (not re.fullmatch(r'(?:Special Event: )?ClubWPT Gold .+', name, re.I)
+                                       or re.search(r'\b(?:online|virtual|satellite)\b', name, re.I)):
+                continue
             if not is_plausible_tour_stop_name(name) or not venue:
                 continue
             key = (name.lower(), start.isoformat())
@@ -1987,9 +2111,10 @@ BUILTIN_TOURS = [
 
 
 def select_schedule_url(code: str, url: str) -> str:
-    """Repair only the two observed retired registry values, never newer URLs."""
+    """Repair only the observed retired registry values, never newer URLs."""
     obsolete = {'WPT': 'https://www.worldpokertour.com/schedule/',
-                'WPTPRIME': 'https://www.worldpokertour.com/tours/'}
+                'WPTPRIME': 'https://www.worldpokertour.com/tours/',
+                'CLUBWPTG': 'https://www.worldpokertour.com/article/everything-you-need-to-know-about-the-clubwpt-gold-5m-freeroll/'}
     if code == 'EASTERNPT' and url.rstrip('/') == 'https://www.easternpokertour.com':
         return 'https://www.easternpokertour.com/_p/player/blog/id%3D1'
     if url == obsolete.get(code):
@@ -2393,14 +2518,25 @@ def main():
         parser_notes: list = []
         stops = (extract_stops(html, final_url or url, tour_code=code, diagnostics=parser_notes)
                  if valid_page else [])
+        wynn_pending = False
         if not stops and code in WYNN_CHAMPIONSHIPS:
             venue_html, _, session, venue_url = fetch_page(session, WYNN_POKER_PAGE)
             if venue_url.rstrip('/') == WYNN_POKER_PAGE and verify_html(venue_html):
-                venue_stops, pdf_url, schedule_hash = wynn_championship_schedule(
-                    code, venue_html, datetime.now(timezone.utc).date(),
-                )
+                today_utc = datetime.now(timezone.utc).date()
+                (venue_stops, pdf_url, schedule_hash), ended = verified_wynn_sources(code, venue_html, today_utc)
                 if venue_stops:
                     stops, final_url, hhash = venue_stops, pdf_url, schedule_hash
+                elif ended and unread_wpt_domestic_listing(code, html, ended):
+                    parser_notes.append(f'{UNREAD_SCHEDULE}: unparsed domestic WPT listing')
+                elif ended:
+                    known = held_wynn_championship(code, ended, today_utc)
+                    if known is None:
+                        write_errors += 1
+                    elif known:
+                        wynn_pending = True
+                        final_url = ended[1]
+                        log(f"    {code}: schedule and independent host terms confirm the held stop ended "
+                            f"{ended[0][0]['end']}. Awaiting new domestic dates.")
         batches = [(stops, final_url or url, hhash)] if stops else []
         if valid_page and code in SEASON_PAGE_CODES:
             for season_url in season_page_links(html, final_url or url):
@@ -2415,7 +2551,7 @@ def main():
             stops = [stop for batch, _page, _hash in batches for stop in batch]
         if stops and not args.dry_run:
             add_venue_record_locations(code, stops)
-        if valid_page or stops:
+        if valid_page or stops or wynn_pending:
             found = len(stops)
             total_stops += found
             log(f"    {found} stop candidate(s)")
@@ -2427,7 +2563,7 @@ def main():
                     f"      candidate: {stop['stop_name']} | "
                     f"{stop['start']} to {stop['end']}"
                 )
-            dates_pending = not stops and ante_up_finale_dates_pending(
+            dates_pending = wynn_pending or not stops and ante_up_finale_dates_pending(
                 code, final_url or url, html, datetime.now(timezone.utc).date(),
             )
             if not dates_pending and not stops and not args.dry_run:
@@ -2457,7 +2593,7 @@ def main():
                     log("    every stop on the source page has ended and is already held; "
                         "between seasons, next dates not yet published")
             if dates_pending:
-                log("    the published stops have ended and the tour has not confirmed its finale dates")
+                log("    Published dates have ended. New dates pending.")
             elif not stops:
                 source_errors += 1
                 log(

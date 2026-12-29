@@ -101,12 +101,31 @@ function weeklyRanges(text) {
   const single = parseVenueHoursRange(text);
   if (single) return Array(7).fill(single);
   const week = Array(7).fill(null);
+  const assigned = new Set();
   for (const part of text.split(/[,;]/)) {
+    // A continuous weekend is one session. Only the final morning has a
+    // closing time, and that same day may have a separate reopening.
+    const span = part.trim().match(/^([a-z]{3}) (\d{1,2}(?::\d{2})?[ap]m) through ([a-z]{3}) (\d{1,2}(?::\d{2})?[ap]m)$/i);
+    if (span) {
+      const first = DAY_NAMES.indexOf(span[1].toLowerCase());
+      const last = DAY_NAMES.indexOf(span[3].toLowerCase());
+      const length = (last - first + 7) % 7;
+      const hours = parseVenueHoursRange(span[2] + '-' + span[4]);
+      if (first < 0 || last < 0 || length < 2 || !hours?.overnight) return null;
+      for (let i = 0; i < length; i++) {
+        const day = (first + i) % 7;
+        if (assigned.has(day)) return null;
+        assigned.add(day);
+        week[day] = i === 0 ? {...hours, continues:true}
+          : {...parseVenueHoursRange('24 hours'), overnight:i === length - 1, closeMin:hours.closeMin};
+      }
+      continue;
+    }
     const match = part.trim().match(/^([a-z]{3}(?:\s*[-–—/]\s*[a-z]{3})*)\s+(.+)$/i);
     if (!match) return null;
     const range = parseVenueHoursRange(match[2]);
     const days = match[1].toLowerCase().split(/\s*[-–—/]\s*/).map(day => DAY_NAMES.indexOf(day));
-    if (!range || days.includes(-1)) return null;
+    if (days.includes(-1) || (!range && !/^(?:by request|\d{1,2}[ap]m until last card)$/i.test(match[2]))) return null;
     if (/[-–—]/.test(match[1])) {
       if (days.length !== 2) return null;
       const [start, end] = days;
@@ -114,7 +133,8 @@ function weeklyRanges(text) {
       for (let i = 0; i <= (end - start + 7) % 7; i++) days.push((start + i) % 7);
     }
     for (const day of days) {
-      if (week[day]) return null;
+      if (assigned.has(day)) return null;
+      assigned.add(day);
       week[day] = range;
     }
   }
@@ -151,7 +171,7 @@ function sessionAt(venue, clock, minute) {
   const yesterday = week[(day+6)%7];
   if (yesterday?.overnight && minute < yesterday.closeMin &&
       (!today || today.closed || minute < today.openMin)) {
-    return {...yesterday, carried:true};
+    return {...yesterday, is24Hours:false, carried:true, openMin:yesterday.is24Hours ? 1440 : yesterday.openMin};
   }
   return today;
 }
@@ -179,6 +199,10 @@ export function getVenueOpenStatus(venue, now = new Date()) {
   }
 
   const cur = clock.minutes;
+  if (parsed.continues && cur >= parsed.openMin) {
+    return {state:'open', label:'Open Now', opensAt:formatMinutesClock(parsed.openMin),
+      closesAt:null, hoursLabel:venue.hours, is24Hours:false};
+  }
   let isOpen = false;
   let minsUntilClose = null;
   if (parsed.overnight) {
