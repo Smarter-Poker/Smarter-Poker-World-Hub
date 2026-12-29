@@ -445,6 +445,7 @@ test('Items #6 & #17: waitlist/[venueId] & venues/[id] wire empirical Waitlist E
     (name) => {
       if (name === 'next/router') return { useRouter: () => stableVenueRouter };
       if (name.endsWith('/SEOHead')) return () => null;
+      if (name.includes('CommanderDiscoverySeoHead')) return { __esModule: true, default: () => null };
       if (name.endsWith('/venueSeo')) {
         return {
           fetchVenue: async () => ({ venue: null, status: 'ok' }),

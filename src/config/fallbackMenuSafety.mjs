@@ -79,17 +79,27 @@ const sanitizeMenuConfig = (rawConfig, allowPageHandlers) => {
  * cleanup while retaining controls that have real page-owned handlers.
  */
   const source = config || {};
+  // A primary tile, a legacy section and a footer link can all point at
+  // the same screen. Preserve query/hash actions and page-owned callbacks.
+  const seen = new Set();
+  const keepDestination = (entry) => {
+    if (!hasHref(entry) || hasHandler(entry.onClick) || entry.openInviteModal) return true;
+    const href = entry.href.trim().replace(/^([^?#]*?)\/+(?=[?#]|$)/, '$1') || '/';
+    if (seen.has(href)) return false;
+    seen.add(href);
+    return true;
+  };
   const candidates = (Array.isArray(source.menuItems) ? source.menuItems : [])
     .map((item) => {
       if (!item || typeof item !== 'object') return null;
-      if (item.type === 'navigation') return hasHref(item) ? item : null;
+      if (item.type === 'navigation') return hasHref(item) && keepDestination(item) ? item : null;
       if (item.type === 'action') return allowsAction(item) ? item : null;
       if (item.type === 'toggle') {
         return allowPageHandlers && hasHandler(item.onChange) ? item : null;
       }
       if (item.type === 'grid') {
         const items = (Array.isArray(item.items) ? item.items : []).filter(
-          (gridItem) => hasHref(gridItem) || allowsAction(gridItem)
+          (gridItem) => (hasHref(gridItem) || allowsAction(gridItem)) && keepDestination(gridItem)
         );
         return items.length > 0 ? { ...item, items } : null;
       }
@@ -122,7 +132,7 @@ const sanitizeMenuConfig = (rawConfig, allowPageHandlers) => {
   });
 
   const bottomLinks = (Array.isArray(source.bottomLinks) ? source.bottomLinks : [])
-    .filter((item) => hasHref(item) || allowsAction(item));
+    .filter((item) => (hasHref(item) || allowsAction(item)) && keepDestination(item));
 
   return { ...source, menuItems, bottomLinks };
 };

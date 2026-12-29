@@ -658,6 +658,13 @@ function HamburgerMenuContent({
   // NOTE: the 'light' and 'dark' objects are consumed by other worlds — do not
   // change them. 'pa' is the Neon Slate branch (PA_DESIGN_SPEC v1 §1).
   const colors = useMemo(() => {
+    if (!isPokerNearMeMenu && globalIsDark) {
+      return {
+        bg: '#041122', text: '#f4f8ff', textSec: '#bddcf6', border: '#516f90',
+        blue: '#68c5ff', blueHover: '#247bd6', cardBg: '#091d37',
+        hoverBg: '#124689', tileBg: '#071a32', inputBg: '#041022', danger: '#ffb4b4',
+      };
+    }
     if (theme === 'light' || isFacebookMenu || !globalIsDark) {
       return {
         bg: '#FFFFFF', text: '#0B1C2E', textSec: '#334D68', border: '#C2D3E4',
@@ -684,7 +691,7 @@ function HamburgerMenuContent({
       tileBg: palette?.tile || 'linear-gradient(145deg, rgba(25, 34, 43, 0.96), rgba(4, 8, 12, 0.98))',
       inputBg: palette?.canvasRaised || 'rgba(2, 6, 10, 0.94)', danger: '#ff697f',
     };
-  }, [theme, worldAccent, isFacebookMenu, activeWorld, globalIsDark]);
+  }, [theme, worldAccent, isFacebookMenu, activeWorld, globalIsDark, isPokerNearMeMenu]);
 
   // ── Derived menu structure ────────────────────────────────────────────────
   const actionableCount = useMemo(() => countActionable(menuItems), [menuItems]);
@@ -717,11 +724,11 @@ function HamburgerMenuContent({
     return !groupHasActiveRoute(group);
   }, [collapseOverrides, autoCollapse, groups, groupHasActiveRoute]);
 
-  const toggleSection = (label) => {
+  const toggleSection = (label, collapsed) => {
     setCollapseOverrides((prev) => {
       const wasCollapsed = Object.prototype.hasOwnProperty.call(prev, label)
         ? !!prev[label]
-        : autoCollapse;
+        : collapsed;
       const next = { ...prev, [label]: !wasCollapsed };
       lsSet(`sp-menu-collapsed:${storeKey}`, next);
       return next;
@@ -788,8 +795,13 @@ function HamburgerMenuContent({
       // A Settings visit recorded before 2026-11-05 must not reappear as a
       // second way into Settings (Dan: remove all the duplicate ways in).
       .filter((r) => !isAccountSettingsHref(r.href))
+      .filter((r, index, rows) => r.href !== NOTIFICATIONS_MENU_ROW.href
+        && !favs.includes(r.href)
+        && !linkables.some((entry) => entry.href === r.href)
+        && !bottomLinks.some((entry) => entry.href === r.href)
+        && rows.findIndex((entry) => entry.href === r.href) === index)
       .slice(0, 4),
-    [recents, currentPath],
+    [recents, currentPath, favs, linkables, bottomLinks],
   );
 
   // Offline is ADVISORY, not a lock. This is an installed PWA: the service
@@ -1037,6 +1049,7 @@ function HamburgerMenuContent({
             key={key}
             type="button"
             className="sp-menu-row"
+            data-menu-primary={item.primary || undefined}
             onClick={() => {
               if (item.openInviteModal) {
                 onClose?.();
@@ -1076,6 +1089,7 @@ function HamburgerMenuContent({
         return (
           <div
             key={key}
+            data-menu-columns={item.columns || 2}
             data-world-primary-commands={item.worldPrimary ? activeWorld?.id : undefined}
             style={{
               display: 'grid',
@@ -1111,7 +1125,7 @@ function HamburgerMenuContent({
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: colors.text, lineHeight: 1.2, overflowWrap: 'anywhere' }}>
                     {gridItem.label}
                   </span>
-                  {gridItem.description ? (
+                  {gridItem.description && gridItem.description !== gridItem.label ? (
                     <span className="sp-grid-description" style={{ display: 'block', marginTop: 4, color: colors.textSec, fontSize: 10, lineHeight: 1.25 }}>
                       {gridItem.description}
                     </span>
@@ -1326,7 +1340,7 @@ function HamburgerMenuContent({
   const watchLabel = isHubHome
     ? (!router?.query?.section ? 'World Hub' : null)
     : pageGuide?.title;
-  const showInstall = !searching || 'install the web app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
+  const showInstall = !searching || 'install the web app install app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
   const showWatch = watchLabel && (!searching ||
     ('watch tutorial replay tour geeves ' + watchLabel).toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -1359,6 +1373,7 @@ function HamburgerMenuContent({
         aria-hidden={childDialogOpen ? 'true' : undefined}
         inert={childDialogOpen ? '' : undefined}
         aria-busy={pendingHref ? 'true' : 'false'}
+        data-menu-finish={isPokerNearMeMenu ? undefined : globalIsDark ? 'navy' : 'silver'}
         data-world-command-menu={activeWorld?.id || 'global'}
         data-pnm-console={isPokerNearMeMenu ? 'painted-command-drawer-v1' : undefined}
         data-world-menu-scheme={activeWorld?.menuPalette?.scheme || 'global'}
@@ -1467,7 +1482,7 @@ function HamburgerMenuContent({
           </div>
         </div>
 
-        {activeWorld ? (
+        {isPokerNearMeMenu ? (
           <div className="sp-command-context" style={{ '--world-accent': worldAccent }}>
             <span className="sp-command-status"><i aria-hidden="true" />{online ? 'Connected' : 'Offline Cache'}</span>
             <p>{activeWorld.purpose}</p>
@@ -1544,6 +1559,7 @@ function HamburgerMenuContent({
         {showWatch && (
           <button
             type="button"
+            data-menu-guide=""
             aria-label={'Watch Tutorial · ' + watchLabel + ' With Geeves'}
             onClick={() => { onClose?.(); if (pageGuide) watchGuide(pageGuide.id); else watchWorldTour(); }}
             style={{
@@ -1909,7 +1925,7 @@ function HamburgerMenuContent({
                     <button
                       type="button"
                       className="sp-menu-row"
-                      onClick={() => toggleSection(group.label)}
+                      onClick={() => toggleSection(group.label, collapsed)}
                       aria-expanded={!collapsed}
                       aria-controls={panelId}
                       style={{
@@ -2017,7 +2033,7 @@ function HamburgerMenuContent({
 
         {/* Bottom Links */}
         {finalLinks.length > 0 && !searching && (
-          <div className={isPokerNearMeMenu ? 'sp-command-utility-links' : undefined} style={{ padding: '12px 16px 16px', borderTop: `1px solid ${colors.border}` }}>
+          <div data-menu-footer="" className={isPokerNearMeMenu ? 'sp-command-utility-links' : undefined} style={{ padding: '12px 16px 16px', borderTop: `1px solid ${colors.border}` }}>
             {finalLinks.map((link, index) => {
               const commonStyle = {
                 display: 'flex', alignItems: 'center', gap: 12, width: '100%',
@@ -2339,48 +2355,101 @@ function HamburgerMenuContent({
           cursor: progress !important;
           filter: saturate(1.2) brightness(1.08);
         }
-        .sp-drawer[data-world-command-menu='social-media'] {
-          background:
-            linear-gradient(90deg, rgba(24,119,242,.045), transparent 2px),
-            linear-gradient(180deg, #ffffff, #f7f9fc) !important;
-          box-shadow: 14px 0 44px rgba(13, 40, 77, .28), inset -1px 0 #dadde1 !important;
+        /* One steel edge per control. The menu scrolls as a single sheet. */
+        .sp-drawer[data-menu-finish] .sp-command-brand > span:last-child { min-width: 0; }
+        .sp-drawer[data-menu-finish] .sp-command-title {
+          font-family: var(--font-inter), Arial, sans-serif;
+          line-height: 1.18;
+          letter-spacing: -.025em;
+          text-transform: none;
+          white-space: normal;
+          font-weight: 750;
         }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-utility-rail {
-          background: linear-gradient(180deg, #ffffff 74%, rgba(255,255,255,.92));
-          border-bottom-color: #dadde1;
+        .sp-drawer[data-menu-finish] .sp-command-eyebrow { font-size: 12px; letter-spacing: .08em; }
+        .sp-drawer[data-menu-finish] .sp-command-utility-rail { height: auto; }
+        .sp-drawer[data-menu-finish] .sp-grid-tile > span:last-child > span:first-child {
+          font-size: 15px !important;
+          letter-spacing: -.015em;
         }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-grid-mark {
-          border-color: #b8c7db;
-          background: linear-gradient(145deg, #ffffff, #e7f3ff);
-          box-shadow: inset 0 1px #ffffff, 0 0 12px rgba(24,119,242,.2);
+        .sp-drawer[data-menu-finish] > * { flex-shrink: 0; min-width: 0; }
+        .sp-drawer[data-menu-finish] .sp-menu-row {
+          box-sizing: border-box;
+          width: calc(100% - 24px) !important;
+          margin: 0 12px 9px !important;
+          padding: 10px 14px !important;
+          min-height: 54px !important;
+          gap: 12px;
+          line-height: 1.25;
+          overflow-wrap: anywhere;
         }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-eyebrow { color: #65676b; }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-title { color: #050505; }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-context {
-          border-color: #b8d7ff;
-          background: linear-gradient(145deg, #f7fbff, #e7f3ff);
-          box-shadow: inset 0 1px #ffffff;
+        .sp-drawer[data-menu-finish] [data-menu-footer] { padding-inline: 0 !important; }
+        .sp-drawer[data-menu-finish] .sp-menu-row[aria-expanded] { min-height: 46px !important; }
+        .sp-drawer[data-menu-finish] .sp-command-identity .sp-menu-row {
+          width: 100% !important;
+          margin: 4px 0 0 !important;
+          min-height: 44px !important;
         }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-context p,
-        .sp-drawer[data-world-command-menu='social-media'] .sp-command-status { color: #4b4f56; }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-menu-row {
-          background: linear-gradient(90deg, #ffffff, #f0f2f5) !important;
+        .sp-drawer[data-menu-finish] :is(.sp-grid-tile,.sp-menu-row,.sp-sc-tile) {
+          border-radius: 10px !important;
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-grid-tile {
-          color: #050505 !important;
-          border-color: #dadde1 !important;
-          background: #ffffff !important;
-          box-shadow: 0 2px 8px rgba(13,40,77,.1) !important;
+        .sp-drawer[data-menu-finish] [data-menu-columns="2"] > .sp-grid-tile:last-child:nth-child(odd) {
+          grid-column: 1 / -1;
+          flex-direction: row !important;
+          align-items: center !important;
+          justify-content: flex-start !important;
+          gap: 12px !important;
+          min-height: 54px !important;
         }
-        .sp-drawer[data-world-command-menu='social-media'] .sp-grid-tile[aria-current='page'] {
-          border-color: #1877f2 !important;
-          background: #e7f3ff !important;
-          box-shadow: inset 3px 0 #1877f2, 0 2px 10px rgba(24,119,242,.16) !important;
+        .sp-drawer[data-menu-finish] .sp-grid-tile::after { content: none; }
+        .sp-drawer[data-menu-finish] .sp-menu-row-copy > span:first-child { font-size: 16px !important; font-weight: 720 !important; }
+        .sp-drawer[data-menu-finish] :is(.sp-menu-description, .sp-grid-description) { font-size: 13px !important; line-height: 1.3 !important; }
+        .sp-drawer[data-menu-finish] .sp-command-search { padding: 12px !important; background: transparent !important; }
+        .sp-drawer[data-menu-finish] .sp-command-search input { min-height: 48px !important; border-radius: 10px !important; box-shadow: inset 0 2px 6px #0005; }
+        .sp-drawer[data-menu-finish='navy'] {
+          --world-text: #f4f8ff;
+          --world-muted: #bddcf6;
+          --world-rail: #091d34;
+          --menu-depth: inset 0 1px 1px #eaf8ff57, inset 0 -2px 4px #010919ab, 0 3px 6px #0009;
+          --menu-blue: linear-gradient(180deg,#1457a8 0%,#0b3472 36%,#031832 100%);
+          background: repeating-linear-gradient(135deg,#a3caff08 0 1px,transparent 1px 5px),
+            linear-gradient(160deg,#09192b,#010812 72%) !important;
+          box-shadow: inset -1px 0 #88a4c3, inset 1px 0 #415a75, 14px 0 36px #0009 !important;
+          color: #f4f8ff;
+          scrollbar-color: #446786 #030b18;
+          scrollbar-width: thin;
         }
+        .sp-drawer[data-menu-finish='navy'] .sp-command-utility-rail {
+          background: linear-gradient(#142d49,#051226);
+          border-bottom-color: #6685a6;
+        }
+        .sp-drawer[data-menu-finish='navy'] :is(.sp-command-eyebrow,.sp-menu-description,.sp-grid-description) { color: #bddcf6 !important; }
+        .sp-drawer[data-menu-finish='navy'] .sp-command-title { color: #fff; }
+        .sp-drawer[data-menu-finish='navy'] :is(.sp-command-utility-button,.sp-command-grid-mark,.sp-grid-tile,.sp-menu-row,.sp-sc-tile,[data-search-everywhere],[data-menu-guide],[data-hub-theme-toggle] button) {
+          color: #f4f8ff !important;
+          border: 1px solid #597799 !important;
+          border-radius: 10px !important;
+          background: linear-gradient(180deg,#0c2341,#06172e 45%,#051326) !important;
+          box-shadow: var(--menu-depth) !important;
+          text-shadow: 0 2px 3px #0008;
+        }
+        .sp-drawer[data-menu-finish='navy'] :is(.sp-menu-row,.sp-grid-tile,.sp-command-grid-mark) > span[aria-hidden]:first-child { color: #8bd8ff !important; }
+        .sp-drawer[data-menu-finish='navy'] .sp-menu-row > span:empty:first-child { display: none !important; }
+        .sp-drawer[data-menu-finish='navy'] :is([data-menu-guide],[data-menu-primary],.sp-command-utility-button[aria-pressed=true],.sp-menu-row[aria-expanded='true'],.sp-menu-row[aria-current='page'],.sp-grid-tile[aria-current='page'],[data-hub-theme-toggle] :where(button)[aria-pressed='true']) {
+          background: var(--menu-blue) !important;
+          box-shadow: var(--menu-depth), inset 0 0 12px #1471ee66 !important;
+          border-color: #78bbf5 !important;
+        }
+        .sp-drawer[data-menu-finish='navy'] .sp-grid-tile[aria-current='page'] {
+          border-color: color-mix(in srgb, var(--world-accent, #2e9bff) 74%, #dbe9f5) !important;
+        }
+        .sp-drawer[data-world-command-menu='social-media'][data-menu-finish='navy'] .sp-grid-tile[aria-current='page'] {
+          border-color: #83c5ff !important;
+        }
+        .sp-drawer[data-menu-finish='navy'] :is(button,a,input):focus-visible { outline: 2px solid #a2e1ff !important; outline-offset: 2px; }
         @media (hover: hover) {
-          .sp-drawer[data-world-command-menu='social-media'] .sp-menu-row:hover {
-            background: #e7f3ff !important;
-          }
+          .sp-drawer[data-menu-finish='navy'] :is(button,a):hover { filter: brightness(1.2); }
         }
         /* Global Light Mode World Command Drawer (strictly gated on html[data-sd-theme="light"]
            so default Dark Mode world drawers keep 100% pixel-identical baselines). */
@@ -2483,6 +2552,7 @@ function HamburgerMenuContent({
           }
           .sp-command-title { max-width: 124px; font-size: 14px; }
           .sp-command-close-label { display: none; }
+          .sp-drawer[data-menu-finish] .sp-command-utility-button--close { width: 44px !important; }
           .sp-drawer[data-responsive-composition='adaptive'] .sp-command-utility-rail .sp-command-utility-button:last-child { width: 44px !important; }
           .sp-drawer[data-responsive-composition='adaptive'] {
             box-sizing: border-box;

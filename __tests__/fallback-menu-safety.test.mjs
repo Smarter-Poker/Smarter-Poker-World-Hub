@@ -198,5 +198,28 @@ test('the fallback sanitizer removes orphan chrome and preserves real navigation
   });
 
   assert.deepEqual(safe.menuItems.map((item) => item.label || item.type), ['Navigation', 'Help']);
-  assert.deepEqual(safe.bottomLinks.map((item) => item.label), ['Help', 'Invite Friends', 'Settings']);
+  assert.deepEqual(safe.bottomLinks.map((item) => item.label), ['Invite Friends', 'Settings']);
+});
+
+test('a route is offered once across grids, sections and footer while distinct controls survive', () => {
+  const action = () => {};
+  const first = { label: 'Toke Tracker', href: '/hub/toke-tracker' };
+  for (const sanitize of [sanitizeProvidedMenuConfig, sanitizeFallbackMenuConfig]) {
+    const safe = sanitize({
+      menuItems: [
+        createMenuItem.grid([first, { ...first }]),
+        createMenuItem.section('Empty'),
+        createMenuItem.navigation('Schedule', '/hub/toke-tracker/'),
+        createMenuItem.section('Club Pages'),
+        createMenuItem.navigation('Create', '/hub/social-media?createPage=true'),
+        createMenuItem.navigation('Browse', '/hub/social-media?view=club-pages'),
+        createMenuItem.navigation('Anchor', '/hub/toke-tracker#goal'),
+      ],
+      bottomLinks: [first, { href: first.href, onClick: action, label: 'Custom' }],
+    });
+    assert.deepEqual(safe.menuItems[0].items, [first]);
+    assert.deepEqual(safe.menuItems.slice(1).map(item => item.label), ['Club Pages', 'Create', 'Browse', 'Anchor']);
+    assert.deepEqual(safe.bottomLinks.map(item => item.label), ['Custom', 'Settings']);
+    assert.equal(safe.bottomLinks[0].onClick, action);
+  }
 });

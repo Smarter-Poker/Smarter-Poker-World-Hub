@@ -27,6 +27,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
   const [saved, setSaved] = useState(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [confirmPrompt, setConfirmPrompt] = useState('');
   const quickPause = useRef(false);
@@ -37,11 +38,12 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
   useEffect(() => {
     if (changed) remember?.(form);
     else if (saved && !pending.current) remember?.(null);
-    onDirty?.(busy || changed || !!pending.current);
-  }, [changed, busy, onDirty, form, saved]);
+    onDirty?.(saving || changed || !!pending.current);
+  }, [changed, saving, onDirty, form, saved]);
   async function run(changes, emergency=false) {
     if (changes && locked) return;
     if (operation.current) return;
+    const isWrite = Boolean(changes);
     const token = {};
     operation.current = token;
     quickPause.current = false;
@@ -49,6 +51,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
     setConfirmPrompt('');
     onState?.(null);
     setBusy(true);
+    if (isWrite) setSaving(true);
     try {
       const { supabase } = await import('../../lib/supabase');
       if(token!==operation.current) return;
@@ -86,7 +89,11 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
           changes ? 'Changes Not Confirmed. Reload The Current Listing Before Editing Again.' : 'Could Not Load Listing.');
       }
     } finally {
-      if (token === operation.current) { operation.current = null; setBusy(false); }
+      if (token === operation.current) {
+        operation.current = null;
+        setBusy(false);
+        if (isWrite) setSaving(false);
+      }
     }
   }
   useEffect(() => {

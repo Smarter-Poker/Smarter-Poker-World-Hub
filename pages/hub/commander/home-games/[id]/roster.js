@@ -7,6 +7,8 @@ import { ArrowLeft, Users, Shield, ShieldAlert, BadgeInfo, MessageSquare, Megaph
 import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils';
 import { toast } from '../../../../../src/stores/toastStore';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +47,9 @@ export default function HomeGameRosterPage() {
 
 function Roster({ id, checking, viewerId }) {
   const router = useRouter();
+  const localeApi = usePlayerLocale({});
+  const tx = (key, fallback, vars = null) =>
+    typeof localeApi?.t === 'function' ? localeApi.t(key, vars) : fallback;
   const read = useRef(null);
   const [loadError, setLoadError] = useState(false);
   const [group, setGroup] = useState(null);
@@ -184,7 +189,7 @@ function Roster({ id, checking, viewerId }) {
     return (
       <div className="cmd-page flex items-center justify-center p-8" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         <main className="text-center">
-          <h1 className="text-xl font-semibold text-white mb-2">Loading Roster</h1>
+          <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_roster_loading', 'Loading Roster')}</h1>
           <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE] mx-auto" aria-hidden="true" />
         </main>
       </div>
@@ -196,8 +201,8 @@ function Roster({ id, checking, viewerId }) {
       <CommanderPageShell>
         <main className="cmd-page p-4">
           <section className="cmd-panel p-4 grid gap-3">
-            <h1 role="alert" className="text-lg font-bold">Could Not Load Roster</h1>
-            <button className="cmd-btn cmd-btn-primary min-h-11" onClick={fetchRoster}>Try Again</button>
+            <h1 role="alert" className="text-lg font-bold">{tx('hg_roster_load_error', 'Could Not Load Roster')}</h1>
+            <button className="cmd-btn cmd-btn-primary min-h-11" onClick={fetchRoster}>{tx('hg_join_try_again', 'Try Again')}</button>
             <button className="cmd-btn min-h-11" onClick={() => router.push(`/hub/commander/home-games/${id}`)}>Back To Group</button>
           </section>
         </main>
@@ -220,7 +225,7 @@ function Roster({ id, checking, viewerId }) {
           <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div>
-                <h1 className="font-bold text-white">Database Of Players</h1>
+                <h1 className="font-bold text-white">{tx('hg_roster_title', 'Database Of Players')}</h1>
                 <p className="text-sm text-[#9FB3C8]">{group?.name}</p>
               </div>
             </div>
@@ -230,22 +235,25 @@ function Roster({ id, checking, viewerId }) {
               className="cmd-btn cmd-btn-primary px-4 py-2 flex items-center gap-2"
             >
               <Megaphone className="w-4 h-4" />
-              <span>Announce</span>
+              <span>{tx('hg_roster_announce', 'Announce')}</span>
             </button>
           </div>
         </header>
 
         <main className="max-w-6xl mx-auto px-4 py-6">
+          <div className="flex justify-end mb-4">
+            <PlayerLocaleSwitcher />
+          </div>
           <div className={`cmd-panel ${layout.roster}`}>
             <table role="table" aria-label="Group Roster" className="w-full text-left border-collapse">
               <thead role="rowgroup">
                 <tr role="row" className="border-b border-[#445E77] text-sm text-[#9FB3C8]">
-                  <th role="columnheader" className="p-4 font-medium">Player</th>
-                  <th role="columnheader" className="p-4 font-medium">Badge</th>
-                  <th role="columnheader" className="p-4 font-medium">Status</th>
-                  <th role="columnheader" className="p-4 font-medium">Last Attended</th>
-                  <th role="columnheader" className="p-4 font-medium text-center">Notifications</th>
-                  <th role="columnheader" className="p-4 font-medium text-right">Actions</th>
+                  <th role="columnheader" className="p-4 font-medium">{tx('hg_roster_col_player', 'Player')}</th>
+                  <th role="columnheader" className="p-4 font-medium">{tx('hg_roster_col_badge', 'Badge')}</th>
+                  <th role="columnheader" className="p-4 font-medium">{tx('hg_roster_col_status', 'Status')}</th>
+                  <th role="columnheader" className="p-4 font-medium">{tx('hg_roster_col_last_attended', 'Last Attended')}</th>
+                  <th role="columnheader" className="p-4 font-medium text-center">{tx('hg_roster_col_notifications', 'Notifications')}</th>
+                  <th role="columnheader" className="p-4 font-medium text-right">{tx('hg_roster_col_actions', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody role="rowgroup" className="divide-y divide-[#445E77]">
@@ -298,7 +306,7 @@ function Roster({ id, checking, viewerId }) {
                 ))}
                 {roster.length === 0 && (
                   <tr role="row">
-                    <td role="cell" colSpan={6} className="p-8 text-center text-[#9FB3C8]">No Players In Roster</td>
+                    <td role="cell" colSpan={6} className="p-8 text-center text-[#9FB3C8]">{tx('hg_roster_empty', 'No Players In Roster')}</td>
                   </tr>
                 )}
               </tbody>

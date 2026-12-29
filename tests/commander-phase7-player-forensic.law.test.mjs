@@ -156,6 +156,7 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       if (spec.includes('inSeatPresenceClient')) return inSeatPresenceClient;
       if (spec.includes('expressPayQr')) return expressPayQrModule;
       if (spec.endsWith('/SEOHead')) return { __esModule: true, default: () => null };
+      if (spec.includes('CommanderDiscoverySeoHead')) return { __esModule: true, default: () => null };
       if (spec.endsWith('/UniversalHeader')) return { __esModule: true, default: () => null };
       if (spec.endsWith('/ClubCommanderSeoFooterKit')) return { __esModule: true, default: () => null };
       if (spec.endsWith('/TournamentLiveMediaCard')) return { __esModule: true, default: () => null };
