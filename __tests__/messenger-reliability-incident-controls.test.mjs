@@ -474,7 +474,7 @@ test('both Messenger views recognize only incoming, persisted official alerts an
 });
 
 test('official inbox preview follows the private message page after hiding an alert', async () => {
-    const { officialInboxPreview } = await import('../src/lib/server/officialInboxPreview.mjs');
+    const { officialInboxPreview } = await import('../src/lib/server/messengerAccounts.mjs');
     const row = {id:message().conversation_id,otherUser:{id:PLATFORM},last_message_preview:'Hidden critical alert'};
     const normal = {id:OTHER,otherUser:{id:OTHER},last_message_preview:'Unchanged'};
     const inbox = {conversations:[row,normal],conversation:{...row}};

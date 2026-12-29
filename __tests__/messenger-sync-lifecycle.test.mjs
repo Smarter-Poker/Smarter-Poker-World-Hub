@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { isMessageId, visibleMessageBoundary } from '../src/lib/messengerContinuity.mjs';
 import { persistReadWithRetry as realPersistReadWithRetry, readFailureMessage } from '../src/lib/messengerReadRetry.mjs';
-import { dockFailureText } from '../src/components/messenger/dock/dockState.mjs';
+import { dockFailureText, isOfficialBroadcastAccount, SMARTER_POKER_OFFICIAL_ID } from '../src/components/messenger/dock/dockState.mjs';
 // Retries run without real delays in these fixtures.
 const persistReadWithRetry = (attempt, options) => realPersistReadWithRetry(attempt, { ...options, wait: async () => {} });
 
@@ -258,7 +258,11 @@ function deletionFixture() {
  const state={rows:[original],requests:[],toasts:[],events:[],writes:[]};
  const hidden=new Set(), workspaceRef={current:'scope-a'},activeConversationRef={current:{id:'conversation-a'}};
  const cache=new Map([['conversation-a',[original]]]);
- const remove=evaluate(slice(messenger,'    // A deletion is complete only','    // Handle message editing'),{
+ state.previews=[{id:'conversation-a',last_message_preview:'Original',lastMessage:'Original'}];
+ state.reloads=[];
+ const remove=evaluate(slice(messenger,'    const refreshOfficialPreview =','    // Handle message editing'),{
+  isOfficialBroadcastAccount,setConversations:update=>{state.previews=update(state.previews);},
+  loadConversationsRef:{current:(...args)=>state.reloads.push(args)},
   user:{id:'account-a'},activeConversation:{id:'conversation-a'},workspaceRef,activeConversationRef,localStorage:{setItem:(...args)=>state.writes.push(args)},
   deletionFlightsRef:{current:new Set()},getHiddenMessageIds:()=>hidden,messageCacheRef:{current:cache},getAccessToken:()=> 'fixture',
   authedFetch:(_url,options)=>{const request=deferred();state.requests.push({...request,options});return request.promise;},
@@ -275,6 +279,18 @@ test('message deletion waits for persistence then prevents cached resurrection a
  f.state.requests[0].resolve(response({success:true}));assert.equal(await pending,true);
  assert.deepEqual(f.state.rows,[f.arrival]);assert.deepEqual(f.cache.get('conversation-a'),[]);assert.equal(f.hidden.has(f.id),true);
  assert.equal(f.state.writes[0][0],'sp-hidden-messages:account-a');assert.equal(f.state.events.length,3);
+});
+test('the official preview clears and reloads only after account-only deletion is acknowledged',async()=>{
+ const f=deletionFixture();
+ f.activeConversationRef.current.otherUser={id:SMARTER_POKER_OFFICIAL_ID};
+ const pending=f.remove(f.id);
+ assert.equal(f.state.previews[0].last_message_preview,'Original');
+ assert.deepEqual(f.state.reloads,[]);
+ f.state.requests[0].resolve(response({success:true}));
+ assert.equal(await pending,true);
+ assert.equal(f.state.previews[0].last_message_preview,null);
+ assert.equal(f.state.previews[0].lastMessage,null);
+ assert.deepEqual(f.state.reloads,[['account-a',{invalidate:true}]]);
 });
 test('rejected deletion preserves the message and concurrent arrivals with no false success or snapshot rollback',async()=>{
  const f=deletionFixture(),pending=f.remove(f.id,'for_everyone');f.state.rows.push(f.arrival);

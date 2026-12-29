@@ -21,10 +21,9 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { officialInboxPreview } from '../../../src/lib/server/officialInboxPreview.mjs';
 import { getMessengerWorkspace } from '../../../src/lib/messengerWorkspace.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
-import { messengerAccounts } from '../../../src/lib/server/messengerAccounts.mjs';
+import { messengerAccounts, officialInboxPreview } from '../../../src/lib/server/messengerAccounts.mjs';
 import { selectInBatches } from '../../../src/lib/inBatches.mjs';
 
 let _supabase = null;
