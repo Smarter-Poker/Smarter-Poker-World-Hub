@@ -295,9 +295,6 @@ export default function DailyTournaments() {
         setViewerNow(now);
         setSelectedDay(day => day || DAYS[now.getDay()]);
         setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
-        const refreshClock = () => setViewerNow(new Date());
-        const tick = setInterval(refreshClock, 60000);
-        document.addEventListener('visibilitychange', refreshClock);
         try {
             const urlParams = new URLSearchParams(window.location.search || '');
             const sharedPlanRaw = urlParams.get('plan');
@@ -351,6 +348,13 @@ export default function DailyTournaments() {
             .catch(() => {
                 cloudPlanMetaRef.current.hydrated = true;
             });
+    }, []);
+
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const refreshClock = () => { if (!document.hidden) setViewerNow(new Date()); };
+        const tick = setInterval(refreshClock, 60000);
+        document.addEventListener('visibilitychange', refreshClock);
         return () => {
             clearInterval(tick);
             document.removeEventListener('visibilitychange', refreshClock);
