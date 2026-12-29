@@ -550,3 +550,17 @@ test('P8-16c: pages/club-commander/demo.js checks document.visibilityState insid
   });
   assert.match(JSON.stringify(tree.toJSON()), /19","\:","43"|19:43/);
 });
+
+test('HomeListing read-only mount check never locks SettingsTab Group Settings via onDirty', () => {
+  const src = read('src/components/home-games/HomeListing.jsx');
+  assert.match(
+    src,
+    /onDirty\?\.\(\s*saving\s*\|\|\s*changed\s*\|\|\s*!!pending\.current\s*\)/,
+    'HomeListing must report onDirty only for write operations (saving) or unsaved edits, never read-only run(null) loads'
+  );
+  assert.doesNotMatch(
+    src,
+    /onDirty\?\.\(\s*busy\s*\|\|/,
+    'HomeListing must not lock Group Settings fieldset during read-only mount busy state'
+  );
+});
