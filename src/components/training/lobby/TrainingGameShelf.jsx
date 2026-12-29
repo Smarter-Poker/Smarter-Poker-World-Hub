@@ -36,6 +36,7 @@ function useAfterFirstPaint() {
 }
 
 export default function TrainingGameShelf({ group, rowOffset = 0, onViewAll, ...cardProps }) {
+  const { pt } = cardProps;
   const trackRef = useRef(null);
   const measurements = useRef({ step: 1, maxLeft: 0 });
   const [position, setPosition] = useState({ page: 0, count: 1 });
@@ -86,11 +87,11 @@ export default function TrainingGameShelf({ group, rowOffset = 0, onViewAll, ...
       <div className={styles.shelfHeading}>
         <h2 id={headingId}>{group.label}</h2>
         <span className={styles.shelfLine} aria-hidden="true" />
-        <button type="button" className={`${styles.chromeButton} ${styles.viewAllButton}`} onClick={() => onViewAll(group)} aria-label={`View All ${group.label} Games`}>
-          View All <ChevronRight size={19} aria-hidden="true" />
+        <button type="button" className={`${styles.chromeButton} ${styles.viewAllButton}`} onClick={() => onViewAll(group)} aria-label={pt ? `Ver todos os jogos de ${group.label}` : `View All ${group.label} Games`}>
+          {pt ? 'Ver todos' : 'View All'} <ChevronRight size={19} aria-hidden="true" />
         </button>
       </div>
-      <ol className={styles.shelfTrack} ref={trackRef} onScroll={measure} aria-label={`${group.label} Games`}>
+      <ol className={styles.shelfTrack} ref={trackRef} onScroll={measure} aria-label={pt ? group.label : `${group.label} Games`}>
         {shownItems.map((item, index) => (
           <li key={item.game.id} className={styles.shelfSlot}>
             <TrainingGameCard item={item} index={rowOffset + index} {...cardProps} />
@@ -98,16 +99,16 @@ export default function TrainingGameShelf({ group, rowOffset = 0, onViewAll, ...
         ))}
       </ol>
       {position.count > 1 && (
-        <div className={styles.shelfNavigation} aria-label={`${group.label} Shelf Navigation`}>
-          <button type="button" className={`${styles.chromeButton} ${styles.shelfArrow}`} disabled={position.page === 0} aria-label={`Previous ${group.label} Games`} onClick={() => goTo(position.page - 1)}><ChevronLeft size={21} aria-hidden="true" /></button>
+        <div className={styles.shelfNavigation} aria-label={pt ? `Navegar em ${group.label}` : `${group.label} Shelf Navigation`}>
+          <button type="button" className={`${styles.chromeButton} ${styles.shelfArrow}`} disabled={position.page === 0} aria-label={pt ? `Jogos anteriores de ${group.label}` : `Previous ${group.label} Games`} onClick={() => goTo(position.page - 1)}><ChevronLeft size={21} aria-hidden="true" /></button>
           {position.count <= 7 ? (
             <div className={styles.shelfDots}>
               {Array.from({ length: position.count }, (_, page) => (
-                <button type="button" key={page} aria-label={`${group.label} Page ${page + 1}`} aria-current={page === position.page ? 'true' : undefined} onClick={() => goTo(page)}><span /></button>
+                <button type="button" key={page} aria-label={pt ? `${group.label} página ${page + 1}` : `${group.label} Page ${page + 1}`} aria-current={page === position.page ? 'true' : undefined} onClick={() => goTo(page)}><span /></button>
               ))}
             </div>
           ) : <span className={styles.shelfPage} aria-live="polite">{position.page + 1} / {position.count}</span>}
-          <button type="button" className={`${styles.chromeButton} ${styles.shelfArrow}`} disabled={position.page === position.count - 1} aria-label={`Next ${group.label} Games`} onClick={() => goTo(position.page + 1)}><ChevronRight size={21} aria-hidden="true" /></button>
+          <button type="button" className={`${styles.chromeButton} ${styles.shelfArrow}`} disabled={position.page === position.count - 1} aria-label={pt ? `Próximos jogos de ${group.label}` : `Next ${group.label} Games`} onClick={() => goTo(position.page + 1)}><ChevronRight size={21} aria-hidden="true" /></button>
         </div>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { hasContinuousHours } from './venueHours.mjs';
 /**
  * Tournament Value, Late-Reg Countdown & Venue Visitor Guidance Helpers.
  *
@@ -358,12 +359,11 @@ export function fitsBankroll(buyIn, bankroll, mode = 'mtt') {
 export function extractVenueAmenities(venue) {
   if (!venue || typeof venue !== 'object') return [];
   const chips = [];
-  const hoursBlob = `${venue.hours_weekday || ''} ${venue.hours_weekend || ''} ${venue.hours || ''}`.toLowerCase();
   const type = String(venue.venue_type || '').toLowerCase();
   const state = String(venue.state || '').toUpperCase();
   const name = String(venue.name || '').toLowerCase();
 
-  if (/\b24\s*\/?\s*7\b|\b24\s*hours?\b/.test(hoursBlob)) {
+  if (hasContinuousHours(venue)) {
     chips.push({ id: 'open_24_7', label: 'Open 24/7' });
   }
   if ((type === 'poker_club' || type === 'card_room') && state === 'TX') {

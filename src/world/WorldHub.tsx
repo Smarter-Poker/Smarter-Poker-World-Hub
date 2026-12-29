@@ -534,7 +534,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer, 
     const { cardIds: recentCardIds, heading: suggestedHeading, recentIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const gamesFor = section || !isOn('live-games') ? null : avatarUser?.id;
     // The editor needs the player's clubs in every view, even where the strip is not shown.
-    const liveGames = useHubGames(gamesFor ?? (editingShortcuts && isOn('live-games') ? avatarUser?.id : null));
+    const liveGames = useHubGames(gamesFor ?? (editingShortcuts && isOn('live-games') ? avatarUser?.id : null), shortcuts);
     const liveClubs = new Map<string, any>((liveGames?.clubs ?? []).map((club: any) => ['club:' + club.id, club]));
     const placeOf = (id: string): any => {
         const place = describePlace(id, shortcuts.places);

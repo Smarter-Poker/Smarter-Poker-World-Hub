@@ -73,6 +73,7 @@ import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdenti
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { formatGameType, decodeHtml } from '../../../src/utils/pokerFormatters';
 import useVenueRealtime from '../../../src/hooks/useVenueRealtime';
+import { fetchPokerSeriesJson } from '../../../src/lib/poker-near-me/seriesClientCache.mjs';
 
 // Tour badge color mapping
 const TOUR_COLORS = {
@@ -788,9 +789,24 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         .then(r => { clearTimeout(timer); return r; })
         .catch(e => { clearTimeout(timer); return { ok: false }; });
     };
+    const fetchSeriesDetailWithTimeout = async (url, ms = 8000) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const payload = await fetchPokerSeriesJson(url, { signal: controller.signal });
+        clearTimeout(timer);
+        return { ok: true, status: 200, json: async () => payload };
+      } catch (err) {
+        clearTimeout(timer);
+        if (err && typeof err.status === 'number') {
+          return { ok: false, status: err.status, json: async () => (err.payload || {}) };
+        }
+        return { ok: false };
+      }
+    };
     // BUG FIX: 8s per-request timeouts; secondary APIs (results/activity) degrade gracefully
     const results_arr = await Promise.allSettled([
-      fetchWithTimeout('/api/poker/series?id=' + safeId),
+      fetchSeriesDetailWithTimeout('/api/poker/series?id=' + safeId),
       fetchWithTimeout('/api/poker/results?series_id=' + safeId),
       fetchWithTimeout('/api/poker/follow?page_type=series&page_id=' + safeId),
       fetchWithTimeout('/api/poker/activity?page_type=series&page_id=' + safeId + '&limit=10'),
@@ -823,6 +839,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     }
     return resultPayload;
   }, {
+    dedupingInterval: 15000,
+    focusThrottleInterval: 30000,
     // Bug Fix: Don't Retry 404s Or 410s (Series Not Found / Gone): Stops Hammering The API
     onErrorRetry: (error, key, config, revalidate, { retryCount }) => {
       if (error.message && (error.message.includes('not found') || error.message.includes('410') || error.message.includes('removed'))) return;
@@ -849,8 +867,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   // BUG FIX: Prevent global DDOS vector where ANY poker_series or poker_venue updated anywhere
   // in the DB caused EVERY connected user viewing ANY series to spam the /api/poker/series endpoint.
   // Now explicitly checks if the realtime payload aligns with our current ID, or if it's a reconnection.
+  const venueRealtimeMountedRef = useRef(false);
   useVenueRealtime((payload) => {
-    if (!payload) return mutate(); // Hard refresh on visibility/reconnect recovery
+    if (!payload) {
+      if (!venueRealtimeMountedRef.current) {
+        venueRealtimeMountedRef.current = true;
+        return;
+      }
+      return mutate(); // Hard refresh on 5-min poll / visibility recovery
+    }
     if (payload.table === 'poker_series' && payload.new && String(payload.new.id) === String(id)) {
       mutate();
     }
@@ -867,20 +892,20 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   // Load follow state from localStorage instantly and sync across tabs
   useEffect(() => {
     if (!router.isReady || !id) return;
-    const updateFollowState = () => {
+    const updateFollowState = ({ revalidate = false } = {}) => {
       try {
         const followed = JSON.parse(localStorage.getItem('followed-series') || '[]');
         setIsFollowing(followed.includes(String(id)));
-        // Mutate SWR internal cache to refresh live count
-        if (swrKey) mutate();
+        // Revalidate SWR count only on actual follow/unfollow or cross-tab storage mutation, never unconditionally on initial mount
+        if (revalidate && swrKey) mutate();
       } catch (e) { console.warn('[App] Handled exception:', e); }
     };
-    updateFollowState();
+    updateFollowState({ revalidate: false });
     
     // BUG FIX: Full EventBus wiring + cross-tab localStorage event tracking for real-time reactivity
     const handleBusAction = (data) => {
       if (String(data.seriesId) === String(id)) {
-        updateFollowState();
+        updateFollowState({ revalidate: true });
       }
     };
     
@@ -889,7 +914,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     // second). Only the followed list, or a cleared store, is about this page;
     // anything else used to re-ask /api/poker/series through mutate() each time.
     const onStorage = (event) => {
-      if (event.key === null || event.key === 'followed-series') updateFollowState();
+      if (event.key === null || event.key === 'followed-series') updateFollowState({ revalidate: true });
     };
     window.addEventListener('storage', onStorage);
     eventBus.on('series:favorite', handleBusAction);

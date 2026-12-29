@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
@@ -137,7 +138,7 @@ export async function getServerSideProps({ req, res, query }) {
 
   try {
     if (res) {
-      setPublicSeoHtmlCache(res);
+      setPublicSeoHtmlCache(res, { req });
       res.setHeader('Vary', 'Accept');
     }
   } catch {
@@ -203,11 +204,12 @@ export default function CharityDirectoryPage({
       <Head>
         <title>Charity Poker And Bar Leagues | Smarter.Poker</title>
         <meta
+          key="description"
           name="description"
           content="Browse Public Charity Poker Fundraisers, Nonprofit Casino Galas, And Free Bar Poker Leagues Across All 50 States With Official State Charitable Gaming Guides And Table Sponsorships."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="canonical" href={CANONICAL_URL} />
+        <link key="canonical" rel="canonical" href={CANONICAL_URL} />
         <link rel="alternate" type="text/markdown" href={`${CANONICAL_URL}?format=md`} />
         <script
           type="application/ld+json"
@@ -220,6 +222,15 @@ export default function CharityDirectoryPage({
         initialStateFilter={initialStateFilter}
       />
       <div style={{ maxWidth: '1140px', margin: '0 auto', padding: '0 16px 64px' }}>
+        <NextStepSessionChain
+          heading="Plan & Run Your Next Charity Poker Event"
+          steps={[
+            { href: '/tools/home-game-director', label: 'Live Tournament Blind Clock' },
+            { href: '/club-commander/home-game-and-league-software', label: 'Club Commander League Software' },
+            { href: '/hub/home-games', label: 'Browse Local Home Games' },
+            { href: '/auth/signup?redirect=/charity&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <FaqSection faqs={CHARITY_DIRECTORY_FAQS} />
       </div>
     </div>

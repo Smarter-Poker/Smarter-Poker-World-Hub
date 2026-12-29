@@ -64,7 +64,7 @@ const ALLOWED = {
     'pages/api/poker/platform-counts.js': { cap: READ, worst: 61, how: 'live count re-read at most once a second after a live update (60), lobby every 5 min (1)' },
     'pages/api/poker/scraper-health.js': { cap: READ, worst: 2, how: 'dashboard every 30 s' },
     'pages/api/poker/scraper-metrics.js': { cap: READ, worst: 2, how: 'dashboard every 30 s' },
-    'pages/api/poker/series.js': { cap: READ, worst: 9, how: 'series page every 5 min (1); a shared road trip reads each of its series once, 8 stops at most' },
+    'pages/api/poker/series.js': { cap: READ, worst: 2, how: 'series page every 5 min (1); a shared road trip reads all of its series in one ?ids= batch request (1)' },
     'pages/api/poker/tours.js': { cap: READ, worst: 1, how: 'refresh every 5 min' },
     'pages/api/sms/otp-status.js': { cap: READ, worst: 15, how: 'one status read every 4 s while a code is pending' },
     'pages/api/social/live-clubs.js': { cap: READ, worst: 53, how: 'feed strip every 25 s (3); club directory re-reads at most once every 1.2 s after a live update (50)' },

@@ -24,10 +24,17 @@ def validate(path):
     if any(abs(float(track['duration']) - meta['seconds']) > .12 for track in streams):
         raise ValueError(movie)
     subprocess.run(['ffmpeg','-nostdin','-xerror','-v','error','-threads','2','-i',str(movie),'-f','null','-'],check=True)
-    return path.stem, [digest, meta['seconds']]
+    entry = [digest, meta['seconds']]
+    if path.stem.endswith('-pt'):
+        scene, ask, answer, review = meta['stages']
+        if not 0 < scene < ask < answer - 1.2 < answer < review < meta['seconds']:
+            raise ValueError('Invalid chapters: ' + path.stem)
+        entry.append(meta['stages'])
+    return path.stem, entry
 
 def publish(item):
-    key, (digest, seconds) = item
+    key, entry = item
+    digest, seconds = entry[:2]
     movie = folder / (key + '.mp4')
     name = 'academy-films/training/' + digest + '.mp4'
     data = movie.read_bytes()
@@ -49,13 +56,26 @@ def publish(item):
 
 if __name__ == '__main__':
     folder = Path(sys.argv[1])
+    pt = '--pt' in sys.argv
+    manifest = MANIFEST.with_name('trainingFilmsPt.json') if pt else MANIFEST
+    def check(entries):
+        count = 107 if pt else 229
+        if len(entries) != count or len(set(v[0] for v in entries.values())) != count:
+            raise ValueError('Incomplete edition')
+        if any(k.endswith('-pt') != pt for k in entries):
+            raise ValueError('Incorrect edition')
+        if pt:
+            originals = json.loads(MANIFEST.read_text())
+            if set(entries) != {k[:-3]+'-pt' for k in originals if k.endswith('-en')}:
+                raise ValueError('Unexpected Portuguese catalog')
     with ThreadPoolExecutor(max_workers=5) as pool:
         if '--publish' in sys.argv or '--verify' in sys.argv:
             entries = json.loads((folder/'validated').read_text())
+            check(entries)
             list(pool.map(publish, entries.items()))
-            MANIFEST.write_text('{\n' + ',\n'.join('  '+json.dumps(k)+': '+json.dumps(v) for k,v in entries.items()) + '\n}\n')
+            manifest.write_text('{\n' + ',\n'.join('  '+json.dumps(k)+': '+json.dumps(v) for k,v in entries.items()) + '\n}\n')
         else:
             entries = dict(pool.map(validate, sorted(folder.glob('*.json'))))
-            if len(entries) != 229 or len(set(v[0] for v in entries.values())) != 229: raise ValueError(len(entries))
+            check(entries)
             (folder/'validated').write_text(json.dumps(entries))
             print(len(entries), sum(v[1] for v in entries.values()))

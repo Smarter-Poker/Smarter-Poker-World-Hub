@@ -75,13 +75,13 @@ test('a visited social page is remembered by name, in place of Social Media', ()
 test('each blue box shows what the player chose, and a held seat still comes first', () => {
   const now = new Date(2026, 11, 25, 9, 0);
   const club = { id: CLUB, name: 'KINGS CLUB' };
-  const games = { club, clubs: [club, { id: JAQK, name: 'Second' }], tables: 10, seats: 12, freeBuy: { id: 'f', startsAt: new Date(2026, 11, 25, 13, 0).toISOString() } };
+  const games = { club, clubs: [club, { id: JAQK, name: 'Second' }], cashGames: 10, players: 12, nextEvent: { id: 'f', startsAt: new Date(2026, 11, 25, 13, 0).toISOString() } };
   const left = describePlace(page, named.places);
   const second = { id: 'club:' + JAQK, kind: 'club', label: 'Second', href: '/hub/club-arena/clubs/' + JAQK };
   assert.deepEqual(gamesStrip(games, now, { left }).main, { href: '/hub/social-pages/' + JAQK, title: 'Club JAQK', detail: 'Visit Page', counted: 'social-page' });
-  assert.equal(gamesStrip(games, now, { left }).side.title, 'Next Free Buy', 'the other box is untouched');
+  assert.equal(gamesStrip(games, now, { left }).side.title, 'Next Event', 'the other box is untouched');
   assert.equal(gamesStrip(games, now, { left }).custom, true);
-  assert.equal(gamesStrip(games, now, { left: { ...second, id: 'club:' + CLUB, label: 'KINGS CLUB' } }).main.detail, '10 Tables · 12 Open Seats');
+  assert.equal(gamesStrip(games, now, { left: { ...second, id: 'club:' + CLUB, label: 'KINGS CLUB' } }).main.detail, '10 Cash Games · 12 Players');
   assert.deepEqual(gamesStrip(games, now, { right: second }).side, { href: second.href, title: 'Second', detail: 'Open Your Club Lobby', counted: 'poker-club' });
   assert.equal(gamesStrip(games, now, { right: 'none' }).side, undefined);
   assert.equal(gamesStrip(null, now, { left }).main.title, 'Club JAQK', 'a chosen page does not wait for live games');
@@ -125,11 +125,11 @@ test('a pin says what is live, then what is new since the last visit', () => {
   assert.equal(placeActivity(undefined, undefined), null);
 });
 
-test('the strip puts the player\'s own tournament ahead of a Free Buy, and in front when it is close', () => {
+test('the strip puts the player\'s own tournament ahead of the next event, and in front when it is close', () => {
   const now = new Date(2026, 11, 25, 12, 0);
   const at = minutes => new Date(now.getTime() + minutes * 60000).toISOString();
   const club = { id: CLUB, name: 'KINGS CLUB' };
-  const games = { club, clubs: [club], live: { [CLUB]: { tables: 10, seats: 12, unionTables: 10 } }, freeBuy: { id: 'f', startsAt: at(300) } };
+  const games = { club, clubs: [club], live: { [CLUB]: { cashGames: 10, players: 12, unionTables: 10, nextEvent: { id: 'f', startsAt: at(300) } } } };
   const strip = (entered, boxes, more) => gamesStrip({ ...games, entered, ...more }, now, boxes);
   const later = strip({ id: 't', startsAt: at(180) });
   assert.deepEqual([later.kind, later.main.title, later.side.title, later.side.detail], ['club', 'KINGS CLUB', 'Your Tournament', 'Starts 3:00 PM']);
@@ -141,18 +141,18 @@ test('the strip puts the player\'s own tournament ahead of a Free Buy, and in fr
   assert.deepEqual([strip({ id: 't', startsAt: at(40) }, { left }).main.title, strip({ id: 't', startsAt: at(40) }, { left }).side.title], ['Club JAQK', 'Your Tournament']);
   assert.equal(strip({ id: 't', startsAt: at(10) }, { left }).main.title, 'Your Tournament');
   assert.equal(strip({ id: 't', startsAt: at(10) }, {}, { seat: { id: 's' } }).kind, 'seat');
-  assert.equal(strip({ id: 't', startsAt: 'soon' }).side.title, 'Next Free Buy');
+  assert.equal(strip({ id: 't', startsAt: 'soon' }).side.title, 'Next Event');
 });
 
-test('both boxes carry their own club counts, and union tables are called the union\'s', () => {
+test('both boxes carry their own club counts, even for shared tables', () => {
   const second = '00000000-0000-4000-8000-000000000002';
   const games = {
     club: { id: CLUB, name: 'KINGS CLUB' }, clubs: [{ id: CLUB }, { id: second }],
-    live: { [CLUB]: { tables: 10, seats: 12, unionTables: 10 }, [second]: { tables: 4, seats: 1, unionTables: 3 } },
+    live: { [CLUB]: { cashGames: 10, players: 12, unionTables: 10 }, [second]: { cashGames: 4, players: 1, unionTables: 3 } },
   };
   const right = { id: 'club:' + second, kind: 'club', label: 'Second', href: '/x' };
   const strip = gamesStrip(games, new Date(), { right });
-  assert.deepEqual([strip.main.detail, strip.side.detail], ['10 Union Tables · 12 Open Seats', '4 Tables · 1 Open Seat']);
+  assert.deepEqual([strip.main.detail, strip.side.detail], ['10 Cash Games · 12 Players', '4 Cash Games · 1 Player']);
 });
 
 test('an agent sees waiting cash outs by themselves; an owner only when they choose to', () => {
@@ -235,24 +235,24 @@ test('a tournament bagged for another day is kept but never leads', () => {
 test('the strip speaks the chosen language, with that language\'s clock and numbers', async () => {
   const { loadTranslation } = await import('../src/lib/hub/display.mjs');
   const now = new Date(2026, 11, 25, 12, 0);
-  const games = { club: { id: CLUB, name: 'KINGS CLUB' }, live: { [CLUB]: { tables: 14, seats: 1, unionTables: 14 } }, freeBuy: { id: 'f', startsAt: new Date(2026, 11, 25, 19, 30) } };
+  const games = { club: { id: CLUB, name: 'KINGS CLUB' }, live: { [CLUB]: { cashGames: 14, players: 1, unionTables: 14, nextEvent: { id: 'f', startsAt: new Date(2026, 11, 25, 19, 30) } } } };
   const english = JSON.stringify(gamesStrip(games, now));
   for (const language of ['es', 'pt', 'fr', 'de']) {
     const words = await loadTranslation(language);
     const { main, side } = gamesStrip(games, now, { words, language });
     assert.match(side.detail, /^19:30$/, language);
-    for (const text of [main.detail, main.brief, side.title]) assert.doesNotMatch(text, /Tables|Seat|Open|Next|undefined|\{\d\}/, language + ': ' + text);
+    for (const text of [main.detail, side.title]) assert.doesNotMatch(text, /Tables|Seat|Open|Next|undefined|\{\d\}/, language + ': ' + text);
     assert.notEqual(JSON.stringify({ main, side }), english);
   }
 });
 
 test('a count of one is said as one, in every language', async () => {
   const { loadTranslation } = await import('../src/lib/hub/display.mjs');
-  const one = { club: { id: CLUB, name: 'KINGS CLUB' }, live: { [CLUB]: { tables: 1, seats: 1, unionTables: 1 } } };
-  const said = { es: ['1 libre', '1 nueva'], pt: ['1 livre', '1 novo'], fr: ['1 libre', '1 nouveau'], de: ['1 frei', '1 neu'] };
-  for (const [language, [open, fresh]] of Object.entries(said)) {
+  const one = { club: { id: CLUB, name: 'KINGS CLUB' }, live: { [CLUB]: { cashGames: 1, players: 1, unionTables: 1 } } };
+  const said = { es: ['1 jugador', '1 nueva'], pt: ['1 jogador', '1 novo'], fr: ['1 joueur', '1 nouveau'], de: ['1 Spieler', '1 neu'] };
+  for (const [language, [player, fresh]] of Object.entries(said)) {
     const words = await loadTranslation(language);
-    assert.ok(gamesStrip(one, new Date(), { words, language }).main.brief.endsWith(open), language);
+    assert.ok(gamesStrip(one, new Date(), { words, language }).main.detail.endsWith(player), language);
     assert.equal(placeActivity({ posts: ['2026-12-25T10:00:00Z'] }, '2026-12-24T00:00:00Z', words).short, fresh, language);
   }
 });

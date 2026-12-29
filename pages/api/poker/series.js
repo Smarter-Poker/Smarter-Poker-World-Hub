@@ -453,23 +453,120 @@ function loadEventsForSeries(series) {
   }
 }
 
+function setNoStoreHeaders(res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('CDN-Cache-Control', 'private, no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
+}
+
+function hydrateTournamentSeriesParent(ts, psTwin = null) {
+  let singleSeries = {
+    ...ts,
+    name: ts.name || ts.series_name || '',
+    series_name: ts.series_name || ts.name || '',
+    source_table: 'tournament_series',
+  };
+  if (psTwin && isServableSeriesParentEvidence(psTwin)) {
+    singleSeries = reconcileTournamentSeriesEvidence(singleSeries, psTwin);
+  }
+  if (singleSeries.venue_id == null) {
+    const candidateName = (singleSeries.venue_name && String(singleSeries.venue_name).toLowerCase() !== 'unknown')
+      ? singleSeries.venue_name
+      : singleSeries.venue;
+    const matchedId = findVenueId(candidateName, singleSeries.state);
+    if (matchedId != null) singleSeries.venue_id = matchedId;
+  }
+  if (singleSeries.venue_id != null) {
+    const lv = lookupVenueById(singleSeries.venue_id);
+    if (lv?.slug) singleSeries.venue_slug = lv.slug;
+    if ((!singleSeries.venue_name || String(singleSeries.venue_name).toLowerCase() === 'unknown') && lv?.name) {
+      singleSeries.venue_name = lv.name;
+      singleSeries.venue = lv.name;
+    }
+  }
+  return singleSeries;
+}
+
+function shapePokerSeriesParent(ps, routeNumericId) {
+  const resolvedSingleVenueId = ps.venue_id ?? findVenueId(ps.venue_name, ps.state);
+  const linkedSingleVenue = lookupVenueById(resolvedSingleVenueId);
+  const rawPsVenue = ps.venue_name && String(ps.venue_name).trim();
+  const resolvedSingleVenueName = (rawPsVenue && rawPsVenue.toLowerCase() !== 'unknown')
+    ? rawPsVenue
+    : (linkedSingleVenue?.name || rawPsVenue || '');
+  const resolvedSingleEventCount = ps.total_events || ps.events_count || ps.event_count || 0;
+  return {
+    id: routeNumericId,
+    source_table: 'poker_series',
+    source_id: ps.id,
+    name: ps.series_name || ps.name,
+    series_name: ps.series_name || ps.name,
+    short_name: ps.short_name || ps.tour_code || ps.tour || null,
+    series_uid: ps.series_uid,
+    tour: ps.tour || ps.tour_code || null,
+    tour_code: ps.tour_code || ps.tour || null,
+    venue: resolvedSingleVenueName,
+    venue_name: resolvedSingleVenueName,
+    venue_id: resolvedSingleVenueId,
+    venue_slug: linkedSingleVenue?.slug || null,
+    city: ps.city || linkedSingleVenue?.city || null,
+    state: ps.state || linkedSingleVenue?.state || null,
+    start_date: ps.start_date,
+    end_date: ps.end_date,
+    total_events: resolvedSingleEventCount,
+    event_count: resolvedSingleEventCount,
+    events_count: resolvedSingleEventCount,
+    buy_in_min: ps.buy_in_min ?? null,
+    buy_in_max: ps.buy_in_max ?? null,
+    total_guaranteed: ps.total_guaranteed,
+    main_event_buyin: ps.main_event_buyin,
+    main_event_guaranteed: ps.main_event_guaranteed || ps.total_guaranteed,
+    series_type: ps.series_type || (ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional'),
+    source_url: ps.source_url,
+    scrape_url: ps.scrape_url || null,
+    website: ps.website || null,
+    schedule_pdf_url: ps.schedule_pdf_url || null,
+    structure_pdf_url: ps.structure_pdf_url || null,
+    is_featured: Boolean(ps.is_featured),
+    logo_url: ps.logo_url,
+    last_scraped: ps.last_scraped || null,
+    scrape_timestamp: ps.scrape_timestamp || null,
+    updated_at: ps.updated_at || null,
+  };
+}
+
+function buildWeakEtag(prefix, payloadToHash) {
+  const rawStr = JSON.stringify(payloadToHash);
+  let h1 = 0x811c9dc5;
+  let h2 = 5381;
+  for (let i = 0; i < rawStr.length; i += 1) {
+    const c = rawStr.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = ((h2 << 5) + h2) ^ c;
+  }
+  return `W/"${prefix}-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+}
+
 async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
-      res.setHeader('Cache-Control', 'private, no-store');
+      setNoStoreHeaders(res);
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    // CDN cache: fresh 300s, serve stale up to 600s (series data changes infrequently)
+    // Browser short-TTL (30s) + CDN cache (300s fresh, 600s SWR)
     // Set AFTER method guard so non-GET responses are never cached
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
 
     try {
       let {
         id,
+        ids,
         upcoming,
         type,
         tour,
@@ -485,6 +582,8 @@ async function handler(req, res) {
       // BUG FIX: Array Query Injection Vector
       // Protects .replace() and .trim() from throwing TypeErrors if multiple identically named params are passed
       const safeString = (val) => Array.isArray(val) ? val[0] : val;
+      const hasIdsParam = ids !== undefined;
+      const rawIdsJoined = Array.isArray(ids) ? ids.join(',') : (ids !== undefined ? String(ids) : undefined);
       id = safeString(id);
       upcoming = safeString(upcoming);
       type = safeString(type);
@@ -500,7 +599,7 @@ async function handler(req, res) {
       // which would answer with the national list.
       const venueFilterId = venue_id === undefined || venue_id === '' ? null : parseSeriesVenueId(venue_id);
       if (venue_id !== undefined && venue_id !== '' && venueFilterId === null) {
-        res.setHeader('Cache-Control', 'private, no-store');
+        setNoStoreHeaders(res);
         return res.status(400).json({ success: false, error: 'Invalid venue_id parameter' });
       }
 
@@ -513,6 +612,207 @@ async function handler(req, res) {
       // [API-S1 FIX] Was Math.min(..., 300) — meaning the list endpoint max was 300 even with
       // 999+ series in DB. Raised to 999 to match the actual query range below.
       const parsedLimit = Math.max(1, Math.min(parseInt(limit, 10) || 70, 999));
+
+      // --- Batch series by IDs (?ids=1,2,3) ---
+      if (hasIdsParam) {
+        const rawTokens = String(rawIdsJoined ?? '').split(',');
+        if (
+          rawTokens.length === 0
+          || rawTokens.some((tok) => {
+            const trimmed = tok.trim();
+            if (!/^[1-9]\d*$/.test(trimmed)) return true;
+            const num = Number(trimmed);
+            return !Number.isSafeInteger(num) || num < 1;
+          })
+        ) {
+          setNoStoreHeaders(res);
+          return res.status(400).json({ success: false, error: 'Invalid ids parameter' });
+        }
+
+        const uniqueBatchIds = [...new Set(rawTokens.map((tok) => Number(tok.trim())))];
+        if (uniqueBatchIds.length < 1 || uniqueBatchIds.length > 50) {
+          setNoStoreHeaders(res);
+          return res.status(400).json({ success: false, error: 'ids parameter supports 1 to 50 series IDs' });
+        }
+
+        const resolvedByRouteId = new Map();
+        const withheldLegacyIds = new Set();
+        let batchDegraded = false;
+        const batchWarnings = [];
+
+        try {
+          const validRouteIds = uniqueBatchIds.filter((numId) => numId !== POKER_SERIES_ROUTE_ID_OFFSET);
+          const legacyRouteIds = validRouteIds.filter((numId) => fromPokerSeriesRouteId(numId) === null);
+
+          const tsMap = new Map();
+          if (legacyRouteIds.length > 0) {
+            const { data: tsRows, error: tsErr } = await getSupabase()
+              .from('tournament_series')
+              .select(TOURNAMENT_SERIES_SELECT)
+              // in-list: bounded by MAX_BATCH_IDS (50)
+              .in('id', legacyRouteIds);
+            if (tsErr) throw tsErr;
+            for (const row of tsRows || []) {
+              tsMap.set(Number(row.id), row);
+            }
+          }
+
+          const servableTsRows = [];
+          for (const legacyId of legacyRouteIds) {
+            const ts = tsMap.get(legacyId);
+            if (!ts) continue;
+            if (!isServableSeriesParentEvidence(ts)) {
+              // tournament_series owns this legacy ID and withheld/suppressed it;
+              // skip cleanly without falling back to an unrelated poker_series PK.
+              withheldLegacyIds.add(legacyId);
+              continue;
+            }
+            servableTsRows.push(ts);
+          }
+
+          const twinByUid = new Map();
+          const twinUids = [...new Set(servableTsRows.map((row) => row.series_uid).filter(Boolean))];
+          if (twinUids.length > 0) {
+            const { data: psTwins, error: psTwinErr } = await getSupabase()
+              .from('poker_series')
+              .select(POKER_SERIES_SELECT)
+              // in-list: bounded by MAX_BATCH_IDS (50)
+              .in('series_uid', twinUids)
+              .or('is_suppressed.is.null,is_suppressed.eq.false')
+              // in-list: bounded SERVABLE_SERIES_QUALITIES constant
+              .in('data_quality', SERVABLE_SERIES_QUALITIES);
+            if (psTwinErr) throw psTwinErr;
+            for (const twin of psTwins || []) {
+              if (twin.series_uid && !twinByUid.has(twin.series_uid) && isServableSeriesParentEvidence(twin)) {
+                twinByUid.set(twin.series_uid, twin);
+              }
+            }
+          }
+
+          for (const ts of servableTsRows) {
+            const shaped = hydrateTournamentSeriesParent(ts, ts.series_uid ? twinByUid.get(ts.series_uid) : null);
+            resolvedByRouteId.set(Number(ts.id), shaped);
+          }
+
+          const neededPsTargets = [];
+          for (const routeId of validRouteIds) {
+            if (resolvedByRouteId.has(routeId) || withheldLegacyIds.has(routeId)) continue;
+            const decodedPsId = fromPokerSeriesRouteId(routeId);
+            const psPk = decodedPsId !== null ? decodedPsId : routeId;
+            neededPsTargets.push({ routeId, psPk });
+          }
+
+          if (neededPsTargets.length > 0) {
+            const uniquePsPks = [...new Set(neededPsTargets.map((t) => t.psPk))];
+            const { data: psRows, error: psErr } = await getSupabase()
+              .from('poker_series')
+              .select(POKER_SERIES_SELECT)
+              // in-list: bounded by MAX_BATCH_IDS (50)
+              .in('id', uniquePsPks);
+            if (psErr) throw psErr;
+            const psByPk = new Map();
+            for (const ps of psRows || []) {
+              psByPk.set(Number(ps.id), ps);
+            }
+            for (const { routeId, psPk } of neededPsTargets) {
+              const ps = psByPk.get(psPk);
+              if (!ps || !isServableSeriesParentEvidence(ps)) continue;
+              resolvedByRouteId.set(routeId, shapePokerSeriesParent(ps, routeId));
+            }
+          }
+        } catch (dbErr) {
+          if (sendServiceKeyMissing(res, dbErr)) return;
+          console.warn('[App] Handled exception:', dbErr?.message || dbErr);
+          setNoStoreHeaders(res);
+          return res.status(503).json({
+            success: false,
+            error: 'Series catalog is temporarily unavailable',
+          });
+        }
+
+        const orderedBatch = uniqueBatchIds
+          .map((routeId) => resolvedByRouteId.get(routeId))
+          .filter(Boolean);
+
+        const wantBatchEvents = include_events === 'true';
+        for (const s of orderedBatch) {
+          s.events = [];
+          s.events_count = null;
+          s.event_count = null;
+          s.total_events = null;
+        }
+
+        const batchUids = orderedBatch.map((s) => s.series_uid).filter(Boolean);
+        if (batchUids.length > 0) {
+          try {
+            const eventResult = await fetchPokerEventsForSeries(batchUids, { includeEvents: wantBatchEvents });
+            if (eventResult.error || eventResult.truncated) {
+              batchDegraded = true;
+              batchWarnings.push(eventResult.truncated ? 'poker_events_scan_truncated' : 'poker_events_read_incomplete');
+            } else {
+              const eventsByUid = {};
+              for (const rawEvt of eventResult.rows) {
+                const evt = decodeSeriesEventPayload(rawEvt);
+                if (!evt) continue;
+                if (!eventsByUid[evt.series_uid]) eventsByUid[evt.series_uid] = [];
+                eventsByUid[evt.series_uid].push(evt);
+              }
+              for (const s of orderedBatch) {
+                if (!s.series_uid) continue;
+                const rows = eventsByUid[s.series_uid] || [];
+                s.events_count = rows.length;
+                s.event_count = rows.length;
+                s.total_events = rows.length;
+                if (wantBatchEvents) {
+                  const seriesVenue = s.venue || s.venue_name || '';
+                  const seriesVenueId = s.venue_id || null;
+                  s.events = rows.map((evt) => decodeSeriesEventPayload({
+                    ...evt,
+                    venue_name: (evt.venue_name && evt.venue_name !== 'Unknown') ? evt.venue_name : seriesVenue,
+                    venue_id: evt.venue_id || seriesVenueId,
+                  })).filter(Boolean);
+                }
+              }
+            }
+          } catch (evtErr) {
+            batchDegraded = true;
+            batchWarnings.push('poker_events_read_failed');
+            console.warn('[App] Handled exception:', evtErr?.message || evtErr);
+          }
+        }
+
+        const resolvedArray = orderedBatch.map(decodeSeriesPayload).filter(Boolean);
+        if (batchDegraded) {
+          setNoStoreHeaders(res);
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=300, stale-while-revalidate=600');
+          res.setHeader('CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+          res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+        }
+        res.setHeader('Vary', 'Accept-Encoding');
+
+        const batchBody = {
+          success: true,
+          data: resolvedArray,
+          total: resolvedArray.length,
+          meta: {
+            generatedAt: new Date().toISOString(),
+            lastUpdated: latestSeriesDataTimestamp(resolvedArray),
+            degraded: batchDegraded,
+            source: 'database',
+            warnings: batchWarnings,
+          },
+        };
+        if (!batchDegraded) {
+          const etag = buildWeakEtag('sb', { data: resolvedArray, total: resolvedArray.length });
+          res.setHeader('ETag', etag);
+          const inm = String(req.headers?.['if-none-match'] || '').trim();
+          if (inm && inm === etag && typeof res.end === 'function') {
+            return res.status(304).end();
+          }
+        }
+        return res.status(200).json(batchBody);
+      }
 
       // --- Single series by ID ---
       // CRITICAL: Must search BOTH tables since list endpoint merges tournament_series
@@ -756,11 +1056,16 @@ async function handler(req, res) {
 
         singleSeries = decodeSeriesPayload(singleSeries);
         if (!singleSeries) {
-          res.setHeader('Cache-Control', 'private, no-store');
-          res.setHeader('Cache-Control', 'private, no-store');
+          setNoStoreHeaders(res);
           return res.status(404).json({ success: false, error: 'Series not found' });
         }
-        if (detailDegraded) res.setHeader('Cache-Control', 'private, no-store');
+        if (detailDegraded) {
+          setNoStoreHeaders(res);
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=300, stale-while-revalidate=600');
+          res.setHeader('CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+          res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+        }
         res.setHeader('Vary', 'Accept-Encoding');
         const singleBody = {
           success: true,
@@ -774,15 +1079,7 @@ async function handler(req, res) {
           },
         };
         if (!detailDegraded) {
-          const rawStr = JSON.stringify({ data: singleSeries, total: 1 });
-          let h1 = 0x811c9dc5;
-          let h2 = 5381;
-          for (let i = 0; i < rawStr.length; i += 1) {
-            const c = rawStr.charCodeAt(i);
-            h1 = Math.imul(h1 ^ c, 0x01000193);
-            h2 = ((h2 << 5) + h2) ^ c;
-          }
-          const etag = `W/"s1-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+          const etag = buildWeakEtag('s1', { data: singleSeries, total: 1 });
           res.setHeader('ETag', etag);
           const inm = String(req.headers?.['if-none-match'] || '').trim();
           if (inm && inm === etag && typeof res.end === 'function') {
@@ -1150,7 +1447,7 @@ async function handler(req, res) {
 
       res.setHeader(
         'Cache-Control',
-        degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
+        degraded ? 'private, no-store' : 'public, max-age=30, s-maxage=900, stale-while-revalidate=86400',
       );
       res.setHeader(
         'CDN-Cache-Control',

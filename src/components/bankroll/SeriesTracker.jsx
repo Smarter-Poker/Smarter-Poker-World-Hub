@@ -29,6 +29,7 @@ import toast from '../../stores/toastStore';
 import TripReport from './TripReport';
 import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
 import { dateRangeProblem, entryNet, summarizeTripEntries, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
+import { fetchPokerSeriesJson } from '../../lib/poker-near-me/seriesClientCache.mjs';
 
 const CATEGORY_LABELS = {
     poker_cash: 'Cash Games',
@@ -152,9 +153,8 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     // Fetch DB series + venues on mount (independent of userId)
     useEffect(() => {
         const controller = new AbortController();
-        // Fetch tournament series (tour names)
-        fetch('/api/poker/series?limit=200', { signal: controller.signal })
-            .then(r => (r.ok ? r.json().catch(() => ({})) : {}))
+        // Fetch tournament series (tour names) via shared coalescer/cache
+        fetchPokerSeriesJson('/api/poker/series?limit=200', { signal: controller.signal })
             .then(data => {
                 if (!controller.signal.aborted && data?.success && data.data) {
                     const tourSet = new Set();

@@ -321,7 +321,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', serviceWorkers: 'block' });
     await context.addInitScript(() => { if (location.protocol === 'http:') localStorage.setItem('fixture:member', 'token'); });
     let off = [];
-    let games = { club: { id: 'c1', name: 'KINGS CLUB' }, tables: 14, seats: 38, seat: null, freeBuy: { id: 'f1', startsAt: new Date(Date.now() + 25 * 60000).toISOString() } };
+    let games = { club: { id: 'c1', name: 'KINGS CLUB' }, cashGames: 14, players: 38, seat: null, nextEvent: { id: 'f1', startsAt: new Date(Date.now() + 25 * 60000).toISOString() } };
     await context.route('**/api/hub/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/hub/switches') return route.fulfill({ json: { off } });
@@ -341,6 +341,8 @@ try {
     const short = height <= 440;
     assert.equal(await strip.isVisible(), !short);
     if (!short) {
+      assert.match(await strip.innerText(), /14 Cash Games · 38 Players/);
+      assert.match(await strip.innerText(), /Next Event/);
       const box = await strip.boundingBox();
       const bed = await stage.boundingBox();
       assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width, 'the strip fits');

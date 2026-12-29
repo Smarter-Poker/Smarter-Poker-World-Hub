@@ -44,7 +44,14 @@ test('every sale path filters inactive merchandise, so an off-sale row cannot be
 
 test('only approved identities reach new sales even if retired rows are reactivated', async () => {
   const { isApprovedMerch, approvedMerchById, signatureMerch: designs } = signatureMerch;
-  assert.equal(designs.length, 225);
+  assert.equal(designs.length, 208);
+  const hidden = signatureMerch.merchArchive.filter(i => !isApprovedMerch(i.key));
+  assert.equal(hidden.length, 17);
+  for (const item of hidden) {
+    assert.match(item.name + ' ' + item.description, /Sand|Green|Forest|Harbor Blue|Team Purple|Natural/);
+    assert.equal(approvedMerchById(item.key), undefined);
+    assert.equal(signatureMerch.isVisibleCartLine({ catalogId: item.key }), false);
+  }
   for (const item of designs) {
     assert.equal(isApprovedMerch(item.key), true);
     assert.equal(approvedMerchById(item.key), item);
@@ -75,6 +82,8 @@ test('a mixed Stripe cart with a retired product is refused before reservation o
 
 test('cart contents and badge agree after retirement without modifying order records', () => {
   const { isVisibleCartLine, visibleCartCount } = signatureMerch;
+  assert.equal(isVisibleCartLine({ catalogId: 'graphic-tee-r01', variantLabel: 'Classic - Mint / M' }), false);
+  assert.equal(isVisibleCartLine({ catalogId: 'graphic-tee-r01', variantLabel: 'Classic - Navy / M' }), true);
   const items = [
     { id: 'hoodie-neural::large', quantity: 3 },
     { id: 'legacy', catalogId: 'tshirt-gto', quantity: 1 },
@@ -227,4 +236,47 @@ test('Printful reconciliation reads only pinned products, preserves operator set
   item.is_active = true;
   await assert.rejects(run(), /inactive/);
   assert.equal(audits, 1);
+});
+
+test('public catalog excludes hidden garments and unlisted swatches before counting stock', async () => {
+  const id = 'graphic-tee-r01';
+  const client = fakeSupabase({ tables: {
+    merchandise_items: [id, 'warmup-07'].map(id => ({ id, is_active: true, has_variants: true, price_usd: 39 })),
+    merchandise_item_variants: ['Classic - Black', 'Classic - Mint', 'Dry Fit - Safety Orange'].map((color, i) =>
+      ({ id: 'sku-' + i, item_id: id, is_active: true, color, price_usd: 39, stock: i ? 20 : 1 })),
+  } });
+  const { default: handler } = await loadRoute('pages/api/store/merch-catalog.js', { imports: {
+    signatureMerch, supabaseServerClient: { createClient: () => client },
+    apiRateLimit: { applyRateLimit: () => true, LIMITS: {} }, apiErrorHandler: { reportApiError() {} },
+  } });
+  const res = response();
+  await handler({ method: 'GET', query: {} }, res);
+  assert.equal(res.body.data.items.length, 1);
+  const [item] = res.body.data.items;
+  assert.equal(item.variants.length, 1);
+  assert.equal(item.variants[0].color, 'Classic - Black');
+  assert.equal(item.stock, 1);
+});
+
+test('direct product pages filter colors before checking stock even with an active retired shade', async () => {
+  const source = await readFile(new URL('../pages/hub/merch-store/[productId].js', import.meta.url), 'utf8');
+  const bindings = source.match(/import \{ ([^}]+) \} from '[^']+signatureMerch\.mjs'/)[1].split(', ');
+  const id = 'graphic-tee-r01';
+  const item = { id, has_variants: true, price_usd: 39 };
+  const rows = [{ color: 'Classic - Navy', stock: 0 }, { color: 'Classic - Mint', stock: 4 }];
+  const catalogProduct = runInNewContext(source.slice(source.indexOf('async function catalogProduct('),
+    source.indexOf('async function boundedCatalogProduct(')) + '\ncatalogProduct', {
+    ...Object.fromEntries(bindings.map(name => [name, signatureMerch[name]])),
+    process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'test' } },
+    serviceRoleKeyOrNull: () => 'test',
+    createServerClient: () => ({ from: () => ({
+      select() { return this; }, eq() { return this; }, order() { return this; },
+      abortSignal() { return this; }, maybeSingle() { return { data: item }; }, data: rows,
+    }) }),
+    resolveReviewedMerchArt: () => ({}), publicGallery: () => [],
+  });
+  const result = await catalogProduct(id);
+  assert.equal(result.variants.length, 1);
+  assert.equal(result.variants[0].color, 'Classic - Navy');
+  assert.equal(result.inStock, false);
 });

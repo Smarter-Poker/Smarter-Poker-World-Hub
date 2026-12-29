@@ -73,6 +73,7 @@ import {
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 import { normalizeVenueName } from '../../../src/lib/poker-near-me/venueMatching';
+import { fetchPokerSeriesJson } from '../../../src/lib/poker-near-me/seriesClientCache.mjs';
 import { cityTitleToSlug } from '../../../src/lib/home-games/locationUtils';
 import { homeGameWeekSchedule, weekdayKeyInZone } from '../../../src/lib/poker-near-me/homeGameWeekSchedule.mjs';
 import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/structuredData';
@@ -1860,8 +1861,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   useEffect(function () {
     if (!venue || !/^\d+$/.test(String(venue.id || ''))) return;
     var cancelled = false;
-    fetch('/api/poker/series?upcoming=true&limit=5&venue_id=' + encodeURIComponent(String(venue.id)))
-      .then(function (r) { return r.ok ? r.json() : null; })
+    fetchPokerSeriesJson('/api/poker/series?upcoming=true&limit=5&venue_id=' + encodeURIComponent(String(venue.id)))
       .then(function (json) {
         if (cancelled || !json || !json.success) return;
         var rows = Array.isArray(json.data) ? json.data : [];

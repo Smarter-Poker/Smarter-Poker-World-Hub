@@ -24,14 +24,14 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const facts = () => import('../src/lib/poker-near-me/roomFacts.mjs');
 const ROOMS = [
-  { id: 1, name: 'North Room', city: 'Reno', state: 'NV', venue_type: 'poker_club', games_offered: ['NLH', 'Roulette'], stakes_cash: ['1/3', '$1/$3', '2/5 No Limit Holdem'], hours_weekday: '10:00am - 2:00am', hours_weekend: '10:00am - 4:00am', has_tournaments: true },
+  { id: 1, name: 'North Room', city: 'Reno', state: 'NV', venue_type: 'poker_club', games_offered: ['NLH', 'Roulette'], stakes_cash: ['1/3', '$1/$3', '2/5 No Limit Holdem'], hours_weekday: '11:00am - 2:00am', hours_weekend: '11:00am - 4:00am', has_tournaments: true },
   { id: 2, name: 'Bare Room', city: 'Elko', state: 'NV', venue_type: 'poker_club' },
 ];
 const answers = (args) => buildLocationPaaQuestions(args).map((q) => `${q.question} ${q.answer}`).join('\n');
 
 test('a room says its games, stakes, hours and tournaments, and nothing it does not have', async () => {
   const { roomFactLines, roomHasDetails } = await facts();
-  assert.deepEqual(roomFactLines(ROOMS[0]), ['NLH', '$1/$3, $2/$5', 'Weekdays 10:00am - 2:00am, Weekends 10:00am - 4:00am', 'Runs Tournaments']);
+  assert.deepEqual(roomFactLines(ROOMS[0]), ['NLH', '$1/$3, $2/$5', 'Weekdays 11:00am - 2:00am, Weekends 11:00am - 4:00am', 'Runs Tournaments']);
   assert.deepEqual(roomFactLines(ROOMS[1]), []);
   assert.equal(roomHasDetails(ROOMS[1]), false);
   assert.match(read('src/components/poker-near-me/PokerNearMeLocationPage.jsx'), /roomFactLines\(venue\)\.map/);

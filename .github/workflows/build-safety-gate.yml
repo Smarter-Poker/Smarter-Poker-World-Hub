@@ -532,6 +532,7 @@ jobs:
           __tests__/home-game-phase4-wiring-audit.law.test.mjs
           __tests__/home-game-phase5-hardening.law.test.mjs
           __tests__/home-game-phase6-polish.law.test.mjs
+          __tests__/home-game-phase7-zero-unwired-exports.law.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
           __tests__/home-game-one-table.law.test.mjs
@@ -561,6 +562,7 @@ jobs:
           __tests__/world-hub-phase97-full-top25-session-chain-hygiene.law.test.mjs
           __tests__/world-hub-phase99-edge-cache-telemetry-hub-chain.law.test.mjs
           __tests__/world-hub-phase100-cdn-cache-longtail-chains-reciprocity.law.test.mjs
+          __tests__/world-hub-phase101-directory-bilingual-session-chains.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -2219,6 +2221,13 @@ jobs:
           node --experimental-vm-modules --test
           __tests__/training-approved-lobby-interactions.test.mjs
           __tests__/training-hand-what-if.test.mjs
+          __tests__/training-hand-mixed.test.mjs
+          __tests__/training-coach-check.test.mjs
+          __tests__/training-lesson-shelf-sync.test.mjs
+          __tests__/training-portuguese.test.mjs
+          __tests__/training-portuguese-advanced.test.mjs
+          __tests__/training-psychology-portuguese.test.mjs
+          __tests__/training-qa-opponent.test.mjs
           __tests__/training-films.test.mjs
           __tests__/training-skill-review.test.mjs
           __tests__/training-skill-trends.test.mjs

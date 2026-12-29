@@ -1,3 +1,4 @@
+import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import { localTours, localEvents, savedDiscovery } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 /**
@@ -407,12 +408,7 @@ function DetailModal({ item, type, onClose, onNavigate }) {
   const isVenue = type === 'venue';
   const isTour = type === 'tour';
   const isSeries = type === 'series';
-  // SCHEMA FIX: `is_24_hours` and `hours_of_operation` do not exist on poker_venues
-  // (real columns: `hours`, `hours_weekday`, `hours_weekend`) and /api/poker/venues
-  // never synthesises them, so the Hours row never rendered for any venue.
-  const venueHours = (item.hours === '24/7' || item.hours_weekday === '24/7')
-    ? '24/7 Open'
-    : (item.hours || item.hours_weekday || '');
+  const venueHours = formatVenueHours(item);
   const seriesDates = isSeries ? formatDateRange(item.start_date, item.end_date) : '';
   // Deep link out of the overlay — result cards only ever opened this modal, so
   // /hub/series/[id], /hub/tours/[code] and /hub/venues/[id] were unreachable from search.

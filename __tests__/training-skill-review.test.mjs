@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { lessons } from '../src/lib/training/catalogLessons.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
-import { placementGames, pokerDNA, skillReview, skillLabel } from '../src/lib/training/skillReview.mjs';
+import { placementGames, pokerDNA, skillReview, skillLabel, skillId } from '../src/lib/training/skillReview.mjs';
 
 function attempt(id, game, answers) {
   return {
@@ -95,7 +95,7 @@ test('mobile picker switches examples and ten-question practice and clears stale
   const component = {};
   new Function('require', 'exports', compiled)(specifier => {
     if (specifier === 'react' || specifier === 'react/jsx-runtime') return require(specifier);
-    if (specifier.endsWith('/skillReview.mjs')) return { skillReview, placementGames, pokerDNA, skillLabel };
+    if (specifier.endsWith('/skillReview.mjs')) return { skillReview, placementGames, pokerDNA, skillLabel, skillId };
     if (specifier.endsWith('/academyPrefs')) return { useAcademyPrefs: () => [{}], resolveCourseLang: lang => lang || 'en' };
     if (specifier === './TrainingSkillReview.module.css') return { default: {} };
     throw Error(specifier);
@@ -127,6 +127,10 @@ test('mobile picker switches examples and ten-question practice and clears stale
   act(() => tree.root.findByType('select').props.onChange({ target: { value: 'psy-001' } }));
   act(() => tree.root.findAllByType('button')[0].props.onClick());
   assert.deepEqual(calls.at(-1), ['play', 'psy-001', { questionsCount: 10 }]);
+  act(() => tree.update(React.cloneElement(render(games), { lang: 'pt' })));
+  assert.equal(tree.root.findByType('section').props.lang, 'pt');
+  assert.equal(tree.root.findByType('summary').children.join(''), 'Meu perfil de pôquer');
+  assert.match(JSON.stringify(tree.toJSON()), /Praticar 10/);
   act(() => tree.update(render(null)));
   assert.equal(tree.toJSON(), null);
   act(() => tree.unmount());

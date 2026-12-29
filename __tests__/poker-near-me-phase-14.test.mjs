@@ -156,6 +156,11 @@ test('marker signatures are deterministic and separate geography from live conte
   assert.notEqual(createPokerVenueContentSignature([a, b]), createPokerVenueContentSignature([changed, b]));
   assert.equal(createPokerVenueGeographySignature([a, b]), createPokerVenueGeographySignature([changed, b]));
 
+  for (const change of [{ hours_weekend: '11am - 11pm' }, { timezone: 'Pacific/Honolulu' }]) {
+    assert.notEqual(createPokerVenueContentSignature([a]), createPokerVenueContentSignature([{ ...a, ...change }]));
+    assert.equal(createPokerVenueGeographySignature([a]), createPokerVenueGeographySignature([{ ...a, ...change }]));
+  }
+
   const structuredHours = { ...a, hours: { monday: { open: '10:00', close: '02:00' } } };
   const changedHours = { ...a, hours: { monday: { open: '11:00', close: '02:00' } } };
   assert.notEqual(

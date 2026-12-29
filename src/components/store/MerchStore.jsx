@@ -1,5 +1,5 @@
 import { sortMerch } from '../../lib/store/sortMerch.mjs';
-import { alternateMerchPhoto, isApprovedMerch, signatureMerch, teeChoice, teeColors } from '../../data/signatureMerch.mjs';
+import { alternateMerchPhoto, isApprovedMerch, isStoreOption, signatureMerch, teeChoice, teeColors } from '../../data/signatureMerch.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -222,7 +222,7 @@ function normalizeProduct(raw, index, source) {
       : Array.isArray(raw.sizes)
         ? raw.sizes
         : [];
-  const variants = rawVariants.map(normalizeVariant).filter(Boolean);
+  const variants = rawVariants.map(normalizeVariant).filter(v => v && isStoreOption(rawId, v.color));
   // Preserve the server's declaration even when every supplied entry is an
   // unsafe legacy primitive or otherwise lacks an authoritative identifier.
   // That leaves the product visibly unavailable instead of silently selling
@@ -422,7 +422,7 @@ function TeeStudio({ item }) {
         ))}
       </div>
       <p>{fit === 'Dry Fit' ? 'A4 N3142 · Moisture-wicking polyester · DTF print' : fit === 'Oversized' ? 'AS Colour 5082 · Faded cotton' : 'Bella + Canvas 3001 · Jersey'}
-        {' · '}{choice.light ? 'Dark' : 'White'} Sleeve Lettering{choice.unavailable ? ' · Out Of Stock' : ''}</p>
+        {' · '}{choice.light ? 'Dark' : 'White'} Sleeve Lettering</p>
       <p>{choice.published ? '$39 · Listed On Printful · ' : 'Preview Only · '}
         {choice.photo !== null ? 'Printful Mockup' : 'Color Simulation · Fit And Shade May Vary'}</p>
     </div>
@@ -1190,6 +1190,7 @@ export default function MerchStore({
         image: product.image || null,
         variantId: variant?.id || null,
         variantLabel: variant?.label || null,
+        variantColor: variant?.color || null,
         quantity,
       });
       captureStoreEvent('add_to_cart', {

@@ -11,11 +11,11 @@ const TrainingLesson = dynamic(() => import('./TrainingLesson'), {
   </div>,
 });
 
-export default function TrainingLessonDialog({ game, onClose, onPlay }) {
+export default function TrainingLessonDialog({ game, onClose, onPlay, ownerId, shelfMounted }) {
   if (!game) return null;
   return (
     <TrainingLobbyDialog open onClose={onClose} labelledBy="training-lesson-title" data-guided-lesson={game.id}>
-      <TrainingLesson key={game.id} game={game} onClose={onClose} onPlay={() => {
+      <TrainingLesson ownerId={ownerId} shelfMounted={shelfMounted} key={game.id} game={game} onClose={onClose} onPlay={() => {
         onClose();
         onPlay(game, { questionsCount: 10 });
       }} />

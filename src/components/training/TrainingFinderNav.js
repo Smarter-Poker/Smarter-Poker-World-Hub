@@ -4,10 +4,10 @@ const destinations = [
   ['home', 'Train'], ['learn', 'Learn'], ['progress', 'Progress'],
 ];
 
-export default function TrainingFinderNav({ tab, onTab }) {
+export default function TrainingFinderNav({ tab, onTab, pt }) {
   const section = tab === 'games' ? 'home' : ['plan', 'tools'].includes(tab) ? 'learn' : tab;
   return (
-    <nav className={styles.menu} aria-label="Training Games Menu">
+    <nav className={styles.menu} aria-label={pt ? 'Menu de treino' : 'Training Games Menu'}>
       {destinations.map(([id, label]) => (
         <a
           key={id}
@@ -19,7 +19,7 @@ export default function TrainingFinderNav({ tab, onTab }) {
             onTab(id);
           }}
         >
-          {label}
+          {pt ? { home: 'Treinar', learn: 'Aprender', progress: 'Progresso' }[id] : label}
         </a>
       ))}
     </nav>

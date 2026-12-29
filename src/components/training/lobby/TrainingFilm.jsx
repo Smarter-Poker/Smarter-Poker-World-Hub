@@ -2,12 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { trainingFilm } from '../../../lib/training/trainingFilm.mjs';
 import films from '../../../lib/training/trainingFilms.json';
 import answers from './TrainingFilmAnswers.json';
+import portugueseFilms from '../../../lib/training/trainingFilmsPt.json';
 import styles from './TrainingLesson.module.css';
 import player from './TrainingFilm.module.css';
 
-function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript, onEnded }) {
+function FilmPlayer({ film, answerAt, timeline, sample, onAnswer, lang, title, transcript, onEnded }) {
   const es = lang === 'es';
+  const pt = lang === 'pt';
   const video = useRef(null);
+  // Subtitle boundaries are the chapter transitions in each Portuguese master.
+  // A new recording must have its own timeline, keyed to its content hash.
+  const captions = pt && sample && timeline ? [
+    sample.principle, sample.facts.join(' · '), sample.question, 'Resposta: ' + sample.answer, sample.why,
+  ] : null;
+  const [chapter, setChapter] = useState(0);
   const decision = useRef(null);
   const armed = useRef(true);
   const position = useRef(0);
@@ -43,6 +51,7 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
       }
       setAsking(true);
     }
+    if (captions) setChapter(timeline.filter(time => time <= node.currentTime).length);
   }
 
   function play() {
@@ -50,7 +59,7 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
     if (!node) return;
     node.play().catch(error => {
       if (video.current === node && error.name !== 'AbortError') {
-        setFeedback(es ? 'Pulsa reproducir para continuar.' : 'Press play to continue.');
+        setFeedback(pt ? 'Toque em reproduzir para continuar.' : es ? 'Pulsa reproducir para continuar.' : 'Press play to continue.');
       }
     });
   }
@@ -59,6 +68,7 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
     if (!video.current) return;
     armed.current = true;
     position.current = 0;
+    setChapter(0);
     video.current.currentTime = 0;
     setAsking(false);
     setFeedback('');
@@ -67,8 +77,8 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
 
   function choose(value) {
     setAsking(false);
-    setFeedback(value === sample.answer ? (es ? 'Correcto.' : 'Correct.')
-      : (es ? 'Respuesta: ' : 'Answer: ') + sample.answer + '.');
+    setFeedback(value === sample.answer ? (pt ? 'Correto.' : es ? 'Correcto.' : 'Correct.')
+      : (pt ? 'Resposta: ' : es ? 'Respuesta: ' : 'Answer: ') + sample.answer + '.');
     video.current?.focus?.({ preventScroll: true });
     onAnswer?.(value);
     play();
@@ -93,14 +103,15 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
       )}
       {(failed || stalled) && (
         <div className={player.decision} role="alert">
-          <p>{es ? 'Video interrumpido. Puedes leer la transcripción.' : 'Video interrupted. The transcript is available below.'}</p>
+          <p>{pt ? 'Vídeo interrompido. Leia a transcrição abaixo.' : es ? 'Video interrumpido. Puedes leer la transcripción.' : 'Video interrupted. The transcript is available below.'}</p>
           <button type="button" onClick={() => {
             setStalled(false);
             setFailed(false);
             setLoad(value => value + 1);
-          }}>{es ? 'Reintentar' : 'Retry Video'}</button>
+          }}>{pt ? 'Tentar de novo' : es ? 'Reintentar' : 'Retry Video'}</button>
         </div>
       )}
+      {!failed && captions && <p className={player.subtitle}>{captions[chapter]}</p>}
       {!failed && asking && (
         <div className={player.decision} ref={decision} role="group" aria-label={sample.question}>
           <p role="status">{sample.question}</p>
@@ -114,16 +125,16 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
       {feedback && <p role="status">{feedback}</p>}
       {!failed && (
         <div className={player.controls}>
-          <button type="button" onClick={replay}>{es ? 'Repetir video' : 'Replay Video'}</button>
+          <button type="button" onClick={replay}>{pt ? 'Rever vídeo' : es ? 'Repetir video' : 'Replay Video'}</button>
           <button type="button" aria-pressed={slow} onClick={() => {
             const rate = slow ? 1 : 0.75;
             video.current.playbackRate = rate;
             setSlow(rate === 0.75);
-          }}>{es ? 'Lento 0,75×' : 'Slow 0.75×'}</button>
+          }}>{pt ? 'Lento 0,75×' : es ? 'Lento 0,75×' : 'Slow 0.75×'}</button>
         </div>
       )}
       <details>
-        <summary>{es ? 'Transcripción' : 'Transcript'}</summary>
+        <summary>{pt ? 'Transcrição' : es ? 'Transcripción' : 'Transcript'}</summary>
         {transcript.map((line, i) => <p key={i}>{line}</p>)}
       </details>
     </div>
@@ -131,16 +142,18 @@ function FilmPlayer({ film, answerAt, sample, onAnswer, lang, title, transcript,
 }
 
 export default function TrainingFilm({ id, lang, title, transcript, onEnded, active, select, sample, onAnswer }) {
-  const film = trainingFilm(films, id, lang);
+  const catalog = lang === 'pt' ? portugueseFilms : films;
+  const film = trainingFilm(catalog, id, lang);
   if (!film) return null;
-  const hash = films[id + '-' + lang][0];
+  const [hash, , timeline] = catalog[id + '-' + lang];
+  const answerAt = lang === 'pt' ? timeline?.[2] : answers[hash];
   return (
     <details open={active === id} onToggle={event => {
       if (event.currentTarget.open) select(id);
       else if (active === id) select(null);
     }}>
       <summary>{title} · {film.seconds}s</summary>
-      {active === id && <FilmPlayer key={hash} film={film} answerAt={answers[hash]}
+      {active === id && <FilmPlayer key={hash + lang} film={film} timeline={timeline} answerAt={answerAt}
         sample={sample} onAnswer={onAnswer} lang={lang} title={title}
         transcript={transcript} onEnded={onEnded} />}
     </details>

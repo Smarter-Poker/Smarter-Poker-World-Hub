@@ -75,3 +75,13 @@ The welcome redirect waits for active playback, and a Hub that mounts after
 the redirect has started leaves playback to the welcome screen. Continuing an
 existing session only navigates. The spade boom law, cinematic intro playback
 and login painted auth state tests cover these paths.
+
+## 2026-12-29 Club activity
+
+The strip abbreviated shared tables and empty seats to Union and Open. Its
+Free Buy came from the last played club even when another club was pinned.
+The games route now checks membership, defaults to KINGS CLUB when joined,
+counts distinct cash games and seated players, and reads the next public
+scheduled tournament for each displayed club. The Hub games and shortcuts
+tests cover club selection, totals and event links. worldHubLayoutBrowser
+checks both labels and clipping on phones and desktops.

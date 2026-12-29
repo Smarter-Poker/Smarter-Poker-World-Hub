@@ -181,8 +181,8 @@ cutTitle|Personnaliser mes raccourcis
 cutBoxes|Cases bleues
 cutLeft|Case de gauche
 cutRight|Case de droite
-cutAutoLeft|Automatique : le dernier club où vous avez joué
-cutAutoRight|Automatique : votre tournoi ou le prochain Free Buy
+cutAutoLeft|Automatique : KINGS CLUB si membre
+cutAutoRight|Automatique : votre tournoi ou le prochain événement
 cutNone|Rien
 cutSeat|La case de gauche vous mène à votre table tant que vous avez une place, et à votre tournoi juste avant le début.
 cutRow|Rangée du bas ({0} sur {1} épinglés)
@@ -224,17 +224,10 @@ toolCarousel|Vue carrousel
 toolGrid|Vue grille
 toolCards|Toutes les cartes du Hub
 toolExplore|Voir toutes les fonctions
-gTables1|{0} table
-gTables|{0} tables
-gUnion1|{0} table de l’union
-gUnion|{0} tables de l’union
-gUnionShort|{0} union
-gSeats1|{0} place libre
-gSeats|{0} places libres
-gOpen1|{0} libre
-gOpen|{0} libres
-gWait|Liste d’attente ouverte
-gWaitShort|Liste d’attente
+gCash1|{0} partie de cash game
+gCash|{0} parties de cash game
+gPlayers1|{0} joueur
+gPlayers|{0} joueurs
 gLobby|Ouvrez le lobby de votre club
 gMinutes1|Dans {0} minute
 gMinutes|Dans {0} minutes
@@ -254,7 +247,7 @@ gFirstHint|Vous avez {0} jetons · {1}
 gMyClub|Mon club
 gJoin|Rejoignez votre premier club
 gJoinHint|Vous avez un code ? Commencez ici
-gFree|Prochain Free Buy
+gEvent|Prochain événement
 gPage|Voir la page
 gRoom|Voir la salle
 gProfile|Voir le profil

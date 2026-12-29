@@ -11,6 +11,9 @@
 
 import { isCatalogLesson } from '../../lib/training/catalogLessons.mjs';
 import { isFixedFlopGame } from '../../lib/training/pioV31GameIds.mjs';
+import { flopExplanationPt } from '../../lib/training/flopPortuguese.mjs';
+import { savedLanguage, watchLanguage } from '../../lib/training/lessonLanguage.mjs';
+import { trainingPortugueseTitle } from '../../lib/training/trainingPortugueseTitles.mjs';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import dynamic from 'next/dynamic';
@@ -404,6 +407,10 @@ function GodModeArenaInner({
   // SPECIALIZED TRAINERS (Phase 14) -> Safely moved to exported wrapper
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
+  const [language, setLanguage] = useState(savedLanguage);
+  useEffect(() => watchLanguage(setLanguage), []);
+  const pt = language === 'pt';
+  const displayTitle = pt ? trainingPortugueseTitle(gameId) || gameName : gameName;
   const engineType = getEngineType(gameId);
   const frequencyLabels = isFixedFlopGame(gameId) ? FLOP_FREQUENCY_LABELS : null;
 
@@ -1239,7 +1246,9 @@ function GodModeArenaInner({
   // analytics are materialized by useGTOTrainer only after its server-owned
   // attempt completes; this component must never post browser-computed totals.
   const completedEmissionKeyRef = useRef(null);
-  const resolvedExitLabel = typeof exitLabel === 'string' && exitLabel.trim()
+  const resolvedExitLabel = pt && (!exitLabel || exitLabel === '← Back To Training')
+    ? '← Voltar ao treino'
+    : typeof exitLabel === 'string' && exitLabel.trim()
     ? exitLabel.trim()
     : '← Back To Training';
   const exitLabelText = resolvedExitLabel.replace(/^\s*←\s*/, '');
@@ -1567,6 +1576,11 @@ function GodModeArenaInner({
     const effectiveTotalGraded = earlySessionComplete && !gameComplete
       ? Math.max(1, handHistory.length)
       : totalQuestions;
+    const scoreLabelPt = pt
+      ? 'Acertos: {correctCount} de {effectiveTotalGraded}'
+        .replace('{correctCount}', correctCount.toLocaleString('pt-BR'))
+        .replace('{effectiveTotalGraded}', effectiveTotalGraded.toLocaleString('pt-BR'))
+      : null;
     const accuracy = effectiveTotalGraded > 0 ? Math.round((correctCount / effectiveTotalGraded) * 100) : 0;
     const scoreColor = getArenaScoreColor(gtowScore);
 
@@ -1614,6 +1628,7 @@ function GodModeArenaInner({
 
     return (
       <div
+        lang={pt ? 'pt-BR' : undefined}
         className="sp-arena-review"
         data-training-ui="club-arena-completion"
         data-training-visual-state="completion"
@@ -1635,7 +1650,7 @@ function GodModeArenaInner({
         {/* REVIEW HEADER */}
         <div className="sp-arena-review__header" style={styles.reviewHeader}>
           <button type="button" className="sd-button" onClick={onExit} style={styles.reviewBackBtn}>
-            ← Back
+            {pt ? '← Voltar' : '← Back'}
           </button>
           <h1
             ref={resultsHeadingRef}
@@ -1643,7 +1658,7 @@ function GodModeArenaInner({
             className="sp-arena-review__title sd-section-title"
             style={{ ...styles.reviewTitle, margin: 0 }}
           >
-            Session Results
+            {pt ? 'Resultado' : 'Session Results'}
           </h1>
           <div
             style={{
@@ -1677,10 +1692,10 @@ function GodModeArenaInner({
             >
               <div style={{ display: 'grid', gap: 2 }}>
                 <strong style={{ fontSize: 13, color: '#38bdf8' }}>
-                  Early Fatigue Review: {countLabel(handHistory.length, 'Hand')} Graded &amp; Saved
+                  {pt ? 'Pausa para revisão · Mãos salvas: ' + handHistory.length : <>Early Fatigue Review: {countLabel(handHistory.length, 'Hand')} Graded &amp; Saved</>}
                 </strong>
                 <span style={{ fontSize: 12, color: '#cbd5e1' }}>
-                  All Graded Decisions Are Persisted. Review Your Hands Below Or Resume When Ready.
+                  {pt ? 'As decisões avaliadas foram salvas. Revise as mãos ou retome a sessão quando quiser.' : 'All Graded Decisions Are Persisted. Review Your Hands Below Or Resume When Ready.'}
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1699,7 +1714,7 @@ function GodModeArenaInner({
                     color: '#6ee7b7',
                   }}
                 >
-                  Resume Session
+                  {pt ? 'Retomar sessão' : 'Resume Session'}
                 </button>
                 <a
                   href="/hub/training/session-dashboard"
@@ -1714,17 +1729,23 @@ function GodModeArenaInner({
                     color: '#e2e8f0',
                   }}
                 >
-                  Session Dashboard
+                  {pt ? 'Resumo da sessão' : 'Session Dashboard'}
                 </a>
               </div>
             </div>
           )}
           {isCountingRound ? (
             <section className="sp-arena-review__score sd-panel" style={{ ...styles.scoreHero, marginBottom: 12 }}>
-              <h2 style={{ color: 'var(--sd-white-ink)' }}>{isCatalogRound ? (gameName || 'Poker Math') : isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
+              <h2 style={{ color: 'var(--sd-white-ink)' }}>{pt ? displayTitle || 'Treino' : isCatalogRound ? (gameName || 'Poker Math') : isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
               <div style={{ ...styles.scoreHeroValue, color: 'var(--sd-ice)' }}>{accuracy}%</div>
-              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} {isCatalogRound || isSuitRound || isEvRound ? 'Answers' : 'Counts'} Correct</div>
-              {isCatalogRound ? <p>Use The Stated Inputs For Each Calculation. Review The Units And Round Only Your Final Answer.</p> : isSuitRound ? <p>Compare Both Check Rates In The Same Solve. A Suit Change Can Affect Flush Draws And Which Cards Remain Available.</p> : isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
+              <div style={styles.scoreHeroLabel}>{pt ? scoreLabelPt : <>{correctCount} Of {effectiveTotalGraded} {isCatalogRound || isSuitRound || isEvRound ? 'Answers' : 'Counts'} Correct</>}</div>
+              {pt ? (
+                <p>{isSuitRound ? 'Compare as frequências de check na mesma solução. Mudar o naipe pode alterar os projetos de flush e as cartas disponíveis.'
+                  : isEvRound ? 'Inclua as duas apostas no pote final. Divida o valor a pagar por esse pote para obter a equidade mínima. Para o EV, multiplique o pote final pela sua equidade e subtraia o valor a pagar.'
+                  : gameId === 'adv-013' ? 'Exclua as cartas conhecidas. Conte separadamente as mãos do mesmo naipe e de naipes diferentes, sem repetir nenhuma combinação.'
+                  : correctCount !== effectiveTotalGraded || !effectiveTotalGraded ? 'Revise as decisões antes da próxima rodada.'
+                  : 'Você acertou todas as respostas avaliadas.'}</p>
+              ) : isCatalogRound ? <p>Use The Stated Inputs For Each Calculation. Review The Units And Round Only Your Final Answer.</p> : isSuitRound ? <p>Compare Both Check Rates In The Same Solve. A Suit Change Can Affect Flush Draws And Which Cards Remain Available.</p> : isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
             </section>
           ) : (
           <>
@@ -1735,6 +1756,7 @@ function GodModeArenaInner({
           {(() => {
             const practicedPreset = resolvePresetForGame(gameId, trainerConfig || {});
             const topTakeaway = recordedDecisionTakeaway(handHistory)
+              || (pt ? ('Acertos: ' + correctCount + ' de ' + effectiveTotalGraded) : null)
               || mistakePatterns?.[0]?.tip
               || aiCoaching?.headline
               || (sessionMistakes === 0
@@ -1754,14 +1776,14 @@ function GodModeArenaInner({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#83deff', letterSpacing: 1 }}>
-                    WHAT WAS PRACTICED
+                    {pt ? 'Treino realizado' : 'WHAT WAS PRACTICED'}
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#c7e0ec' }}>
-                    Level {currentLevel} · {countLabel(totalQuestions, 'Hand')} · {accuracy}% Accuracy
+                    {pt ? `Nível ${currentLevel} · ${accuracy}% de acertos` : <>Level {currentLevel} · {countLabel(totalQuestions, 'Hand')} · {accuracy}% Accuracy</>}
                   </div>
                 </div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: '#f4fbff', marginTop: 4 }}>
-                  {gameName || practicedPreset.title || 'Training Drill'}
+                  {displayTitle || practicedPreset.title || 'Training Drill'}
                 </div>
                 <div style={{ fontSize: 13, color: '#b7cede', marginTop: 2 }}>
                   {practicedPreset.summary}
@@ -1779,7 +1801,8 @@ function GodModeArenaInner({
                   }}
                 >
                   <strong style={{ color: '#83deff' }}>Key Takeaway: </strong>
-                  {topTakeaway}
+                  {pt ? topTakeaway.replace(/^Hand (\d+): ([\s\S]+)$/, (_, hand, text) =>
+                    'Mão ' + hand + ': ' + flopExplanationPt(text)) : topTakeaway}
                 </div>
               </div>
             );
@@ -1818,7 +1841,7 @@ function GodModeArenaInner({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#83deff', letterSpacing: 1 }}>
-                    3-BULLET SESSION MASTERY SUMMARY
+                    {pt ? 'Resumo do treino' : '3-BULLET SESSION MASTERY SUMMARY'}
                   </span>
                   <span style={{ fontSize: 12, fontWeight: 700, color: '#6ee7b7' }}>
                     {practicedPreset.variant?.toUpperCase() || 'NLH'} · {practicedPreset.format?.toUpperCase() || 'CASH'}
@@ -1826,13 +1849,13 @@ function GodModeArenaInner({
                 </div>
                 <ul style={{ margin: 0, paddingLeft: 18, color: '#e6f3ff', fontSize: 13, lineHeight: 1.55 }}>
                   <li data-mastery-bullet="practiced">
-                    <strong>Format &amp; Score:</strong> {gameName || practicedPreset.title} · {accuracy}% Accuracy ({correctCount}/{totalQuestions}) · Score {formatSignedScore(gtowScore)}
+                    {pt ? <>{displayTitle} · Pontuação {formatSignedScore(gtowScore)}</> : <><strong>Format &amp; Score:</strong> {gameName || practicedPreset.title} · {accuracy}% Accuracy ({correctCount}/{totalQuestions}) · Score {formatSignedScore(gtowScore)}</>}
                   </li>
                   <li data-mastery-bullet="strength">
-                    <strong>Top Strength:</strong> {bestStreetBullet}
+                    {pt ? (bestStreetEntry ? 'Melhor rodada: ' + bestStreetEntry[0].toUpperCase() + ' · ' + bestStreetEntry[1].accuracy + '%' : 'Melhor sequência: ' + bestStreak) : <><strong>Top Strength:</strong> {bestStreetBullet}</>}
                   </li>
                   <li data-mastery-bullet="leak">
-                    <strong>Actionable Fix:</strong> {primaryLeakBullet}
+                    {pt ? (sessionMistakes ? 'Erros para revisar: ' + sessionMistakes : 'Nenhum erro registrado') : <><strong>Actionable Fix:</strong> {primaryLeakBullet}</>}
                   </li>
                 </ul>
                 {canReplayMistakes && (
@@ -1858,7 +1881,7 @@ function GodModeArenaInner({
                       cursor: 'pointer',
                     }}
                   >
-                    {`Drill My ${replayableMistakeCount} Missed Spot${replayableMistakeCount === 1 ? '' : 's'} Now →`}
+                    {pt ? `Revisar erros (${replayableMistakeCount}) →` : `Drill My ${replayableMistakeCount} Missed Spot${replayableMistakeCount === 1 ? '' : 's'} Now →`}
                   </button>
                 )}
               </div>
@@ -1882,7 +1905,7 @@ function GodModeArenaInner({
             }}
           >
             <div style={{ ...styles.scoreHeroValue, color: scoreColor }}>{formatSignedScore(gtowScore)}</div>
-            <div style={styles.scoreHeroLabel}>GTOW SCORE · {accuracy}% ACCURACY</div>
+            <div style={styles.scoreHeroLabel}>{pt ? 'Pontuação GTOW' : 'GTOW SCORE'} · {accuracy}% {pt ? 'de acertos' : 'ACCURACY'}</div>
             {/* Phase 255: Session letter grade */}
             {(() => {
               try {
@@ -1956,7 +1979,7 @@ function GodModeArenaInner({
                         letterSpacing: 1,
                       }}
                     >
-                      DIAMONDS EARNED
+                      {pt ? 'DIAMANTES GANHOS' : 'DIAMONDS EARNED'}
                     </div>
                     <div
                       style={{
@@ -1993,12 +2016,12 @@ function GodModeArenaInner({
                           color: 'var(--sd-ice)',
                         }}
                       >
-                        {mult}x LEVEL BONUS
+                        {mult}x {pt ? 'bônus de nível' : 'LEVEL BONUS'}
                       </div>
                     ) : null;
                   })()}
                   <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: '.08em' }}>
-                    {diamondDailyCapReached
+                    {pt ? (diamondDailyCapReached ? 'Sessão salva. Limite diário de diamantes atingido.' : 'Sessão salva') : diamondDailyCapReached
                       ? 'Session saved. Daily Diamond limit reached.'
                       : 'Session saved'}
                   </div>
@@ -2034,7 +2057,7 @@ function GodModeArenaInner({
                   cursor: 'pointer',
                 }}
               >
-                Next Level ({currentLevel + 1}) →
+                {pt ? 'Próximo nível' : 'Next Level'} ({currentLevel + 1}) →
               </button>
             )}
             <button
@@ -2057,7 +2080,7 @@ function GodModeArenaInner({
                 cursor: 'pointer',
               }}
             >
-              Play Again
+              {pt ? 'Jogar de novo' : 'Play Again'}
             </button>
             {canReplayMistakes && (
               <button
@@ -2080,7 +2103,7 @@ function GodModeArenaInner({
                   cursor: 'pointer',
                 }}
               >
-                Practice Missed Hands
+                {pt ? 'Refazer as mãos com erro' : 'Practice Missed Hands'}
               </button>
             )}
             <button
@@ -2116,17 +2139,17 @@ function GodModeArenaInner({
           <div className="sp-arena-review__summary" style={styles.summaryRow}>
             <div style={styles.summaryItem}>
               <div style={styles.summaryValue}>{totalQuestions}</div>
-              <div style={styles.summaryLabel}>Hands</div>
+              <div style={styles.summaryLabel}>{pt ? 'Mãos' : 'Hands'}</div>
             </div>
             <div style={styles.summaryItem}>
               <div style={{ ...styles.summaryValue, color: '#ef4444' }}>
                 {measuredEVReviewHistory.length > 0 ? `-${measuredEVTotal.toFixed(1)}` : '-'}
               </div>
-              <div style={styles.summaryLabel}>Measured EV Loss (BB)</div>
+              <div style={styles.summaryLabel}>{pt ? 'Perda de EV medida (BB)' : 'Measured EV Loss (BB)'}</div>
             </div>
             <div style={styles.summaryItem}>
               <div style={{ ...styles.summaryValue, color: '#86daff' }}>{sessionMistakes}</div>
-              <div style={styles.summaryLabel}>Mistakes</div>
+              <div style={styles.summaryLabel}>{pt ? 'Erros' : 'Mistakes'}</div>
             </div>
             <div style={styles.summaryItem}>
               <div style={styles.summaryValue}>
@@ -2134,7 +2157,7 @@ function GodModeArenaInner({
                   ? '-'
                   : `-${Math.abs(measuredEVPerDecision).toFixed(2)}`}
               </div>
-              <div style={styles.summaryLabel}>Measured EV/Decision</div>
+              <div style={styles.summaryLabel}>{pt ? 'EV medido por decisão' : 'Measured EV/Decision'}</div>
             </div>
             <div style={styles.summaryItem}>
               <div style={{ ...styles.summaryValue, color: '#fca5a5' }}>
@@ -2142,7 +2165,7 @@ function GodModeArenaInner({
                   ? '-'
                   : `-${Math.abs(measuredEVPerMistake).toFixed(2)}`}
               </div>
-              <div style={styles.summaryLabel}>Measured EV/Mistake</div>
+              <div style={styles.summaryLabel}>{pt ? 'EV medido por erro' : 'Measured EV/Mistake'}</div>
             </div>
             <div style={styles.summaryItem}>
               <div style={{ ...styles.summaryValue, color: '#38bdf8' }}>
@@ -2150,7 +2173,7 @@ function GodModeArenaInner({
                   ? '-'
                   : `${Math.abs(verifiedAvgFrequencyDiff).toFixed(1)}%`}
               </div>
-              <div style={styles.summaryLabel}>Verified Freq Diff</div>
+              <div style={styles.summaryLabel}>{pt ? 'Diferença de frequência verificada' : 'Verified Freq Diff'}</div>
             </div>
           </div>
 
@@ -2278,7 +2301,7 @@ function GodModeArenaInner({
                 padding: '4px 0',
               }}
             >
-              Detailed Breakdown & Hand Review
+              {pt ? 'Análise e revisão das mãos' : 'Detailed Breakdown & Hand Review'}
             </summary>
             {reviewDetailsOpen && (
             <PostSessionReviewScreen>
@@ -3837,7 +3860,7 @@ function GodModeArenaInner({
                 <motion.button
                   disabled
                   title="Feed Sharing Reopens After Server-Verified Settlement Is Certified"
-                  aria-label="Posting Training results to the feed is unavailable"
+                  aria-label={pt ? 'Publicação de resultados indisponível' : 'Posting Training Results To The Feed Is Unavailable'}
                   style={{
                     flex: 1,
                     padding: '10px 0',
@@ -3997,7 +4020,7 @@ function GodModeArenaInner({
                 }}
               >
                 <span style={{ fontSize: 18 }}>{'\u2192'}</span>
-                Next Level ({currentLevel + 1})
+                {pt ? 'Próximo nível' : 'Next Level'} ({currentLevel + 1})
               </motion.button>
             )}
             {!levelPassed && (
@@ -4025,7 +4048,7 @@ function GodModeArenaInner({
                 }}
               >
                 <span style={{ fontSize: 18 }}>{'\u21BB'}</span>
-                Retry Level {currentLevel}
+                {pt ? 'Repetir nível' : 'Retry Level'} {currentLevel}
               </motion.button>
             )}
             <motion.button
@@ -4143,14 +4166,14 @@ function GodModeArenaInner({
                 letterSpacing: 0.5,
               }}
             >
-              {'\uD83D\uDCF7'} Share Result
+              {'\uD83D\uDCF7'} {pt ? 'Compartilhar resultado' : 'Share Result'}
             </motion.button>
           </div>
 
           {/* MASTERY PROGRESS */}
           <div style={styles.masteryContainer}>
             <div style={styles.masteryLabel}>
-              Overall Mastery: {Math.round((currentLevel / (totalLevels || 12)) * 100)}%
+              {pt ? 'Progresso geral' : 'Overall Mastery'}: {Math.round((currentLevel / (totalLevels || 12)) * 100)}%
             </div>
             <div style={styles.masteryBar}>
               <motion.div
@@ -4228,11 +4251,11 @@ function GodModeArenaInner({
     >
       <div>
         <div style={{ color: '#ff8b95', fontSize: 13, fontWeight: 900, letterSpacing: '.06em' }}>
-          {answerSaveRequiresRefresh ? 'Hand Expired' : 'Answer Save Failed'}
+          {pt ? (answerSaveRequiresRefresh ? 'Mão expirada' : 'Falha ao salvar a resposta') : answerSaveRequiresRefresh ? 'Hand Expired' : 'Answer Save Failed'}
         </div>
         <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45 }}>
           {answerSaveRequiresRefresh
-            ? 'No Result Was Recorded. Load A Fresh Signed Hand To Continue.'
+            ? pt ? 'Nenhum resultado foi registrado. Carregue outra mão para continuar.' : 'No Result Was Recorded. Load A Fresh Signed Hand To Continue.'
             : answerSaveError}
         </div>
       </div>
@@ -4252,7 +4275,9 @@ function GodModeArenaInner({
           opacity: answerSavePending ? .7 : 1,
         }}
       >
-        {answerSavePending
+        {pt ? (answerSavePending
+          ? (answerSaveRequiresRefresh ? 'Carregando…' : 'Salvando…')
+          : (answerSaveRequiresRefresh ? 'Nova mão' : 'Tentar salvar de novo')) : answerSavePending
           ? (answerSaveRequiresRefresh ? 'Loading…' : 'Saving…')
           : (answerSaveRequiresRefresh ? 'Load Fresh Hand' : 'Retry Save')}
       </button>}
@@ -4293,7 +4318,7 @@ function GodModeArenaInner({
     >
       <div>
         <div style={{ color: '#86daff', fontSize: 13, fontWeight: 900, letterSpacing: '.06em' }}>
-          {transitionTitle}
+          {pt ? (transitionKind === 'completion' ? 'Falha ao concluir' : transitionKind === 'continuation' ? 'Falha ao avançar a rodada' : 'Falha ao carregar a próxima mão') : transitionTitle}
         </div>
         <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45 }}>
           {transitionError.message || 'The answered hand is still on screen. Retry this transition to continue.'}
@@ -4315,7 +4340,7 @@ function GodModeArenaInner({
           opacity: transitionRetrying ? .7 : 1,
         }}
       >
-        {transitionRetrying ? 'Retrying…' : transitionRetryLabel}
+        {pt ? (transitionRetrying ? 'Tentando…' : 'Tentar de novo') : transitionRetrying ? 'Retrying…' : transitionRetryLabel}
       </button>
     </div>
   ) : null;
@@ -4370,10 +4395,10 @@ function GodModeArenaInner({
                       fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                     }}
                   >
-                    {gameName || 'GTO Training'}
+                    {displayTitle || 'GTO Training'}
                   </div>
                   <div style={{ fontSize: 13, color: '#9ec6da', fontWeight: 600, marginTop: 4 }}>
-                    Level {currentLevel} Of {totalLevels || 12} • {countLabel(totalQuestions || 25, 'Question')}
+                    {pt ? `Nível ${currentLevel} de ${totalLevels || 12} · ${totalQuestions || 25} perguntas` : <>Level {currentLevel} Of {totalLevels || 12} • {countLabel(totalQuestions || 25, 'Question')}</>}
                   </div>
                   {(() => {
                     const levelDef = getLevel(currentLevel);
@@ -4415,7 +4440,7 @@ function GodModeArenaInner({
                       }}
                     >
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#83deff', letterSpacing: 1 }}>
-                        Active Preset
+                        {pt ? 'Configuração atual' : 'Active Preset'}
                       </div>
                       <div style={{ fontSize: 14, fontWeight: 700, color: '#f4fbff', marginTop: 4 }}>
                         {splashPreset.summary}
@@ -4452,15 +4477,15 @@ function GodModeArenaInner({
                       marginBottom: 6,
                     }}
                   >
-                    Session Goal
+                    {pt ? 'Meta da sessão' : 'Session Goal'}
                   </div>
                   <div style={{ fontSize: 13, color: '#e2e8f0', fontWeight: 600 }}>
-                    Score ≥{passThreshold || 85}% To Advance To Level{' '}
+                    {pt ? `Acerte pelo menos ${passThreshold || 85}% para ir ao nível ` : <>Score ≥{passThreshold || 85}% To Advance To Level{' '}</>}
                     {Math.min(currentLevel + 1, totalLevels || 12)}
                   </div>
                   <div style={{ fontSize: 12, color: '#9ec6da', marginTop: 2 }}>
-                    Answer {requiredCorrect || Math.ceil((totalQuestions || 25) * 0.85)} of{' '}
-                    {countLabel(totalQuestions || 25, 'Question')} Correctly
+                    {pt ? 'Acertos necessários:' : 'Answer'} {requiredCorrect || Math.ceil((totalQuestions || 25) * 0.85)} {pt ? 'de' : 'of'}{' '}
+                    {pt ? totalQuestions || 25 : <>{countLabel(totalQuestions || 25, 'Question')} Correctly</>}
                   </div>
                 </motion.div>
 
@@ -4490,7 +4515,7 @@ function GodModeArenaInner({
                         marginBottom: 8,
                       }}
                     >
-                      Your Performance (30 Days)
+                      {pt ? 'Desempenho em 30 dias' : 'Your Performance (30 Days)'}
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                       <div style={{ textAlign: 'center' }}>
@@ -4507,7 +4532,7 @@ function GodModeArenaInner({
                             : '-'}
                         </div>
                         <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>
-                          Accuracy
+                          {pt ? 'Acertos' : 'Accuracy'}
                         </div>
                       </div>
                       <div style={{ textAlign: 'center' }}>
@@ -4522,7 +4547,7 @@ function GodModeArenaInner({
                           {crossSessionAnalytics.milestones.totalSessions ?? 0}
                         </div>
                         <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>
-                          Sessions
+                          {pt ? 'Sessões' : 'Sessions'}
                         </div>
                       </div>
                       <div style={{ textAlign: 'center' }}>
@@ -4536,7 +4561,7 @@ function GodModeArenaInner({
                         >
                           {crossSessionAnalytics.milestones.totalHands ?? 0}
                         </div>
-                        <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>Hands</div>
+                        <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>{pt ? 'Mãos' : 'Hands'}</div>
                       </div>
                     </div>
                     {crossSessionAnalytics.milestones.trending && (
@@ -4588,7 +4613,7 @@ function GodModeArenaInner({
                       color: '#e9f8ff',
                     }}
                   >
-                    Advanced Settings (Difficulty & Timer)
+                    {pt ? 'Dificuldade e tempo' : 'Advanced Settings (Difficulty & Timer)'}
                   </summary>
                   <div style={{ marginTop: 12 }}>
                     {/* Difficulty */}
@@ -4603,7 +4628,7 @@ function GodModeArenaInner({
                           marginBottom: 6,
                         }}
                       >
-                        Difficulty
+                        {pt ? 'Dificuldade' : 'Difficulty'}
                       </div>
                       <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--three">
                         {[
@@ -4650,7 +4675,7 @@ function GodModeArenaInner({
                           marginBottom: 6,
                         }}
                       >
-                        Timer
+                        {pt ? 'Tempo' : 'Timer'}
                       </div>
                       <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--four">
                         {[
@@ -4754,7 +4779,7 @@ function GodModeArenaInner({
                       boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 10px 24px rgba(8,124,250,0.35)',
                     }}
                   >
-                    {!splashReady
+                    {pt ? (splashReady ? 'Começar treino →' : loadFailed ? 'Falha ao carregar. Tentar de novo' : 'Carregando…') : !splashReady
                       ? loadFailed
                         ? (isCountingRound ? 'Could Not Load Questions. Retry' : 'Could Not Load Solver Data. Retry')
                         : (isCountingRound ? 'Loading Questions...' : 'Loading Solver Data...')
@@ -4820,7 +4845,7 @@ function GodModeArenaInner({
                 <div style={styles.errorState}>
                   <p style={{ color: '#ef4444', fontSize: 18 }}>▲ {error}</p>
                   <button onClick={() => window.location.reload()} style={styles.retryButton}>
-                    Retry
+                    {pt ? 'Tentar de novo' : 'Retry'}
                   </button>
                 </div>
               ) : currentQuestion ? (
@@ -5033,7 +5058,7 @@ function GodModeArenaInner({
                           color: '#38bdf8',
                         }}
                       >
-                        Play Through This Hand
+                        {pt ? 'Rever esta mão' : 'Play Through This Hand'}
                       </button>
                     </div>
                   )}
@@ -5080,11 +5105,11 @@ function GodModeArenaInner({
     <div className="smarterdesign" style={styles.container}>
       <div style={styles.header}>
         <button onClick={onExit} style={styles.backButton}>
-          ← Exit
+          {pt ? '← Sair' : '← Exit'}
         </button>
-        <div style={styles.gameTitle}>{gameName || 'Training'}</div>
+        <div style={styles.gameTitle}>{displayTitle || 'Training'}</div>
         <div style={styles.stats}>
-          <span style={{ color: headerScoreColor, fontWeight: 'bold' }}>{formatSignedScore(gtowScore)} Score</span>
+          <span style={{ color: headerScoreColor, fontWeight: 'bold' }}>{formatSignedScore(gtowScore)} {pt ? 'pontos' : 'Score'}</span>
         </div>
       </div>
 
@@ -5093,7 +5118,7 @@ function GodModeArenaInner({
           <div style={styles.errorState}>
             <p style={{ color: '#ef4444', fontSize: 18 }}>{error}</p>
             <button onClick={() => window.location.reload()} style={styles.retryButton}>
-              Retry
+              {pt ? 'Tentar de novo' : 'Retry'}
             </button>
           </div>
         ) : currentQuestion ? (

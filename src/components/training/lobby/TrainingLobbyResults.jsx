@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
-  canStartTrainingGame,
+  lobbyLabel, canStartTrainingGame,
   reviewedFirst,
   DEFAULT_LOBBY_FILTERS,
   LOBBY_CATEGORY_META,
@@ -22,6 +22,7 @@ export default function TrainingLobbyResults({
   onUpdateFilters,
   ...cardProps
 }) {
+  const { pt } = cardProps;
   const [requestedPage, setRequestedPage] = useState(1);
   const [expandedShelfId, setExpandedShelfId] = useState(null);
   const headingRef = useRef(null);
@@ -112,35 +113,35 @@ export default function TrainingLobbyResults({
     <div className={styles.results} data-tutorial="games" data-lobby-layout={browseShelves ? 'shelves' : viewMode}>
       {browseShelves ? (
         <>
-          <h2 id="training-results" ref={headingRef} tabIndex={-1} className={styles.srOnly}>{items.length} Training Games</h2>
+          <h2 id="training-results" ref={headingRef} tabIndex={-1} className={styles.srOnly}>{items.length} {pt ? 'jogos de treino' : 'Training Games'}</h2>
           {shelfGroups.map((group) => {
             const offset = rowOffset;
             rowOffset += group.items.length;
-            return <TrainingGameShelf key={group.id} group={group} rowOffset={offset} onViewAll={viewAll} {...cardProps} />;
+            return <TrainingGameShelf key={group.id} group={pt ? { ...group, label: lobbyLabel(group.label) } : group} rowOffset={offset} onViewAll={viewAll} {...cardProps} />;
           })}
         </>
       ) : (
         <>
           <div className={styles.directHeading}>
-            <h2 id="training-results" ref={headingRef} tabIndex={-1}>{directLabel}</h2>
-            <span>Games {first}-{last} Of {total}</span>
+            <h2 id="training-results" ref={headingRef} tabIndex={-1}>{pt ? lobbyLabel(directLabel) : directLabel}</h2>
+            <span>{pt ? `Jogos ${first}-${last} de ${total}` : `Games ${first}-${last} Of ${total}`}</span>
             {expandedShelf && (
-              <button type="button" className={styles.textButton} onClick={() => { setExpandedShelfId(null); setRequestedPage(1); }}><ArrowLeft size={17} aria-hidden="true" /> Back To Shelves</button>
+              <button type="button" className={styles.textButton} onClick={() => { setExpandedShelfId(null); setRequestedPage(1); }}><ArrowLeft size={17} aria-hidden="true" /> {pt ? 'Voltar às categorias' : 'Back To Shelves'}</button>
             )}
           </div>
           <div className={viewMode === 'list' ? styles.cardList : styles.cardGrid}>
             {groups.flatMap((group) => group.items).map((item, index) => <TrainingGameCard key={item.game.id} item={item} index={index} viewMode={viewMode} {...cardProps} />)}
           </div>
           {pageCount > 1 && (
-            <nav className={styles.pagination} aria-label="Training Game Pages">
-              <button type="button" className={styles.chromeButton} disabled={page === 1} onClick={() => goToPage(page - 1)}><ChevronLeft size={18} aria-hidden="true" /> Previous</button>
-              <span>Page {page} Of {pageCount}</span>
-              <button type="button" className={styles.chromeButton} disabled={page === pageCount} onClick={() => goToPage(page + 1)}>Next <ChevronRight size={18} aria-hidden="true" /></button>
+            <nav className={styles.pagination} aria-label={pt ? 'Páginas de jogos' : 'Training Game Pages'}>
+              <button type="button" className={styles.chromeButton} disabled={page === 1} onClick={() => goToPage(page - 1)}><ChevronLeft size={18} aria-hidden="true" /> {pt ? 'Anterior' : 'Previous'}</button>
+              <span>{pt ? `Página ${page} de ${pageCount}` : `Page ${page} Of ${pageCount}`}</span>
+              <button type="button" className={styles.chromeButton} disabled={page === pageCount} onClick={() => goToPage(page + 1)}>{pt ? 'Próxima' : 'Next'} <ChevronRight size={18} aria-hidden="true" /></button>
             </nav>
           )}
         </>
       )}
-      <TrainingLeaderboardProgress />
+      <TrainingLeaderboardProgress pt={pt} />
     </div>
   );
 }

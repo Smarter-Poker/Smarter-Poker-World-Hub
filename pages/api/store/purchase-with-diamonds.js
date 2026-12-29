@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
+import { hasFabricChoices, isStoreOption, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -439,10 +439,10 @@ export default async function handler(req, res) {
       ...new Set(normalized.lines.map((line) => line.variant_id).filter(Boolean)),
     ];
     const variantsById = {};
-    if (automaticFulfillment && variantIds.length > 0) {
+    if ((automaticFulfillment || requestedIds.some(hasFabricChoices)) && variantIds.length > 0) {
       const { data: variants, error: variantError } = await supabase
         .from('merchandise_item_variants')
-        .select('id, item_id, metadata')
+        .select('id, item_id, color, metadata')
         .in('id', variantIds)
         .eq('is_active', true);
       if (variantError) {
@@ -453,6 +453,17 @@ export default async function handler(req, res) {
         automaticFulfillment = false;
       } else {
         for (const variant of variants || []) variantsById[variant.id] = variant;
+      }
+    }
+
+    // Manual fulfillment must respect the same palette as automatic fulfillment.
+    for (const line of normalized.lines) {
+      if (!hasFabricChoices(line.id)) continue;
+      const option = variantsById[line.variant_id];
+      if (option?.item_id !== line.id || !isStoreOption(line.id, option.color)) {
+        return res.status(400).json(boundPurchaseResponse({
+          success: false, code: 'ITEM_UNAVAILABLE', error: 'That option is no longer available',
+        }));
       }
     }
 

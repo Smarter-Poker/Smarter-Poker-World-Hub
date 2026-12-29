@@ -18,6 +18,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   TOURNAMENT_STAGES,
@@ -243,6 +244,15 @@ export default function TournamentStagesIndexPage() {
           </div>
         </section>
         <AcademyContextualBridge topic="tournament-stages" />
+        <NextStepSessionChain
+          heading="Train Every Poker Tournament Stage Free"
+          steps={[
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/tools/push-fold-calculator', label: 'Push-Fold Range Calculator' },
+            { href: '/daily-tournaments', label: 'Live U.S. Daily Tournaments' },
+            { href: '/auth/signup?redirect=/learn/tournament-stages&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context="learn-tournament-stages-index"
@@ -335,7 +345,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: {} };
 }
 

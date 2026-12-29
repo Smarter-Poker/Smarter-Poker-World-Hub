@@ -1,3 +1,4 @@
+import * as psychologyPortuguese from '../src/lib/training/psychologyPortuguese.server.mjs';
 import * as editorialProtocolFixture from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
 import { revealedTrainingContinuation } from '../src/lib/training/decisionCoaching.mjs';
@@ -547,6 +548,7 @@ async function callResume({
         };
       },
     },
+    '../../../src/lib/training/psychologyPortuguese.server.mjs': psychologyPortuguese,
     '../../../src/lib/training/decisionCoaching.mjs': { revealedTrainingContinuation },
     '../../../src/lib/training/difficultyQuestionContract.mjs': { applyDifficultyToQuestion: q => q },
     '../../../src/lib/training/questionContract.mjs': { isTrainingQuestionValid: () => true },

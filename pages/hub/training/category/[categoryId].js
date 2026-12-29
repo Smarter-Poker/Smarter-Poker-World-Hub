@@ -1,3 +1,5 @@
+import { watchLanguage } from '../../../../src/lib/training/lessonLanguage.mjs';
+import { trainingPortugueseTitle } from '../../../../src/lib/training/trainingPortugueseTitles.mjs';
 import TrainingLessonDialog from '../../../../src/components/training/lobby/TrainingLessonDialog';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
@@ -99,7 +101,17 @@ export default function CategoryPage() {
     setViewMode(restored.viewMode);
   }, [router.isReady, router.query.resumeCatalog, initializing, categoryPath, authUser?.id]);
 
+  const [language, setLanguage] = useState('en');
+  useEffect(() => watchLanguage(setLanguage), []);
+  const pt = language === 'pt';
   const category = CATEGORY_META[categoryId];
+  const copy = pt && category ? {
+    MTT: ['Torneios', 'Calcule pilhas, saltos de premiação, recompensas e probabilidades de ICM.'],
+    CASH: ['Jogos a dinheiro', 'Calcule o pote e estude decisões no flop.'],
+    SPINS: ['Spins e SNGs', 'Calcule prêmios, blinds e pagamentos no heads-up.'],
+    PSYCHOLOGY: ['Jogo mental', 'Pratique o controle emocional e a disciplina sob pressão.'],
+    ADVANCED: ['Estratégia', 'Conte combinações, compare frequências de check e calcule o valor esperado.'],
+  }[categoryId] : null;
   const pageHead = (
     <SEOHead
       title={category ? `${category.title} | Training` : 'GTO Training Category'}
@@ -119,12 +131,13 @@ export default function CategoryPage() {
 
   const items = useMemo(() => (
     filterAndSortTrainingGames(games, categoryFilters, {
+      pt,
       metaMap,
       favoriteIds,
       getProgress: (id) => getGameProgress?.(id)?.completionPercent ?? 0,
       getAnswerSource: (id) => getGameAnswerSource(id).id,
     })
-  ), [games, categoryFilters, metaMap, favoriteIds, getGameProgress]);
+  ), [pt, games, categoryFilters, metaMap, favoriteIds, getGameProgress]);
 
   if (!router.isReady) return pageHead;
 
@@ -135,9 +148,9 @@ export default function CategoryPage() {
       <PageTransition>
         <UniversalHeader pageDepth={2} />
         <main className="sp-category-missing">
-          <p>Training Sector Unavailable.</p>
+          <p>{pt ? 'Categoria indisponível.' : 'Training Sector Unavailable.'}</p>
           <button type="button" className="sd-button" onClick={() => router.push('/hub/training')}>
-            Return To Training
+            {pt ? 'Voltar ao treino' : 'Return To Training'}
           </button>
         </main>
       </PageTransition>
@@ -186,11 +199,11 @@ export default function CategoryPage() {
                 onClick={() => router.push('/hub/training')}
               >
                 <ArrowLeft size={16} aria-hidden="true" />
-                <span>All Training Games</span>
+                <span>{pt ? 'Todos os jogos' : 'All Training Games'}</span>
               </button>
             </div>
-            <TrainingImageHeader slug={`training-category-${String(categoryId).toLowerCase()}`} title={category.title} help={category.description}>
-              <p className="sp-head-note"><strong className="sp-num">{countLabel(games.length, 'Game')}</strong></p>
+            <TrainingImageHeader slug={`training-category-${String(categoryId).toLowerCase()}`} title={copy?.[0] || category.title} help={copy?.[1] || category.description}>
+              <p className="sp-head-note"><strong className="sp-num">{pt ? `Jogos: ${games.length}` : countLabel(games.length, 'Game')}</strong></p>
             </TrainingImageHeader>
           </div>
 
@@ -205,9 +218,9 @@ export default function CategoryPage() {
               }}
             >
               <div className="sp-arena-quickbar__copy">
-                <span className="sp-arena-quickbar__tag">Top Drill</span>
+                <span className="sp-arena-quickbar__tag">{pt ? 'Treino em destaque' : 'Top Drill'}</span>
                 <span className="sp-arena-quickbar__text">
-                  {featuredGame.name} · {featuredGame.focus}
+                  {pt ? trainingPortugueseTitle(featuredGame.id) : <>{featuredGame.name} · {featuredGame.focus}</>}
                 </span>
               </div>
               <button
@@ -216,7 +229,7 @@ export default function CategoryPage() {
                 className={`sp-arena-quickbar__cta sd-button sd-primary ${lobbyStyles.chromeButton} ${lobbyStyles.primaryButton}`}
                 onClick={() => playGame(featuredGame)}
               >
-                Play Now
+                {pt ? 'Jogar agora' : 'Play Now'}
               </button>
             </section>
           )}
@@ -225,10 +238,10 @@ export default function CategoryPage() {
             <div className={`sp-arena-deck ${lobbyStyles.controls}`} ref={controlsRef}>
               <div className="sp-arena-deck__heading-row">
                 <h2 id="category-library-title" className="sp-arena-deck__heading">
-                  Choose A Game
+                  {pt ? 'Escolha um jogo' : 'Choose A Game'}
                 </h2>
                 <span className="sp-arena-deck__count sp-num">
-                  {favoritesOnly && favoritesUnavailable ? 'Favorites' : `${items.length} Of ${games.length}`}
+                  {favoritesOnly && favoritesUnavailable ? (pt ? 'Favoritos' : 'Favorites') : pt ? `${items.length} de ${games.length}` : `${items.length} Of ${games.length}`}
                 </span>
               </div>
 
@@ -238,8 +251,8 @@ export default function CategoryPage() {
                   <input
                     ref={searchRef}
                     type="search"
-                    aria-label={`Search ${category.title}`}
-                    placeholder={`Search ${category.title}…`}
+                    aria-label={pt ? `Buscar em ${copy[0]}` : `Search ${category.title}`}
+                    placeholder={pt ? `Buscar em ${copy[0]}` : `Search ${category.title}…`}
                     value={query}
                     onChange={(e) => updateFilters({ query: e.target.value })}
                     autoComplete="off"
@@ -250,7 +263,7 @@ export default function CategoryPage() {
                     <button
                       type="button"
                       className={lobbyStyles.clearSearch}
-                      aria-label="Clear Search"
+                      aria-label={pt ? 'Limpar busca' : 'Clear Search'}
                       onClick={() => updateFilters({ query: '' })}
                     >
                       <X size={16} aria-hidden="true" />
@@ -261,7 +274,7 @@ export default function CategoryPage() {
                   <button
                     type="button"
                     className={`sp-arena-pill sd-button ${lobbyStyles.chromeButton} ${lobbyStyles.iconButton}`}
-                    aria-label="Favorite Games"
+                    aria-label={pt ? 'Jogos favoritos' : 'Favorite Games'}
                     aria-pressed={favoritesOnly}
                     onClick={() => updateFilters({ favoritesOnly: !favoritesOnly })}
                   >
@@ -273,15 +286,16 @@ export default function CategoryPage() {
                     aria-haspopup="dialog"
                     onClick={() => setFiltersOpen(true)}
                   >
-                    <SlidersHorizontal size={18} aria-hidden="true" /> Filters{advancedCount > 0 ? ` (${advancedCount})` : ''}
+                    <SlidersHorizontal size={18} aria-hidden="true" /> {pt ? 'Filtros' : 'Filters'}{advancedCount > 0 ? ` (${advancedCount})` : ''}
                   </button>
                 </div>
               </div>
             </div>
 
             <details className={lobbyStyles.moreOptions}>
-              <summary>Sort And Practice Options</summary>
+              <summary>{pt ? 'Ordenar e treinar' : 'Sort And Practice Options'}</summary>
             <TrainingSortBar
+              pt={pt}
               filters={categoryFilters}
               filteredCount={favoritesOnly && favoritesUnavailable ? null : items.length}
               totalCount={games.length}
@@ -290,7 +304,7 @@ export default function CategoryPage() {
               fiveMinuteLeakFix={featuredGame ? {
                 game: featuredGame,
                 basis: 'daily-warmup',
-                title: `10-Hand Warmup: ${featuredGame.name}`,
+                title: pt ? `Aquecimento: ${trainingPortugueseTitle(featuredGame.id)}` : `10-Hand Warmup: ${featuredGame.name}`,
                 overrides: {
                   ...(variant !== 'ALL' && !featuredGame.isCatalogExercise && featuredGame.category !== 'PSYCHOLOGY' && !['adv-002', 'adv-006', 'adv-013'].includes(featuredGame.id)
                     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
@@ -312,6 +326,7 @@ export default function CategoryPage() {
 
             </details>
             <TrainingFavoritesNotice
+              pt={pt}
               loading={favoritesOnly && favoritesLoading}
               error={favoritesError}
               onRetry={retryFavorites}
@@ -319,7 +334,8 @@ export default function CategoryPage() {
             {favoritesOnly && favoritesUnavailable ? null : items.length > 0 ? (
               <TrainingLobbyResults
                 key={JSON.stringify([categoryId, categoryFilters])}
-                sections={[{ id: categoryId, label: category.title, items }]}
+                pt={pt}
+                sections={[{ id: categoryId, label: copy?.[0] || category.title, items }]}
                 filters={{ ...categoryFilters, category: categoryId }}
                 viewMode={viewMode}
                 onLearn={setLessonGame}
@@ -331,22 +347,23 @@ export default function CategoryPage() {
             ) : (
               <div className="sp-arena-empty" role="status">
                 <p>{favoritesOnly && favoriteCount === 0
-                  ? 'No Favorite Games Yet. Tap The Star On Any Game To Pin It Here.'
-                  : `No ${category.title} Drills Match Your Filter.`}</p>
+                  ? (pt ? 'Toque na estrela para adicionar um favorito.' : 'No Favorite Games Yet. Tap The Star On Any Game To Pin It Here.')
+                  : pt ? 'Nenhum treino encontrado.' : `No ${category.title} Drills Match Your Filter.`}</p>
                 <button
                   type="button"
                   className={`sd-button ${lobbyStyles.chromeButton}`}
                   onClick={resetFilters}
                 >
-                  Reset Filters
+                  {pt ? 'Limpar filtros' : 'Reset Filters'}
                 </button>
               </div>
             )}
           </section>
 
-          <TrainingLessonDialog game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
+          <TrainingLessonDialog ownerId={authUser?.id} game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
           <TrainingFiltersSheet
             isOpen={filtersOpen}
+            pt={pt}
             onClose={() => setFiltersOpen(false)}
             filters={categoryFilters}
             onUpdateFilters={updateFilters}

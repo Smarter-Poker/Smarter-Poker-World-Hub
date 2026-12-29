@@ -244,23 +244,35 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
         if (!params.has('planVenues') && !params.has('planSeries') && !savedPublicRefs) return undefined;
         const controller = new AbortController();
         const readIds = (key) => (params.get(key) || (savedPublicRefs?.[key === 'planVenues' ? 'venueIds' : 'seriesIds'] || []).join(',')).split(',').filter((id) => /^\d+$/.test(id) && Number(id) > 0).slice(0, 50);
-        const readPublic = async (kind, id) => {
-            const endpoint = kind === 'venues' ? '/api/poker/venues' : '/api/poker/series';
-            const response = await fetch(`${endpoint}?id=${encodeURIComponent(id)}`, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+        const isPublicStopRow = (value) => Boolean(value && value.venue_type !== 'home_game' && value.is_private !== true && value.is_suppressed !== true);
+        const readPublicVenue = async (id) => {
+            const response = await fetch(`/api/poker/venues?id=${encodeURIComponent(id)}`, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
             if (!response.ok) return null;
             const payload = await response.json();
             const value = Array.isArray(payload.data) ? payload.data[0] : payload.data;
-            return payload.success === true && value && value.venue_type !== 'home_game' && value.is_private !== true && value.is_suppressed !== true ? value : null;
+            return payload.success === true && isPublicStopRow(value) ? value : null;
+        };
+        const readPublicSeriesBatch = async (seriesIds) => {
+            if (!seriesIds.length) return [];
+            const response = await fetch(`/api/poker/series?ids=${seriesIds.map(encodeURIComponent).join(',')}`, { credentials: 'omit', signal: controller.signal });
+            if (!response.ok) return [];
+            const payload = await response.json();
+            if (payload?.success !== true) return [];
+            const rows = Array.isArray(payload.data) ? payload.data : (payload.data ? [payload.data] : []);
+            return rows.filter(isPublicStopRow);
         };
         (async () => {
             try {
-                const [rooms, events] = await Promise.all([
-                    Promise.all(readIds('planVenues').map((id) => readPublic('venues', id))),
-                    Promise.all(readIds('planSeries').map((id) => readPublic('series', id))),
+                const venueIds = readIds('planVenues');
+                const seriesIds = [...new Set(readIds('planSeries'))];
+                const [rooms, publicEvents] = await Promise.all([
+                    Promise.all(venueIds.map((id) => readPublicVenue(id))),
+                    readPublicSeriesBatch(seriesIds),
                 ]);
                 if (controller.signal.aborted) return;
-                const publicVenues = rooms.filter(Boolean); const publicEvents = events.filter(Boolean);
-                setPublicPlan({ venues: publicVenues, series: publicEvents, dateRange: savedPublicRefs?.dateRange || { start: params.get('start') || '', end: params.get('end') || '' }, unavailable: rooms.length + events.length - publicVenues.length - publicEvents.length });
+                const publicVenues = rooms.filter(Boolean);
+                const unavailable = (rooms.length - publicVenues.length) + Math.max(0, seriesIds.length - publicEvents.length);
+                setPublicPlan({ venues: publicVenues, series: publicEvents, dateRange: savedPublicRefs?.dateRange || { start: params.get('start') || '', end: params.get('end') || '' }, unavailable });
                 if (publicVenues.length >= 2 && !savedPublicRefs) {
                     const city = (venue) => [venue.city, venue.state].filter(Boolean).join(', ');
                     restoreTrip({ origin: city(publicVenues[0]), destination: city(publicVenues.at(-1)), waypoints: publicVenues.slice(1, -1).slice(0, 8).map(city), corridorMi: 50, dateRange: { start: params.get('start') || '', end: params.get('end') || '' } });

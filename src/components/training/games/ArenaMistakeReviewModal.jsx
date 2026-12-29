@@ -1,8 +1,9 @@
 import React, { memo, useEffect } from 'react';
+import { flopLabelPt, flopExplanationPt } from '../../../lib/training/flopPortuguese.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const NAV_BTN_STYLE = {
-    minHeight: 36,
+    minHeight: 44,
     padding: '8px 16px',
     borderRadius: 6,
     border: '1px solid rgba(148, 163, 184, 0.35)',
@@ -16,6 +17,7 @@ const NAV_BTN_STYLE = {
 
 function ArenaMistakeReviewModal({
     open = false,
+    pt = false,
     mistakes = [],
     currentIndex = 0,
     onChangeIndex,
@@ -50,7 +52,8 @@ function ArenaMistakeReviewModal({
         <div
             role="dialog"
             aria-modal="true"
-            aria-label="Session Mistake Review"
+            lang={pt ? 'pt-BR' : undefined}
+            aria-label={pt ? 'Revisão de erros' : 'Session Mistake Review'}
             data-arena-mistake-review="true"
             data-mistake-review-modal="true"
             onClick={(event) => {
@@ -81,13 +84,17 @@ function ArenaMistakeReviewModal({
                     textTransform: 'uppercase',
                 }}
             >
-                {`Session Mistake Review | ${idx + 1} / ${mistakes.length} (${countLabel(mistakes.length, 'Mistake')})`}
+                {pt ? `Revisão de erros · ${idx + 1} / ${mistakes.length}` : `Session Mistake Review | ${idx + 1} / ${mistakes.length} (${countLabel(mistakes.length, 'Mistake')})`}
             </div>
 
             <div
                 style={{
                     width: '100%',
                     maxWidth: 400,
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    overflowWrap: 'anywhere',
+                    boxSizing: 'border-box',
                     padding: '14px 16px',
                     background: 'rgba(15, 23, 42, 0.92)',
                     borderRadius: 8,
@@ -98,21 +105,21 @@ function ArenaMistakeReviewModal({
                 }}
             >
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#E4E6EB' }}>
-                    {`Hand: ${(mistake.heroCards || []).join(' ') || '?'}${mistake.heroPosition ? ` (${mistake.heroPosition})` : ''}`}
+                    {`${pt ? 'Mão' : 'Hand'}: ${(mistake.heroCards || []).join(' ') || '?'}${mistake.heroPosition ? ` (${mistake.heroPosition})` : ''}`}
                 </div>
 
                 {Array.isArray(mistake.boardCards) && mistake.boardCards.length > 0 && (
                     <div style={{ fontSize: 12, color: '#94A3B8' }}>
-                        {`Board: ${mistake.boardCards.join(' ')}`}
+                        {`${pt ? 'Mesa' : 'Board'}: ${mistake.boardCards.join(' ')}`}
                     </div>
                 )}
 
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#EF4444' }}>
-                    {`Your Action: ${mistake.selectedAnswer ?? '-'}`}
+                    {pt ? 'Sua ação: ' + flopLabelPt(mistake.selectedLabel ?? mistake.selectedAnswer ?? '-') : `Your Action: ${mistake.selectedAnswer ?? '-'}`}
                 </div>
 
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#22C55E' }}>
-                    {`Correct Action: ${mistake.correctAnswer ?? '-'}`}
+                    {pt ? 'Resposta revisada: ' + flopLabelPt(mistake.correctLabel ?? mistake.correctAnswer ?? '-') : `Correct Action: ${mistake.correctAnswer ?? '-'}`}
                 </div>
 
                 <div
@@ -124,15 +131,15 @@ function ArenaMistakeReviewModal({
                         letterSpacing: '0.04em',
                     }}
                 >
-                    {mistake.classification || 'Mistake'}
+                    {pt ? ({ wrong: 'Erro', inaccuracy: 'Imprecisão', blunder: 'Erro grave' }[mistake.classification] || 'Erro') : mistake.classification || 'Mistake'}
                     {mistake.evLossMeasured === true && Number.isFinite(mistake.evLoss)
                         ? ` | ${mistake.evLoss > 0 ? '-' : ''}${mistake.evLoss.toFixed(2)} BB`
-                        : ' | EV Unmeasured'}
+                        : pt ? ' | EV não medido' : ' | EV Unmeasured'}
                 </div>
 
                 {mistake.explanation && (
                     <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.5 }}>
-                        {mistake.explanation}
+                        {pt ? flopExplanationPt(mistake.explanation) : mistake.explanation}
                     </div>
                 )}
             </div>
@@ -148,7 +155,7 @@ function ArenaMistakeReviewModal({
                         cursor: idx === 0 ? 'not-allowed' : 'pointer',
                     }}
                 >
-                    Previous
+                    {pt ? 'Anterior' : 'Previous'}
                 </button>
                 <button
                     type="button"
@@ -160,7 +167,7 @@ function ArenaMistakeReviewModal({
                         cursor: idx >= mistakes.length - 1 ? 'not-allowed' : 'pointer',
                     }}
                 >
-                    Next
+                    {pt ? 'Próxima' : 'Next'}
                 </button>
                 <button
                     type="button"
@@ -172,7 +179,7 @@ function ArenaMistakeReviewModal({
                         color: '#EF4444',
                     }}
                 >
-                    Close
+                    {pt ? 'Fechar' : 'Close'}
                 </button>
             </div>
         </div>

@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 989,
-  "liveVerifiedTableCount": 987,
+  "tableCount": 995,
+  "liveVerifiedTableCount": 995,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -2002,6 +2002,40 @@
         "provider_qualified_reservation_microusd",
         "request_reservation_microusd",
         "updated_at"
+      ]
+    },
+    "cash_games": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "allow_second_feeder",
+        "bb",
+        "cap_mains",
+        "closed_at",
+        "closed_by",
+        "club_id",
+        "cluster_epoch",
+        "cluster_mode",
+        "created_at",
+        "created_by",
+        "enabled",
+        "handedness",
+        "id",
+        "last_tick_actions",
+        "last_tick_at",
+        "lightning_enabled",
+        "lightning_off_condition_since",
+        "lightning_on_condition_since",
+        "must_move",
+        "name",
+        "opening_hold_rested_until",
+        "opening_hold_since",
+        "ruleset_snapshot",
+        "sb",
+        "state",
+        "template_name",
+        "union_id",
+        "updated_at",
+        "variant"
       ]
     },
     "cashout_overdue_alert_deliveries": {
@@ -17761,6 +17795,17 @@
         "surface",
         "verification_status",
         "video_id"
+      ]
+    },
+    "ca_signup_bonus_reviews": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "decided_at",
+        "decided_by",
+        "decision",
+        "note",
+        "reason_at_review",
+        "user_id"
       ]
     }
   }

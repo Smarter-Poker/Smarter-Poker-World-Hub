@@ -25,8 +25,8 @@ export default function QuestionCardText({ text, titleCase = false }) {
         : <React.Fragment key={index}>{titleCase ? formatTrainingQuestionPrompt(token.text) : token.text}</React.Fragment>)}</>;
 }
 
-export function TrainingQuestionPrompt({ question }) {
-    return <div className={styles.prompt} data-training-question-text="true" data-training-structured-question="true" tabIndex={-1}>
-        {trainingQuestionParagraphs(question).map((paragraph, index) => <p key={index}><QuestionCardText text={paragraph} /></p>)}
+export function TrainingQuestionPrompt({ question, portugueseParagraphs }) {
+    return <div lang={portugueseParagraphs ? 'pt' : undefined} className={styles.prompt} data-training-question-text="true" data-training-structured-question="true" tabIndex={-1}>
+        {(portugueseParagraphs || trainingQuestionParagraphs(question)).map((paragraph, index) => <p key={index}><QuestionCardText text={paragraph} /></p>)}
     </div>;
 }

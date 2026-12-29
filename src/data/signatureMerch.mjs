@@ -382,7 +382,7 @@ const graphicApparel = [
   if (style === 'tee') {
     const faded = color === 'Faded Black';
     const blank = code.startsWith('R')
-      ? 'AS Colour 5082 oversized tee. Faded Black, Bone, Eucalyptus and Khaki in XS–3XL. Faded Coal, Grey, Indigo and White in S–3XL. Bella + Canvas 3001 Classic in 83 colors. Sizes vary by shade. Dry Fit A4 N3142 in all ten colors, S–4XL'
+      ? 'AS Colour 5082 oversized tee. Faded Black in XS–3XL, Faded Grey and Faded White in S–3XL. Classic and Dry Fit options include black, white, gray, navy and royal blue. Classic also comes in red. Sizes vary by fit'
       : faded ? 'AS Colour 5082 oversized tee, XS–3XL' : 'Bella + Canvas 3001 tee, S–2XL';
     const sleeve = faded ? 'faded-black' : code.toLowerCase();
     return {
@@ -409,11 +409,53 @@ const graphicApparel = [
 });
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
-export const signatureMerch = [
+export const merchArchive = [
   ...graphicApparel, ...laptopSleeves, ...duffelBags, ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
   ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];
+
+export const teeColors = {
+  "Classic": {
+    "Black": "#0c0c0c",
+    "White": "#ffffff",
+    "Athletic Heather": "#cececc",
+    "Navy": "#212642",
+    "True Royal": "#01408d",
+    "Red": "#d0071e"
+  },
+  "Oversized": {
+    "Faded Black": "#424242",
+    "Faded White": "#ffffff",
+    "Faded Grey": "#8c837e"
+  },
+  "Dry Fit": {
+    "Black": "#191919",
+    "White": "#ffffff",
+    "Graphite": "#818181",
+    "Navy": "#1f3045",
+    "Royal": "#1c5baa"
+  }
+};
+
+// Size-only listings retain their original photographs and fulfillment IDs in
+// the archive. Never present their artwork as printed on a different fabric.
+const hiddenFabrics = new Set([
+  'signature-tee-sand-black', 'signature-tee-forest-green-white',
+  'signature-hoodie-sand-black', 'signature-hoodie-forest-green-white',
+  'zip-sapphire-sandshell', 'warmup-07', 'long-sleeve-02', 'long-sleeve-05',
+  'graphic-tee-f24', 'graphic-tee-f26', 'graphic-tee-f27', 'graphic-tee-e24',
+  'graphic-tee-e26', 'graphic-tee-a04', 'graphic-tee-a05', 'graphic-tee-a10', 'graphic-tee-a11',
+]);
+export const signatureMerch = merchArchive.filter(item => !hiddenFabrics.has(item.key));
+
+// Only the R series has multiple fits and colors under one listing. The
+// provider label includes the fit, so do not match by a partial color name.
+export const hasFabricChoices = id => /^graphic-tee-r(0[1-9]|1[0-9]|2[0-3])$/.test(id);
+const basicOptions = new Set(Object.entries(teeColors).flatMap(([fit, colors]) =>
+  Object.keys(colors).map(color => fit + ' - ' + color)));
+export const isStoreOption = (id, color) =>
+  isApprovedMerch(id) && (!hasFabricChoices(id) || basicOptions.has(color));
 
 // Publication requires both design approval here and an active catalog row.
 // Historical orders resolve independently so retiring a design never erases a receipt.
@@ -421,9 +463,11 @@ const approvedDesigns = new Map(signatureMerch.map((item) => [item.key, item]));
 export const isApprovedMerch = (id) => approvedDesigns.has(id);
 export const approvedMerchById = (id) => approvedDesigns.get(id);
 
-export const isApprovedMerchLine = (item) =>
-  item?.type !== 'diamonds' && item?.type !== 'vip' &&
-  isApprovedMerch(item?.catalogId || String(item?.id || '').split('::')[0]);
+export const isApprovedMerchLine = (item) => {
+  if (item?.type === 'diamonds' || item?.type === 'vip') return false;
+  const id = item?.catalogId || String(item?.id || '').split('::')[0];
+  return isStoreOption(id, item?.variantColor || item?.variantLabel?.split?.(' / ')[0]);
+};
 
 export const isVisibleCartLine = (item) =>
   item?.type === 'diamonds' || item?.type === 'vip' || isApprovedMerchLine(item);
@@ -506,130 +550,17 @@ export const teeArt = {
 };
 
 // Printful 3001, 5082 and A4 N3142 catalog swatches. Availability is checked separately.
-export const teeColors = {
-  "Classic": {
-    "Aqua": "#008db5",
-    "Army": "#5f5849",
-    "Ash": "#f0f1ea",
-    "Asphalt": "#52514f",
-    "Athletic Heather": "#cececc",
-    "Autumn": "#c85313",
-    "Baby Blue": "#c7d7ef",
-    "Berry": "#c02773",
-    "Black": "#0c0c0c",
-    "Black Heather": "#0b0b0b",
-    "Brown": "#322622",
-    "Burnt Orange": "#ed8043",
-    "Cardinal": "#890c1e",
-    "Charity Pink": "#FF6284",
-    "Dark Grey": "#2A2929",
-    "Dark Grey Heather": "#3E3C3D",
-    "Forest": "#223e25",
-    "Gold": "#ff9e00",
-    "Heather Aqua": "#27a8c8",
-    "Heather Autumn": "#D5743F",
-    "Heather Brown": "#6A513A",
-    "Heather Carolina Blue": "#ABC3EF",
-    "Heather Clay": "#994836",
-    "Heather Columbia Blue": "#7D95E8",
-    "Heather Deep Teal": "#447085",
-    "Heather Dust": "#e5d9c9",
-    "Heather Emerald": "#1E2C1C",
-    "Heather Forest": "#425040",
-    "Heather Grass Green": "#477749",
-    "Heather Ice Blue": "#e8fdff",
-    "Heather Kelly": "#00a263",
-    "Heather Mauve": "#B2736F",
-    "Heather Midnight Navy": "#302d4b",
-    "Heather Mint": "#b2ebcf",
-    "Heather Natural": "#F9E9CF",
-    "Heather Navy": "#303643",
-    "Heather Olive": "#5c5531",
-    "Heather Orange": "#ff6f4e",
-    "Heather Orchid": "#c2878e",
-    "Heather Prism Dusty Blue": "#a5c8bc",
-    "Heather Prism Ice Blue": "#c3e2e3",
-    "Heather Prism Lilac": "#deafcd",
-    "Heather Prism Mint": "#aad5b9",
-    "Heather Prism Peach": "#f3c2b2",
-    "Heather Raspberry": "#d23d62",
-    "Heather Red": "#ed5359",
-    "Heather Slate": "#4C626E",
-    "Heather Team Purple": "#B680C1",
-    "Heather True Royal": "#536ba7",
-    "Heather Yellow Gold": "#FFB834",
-    "Kelly": "#1a9462",
-    "Leaf": "#5c9346",
-    "Light Blue": "#cfd5e1",
-    "Lilac": "#efbbe3",
-    "Maroon": "#721d37",
-    "Mauve": "#bf6e6e",
-    "Military Green": "#4d4c36",
-    "Mint": "#a5f4bd",
-    "Mustard": "#eda027",
-    "Natural": "#fef1d1",
-    "Navy": "#212642",
-    "Ocean Blue": "#a9dff6",
-    "Olive": "#5b642f",
-    "Orange": "#ff6f32",
-    "Oxblood Black": "#2c1013",
-    "Pebble": "#9a8479",
-    "Pink": "#fdbfc7",
-    "Red": "#d0071e",
-    "Sage": "#9eab96",
-    "Silver": "#e3e3dd",
-    "Soft Cream": "#e7d4c0",
-    "Soft Pink": "#ffd8e1",
-    "Solid White Blend": "#FCFCFC",
-    "Steel Blue": "#668ea7",
-    "Tan": "#ddb792",
-    "Teal": "#00e3cf",
-    "Team Purple": "#230f46",
-    "Toast": "#cf8d4c",
-    "True Royal": "#01408d",
-    "Turquoise": "#54d9eb",
-    "Vintage Black": "#151515",
-    "Vintage White": "#fcf4e8",
-    "White": "#ffffff",
-    "Yellow": "#ffd667"
-  },
-  "Oversized": {
-    "Faded Black": "#424242",
-    "Faded Bone": "#f3ede4",
-    "Faded Eucalyptus": "#d1cbad",
-    "Faded Khaki": "#dbc4a2",
-    "Faded White": "#ffffff",
-    "Faded Coal": "#484946",
-    "Faded Grey": "#8c837e",
-    "Faded Indigo": "#546274"
-  },
-  "Dry Fit": {
-    "Black": "#191919",
-    "Forest Green": "#00572f",
-    "Graphite": "#818181",
-    "Navy": "#1f3045",
-    "Purple": "#58367b",
-    "Royal": "#1c5baa",
-    "Safety Orange": "#ff4300",
-    "Safety Yellow": "#e6fe1a",
-    "Silver": "#e3e3e3",
-    "White": "#ffffff"
-  }
-};
-
 // Classic colors are published separately because availability and sleeve ink vary by shade.
 // Preview choices are never order identifiers. A purchasable SKU must still come from the live catalog.
 export function teeChoice(key, fit, color) {
-  if (!/^(signature|graphic)-tee-/.test(key) || !Object.hasOwn(teeColors, fit)) return null;
+  if (!isApprovedMerch(key) || !/^(signature|graphic)-tee-/.test(key) || !Object.hasOwn(teeColors, fit)) return null;
   const art = key.startsWith('signature-tee-') ? 40 : teeArt[key.slice(12)];
   if (!Number.isInteger(art) || !Object.hasOwn(teeColors[fit], color)) return null;
   const hex = teeColors[fit][color];
   const rgb = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
   const linear = rgb.map(c => c <= 10 ? c / 3294.6 : ((c / 255 + .055) / 1.055) ** 2.4);
   const light = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] > .179;
-  const release = /^graphic-tee-r(0[1-9]|1[0-9]|2[0-3])$/.exec(key);
-  const unavailable = fit === 'Classic' && color === 'Heather Prism Peach';
-  const published = Boolean(release && !unavailable && ['Classic', 'Oversized', 'Dry Fit'].includes(fit));
-  const photo = published && fit === 'Dry Fit' && color === 'Black' ? Number(release[1]) - 1 : null;
-  return { art, rgb, light, fit, color, hex, photo, published, unavailable };
+  const published = hasFabricChoices(key);
+  const photo = published && fit === 'Dry Fit' && color === 'Black' ? Number(key.slice(-2)) - 1 : null;
+  return { art, rgb, light, fit, color, hex, photo, published };
 }

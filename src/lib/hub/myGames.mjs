@@ -21,21 +21,16 @@ export function startsIn(startsAt, now = new Date(), { say, many, locale } = ENG
   if (!Number.isFinite(minutes) || minutes <= 0) return '';
   if (minutes < 60) return many(minutes, 'gMinutes');
   const clock = start.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-  return start.toDateString() === now.toDateString() ? clock : say('gTomorrow', clock);
+  if (start.toDateString() === now.toDateString()) return clock;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  return start.toDateString() === tomorrow.toDateString() ? say('gTomorrow', clock)
+    : start.toLocaleDateString(locale, { month: 'short', day: 'numeric' }) + ' ' + clock;
 }
 
-// Tables a club shares with its union are said to be the union's.
-// `brief` says the same on a phone, so a count is never cut in half.
-const clubDetail = ({ tables, seats, unionTables }, { say, many, locale }) => {
-  const count = some(tables);
-  const open = some(seats);
-  if (!count) return { detail: say('gLobby') };
-  const union = some(unionTables) >= count;
-  const shown = many(count, union ? 'gUnion' : 'gTables');
-  return {
-    detail: `${shown} · ${open ? many(open, 'gSeats') : say('gWait')}`,
-    brief: `${union ? say('gUnionShort', count.toLocaleString(locale)) : shown} · ${open ? many(open, 'gOpen') : say('gWaitShort')}`,
-  };
+const clubDetail = ({ cashGames, players }, { say, many }) => {
+  if (![cashGames, players].every(n => Number.isSafeInteger(n) && n >= 0)) return { detail: say('gLobby') };
+  return { detail: many(cashGames, 'gCash') + ' · ' + many(players, 'gPlayers'), counts: true };
 };
 const liveAt = (games, id) => games?.live?.[id] ?? (games?.club?.id === id ? games : {});
 
@@ -73,10 +68,13 @@ export function firstGame(offer) {
 }
 
 /** What the strip says on its own. It always says something true, so the art never moves for it. */
-function automatic(games, now, speech) {
+function automatic(games, now, speech, left) {
   const { say } = speech;
   if (!games || typeof games !== 'object') return waitingFor(speech);
-  const { club, seat, freeBuy, requests } = games;
+  const { club, seat, requests } = games;
+  const pinned = left?.kind === 'club' && !left.gone && !leftClub(left.id, games);
+  const selected = pinned ? left.id.slice(5) : club?.id;
+  const { nextEvent } = liveAt(games, selected);
   const entry = tournament(games.entered, now, speech);
   if (seat?.id) {
     return { kind: 'seat', main: { href: link('table', seat.id), title: say('gSeat'), detail: seat.name || say('gSeatHint') } };
@@ -86,13 +84,13 @@ function automatic(games, now, speech) {
     : { href: `${ARENA}/clubs-list?join=true`, title: say('gJoin'), detail: say('gJoinHint') };
   const waiting = some(requests?.toMe) && requests.clubId ? cashOuts(requests, some(requests.toMe), speech) : null;
   const first = firstGame(games.firstGame);
-  if (first && !entry) {
+  if (first && !entry && !pinned) {
     return { kind: 'first', main: { href: first.href, title: say('gFirst'), detail: say('gFirstHint', first.chips.toLocaleString(speech.locale), first.name || '') }, side: waiting ?? home };
   }
   // Inside the hour the tournament leads and the club moves over for it.
   if (entry && entry.minutes <= 60) return { kind: 'tournament', main: box(entry), side: waiting ?? home };
-  const when = freeBuy?.id ? startsIn(freeBuy.startsAt, now, speech) : '';
-  const side = waiting ?? (entry && box(entry)) ?? (club?.id && when ? { href: link('tournaments', freeBuy.id), title: say('gFree'), detail: when } : null);
+  const when = nextEvent?.id ? startsIn(nextEvent.startsAt, now, speech) : '';
+  const side = waiting ?? (entry && box(entry)) ?? (club?.id && when ? { href: link('tournaments', nextEvent.id), title: say('gEvent'), detail: when } : null);
   return { kind: club?.id ? 'club' : 'join', main: home, ...(side ? { side } : {}) };
 }
 
@@ -122,7 +120,7 @@ const NEEDED_MINUTES = 15;
 /** The strip with the player's own choices. A held seat, or a tournament about to start, comes first. */
 export function gamesStrip(games, now = new Date(), { left = null, right = null, words = null, language = 'en' } = {}) {
   const speech = speaker(words, language);
-  const auto = automatic(games, now, speech);
+  const auto = automatic(games, now, speech, left);
   const needed = auto.kind === 'seat' || (auto.kind === 'tournament' && tournament(games.entered, now, speech).minutes <= NEEDED_MINUTES);
   const mine = needed ? null : chosen(left, games, speech);
   const second = right === 'none' ? null : chosen(right, games, speech);

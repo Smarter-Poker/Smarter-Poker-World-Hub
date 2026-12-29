@@ -8,6 +8,7 @@
  * - Enhanced visual hierarchy
  */
 
+import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalHistory } from '../../hooks/useModalHistory';
@@ -674,10 +675,7 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                 {/* Hours below */}
                 {(() => {
                     if (openStatus?.always) return null;
-                    const hoursText = venue.hours_weekday || venue.hours_weekend
-                        ? [venue.hours_weekday && 'Weekdays: ' + venue.hours_weekday,
-                           venue.hours_weekend && 'Weekends: ' + venue.hours_weekend].filter(Boolean).join(' · ')
-                        : venue.hours;
+                    const hoursText = formatVenueHours(venue);
                     if (!hoursText) return null;
 
                     return (
