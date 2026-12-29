@@ -926,9 +926,13 @@ export function dailyUpdateRows(digest, opts = {}) {
             const ownerAttn = Array.isArray(digest?.attention)
                 ? digest.attention.filter((it) => it?.status !== 'fixed' && isOwnerActionAttentionItem(it)).length
                 : 0;
+            const audit = digest?.internal_email_audit;
+            const auditValue = audit?.ok
+                ? `${fmtInt(audit.total)} Sent (${fmtInt(audit.unexpected)} Unexpected)`
+                : '1 Daily Digest Email';
             return [
                 'Internal Alerts & Email Audit',
-                '1 Daily Digest Email',
+                auditValue,
                 `Probes: ${fmtInt(probeFailCount)} failures · Owner actions: ${fmtInt(ownerAttn)} · Total alerts tracked: ${fmtInt(totalAttn)} (standalone cron/Alertmanager/signup emails retired)`,
             ];
         })(),

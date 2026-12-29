@@ -9,7 +9,7 @@ import {
     RECURRENCE_WINDOW_DAYS,
 } from './alertRecurrence.mjs';
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
-import { providerSpend, stripeDailySummary, viewUrlFor } from './delivery.mjs';
+import { providerSpend, resendInternalEmailAudit, stripeDailySummary, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 import { summarizeFailedVipPromoAwards } from '../store/vipPromoReconciliation.mjs';
@@ -1610,13 +1610,28 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             }
         } catch { /* non-blocking weekly offerwall digest summary */ }
     }
-    const [costs, stripeSummary] = withCosts
+    const [costs, stripeSummary, emailAudit] = withCosts
         ? await Promise.all([
             providerSpend(day).catch(() => null),
             stripeDailySummary(day).catch(() => null),
+            resendInternalEmailAudit(day).catch(() => null),
         ])
-        : [null, null];
+        : [null, null, null];
     if (digest && stripeSummary) addStripeReconciliationAttention(digest, stripeSummary);
+    if (digest && emailAudit) {
+        digest.internal_email_audit = emailAudit;
+        if (emailAudit.ok && Number(emailAudit.unexpected) > 3) {
+            const sample = (emailAudit.sample_unexpected || []).slice(0, 3).join('; ');
+            pushAttention(digest, {
+                rule: 'internal_email_leak',
+                severity: 'warning',
+                status: 'not_picked_up',
+                title: `${emailAudit.unexpected} unexpected internal emails sent to admin@/support@ via Resend (${sample || 'check Resend logs'})`,
+                detail: emailAudit,
+                dispatch: false,
+            });
+        }
+    }
     return { digest, costs };
 }
 
