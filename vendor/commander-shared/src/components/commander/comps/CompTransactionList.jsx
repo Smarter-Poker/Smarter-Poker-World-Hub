@@ -1,18 +1,18 @@
 /**
  * CompTransactionList Component
- * Reference: IMPLEMENTATION_PHASES.md - Phase 5 / Phase 9 5-Locale Support
+ * Reference: IMPLEMENTATION_PHASES.md - Phase 5 / Phase 11 5-Locale & #SMARTERDESIGN Convergence
  * Dark industrial sci-fi gaming theme
  */
 import React from 'react';
-import { TrendingUp, Gift, Star, Settings, Clock, User } from 'lucide-react';
+import { TrendingUp, TrendingDown, RefreshCw, Gift, Clock, User } from 'lucide-react';
 
 const TRANSACTION_STYLES = {
-  earn: { icon: TrendingUp, color: '#10B981', label: 'Earned', labelKey: 'comp_tx_earned' },
-  redeem: { icon: Gift, color: '#1054AE', label: 'Redeemed', labelKey: 'comp_tx_redeemed' },
-  bonus: { icon: Star, color: '#2563EB', label: 'Bonus', labelKey: 'comp_tx_bonus' },
-  adjust: { icon: Settings, color: '#9FB3C8', label: 'Adjustment', labelKey: 'comp_tx_adjustment' },
+  earn: { icon: TrendingUp, color: '#F2F7FF', label: 'Earned', labelKey: 'comp_tx_earned' },
+  bonus: { icon: Gift, color: '#F2F7FF', label: 'Bonus', labelKey: 'comp_tx_bonus' },
+  redeem: { icon: TrendingDown, color: '#EF4444', label: 'Redeemed', labelKey: 'comp_tx_redeemed' },
+  adjust: { icon: RefreshCw, color: '#F2F7FF', label: 'Adjustment', labelKey: 'comp_tx_adjustment' },
   expire: { icon: Clock, color: '#6B7280', label: 'Expired', labelKey: 'comp_tx_expired' },
-  transfer: { icon: User, color: '#2563EB', label: 'Transfer', labelKey: 'comp_tx_transfer' },
+  transfer: { icon: User, color: '#F2F7FF', label: 'Transfer', labelKey: 'comp_tx_transfer' },
 };
 
 function CompTransactionList({
@@ -117,7 +117,7 @@ function CompTransactionList({
                     </div>
                     <div className="text-xs text-[#8FA6BE] truncate">
                       {tx.description || (tx.source_type === 'session'
-                        ? `${tx.hours_played?.toFixed(1)}h played`
+                        ? `${tx.hours_played?.toFixed(1)}h Played`
                         : localizedLabel
                       )}
                     </div>
@@ -126,7 +126,7 @@ function CompTransactionList({
                   {/* Amount */}
                   <div className="text-right flex-shrink-0">
                     <div className={`font-semibold ${
-                      isPositive ? 'text-green-400' : 'text-red-400'
+                      isPositive ? 'text-[#F2F7FF]' : 'text-red-400'
                     }`}>
                       {isPositive ? '+' : ''}${Math.abs(amount).toFixed(2)}
                     </div>
@@ -146,7 +146,7 @@ function CompTransactionList({
         <button
           onClick={onLoadMore}
           disabled={isLoading}
-          className="w-full min-h-[44px] py-3 text-center text-sm font-medium text-[#22D3EE] hover:bg-[#132240] rounded-lg transition-colors"
+          className="w-full min-h-[44px] py-3 text-center text-sm font-medium text-[#F2F7FF] hover:bg-[#132240] rounded-lg transition-colors"
         >
           {isLoading ? 'Loading...' : tr('comp_tx_load_more', 'Load More Transactions')}
         </button>
