@@ -16,6 +16,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { SITE_URL, ORGANIZATION_ID } from '../../src/lib/learn/learnSite.js';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -51,7 +52,7 @@ export async function getServerSideProps({ req, res, params, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: { report, venueStats: await getVenueStatsProps() } };
 }
 
@@ -535,6 +536,15 @@ function ResearchReportDetailPage({ report }) {
             variant="learn"
             label="Poker Research & Empirical Data"
             redirectPath="/research"
+          />
+          <NextStepSessionChain
+            heading="Explore More Smarter.Poker Research & Free Tools"
+            steps={[
+              { href: '/research', label: 'All Original Poker Research' },
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/auth/signup?redirect=/research&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="dataset-export"

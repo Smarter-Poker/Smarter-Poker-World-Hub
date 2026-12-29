@@ -24,6 +24,7 @@ export function ConversationItem({
     currentUserId, 
     onlineUsers, 
     isPinned,
+    depositRequest,
     onPin,
     onDelete,
     onBlock,
@@ -166,6 +167,10 @@ export function ConversationItem({
                     alignItems: 'center',
                     gap: 4,
                 }}>
+                    {depositRequest && <span style={{ background: depositRequest.unread ? '#0759af' : C.bg,
+                        color: depositRequest.unread ? '#fff' : C.text, fontSize: 12, borderRadius: 6, padding: '2px 5px' }}>
+                        {depositRequest.unread ? 'New Request' : 'Deposit'}
+                    </span>}
                     {isPinned && (
                         <svg width="12" height="12" viewBox="0 0 24 24" fill={C.blue} style={{ flexShrink: 0, opacity: 0.7 }}>
                             <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />

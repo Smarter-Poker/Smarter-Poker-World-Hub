@@ -5,6 +5,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { DAY_PASS_DIAMONDS, PASS_HOURS, TRAINING_FREE_LEVELS, allAccessSentence } from '../../src/content/product/passes.mjs';
@@ -441,6 +442,15 @@ function FeaturesIndexPage() {
             label="Smarter.Poker Features"
             redirectPath="/features"
           />
+          <NextStepSessionChain
+            heading="Start Using Smarter.Poker Free Today"
+            steps={[
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/poker-rooms', label: 'Browse Live U.S. Poker Rooms' },
+              { href: '/freerolls', label: '5 Free Daily Poker Freerolls' },
+              { href: '/auth/signup?redirect=/features&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
+          />
           <SmarterAccountUnlockGate
             variant="calculator-pro"
             context="features-index"
@@ -485,7 +495,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return {
     props: { venueStats: await getVenueStatsProps() },
   };
