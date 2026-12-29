@@ -55,7 +55,7 @@ async function nearby(supabase, city, state) {
     if (rooms.length > 0) {
         const { data, error } = await supabase
             .from('venue_daily_tournaments')
-            .select('id, venue_id, venue_name, tournament_name, start_time, day_of_week, event_date, is_recurring, last_scraped, scrape_timestamp')
+            .select('id, venue_id, venue_name, tournament_name, start_time, day_of_week, event_date, is_recurring, last_scraped, scrape_timestamp, flags')
             .in('venue_id', rooms.slice(0, SHOWN).map((room) => room.id)) // in-list: bounded by SHOWN, 8 rooms
             .eq('is_active', true)
             .eq('is_suppressed', false)
@@ -64,10 +64,7 @@ async function nearby(supabase, city, state) {
         const today = new Date().toISOString().slice(0, 10);
         tournaments = (data || [])
             .filter((row) => isServableDailyTournamentRow(row))
-            .filter((row) => {
-                const date = String(row.event_date || '').slice(0, 10);
-                return !date || date === '1970-01-01' || row.is_recurring === true || date >= today;
-            })
+            .filter((row) => row.event_date >= today)
             .slice(0, 12)
             .map(({ id, venue_id, venue_name, tournament_name, start_time, day_of_week }) => ({
                 id, venue_id, venue_name, tournament_name, start_time, day_of_week,

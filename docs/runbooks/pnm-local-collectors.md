@@ -493,8 +493,10 @@ generated four dates from each weekday. Bally's Lincoln therefore showed
 eight future events from two weekly rows. The daily collector now reads
 the actual calendar cells for regular events and exceptions alike. Only a
 dated record can reach the writer. A partial page cannot establish cancellation.
-After a full pass the existing sweep retires unverified generated rows, checking
-their flags again at write time. The accuracy check compares dates, times and
+Each live daemon cycle retires unverified generated dates before the first
+venue fetch. Deployments can interrupt a pass, so the end-of-cycle sweep
+also retries retirement. Both paths recheck flags and human verification
+at write time. Targeted and dry runs skip the global sweep. The accuracy check compares dates, times and
 buy-ins and returns a nonzero status for unread rooms.
 
 Each daily cycle includes eligible rooms with websites even if they have

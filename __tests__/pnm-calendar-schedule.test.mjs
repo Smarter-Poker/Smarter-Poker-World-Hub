@@ -14,8 +14,15 @@ test('public calendar selection accepts only bounded IDs and real dated occurren
   assert.doesNotMatch(query,/42.01|87.54|Private|Evening/);
   const selection=readTournamentSelection(parsed.get('tournament_ids'));
   assert.deepEqual([...selection.get(row.id)],['2027-01-04']);
-  const projected=calendarOccurrences({...row,is_recurring:true,event_date:null,day_of_week:'Monday'},selection,'2027-01-01',null);
-  assert.deepEqual(projected.map(t=>t.event_date),['2027-01-04']);
+  const rescheduled={...row,event_date:'2027-01-11',is_recurring:true};
+  assert.deepEqual(calendarOccurrences(rescheduled,selection,'2027-01-01',null),[rescheduled]);
+  for (const change of [{event_date:null},{event_date:'1970-01-01'},
+    {flags:['pnm_recurring_projection']},{flags:{pnm_recurring_projection:true}}]) {
+    const candidate={...row,is_recurring:true,day_of_week:'Monday',...change};
+    assert.deepEqual(calendarOccurrences(candidate,selection,'2027-01-01',null),[]);
+    assert.deepEqual(calendarOccurrences(candidate,null,'2027-01-01',null),[]);
+    assert.equal(tournamentSelectionQuery([candidate]),null);
+  }
   assert.equal(calendarOccurrences({...row,id:'998'},selection,'2027-01-01',null).length,0);
   for (const patch of [{id:'bad'},{event_date:'2027-02-29'},{is_private:true},{home_group_id:4},{venueType:'Home Game'},{venue_type:'home_group'}]) {
     assert.equal(tournamentSelectionQuery([row,{...row,...patch}]),null);
@@ -66,7 +73,8 @@ test('offline schedules must match the selected date and state and cannot expand
   const {offlineStateSchedule} = await import('../src/lib/poker-near-me/calendarSchedule.mjs');
   const params = new URLSearchParams('state=IL&day=Monday&exact_date=2027-01-04&compact=1');
   const local = {...row, state:'IL'};
-  const pack = {stateCode:'IL', tournaments:[local,{...row,state:'NV'},{...local,event_date:'2027-01-11'},{...local,is_private:true}]};
+  const pack = {stateCode:'IL', tournaments:[local,{...row,state:'NV'},{...local,event_date:'2027-01-11'},{...local,is_private:true},
+    {...local,flags:['pnm_recurring_projection']}]};
   assert.deepEqual(offlineStateSchedule(pack,params).tournaments,[local]);
   assert.equal(offlineStateSchedule({...pack,stateCode:'NV'},params),null);
   for (const key of ['venue','radius','minBuyin','game_type']) {

@@ -1,5 +1,6 @@
-import { calendarDay, calendarStart, calendarStatus, privateCalendarEntry, tournamentSelectionQuery } from './calendarSchedule.mjs';
-import { addDaysToIsoDate, weekdayOfIsoDate, venueTodayIso } from './pnmToday.mjs';
+import { calendarStart, calendarStatus, privateCalendarEntry, tournamentSelectionQuery } from './calendarSchedule.mjs';
+import { weekdayOfIsoDate } from './pnmToday.mjs';
+import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 
 const DAY = 86400000;
 
@@ -13,34 +14,20 @@ export function alertGameMatches(types, gameType) {
     (type === 'Omaha Hi-Lo' && ['plo8','omaha 8','omaha hi/lo'].includes(game)));
 }
 
-// Both preview surfaces use a real occurrence, never the viewer's weekday.
-// The daily feed resolves recurring dates. Only the raw database reader should
-// generate occurrences, and only from a recently observed recurring schedule.
+// A weekday alone cannot establish an alert, even on a fresh raw database row.
 export function alertOccurrences(row, room, now, raw = false) {
   if (!row || !Number.isFinite(now) || privateCalendarEntry(row) || privateCalendarEntry(room) ||
       calendarStatus(row) !== 'CONFIRMED' || row.is_cancelled || row.is_canceled ||
       /^(completed|expired|deleted)$/i.test(row.status || '')) return [];
-  const date = calendarDay(row.event_date);
-  if (raw && (row.is_recurring || row.flags?.pnm_recurring_projection || (Array.isArray(row.flags) && row.flags.includes('pnm_recurring_projection')) || !date)) {
+  if (!hasPublishedTournamentDate(row)) return [];
+  if (raw && row.is_recurring) {
     const observed = Date.parse(row.last_scraped || row.scrape_timestamp || '');
     if (!(observed >= now - 30*DAY && observed <= now)) return [];
   }
-  let dates = [date];
-  if (!date) {
-    if (!raw || !row.is_recurring || (row.event_date && row.event_date !== '1970-01-01')) return [];
-    const today = venueTodayIso({...room,timezone:row.timezone || room?.timezone},new Date(now));
-    const token = String(row.day_of_week || '').trim().toLowerCase();
-    dates = [today,addDaysToIsoDate(today,1),addDaysToIsoDate(today,2)].filter(day=>{
-      const name = weekdayOfIsoDate(day)?.toLowerCase();
-      return token === 'daily' || token === name || token === name?.slice(0,3);
-    });
-  }
-  return dates.flatMap(day=>{
-    const event = {...row,event_date:day,day_of_week:weekdayOfIsoDate(day)};
-    const start = calendarStart(event,room);
-    if (!start || start.instant <= now || start.instant > now + DAY) return [];
-    return [{event,at:start.instant}];
-  });
+  const event = {...row,day_of_week:weekdayOfIsoDate(row.event_date)};
+  const start = calendarStart(event,room);
+  if (!start || start.instant <= now || start.instant > now + DAY) return [];
+  return [{event,at:start.instant}];
 }
 
 // Only an explicit click opens the calendar. This constructs an href and

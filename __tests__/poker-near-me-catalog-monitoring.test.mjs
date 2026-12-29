@@ -716,11 +716,11 @@ test('daily readers bind requested days to one date and suppress stale recurrenc
   // 2026-11-29: a day binds each row to its VENUE's date (one candidate date,
   // or two around midnight), read through dailyTournamentServing.mjs.
   assert.match(dailyApi, /query\.eq\('event_date', candidateDates\[0\]\)/);
-  assert.match(dailyApi, /\.or\('event_date\.is\.null,event_date\.eq\.1970-01-01'\)/);
-  assert.match(dailyApi, /fetchAllDailyTournamentRows\(\(\) => buildTournamentQuery\('recurring'\)\)/);
+  assert.doesNotMatch(dailyApi, /\.or\('event_date\.is\.null,event_date\.eq\.1970-01-01'\)/);
+  assert.doesNotMatch(dailyApi, /fetchAllDailyTournamentRows\(\(\) => buildTournamentQuery\('recurring'\)\)/);
   assert.match(dailyApi, /qualifyDailyTournamentRows\(textSafeRows, \{/);
-  assert.match(servingHelper, /projectDailyTournamentDate\(row, target\)/);
-  assert.match(dataHelper, /event_date: targetDate, is_recurring: true/);
+  assert.match(servingHelper, /!hasPublishedTournamentDate\(row\)/);
+  assert.match(dataHelper, /!hasPublishedTournamentDate\(row\)/);
   assert.doesNotMatch(dailyApi, /event_date\.eq\.\$\{cleanExactDate\},day_of_week/);
   assert.match(dailyApi, /stale_recurring_schedules_suppressed/);
   assert.match(calendarApi, /isServableDailyTournamentRow\(t\)/);

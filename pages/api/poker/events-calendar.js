@@ -91,32 +91,6 @@ function getDateKey(date) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-/**
- * Project recurring day_of_week onto actual dates in [startDate, endDate].
- * For wide ranges (> SMART_AGG_THRESHOLD days), returns only the FIRST
- * occurrence to prevent billions of rows.
- */
-function projectDayToDate(dayOfWeek, startDate, endDate, smartAgg = false) {
-  const dayLower = (dayOfWeek || '').toLowerCase().trim();
-  const dates = [];
-
-  const isDaily = dayLower === 'daily';
-  const targetDayIdx = isDaily ? -1 : DAYS_ORDER.indexOf(dayLower);
-
-  if (!isDaily && targetDayIdx === -1) return dates;
-
-  const current = new Date(startDate);
-  while (current <= endDate) {
-    if (isDaily || current.getDay() === targetDayIdx) {
-      dates.push(getDateKey(current));
-      // In smart-aggregation mode, only return the NEXT single occurrence
-      if (smartAgg) break;
-    }
-    current.setDate(current.getDate() + 1);
-  }
-  return dates;
-}
-
 // Haversine distance in miles
 function haversineMi(lat1, lng1, lat2, lng2) {
   if (lat1 == null || lng1 == null || lat2 == null || lng2 == null || isNaN(lat1) || isNaN(lng1) || isNaN(lat2) || isNaN(lng2)) return Infinity;
@@ -450,20 +424,14 @@ async function handler(req, res) {
       if (safeCity) query = query.ilike('city', `%${safeCity}%`);
       return query;
     };
-    const buildDailyBaseQuery = (rowMode = 'all') => {
+    const buildDailyQuery = () => {
       let query = sb.from('venue_daily_tournaments')
-        // Keep `is_recurring`: expanded child rows have concrete dates but
-        // still depend on the freshness of their weekly source template.
         .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, level_duration_minutes, blind_levels, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, parent_tournament_id, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
         .eq('is_active', true)
         .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .order('id', { ascending: true });
-      if (rowMode === 'dated') {
-        query = query.gte('event_date', rangeStartKey).lte('event_date', rangeEndKey);
-      } else if (rowMode === 'recurring') {
-        query = query.or('event_date.is.null,event_date.eq.1970-01-01');
-      }
+      query = query.gte('event_date', rangeStartKey).lte('event_date', rangeEndKey);
       const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
       const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
       if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', Math.min(parsedMinBuyin, 10000000));
@@ -475,8 +443,6 @@ async function handler(req, res) {
       }
       return query;
     };
-    const buildDailyQuery = () => buildDailyBaseQuery('dated');
-    const buildDailyRecurringQuery = () => buildDailyBaseQuery('recurring');
     const buildSeriesQuery = () => {
       let query = sb.from('poker_series')
         .select('id, series_uid, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
@@ -564,18 +530,7 @@ async function handler(req, res) {
     ] = await Promise.all([
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
       includeDaily
-        ? Promise.all([
-            runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 6 })),
-            runSafeFetch(() => fetchAllRows(buildDailyRecurringQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 6 })),
-          ]).then(([datedRes, recRes]) => {
-            if (datedRes?.__threw) return datedRes;
-            if (recRes?.__threw) return recRes;
-            return {
-              rows: [...(datedRes?.rows || []), ...(recRes?.rows || [])],
-              error: datedRes?.error || recRes?.error || null,
-              truncated: Boolean(datedRes?.truncated || recRes?.truncated),
-            };
-          })
+        ? runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 6 }))
         : Promise.resolve(null),
       includeSeries ? runSafeFetch(() => fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
       includeSeries ? runSafeFetch(() => fetchAllRows(buildTournamentSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
@@ -626,7 +581,7 @@ async function handler(req, res) {
     };
 
     // ──────────────────────────────────────────────────────────────
-    // SOURCE 1: Daily Tournaments (recurring + dated)
+    // SOURCE 1: Daily Tournaments (published dates)
     // ──────────────────────────────────────────────────────────────
     let dailyEvents = [];
     if (includeDaily) {
@@ -674,14 +629,6 @@ async function handler(req, res) {
               if (t.event_date >= rangeStartKey && t.event_date <= rangeEndKey) {
                 eventDates.push(t.event_date);
               }
-            } else {
-              // For long ranges: show only first occurrence per recurring tournament.
-              // Project from the venue's own today when its day is ahead of the
-              // range start, so the first occurrence is never an expired one.
-              const projectionStart = venueToday && venueToday > rangeStartKey
-                ? isoDateToLocalDate(venueToday)
-                : rangeStart;
-              eventDates = projectDayToDate(t.day_of_week, projectionStart, rangeEnd, useSmartAgg);
             }
             // A date that is over at the venue is never served.
             if (venueToday) eventDates = eventDates.filter(eDate => String(eDate).slice(0, 10) >= venueToday);
@@ -1193,7 +1140,7 @@ async function handler(req, res) {
     }
 
     // [EC-DAY FIX] The documented ?day= filter was parsed but never applied —
-    // callers asking for Monday got every weekday back. Filter the projected
+    // callers asking for Monday got every weekday back. Filter the published
     // dates by weekday (noon-UTC anchor so the date never drifts a day).
     const requestedDayIdx = day && day !== 'all'
       ? DAYS_ORDER.indexOf(String(day).toLowerCase().trim())

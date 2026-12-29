@@ -252,7 +252,23 @@ export function interruptedChoices(record,user,group,now=Date.now()) {
 
 // Host-only planning signals. Missing or stale inputs must not turn into
 // a claim of publication, a seat promise or an invented approval.
-export function roomHealth(group, upcoming, members, status, stale, now=Date.now()) {
+// State defaults are guidance. A host can confirm a different local
+// zone for a border town. Never silently change existing event times.
+export function roomClock(group, venueTimeZone) {
+  const suggested = group?.state && typeof venueTimeZone === 'function'
+    ? venueTimeZone({state:group.state}) : null;
+  const valid = safeZone(group?.timezone);
+  const mismatch = Boolean(valid && suggested && suggested !== group.timezone);
+  return {suggested, valid, mismatch, ready:valid && !mismatch};
+}
+
+export function changesAutomaticSchedule(group, changes) {
+  return group?.auto_generate_games === true && Object.keys(changes).some(key =>
+    ['auto_generate_games','auto_generate_weeks_ahead','calendar_anchor','calendar_skip',
+      'frequency','typical_time','typical_day','timezone','state'].includes(key));
+}
+
+export function roomHealth(group, upcoming, members, status, stale, now=Date.now(), venueTimeZone) {
   const profile=['name','description','default_game_type','max_players','timezone'];
   const missing=profile.filter(key=>!String(group?.[key]??'').trim());
   const lifecycle=stale?'Refresh Required':group?.is_active===false?'Inactive':
@@ -261,6 +277,7 @@ export function roomHealth(group, upcoming, members, status, stale, now=Date.now
   const issues=[];
   if (!stale) {
     if (missing.length) issues.push(['Complete '+missing.map(k=>fields[k]).join(', '),'profile']);
+    if (!roomClock(group,venueTimeZone).ready) issues.push(['Review The Saved Room Time Zone','hg-setting-zone']);
     if (!upcoming.length) issues.push(['No Upcoming Game','events']);
     if (group?.visibility==='public' && lifecycle!=='Listed') issues.push(['Review Public Discovery','listing']);
     const pendingRequests = members.filter(m => m.status === 'pending').length;
@@ -363,7 +380,7 @@ export function calendarProblem(row,changes) {
     const skip=row.calendar_skip?String(row.calendar_skip).split(','):[];
     if (skip.length>84 || !skip.every(calendarDate) || new Set(skip).size!==skip.length) return 'Choose Up To 84 Different Dates To Skip.';
   }
-  if (!row.auto_generate_games || !Object.keys(changes).some(k=>['calendar_anchor','auto_generate_games','frequency','typical_time','typical_day','timezone'].includes(k))) return '';
+  if (!changesAutomaticSchedule(row, changes)) return '';
   if (!['weekly','biweekly','monthly'].includes(row.frequency) || !row.typical_day || !row.typical_time || !safeZone(row.timezone)) return 'Choose Room Days, Time, Time Zone And A Recurring Cadence.';
   if (row.frequency!=='weekly' && !row.calendar_anchor) return 'Choose A First Date To Set The Week Of The Series.';
   return '';

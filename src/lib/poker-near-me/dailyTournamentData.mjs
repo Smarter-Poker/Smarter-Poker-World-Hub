@@ -1,3 +1,4 @@
+import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 import {
   classifyScraperMetricOutcome,
   parseScraperStatusReason,
@@ -293,9 +294,8 @@ export function matchesHomeGameTournamentFilters(homeGame, {
 }
 
 /**
- * Recurring schedules are only safe to project while their source evidence is
- * recent. A dated one-off remains tied to the date printed by its source, but
- * an old weekly template would otherwise manufacture new future occurrences
+ * A weekday alone never establishes an occurrence. Dated recurring
+ * records also expire so a template cannot remain current
  * forever. Unknown or invalid verification timestamps therefore fail closed.
  */
 export function isRecurringScheduleRow(row) {
@@ -312,24 +312,13 @@ export function isServableDailyTournamentRow(
   nowMs = Date.now(),
   maxRecurringAgeMs = DAILY_RECURRING_MAX_AGE_MS,
 ) {
+  if (!hasPublishedTournamentDate(row)) return false;
   if (!isRecurringScheduleRow(row)) return true;
 
   const verifiedAt = row?.last_scraped || row?.scrape_timestamp;
   const verifiedMs = verifiedAt ? Date.parse(verifiedAt) : Number.NaN;
   if (!Number.isFinite(verifiedMs) || verifiedMs > nowMs) return false;
   return nowMs - verifiedMs <= maxRecurringAgeMs;
-}
-
-/**
- * Bind an undated recurring template to the date requested by the caller.
- * Both NULL and 1970-01-01 are established storage representations for an
- * undated template. Concrete dated rows keep their source date unchanged.
- */
-export function projectDailyTournamentDate(row, targetDate) {
-  if (!row || !targetDate) return row;
-  const storedDate = String(row.event_date || '').slice(0, 10);
-  if (storedDate && storedDate !== '1970-01-01') return row;
-  return { ...row, event_date: targetDate, is_recurring: true };
 }
 
 export function isValidIsoDate(value) {
@@ -475,11 +464,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now(), venueDay = 
       || !isServableDailyTournamentRow(row, nowMs)
       || !isServableDailyTournamentStartTime(row, nowMs)) return [];
     const eventDate = String(row.event_date || '').slice(0, 10);
-    if (!isRecurringScheduleRow(row)) {
-      const parsed = Date.parse(`${eventDate}T00:00:00Z`);
-      if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== eventDate
-        || eventDate < (venueDay?.(row) || today)) return [];
-    }
+    if (eventDate < (venueDay?.(row) || today)) return [];
     return [{ ...row, tournament_name: name }];
   });
 }
@@ -500,8 +485,7 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
       'game_type', 'format', 'guaranteed', 'event_date']) {
       schedule[field] = row[field] ?? null;
     }
-    schedule.day_of_week = isRecurringScheduleRow(row)
-      ? row.day_of_week ?? null : String(row.event_date).slice(0, 10);
+    schedule.day_of_week = String(row.event_date).slice(0, 10);
     schedules.push(schedule);
   }
   return schedules.length ? [{ source_url: qualified[0].source_url || null, schedules }] : [];

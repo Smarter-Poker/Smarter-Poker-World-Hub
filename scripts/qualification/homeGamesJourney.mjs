@@ -59,6 +59,35 @@ try {
         await page.goto(room+'/manage?tab=settings',{waitUntil:'domcontentloaded'});
         await capacity.waitFor();
       });
+      await check('automatic schedule clock review and discard',async()=>{
+        // Stage a mismatch only in the isolated host form. Never enable
+        // recurring games or save a change to the production fixture.
+        const zone=page.locator('#hg-setting-zone');
+        const original=await zone.inputValue();
+        const calendar=page.locator('#hg-setting-automatic');
+        const confirm=page.locator('#hg-confirm-room-clock');
+        const save=page.locator('#hg-review button[type="submit"]');
+        assert.equal(await calendar.isChecked(),false);
+        await zone.fill('America/New_York');
+        await page.locator('#hg-setting-frequency').selectOption('weekly');
+        await page.locator('#hg-setting-days').fill('Friday');
+        await page.locator('#hg-setting-time').fill('19:00');
+        await page.locator('summary').filter({hasText:/Automatic Scheduling/i}).click();
+        await calendar.check();
+        await confirm.waitFor();
+        assert.ok(await save.isDisabled());
+        await confirm.check();
+        assert.ok(await save.isEnabled());
+        await page.locator('#hg-setting-days').fill('Thursday');
+        assert.ok(await save.isDisabled());
+        await page.locator('#hg-use-area-zone').click();
+        assert.equal(await zone.inputValue(),'America/Chicago');
+        assert.equal(await confirm.count(),0);
+        await page.getByRole('button',{name:/^Discard Edits$/i}).click();
+        assert.equal(await zone.inputValue(),original);
+        assert.equal(await calendar.isChecked(),false);
+        assert.ok(await save.isDisabled());
+      });
     } else {
       // Only an explicit private walkthrough can write a message. Obtain
       // the thread from the actual room button. Never accept a recipient

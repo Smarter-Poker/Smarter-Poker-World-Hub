@@ -5,6 +5,7 @@ import UniversalHeader from '../ui/UniversalHeader';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from './SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
+import NextStepSessionChain from './NextStepSessionChain';
 import CarriedComparison from './CarriedComparison';
 import CompetitorSources from '../compare/CompetitorSources';
 import { competitorSourcesMarkdown } from '../../content/compare/competitorSources.mjs';
@@ -296,6 +297,14 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
             ))}
           </div>
         </section>
+
+        <NextStepSessionChain
+          heading="Recommended Next Step On Smarter.Poker"
+          steps={[
+            ...(Array.isArray(guide.relatedLinks) ? guide.relatedLinks.slice(0, 3) : []),
+            { href: `/auth/signup?redirect=${encodeURIComponent(guide.canonical || '/club-commander')}&src=session-chain`, label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
 
         {unlockGateSlot || (
           <SmarterAccountUnlockGate

@@ -3,7 +3,7 @@ import { locationQuery, localRows } from '../../../src/lib/poker-near-me/localDi
  * Daily Tournaments API
  *
  * Source: venue_daily_tournaments table (several hundred venues, several thousand served rows)
- * Live-scraped data by tournament-schedule-daemon (72h cycle)
+ * Live-scraped data by tournament-schedule-daemon (24h cycle)
  *
  * Endpoints:
  *   GET /api/poker/daily-tournaments - Get daily tournament schedules
@@ -46,7 +46,6 @@ import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePri
 import {
   anchorDateForTimeZone,
   candidateAnchorDates,
-  candidateAnchorWeekdays,
   collapseDuplicateDailyTournaments,
   homeGameServesAnchor, homeGameTournamentZone, listedHomeGameTournaments,
   parseStartWindow,
@@ -208,7 +207,6 @@ async function handler(req, res) {
           const targetDateStr = anchorDateForTimeZone(anchor, PNM_DEFAULT_TIME_ZONE, now);
           const targetDay = targetDateStr ? weekdayOfIsoDate(targetDateStr) : 'all';
           const candidateDates = candidateAnchorDates(anchor, now);
-          const candidateWeekdays = candidateAnchorWeekdays(anchor, now);
 
           const canUseRouteCache = !scope && !req.query._rt && !startWindow.window;
           const dtCacheKey = canUseRouteCache
@@ -352,11 +350,6 @@ async function handler(req, res) {
                       ? query.in('venue_id', stateVenueIds)
                       : query.eq('venue_id', -1);
               }
-              // Concrete rows and undated templates are queried independently.
-              // This keeps the exact-date predicate strict while preserving
-              // the small set of fresh schedules written as templates by
-              // non-daemon sources.
-              //
               // A day request reads every date the anchor can mean at some US
               // venue right now (one date, or two around midnight); each row is
               // then bound to its own venue's date by qualifyDailyTournamentRows.
@@ -365,15 +358,6 @@ async function handler(req, res) {
                       ? query.eq('event_date', candidateDates[0])
                       // in-list: bounded one date per US zone (US_SCHEDULE_TIME_ZONES, 8; 2 in practice)
                       : query.in('event_date', candidateDates);
-              } else if (rowMode === 'recurring') {
-                  const weekdayFilter = candidateWeekdays
-                      .map(weekday => `day_of_week.ilike.${weekday}`)
-                      .concat('day_of_week.ilike.daily')
-                      .join(',');
-                  query = query
-                      .or('event_date.is.null,event_date.eq.1970-01-01')
-                      .eq('is_recurring', true)
-                      .or(weekdayFilter);
               }
               // in-list: bounded venue_ids is validated to at most 300 ids above
               if (requestedVenueIds) query = query.in('venue_id', requestedVenueIds);
@@ -407,14 +391,8 @@ async function handler(req, res) {
 
           let scheduleResult;
           if (isSpecificDay) {
-              const [datedResult, recurringResult] = await Promise.all([
-                  fetchAllDailyTournamentRows(() => buildTournamentQuery('dated')),
-                  fetchAllDailyTournamentRows(() => buildTournamentQuery('recurring')),
-              ]);
-              scheduleResult = combineDailyTournamentQueryResults({
-                  dated: datedResult,
-                  recurring: recurringResult,
-              });
+              const dated = await fetchAllDailyTournamentRows(() => buildTournamentQuery('dated'));
+              scheduleResult = combineDailyTournamentQueryResults({ dated });
           } else {
               const allResult = await fetchAllDailyTournamentRows(
                   () => buildTournamentQuery('all'),
