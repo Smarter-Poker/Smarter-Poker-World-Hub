@@ -243,3 +243,12 @@ test('Home Games guests see paid hosting terms and return to the Commander acces
     }
   }
 });
+
+test('the global guest offer tracks the Home Games plan and return path',async()=>{
+  const {guestOfferForPath}=await import('../src/lib/seo/guestOffers.mjs');
+  const {HOME_GAME_PRICE,HOME_GAME_BENEFITS,HOME_GAME_HOST}=await import('../src/lib/home-games/signupIntent.mjs');
+  const offer=guestOfferForPath('/hub/home-games');
+  assert.equal(offer.subtitle,HOME_GAME_PRICE);
+  assert.equal(offer.redirectPath,HOME_GAME_HOST);
+  assert.deepEqual(offer.benefits,HOME_GAME_BENEFITS);
+});

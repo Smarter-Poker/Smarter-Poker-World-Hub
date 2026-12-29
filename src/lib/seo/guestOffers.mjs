@@ -1,4 +1,3 @@
-import { HOME_GAME_BENEFITS, HOME_GAME_HOST, HOME_GAME_PRICE } from '../home-games/signupIntent.mjs';
 /**
  * The one place that decides which signup offer a signed-out visitor sees.
  *
@@ -171,9 +170,15 @@ const OFFERS = [
     line: 'Plan Your Next Home Game With Club Commander',
     cta: 'Host A Home Game',
     unlockKey: 'home-game-host',
-    subtitle: HOME_GAME_PRICE,
-    benefits: HOME_GAME_BENEFITS,
-    redirectPath: HOME_GAME_HOST,
+    // This copy ships on every page. A contract test compares it to the
+    // current plan without importing billing or host access into _app.
+    subtitle: 'Free Player Account. Club Commander Hosting Costs $1 For The First Month, Then $49 Monthly.',
+    benefits: [
+      'Schedule Games And Manage RSVPs',
+      'Show Only A General Area On The Map',
+      'Players Contact The Host Directly For The Address',
+    ],
+    redirectPath: '/hub/commander/home-games?host=1',
   },
   {
     id: 'bankroll',

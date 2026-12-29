@@ -32,7 +32,7 @@ import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { resolveCommanderHref } from '../../../../src/lib/commander/openClubCommander';
 
 const HOME_GAMES = '/hub/commander/home-games';
-const LOGIN_FOR_CODE = '/auth/login?redirect=' + encodeURIComponent(HOME_GAMES + '?join=1');
+const loginFor = destination => '/auth/login?redirect=' + encodeURIComponent(destination);
 const REGISTER = '/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate';
 
 // Only a room identifier may survive sign-in. Never send an invite code,
@@ -288,7 +288,7 @@ export default function PlayerHomeGamesHub() {
       const authUser = await ensureAuthReady(supabase);
       if (!sameViewer()) return;
       if (!authUser || (authUser.id || authUser.user_id) !== actor) {
-        router.push(LOGIN_FOR_CODE);
+        router.push(loginFor(HOME_GAMES + '?join=1'));
         return;
       }
       const token = await getFreshAccessToken();
@@ -364,7 +364,7 @@ export default function PlayerHomeGamesHub() {
   const handleJoinGame = async (game) => {
     const destination = roomPath(game);
     const authUser = await ensureAuthReady(supabase);
-    router.push(authUser ? destination : '/auth/login?redirect='+encodeURIComponent(destination));
+    router.push(authUser ? destination : loginFor(destination));
   };
 
   const startHosting = useCallback(async (resume=false) => {
@@ -717,7 +717,7 @@ export default function PlayerHomeGamesHub() {
                 {user?.id ? 'Enter The Invite Code Or Club Code Shared By The Host' : 'Sign In Before Entering Your Private Code.'}
               </p>
               {!user?.id ? <div className="flex gap-2 mt-4">
-                <button type="button" ref={joinDialog.initialFocusRef} className="cmd-btn cmd-btn-primary flex-1" onClick={() => router.push(LOGIN_FOR_CODE)}>Sign In</button>
+                <button type="button" ref={joinDialog.initialFocusRef} className="cmd-btn cmd-btn-primary flex-1" onClick={() => router.push(loginFor(HOME_GAMES + '?join=1'))}>Sign In</button>
                 <button type="button" className="cmd-btn cmd-btn-secondary flex-1" onClick={() => setShowJoinModal(false)}>Cancel</button>
               </div> : <React.Fragment>
               <label htmlFor="home-games-join-code" className="sr-only">Invite Or Club Code</label>
