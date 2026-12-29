@@ -1377,3 +1377,20 @@ test('a restored public page loses access on a paused listing or unverified resp
   dispose();
   assert.deepEqual(Object.keys(listeners),[]);
 });
+
+test('listing the same room twice never gives a second pin or raw coordinates', async()=>{
+  const tables={commander_home_groups:[publicGroupFixture],social_pages:[publicPageFixture]};
+  const pins=[];
+  for(const id of ['ev1','ev2']){
+    tables.commander_home_games=[{id,group_id:'group-a',status:'scheduled',max_players:8,
+      scheduled_date:new Date(Date.now()+3*86400000).toISOString().slice(0,10),
+      approximate_lat:41.67321,approximate_lng:-87.51234}];
+    const profile=await runPublicHomeGameHandler('pages/api/public/home-games/[slug].js',tables,{slug:'scoped-game'});
+    const {approximate_lat:lat,approximate_lng:lng}=profile.body.data.upcoming_games[0];
+    assert.ok(Number.isFinite(lat)&&Number.isFinite(lng));
+    assert.notEqual(lat,41.67321);
+    assert.notEqual(lng,-87.51234);
+    pins.push([lat,lng]);
+  }
+  assert.deepEqual(pins[0],pins[1]);
+});
