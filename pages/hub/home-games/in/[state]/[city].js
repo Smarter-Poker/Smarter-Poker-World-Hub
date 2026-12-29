@@ -390,6 +390,27 @@ export default function HomeGamesByCity({
           title={`Poker Home Games In ${cityTitle}, ${stateCode} RSS - Smarter.Poker`}
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title={`Poker Home Games In ${cityTitle}, ${stateCode} JSON Feed - Smarter.Poker`}
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: `Poker Home Games In ${cityTitle}, ${stateCode}`,
+              url: canonical,
+              speakable: {
+                '@type': 'SpeakableSpecification',
+                cssSelector: ['h1', '#home-games-city-faq'],
+              },
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

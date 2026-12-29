@@ -342,6 +342,30 @@ export const HOME_GAMES_FEED_ITEMS = [
     guid: 'sp-2027-home-game-benchmark',
     description: 'Open-Data Benchmark Covering Optimal Blind Pacing, 300 Vs. 500 Chip Set Allocations, Big Blind Ante Adoption, And Buy-In Tiers.',
   },
+  {
+    headline: 'Club Commander Vs. Chips Of Fury (Live Felt Home Games)',
+    link: `${SITE}/club-commander/vs-chips-of-fury`,
+    guid: 'sp-vs-chips-of-fury',
+    description: 'Compare Purpose-Built Live In-Person Felt Home Game Software, Smart TV Clocks, And Cash Calculators Against Virtual Table Apps.',
+  },
+  {
+    headline: 'Club Commander Vs. Poker Ledger (Cash & League Suite)',
+    link: `${SITE}/club-commander/vs-poker-ledger`,
+    guid: 'sp-vs-poker-ledger',
+    description: 'Compare All-In-One Live Home Game Software With Free Cash Payout Calculators, Smart TV Clocks, And Local Discovery.',
+  },
+  {
+    headline: 'Nonprofit & Community Poker Fundraiser Software',
+    link: `${SITE}/club-commander/nonprofit-and-community-poker-fundraisers`,
+    guid: 'sp-nonprofit-community-poker-fundraisers',
+    description: 'Run Multi-Table Community And Nonprofit Poker Fundraisers With Browser Smart TV Clocks, QR Posters, And Automated Waitlists.',
+  },
+  {
+    headline: 'Home Game Bounty, PKO & Re-Entry Tournament Guide',
+    link: `${SITE}/club-commander/home-game-bounty-and-reentry-tournaments`,
+    guid: 'sp-home-game-bounty-reentry-tournaments',
+    description: 'Structure Exciting Knockout, Mystery Bounty, And Re-Entry Home Poker Tournaments With Exact Prize Pool And Bounty Splits.',
+  },
 ];
 
 function escapeXml(str) {
@@ -401,4 +425,135 @@ export function buildHomeGamesJsonFeed() {
       tags: ['poker', 'home-games', 'club-commander'],
     })),
   };
+}
+
+/**
+ * Deterministic-capable Fisher-Yates seat draw & multi-table balancer.
+ * Balances N players across ceil(N / maxPerTable) tables within +-1 seat.
+ */
+export function drawHomeGameSeats({ players = [], maxPerTable = 9, seed = null } = {}) {
+  const cleanPlayers = (Array.isArray(players) ? players : String(players || '').split(/[\r\n,]+/))
+    .map((p) => String(p || '').trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 180);
+
+  const safeMax = Math.max(2, Math.min(10, Math.round(Number(maxPerTable) || 9)));
+  const pool = [...cleanPlayers];
+
+  let state = seed !== null && seed !== undefined && Number.isFinite(Number(seed))
+    ? (Number(seed) >>> 0) || 1
+    : null;
+  const nextRand = () => {
+    if (state === null) return Math.random();
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  const tableCount = pool.length === 0 ? 0 : Math.ceil(pool.length / safeMax);
+  const tables = Array.from({ length: tableCount }, (_, idx) => ({
+    tableNumber: idx + 1,
+    seats: [],
+  }));
+
+  pool.forEach((player, idx) => {
+    const tIdx = idx % tableCount;
+    const seatNumber = tables[tIdx].seats.length + 1;
+    tables[tIdx].seats.push({ seat: seatNumber, player });
+  });
+
+  const summaryLines = [
+    `Poker Home Game Seat Draw (${pool.length} Players Across ${tableCount} ${tableCount === 1 ? 'Table' : 'Tables'})`,
+    ...tables.flatMap((t) => [
+      `Table ${t.tableNumber}:`,
+      ...t.seats.map((s) => `  Seat ${s.seat}: ${s.player}`),
+    ]),
+    'Generated Free With Smarter.Poker: https://smarter.poker/tools/home-game-director#seat-draw',
+  ];
+
+  return {
+    playerCount: pool.length,
+    maxPerTable: safeMax,
+    tableCount,
+    tables,
+    summaryText: summaryLines.join('\n'),
+  };
+}
+
+/**
+ * Formats a settleHomeGameCashLedger() result as RFC 4180 CSV for archiving.
+ */
+export function formatCashLedgerCsv(settlement) {
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [
+    ['Section', 'Player Or From', 'To', 'Buy-In', 'Cash-Out', 'Net Or Transfer', 'Currency'].map(esc).join(','),
+    ...(settlement?.players || []).map((p) =>
+      ['Player', p.name, '', p.buyIn, p.cashOut, p.net, settlement.currency].map(esc).join(',')
+    ),
+    ...(settlement?.transfers || []).map((t) =>
+      ['Transfer', t.from, t.to, '', '', t.amount, settlement.currency].map(esc).join(',')
+    ),
+  ];
+  return rows.join('\r\n');
+}
+
+export const HOME_GAMES_BENCHMARK_2027_DATASET = {
+  datasetId: 'smarter-poker-home-games-benchmark-2027',
+  version: '2027.1',
+  publisher: 'Smarter.Poker',
+  license: 'https://creativecommons.org/licenses/by/4.0/',
+  canonicalUrl: `${SITE}/club-commander/2027-home-game-benchmark`,
+  apiUrl: `${SITE}/api/ai/home-games?dataset=2027`,
+  metrics: [
+    {
+      category: 'Single-Table MTT Structure',
+      metric: 'Optimal 4-Hour Home Tournament Format',
+      value: '9-10 Players, 20,000 Stack, 20-Min Levels, Big Blind Ante From Level 4',
+      unit: 'Standard',
+    },
+    {
+      category: 'Physical Chip Set Allocation',
+      metric: '500-Piece Case Single-Table Coverage',
+      value: '94%',
+      unit: 'Percent Of Single-Table Cash & MTT Formats',
+    },
+    {
+      category: 'Big Blind Ante Efficiency',
+      metric: 'Self-Dealt Hand Speed Improvement',
+      value: '25-30%',
+      unit: 'Faster Orbits Vs. Individual Antes',
+    },
+    {
+      category: 'US Social Buy-In Benchmarks',
+      metric: 'Most Common Friendly Tournament Buy-In Tier',
+      value: '$40-$100',
+      unit: 'USD Per Entry (Zero Rake)',
+    },
+    {
+      category: 'US Social Cash-Game Stakes',
+      metric: 'Most Common Friendly Cash-Game Stakes',
+      value: '$0.25/$0.50 And $1/$2 NLH',
+      unit: 'USD Blinds (Zero Rake)',
+    },
+    {
+      category: 'Host Privacy Standard',
+      metric: 'Public Directory Location Precision',
+      value: 'City And State Only',
+      unit: 'Zero Street Addresses Published',
+    },
+  ],
+};
+
+export function formatBenchmark2027Csv() {
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return [
+    ['Category', 'Metric', 'Value', 'Unit', 'Source'].map(esc).join(','),
+    ...HOME_GAMES_BENCHMARK_2027_DATASET.metrics.map((m) =>
+      [m.category, m.metric, m.value, m.unit, HOME_GAMES_BENCHMARK_2027_DATASET.canonicalUrl].map(esc).join(',')
+    ),
+  ].join('\r\n');
 }

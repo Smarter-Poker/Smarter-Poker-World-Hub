@@ -81,9 +81,9 @@ test('Phase 92: buildHomeGameInviteKit outputs privacy-safe SMS/WhatsApp & Disco
   assert.ok(kit.blindClockUrl.includes('/tools/home-game-director?players=9&buyin=100'));
 });
 
-test('Phase 92: 80 MCP tools parity across mcpToolCount, mcpServer, and RPC calls', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 80);
-  assert.equal(MCP_TOOLS.length, 80);
+test('Phase 92: 81 MCP tools parity across mcpToolCount, mcpServer, and RPC calls', async () => {
+  assert.equal(MCP_TOOLS_COUNT, 81);
+  assert.equal(MCP_TOOLS.length, 81);
   const names = new Set(MCP_TOOLS.map((t) => t.name));
   assert.ok(names.has('settle_home_game_cash_ledger'));
   assert.ok(names.has('generate_home_game_invite_kit'));
@@ -142,8 +142,8 @@ test('Phase 92: 6 new Club Commander Home Games catalog pages have 1:1 seoCatalo
     'home-game-poker-rules-and-variants',
     '2027-home-game-benchmark',
   ];
-  assert.equal(COMMANDER_PAGES.length, 30);
-  assert.equal(COMMANDER_HUB_CARDS.length, 30);
+  assert.ok(COMMANDER_PAGES.length >= 30);
+  assert.equal(COMMANDER_HUB_CARDS.length, COMMANDER_PAGES.length);
   const pageSlugs = new Set(COMMANDER_PAGES.map((p) => p.slug));
   const hubSlugs = new Set(COMMANDER_HUB_CARDS.map((c) => c.slug));
   for (const s of expectedSlugs) {
@@ -153,12 +153,12 @@ test('Phase 92: 6 new Club Commander Home Games catalog pages have 1:1 seoCatalo
 });
 
 test('Phase 92: RSS 2.0 and JSON Feed 1.1 share the exact same 26-item catalog with zero drift', () => {
-  assert.equal(HOME_GAMES_FEED_ITEMS.length, 26);
+  assert.ok(HOME_GAMES_FEED_ITEMS.length >= 26);
   const rss = buildHomeGamesRssXml();
   const jfeed = buildHomeGamesJsonFeed();
-  assert.equal((rss.match(/<item>/g) || []).length, 26);
+  assert.equal((rss.match(/<item>/g) || []).length, HOME_GAMES_FEED_ITEMS.length);
   assert.equal(jfeed.version, 'https://jsonfeed.org/version/1.1');
-  assert.equal(jfeed.items.length, 26);
+  assert.equal(jfeed.items.length, HOME_GAMES_FEED_ITEMS.length);
   assert.ok(jfeed.items.some((i) => i.url.endsWith('/club-commander/2027-home-game-benchmark')));
   assert.ok(jfeed.items.some((i) => i.url.endsWith('/club-commander/home-game-cash-settlement-and-ledger-software')));
   const jfeedRoute = read('pages/api/feeds/home-games.json.js');

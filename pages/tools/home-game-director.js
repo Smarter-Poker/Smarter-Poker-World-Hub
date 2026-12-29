@@ -42,6 +42,8 @@ import {
   HOME_GAME_CURRENCIES,
   formatHomeGameMoney,
   settleHomeGameCashLedger,
+  drawHomeGameSeats,
+  formatCashLedgerCsv,
 } from '../../src/lib/home-games/homeGameSolvers.mjs';
 import { safeCopyToClipboard } from '../../src/lib/clipboard';
 
@@ -158,6 +160,113 @@ export default function HomeGameDirectorPage({
     { name: 'Morgan', buyIn: 50, cashOut: 50 },
   ]);
   const [copiedSettlement, setCopiedSettlement] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [seatNamesText, setSeatNamesText] = useState('Alex, Jordan, Taylor, Morgan, Casey, Riley, Sam, Jamie, Quinn');
+  const [maxSeatsPerTable, setMaxSeatsPerTable] = useState(9);
+  const [seatSeed, setSeatSeed] = useState(1);
+  const [copiedSeats, setCopiedSeats] = useState(false);
+
+  const playClockAlert = (levelObj, isWarning = false) => {
+    if (!soundEnabled || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = isWarning ? 660 : 880;
+        gain.gain.value = 0.12;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + (isWarning ? 0.18 : 0.35));
+      }
+    } catch (_err) {
+      // ignore audio context restrictions
+    }
+    if (!isWarning && levelObj && typeof window.speechSynthesis !== 'undefined') {
+      try {
+        const msg = new window.SpeechSynthesisUtterance(
+          `Level ${levelObj.level}. Blinds are now ${levelObj.sb} and ${levelObj.bb}. Big blind ante ${levelObj.ante}.`
+        );
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(msg);
+      } catch (_err) {
+        // ignore speech synthesis restrictions
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem('sp_home_game_director_v1');
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed.ledgerRows) && parsed.ledgerRows.length > 0) setLedgerRows(parsed.ledgerRows);
+      if (typeof parsed.currency === 'string' && HOME_GAME_CURRENCIES[parsed.currency]) setCurrency(parsed.currency);
+      if (typeof parsed.seatNamesText === 'string' && parsed.seatNamesText.trim()) setSeatNamesText(parsed.seatNamesText);
+    } catch (_err) {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        'sp_home_game_director_v1',
+        JSON.stringify({ ledgerRows, currency, seatNamesText, currentLevelIdx, playersRemaining })
+      );
+    } catch (_err) {
+      // ignore storage quota errors
+    }
+  }, [ledgerRows, currency, seatNamesText, currentLevelIdx, playersRemaining]);
+
+  const seatDrawResult = useMemo(
+    () => drawHomeGameSeats({ players: seatNamesText, maxPerTable: maxSeatsPerTable, seed: seatSeed }),
+    [seatNamesText, maxSeatsPerTable, seatSeed]
+  );
+
+  const handleDownloadLedgerCsv = () => {
+    if (typeof document === 'undefined') return;
+    const csv = formatCashLedgerCsv(cashSettlement);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smarter-poker-cash-ledger-${currency.toLowerCase()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleCopySeats = async () => {
+    const ok = await safeCopyToClipboard(seatDrawResult.summaryText);
+    if (ok) {
+      setCopiedSeats(true);
+      setTimeout(() => setCopiedSeats(false), 2500);
+    }
+  };
+
+  const handleResetSavedGame = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem('sp_home_game_director_v1');
+      } catch (_err) {
+        // ignore
+      }
+    }
+    setCurrentLevelIdx(0);
+    setClockSecLeft(normalizeDirectorInputs({ levelMins }).levelMins * 60);
+    setIsClockRunning(false);
+    setLedgerRows([
+      { name: 'Alex', buyIn: 100, cashOut: 240 },
+      { name: 'Jordan', buyIn: 100, cashOut: 60 },
+      { name: 'Taylor', buyIn: 150, cashOut: 50 },
+      { name: 'Morgan', buyIn: 50, cashOut: 50 },
+    ]);
+  };
 
   const cashSettlement = useMemo(
     () => settleHomeGameCashLedger({ players: ledgerRows, currency }),
@@ -199,8 +308,15 @@ export default function HomeGameDirectorPage({
     if (!isClockRunning) return undefined;
     const t = setInterval(() => {
       setClockSecLeft((prev) => {
+        if (prev === 61) {
+          playClockAlert(null, true);
+        }
         if (prev <= 1) {
-          setCurrentLevelIdx((idx) => Math.min(BLIND_LEVELS.length - 1, idx + 1));
+          setCurrentLevelIdx((idx) => {
+            const nextIdx = Math.min(BLIND_LEVELS.length - 1, idx + 1);
+            playClockAlert(BLIND_LEVELS[nextIdx], false);
+            return nextIdx;
+          });
           return normalizeDirectorInputs({ levelMins }).levelMins * 60;
         }
         return prev - 1;
@@ -427,6 +543,23 @@ export default function HomeGameDirectorPage({
               >
                 Player Eliminated (-1)
               </button>
+              <button
+                type="button"
+                data-testid="clock-sound-toggle"
+                className="sd-button"
+                aria-pressed={soundEnabled}
+                onClick={() => setSoundEnabled((s) => !s)}
+              >
+                {soundEnabled ? 'Voice & Bell Alerts: On' : 'Voice & Bell Alerts: Muted'}
+              </button>
+              <button
+                type="button"
+                data-testid="reset-saved-game-btn"
+                className="sd-button"
+                onClick={handleResetSavedGame}
+              >
+                Reset Saved Game
+              </button>
             </div>
           </div>
 
@@ -639,6 +772,87 @@ export default function HomeGameDirectorPage({
                 onClick={handleCopySettlement}
               >
                 {copiedSettlement ? 'Copied WhatsApp/SMS Settlement!' : 'Copy WhatsApp/SMS Settlement'}
+              </button>
+              <button
+                type="button"
+                data-testid="download-cash-ledger-csv-btn"
+                className="sd-button"
+                onClick={handleDownloadLedgerCsv}
+              >
+                Download .CSV Ledger
+              </button>
+            </div>
+          </section>
+        )}
+
+        {!isEmbed && (
+          <section
+            id="seat-draw"
+            data-testid="home-game-seat-draw-balancer"
+            className="sd-panel sd-tool-panel"
+            aria-label="Fair Home Game Seat Draw & Multi-Table Balancer"
+          >
+            <h2 className="sd-section-title">
+              Fair Seat Draw &amp; Multi-Table Balancer ({seatDrawResult.playerCount} Players / {seatDrawResult.tableCount} {seatDrawResult.tableCount === 1 ? 'Table' : 'Tables'})
+            </h2>
+            <p className="sd-tool-note">
+              Paste Player Names Separated By Commas Or New Lines To Run A Fair Fisher-Yates Seat Draw Balanced Evenly Across Tables.
+            </p>
+            <div className="sd-tool-fields">
+              <label className="sd-field">
+                <span className="sd-field-label">Player Roster (Comma Or Line Separated)</span>
+                <input
+                  className="sd-input"
+                  type="text"
+                  aria-label="Seat Draw Player Roster"
+                  value={seatNamesText}
+                  onChange={(e) => setSeatNamesText(e.target.value)}
+                />
+              </label>
+              <label className="sd-field">
+                <span className="sd-field-label">Max Seats Per Table</span>
+                <select
+                  className="sd-input"
+                  aria-label="Max Seats Per Table"
+                  value={maxSeatsPerTable}
+                  onChange={(e) => setMaxSeatsPerTable(Number(e.target.value) || 9)}
+                >
+                  {[6, 8, 9, 10].map((n) => (
+                    <option key={n} value={n}>{n}-Max Table</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="sd-tool-metrics">
+              {seatDrawResult.tables.map((t) => (
+                <div key={`table-${t.tableNumber}`} className="sd-metric">
+                  <span className="sd-metric-label">Table {t.tableNumber} ({t.seats.length} Seats)</span>
+                  <ul className={r3.ladder}>
+                    {t.seats.map((s) => (
+                      <li key={`t${t.tableNumber}-s${s.seat}`}>
+                        <span>Seat {s.seat}:</span> <strong>{s.player}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="sd-tool-links">
+              <button
+                type="button"
+                data-testid="shuffle-seats-btn"
+                className="sd-button sd-primary"
+                onClick={() => setSeatSeed((s) => s + 1)}
+              >
+                Shuffle &amp; Redraw Seats
+              </button>
+              <button
+                type="button"
+                data-testid="copy-seats-btn"
+                className="sd-button"
+                onClick={handleCopySeats}
+              >
+                {copiedSeats ? 'Copied Seating Chart!' : 'Copy WhatsApp/SMS Seating Chart'}
               </button>
             </div>
           </section>
