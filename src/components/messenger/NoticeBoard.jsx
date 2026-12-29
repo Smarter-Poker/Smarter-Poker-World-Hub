@@ -2609,11 +2609,6 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                         <p style={{ margin: 0, fontWeight: 600, color: C.text }}>
                             {rows.some(r => !r.is_deleted) ? 'No Matching Notices' : 'No New Posts Today'}
                         </p>
-                        <p style={{ margin: '6px 0 0', fontSize: 12 }}>
-                            {roleCounts.total > 0
-                                ? `${memberSummary} Are Automatically Enrolled In This Club Notice Board.`
-                                : 'Club Owners, Admins, And Active Agents Appear Here Automatically.'}
-                        </p>
                     </div>
                 ) : (
                     visibleRows.map((row, idx) => {
