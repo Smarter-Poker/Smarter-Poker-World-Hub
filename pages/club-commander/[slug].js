@@ -11,6 +11,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import CarriedComparison from '../../src/components/seo/CarriedComparison';
 import { carriedComparisonFor, carriedComparisonMarkdown } from '../../src/lib/seo/carriedComparison.mjs';
 import {
@@ -306,8 +307,22 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
           </section>
         ) : null}
 
-        {page.slug === 'pricing' ? <CommanderRoiCalculator /> : null}
+        {page.slug === 'pricing' || page.category === 'Compare' ? (
+          <div data-testid="commander-annual-savings-calculator">
+            <CommanderRoiCalculator />
+          </div>
+        ) : null}
         {page.slug === 'embeds' ? <CommanderEmbedBuilder /> : null}
+
+        <NextStepSessionChain
+          heading="Recommended Next Steps For Poker Hosts & Cardrooms"
+          steps={[
+            { href: '/club-commander/demo', label: 'Launch Interactive Club Commander Demo' },
+            { href: '/tools/home-game-director', label: 'Open Free Blind Clock & Cash Calculator' },
+            { href: '/hub/home-games/in', label: 'Browse Verified Home Games By State' },
+            { href: '/club-commander/home-game-partners', label: 'Get Free Embeds & Partner Badges' },
+          ]}
+        />
 
         <SmarterScheduleEmbedBox
           label="Embed Live Club Commander Floor & Tournament Schedules Free"

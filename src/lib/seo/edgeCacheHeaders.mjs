@@ -12,13 +12,17 @@
  */
 export function setPublicSeoHtmlCache(
   res,
-  { sMaxAge = 3600, staleWhileRevalidate = 86400, varyAccept = true } = {}
+  { sMaxAge = 3600, staleWhileRevalidate = 86400, varyAccept = true, req = null } = {}
 ) {
   if (!res || typeof res.setHeader !== 'function') return;
   res.setHeader(
     'Cache-Control',
     `public, max-age=0, s-maxage=${sMaxAge}, stale-while-revalidate=${staleWhileRevalidate}`
   );
+  const rawUrl = String(req?.url || res?.req?.url || '');
+  if (/[?&]embed=(?:1|true)(?:&|$)/i.test(rawUrl)) {
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+  }
   if (varyAccept) {
     const existing = typeof res.getHeader === 'function' ? res.getHeader('Vary') : null;
     if (!existing) {
