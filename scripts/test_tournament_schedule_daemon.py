@@ -3476,6 +3476,84 @@ class ScheduleWindowTests(unittest.TestCase):
         clock.start()
         self.addCleanup(clock.stop)
 
+    def test_room_evidence_matches_exact_name_street_city_and_profile(self):
+        for vid,(name,city,street,_) in DAEMON.TX_ROOMS.items():
+            venue = dict(id=vid,name=name,city=city,address=street,state="TX",venue_type="poker_club")
+            _,alias,identity,profile = DAEMON.ROOM_DIRECTORIES[vid]
+            directory = f"{alias} Image Needed {identity} Type: Card Room (214) 123-1234 Status : Open"
+            self.assertEqual(DAEMON.directory_status(vid,directory),"open")
+            self.assertEqual(DAEMON.directory_status(vid,directory.replace("Open","Closed")),"closed")
+            self.assertEqual(DAEMON.directory_status(vid,directory.replace(city,"Wrong")),"unverified")
+            self.assertEqual(DAEMON.directory_status(vid,directory.replace(alias,"Another Club")),"unverified")
+            self.assertEqual(DAEMON.directory_status(vid,"Status : Open"),"unverified")
+            docs = DAEMON.room_documents(vid)
+            pages = {docs["directory"]:directory,docs["profile"]:name+" "+profile}
+            result = {"vid":vid}
+            with mock.patch.object(DAEMON,"room_document",side_effect=lambda url:pages.get(url,"")):
+                self.assertFalse(DAEMON.check_room_sources(venue,"batch",result))
+                self.assertEqual(result["room_check"]["directory_status"],"open")
+                self.assertTrue(result["room_check"]["profile_match"])
+                self.assertEqual(result["room_check"]["tournament_evidence"],"unverified")
+                blocked = {}
+                DAEMON.check_room_sources(dict(venue,is_claimed=True),"batch",blocked)
+                self.assertFalse(blocked)
+            with mock.patch.object(DAEMON,"sb_insert_audit_rows") as audit, mock.patch.object(DAEMON,"sb_patch_venue") as patch:
+                DAEMON.persist_room_checks([result],"batch")
+                self.assertEqual(audit.call_args.args[0][0]["action"],"OBSERVE")
+                self.assertEqual(set(audit.call_args.args[0][0]["new_data"]),{"room_check"})
+                patch.assert_not_called()
+            self.assertFalse(DAEMON.verified_window(result))
+
+    def test_calendar_cannot_issue_tournaments_from_prices_or_recurrences(self):
+        venue = dict(id=2934,name="Texas Double Deuce Social Club",address="309 W Hidden Creek Pkwy",city="Burleson")
+        url = DAEMON.ROOM_CHANNELS[2934]["calendar"]
+        location = {"name":"Texas Double Deuce","address":{"streetAddress":venue["address"],
+                    "addressLocality":"Burleson","addressRegion":"TX"}}
+        event = {"@type":"Event","name":"NLH Poker Tournament","description":"Buy-in $100",
+                 "location":location,"startDate":"2026-12-30T19:00:00-06:00",
+                 "eventStatus":"https://schema.org/EventScheduled"}
+        def rows(item):
+            page = '<script type="application/ld+json">'+json.dumps(item)+'</script>'
+            return DAEMON.organizer_events(venue,"batch",page,url,self.today)
+        result = rows(event)
+        self.assertEqual(len(result),1)
+        self.assertEqual(result[0]["event_date"],"2026-12-30")
+        self.assertEqual(result[0]["start_time"],"7:00PM")
+        for wrong in (dict(event,startDate="Mondays 7PM"),dict(event,startDate="2026-12-20T19:00:00-06:00"),
+                      dict(event,startDate="2026-12-30T19:00:00-05:00"),dict(event,description="Tickets $100"),
+                      dict(event,description="Buy-in $100+20"),dict(event,description="Buy-in $100 cancelled"),
+                      dict(event,location=dict(location,name="Another Club")),
+                      dict(event,location=dict(location,address=dict(location["address"],streetAddress="3509 SW Wilshire"))),
+                      dict(event,eventStatus="https://schema.org/EventCancelled")):
+            self.assertFalse(rows(wrong))
+
+    def test_offline_room_document_is_not_operating_or_schedule_proof(self):
+        venue = dict(id=2948,name="The White Rabbit",address="20626 Stone Oak Pkwy",city="San Antonio",
+                     state="TX",venue_type="poker_club")
+        result = {}
+        with mock.patch.object(DAEMON,"room_document",side_effect=TimeoutError()):
+            self.assertFalse(DAEMON.check_room_sources(venue,"batch",result))
+        self.assertFalse(result["room_check"]["profile_match"])
+        self.assertEqual(result["room_check"]["directory_status"],"unverified")
+        self.assertNotIn("scope_check",result)
+
+    def test_freeroll_post_is_historical_evidence_only(self):
+        name,city,address,_ = DAEMON.TX_ROOMS[2934]
+        venue = dict(id=2934,name=name,city=city,address=address,state="TX",venue_type="poker_club")
+        _,alias,identity,profile = DAEMON.ROOM_DIRECTORIES[2934]
+        docs = DAEMON.room_documents(2934)
+        pages = {docs["directory"]:f"{alias} {identity} Type: Card Room 817-717-2222 Status : Open Omaha tournaments and cash games",
+                 docs["profile"]:name+" "+profile, docs["operator"]:"309 W Hidden Creek Pkwy Burleson TX 76028",
+                 docs["announcements"]:"Texas Double Deuce 817-717-2222 11/30/2026 POKER NIGHT TOMORROW FREE ROLL 12/31/2026 POKER NIGHT FREE ROLL",
+                 docs["calendar"]:"Texas Double Deuce 309 W. Hidden Creek Pkwy 3rd Floor Burleson TX 76028 There are no upcoming events in this category"}
+        result = {}
+        with mock.patch.object(DAEMON,"room_document",side_effect=pages.get):
+            self.assertFalse(DAEMON.check_room_sources(venue,"batch",result))
+        self.assertEqual(result["room_check"]["last_freeroll_post"],"2026-11-30")
+        self.assertEqual(result["room_check"]["calendar"],"no_upcoming_in_category")
+        self.assertFalse(result.get("valid_empty"))
+        self.assertFalse(result.get("records"))
+
     def test_texas_exact_day_pagination_and_other_room_in_same_city(self):
         item = ('<li class="tournament-item"><a class="venue" href="/poker-tournament/poker-house-burleson">'
                 '<h2 class="venue-name">Poker House Fort Worth</h2></a></li>')

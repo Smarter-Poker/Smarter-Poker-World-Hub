@@ -506,3 +506,24 @@ same-site schedule links and any linked PDFs. The venue evidence field
 site or a weekly announcement alone cannot confirm individual dates.
 Check `scripts/test_tournament_schedule_daemon.py` before installation.
 Verify a new batch against the source calendar and the public venue schedule.
+
+### Room evidence and independent discovery
+
+The daily tournament collector records room-specific evidence for the four
+Texas rooms whose previous calendar links failed. Look for agent
+`PNM ROOM SOURCE REVIEW` in `data_audit_log` and inspect `new_data.room_check`.
+Each source has a URL and a hash when readable. A missing hash means the
+source could not be verified. A directory's open label, a historical post,
+or an empty public ticket calendar cannot establish a poker schedule or
+authorize cancellations. Compare the room identity, address and timestamp
+before acting on a changed listing. Count `regional_checked` separately
+from successful tournament reads.
+
+The separate six-hour series collector also checks PokerAtlas and ChipGuide
+state listings. It selects up to eight jurisdictions per cycle, starting
+with the least recently attempted. Check `discovery.directories` in the
+series heartbeat and the `directory_checks` table in the private review
+database. Compare `last_attempt` and `last_success` by state and source.
+An unsuccessful fetch preserves the prior successful read. Review candidates
+against the existing room, tour and series catalogs before publication.
+Directory links cannot create tournament dates.

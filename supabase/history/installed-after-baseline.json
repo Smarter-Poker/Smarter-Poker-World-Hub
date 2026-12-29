@@ -3579,6 +3579,12 @@
       "installedName": "home_game_offer_guest_privacy"
     },
     {
+      "path": "supabase/migrations/20261229164000_pnm_texas_room_sources.sql",
+      "sha256": "318625b4cbff6804407a7e738c685747b39df912c312a4208280a527283178d6",
+      "installedVersion": "20261229164058",
+      "installedName": "pnm_texas_room_sources"
+    },
+    {
       "path": "supabase/migrations/20261229164700_pnm_room_schedule_evidence.sql",
       "sha256": "616b076a0c2def1b0cfac7ebfc6d0c92562518ee45bef322038733d649c6a74f",
       "installedVersion": "20261229164839",
