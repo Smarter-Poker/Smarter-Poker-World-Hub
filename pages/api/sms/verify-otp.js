@@ -601,6 +601,20 @@ export default async function handler(req, res) {
                       console.warn('[ANTI-ABUSE] Disposable signup domain verified a phone - nothing granted.', { userId: authedUserId });
                   }
 
+                  // ── Link any captured growth tool / QR / ambassador lead conversion ──
+                  try {
+                      if (typeof supabase?.rpc === 'function') {
+                          await supabase.rpc('fn_growth_link_user_conversion', {
+                              p_user_id: authedUserId,
+                              p_email: authedEmail || null,
+                              p_phone_e164: cleanPhone,
+                              p_dealer_code: null,
+                          });
+                      }
+                  } catch {
+                      /* non-blocking best-effort growth lead conversion link */
+                  }
+
                   // ── The 500 phone-verification Diamonds, through the Mint ──
                   // First verification only. Idempotent on op signup:<uid>;
                   // src/lib/welcomePackage.js answers "already paid" for the

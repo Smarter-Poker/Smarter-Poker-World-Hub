@@ -32,6 +32,7 @@ import {
   hashHostPin,
   hashProgressiveCaptureToken,
   isValidAssistantPin,
+  sha256HexDigest,
   verifyHostPin,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import {
@@ -43,9 +44,10 @@ import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSo
 const HOT_RETURN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const REENGAGE_BUMP_COOLDOWN_MS = 10 * 60 * 1000;
 const SEAT_ACTION_DEDUPE_WINDOW_MS = 60 * 1000;
+const FINALIZE_LEAGUE_DEDUPE_WINDOW_MS = 60 * 1000;
 const ALLOWED_SEAT_REQUEST_TYPES = new Set(['rebuy', 'addon', 'bounty_claim']);
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
 
 function stripControlChars(raw, maxLen = 60) {
   if (typeof raw !== 'string') return '';
@@ -185,33 +187,54 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
   const surfaceSum = Object.values(qrScansBySurface).reduce((acc, n) => acc + n, 0);
   const qrScansTotal = Math.max(
     surfaceSum,
-    Math.max(0, Math.round(Number(sourceMeta.qr_scans_total) || 0))
+    Math.max(0, Math.round(Number(sourceMeta.qr_scans_total ?? clockRow?.qr_scans_count) || 0)),
+    Math.max(0, Math.round(Number(clockRow?.qr_scans_count) || 0))
   );
 
   const circuitCode =
     normalizeCircuitCode(
-      sourceMeta.circuit_code ?? sourceMeta.circuitCode ?? hostTc?.circuitCode
+      sourceMeta.circuit_code ??
+        sourceMeta.circuitCode ??
+        clockRow?.circuit_code ??
+        hostTc?.circuitCode
     ) || null;
   const isPublicLeague =
     typeof sourceMeta.is_public_league === 'boolean'
       ? sourceMeta.is_public_league
       : typeof sourceMeta.isPublicLeague === 'boolean'
         ? sourceMeta.isPublicLeague
-        : typeof hostTc?.isPublicLeague === 'boolean'
-          ? hostTc.isPublicLeague
-          : Boolean(clockRow?.vertical === 'bar_leagues' || hostRow?.vertical === 'bar_leagues');
+        : typeof clockRow?.is_public_league === 'boolean'
+          ? clockRow.is_public_league
+          : typeof hostTc?.isPublicLeague === 'boolean'
+            ? hostTc.isPublicLeague
+            : Boolean(clockRow?.vertical === 'bar_leagues' || hostRow?.vertical === 'bar_leagues');
   const leagueCity =
     stripControlChars(
-      String(sourceMeta.league_city ?? sourceMeta.leagueCity ?? hostTc?.leagueCity ?? ''),
+      String(
+        sourceMeta.league_city ??
+          sourceMeta.leagueCity ??
+          clockRow?.league_city ??
+          hostTc?.leagueCity ??
+          ''
+      ),
       80
     ) || null;
   const rawLeagueState = stripControlChars(
-    String(sourceMeta.league_state ?? sourceMeta.leagueState ?? hostTc?.leagueState ?? ''),
+    String(
+      sourceMeta.league_state ??
+        sourceMeta.leagueState ??
+        clockRow?.league_state ??
+        hostTc?.leagueState ??
+        ''
+    ),
     32
   );
   const leagueState = rawLeagueState ? rawLeagueState.toUpperCase() : null;
   const rawQualifyingSpots = Number(
-    sourceMeta.qualifying_spots ?? sourceMeta.qualifyingSpots ?? hostTc?.qualifyingSpots
+    sourceMeta.qualifying_spots ??
+      sourceMeta.qualifyingSpots ??
+      clockRow?.qualifying_spots ??
+      hostTc?.qualifyingSpots
   );
   const qualifyingSpots =
     Number.isFinite(rawQualifyingSpots) && rawQualifyingSpots >= 1
@@ -219,7 +242,10 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
       : 9;
   const championshipDate =
     cleanIsoDateOrNull(
-      sourceMeta.championship_date ?? sourceMeta.championshipDate ?? hostTc?.championshipDate
+      sourceMeta.championship_date ??
+        sourceMeta.championshipDate ??
+        clockRow?.championship_date ??
+        hostTc?.championshipDate
     ) || null;
   const activeBreak = normalizeActiveBreak(sourceMeta.active_break ?? sourceMeta.activeBreak);
   const sessionNumber = Math.max(
@@ -227,6 +253,14 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     Math.round(Number(sourceMeta.session_number ?? sourceMeta.sessionNumber) || 1)
   );
   const sessionHistory = normalizeSessionHistory(sourceMeta.session_history ?? sourceMeta.sessionHistory);
+  const lastFinalizedAt =
+    typeof sourceMeta.last_finalized_at === 'string' && sourceMeta.last_finalized_at
+      ? sourceMeta.last_finalized_at
+      : null;
+  const lastFinalizedHash =
+    typeof sourceMeta.last_finalized_hash === 'string' && sourceMeta.last_finalized_hash
+      ? sourceMeta.last_finalized_hash
+      : null;
 
   const hostPinHash =
     (typeof sourceMeta.host_pin_hash === 'string' && sourceMeta.host_pin_hash) ||
@@ -257,6 +291,8 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     active_break: activeBreak,
     session_number: sessionNumber,
     session_history: sessionHistory,
+    ...(lastFinalizedAt ? { last_finalized_at: lastFinalizedAt } : {}),
+    ...(lastFinalizedHash ? { last_finalized_hash: lastFinalizedHash } : {}),
     ...(hostPinHash ? { host_pin_hash: hostPinHash } : {}),
     ...(assistantPinHash ? { assistant_pin_hash: assistantPinHash } : {}),
   };
@@ -299,6 +335,7 @@ function packPayoutWithMeta(cleanPayouts, meta) {
     Boolean(activeBreak) ||
     sessionNumber > 1 ||
     sessionHistory.length > 0 ||
+    Boolean(meta?.last_finalized_at) ||
     Boolean(meta?.host_pin_hash) ||
     Boolean(meta?.assistant_pin_hash);
 
@@ -326,6 +363,8 @@ function packPayoutWithMeta(cleanPayouts, meta) {
       active_break: activeBreak,
       session_number: sessionNumber,
       session_history: sessionHistory,
+      ...(meta.last_finalized_at ? { last_finalized_at: meta.last_finalized_at } : {}),
+      ...(meta.last_finalized_hash ? { last_finalized_hash: meta.last_finalized_hash } : {}),
       ...(meta.host_pin_hash ? { host_pin_hash: meta.host_pin_hash } : {}),
       ...(meta.assistant_pin_hash ? { assistant_pin_hash: meta.assistant_pin_hash } : {}),
     },
@@ -812,9 +851,17 @@ export default async function handler(req, res) {
           typeof req.query.state === 'string' && req.query.state.trim()
             ? req.query.state.trim().toUpperCase()
             : '';
-        const { data: recentClocks, error: pubErr } = await adm
-          .from('growth_live_clocks')
-          .select(PUBLIC_CLOCK_COLUMNS)
+        const verticalFilter =
+          typeof req.query.vertical === 'string' && req.query.vertical.trim()
+            ? req.query.vertical.trim().toLowerCase()
+            : '';
+        const circuitFilter = normalizeCircuitCode(req.query.circuit);
+
+        let pubQuery = adm.from('growth_live_clocks').select(PUBLIC_CLOCK_COLUMNS);
+        if (typeof pubQuery.or === 'function') {
+          pubQuery = pubQuery.or('is_public_league.eq.true,vertical.eq.bar_leagues');
+        }
+        const { data: recentClocks, error: pubErr } = await pubQuery
           .order('updated_at', { ascending: false })
           .limit(120);
 
@@ -825,9 +872,21 @@ export default async function handler(req, res) {
         const leagues = [];
         for (const row of Array.isArray(recentClocks) ? recentClocks : []) {
           if (!row?.table_code) continue;
+          const explicitlyOptedOut =
+            row.is_public_league === false ||
+            (Array.isArray(row.payout_structure) &&
+              row.payout_structure.some((x) => x?.__clockMeta && x.is_public_league === false));
           const { meta } = unpackClockPayoutAndMeta(row);
-          if (meta.is_public_league !== true && row.vertical !== 'bar_leagues') continue;
+          if (explicitlyOptedOut || (meta.is_public_league !== true && row.vertical !== 'bar_leagues')) {
+            continue;
+          }
           if (stateFilter && String(meta.league_state || '').toUpperCase() !== stateFilter) {
+            continue;
+          }
+          if (verticalFilter && String(row.vertical || '').toLowerCase() !== verticalFilter) {
+            continue;
+          }
+          if (circuitFilter && meta.circuit_code !== circuitFilter) {
             continue;
           }
           leagues.push({
@@ -855,9 +914,13 @@ export default async function handler(req, res) {
 
       // Direct circuit standings lookup (`?circuit=CIRCUIT-XXXX` without table code)
       if (!code && explicitCircuitParam) {
-        const { data: allClocks, error: cirClocksErr } = await adm
-          .from('growth_live_clocks')
-          .select(PUBLIC_CLOCK_COLUMNS)
+        let cirClocksQuery = adm.from('growth_live_clocks').select(PUBLIC_CLOCK_COLUMNS);
+        if (typeof cirClocksQuery.or === 'function') {
+          cirClocksQuery = cirClocksQuery.or(
+            `circuit_code.eq.${explicitCircuitParam},payout_structure.cs.[{"__clockMeta":true,"circuit_code":"${explicitCircuitParam}"}]`
+          );
+        }
+        const { data: allClocks, error: cirClocksErr } = await cirClocksQuery
           .order('updated_at', { ascending: false })
           .limit(200);
 
@@ -969,9 +1032,6 @@ export default async function handler(req, res) {
       }
 
       const hostData = !hostMetaRes?.error ? hostMetaRes?.data : null;
-      if (hostData) {
-        await recordHostHotReturnBestEffort(adm, hostData);
-      }
 
       const formattedClock = formatClockForResponse(clock, hostData);
       const { meta: extractedMeta } = unpackClockPayoutAndMeta(clock, hostData);
@@ -1023,9 +1083,13 @@ export default async function handler(req, res) {
 
         const targetCircuit = explicitCircuitParam || (wantCircuitRollup ? circuitCode : null);
         if (wantCircuitRollup && targetCircuit) {
-          const { data: allClocks, error: cirErr } = await adm
-            .from('growth_live_clocks')
-            .select(PUBLIC_CLOCK_COLUMNS)
+          let rollupQuery = adm.from('growth_live_clocks').select(PUBLIC_CLOCK_COLUMNS);
+          if (typeof rollupQuery.or === 'function') {
+            rollupQuery = rollupQuery.or(
+              `circuit_code.eq.${targetCircuit},payout_structure.cs.[{"__clockMeta":true,"circuit_code":"${targetCircuit}"}]`
+            );
+          }
+          const { data: allClocks, error: cirErr } = await rollupQuery
             .order('updated_at', { ascending: false })
             .limit(200);
 
@@ -1535,6 +1599,8 @@ export default async function handler(req, res) {
         active_break: null,
         seat_requests: [],
       };
+      delete rolledMeta.last_finalized_at;
+      delete rolledMeta.last_finalized_hash;
       const packedPayouts = packPayoutWithMeta(cleanPayouts, rolledMeta);
 
       let savedRolledClock = null;
@@ -1937,6 +2003,61 @@ export default async function handler(req, res) {
     if (nextAssistantPinHash) syncedMeta.assistant_pin_hash = nextAssistantPinHash;
     else delete syncedMeta.assistant_pin_hash;
 
+    const wantFinalizeLeagueNight =
+      action === 'finalize_league_night' || body.recordLeaguePoints === true;
+    let finalizeSeasonLabel = null;
+    let finalizeRawResults = [];
+    let isDuplicateFinalize = false;
+
+    if (wantFinalizeLeagueNight) {
+      finalizeSeasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
+      finalizeRawResults =
+        Array.isArray(body.results) && body.results.length > 0
+          ? body.results
+          : Array.isArray(podiumWinners)
+            ? podiumWinners.map((w) => ({
+                playerKey: w.name,
+                displayName: w.name,
+                finishPlace: w.place,
+                bountiesWon: 0,
+              }))
+            : [];
+
+      const normalizedForHash = finalizeRawResults.slice(0, 200).map((entry) => ({
+        k: String(
+          entry?.playerKey ||
+            entry?.contactKey ||
+            entry?.displayName ||
+            entry?.name ||
+            entry?.player ||
+            ''
+        )
+          .trim()
+          .toLowerCase(),
+        p: cleanInt(entry?.finishPlace ?? entry?.place, 1, 2000),
+        b: cleanInt(entry?.bountiesWon, 0, 500) || 0,
+      }));
+      const finalizeHash = sha256HexDigest(
+        JSON.stringify({ seasonLabel: finalizeSeasonLabel, results: normalizedForHash })
+      ).slice(0, 24);
+
+      const prevFinMs = existingMeta.last_finalized_at
+        ? Date.parse(existingMeta.last_finalized_at)
+        : NaN;
+      const nowMsVal = Date.parse(nowIso);
+      if (
+        Number.isFinite(prevFinMs) &&
+        nowMsVal - prevFinMs >= 0 &&
+        nowMsVal - prevFinMs < FINALIZE_LEAGUE_DEDUPE_WINDOW_MS &&
+        (!existingMeta.last_finalized_hash || existingMeta.last_finalized_hash === finalizeHash)
+      ) {
+        isDuplicateFinalize = true;
+      } else {
+        syncedMeta.last_finalized_at = nowIso;
+        syncedMeta.last_finalized_hash = finalizeHash;
+      }
+    }
+
     const payoutStructure = packPayoutWithMeta(cleanPayoutStructure, syncedMeta);
 
     let nextPlayersRemaining =
@@ -2016,56 +2137,46 @@ export default async function handler(req, res) {
 
     await mirrorClockMetaToHostRowBestEffort(adm, authedHostRow, syncedMeta, nowIso);
 
-    // Finalize season league night standings when requested
+    // Finalize season league night standings when requested (guarded against 60s duplicate submissions)
     let standings = undefined;
-    if (action === 'finalize_league_night' || body.recordLeaguePoints === true) {
-      const seasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
-      const rawResults = Array.isArray(body.results) && body.results.length > 0
-        ? body.results
-        : (Array.isArray(savedClock.podium_winners)
-            ? savedClock.podium_winners.map((w) => ({
-                playerKey: w.name,
-                displayName: w.name,
-                finishPlace: w.place,
-                bountiesWon: 0,
-              }))
-            : []);
+    if (wantFinalizeLeagueNight) {
+      if (!isDuplicateFinalize) {
+        const totalEntrantsForPts =
+          Number(savedClock.total_entrants) >= 2
+            ? Number(savedClock.total_entrants)
+            : Math.max(2, finalizeRawResults.length);
 
-      const totalEntrantsForPts =
-        Number(savedClock.total_entrants) >= 2
-          ? Number(savedClock.total_entrants)
-          : Math.max(2, rawResults.length);
+        for (const entry of finalizeRawResults.slice(0, 200)) {
+          if (!entry || typeof entry !== 'object') continue;
+          const displayName = cleanStr(entry.displayName || entry.name || entry.player, 80);
+          const playerKey = cleanStr(entry.playerKey || entry.contactKey || displayName, 120);
+          if (!playerKey || !displayName) continue;
+          const finishPlace = cleanInt(entry.finishPlace ?? entry.place, 1, 2000);
+          const bountiesWon = cleanInt(entry.bountiesWon, 0, 500) || 0;
+          const pts = calculateLeaguePoints({
+            finishPlace,
+            totalEntrants: totalEntrantsForPts,
+            bountiesWon,
+          });
+          await adm.rpc('fn_growth_upsert_league_standing', {
+            p_league_code: host.table_code,
+            p_season_label: finalizeSeasonLabel,
+            p_player_key: playerKey.toLowerCase(),
+            p_display_name: displayName,
+            p_finish_place: finishPlace,
+            p_points_delta: pts.totalPoints,
+            p_bounties_delta: pts.bountiesWon,
+          });
+        }
 
-      for (const entry of rawResults.slice(0, 200)) {
-        if (!entry || typeof entry !== 'object') continue;
-        const displayName = cleanStr(entry.displayName || entry.name || entry.player, 80);
-        const playerKey = cleanStr(entry.playerKey || entry.contactKey || displayName, 120);
-        if (!playerKey || !displayName) continue;
-        const finishPlace = cleanInt(entry.finishPlace ?? entry.place, 1, 2000);
-        const bountiesWon = cleanInt(entry.bountiesWon, 0, 500) || 0;
-        const pts = calculateLeaguePoints({
-          finishPlace,
-          totalEntrants: totalEntrantsForPts,
-          bountiesWon,
-        });
-        await adm.rpc('fn_growth_upsert_league_standing', {
-          p_league_code: host.table_code,
-          p_season_label: seasonLabel,
-          p_player_key: playerKey.toLowerCase(),
-          p_display_name: displayName,
-          p_finish_place: finishPlace,
-          p_points_delta: pts.totalPoints,
-          p_bounties_delta: pts.bountiesWon,
-        });
-      }
-
-      if (syncedMeta.circuit_code !== undefined) {
-        const { data: cirUpd, error: cirErr } = await adm
-          .from('growth_league_standings')
-          .update({ circuit_code: syncedMeta.circuit_code || null, updated_at: nowIso })
-          .eq('league_code', host.table_code)
-          .select('id');
-        if (cirErr) void cirUpd;
+        if (syncedMeta.circuit_code !== undefined) {
+          const { data: cirUpd, error: cirErr } = await adm
+            .from('growth_league_standings')
+            .update({ circuit_code: syncedMeta.circuit_code || null, updated_at: nowIso })
+            .eq('league_code', host.table_code)
+            .select('id');
+          if (cirErr) void cirUpd;
+        }
       }
 
       const { data: updatedStandings, error: stErr } = await adm
@@ -2128,6 +2239,7 @@ export default async function handler(req, res) {
       ...(seatRebalance ? { seatRebalance } : {}),
       ...(bountyRecord ? { bountyRecord } : {}),
       ...(standings !== undefined ? { standings } : {}),
+      ...(wantFinalizeLeagueNight ? { deduplicatedFinalize: isDuplicateFinalize } : {}),
     });
   } catch (err) {
     try { reportApiError(err, req); } catch { /* noop */ }

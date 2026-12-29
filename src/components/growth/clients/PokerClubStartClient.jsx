@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   normalizeGrowthLang,
@@ -92,21 +93,36 @@ export default function PokerClubStartClient() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoBookedMsg, setDemoBookedMsg] = useState('');
   const [demoError, setDemoError] = useState('');
+  const [rebookCode, setRebookCode] = useState('');
+  const [recurrenceRule, setRecurrenceRule] = useState('none');
+  const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
+  const [resetRosterLoading, setResetRosterLoading] = useState(false);
+  const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const hydratedCodeRef = useRef('');
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
   const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
-  const fetchVenues = useCallback(async (qStr, cityStr = '') => {
+  const fetchVenues = useCallback(async (qStr, cityStr = '', stateStr = '', preferredSlug = '') => {
     setSearching(true);
     try {
       const params = new URLSearchParams();
       if (qStr) params.set('q', qStr);
       if (cityStr) params.set('city', cityStr);
+      if (stateStr) params.set('state', stateStr);
       const res = await fetch(`/api/growth/venue-demand?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok && Array.isArray(data.venues)) {
         setVenues(data.venues);
+        if (preferredSlug) {
+          const matched = data.venues.find(
+            (v) => v.slug && String(v.slug).toLowerCase() === preferredSlug.toLowerCase()
+          );
+          if (matched) {
+            setSelectedVenue((prev) => prev || matched);
+          }
+        }
       }
     } catch {
       /* keep previous venues on transient network error */
@@ -118,22 +134,91 @@ export default function PokerClubStartClient() {
   useEffect(() => {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
-    const qParam =
+    const explicitVenue =
       typeof router.query.venue === 'string' && router.query.venue.trim()
         ? router.query.venue.trim()
-        : typeof router.query.city === 'string' && router.query.city.trim()
-          ? router.query.city.trim()
-          : '';
-    if (typeof router.query.city === 'string' && router.query.city.trim()) {
-      setCity(router.query.city.trim());
+        : '';
+    const explicitQ =
+      typeof router.query.q === 'string' && router.query.q.trim()
+        ? router.query.q.trim()
+        : '';
+    const cleanCity =
+      typeof router.query.city === 'string' && router.query.city.trim()
+        ? router.query.city.trim()
+        : '';
+    const cleanState =
+      typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())
+        ? router.query.state.trim().toUpperCase()
+        : '';
+    if (cleanCity) setCity(cleanCity);
+    if (cleanState) setStateCode(cleanState);
+    if (explicitQ) {
+      setCustomClubName((prev) => prev || explicitQ);
     }
+    const qParam = explicitQ || explicitVenue || cleanCity || cleanState;
     if (qParam) {
       setSearchQuery(qParam);
-      fetchVenues(qParam);
+      fetchVenues(qParam, cleanCity, cleanState, explicitVenue);
     } else {
-      fetchVenues('');
+      fetchVenues('', cleanCity, cleanState);
     }
-  }, [router.isReady, router.query.lang, router.query.venue, router.query.city, fetchVenues]);
+
+    const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
+    const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+    const incomingCode = rawRebook || rawCode;
+    if (incomingCode && /^[A-Z0-9-]{4,20}$/i.test(incomingCode)) {
+      const cleanCode = incomingCode.toUpperCase();
+      if (rawRebook) setRebookCode(cleanCode);
+      setTableCode(cleanCode);
+      setClaimUnlocked(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const savedToken = window.localStorage.getItem(`sp_host_token_${cleanCode}`);
+          if (savedToken) setCaptureToken(savedToken);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (hydratedCodeRef.current !== cleanCode) {
+        hydratedCodeRef.current = cleanCode;
+        fetch(`/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body) => {
+            if (!body || !body.ok) return;
+            const savedTitle =
+              body.table?.venueName || body.table?.title || body.liveClock?.event_title || '';
+            if (savedTitle) setCustomClubName(savedTitle);
+            const savedSeats = Number(body.maxSeats ?? body.table?.maxSeats ?? body.liveClock?.max_seats ?? 0);
+            if (Number.isFinite(savedSeats) && savedSeats >= 9) {
+              setTableCount(Math.max(1, Math.min(300, Math.ceil(savedSeats / 9))));
+            }
+            if (body.table?.city) setCity((prev) => prev || body.table.city);
+            if (body.table?.state) {
+              setStateCode((prev) => prev || String(body.table.state).trim().toUpperCase().slice(0, 2));
+            }
+            if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            const blinds =
+              Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
+                ? body.table.blindLevels
+                : Array.isArray(body.liveClock?.blind_structure) && body.liveClock.blind_structure.length > 0
+                  ? body.liveClock.blind_structure
+                  : null;
+            if (blinds) setHydratedBlindLevels(blinds);
+          })
+          .catch(() => {});
+      }
+    }
+  }, [
+    router.isReady,
+    router.query.lang,
+    router.query.venue,
+    router.query.q,
+    router.query.city,
+    router.query.state,
+    router.query.code,
+    router.query.rebook,
+    fetchVenues,
+  ]);
 
   useEffect(() => {
     if (!router.isReady) return undefined;
@@ -141,7 +226,7 @@ export default function PokerClubStartClient() {
       VENUE_SEARCH,
       () => {
         if (ROOM_CALLER_REF) {
-          fetchVenues(searchQuery.trim());
+          fetchVenues(searchQuery.trim(), city.trim(), stateCode.trim());
         }
       },
       320
@@ -164,12 +249,15 @@ export default function PokerClubStartClient() {
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
     try {
-      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}`, {
-        margin: 3,
-        pixelSize: 164,
-        darkColor: '#060d1a',
-        lightColor: '#ffffff',
-      });
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}?src=qr_tent`,
+        {
+          margin: 3,
+          pixelSize: 164,
+          darkColor: '#060d1a',
+          lightColor: '#ffffff',
+        }
+      );
     } catch {
       return '';
     }
@@ -178,7 +266,7 @@ export default function PokerClubStartClient() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -210,6 +298,7 @@ export default function PokerClubStartClient() {
   const buildStep1Payload = () => {
     const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
     const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+    const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
     const activeClubName = selectedVenue?.name || customClubName || 'Listed Poker Club';
     const utms = resolveGrowthAttributionUtms({
       query: router.query,
@@ -225,6 +314,7 @@ export default function PokerClubStartClient() {
       onlineOptIn: true,
       ref,
       dealerReferralCode,
+      creatorReferralCode: creatorReferralCode || undefined,
       honeypot,
       website_url: honeypot,
       elapsedMs: Date.now() - mountedAtRef.current,
@@ -307,6 +397,7 @@ export default function PokerClubStartClient() {
     try {
       const activeClubName = customClubName || selectedVenue?.name || 'Listed Poker Club';
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -323,6 +414,7 @@ export default function PokerClubStartClient() {
           tableCount,
           preferredGame,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -353,6 +445,33 @@ export default function PokerClubStartClient() {
       );
     } finally {
       setStep2Loading(false);
+    }
+  };
+
+  const handleResetRecurringRoster = async () => {
+    if (!tableCode) return;
+    setResetRosterLoading(true);
+    setResetRosterMsg('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_recurring_roster',
+          tableCode,
+          captureToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setResetRosterMsg(data.error || 'Host Token Required On This Device To Reset Seat List.');
+        return;
+      }
+      setResetRosterMsg('Seat List Reset For Next Game Night!');
+    } catch {
+      setResetRosterMsg('Network Error Resetting Seat List.');
+    } finally {
+      setResetRosterLoading(false);
     }
   };
 
@@ -443,7 +562,9 @@ export default function PokerClubStartClient() {
   };
 
   return (
-    <div
+    <>
+      <GrowthConversionBridge />
+      <div
       style={{
         minHeight: '100vh',
         background: '#060d1a',
@@ -687,7 +808,7 @@ export default function PokerClubStartClient() {
               />
               <button
                 type="button"
-                onClick={() => fetchVenues(searchQuery.trim())}
+                onClick={() => fetchVenues(searchQuery.trim(), city.trim(), stateCode.trim())}
                 style={{
                   minHeight: '48px',
                   padding: '0 16px',
@@ -1187,6 +1308,51 @@ export default function PokerClubStartClient() {
                       </Link>
                     </div>
                   </div>
+
+                  {hydratedBlindLevels && hydratedBlindLevels.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: '12px',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        background: '#081121',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        color: '#38bdf8',
+                      }}
+                    >
+                      {`Saved Floor Schedule Loaded (${hydratedBlindLevels.length} Blind Levels)`}
+                    </div>
+                  )}
+
+                  {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
+                    <div style={{ marginTop: '12px', display: 'grid', gap: '6px' }}>
+                      <button
+                        type="button"
+                        disabled={resetRosterLoading}
+                        onClick={handleResetRecurringRoster}
+                        style={{
+                          minHeight: '44px',
+                          padding: '0 14px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: '#1d4ed8',
+                          color: '#f8fafc',
+                          fontWeight: 900,
+                          fontSize: '13.5px',
+                          cursor: resetRosterLoading ? 'wait' : 'pointer',
+                        }}
+                      >
+                        {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                      </button>
+                      {resetRosterMsg && (
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                          {resetRosterMsg}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* DELIVERABLE #22: LIVE PERSONALIZED CLUB COMMANDER FLOOR SANDBOX */}
@@ -1669,5 +1835,6 @@ export default function PokerClubStartClient() {
         </div>
       </div>
     </div>
+    </>
   );
 }

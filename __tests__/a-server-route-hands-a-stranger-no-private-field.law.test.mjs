@@ -81,6 +81,7 @@ const REVIEWED = {
   'pages/api/news/digest.js': "STAFF: CRON_SECRET or verified admin role; sends each recipient's own Diamond balance only in their own email",
   'pages/api/poker/player-preferences.js': "SELF: verified contributionSession JWT selects only session.user.id; private no-store response goes only to that caller",
   'pages/api/growth/home-city.js': "SELF: verified session reads and returns only the caller's own city and state; no-store",
+  'pages/api/growth/unsubscribe.js': 'STAFF: server-only boolean equality check against fixed OWNER_USER_ID profile email and phone to prevent owner self-suppression; never returned in response',
   'pages/api/profile/signup-details.js': "SELF: verified caller ID must match the submitted account; only that caller receives their saved location, birth year and alias on a conflicting retry; no-store",
   'pages/api/rewards/progress.js': "SELF: the caller's own multiplier",
   'pages/api/store/checkout-status.js': "SELF: the caller's own wallet after the session is proved theirs",

@@ -1,5 +1,5 @@
 /**
- * /admin/leads — Owner-Only Facebook Leads CRM & Conversion Dashboard
+ * /admin/leads - Owner-Only Facebook Leads CRM & Conversion Dashboard
  *
  * Client-rendered shell (same auth pattern as /admin/auth-health) calling
  * /api/admin/leads with the Bearer token from localStorage.
@@ -231,6 +231,7 @@ export default function AdminLeadsDashboard() {
             <strong style={{ color: watcherHealthy ? '#4ade80' : '#f87171' }}>
               {watcherHealthy ? `Healthy (${fmtAge(data.watcher?.last_used_at)})` : `Silent (${fmtAge(data.watcher?.last_used_at)})`}
             </strong>{' '}
+            · <a href="/admin/growth-leads" style={S.link}>Growth Leads CRM</a>{' '}
             · <a href="/admin/signup-health" style={S.link}>Signup Health</a>{' '}
             · <a href="/admin/auth-health" style={S.link}>Auth Health</a>{' '}
             · <a href="/admin/newsletter" style={S.link}>Newsletter</a>
@@ -267,7 +268,7 @@ export default function AdminLeadsDashboard() {
       <section style={S.grid}>
         <div style={S.card}><div style={S.label}>Total Leads</div><div style={S.val}>{s.total ?? 0}</div></div>
         <div style={S.card}><div style={S.label}>Signed Up</div><div style={{ ...S.val, color: '#4ade80' }}>{s.signedUp ?? 0} <span style={S.sub}>({s.conversionPct ?? 0}%)</span></div></div>
-        <div style={S.card}><div style={S.label}>VIP Converted</div><div style={{ ...S.val, color: '#fbbf24' }}>{s.vip ?? 0}</div></div>
+        <div style={S.card}><div style={S.label}>VIP Converted</div><div style={{ ...S.val, color: '#38bdf8' }}>{s.vip ?? 0}</div></div>
         <div style={S.card}><div style={S.label}>CAPI Synced</div><div style={{ ...S.val, color: '#38bdf8' }}>{s.capiSynced ?? 0}</div></div>
         <div style={S.card}><div style={S.label}>Replied</div><div style={S.val}>{s.replied ?? 0}</div></div>
         <div style={S.card}><div style={S.label}>Opted Out / Bounced</div><div style={{ ...S.val, color: '#f87171' }}>{s.unsubscribed ?? 0} / {s.bounced ?? 0}</div></div>
@@ -294,7 +295,7 @@ export default function AdminLeadsDashboard() {
                   <td style={S.td}>{row.leads}</td>
                   <td style={{ ...S.td, color: '#4ade80' }}>{row.signedUp}</td>
                   <td style={S.td}>{row.conversionPct}%</td>
-                  <td style={{ ...S.td, color: '#fbbf24' }}>{row.vip}</td>
+                  <td style={{ ...S.td, color: '#38bdf8' }}>{row.vip}</td>
                   <td style={S.td}>{row.bounced}</td>
                 </tr>
               ))}
@@ -312,7 +313,7 @@ export default function AdminLeadsDashboard() {
             autoComplete="off"
             spellCheck={false}
             onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
-            placeholder="Search name, email, phone, ad, username, or ID..."
+            placeholder="Search Name, Email, Phone, Ad, Username, Or ID..."
             style={S.input}
           />
           <select value={filter} onChange={(e) => setFilter(e.target.value)} style={S.select}>
@@ -364,7 +365,7 @@ export default function AdminLeadsDashboard() {
                       {r.signed_up ? (
                         <div>
                           <span style={{ ...S.badge, background: '#166534', color: '#fff' }}>Signed Up</span>
-                          {r.is_vip ? <span style={{ ...S.badge, background: '#854d0e', color: '#fef08a', marginLeft: 4 }}>VIP</span> : null}
+                          {r.is_vip ? <span style={{ ...S.badge, background: '#1d4ed8', color: '#f8fafc', marginLeft: 4 }}>VIP</span> : null}
                           <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>@{r.username || 'player'}</div>
                         </div>
                       ) : <span style={{ color: '#64748b', fontSize: 12 }}>Pending</span>}
@@ -387,7 +388,7 @@ export default function AdminLeadsDashboard() {
                         <input
                           type="text"
                           value={draft}
-                          placeholder="Add note..."
+                          placeholder="Add Note..."
                           onChange={(e) => setNoteDrafts((m) => ({ ...m, [r.lead_id]: e.target.value }))}
                           style={{ ...S.input, flex: 1, minWidth: 0, padding: '6px 8px', fontSize: 16 }}
                         />
@@ -432,7 +433,7 @@ const S = {
   input: { background: '#0a1628', color: '#fff', border: '1px solid #334155', borderRadius: 6, padding: '8px 10px', fontSize: 16, minWidth: 220 },
   select: { background: '#0a1628', color: '#fff', border: '1px solid #334155', borderRadius: 6, padding: '7px 10px', fontSize: 16 },
   btn: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: 'pointer' },
-  btnPrimary: { background: '#0284c7', color: '#fff', border: '1px solid #38bdf8', borderRadius: 6, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
+  btnPrimary: { background: '#1d4ed8', color: '#f8fafc', border: '1px solid #38bdf8', borderRadius: 6, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   muted: { color: '#94a3b8', padding: 20 },
   err: { padding: 16, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, color: '#fca5a5' },
 };

@@ -587,6 +587,27 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
           >
             All Leagues
           </a>
+
+          <a
+            href={`https://smarter.poker/auth/signup?table=${encodeURIComponent(activeCode)}`}
+            target="_blank"
+            rel="noopener"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '38px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: '#1d4ed8',
+              color: '#f8fafc',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '12.5px',
+            }}
+          >
+            Claim Player Stats
+          </a>
         </div>
 
         <a

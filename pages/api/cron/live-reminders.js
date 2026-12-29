@@ -25,6 +25,8 @@ import {
   runMorningLeadOutreachPlaybook,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import {
+  ALLOWED_SOCIAL_SOURCE_KINDS,
+  detectEventMonthAndAnniversary,
   detectSocialLeadUrgency,
   scoreSocialLead,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
@@ -213,6 +215,10 @@ async function growthEventRemindersHandler(req, res) {
   if (!authorizedAlert(req, cronSecret)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
+  if (req.method && req.method !== 'GET') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
   try {
     const dryRun = req.query?.dry === '1';
     const summary = await runGrowthEventLifecycle(supabase, { dryRun });
@@ -231,6 +237,10 @@ async function growthHarvesterHandler(req, res) {
   if (!authorizedAlert(req, cronSecret)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
+  if (req.method && req.method !== 'GET') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
   try {
     const dry = req.query?.dry === '1';
     const summary = await runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
@@ -248,6 +258,10 @@ async function growthMorningPlaybookHandler(req, res) {
   }
   if (!authorizedAlert(req, cronSecret)) {
     return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method && req.method !== 'GET') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method Not Allowed' });
   }
   try {
     const dry = req.query?.dry === '1';
@@ -592,7 +606,7 @@ async function growthIngestHandler(req, res) {
 
       const rawRefCode = item.refCode || item.ref_code;
       const refCode =
-        typeof rawRefCode === 'string' && /^lf_[a-z0-9_]{4,32}$/i.test(rawRefCode)
+        typeof rawRefCode === 'string' && /^lf_[a-z0-9_-]{4,40}$/i.test(rawRefCode)
           ? rawRefCode
           : ingestRandomRefCode();
 
@@ -628,19 +642,27 @@ async function growthIngestHandler(req, res) {
       const adminNotes = JSON.stringify(metaObj).slice(0, 3800);
 
       const rawEventMonth = Number(item.event_month ?? item.eventMonth);
-      const eventMonth =
+      const explicitEventMonth =
         Number.isInteger(rawEventMonth) && rawEventMonth >= 1 && rawEventMonth <= 12
           ? rawEventMonth
           : null;
+      const detectedAnniv = detectEventMonthAndAnniversary(rawText, explicitEventMonth);
+      const eventMonth = explicitEventMonth ?? detectedAnniv.eventMonth;
+      const rawExplicitAnniv = String(
+        item.next_anniversary_remind_at ?? item.nextAnniversaryRemindAt ?? ''
+      ).trim();
+      const nextAnniversaryRemindAt = /^\d{4}-\d{2}-\d{2}/.test(rawExplicitAnniv)
+        ? rawExplicitAnniv.slice(0, 10)
+        : detectedAnniv.nextAnniversaryRemindAt;
 
-      const rawSourceKind = item.sourceKind || item.source_kind;
+      const rawSourceKind = String(item.sourceKind || item.source_kind || '').trim();
       const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
       dedupedUpserts.set(dedupeKey, {
         ref_code: refCode,
         vertical: dbVertical,
         language,
         platform: dbPlatform,
-        source_kind: ['post', 'comment', 'group_post', 'listing', 'review', 'inbound_comment'].includes(rawSourceKind)
+        source_kind: ALLOWED_SOCIAL_SOURCE_KINDS.includes(rawSourceKind)
           ? rawSourceKind
           : 'post',
         author_handle: authorHandle,
@@ -661,6 +683,7 @@ async function growthIngestHandler(req, res) {
         city,
         state,
         event_month: eventMonth,
+        next_anniversary_remind_at: nextAnniversaryRemindAt,
         search_query:
           typeof (item.searchQuery ?? item.search_query) === 'string'
             ? String(item.searchQuery ?? item.search_query).trim().slice(0, 160)

@@ -282,13 +282,17 @@ export function buildOwnerEodSignupPayload(summary) {
     120
   );
 
+  const growthConvertedNote = Number(growthLeadsConvertedCount) > 0
+    ? ` (${Number(growthLeadsConvertedCount)} via Growth Tools)`
+    : '';
+
   let body;
   if (totalSignups === 0) {
-    body = `No new Smarter.Poker signups on ${dayLabel}.`;
+    body = `No new Smarter.Poker signups on ${dayLabel}${growthConvertedNote}.`.slice(0, 500);
   } else if (nonKingsClubCount === 0) {
-    body = `All ${totalSignups} Smarter.Poker signups on ${dayLabel} joined KINGS CLUB.`;
+    body = `All ${totalSignups} Smarter.Poker signups on ${dayLabel}${growthConvertedNote} joined KINGS CLUB.`.slice(0, 500);
   } else {
-    const prefix = `Totals: ${totalSignups} Smarter.Poker, ${kingsClubCount} Kings Club, ${nonKingsClubCount} did not join Kings Club. Not in Kings Club: `;
+    const prefix = `Totals: ${totalSignups} Smarter.Poker${growthConvertedNote}, ${kingsClubCount} Kings Club, ${nonKingsClubCount} did not join Kings Club. Not in Kings Club: `;
     const names = nonKingsClubUsers.map((u) => u.username || u.fullName || u.email || u.id);
     const maxLen = 500;
     let built = prefix;

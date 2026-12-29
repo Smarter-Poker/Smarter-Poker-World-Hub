@@ -1496,9 +1496,12 @@ export function growthLeadEngineRows(digest) {
     const g = digest?.growth_lead_engine;
     if (!g || typeof g !== 'object') return [];
     const captured = Number(g.capturedToday || 0);
+    const step2Today = Number(g.step2Today || 0);
+    const convertedToday = Number(g.convertedToday || 0);
+    const creatorPartners = Number(g.creatorPartners || 0);
     const reminders = Array.isArray(g.upcomingCharityReminders) ? g.upcomingCharityReminders : [];
     const claims = Array.isArray(g.readyVenueClaims) ? g.readyVenueClaims : [];
-    if (captured <= 0 && reminders.length === 0 && claims.length === 0) return [];
+    if (captured <= 0 && convertedToday <= 0 && reminders.length === 0 && claims.length === 0) return [];
 
     const rows = [];
     if (captured > 0) {
@@ -1506,6 +1509,20 @@ export function growthLeadEngineRows(digest) {
             'Inbound Tool & QR Leads Captured',
             fmtInt(captured),
             '2-step calculators, TV clocks, charity pages, and physical QR table scans',
+        ]);
+    }
+    if (step2Today > 0 || convertedToday > 0) {
+        rows.push([
+            'Step-2 Enriched & Account Conversions',
+            `${fmtInt(step2Today)} Step-2 / ${fmtInt(convertedToday)} Converted`,
+            'Progressive contact enrichment and Smarter.Poker account conversions today',
+        ]);
+    }
+    if (creatorPartners > 0) {
+        rows.push([
+            'Active Creator & Dealer Ambassadors',
+            fmtInt(creatorPartners),
+            'Active CREATOR-* and DEALER-* partner referral codes',
         ]);
     }
     if (reminders.length > 0) {
@@ -1536,7 +1553,10 @@ export function growthLeadEngineRows(digest) {
 function growthLeadEngineCard(digest) {
     const rows = growthLeadEngineRows(digest);
     if (!rows.length) return '';
-    return listCard('Growth Lead Engine And Pre-Season Queue', rows);
+    let html = cardOpen('Growth Lead Engine And Pre-Season Queue');
+    html += rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], false, false)).join('');
+    html += `<tr><td colspan="2" style="padding:10px 14px;border-top:1px solid ${C.line};font-size:13px;"><a href="https://smarter.poker/admin/growth-leads" style="color:${C.teal};font-weight:700;text-decoration:none;">Open Growth Leads CRM (/admin/growth-leads)</a></td></tr>`;
+    return html + cardClose;
 }
 
 export function buildSubject(digest) {
@@ -2111,6 +2131,7 @@ export function buildText(digest, opts = {}) {
     if (leadEngineRows.length) {
         lines.push('', 'GROWTH LEAD ENGINE AND PRE-SEASON QUEUE');
         for (const [label, value, sub] of leadEngineRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+        lines.push('Growth Leads CRM: https://smarter.poker/admin/growth-leads');
     }
     const autoInferredRows = autoInferredMappingsRows(digest);
     if (autoInferredRows.length) {

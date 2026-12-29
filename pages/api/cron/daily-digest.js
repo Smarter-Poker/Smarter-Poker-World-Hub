@@ -98,8 +98,21 @@ async function handler(req, res) {
         }
     }
 
+    const eodFailed = Boolean(eodSignupSummary && eodSignupSummary.ok === false);
+    const eodError = eodFailed ? (eodSignupSummary.error || 'eod_summary_failed') : null;
+
     const skipReason = shouldSkipDailyDigest({ hour: now.hour, manualDay });
     if (skipReason) {
+        if (eodFailed) {
+            res.cronFailureReason = 'owner_eod_signup_summary_failed';
+            return res.status(500).json({
+                ok: false,
+                skipped: true,
+                reason: skipReason,
+                eodError,
+                eod_signup_summary: eodSignupSummary,
+            });
+        }
         return res.status(200).json({ ok: true, skipped: true, reason: skipReason, ...(eodSignupSummary ? { eod_signup_summary: eodSignupSummary } : {}) });
     }
     const day = manualDay || previousDay(now.date);
@@ -114,7 +127,20 @@ async function handler(req, res) {
 
     const { data: claimed, error: claimErr } = await sb.rpc('fn_sp_digest_claim', { p_day: day, p_force: force });
     if (claimErr) return res.status(500).json({ ok: false, error: `claim: ${claimErr.message}` });
-    if (!claimed) return res.status(200).json({ ok: true, skipped: true, reason: 'already sent or in progress', day, ...(eodSignupSummary ? { eod_signup_summary: eodSignupSummary } : {}) });
+    if (!claimed) {
+        if (eodFailed) {
+            res.cronFailureReason = 'owner_eod_signup_summary_failed';
+            return res.status(500).json({
+                ok: false,
+                skipped: true,
+                reason: 'already sent or in progress',
+                day,
+                eodError,
+                eod_signup_summary: eodSignupSummary,
+            });
+        }
+        return res.status(200).json({ ok: true, skipped: true, reason: 'already sent or in progress', day, ...(eodSignupSummary ? { eod_signup_summary: eodSignupSummary } : {}) });
+    }
 
     // Club Commander's weekly owner emails ride this one claimed run (Monday,
     // with Tuesday as a catch-up). Commander skips a week it already sent, and
@@ -174,9 +200,19 @@ async function handler(req, res) {
             p_digest: out.digest,
             p_error: ok ? (errors.length ? error : null) : error,
         });
-        if (!ok) return res.status(502).json({ ok: false, day, error });
-        return res.status(200).json({ ok: true, day, resend_id: firstId, subject: out.subject, recipients: recipients.length,
-            attention: (out.digest.attention || []).length, commander_weekly: commanderWeekly, commander_export_purge: commanderExportPurge });
+        if (!ok) return res.status(502).json({ ok: false, day, error, ...(eodError ? { eodError } : {}) });
+        return res.status(200).json({
+            ok: true,
+            day,
+            resend_id: firstId,
+            subject: out.subject,
+            recipients: recipients.length,
+            attention: (out.digest.attention || []).length,
+            commander_weekly: commanderWeekly,
+            commander_export_purge: commanderExportPurge,
+            ...(eodSignupSummary ? { eod_signup_summary: eodSignupSummary } : {}),
+            ...(eodError ? { eodError } : {}),
+        });
     } catch (err) {
         const msg = String(err?.message || err).slice(0, 1000);
         await sb.rpc('fn_sp_digest_finish', {

@@ -32,6 +32,7 @@ import {
   ALLOWED_LANGUAGES,
   ALLOWED_LEAD_STATUSES,
   ALLOWED_PLATFORMS,
+  ALLOWED_SOCIAL_SOURCE_KINDS,
   ALLOWED_VERTICALS,
   VERTICAL_CONFIG,
   buildGovernanceSafeSocialDraft,
@@ -52,6 +53,7 @@ import {
   toDbSocialPlatform,
   verifyVerbatimQuotes,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { OWNER_USER_ID } from '../../../src/lib/acquisition/ownerNewUserAlert.mjs';
 import { buildClosedLoopRoiLeaderboard } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
@@ -330,7 +332,7 @@ async function exportCapturedLeadsCsv(adm, res, rawVerticalFilter = '') {
   let csvQuery = adm
     .from('growth_captured_leads')
     .select(
-      'id, created_at, vertical, role_type, table_code, step_completed, display_name, organization_name, email, phone_e164, city, state, dealer_referral_code, converted_user_id, tool_config'
+      'id, created_at, vertical, role_type, table_code, step_completed, display_name, organization_name, email, phone_e164, city, state, dealer_referral_code, converted_user_id, triage_status, whale_score, tool_config'
     )
     .order('created_at', { ascending: false })
     .limit(1000);
@@ -908,7 +910,7 @@ async function handler(req, res) {
         adm
           .from('growth_captured_leads')
           .select(
-            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, receipt_sent_at, tool_config, created_at'
+            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, receipt_sent_at, triage_status, whale_score, tool_config, created_at'
           )
           .order('created_at', { ascending: false })
           .limit(250),
@@ -1414,7 +1416,7 @@ async function handler(req, res) {
         if (leadTable === 'captured') {
           const { data: capRow, error: capReadErr } = await adm
             .from('growth_captured_leads')
-            .select('id, email, phone_e164, tool_config')
+            .select('id, email, phone_e164, converted_user_id, tool_config')
             .eq('id', leadId)
             .maybeSingle();
           if (capReadErr || !capRow) {
@@ -1429,14 +1431,17 @@ async function handler(req, res) {
             triageStatus: normalizedTriage,
             triageSnoozedUntil: snoozeUntilIso,
           };
-          const dbCapturedTriage =
-            normalizedTriage === 'snoozed'
-              ? 'snooze_7d'
-              : normalizedTriage === 'converted'
-                ? 'contacted'
-                : ['new', 'contacted', 'vip_starred', 'snooze_7d', 'suppressed'].includes(normalizedTriage)
-                  ? normalizedTriage
-                  : 'new';
+          const dbCapturedTriage = [
+            'new',
+            'contacted',
+            'vip_starred',
+            'snooze_7d',
+            'snoozed',
+            'converted',
+            'suppressed',
+          ].includes(normalizedTriage)
+            ? normalizedTriage
+            : 'new';
           const { data: updatedCap, error: updCapErr } = await adm
             .from('growth_captured_leads')
             .update({ tool_config: nextTc, triage_status: dbCapturedTriage, updated_at: nowIso })
@@ -1446,7 +1451,10 @@ async function handler(req, res) {
           if (updCapErr || !updatedCap) {
             return res.status(500).json({ error: 'Failed To Update Captured Lead Triage.' });
           }
-          if (normalizedTriage === 'suppressed') {
+          if (
+            normalizedTriage === 'suppressed' &&
+            String(capRow.converted_user_id || '') !== OWNER_USER_ID
+          ) {
             const supRows = [];
             if (capRow.email) {
               supRows.push({
@@ -1651,7 +1659,7 @@ async function handler(req, res) {
         );
 
         const rawRefCode = item.refCode || item.ref_code;
-        const refCode = typeof rawRefCode === 'string' && /^lf_[a-z0-9_]{4,32}$/i.test(rawRefCode)
+        const refCode = typeof rawRefCode === 'string' && /^lf_[a-z0-9_-]{4,40}$/i.test(rawRefCode)
           ? rawRefCode
           : generateRefCode();
 
@@ -1697,14 +1705,14 @@ async function handler(req, res) {
           approvalDraftText: approvalDraft,
         });
 
-        const rawSourceKind = item.sourceKind || item.source_kind;
+        const rawSourceKind = String(item.sourceKind || item.source_kind || '').trim();
         const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
         dedupedUpserts.set(dedupeKey, {
           ref_code: refCode,
           vertical: dbVertical,
           language,
           platform: dbPlatform,
-          source_kind: ['post', 'comment', 'group_post', 'listing', 'review', 'inbound_comment'].includes(rawSourceKind)
+          source_kind: ALLOWED_SOCIAL_SOURCE_KINDS.includes(rawSourceKind)
             ? rawSourceKind
             : 'post',
           author_handle: authorHandle,

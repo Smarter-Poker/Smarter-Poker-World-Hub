@@ -245,16 +245,18 @@ export default function LeagueStandingsClient({
   const handleSharePlayerRank = async (row) => {
     const bragPath = buildPlayerRankBragPath(row);
     const fullUrl = `https://smarter.poker${bragPath}`;
+    const bragScanUrl = `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}?src=brag_card`;
+    const shareCopyText = `${row.playerName} Is Ranked #${row.rank} (${row.seasonPoints} Pts) In ${leagueTitle} On Smarter.Poker! Join Next Game: ${bragScanUrl}`;
     const rowKey = `${row.rank}-${row.playerName}`;
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         await navigator.share({
           title: `${row.playerName} - Rank #${row.rank} In ${leagueTitle}`,
-          text: `${row.playerName} Is Ranked #${row.rank} (${row.seasonPoints} Pts) In ${leagueTitle} On Smarter.Poker!`,
-          url: fullUrl,
+          text: shareCopyText,
+          url: bragScanUrl,
         });
       } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(fullUrl);
+        await navigator.clipboard.writeText(`${shareCopyText}\nRank Card: ${fullUrl}`);
       }
       setCopiedRankRowKey(rowKey);
       window.setTimeout(() => {
@@ -431,6 +433,26 @@ export default function LeagueStandingsClient({
             }}
           >
             Open 4K TV Clock Display
+          </Link>
+
+          <Link
+            href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '12px',
+              border: '1px solid rgba(148, 184, 224, 0.3)',
+              background: '#081121',
+              color: '#38bdf8',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '13.5px',
+            }}
+          >
+            Claim Season Player Account
           </Link>
         </div>
       </header>
@@ -1214,24 +1236,46 @@ export default function LeagueStandingsClient({
           </div>
         </div>
 
-        <a
-          href={poweredByHref}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '46px',
-            padding: '0 20px',
-            borderRadius: '12px',
-            background: '#10b981',
-            color: '#060d1a',
-            textDecoration: 'none',
-            fontWeight: 900,
-            fontSize: '14px',
-          }}
-        >
-          Launch Your No-Cost League Now
-        </a>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <Link
+            href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '46px',
+              padding: '0 18px',
+              borderRadius: '12px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: '#1d4ed8',
+              color: '#f8fafc',
+              textDecoration: 'none',
+              fontWeight: 900,
+              fontSize: '14px',
+            }}
+          >
+            Claim Lifetime Player Stats
+          </Link>
+
+          <a
+            href={poweredByHref}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '46px',
+              padding: '0 20px',
+              borderRadius: '12px',
+              background: '#10b981',
+              color: '#060d1a',
+              textDecoration: 'none',
+              fontWeight: 900,
+              fontSize: '14px',
+            }}
+          >
+            Launch Your No-Cost League Now
+          </a>
+        </div>
       </footer>
     </div>
   );

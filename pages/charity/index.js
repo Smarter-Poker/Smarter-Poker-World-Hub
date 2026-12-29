@@ -68,7 +68,7 @@ export async function getServerSideProps({ req, res, query }) {
         adm
           .from('growth_live_clocks')
           .select(
-            'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, updated_at'
+            'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, is_public_league, league_city, league_state, payout_structure, updated_at'
           )
           .eq('vertical', 'bar_leagues')
           .order('updated_at', { ascending: false })
@@ -77,7 +77,36 @@ export async function getServerSideProps({ req, res, query }) {
 
       initialCharityEvents =
         !charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : [];
-      initialBarLeagues = !barRes.error && Array.isArray(barRes.data) ? barRes.data : [];
+      const rawBars = !barRes.error && Array.isArray(barRes.data) ? barRes.data : [];
+      initialBarLeagues = rawBars
+        .filter((row) => {
+          if (!row || row.is_public_league === false) return false;
+          const meta = Array.isArray(row.payout_structure)
+            ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+            : null;
+          if (meta && (meta.is_public_league === false || meta.isPublicLeague === false)) return false;
+          return true;
+        })
+        .map((row) => {
+          const meta = Array.isArray(row.payout_structure)
+            ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+            : null;
+          return {
+            table_code: row.table_code,
+            vertical: row.vertical,
+            event_title: row.event_title,
+            cobrand_vendor_name: row.cobrand_vendor_name,
+            max_seats: row.max_seats,
+            game_mode: row.game_mode,
+            is_public_league: row.is_public_league !== false,
+            league_city: row.league_city || meta?.league_city || meta?.leagueCity || null,
+            league_state:
+              String(row.league_state || meta?.league_state || meta?.leagueState || '')
+                .trim()
+                .toUpperCase() || null,
+            updated_at: row.updated_at,
+          };
+        });
     } catch {
       /* graceful offline fallback */
     }
@@ -119,6 +148,7 @@ export async function getServerSideProps({ req, res, query }) {
     props: {
       initialCharityEvents,
       initialBarLeagues,
+      initialStateFilter: stateFilter,
     },
   };
 }
@@ -126,6 +156,7 @@ export async function getServerSideProps({ req, res, query }) {
 export default function CharityDirectoryPage({
   initialCharityEvents = [],
   initialBarLeagues = [],
+  initialStateFilter = '',
 }) {
   const jsonLd = useMemo(() => {
     const collectionNode = {
@@ -186,6 +217,7 @@ export default function CharityDirectoryPage({
       <CharityDirectoryClient
         initialCharityEvents={initialCharityEvents}
         initialBarLeagues={initialBarLeagues}
+        initialStateFilter={initialStateFilter}
       />
       <div style={{ maxWidth: '1140px', margin: '0 auto', padding: '0 16px 64px' }}>
         <FaqSection faqs={CHARITY_DIRECTORY_FAQS} />

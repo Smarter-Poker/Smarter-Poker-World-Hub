@@ -25,16 +25,22 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import {
   ALLOWED_VERTICALS,
+  assignAndBalanceMultiTableSeats,
   generateTableCode,
   inferVerticalFromTableCode,
   normalizePhoneE164,
   toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
-import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import {
+  generateRandomHex,
+  issueProgressiveCaptureToken,
+} from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 
-const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
+const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'OPTOUT']);
+const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
 const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b/;
 const SITE_ORIGIN = 'https://smarter.poker';
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 
 function escXml(raw) {
   return String(raw ?? '')
@@ -59,6 +65,186 @@ export function growthSmsCallbackUrl(req) {
   return `${proto}://${host}/api/webhooks/growth-sms-inbound`;
 }
 
+async function mirrorCarrierSmsOptStateBestEffort(adm, { fromPhone, optingOut, params, nowIso }) {
+  try {
+    const smsKey = `sms:${fromPhone}`.toLowerCase();
+    const { data: subRows, error: subReadErr } = await adm
+      .from('newsletter_subscribers')
+      .select('id')
+      .eq('email', smsKey)
+      .limit(20);
+
+    const existingSubs = !subReadErr && Array.isArray(subRows) ? subRows : [];
+    if (existingSubs.length > 0) {
+      const { data: updSub, error: updSubErr } = await adm
+        .from('newsletter_subscribers')
+        .update({
+          is_active: !optingOut,
+          unsubscribed_at: optingOut ? nowIso : null,
+          source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+        })
+        // in-list: bounded max 20 sms:<phone> subscriber rows
+        .in(
+          'id',
+          existingSubs.map((r) => r.id).slice(0, 20)
+        )
+        .select('id');
+      if (updSubErr) void updSub;
+    } else {
+      const insertPayload = {
+        email: smsKey,
+        is_active: !optingOut,
+        unsubscribed_at: optingOut ? nowIso : null,
+        source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
+        ...(!optingOut ? { subscribed_at: nowIso } : {}),
+      };
+      const { data: insSub, error: insSubErr } = await adm
+        .from('newsletter_subscribers')
+        .insert(insertPayload)
+        .select('id');
+      if (insSubErr) void insSub;
+    }
+
+    if (optingOut) {
+      const rawSid = String(params?.MessageSid || params?.SmsSid || '').trim();
+      const stopSid = (
+        rawSid
+          ? `inbound-stop-${rawSid}`
+          : `inbound-stop-${generateRandomHex(8)}`
+      ).slice(0, 64);
+      const { data: recRow, error: recErr } = await adm
+        .from('sms_delivery_receipts')
+        .upsert(
+          {
+            sid: stopSid,
+            to_number: fromPhone.slice(0, 32),
+            status: 'failed',
+            error_code: 21610,
+            error_message: 'Inbound STOP opt-out received',
+            updated_at: nowIso,
+          },
+          { onConflict: 'sid' }
+        )
+        .select('sid');
+      if (recErr) void recRow;
+    }
+
+    const digits10 = fromPhone.startsWith('+1') ? fromPhone.slice(2) : null;
+    const candidates = digits10 ? [fromPhone, digits10, `1${digits10}`] : [fromPhone];
+    const { data: matchedProfiles, error: profErr } = await adm
+      .from('profiles')
+      .select('id')
+      // in-list: bounded max 3 phone formats for a single handset
+      .in('phone', candidates.slice(0, 3))
+      .limit(20);
+    if (!profErr && Array.isArray(matchedProfiles)) {
+      for (const p of matchedProfiles) {
+        if (!p?.id || p.id === OWNER_USER_ID) continue;
+        const { data: npRow, error: npErr } = await adm
+          .from('notification_preferences')
+          .upsert(
+            {
+              user_id: p.id,
+              sms_enabled: !optingOut,
+              updated_at: nowIso,
+            },
+            { onConflict: 'user_id' }
+          )
+          .select('user_id');
+        if (npErr) void npRow;
+      }
+    }
+  } catch {
+    /* non-fatal cross-table SMS opt mirror */
+  }
+}
+
+async function computeSmsBalancedSeat(adm, { parentTableCode, excludeLeadId = null, playerKey, maxSeats = 9, persistTargetLeadId = null }) {
+  const maxPerTable = maxSeats >= 2 && maxSeats <= 10 ? maxSeats : 9;
+  const { data: peers, error: peersErr } = await adm
+    .from('growth_captured_leads')
+    .select('id, contact_key, display_name, assigned_table_number, assigned_seat_number')
+    .eq('parent_table_code', parentTableCode)
+    .eq('seat_status', 'confirmed')
+    .order('created_at', { ascending: true })
+    .limit(500);
+
+  if (peersErr) {
+    return { assignedTableNumber: 1, assignedSeatNumber: 1 };
+  }
+
+  const otherPeers = (Array.isArray(peers) ? peers : []).filter(
+    (p) => p?.id && p.id !== excludeLeadId
+  );
+  let running = [];
+  const rowByKey = new Map();
+  for (const peer of otherPeers) {
+    const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
+    rowByKey.set(pKey, peer);
+    if (peer.assigned_table_number && peer.assigned_seat_number) {
+      running.push({
+        playerKey: pKey,
+        displayName: peer.display_name || 'Player',
+        tableNumber: peer.assigned_table_number,
+        seatNumber: peer.assigned_seat_number,
+      });
+    } else {
+      running = assignAndBalanceMultiTableSeats({
+        existingAssignments: running,
+        newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
+        maxPerTable,
+      }).assignments;
+    }
+  }
+
+  const normKey = String(playerKey).trim().toLowerCase();
+  const drawn = assignAndBalanceMultiTableSeats({
+    existingAssignments: running,
+    newPlayer: { playerKey: normKey, displayName: 'SMS Player' },
+    maxPerTable,
+  });
+
+  const assignedTableNumber = drawn.newlySeated?.tableNumber ?? 1;
+  const assignedSeatNumber = drawn.newlySeated?.seatNumber ?? 1;
+  const nowIso = new Date().toISOString();
+
+  for (const finalSeat of drawn.assignments) {
+    if (finalSeat.playerKey === normKey) continue;
+    const peer = rowByKey.get(finalSeat.playerKey);
+    if (
+      peer &&
+      (peer.assigned_table_number !== finalSeat.tableNumber ||
+        peer.assigned_seat_number !== finalSeat.seatNumber)
+    ) {
+      const { data: peerUpd, error: peerErr } = await adm
+        .from('growth_captured_leads')
+        .update({
+          assigned_table_number: finalSeat.tableNumber,
+          assigned_seat_number: finalSeat.seatNumber,
+          updated_at: nowIso,
+        })
+        .eq('id', peer.id)
+        .select('id');
+      if (peerErr) void peerUpd;
+    }
+  }
+
+  if (persistTargetLeadId) {
+    const { data: selfUpd, error: selfErr } = await adm
+      .from('growth_captured_leads')
+      .update({
+        assigned_table_number: assignedTableNumber,
+        assigned_seat_number: assignedSeatNumber,
+        updated_at: nowIso,
+      })
+      .eq('id', persistTargetLeadId)
+      .select('id');
+    if (selfErr) void selfUpd;
+  }
+
+  return { assignedTableNumber, assignedSeatNumber };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'POST');
@@ -66,7 +252,6 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
-  if (!applyRateLimit(req, res, LIMITS.write)) return;
 
   const authToken = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
   if (!authToken) {
@@ -78,6 +263,8 @@ export default async function handler(req, res) {
   if (!signatureValid(authToken, growthSmsCallbackUrl(req), params, sigHeader)) {
     return res.status(401).json({ error: 'Invalid Twilio Signature.' });
   }
+
+  if (!applyRateLimit(req, res, LIMITS.write)) return;
 
   try {
     const adm = getServiceSupabase();
@@ -91,26 +278,37 @@ export default async function handler(req, res) {
       return sendTwiml(res, '');
     }
 
+    const nowIso = new Date().toISOString();
     const upperBody = rawBody.toUpperCase();
-    const firstWord = upperBody.split(/\s+/)[0] || '';
+    const firstWord = (upperBody.split(/\s+/)[0] || '').replace(/[^A-Z]/g, '');
 
-    // 1. Carrier / Handset STOP Compliance
-    if (OPT_OUT_WORDS.has(firstWord)) {
-      const { data: supRow, error: supErr } = await adm
-        .from('growth_suppressions')
-        .upsert(
-          {
-            suppression_type: 'phone',
-            normalized_value: fromPhone,
-            reason: 'sms_stop',
-          },
-          { onConflict: 'suppression_type,normalized_value' }
-        )
-        .select('id')
-        .maybeSingle();
-      if (supErr || !supRow) {
-        return res.status(500).json({ error: 'Could Not Record SMS Opt-Out Suppression.' });
+    // 1. Carrier / Handset STOP & START Compliance
+    if (OPT_OUT_WORDS.has(firstWord) || String(params.OptOutType || '').trim().toUpperCase() === 'STOP') {
+      const ownerPhone = normalizePhoneE164(process.env.OWNER_ALERT_PHONE || '');
+      if (fromPhone !== ownerPhone) {
+        const { data: supRow, error: supErr } = await adm
+          .from('growth_suppressions')
+          .upsert(
+            {
+              suppression_type: 'phone',
+              normalized_value: fromPhone,
+              reason: 'sms_stop',
+            },
+            { onConflict: 'suppression_type,normalized_value' }
+          )
+          .select('id')
+          .maybeSingle();
+        if (supErr || !supRow) {
+          return res.status(500).json({ error: 'Could Not Record SMS Opt-Out Suppression.' });
+        }
       }
+
+      await mirrorCarrierSmsOptStateBestEffort(adm, {
+        fromPhone,
+        optingOut: true,
+        params,
+        nowIso,
+      });
 
       return sendTwiml(
         res,
@@ -120,6 +318,28 @@ export default async function handler(req, res) {
 
     const codeMatch = upperBody.match(TABLE_CODE_FIND_RE);
     const tableCode = codeMatch ? codeMatch[1] : null;
+
+    if (OPT_IN_WORDS.has(firstWord) && !tableCode) {
+      const { data: clearedSup, error: clrErr } = await adm
+        .from('growth_suppressions')
+        .delete()
+        .eq('suppression_type', 'phone')
+        .eq('normalized_value', fromPhone)
+        .select('id');
+      if (clrErr) void clearedSup;
+
+      await mirrorCarrierSmsOptStateBestEffort(adm, {
+        fromPhone,
+        optingOut: false,
+        params,
+        nowIso,
+      });
+
+      return sendTwiml(
+        res,
+        'Smarter.Poker: SMS table and waitlist alerts re-enabled. Text JOIN followed by a table code to check in, or STOP to opt out.'
+      );
+    }
 
     // 2. OUT <TABLE_CODE>: Release Seat & Promote Oldest Waitlist Player
     if (firstWord === 'OUT') {
@@ -162,7 +382,7 @@ export default async function handler(req, res) {
           seat_status: 'declined',
           assigned_table_number: null,
           assigned_seat_number: null,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         })
         // in-list: bounded max 10 rows for this phone + table_code
         .in('id', ids)
@@ -173,30 +393,60 @@ export default async function handler(req, res) {
 
       let promoted = false;
       if (wasConfirmed) {
-        const { data: waitCand, error: waitErr } = await adm
-          .from('growth_captured_leads')
-          .select('id')
-          .eq('parent_table_code', targetCode)
-          .eq('seat_status', 'waitlist')
-          .order('created_at', { ascending: true })
-          .limit(1)
-          .maybeSingle();
+        const [clockCapRes, hostCapRes, charityCapRes, waitRes] = await Promise.all([
+          Promise.resolve(
+            adm.from('growth_live_clocks').select('max_seats').eq('table_code', targetCode).maybeSingle()
+          ).catch(() => ({ data: null })),
+          Promise.resolve(
+            adm.from('growth_captured_leads').select('max_seats').eq('table_code', targetCode).maybeSingle()
+          ).catch(() => ({ data: null })),
+          Promise.resolve(
+            adm.from('growth_charity_events').select('expected_players').eq('table_code', targetCode).maybeSingle()
+          ).catch(() => ({ data: null })),
+          adm
+            .from('growth_captured_leads')
+            .select('id, contact_key')
+            .eq('parent_table_code', targetCode)
+            .eq('seat_status', 'waitlist')
+            .order('created_at', { ascending: true })
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
-        if (!waitErr && waitCand?.id) {
+        const resolvedMax = Math.max(
+          2,
+          Number(
+            clockCapRes?.data?.max_seats ||
+              hostCapRes?.data?.max_seats ||
+              charityCapRes?.data?.expected_players ||
+              9
+          )
+        );
+
+        if (!waitRes.error && waitRes.data?.id) {
           const { data: promRow, error: promErr } = await adm
             .from('growth_captured_leads')
             .update({
               seat_status: 'confirmed',
-              updated_at: new Date().toISOString(),
+              updated_at: nowIso,
             })
-            .eq('id', waitCand.id)
+            .eq('id', waitRes.data.id)
             .eq('seat_status', 'waitlist')
-            .select('id')
+            .select('id, contact_key')
             .maybeSingle();
-          promoted = !promErr && Boolean(promRow?.id);
+          if (!promErr && promRow?.id) {
+            promoted = true;
+            await computeSmsBalancedSeat(adm, {
+              parentTableCode: targetCode,
+              excludeLeadId: promRow.id,
+              playerKey: promRow.contact_key || promRow.id,
+              maxSeats: resolvedMax,
+              persistTargetLeadId: promRow.id,
+            });
+          }
         }
 
-        if (!promoted) {
+        if (!promoted && typeof adm.rpc === 'function') {
           const { data: cntRes, error: cntErr } = await adm.rpc('fn_growth_increment_event_counters', {
             p_table_code: targetCode,
             p_invite_delta: 0,
@@ -216,7 +466,6 @@ export default async function handler(req, res) {
 
     // 3. JOIN <TABLE_CODE> / IN <TABLE_CODE> / Any Message With Valid Table Code
     if (tableCode) {
-      // Clear any prior phone suppression because the user explicitly texted in to join
       const { data: clearedSup, error: clrErr } = await adm
         .from('growth_suppressions')
         .delete()
@@ -225,29 +474,56 @@ export default async function handler(req, res) {
         .select('id');
       if (clrErr) void clearedSup;
 
-      const { data: hostRow, error: hostErr } = await adm
-        .from('growth_captured_leads')
-        .select('id, vertical, max_seats, tool_config')
-        .eq('table_code', tableCode)
-        .maybeSingle();
+      await mirrorCarrierSmsOptStateBestEffort(adm, {
+        fromPhone,
+        optingOut: false,
+        params,
+        nowIso,
+      });
+
+      const [
+        { data: hostRow, error: hostErr },
+        clockCapRes,
+        charityCapRes,
+      ] = await Promise.all([
+        adm
+          .from('growth_captured_leads')
+          .select('id, vertical, max_seats, tool_config')
+          .eq('table_code', tableCode)
+          .maybeSingle(),
+        Promise.resolve(
+          adm.from('growth_live_clocks').select('max_seats, vertical').eq('table_code', tableCode).maybeSingle()
+        ).catch(() => ({ data: null })),
+        Promise.resolve(
+          adm.from('growth_charity_events').select('expected_players').eq('table_code', tableCode).maybeSingle()
+        ).catch(() => ({ data: null })),
+      ]);
 
       const hostLogicalVert =
         !hostErr && hostRow
           ? (hostRow.tool_config?.verticalSubtype === 'creators' ? 'creators' : hostRow.vertical)
-          : null;
+          : clockCapRes?.data?.vertical || null;
       const logicalVertical =
         hostLogicalVert && ALLOWED_VERTICALS.includes(hostLogicalVert)
           ? hostLogicalVert
           : inferVerticalFromTableCode(tableCode, 'home_games');
       const dbVertical = toDbGrowthVertical(logicalVertical);
-      const maxSeats = !hostErr && hostRow?.max_seats ? Number(hostRow.max_seats) : 9;
-      const contactKey = `phone:${fromPhone}`;
+      const maxSeats = Math.max(
+        2,
+        Number(
+          clockCapRes?.data?.max_seats ||
+            (!hostErr && hostRow?.max_seats) ||
+            charityCapRes?.data?.expected_players ||
+            9
+        )
+      );
+      const scopedContactKey = `table:${tableCode}:phone:${fromPhone}`;
 
       const { data: existingPlayer, error: exErr } = await adm
         .from('growth_captured_leads')
-        .select('id, table_code, seat_status, parent_table_code, tool_config')
+        .select('id, table_code, seat_status, parent_table_code, contact_key, tool_config')
         .eq('vertical', dbVertical)
-        .eq('contact_key', contactKey)
+        .eq('contact_key', scopedContactKey)
         .maybeSingle();
       if (exErr) {
         return res.status(500).json({ error: 'Could Not Check Existing Seat.' });
@@ -264,6 +540,20 @@ export default async function handler(req, res) {
       const { count: confirmedCount, error: cntErr } = await confirmedQuery;
       const seatStatus = !cntErr && Number(confirmedCount || 0) >= maxSeats ? 'waitlist' : 'confirmed';
 
+      let assignedTableNumber = null;
+      let assignedSeatNumber = null;
+      if (seatStatus === 'confirmed') {
+        const seatDraw = await computeSmsBalancedSeat(adm, {
+          parentTableCode: tableCode,
+          excludeLeadId: existingPlayer?.id || null,
+          playerKey: scopedContactKey,
+          maxSeats,
+          persistTargetLeadId: null,
+        });
+        assignedTableNumber = seatDraw.assignedTableNumber;
+        assignedSeatNumber = seatDraw.assignedSeatNumber;
+      }
+
       const existingTc =
         existingPlayer?.tool_config && typeof existingPlayer.tool_config === 'object' && !Array.isArray(existingPlayer.tool_config)
           ? existingPlayer.tool_config
@@ -273,7 +563,7 @@ export default async function handler(req, res) {
           ? { ...existingTc, verticalSubtype: 'creators' }
           : existingTc;
 
-      const { tokenHash } = issueProgressiveCaptureToken(contactKey, dbVertical);
+      const { tokenHash } = issueProgressiveCaptureToken(scopedContactKey, dbVertical);
       const { data: savedRow, error: saveErr } = await adm
         .from('growth_captured_leads')
         .upsert(
@@ -283,18 +573,20 @@ export default async function handler(req, res) {
             vertical: dbVertical,
             role_type: 'table_player',
             phone_e164: fromPhone,
-            contact_key: contactKey,
+            contact_key: scopedContactKey,
             sms_opt_in: true,
             parent_table_code: tableCode,
             seat_status: seatStatus,
+            assigned_table_number: assignedTableNumber,
+            assigned_seat_number: assignedSeatNumber,
             step_completed: 1,
             tool_config: nextTc,
             landing_path: `/table-scan/${tableCode}`,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           },
           { onConflict: 'vertical,contact_key' }
         )
-        .select('id, table_code, seat_status')
+        .select('id, table_code, seat_status, assigned_table_number, assigned_seat_number')
         .maybeSingle();
 
       if (saveErr || !savedRow) {
@@ -306,7 +598,7 @@ export default async function handler(req, res) {
         existingPlayer.parent_table_code === tableCode &&
         existingPlayer.seat_status === 'confirmed';
 
-      if (!wasAlreadyConfirmedHere && seatStatus === 'confirmed') {
+      if (!wasAlreadyConfirmedHere && seatStatus === 'confirmed' && typeof adm.rpc === 'function') {
         const { data: evCnt, error: evCntErr } = await adm.rpc('fn_growth_increment_event_counters', {
           p_table_code: tableCode,
           p_invite_delta: 0,
@@ -318,9 +610,13 @@ export default async function handler(req, res) {
       }
 
       const scanLink = new URL(`/table-scan/${encodeURIComponent(tableCode)}`, SITE_ORIGIN).href;
+      const seatBadge =
+        seatStatus === 'confirmed' && assignedTableNumber && assignedSeatNumber
+          ? `confirmed - Table ${assignedTableNumber}, Seat ${assignedSeatNumber}`
+          : seatStatus;
       return sendTwiml(
         res,
-        `Seat Checked In (${seatStatus})! Open Live Pocket Blind Clock: ${scanLink} (Reply STOP to opt out)`
+        `Seat Checked In (${seatBadge})! Open Live Pocket Blind Clock: ${scanLink} (Reply STOP to opt out)`
       );
     }
 

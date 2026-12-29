@@ -15,8 +15,66 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { getAccessToken } from '../../../lib/authUtils';
+import {
+  adminFetch,
+  buildAdminMfaHref,
+  resolveFreshAccessToken,
+} from '../../../lib/admin/adminClientFetch';
 import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../../lib/growth/pokerLeadEngine.mjs';
+
+const VALID_VIEW_TABS = new Set([
+  'outreach',
+  'approval_queue',
+  'captured',
+  'demand',
+  'orphaned',
+  'attribution',
+]);
+
+function readInitialUrlFilters() {
+  if (typeof window === 'undefined') {
+    return {
+      tab: 'outreach',
+      explicitTab: false,
+      vertical: '',
+      lang: '',
+      anniversary: false,
+      search: '',
+      lead: '',
+    };
+  }
+  try {
+    const sp = new URLSearchParams(window.location.search || '');
+    const rawTab = String(sp.get('tab') || '').trim().toLowerCase();
+    const hasExplicitTab = VALID_VIEW_TABS.has(rawTab);
+    const rawVert = String(sp.get('vertical') || '').trim().toLowerCase();
+    const rawLang = String(sp.get('lang') || sp.get('language') || '').trim().toLowerCase();
+    const rawAnniv = String(sp.get('anniversary') || '').trim().toLowerCase();
+    const rawSearch = String(sp.get('search') || '').trim();
+    const rawLead = String(sp.get('lead') || '').trim();
+    return {
+      tab: hasExplicitTab ? rawTab : 'outreach',
+      explicitTab: hasExplicitTab,
+      vertical: ALLOWED_VERTICALS.includes(rawVert) ? rawVert : '',
+      lang: ['en', 'es', 'pt'].includes(rawLang) ? rawLang : '',
+      anniversary: rawAnniv === '1' || rawAnniv === 'true',
+      search: rawSearch,
+      lead: rawLead,
+    };
+  } catch {
+    return {
+      tab: 'outreach',
+      explicitTab: false,
+      vertical: '',
+      lang: '',
+      anniversary: false,
+      search: '',
+      lead: '',
+    };
+  }
+}
 
 const ADMIN_SECRET_SESSION_KEY = 'sp_growth_admin_secret';
 
@@ -252,14 +310,6 @@ function formatVerticalLabel(verticalKey) {
   return VERTICAL_CONFIG[verticalKey]?.label || String(verticalKey || 'Unknown');
 }
 
-function buildMfaStepUpHref(requiresEnrollment) {
-  const next = encodeURIComponent('/admin/growth-leads');
-  if (requiresEnrollment) {
-    return `/hub/settings?section=account&enroll=2fa&next=${next}`;
-  }
-  return `/auth/mfa?stepUp=1&next=${next}`;
-}
-
 function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
   const ct = rawCohort && typeof rawCohort === 'object' ? rawCohort : {};
   const discovered = Number(
@@ -358,12 +408,21 @@ function resolveChannelStatus(entry, isLoading) {
 }
 
 export default function AdminGrowthLeadsConsole() {
-  const [vertical, setVertical] = useState('');
-  const [language, setLanguage] = useState('');
-  const [anniversaryOnly, setAnniversaryOnly] = useState(false);
+  const router = useRouter();
+  const initialUrlRef = useRef(null);
+  if (!initialUrlRef.current) {
+    initialUrlRef.current = readInitialUrlFilters();
+  }
+  const explicitTabRef = useRef(Boolean(initialUrlRef.current.explicitTab));
+  const scrolledLeadRef = useRef('');
+
+  const [vertical, setVertical] = useState(initialUrlRef.current.vertical);
+  const [language, setLanguage] = useState(initialUrlRef.current.lang);
+  const [anniversaryOnly, setAnniversaryOnly] = useState(initialUrlRef.current.anniversary);
   const [statusFilter, setStatusFilter] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeView, setActiveView] = useState('outreach');
+  const [searchQuery, setSearchQuery] = useState(initialUrlRef.current.search);
+  const [activeView, setActiveView] = useState(initialUrlRef.current.tab);
+  const [highlightedLeadId, setHighlightedLeadId] = useState(initialUrlRef.current.lead);
   const [importOpen, setImportOpen] = useState(false);
   const [bioLinksOpen, setBioLinksOpen] = useState(false);
   const [bioTargetVertical, setBioTargetVertical] = useState('');
@@ -427,17 +486,93 @@ export default function AdminGrowthLeadsConsole() {
     setHasBearer(Boolean(readBearerTokenFromStorage()));
   }, []);
 
-  const buildAuthHeaders = useCallback((secretOverride) => {
-    const headers = {};
-    const activeSecret = secretOverride !== undefined ? secretOverride : readAdminSecretFromSession();
-    const bearer = readBearerTokenFromStorage();
+  useEffect(() => {
+    if (!router.isReady) return;
+    const q = router.query || {};
+    if (typeof q.tab === 'string') {
+      const cleanTab = q.tab.trim().toLowerCase();
+      if (VALID_VIEW_TABS.has(cleanTab)) {
+        explicitTabRef.current = true;
+        setActiveView(cleanTab);
+      }
+    }
+    if (typeof q.vertical === 'string') {
+      const cleanVert = q.vertical.trim().toLowerCase();
+      if (ALLOWED_VERTICALS.includes(cleanVert)) {
+        setVertical(cleanVert);
+      }
+    }
+    const rawLang = typeof q.lang === 'string' ? q.lang : typeof q.language === 'string' ? q.language : '';
+    if (rawLang) {
+      const cleanLang = rawLang.trim().toLowerCase();
+      if (['en', 'es', 'pt'].includes(cleanLang)) {
+        setLanguage(cleanLang);
+      }
+    }
+    if (q.anniversary === '1' || q.anniversary === 'true') {
+      setAnniversaryOnly(true);
+    }
+    if (typeof q.search === 'string' && q.search.trim()) {
+      setSearchQuery(q.search.trim());
+    }
+    if (typeof q.lead === 'string' && q.lead.trim()) {
+      setHighlightedLeadId(q.lead.trim());
+    }
+  }, [router.isReady, router.query]);
+
+  const requestGrowthAdminApi = useCallback(async (url, options = {}, secretOverride) => {
+    const activeSecret =
+      secretOverride !== undefined ? secretOverride : readAdminSecretFromSession();
+    const currentDeepLink =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname || '/admin/growth-leads'}${window.location.search || ''}`
+        : '/admin/growth-leads';
+
     if (activeSecret) {
-      headers['x-admin-secret'] = activeSecret;
+      const { headers: rawHeaders = {}, signal: externalSignal, ...rest } = options;
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      let onExtAbort = null;
+      if (controller && externalSignal) {
+        if (externalSignal.aborted) {
+          controller.abort();
+        } else if (typeof externalSignal.addEventListener === 'function') {
+          onExtAbort = () => controller.abort();
+          externalSignal.addEventListener('abort', onExtAbort, { once: true });
+        }
+      }
+      const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
+      try {
+        const freshBearer =
+          (await resolveFreshAccessToken(false).catch(() => null)) || readBearerTokenFromStorage();
+        setHasBearer(Boolean(freshBearer));
+        const response = await fetch(url, {
+          ...rest,
+          credentials: 'include',
+          headers: {
+            ...rawHeaders,
+            'x-admin-secret': activeSecret,
+            ...(freshBearer ? { Authorization: `Bearer ${freshBearer}` } : {}),
+          },
+          ...(controller ? { signal: controller.signal } : externalSignal ? { signal: externalSignal } : {}),
+        });
+        return { response, redirected: false };
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (onExtAbort && externalSignal && typeof externalSignal.removeEventListener === 'function') {
+          externalSignal.removeEventListener('abort', onExtAbort);
+        }
+      }
     }
-    if (bearer) {
-      headers.Authorization = `Bearer ${bearer}`;
+
+    const result = await adminFetch(url, {
+      ...options,
+      timeoutMs: 20_000,
+      redirectPath: currentDeepLink,
+    });
+    if (!result.tokenMissing && !result.redirected) {
+      setHasBearer(true);
     }
-    return headers;
+    return result;
   }, []);
 
   const loadDashboard = useCallback(async (secretOverride) => {
@@ -457,19 +592,31 @@ export default function AdminGrowthLeadsConsole() {
     if (anniversaryOnly) params.set('anniversaryOnly', '1');
     if (statusFilter) params.set('status', statusFilter);
 
-    const headers = buildAuthHeaders(secretOverride);
-    setHasBearer(Boolean(headers.Authorization));
-
     try {
-      const res = await fetch(`/api/admin/growth-leads?${params.toString()}`, {
-        method: 'GET',
-        credentials: 'include',
-        headers,
-        ...(controller ? { signal: controller.signal } : {}),
-      });
+      const { response: res, redirected } = await requestGrowthAdminApi(
+        `/api/admin/growth-leads?${params.toString()}`,
+        {
+          method: 'GET',
+          ...(controller ? { signal: controller.signal } : {}),
+        },
+        secretOverride
+      );
       if (abortRef.current !== controller) return;
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (abortRef.current !== controller) return;
+
+      if (res.status === 403 && json?.requiresMfa) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        setError(json.error || 'Second-Factor Verification Required.');
+        setLoading(false);
+        return;
+      }
 
       if (!res.ok) {
         setError(json.error || `HTTP ${res.status}`);
@@ -513,7 +660,7 @@ export default function AdminGrowthLeadsConsole() {
       setError(err?.message || 'Failed To Load Growth Leads Console.');
       setLoading(false);
     }
-  }, [anniversaryOnly, buildAuthHeaders, language, statusFilter, vertical]);
+  }, [anniversaryOnly, language, requestGrowthAdminApi, statusFilter, vertical]);
 
   useEffect(() => {
     loadDashboard();
@@ -570,18 +717,17 @@ export default function AdminGrowthLeadsConsole() {
     try {
       const verticalFilter = vertical || '';
       const exportUrl = `/api/admin/growth-leads?export=lookalike_csv&vertical=${encodeURIComponent(verticalFilter)}`;
-      const res = await fetch(exportUrl, {
+      const { response: res, redirected } = await requestGrowthAdminApi(exportUrl, {
         method: 'GET',
-        credentials: 'include',
-        headers: buildAuthHeaders(),
       });
+      if (redirected || !res) return;
       if (res.status === 403) {
         const json = await res.json().catch(() => ({}));
         if (json?.requiresMfa) {
           setFeedback({
             type: 'error',
             text: json.error || 'Second-Factor Verification Required.',
-            actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+            actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
             actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
           });
           return;
@@ -630,18 +776,17 @@ export default function AdminGrowthLeadsConsole() {
     try {
       const verticalFilter = vertical || '';
       const exportUrl = `/api/admin/growth-leads?export=captured_csv&vertical=${encodeURIComponent(verticalFilter)}`;
-      const res = await fetch(exportUrl, {
+      const { response: res, redirected } = await requestGrowthAdminApi(exportUrl, {
         method: 'GET',
-        credentials: 'include',
-        headers: buildAuthHeaders(),
       });
+      if (redirected || !res) return;
       if (res.status === 403) {
         const json = await res.json().catch(() => ({}));
         if (json?.requiresMfa) {
           setFeedback({
             type: 'error',
             text: json.error || 'Second-Factor Verification Required.',
-            actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+            actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
             actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
           });
           return;
@@ -689,12 +834,10 @@ export default function AdminGrowthLeadsConsole() {
     setCoalescingKey(groupKey);
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/growth-leads', {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...buildAuthHeaders(),
         },
         body: JSON.stringify({
           action: 'coalesce_duplicate_leads',
@@ -702,12 +845,13 @@ export default function AdminGrowthLeadsConsole() {
           duplicateIds: grp.duplicateIds,
         }),
       });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json?.requiresMfa) {
         setFeedback({
           type: 'error',
           text: json.error || 'Second-Factor Verification Required.',
-          actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
           actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
         });
         return;
@@ -738,21 +882,20 @@ export default function AdminGrowthLeadsConsole() {
     setBusyLeadIds((prev) => ({ ...prev, [leadId]: true }));
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/growth-leads', {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
         method: 'PATCH',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...buildAuthHeaders(),
         },
         body: JSON.stringify({ id: leadId, status: nextStatus }),
       });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json?.requiresMfa) {
         setFeedback({
           type: 'error',
           text: json.error || 'Second-Factor Verification Required.',
-          actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
           actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
         });
         return;
@@ -781,12 +924,10 @@ export default function AdminGrowthLeadsConsole() {
     setBusyLeadIds((prev) => ({ ...prev, [leadId]: true }));
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/growth-leads', {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
         method: 'PATCH',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...buildAuthHeaders(),
         },
         body: JSON.stringify({
           action: 'suppress',
@@ -794,12 +935,13 @@ export default function AdminGrowthLeadsConsole() {
           value: lead.author_handle,
         }),
       });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json?.requiresMfa) {
         setFeedback({
           type: 'error',
           text: json.error || 'Second-Factor Verification Required.',
-          actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
           actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
         });
         return;
@@ -856,15 +998,14 @@ export default function AdminGrowthLeadsConsole() {
 
     setImporting(true);
     try {
-      const res = await fetch('/api/admin/growth-leads', {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...buildAuthHeaders(),
         },
         body: JSON.stringify({ leads: leadsPayload }),
       });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json?.requiresMfa) {
         setImportResult({
@@ -874,7 +1015,7 @@ export default function AdminGrowthLeadsConsole() {
         setFeedback({
           type: 'error',
           text: json.error || 'Second-Factor Verification Required.',
-          actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
           actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
         });
         return;
@@ -910,12 +1051,10 @@ export default function AdminGrowthLeadsConsole() {
     setDryRunResult(null);
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/growth-leads', {
+      const { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...buildAuthHeaders(),
         },
         body: JSON.stringify({
           action: 'simulate_comment_dm',
@@ -924,7 +1063,21 @@ export default function AdminGrowthLeadsConsole() {
           platform: dryRunPlatform,
         }),
       });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        setDryRunResult({
+          ok: false,
+          error: json.error || 'Second-Factor Verification Required.',
+        });
+        return;
+      }
       if (!res.ok) {
         setDryRunResult({
           ok: false,
@@ -970,27 +1123,36 @@ export default function AdminGrowthLeadsConsole() {
         triageStatus: triageKey,
         triage_status: triageKey,
       };
-      let res = await fetch('/api/admin/growth-leads', {
+      let { response: res, redirected } = await requestGrowthAdminApi('/api/admin/growth-leads', {
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...buildAuthHeaders(),
         },
         body: JSON.stringify(payload),
       });
+      if (redirected || !res) return;
       if (res.status === 405 || res.status === 400) {
-        res = await fetch('/api/admin/growth-leads', {
+        const retryOut = await requestGrowthAdminApi('/api/admin/growth-leads', {
           method: 'PATCH',
-          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
-            ...buildAuthHeaders(),
           },
           body: JSON.stringify(payload),
         });
+        res = retryOut.response;
+        redirected = retryOut.redirected;
+        if (redirected || !res) return;
       }
       const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required.',
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment)),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
       if (!res.ok) {
         setFeedback({
           type: 'error',
@@ -1110,6 +1272,92 @@ export default function AdminGrowthLeadsConsole() {
       return Boolean(l.approval_draft_text) || plat === 'reddit' || plat === 'linkedin';
     });
   }, [filteredLeads]);
+
+  const filteredCapturedLeads = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return capturedLeads;
+    return capturedLeads.filter((row) => {
+      const hay = [
+        row.id,
+        row.organization_name,
+        row.display_name,
+        row.email,
+        row.phone_e164,
+        row.phone,
+        row.city,
+        row.state,
+        row.table_code,
+        row.parent_table_code,
+        row.matched_venue_name,
+        row.venue_name,
+        row.vertical,
+        row.role_type,
+        row.b2b_domain_tier,
+        row.domain_tier,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [capturedLeads, searchQuery]);
+
+  const filteredVenueDemand = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return venueDemand;
+    return venueDemand.filter((v) => {
+      const hay = [v.venue_name, v.venue_key, v.venue_slug, v.city, v.state]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [venueDemand, searchQuery]);
+
+  const filteredOrphanedVenues = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return orphanedVenues;
+    return orphanedVenues.filter((room) => {
+      const hay = [
+        room.name,
+        room.venue_name,
+        room.slug,
+        room.venue_slug,
+        room.venue_key,
+        room.city,
+        room.state,
+        room.venue_type,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [orphanedVenues, searchQuery]);
+
+  useEffect(() => {
+    if (loading || !highlightedLeadId) return;
+    if (!explicitTabRef.current) {
+      const inCaptured = capturedLeads.some((r) => String(r?.id) === String(highlightedLeadId));
+      const inSocial = leads.some((l) => String(l?.id) === String(highlightedLeadId));
+      if (inCaptured && activeView !== 'captured') {
+        setActiveView('captured');
+        return;
+      }
+      if (!inCaptured && inSocial && activeView !== 'outreach' && activeView !== 'approval_queue') {
+        setActiveView('outreach');
+        return;
+      }
+    }
+    if (scrolledLeadRef.current === `${activeView}:${highlightedLeadId}`) return;
+    if (typeof document !== 'undefined') {
+      const el = document.getElementById(`lead-card-${highlightedLeadId}`);
+      if (el && typeof el.scrollIntoView === 'function') {
+        scrolledLeadRef.current = `${activeView}:${highlightedLeadId}`;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }, [activeView, capturedLeads, highlightedLeadId, leads, loading]);
 
   const computedRoiRows = useMemo(() => {
     if (Array.isArray(roiLeaderboard) && roiLeaderboard.length > 0) {
@@ -2109,10 +2357,28 @@ export default function AdminGrowthLeadsConsole() {
                     lead.localMarketProof || lead.local_market_proof || ''
                   ).trim();
 
+                  const isHighlighted =
+                    Boolean(highlightedLeadId) && String(lead.id) === String(highlightedLeadId);
+
                   return (
-                    <article key={lead.id} style={S.leadCard}>
+                    <article
+                      key={lead.id}
+                      id={`lead-card-${lead.id}`}
+                      style={
+                        isHighlighted
+                          ? {
+                              ...S.leadCard,
+                              border: '2px solid #00d4ff',
+                              background: 'rgba(0, 212, 255, 0.08)',
+                            }
+                          : S.leadCard
+                      }
+                    >
                       <div style={S.leadCardTop}>
                         <div style={S.badgeWrap}>
+                          {isHighlighted ? (
+                            <span style={S.langPill}>Deep-Linked Lead</span>
+                          ) : null}
                           <span style={S.platformBadge}>{String(lead.platform || 'web').toUpperCase()}</span>
                           <span style={S.verticalBadge}>{formatVerticalLabel(lead.vertical)}</span>
                           {urgencyTag === 'urgent_tonight' ? (
@@ -2384,10 +2650,27 @@ export default function AdminGrowthLeadsConsole() {
                     `Disclosure: I Work On The Smarter.Poker Team. If A Free Browser-Based Blind Clock And QR Seat Waitlist Helps Your Game, Here Is The Zero-Cost Setup: https://smarter.poker${
                       lead.prebuilt_asset_path || '/start/hub'
                     }`;
+                  const isHighlighted =
+                    Boolean(highlightedLeadId) && String(lead.id) === String(highlightedLeadId);
                   return (
-                    <article key={`appr-${lead.id}`} style={S.leadCard}>
+                    <article
+                      key={`appr-${lead.id}`}
+                      id={`lead-card-${lead.id}`}
+                      style={
+                        isHighlighted
+                          ? {
+                              ...S.leadCard,
+                              border: '2px solid #00d4ff',
+                              background: 'rgba(0, 212, 255, 0.08)',
+                            }
+                          : S.leadCard
+                      }
+                    >
                       <div style={S.leadCardTop}>
                         <div style={S.badgeWrap}>
+                          {isHighlighted ? (
+                            <span style={S.langPill}>Deep-Linked Lead</span>
+                          ) : null}
                           <span style={S.platformBadge}>{String(lead.platform || 'reddit').toUpperCase()}</span>
                           <span style={S.verticalBadge}>{formatVerticalLabel(lead.vertical)}</span>
                           <span style={S.channelReadyPill}>Affiliation Disclosed</span>
@@ -2487,14 +2770,14 @@ export default function AdminGrowthLeadsConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {capturedLeads.length === 0 ? (
+                  {filteredCapturedLeads.length === 0 ? (
                     <tr>
                       <td colSpan={7} style={S.tdEmpty}>
                         No Funnel Or QR Captures Recorded Yet.
                       </td>
                     </tr>
                   ) : (
-                    capturedLeads.map((row) => {
+                    filteredCapturedLeads.map((row) => {
                       const domainTier =
                         row.b2b_domain_tier ||
                         row.domain_tier ||
@@ -2532,7 +2815,9 @@ export default function AdminGrowthLeadsConsole() {
                       const phoneDigits = rawPhone.replace(/\D/g, '');
                       const followUpSubject = `Your Smarter.Poker Live TV Clock (${tableCode}) For ${hostLabel}`;
                       const followUpNote = `Hi ${hostLabel}, saw you set up table ${tableCode} on Smarter.Poker. Your 4K Smart-TV blind clock is ready at ${tvLink} - let me know if you want custom sponsor signage or help before game night!`;
-                      const mailtoHref = `mailto:${encodeURIComponent(rawEmail)}?subject=${encodeURIComponent(followUpSubject)}&body=${encodeURIComponent(followUpNote)}`;
+                      const mailtoHref = rawEmail
+                        ? `mailto:${rawEmail}?subject=${encodeURIComponent(followUpSubject)}&body=${encodeURIComponent(followUpNote)}`
+                        : '';
                       const smsHref = rawPhone
                         ? `sms:${rawPhone}?&body=${encodeURIComponent(followUpNote)}`
                         : '';
@@ -2540,10 +2825,28 @@ export default function AdminGrowthLeadsConsole() {
                         ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(followUpNote)}`
                         : '';
                       const followUpCopyKey = `fup-${row.id}`;
+                      const isHighlighted =
+                        Boolean(highlightedLeadId) && String(row.id) === String(highlightedLeadId);
 
                       return (
-                        <tr key={row.id}>
+                        <tr
+                          key={row.id}
+                          id={`lead-card-${row.id}`}
+                          style={
+                            isHighlighted
+                              ? {
+                                  background: 'rgba(0, 212, 255, 0.1)',
+                                  outline: '2px solid #00d4ff',
+                                }
+                              : undefined
+                          }
+                        >
                           <td style={S.td}>
+                            {isHighlighted ? (
+                              <div style={{ marginBottom: 4 }}>
+                                <span style={S.langPill}>Deep-Linked Lead</span>
+                              </div>
+                            ) : null}
                             <div style={{ fontWeight: 700, color: '#f8fafc' }}>
                               {formatVerticalLabel(row.vertical)}
                             </div>
@@ -2616,12 +2919,14 @@ export default function AdminGrowthLeadsConsole() {
                           <td style={S.td}>
                             <div style={{ display: 'grid', gap: 6 }}>
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                <a
-                                  href={mailtoHref}
-                                  style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
-                                >
-                                  Email Host
-                                </a>
+                                {mailtoHref ? (
+                                  <a
+                                    href={mailtoHref}
+                                    style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
+                                  >
+                                    Email Host
+                                  </a>
+                                ) : null}
                                 {smsHref ? (
                                   <a
                                     href={smsHref}
@@ -2700,14 +3005,14 @@ export default function AdminGrowthLeadsConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {venueDemand.length === 0 ? (
+                  {filteredVenueDemand.length === 0 ? (
                     <tr>
                       <td colSpan={5} style={S.tdEmpty}>
                         No Unclaimed Venue Demand Rows Recorded Yet.
                       </td>
                     </tr>
                   ) : (
-                    venueDemand.map((v) => {
+                    filteredVenueDemand.map((v) => {
                       const claimHref = `/start/poker-club?city=${encodeURIComponent(v.city || '')}${
                         v.venue_slug ? `&venue=${encodeURIComponent(v.venue_slug)}` : ''
                       }`;
@@ -2766,20 +3071,24 @@ export default function AdminGrowthLeadsConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {orphanedVenues.length === 0 ? (
+                  {filteredOrphanedVenues.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={S.tdEmpty}>
                         No Orphaned Or High-Demand Rooms Returned For Current Filter.
                       </td>
                     </tr>
                   ) : (
-                    orphanedVenues.map((room, idx) => {
-                      const rawSlug = String(
-                        room.slug || room.venue_slug || room.venue_key || room.id || `room-${idx}`
-                      ).trim();
-                      const claimPath = `/start/poker-club?venue=${encodeURIComponent(rawSlug)}`;
+                    filteredOrphanedVenues.map((room, idx) => {
+                      const validSlug = String(room.slug || room.venue_slug || '').trim();
+                      const claimPath = validSlug
+                        ? `/start/poker-club?venue=${encodeURIComponent(validSlug)}${
+                            room.city ? `&city=${encodeURIComponent(room.city)}` : ''
+                          }`
+                        : `/start/poker-club?city=${encodeURIComponent(room.city || '')}&q=${encodeURIComponent(
+                            room.name || room.venue_name || ''
+                          )}`;
                       const fullOutreachUrl = `https://smarter.poker${claimPath}`;
-                      const copyKey = `orphan-${rawSlug}`;
+                      const copyKey = `orphan-${validSlug || room.venue_key || room.id || idx}`;
                       const demandSignals =
                         room.player_request_count ??
                         room.demand_count ??
@@ -2794,7 +3103,7 @@ export default function AdminGrowthLeadsConsole() {
                       return (
                         <tr key={copyKey}>
                           <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
-                            {room.name || room.venue_name || rawSlug}
+                            {room.name || room.venue_name || validSlug || 'Unclaimed Poker Room'}
                           </td>
                           <td style={S.td}>
                             {[room.city, room.state].filter(Boolean).join(', ') || '-'}

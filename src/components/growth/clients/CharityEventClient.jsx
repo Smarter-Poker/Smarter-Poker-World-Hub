@@ -189,12 +189,15 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
     const code = eventData?.table_code;
     if (!code) return '';
     try {
-      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(code)}`, {
-        margin: 3,
-        pixelSize: 168,
-        darkColor: '#070b14',
-        lightColor: '#ffffff',
-      });
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(code)}?src=qr_tent`,
+        {
+          margin: 3,
+          pixelSize: 168,
+          darkColor: '#070b14',
+          lightColor: '#ffffff',
+        }
+      );
     } catch {
       return '';
     }
@@ -865,6 +868,10 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                           <strong>{Number(liveClockMetrics.qrScansBySurface?.obs_overlay || 0)}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Brag Cards</span>
+                          <strong>{Number(liveClockMetrics.qrScansBySurface?.brag_card || 0)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span>Direct Donor Page &amp; Group Shares</span>
                           <strong>{Number(liveClockMetrics.qrScansBySurface?.direct || 0)}</strong>
                         </div>
@@ -1172,6 +1179,28 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
                         Your Registration Is Recorded With The Event Organizer. Download The Calendar Invite Above Or Warm Up Online Below.
                       </p>
+
+                      <Link
+                        href={`/auth/signup?table=${encodeURIComponent(eventData.table_code || 'CH-EVENT')}`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minHeight: '46px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: '#1d4ed8',
+                          color: '#f8fafc',
+                          textDecoration: 'none',
+                          fontWeight: 900,
+                          fontSize: '14px',
+                          padding: '0 16px',
+                          textAlign: 'center',
+                          marginBottom: '10px',
+                        }}
+                      >
+                        Create Free Player Account
+                      </Link>
 
                       {eventData.online_warmup_enabled &&
                         (isClubArenaHref(warmupHref) ? (
@@ -1525,25 +1554,47 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       <div style={{ fontSize: '13px', color: '#cbd5e1', marginBottom: '12px', lineHeight: 1.45 }}>
                         Scan On Event Night For Live Synchronized Pocket Blind Levels And Seat Updates.
                       </div>
-                      <Link
-                        href={`/table-tent/${encodeURIComponent(eventData.table_code)}`}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          minHeight: '46px',
-                          padding: '0 14px',
-                          borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.45)',
-                          background: 'rgba(16, 185, 129, 0.12)',
-                          color: '#34d399',
-                          textDecoration: 'none',
-                          fontWeight: 800,
-                          fontSize: '13.5px',
-                        }}
-                      >
-                        Printable Table-Tent Poster
-                      </Link>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        <Link
+                          href={`/table-tent/${encodeURIComponent(eventData.table_code)}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '46px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                            background: 'rgba(16, 185, 129, 0.12)',
+                            color: '#34d399',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          Printable Table-Tent Poster
+                        </Link>
+
+                        <Link
+                          href={`/auth/signup?table=${encodeURIComponent(eventData.table_code)}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '46px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            background: '#1d4ed8',
+                            color: '#f8fafc',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          Claim Donor Player Stats
+                        </Link>
+                      </div>
                     </div>
                   </section>
 

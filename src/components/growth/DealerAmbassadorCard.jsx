@@ -375,7 +375,7 @@ export default function DealerAmbassadorCard() {
                 </button>
 
                 <Link
-                  href="/start/hub"
+                  href={referralPath}
                   prefetch={false}
                   style={{
                     display: 'inline-flex',

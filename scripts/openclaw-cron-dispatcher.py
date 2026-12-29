@@ -162,9 +162,9 @@ JOB_TIMEOUTS = {
     '/api/news/magazine?action=monthly_release': 300,   # the 1st: publishes online only when the quality gate passes; never emails
     '/api/news/magazine?action=daily_refresh':   300,   # feature wire + live edition rebuild
     '/api/news/magazine?action=release_preflight': 120, # last days of the month: release check, admins belled; read-only
-    '/api/cron/live-reminders?mode=growth-events': 90,
-    '/api/cron/live-reminders?mode=growth-harvester': 90,
-    '/api/cron/live-reminders?mode=growth-morning-playbook': 90,
+    '/api/cron/live-reminders?mode=growth-events': 55,
+    '/api/cron/live-reminders?mode=growth-harvester': 55,
+    '/api/cron/live-reminders?mode=growth-morning-playbook': 55,
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -1060,10 +1060,10 @@ ALL_CRONS = [
     # winter, an hour later in summer. The database allows one a player a day, so
     # the second run only reaches whoever the first did not.
     ('/api/cron/live-reminders?mode=micro-tasks', dict(hour='23,0', minute=11)),
-    # Growth Lead Engine Phase 4 multiplexed lifecycle, public harvester & 8 AM CT morning playbook
+    # Growth Lead Engine Phase 4/7 multiplexed lifecycle, public harvester & 9:05 AM CT morning playbook
     ('/api/cron/live-reminders?mode=growth-events', dict(minute='14,44')),
     ('/api/cron/live-reminders?mode=growth-harvester', dict(minute=26)),
-    ('/api/cron/live-reminders?mode=growth-morning-playbook', dict(hour=8, minute=0, timezone='America/Chicago')),
+    ('/api/cron/live-reminders?mode=growth-morning-playbook', dict(hour=9, minute=5, timezone='America/Chicago')),
     # STREAM-POLISH-R4 STORY-EXPIRY-1: hard-delete stories whose
     # expires_at + 24h grace has elapsed. Audit found ~23k expired
     # rows accumulated because nothing was actually deleting them.
@@ -2200,6 +2200,9 @@ CRITICAL_JOBS = {
     '/api/cron/signup-welcome-back':    3,   # hourly; 3 = three hours of sign-ups not getting their 25 chips
     '/api/cron/seo-indexnow':           2,   # daily 06:17 UTC; 2 = two consecutive days of failed IndexNow search pings
     '/api/cron/meta-oauth-canary':      1,   # daily 13:23 UTC; 1 = immediate page if Meta OAuth or Pixel 1146750628163022 breaks
+    '/api/cron/live-reminders?mode=growth-events': 3,            # 30-min cadence; 3 = 90 minutes of failed growth lifecycle runs
+    '/api/cron/live-reminders?mode=growth-harvester': 3,         # hourly at :26; 3 = 3 consecutive hours of failed lead harvesting
+    '/api/cron/live-reminders?mode=growth-morning-playbook': 1,  # daily 9:05 AM Chicago; 1 = missed daily morning outreach playbook pages immediately
 }
 CRITICAL_RUNBOOKS = {
     '/api/internal/commander-cashier-probe': 'smarter-poker-commander/docs/runbooks/cashier.md section 2',
@@ -2226,6 +2229,9 @@ CRITICAL_RUNBOOKS = {
     '/api/cron/signup-welcome-back':    'club-arena docs/changelog/2026-11-04-new-signups-in-the-digest-and-welcome-back-chips.md + journalctl -u openclaw | grep signup-welcome-back',
     '/api/cron/seo-indexnow':           'World-Hub pages/api/cron/seo-indexnow.js + src/lib/seo/indexingService.mjs + journalctl -u openclaw | grep seo-indexnow',
     '/api/cron/meta-oauth-canary':      'World-Hub docs/ops/meta-facebook-login-and-pixel.md + pages/api/cron/meta-oauth-canary.js',
+    '/api/cron/live-reminders?mode=growth-events': 'World-Hub pages/api/cron/live-reminders.js + src/lib/growth/growthEventLifecycle.server.mjs + journalctl -u openclaw | grep growth-events',
+    '/api/cron/live-reminders?mode=growth-harvester': 'World-Hub pages/api/cron/live-reminders.js + src/lib/growth/growthEventLifecycle.server.mjs + journalctl -u openclaw | grep growth-harvester',
+    '/api/cron/live-reminders?mode=growth-morning-playbook': 'World-Hub pages/api/cron/live-reminders.js + src/lib/growth/growthEventLifecycle.server.mjs + journalctl -u openclaw | grep growth-morning-playbook',
 }
 _critical_state = {}
 
