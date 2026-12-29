@@ -81,12 +81,13 @@ function haversineMiles(lat1, lng1, lat2, lng2) {
 // The delivery ledger records in-app notices, even when quiet hours or a
 // delivery guard suppress the push. Only the outbox can confirm a send.
 // Query this bounded history on demand; area sync needs only preferences.
+const HISTORY_LIMIT = 10;
 async function readDigestHistory(db, userId) {
     const [ledger, devices] = await Promise.all([
         db.from('pnm_follow_alert_deliveries')
             .select('delivered_at,notification_id,alert_key')
             .eq('user_id',userId).like('alert_key','tournament-digest:%')
-            .order('delivered_at',{ascending:false}).limit(10),
+            .order('delivered_at',{ascending:false}).limit(HISTORY_LIMIT),
         db.from('push_subscriptions').select('id')
             .eq('user_id',userId).eq('is_active',true).limit(1),
     ]);
@@ -97,15 +98,15 @@ async function readDigestHistory(db, userId) {
     const [notices, pushes] = await Promise.all([
         db.from('notifications')
             .select('id,message,digest:data->>pnm_digest_id,venue:data->>venue_id,total:data->>total')
-            .eq('user_id',userId).eq('type','pnm_follow_update').in('id',ids),
+            .eq('user_id',userId).eq('type','pnm_follow_update').in('id',ids.slice(0,HISTORY_LIMIT)),
         db.from('push_outbox')
             .select('related_entity_id,status,sent_at')
-            .eq('recipient_user_id',userId).eq('event','pnm_follow_update').in('related_entity_id',ids)
+            .eq('recipient_user_id',userId).eq('event','pnm_follow_update').in('related_entity_id',ids.slice(0,HISTORY_LIMIT))
             .order('created_at',{ascending:false}).limit(50),
     ]);
     if (notices.error || !Array.isArray(notices.data)) return null;
     const items = [];
-    for (const entry of ledger.data) {
+    for (const entry of ledger.data.slice(0,HISTORY_LIMIT)) {
         const notice = notices.data.find(row => row.id === entry.notification_id);
         if (!notice || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(notice.digest)
             || entry.alert_key !== 'tournament-digest:' + notice.digest) continue;

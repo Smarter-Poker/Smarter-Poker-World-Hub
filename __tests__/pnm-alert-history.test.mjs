@@ -53,7 +53,7 @@ test('history uses the authenticated account on every query and never treats a b
                     } else if(name==='push_subscriptions') assert.equal(filters.is_active,true);
                     else {
                         assert.equal(filters.type || filters.event,'pnm_follow_update');
-                        assert.deepEqual(filters.id || filters.related_entity_id,['one','two']);
+                        assert.deepEqual(filters.id || filters.related_entity_id,rows.pnm_follow_alert_deliveries.slice(0,10).map(row=>row.notification_id));
                     }
                     resolve(name===fail?{error:{message:'private'}}:{data:rows[name]});
                 } catch(error){reject(error);}
@@ -87,6 +87,12 @@ test('history uses the authenticated account on every query and never treats a b
     fail='pnm_follow_alert_deliveries';
     assert.equal((await get()).code,503);
     fail=null;
+    // Deliberately over-return from the database. Both downstream reads and
+    // the response must stay bounded even if the upstream limit is missed.
+    const first=rows.pnm_follow_alert_deliveries[0];
+    rows.pnm_follow_alert_deliveries=Array.from({length:16},(_,i)=>({...first,notification_id:String(i)}));
+    rows.notifications=rows.pnm_follow_alert_deliveries.map(({notification_id})=>({...rows.notifications[0],id:notification_id}));
+    assert.equal((await get()).body.items.length,10);
     rows.pnm_follow_alert_deliveries=[];
     assert.deepEqual((await get()).body.items,[]);
 });
