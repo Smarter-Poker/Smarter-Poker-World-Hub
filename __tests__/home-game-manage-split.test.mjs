@@ -724,3 +724,45 @@ test('an owner-only calendar draft cannot outlive a transfer',async()=>{
   assert.match(p.text(),/Only The Owner Can Change The Automatic Calendar/);
   await act(async()=>p.view.unmount());
 });
+
+test('an automatic calendar needs a fresh decision for a mismatched clock and can always be switched off',async()=>{
+  const group={...base,state:'NV',timezone:'America/New_York',frequency:'weekly',typical_day:'Friday',typical_time:'19:00:00',auto_generate_games:false};
+  const sent=[];
+  const p=await mount(async(url,req)=>{
+    const updates=JSON.parse(req.body);
+    sent.push(updates);
+    return {ok:true,json:async()=>({success:true,group:{...group,...updates,updated_at:'v2'}})};
+  },{group});
+  assert.match(p.text(),/Review The Saved Room Time Zone/);
+  const confirm=()=>p.view.root.findByProps({id:'hg-confirm-room-clock'});
+  await act(async()=>p.field('automatic').props.onChange({target:{checked:true}}));
+  await act(async()=>p.submit());
+  assert.equal(sent.length,0);
+  await act(async()=>confirm().props.onChange({target:{checked:true}}));
+  await act(async()=>p.field('time').props.onChange({target:{value:'20:00'}}));
+  assert.equal(confirm().props.checked,false);
+  await act(async()=>p.submit());
+  assert.equal(sent.length,0);
+  await act(async()=>confirm().props.onChange({target:{checked:true}}));
+  await act(async()=>p.submit());
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].timezone,undefined);
+  assert.equal(sent[0].auto_generate_games,true);
+  assert.equal(rules.changesAutomaticSchedule({...group,auto_generate_games:true},{description:'Game'}),false);
+  assert.equal(rules.changesAutomaticSchedule(group,{auto_generate_games:false}),false);
+  assert.ok(rules.calendarProblem({...group,auto_generate_games:true,typical_day:null},{auto_generate_weeks_ahead:6}));
+});
+
+test('the room clock suggestion stages the state default and missing cadence stays unselected',async()=>{
+  const group={...base,state:'IL',timezone:'America/New_York',frequency:null};
+  const p=await mount(()=>assert.fail('edits must not publish'),{group});
+  assert.equal(p.field('frequency').props.value,'');
+  const missing=await mount(()=>assert.fail(),{group:{...group,timezone:null}});
+  assert.equal(missing.field('zone').props.value,'');
+  assert.equal(missing.field('zone').props.placeholder,'America/Chicago');
+  await act(async()=>p.view.root.findByProps({id:'hg-use-area-zone'}).props.onClick());
+  assert.equal(p.field('zone').props.value,'America/Chicago');
+  assert.equal(group.timezone,'America/New_York');
+  assert.equal(rules.roomClock({state:'NV',timezone:'America/Los_Angeles'},zone.venueTimeZone).ready,true);
+  assert.equal(rules.roomClock({state:'IL',timezone:'Broken'},zone.venueTimeZone).ready,false);
+});
