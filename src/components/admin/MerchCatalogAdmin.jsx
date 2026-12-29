@@ -282,7 +282,7 @@ export default function MerchCatalogAdmin({ authFetch }) {
           inserted += result.inserted;
           complete++;
         } catch (error) {
-          failures.push(task.id + ' ' + task.groups.join(', ') + ' — ' + error.message);
+          failures.push(task.id + ' ' + task.groups.join(', ') + ' - ' + error.message);
           if (!complete || failures.length >= 5 || error.status === 429) break;
         }
         // Respect both the operator write budget and the store's read quota.
