@@ -70,6 +70,27 @@ const premiumCrewnecks = [
   };
 });
 
+const duffelBags = [
+  ['01', 'Steel Grey', 'Wordmark'],
+  ['02', 'Midnight Navy', 'Wordmark'],
+  ['03', 'Black', 'Wordmark'],
+  ['04', 'Steel Grey', 'Silver King'],
+  ['05', 'Midnight Navy', 'Silver King'],
+  ['06', 'Black', 'Silver King'],
+].map(([id, color, design]) => {
+  const key = 'duffel-' + id;
+  const motif = design === 'Wordmark' ? 'one-line Smarter.Poker wordmark' : 'Silver King crest';
+  return {
+    key,
+    name: `Smarter.Poker Duffel Bag · ${color} ${design}`,
+    category: 'accessories',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${color} duffel with the ${motif} printed between the handles. The bag measures 22 × 11.5 × 11.5 inches and has a removable padded shoulder strap, an interior zip pocket and a mesh side pocket. Printful mockup. Printed colors and placement may vary.`,
+    preview: true,
+    launchUsd: 119,
+  };
+});
+
 const hustleBackpacks = [
   ['Black', 'Sapphire', 'blue', 'white and blue'],
   ['Castlerock', 'Onyx', 'black and white', 'black'],
@@ -210,7 +231,7 @@ export function alternateMerchPhoto(item) {
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
+  ...duffelBags, ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
   ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];

@@ -44,13 +44,13 @@ test('every sale path filters inactive merchandise, so an off-sale row cannot be
 
 test('only approved identities reach new sales even if retired rows are reactivated', async () => {
   const { isApprovedMerch, approvedMerchById, signatureMerch: designs } = signatureMerch;
-  assert.equal(designs.length, 92);
+  assert.equal(designs.length, 98);
   for (const item of designs) {
     assert.equal(isApprovedMerch(item.key), true);
     assert.equal(approvedMerchById(item.key), item);
   }
   const unapprovedWarmups = Array.from({ length: 10 }, (_, i) => 'warmup-' + String(i + 9).padStart(2, '0'));
-  for (const id of [...unapprovedWarmups, 'tshirt-gto', 'hoodie-neural', 'hat-diamond', 'unreviewed', '__proto__', null]) {
+  for (const id of [...unapprovedWarmups, 'duffel-07', 'tshirt-gto', 'hoodie-neural', 'hat-diamond', 'unreviewed', '__proto__', null]) {
     assert.equal(isApprovedMerch(id), false);
     assert.equal(approvedMerchById(id), undefined);
   }
