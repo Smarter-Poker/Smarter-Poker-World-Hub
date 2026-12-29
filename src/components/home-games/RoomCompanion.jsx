@@ -1,5 +1,6 @@
 import {clockSnapshot,restoreClock,clockReading,levelAction,levelTransfer,receiveLevels} from '../../lib/home-games/hostPreparation.mjs';
 import { playClockChime } from '../../lib/home-games/powerPack.mjs';
+import { getTournamentCallouts } from '../../lib/home-games/phase3Supercharge.mjs';
 import { useEffect, useRef, useState } from 'react';
 
 const button = 'sd-button max-w-full break-words disabled:opacity-50';
@@ -359,7 +360,7 @@ export function RoomCompanion({ mode, base, clockOwner, authorize, floor, title,
         {panel === 1 && floor && <>{floor.waiting} Waiting<br/><span className="text-xl">{floor.games.join(' · ')}</span></>}
         {panel === 2 && floor && (floor.schedule?.length ? floor.schedule.map((s, i) => <p key={i} className="text-2xl">{s}</p>) : 'No Upcoming Games')}
         {panel === 3 && (floor?.join ? <Code path={floor.join} label="Open Game" /> : 'No Join Link Available')}
-        {panel === 4 && levels && <>{levelText}<p className="text-xl">{levels.clock.since===null ? 'Paused' : segment ? 'Running' : ''}</p></>}
+        {panel === 4 && levels && <>{levelText}<p className="text-xl">{levels.clock.since===null ? 'Paused' : segment ? 'Running' : ''}</p>{getTournamentCallouts({ currentLevelIndex: Math.max(0, (levels.clock.level || 1) - 1), levels: levels.levels || [] }).map((c) => <p key={c.kind} className="text-lg text-sky-300 font-semibold mt-1">{c.text}</p>)}</>}
         {panel === 4 && !levels && <>{left ? format(left) : 'Time Up'}<p className="text-xl">{clock.duration / 60} Minutes · {running ? 'Running' : 'Stopped'}</p></>}
         {panel === 5 && (notice || 'No Announcement')}
       </div>

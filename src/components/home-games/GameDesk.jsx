@@ -19,6 +19,7 @@ import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnos
 import {loadDeskDisplayPrefs,saveDeskDisplayPrefs} from '../../lib/home-games/powerPack.mjs';
 import dynamic from 'next/dynamic';
 const GameNightPowerPack = dynamic(() => import('./GameNightPowerPack'), { ssr: false });
+const GameNightPhase3Tools = dynamic(() => import('./GameNightPhase3Tools'), { ssr: false });
 
 // The last few page errors travel with a host's support report (cleaned and
 // bounded on the device and again on the server).
@@ -573,6 +574,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <Members row={row} act={act}/>
       {canManage&&!stale&&!away&&<Insights key={JSON.stringify([groupId,userId,gameId,row.owner])} row={row} groupId={groupId} gameId={gameId} readEvidence={readEvidence}/>}
       {!stale&&!away&&<GameNightPowerPack groupId={groupId} gameId={gameId} game={game} row={row} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
+      {canManage&&!stale&&!away&&<GameNightPhase3Tools groupId={groupId} gameId={gameId} game={game} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
       {canManage&&!stale&&!away&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members} readEvidence={readEvidence} reviewDraft={announce}/>}
     </fieldset>}
     {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}

@@ -27,6 +27,10 @@ const HouseRulesSummary = dynamic(
   () => import('../../../src/components/home-games/HouseRulesPanel').then((m) => m.HouseRulesSummary),
   { ssr: false },
 );
+const PlayerPhase3Panel = dynamic(
+  () => import('../../../src/components/home-games/PlayerPhase3Panel'),
+  { ssr: false },
+);
 import { readAttributionSource } from '../../../src/lib/home-games/powerPack.mjs';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
@@ -1730,6 +1734,15 @@ function RoomProfile({ data, serverError, currentUserId }) {
                 <HouseRulesSummary houseRules={group.settings.house_rules} />
               </section>
             )}
+            <PlayerPhase3Panel
+              groupId={group?.id}
+              nextGame={Array.isArray(upcomingGames) ? upcomingGames[0] : null}
+              groupName={group?.name || page?.name || 'Home Game'}
+              areaLabel={[group?.city, group?.state].filter(Boolean).join(', ')}
+              roomTimezone={group?.timezone || 'America/Chicago'}
+              currentUserId={currentUserId}
+              isMember={memberStatus === 'approved'}
+            />
             {!group?.is_private && page?.slug && (
               <section className="hgs-section">
                 <a
