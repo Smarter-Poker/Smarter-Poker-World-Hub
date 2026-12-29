@@ -75,7 +75,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   };
 
   const handleSafetyPing = async () => {
-    const msg = `Safe Check-In Ping: Playing a friendly poker home game in ${areaLabel || 'General Area'} (${groupName || 'Home Game'}). No exact address shared publicly.`;
+    const msg = `Safe Check-In Ping: Playing A Friendly Poker Home Game In ${areaLabel || 'General Area'} (${groupName || 'Home Game'}). No Exact Address Shared Publicly.`;
     try {
       await navigator.clipboard.writeText(msg);
       setFeedback('Copied Safe Check-In Ping To Clipboard');

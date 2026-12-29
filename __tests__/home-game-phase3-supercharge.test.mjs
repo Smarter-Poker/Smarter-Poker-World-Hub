@@ -68,7 +68,7 @@ test('waitlist auto-offer countdown, quiet hours guard, and public text sanitize
   const now = Date.parse('2026-12-29T02:00:00Z');
   const active = getWaitlistOfferState('2026-12-29T02:15:30Z', now);
   assert.equal(active.active, true);
-  assert.equal(active.label, '15m 30s left');
+  assert.equal(active.label, '15m 30s Left');
   assert.equal(getWaitlistOfferState('2026-12-29T01:59:00Z', now).active, false);
 
   assert.equal(isWithinQuietHours('America/Chicago', new Date('2026-12-29T05:30:00Z')), true); // 11:30 PM CT
@@ -107,7 +107,7 @@ test('9:16 night recap SVG escapes XML & redacts addresses, Tonight Sheet format
     seats: [{ seatNumber: 1, name: 'Alex', vouchedBy: '@Dan' }],
     potluck: [{ label: 'Pizza', claimed_name: 'Alex' }],
   });
-  assert.ok(sheet.includes('Vouched by @Dan'));
+  assert.ok(sheet.includes('Vouched By @Dan'));
   assert.ok(sheet.includes('Pizza: Alex'));
 
   assert.equal(Object.keys(HG_LOCALES).sort().join(','), 'en,es,pt');

@@ -228,7 +228,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
         {typeof onDraftAnnouncement === 'function' && (
           <button
             type="button"
-            onClick={() => onDraftAnnouncement('Wrapping up tonight! Tap Upcoming Games to lock in your seat for next week before they fill.')}
+            onClick={() => onDraftAnnouncement('Wrapping Up Tonight! Tap Upcoming Games To Lock In Your Seat For Next Week Before They Fill.')}
             style={{ minHeight: 40, padding: '0 12px', background: '#075985', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}
           >
             Wrap Up &amp; Lock In Next Week
@@ -293,7 +293,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
             type="text"
             value={newPotluck}
             onChange={(e) => setNewPotluck(e.target.value)}
-            placeholder="e.g., Pizza, Ice, Extra Chip Set"
+            placeholder="E.G., Pizza, Ice, Extra Chip Set"
             style={{ flex: 1, minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           />
           <button type="button" onClick={handleAddPotluck} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
@@ -344,7 +344,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
             type="text"
             value={jarvisInput}
             onChange={(e) => setJarvisInput(e.target.value)}
-            placeholder='e.g., "Friday 7pm $1/$2 PLO 9 seats, top regulars first"'
+            placeholder='E.G., "Friday 7pm $1/$2 PLO 9 Seats, Top Regulars First"'
             style={{ flex: 1, minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           />
           <button type="button" onClick={handleJarvisParse} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>

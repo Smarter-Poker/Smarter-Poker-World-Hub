@@ -91,7 +91,7 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
             <option value="">Select member…</option>
             {(members || []).map((m) => (
               <option key={m.user_id || m.id} value={m.user_id || m.id}>
-                {m.display_name || m.name || 'Member'}{notesMap[m.user_id || m.id]?.vip_regular ? ' ★ VIP' : ''}
+                {m.display_name || m.name || 'Member'}{notesMap[m.user_id || m.id]?.vip_regular ? ' [VIP]' : ''}
               </option>
             ))}
           </select>
@@ -99,7 +99,7 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
             type="text"
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
-            placeholder="e.g., Prefers PLO, brings drinks, corner seat"
+            placeholder="E.G., Prefers PLO, Brings Drinks, Corner Seat"
             style={{ flex: '2 1 200px', minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           />
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
@@ -121,7 +121,7 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
           rows={2}
           value={rosterRaw}
           onChange={(e) => setRosterRaw(e.target.value)}
-          placeholder="Paste names or CSV rows (e.g., Alex, VIP regular)"
+          placeholder="Paste Names Or CSV Rows (E.G., Alex, VIP Regular)"
           style={{ width: '100%', padding: 8, borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)', marginBottom: 6 }}
         />
         <button

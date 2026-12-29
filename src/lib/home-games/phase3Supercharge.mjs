@@ -163,7 +163,7 @@ export function getWaitlistOfferState(expiresAtIso, nowMs = Date.now()) {
   return {
     active: remainingSec > 0,
     remainingSec,
-    label: remainingSec > 0 ? `${mins}m ${String(secs).padStart(2, '0')}s left` : 'Expired',
+    label: remainingSec > 0 ? `${mins}m ${String(secs).padStart(2, '0')}s Left` : 'Expired',
   };
 }
 
@@ -189,10 +189,10 @@ export function isWithinQuietHours(roomTimezone = 'America/Chicago', now = new D
  */
 export function sanitizePublicHomeGameText(text = '') {
   return String(text || '')
-    .replace(/https?:\/\/[^\s]*(maps\.google|goo\.gl\/maps|maps\.apple|waze\.com)[^\s]*/gi, '[private location redacted]')
-    .replace(/\b\d{1,6}\s+[A-Za-z0-9.' -]{2,40}\s+(?:street|st\.?|avenue|ave\.?|road|rd\.?|drive|dr\.?|lane|ln\.?|court|ct\.?|boulevard|blvd\.?|way|circle|cir\.?|place|pl\.?|terrace|ter\.?|parkway|pkwy\.?)\b/gi, '[private address redacted]')
-    .replace(/\b(?:apt|apartment|unit|suite|ste|#)\s*[A-Za-z0-9-]{1,10}\b/gi, '[unit redacted]')
-    .replace(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g, '[contact redacted]')
+    .replace(/https?:\/\/[^\s]*(maps\.google|goo\.gl\/maps|maps\.apple|waze\.com)[^\s]*/gi, '[Private Location Redacted]')
+    .replace(/\b\d{1,6}\s+[A-Za-z0-9.' -]{2,40}\s+(?:street|st\.?|avenue|ave\.?|road|rd\.?|drive|dr\.?|lane|ln\.?|court|ct\.?|boulevard|blvd\.?|way|circle|cir\.?|place|pl\.?|terrace|ter\.?|parkway|pkwy\.?)\b/gi, '[Private Address Redacted]')
+    .replace(/\b(?:apt|apartment|unit|suite|ste|#)\s*[A-Za-z0-9-]{1,10}\b/gi, '[Unit Redacted]')
+    .replace(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g, '[Contact Redacted]')
     .trim();
 }
 
@@ -280,13 +280,13 @@ export function buildTonightsSheetText({ groupName = 'Home Game', dateLabel = ''
     'Social Friendly Home Game · $0 Rake · No Platform Fees',
     '',
     'CONFIRMED SEATS:',
-    ...(seats.length ? seats.map((s, i) => `  Seat ${s.seatNumber || i + 1}: ${s.name || 'Open'}${s.vouchedBy ? ` (Vouched by ${s.vouchedBy})` : ''}`) : ['  (None assigned yet)']),
+    ...(seats.length ? seats.map((s, i) => `  Seat ${s.seatNumber || i + 1}: ${s.name || 'Open'}${s.vouchedBy ? ` (Vouched By ${s.vouchedBy})` : ''}`) : ['  (None Assigned Yet)']),
     '',
     'WAITLIST:',
     ...(waitlist.length ? waitlist.map((w, i) => `  #${i + 1}: ${w.name || 'Player'}`) : ['  (Empty)']),
     '',
     'POTLUCK / SUPPLIES:',
-    ...(potluck.length ? potluck.map((p) => `  - ${p.label}: ${p.claimed_name || 'Unclaimed'}`) : ['  (None listed)']),
+    ...(potluck.length ? potluck.map((p) => `  - ${p.label}: ${p.claimed_name || 'Unclaimed'}`) : ['  (None Listed)']),
   ];
   if (rules.length) {
     lines.push('', 'HOUSE RULES:', ...rules.map((r) => `  * ${r}`));
@@ -311,7 +311,7 @@ export const HG_LOCALES = {
     stillComing: 'Sigo Confirmado',
     releaseSeat: 'Liberar Asiento',
     claimOffer: 'Reclamar Asiento',
-    potluckTitle: 'Comida, Bebidas y Suministros',
+    potluckTitle: 'Comida, Bebidas Y Suministros',
     safetyPing: 'Compartir Aviso De Seguridad',
     leaveGroup: 'Salir Del Grupo Y Borrar Mis Datos',
     socialBadge: 'Partida Social 100% Gratis · $0 Rake · Sin Apuestas En Línea',
@@ -320,7 +320,7 @@ export const HG_LOCALES = {
     stillComing: 'Confirmado',
     releaseSeat: 'Liberar Assento',
     claimOffer: 'Garantir Vaga',
-    potluckTitle: 'Comida, Bebidas e Suprimentos',
+    potluckTitle: 'Comida, Bebidas E Suprimentos',
     safetyPing: 'Enviar Aviso De Segurança',
     leaveGroup: 'Sair Do Grupo E Limpar Meus Dados',
     socialBadge: 'Jogo Social 100% Grátis · $0 Rake · Sem Apostas Online',
