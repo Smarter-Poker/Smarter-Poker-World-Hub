@@ -617,6 +617,13 @@ export const teeColors = {
   }
 };
 
+// Classic colors are published separately because availability and sleeve ink vary by shade.
+const classicPastels = new Set([
+  'Ash', 'Heather Ice Blue', 'Heather Natural', 'Mint', 'Natural',
+  'Silver', 'Soft Pink', 'Solid White Blend', 'Vintage White', 'White',
+]);
+const completeClassic = new Set(['graphic-tee-r01', 'graphic-tee-r02', 'graphic-tee-r03']);
+
 // Preview choices are never order identifiers. A purchasable SKU must still come from the live catalog.
 export function teeChoice(key, fit, color) {
   if (!/^(signature|graphic)-tee-/.test(key) || !Object.hasOwn(teeColors, fit)) return null;
@@ -627,7 +634,11 @@ export function teeChoice(key, fit, color) {
   const linear = rgb.map(c => c <= 10 ? c / 3294.6 : ((c / 255 + .055) / 1.055) ** 2.4);
   const light = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] > .179;
   const release = /^graphic-tee-r(0[1-9]|1[0-9]|2[0-3])$/.exec(key);
-  const published = Boolean(release && (fit === 'Oversized' || fit === 'Dry Fit'));
+  const unavailable = fit === 'Classic' && color === 'Heather Prism Peach';
+  const published = Boolean(release && !unavailable && (
+    fit === 'Oversized' || fit === 'Dry Fit' ||
+    (fit === 'Classic' && (classicPastels.has(color) || completeClassic.has(key)))
+  ));
   const photo = published && fit === 'Dry Fit' && color === 'Black' ? Number(release[1]) - 1 : null;
-  return { art, rgb, light, fit, color, hex, photo, published, unavailable: color === 'Heather Prism Peach' };
+  return { art, rgb, light, fit, color, hex, photo, published, unavailable };
 }

@@ -437,7 +437,10 @@ test('performance photos and published colors stay tied to the verified tee desi
     assert.equal(choice.photo, Number(item.key.slice(-2)) - 1);
     slots.add(choice.photo);
     assert.equal(teeChoice(item.key, 'Dry Fit', 'Royal').photo, null);
-    assert.equal(teeChoice(item.key, 'Classic', 'Black').published, false);
+    const classic = Object.keys(teeColors.Classic).filter(color => teeChoice(item.key, 'Classic', color).published);
+    assert.equal(classic.length, ['graphic-tee-r01', 'graphic-tee-r02', 'graphic-tee-r03'].includes(item.key) ? 83 : 10);
+    assert.ok(classic.includes('White'));
+    assert.ok(!classic.includes('Heather Prism Peach'));
     for (const fit of ['Oversized', 'Dry Fit']) {
       for (const color of Object.keys(teeColors[fit])) {
         const selected = teeChoice(item.key, fit, color);
