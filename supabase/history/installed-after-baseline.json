@@ -3619,6 +3619,12 @@
       "sha256": "adda8f7149ad66933b60a163f6abd41d46307b35072381db3caf4525e3661040",
       "installedVersion": "20261229222043",
       "installedName": "pnm_reviewed_room_visibility"
+    },
+    {
+      "path": "supabase/migrations/20261229222800_pnm_tournament_host_locations.sql",
+      "sha256": "9ad8b14a051de4b27f57768429de0b0ac03fabb6c4b242086afe92ed3aa0a6d9",
+      "installedVersion": "20261229222828",
+      "installedName": "pnm_tournament_host_locations"
     }
   ]
 }

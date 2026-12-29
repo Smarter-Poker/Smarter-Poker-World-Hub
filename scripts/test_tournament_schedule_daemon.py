@@ -3311,6 +3311,42 @@ class AlternateTournamentSourceTests(unittest.TestCase):
             self.assertFalse(self.scrape(self.rcg,{DAEMON.RCG_SITE:self.home})["records"])
             self.assertFalse(DAEMON.rcg_public_calendar(self.home.replace("iframe","div")))
 
+    def test_lions_qualifiers_only_at_the_current_fairgrounds(self):
+        venue = dict(id=2826,name="Westfield Lions Club Poker",city="Noblesville",state="IN",
+                     address="2000 Pleasant St.",website="https://lionspoker.org",venue_type="charity")
+        page = ("Westfield Lions DATES AND LOCATION Will be held April 23 & 24th, 2027. "
+                "Hamilton County Fairgrounds 2000 Pleasant St., Noblesville, IN "
+                '<a href="https://www.google.com/maps/place/example!3d40.0381801!4d-85.9994159!">Map</a> '
+                "Qualifying Session 1 — Fri Apr 23, 2027 at 10:00 AM - 4 PM "
+                "Qualifying Session 2 — Fri Apr 23, 2027 at 6 PM - 12 AM "
+                "Qualifying Session 3 — Sat Apr, 24, 2027 at 10:00 AM - 4 PM "
+                "Championship Round — Sat Apr 24, 2027 at 5:30 PM - 11 PM "
+                "If you walk-in, it is $135 at the door. Reserve early for $100. "
+                "Those without a seat reservation may walk-in and play by paying $135 at the door.")
+        self.assertTrue(DAEMON._admitted_schedule_venue_type(venue))
+        self.assertFalse(DAEMON._admitted_schedule_venue_type(dict(venue,city="Westfield")))
+        def read(body):
+            return self.scrape(venue,{DAEMON.LIONS_PAGE:body})["records"]
+        self.assertEqual([(r["event_date"],r["start_time"],r["buy_in"]) for r in read(page)],
+                         [("2027-04-23","10:00AM",135),("2027-04-23","6:00PM",135),("2027-04-24","10:00AM",135)])
+        for token in ["Pleasant","!3d40.0381801","Fri Apr","Qualifying Session 3","it is $135","2027"]:
+            self.assertFalse(read(page.replace(token,"other")))
+        self.assertFalse(read(page+" Postponed"))
+        self.today = DAEMON.date(2027,4,25)
+        self.assertFalse(read(page))
+
+    def test_rcg_host_dates_are_not_tournament_offers_or_complete_reads(self):
+        cal = "\n".join(line for line in self.cal.splitlines() if not line.startswith("DESCRIPTION"))
+        result = {"vid":3480}
+        self.assertEqual(DAEMON.rcg_calendar_rows(self.rcg,self.batch,self.home,cal,self.today,result),[])
+        self.assertEqual(result["scope_check"]["host_dates"],["2027-01-11"])
+        for broken in [cal.replace("END:VCALENDAR",""),cal.replace("CONFIRMED","CANCELLED"),
+                       cal.replace("National Pkwy","Oak Road"),cal.replace("Fairfield","Closed")]:
+            outcome = {}
+            self.assertFalse(DAEMON.rcg_calendar_rows(self.rcg,self.batch,self.home,broken,self.today,outcome))
+            self.assertFalse(outcome)
+
+
     def test_rcg_rejects_rotated_cancelled_conflicting_stale_and_unknown_days(self):
         changed = self.event.replace("700 National Pkwy","700 S Barrington Rd",1)
         for invalid in [self.cal.replace("CONFIRMED","CANCELLED"),self.cal.replace(self.event,changed),
@@ -3644,13 +3680,16 @@ class ScheduleWindowTests(unittest.TestCase):
             reason,url = DAEMON.WINDOW_SOURCES[vid]
             result = dict(vid=vid,scope_check=dict(reason=reason,url=url,html_hash="a"*64,
                           start="2026-12-29",end="2026-12-30"))
+            if vid == 3480:
+                self.assertTrue(DAEMON.venue_read_failed(result))
+                result["scope_check"]["host_dates"] = ["2026-12-30"]
             self.assertFalse(DAEMON.venue_read_failed(result))
             with mock.patch.object(DAEMON,"sb_insert_audit_rows") as audit, mock.patch.object(DAEMON,"sb_patch_venue") as patch:
                 DAEMON.persist_schedule_windows([result],"batch")
                 audit.assert_called_once()
                 patch.assert_called_once()
                 fields = patch.call_args.args[1]
-                self.assertEqual("schedule_last_scraped_at" in fields,vid not in DAEMON.TX_ROOMS)
+                self.assertEqual("schedule_last_scraped_at" in fields,vid not in DAEMON.TX_ROOMS and vid != 3480)
                 self.assertNotIn("has_tournaments",fields)
                 self.assertNotIn("schedule_scrape_url",fields)
             self.assertTrue(DAEMON.flush_after_read(result,1,100,101))

@@ -146,3 +146,31 @@ test('operator artwork is tied to the reviewed host on both sizes of map markers
     }
   }
 });
+
+test('calendar links stay tied to their operator and never create a local listing', async () => {
+  const { operatorCalendar } = await import('../src/lib/poker-near-me/operatorCalendar.mjs');
+  const page = read('pages/hub/venues/[id].js');
+  assert.match(page, /href=\{calendar.href\} target="_blank" rel="noopener noreferrer"/);
+  for (const id of [2274,2803,2804,2806,2809,2811,2812,2826,2930,2945,3479,3480]) {
+    const v = venues.find(room => room.id === id);
+    const link = operatorCalendar(v);
+    assert.equal(new URL(link.href).protocol, 'https:');
+    assert.deepEqual(Object.keys(link), ['href','label']);
+    assert.equal(operatorCalendar({...v,website:'https://other.example'}), null);
+    assert.equal(operatorCalendar({...v,is_suppressed:true}), null);
+  }
+  assert.equal(operatorCalendar({id:1996}), null);
+});
+
+test('tournament venue identities and markers match the published hosts', () => {
+  const shuffle = venues.find(v => v.id === 2274);
+  const lions = venues.find(v => v.id === 2826);
+  assert.equal(shuffle.name, 'Shuffle 214');
+  assert.equal(shuffle.pokeratlas_slug, 'shuffle-214-dallas');
+  assert.equal(shuffle.website, sources[2274].found_on);
+  assert.ok(getVenueLogoUrl(shuffle).endsWith('/2274-c3f8ca6b.png'));
+  assert.deepEqual([shuffle.city,+shuffle.latitude,+shuffle.longitude], ['Dallas',32.8655644,-96.6819397]);
+  assert.deepEqual([lions.city,lions.address,+lions.latitude,+lions.longitude],
+    ['Noblesville','2000 Pleasant St.',40.0381801,-85.9994159]);
+  for (const v of [lions,shuffle]) assert.equal(v.location_quality.mappable,true);
+});

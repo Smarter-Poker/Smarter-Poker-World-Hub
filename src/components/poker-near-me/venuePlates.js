@@ -145,7 +145,7 @@ const VENUE_PLATE_TONES = {
     '2263': 'own',
     '2264': 'own',
     '2270': 'own',
-    '2274': 'own',
+    '2274': 'dark',
     '2276': 'own',
     '2281': 'own',
     '2284': 'own',
