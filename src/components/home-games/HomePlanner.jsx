@@ -108,13 +108,12 @@ function HostPlanning({row,save,invite,groupId}) {
     </details>
     {row.owner && <details>
       <summary>One-Time Invitations</summary>
-      <p>Send Privately. Anyone With The Link Can Use It First. Membership Approval Still Applies. Revoking A Link Does Not Remove A Member Or Disable Your Permanent Share Code.</p>
+      <p>Choose A Friend Before Sharing. Only Their Account Can Use The Link Once. Membership Approval Still Applies. Revoking A Link Does Not Remove A Member Or Disable Your Permanent Share Code.</p>
       <form onSubmit={e=>{e.preventDefault();save('invite',{hours:Number(e.currentTarget.elements.hours.value)});}}>
         <label>Expires After<select name="hours"><option value="24">One Day</option><option value="1">One Hour</option><option value="168">One Week</option></select></label>
         <button>Create One-Time Link</button>
       </form>
-      {invite && <label>Copy This Link Now<input aria-label="Private Invitation" readOnly value={invite} onFocus={e=>e.target.select()}/></label>}
-      {invite&&<FriendInvitation key={invite} invite={invite}/>}
+      {invite&&<FriendInvitation key={invite} invite={invite} groupId={groupId}/>}
       {row.links.map(l=><article key={l.id}>
         <p>Created {new Date(l.created_at).toLocaleString()} · {l.redeemed?'Used':l.revoked?'Revoked':new Date(l.expires_at)<=new Date()?'Expired':'Expires '+new Date(l.expires_at).toLocaleString()}</p>
         {!l.redeemed&&!l.revoked&&new Date(l.expires_at)>new Date()&&<button type="button" onClick={()=>save('revoke',{id:l.id})}>Revoke Link</button>}

@@ -558,7 +558,7 @@ test('repeated approvals submit once and a lost receipt rechecks the roster with
     if(req.method!=='PATCH'){reads++;return answer(200,{rsvps:[row]});}
     writes++;
     return new Promise(resolve=>{release=()=>resolve(answer(200,{success:true}));});
-  }});
+  }}).default;
   function Room(){
     const [eventRsvps,setEventRsvps]=React.useState([]);
     const [rsvpLoading,setRsvpLoading]=React.useState(false);

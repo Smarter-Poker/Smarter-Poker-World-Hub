@@ -206,7 +206,8 @@ test('member-only pictures close on hide and stale album data cannot be used to 
 });
 
 test('a friend invite waiting on Messenger cannot use its bearer after the owner changes',async()=>{
-  const env=world({server:({url})=>url?{status:200,body:{success:true,data:{friends:[{id:'ben',display_name:'Ben'}]}}}:
+  const env=world({server:({url,rpc})=>url?{status:200,body:{success:true,data:{friends:[{id:'ben',display_name:'Ben'}]}}}:
+    rpc==='hg_bind_home_invitation'?{status:200,body:{bound:true,group:'room',recipient:'ben'}}:
     {status:200,body:{success:true,conversation_id:'conversation'}}});
   let attempts=0,rejected=false;
   const Invite=load('src/components/home-games/FriendInvitation.jsx',env,{
@@ -220,7 +221,7 @@ test('a friend invite waiting on Messenger cannot use its bearer after the owner
       throw Error();
     }},
   }).default;
-  const view=await mount(Invite,{invite:'https://smarter.poker/hub/commander/home-games/join?pass=1#pass=example'},env);
+  const view=await mount(Invite,{groupId:'room',invite:'https://smarter.poker/hub/commander/home-games/join?pass=1#pass=example'},env);
   try {
     await view.do(()=>view.button('Invite A Smarter.Poker Friend').props.onClick());
     await view.do(()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:{elements:{friend:{value:'ben'}}}}));
@@ -253,10 +254,10 @@ test('switching users clears private proof and planner links without restoring s
   const Planner=load('src/components/home-games/HomePlanner.jsx',host,{
     HomeGameLineup:{listenToLineup:()=>()=>{}},
     plannerRpc:{planner:async(_group,_game,action)=>action==='invite'?{ticket}:row},
-    FriendInvitation:{__esModule:true,default:()=>null},
+    FriendInvitation:{__esModule:true,default:function RecipientPicker(){return null;}},
   }).default;
   const view=await mount(Planner,{groupId:'room',initialGame:'game'},host);
-  const links=()=>view.root.findAll(n=>n.props['aria-label']==='Private Invitation');
+  const links=()=>view.root.findAll(n=>n.type?.name==='RecipientPicker');
   try {
     await view.do(()=>view.root.find(n=>n.type==='select'&&n.props.name==='hours').parent.parent.props.onSubmit({
       preventDefault(){},currentTarget:{elements:{hours:{value:'1'}}}
@@ -312,4 +313,26 @@ test('an unknown roster scan clears the previous code instead of verifying anoth
     assert.match(host.text(),/Membership Not Confirmed/);
     assert.equal(env.requests.length,0);
   } finally {await host.close();}
+});
+test('a private link remains hidden until the intended recipient and room are both confirmed',async()=>{
+  let room='wrong';
+  const env=world({server:({url,rpc})=>url?{status:200,body:{success:true,data:{friends:[{id:'ben',display_name:'Ben'}]}}}:
+    rpc==='hg_bind_home_invitation'?{status:200,body:{bound:true,group:room,recipient:'ben'}}:
+    {status:200,body:{success:true,conversation_id:'conversation'}}});
+
+  const Invite=load('src/components/home-games/FriendInvitation.jsx',env,{
+    authUtils:{getAccessToken:()=> 'same-session',getAuthUserId:()=>env.user},
+  }).default;
+  const view=await mount(Invite,{groupId:'room',invite:'https://smarter.poker/hub/commander/home-games/join?pass=1#pass=example'},env);
+  try {
+    await view.do(()=>view.button('Invite A Smarter.Poker Friend').props.onClick());
+    await view.do(()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:{elements:{friend:{value:'ben'}}}}));
+    const links=()=>view.root.findAll(n=>n.props['aria-label']==='Private Invitation');
+    await view.do(()=>view.button('Prepare Private Link').props.onClick());
+    assert.equal(links().length,0);
+    room='room';
+    await view.do(()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:{elements:{friend:{value:'ben'}}}}));
+    await view.do(()=>view.button('Prepare Private Link').props.onClick());
+    assert.match(links()[0].props.value,/#pass=example$/);
+  } finally {await view.close();}
 });

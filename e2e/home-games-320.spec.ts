@@ -1193,6 +1193,18 @@ test('host actions: pause discovery without publishing or archiving, cancel or c
   await expect(page.getByText('Listing Preferences Saved.',{exact:true})).toBeVisible();
   expect(writes).toEqual([{p_group_id:GROUP_ID,p_changes:{listed:false,accepting:false,amenities:['parking'],revision:'v1'}}]);
   await expect(pause).toHaveCount(0);
+  const emergency:unknown[]=[];
+  await page.route('**/rest/v1/rpc/hg_pause_home_discovery',route=>{
+    if(route.request().method()!=='POST')return route.fallback();
+    emergency.push(route.request().postDataJSON());
+    listing={...listing,revision:'v3'};
+    return route.fulfill({headers:{'access-control-allow-origin':'*','access-control-expose-headers':'*'},
+      json:{...listing,pausedGroup:GROUP_ID,closed:2,revoked:3}});
+  });
+  await page.getByRole('button',{name:'Emergency Privacy Pause'}).click();
+  await dialog.getByRole('button',{name:'Confirm Listing Change'}).click();
+  await expect(page.getByText(/Registration Closed For 2 Games · 3 Invitations Revoked/)).toBeVisible();
+  expect(emergency).toEqual([{p_group:GROUP_ID,p_revision:'v2'}]);
 });
 
 test('host actions: a template restores only selected defaults through a reviewed draft',async({browser,baseURL})=>{

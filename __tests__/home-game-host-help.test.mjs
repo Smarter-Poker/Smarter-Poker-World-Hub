@@ -321,10 +321,10 @@ test('private invitations require a valid ticket and a fresh owner read and disa
   const Planner=load('src/components/home-games/HomePlanner.jsx',env,{
     HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{}},
     plannerRpc:{planner:async(_group,_game,action)=>action==='invite'?{ticket}:row},
-    FriendInvitation:{__esModule:true,default:()=>null},
+    FriendInvitation:{__esModule:true,default:function RecipientPicker(){return null;}},
   }).default;
   const view=await mount(Planner,{groupId:'group',initialGame:'e1'},env);
-  const links=()=>view.root.findAll(n=>n.props['aria-label']==='Private Invitation');
+  const links=()=>view.root.findAll(n=>n.type?.name==='RecipientPicker');
   const submit=()=>view.do(()=>view.root.find(n=>n.type==='select'&&n.props.name==='hours').parent.parent.props.onSubmit({
     preventDefault(){},currentTarget:{elements:{hours:{value:'1'}}}
   }));
@@ -333,7 +333,7 @@ test('private invitations require a valid ticket and a fresh owner read and disa
     assert.equal(links().length,0);
     ticket='11111111-1111-4111-8111-111111111111';
     await submit();
-    assert.ok(links()[0].props.value.endsWith('#pass='+ticket));
+    assert.ok(links()[0].props.invite.endsWith('#pass='+ticket));
     await env.connect(false);
     assert.equal(links().length,0);
     await env.connect(true);
