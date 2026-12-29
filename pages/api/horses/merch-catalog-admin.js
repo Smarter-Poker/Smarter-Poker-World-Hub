@@ -243,7 +243,7 @@ async function reconcileGarment(db, req, op, body) {
   try {
     expected = (await Promise.all(groups.map(group => readGarmentOptions(item, group)))).flat();
   } catch (e) {
-    const reason = /^(Printful read failed \d+|Conflicting Printful option|Incomplete Printful product|Unverified Printful product reference)$/.test(e.message)
+    const reason = /^(Printful read failed \d+|Conflicting Printful option|Incomplete Printful product|Printful access missing|Unverified Printful store configuration|Unverified Printful product reference)$/.test(e.message)
       ? e.message : 'Printful unavailable';
     throw new CatalogInputError(reason + ' for ' + id);
   }
