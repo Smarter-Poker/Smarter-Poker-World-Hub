@@ -125,8 +125,11 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
           default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children),
         };
       }
-      if (spec.endsWith('/SEOHead')) {
+      if (spec.endsWith('/SEOHead') || spec.endsWith('/NextStepSessionChain')) {
         return { __esModule: true, default: () => null };
+      }
+      if (spec.endsWith('/edgeCacheHeaders.mjs')) {
+        return { setPublicSeoHtmlCache: () => {} };
       }
       if (spec.endsWith('/UniversalHeader')) {
         return { __esModule: true, default: () => null };
