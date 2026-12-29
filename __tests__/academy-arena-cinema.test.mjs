@@ -77,3 +77,30 @@ test('same voice with changed cue timing or art must not reuse its old export',a
   assert.notEqual(id(item),id({...item,page:{title:'B'}}));
   assert.equal(await reusableMaster('.', {file:'../file.mp4',size:1,identity:id(item)},id(item)),false);
 });
+
+test('list numbers introduce their headings without merging numeric answers or pot totals',async()=>{
+  const {prepareCaptions,captionPages}=await import('../scripts/academy-video/readerCaptions.mjs');
+  const beats=['3.','El Lastre Del Rake:','31.','El bote crece.'].map((text,i)=>({text,start:i}));
+  const item={page:{kind:'teaching'}};
+  assert.ok(prepareCaptions(beats,item,4));
+  assert.deepEqual(beats[0].captionPages,['3. El Lastre Del Rake:']);
+  assert.equal(beats[2].captionPages,undefined);
+  assert.deepEqual(beats.map(b=>b.start),[0,1,2,3]);
+  const options=[{text:'2.'},{text:'Next:'}];
+  assert.equal(prepareCaptions(options,{page:{kind:'check'}},2),false);
+  const long='Los asientos que actúan antes del botón incluyen el cutoff y las ciegas. '.repeat(8).trim();
+  const pages=captionPages(long);
+  assert.ok(pages.length>1&&pages.every(p=>p.length<=150));
+  assert.equal(pages.join(' '),long);
+});
+
+test('comfortable-table lights the named group, then the cutoff and then both blinds',()=>{
+  const shot=direction('comfortable-table',6);
+  const lit=i=>{
+    const cue=shot.table(i,.5,9);
+    return cue.lit.map(s=>cue.labels[s]);
+  };
+  assert.deepEqual(lit(6),['CO','BTN','SB']);
+  assert.deepEqual(lit(7),['CO','BTN']);
+  assert.deepEqual(lit(8),['SB','BB']);
+});

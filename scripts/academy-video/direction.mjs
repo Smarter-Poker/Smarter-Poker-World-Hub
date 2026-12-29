@@ -1407,7 +1407,7 @@ const paceFilm=[
  exhibit('bottom-pair-practice',[-.22,.16,.83],[0,'AsQd'],[1,'Qh7d2c/AsQd2s5s'],[2,'Qh7d2c/AsQd'],[3,'Qh7d2c/AsQd7s8s']),
  seats('left-until-order-changes',[.25,.16,-.83],(i,p)=>i<2?[4,5]:i<4?p<.5?[4]:[5]:[0,1],i=>i<4?0:2),
  {...timedRack('pot-before-and-after-fee',[-.24,.17,.86],[0,[10,2]],[1,[10,2]],[2,[9,2],[1,1],[1,1]],[3,[9,2],[1,1]]),stackTotals:true},
- seats('four-see-flop',[.22,.18,-.82],(i,p)=>i<2?[0]:i<4?[5,0]:i<5?[1,2,5,0]:i<6?[1]:i<7?[2]:i<8?[5]:[0],i=>i<2?1:0),
+ seats('four-see-flop',[.22,.18,-.82],(i,p)=>i<2?[0]:i<4?[5,0]:i<7?[5,0,1]:i===7?[5,0]:[1,2],i=>i<2?1:0),
  seats('compare-practice-tempo',[-.24,.17,.83],(i,p)=>i<2?[1,2]:i===2?[(3+Math.floor(p*6))%6]:[3+Math.floor(p*2)]),
  {...timedRack('quiz-count-the-call',[.25,.15,-.79],[0,[6,5]],[1,[6,5],[3,5]],[3,[6,5],[3,5],[3,5]]),stackTotals:true},
  seats('quiz-find-next-actor',[-.22,.16,.85],(i,p)=>i<1?[1,2]:[(3+i-1)%6])
