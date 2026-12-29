@@ -1,3 +1,4 @@
+import {nicknameCuts} from './direction.mjs';
 import {filmCues} from '../../src/lib/academy/filmStudy.mjs';
 
 // Separate the caption clock from the camera. Wrapping a sentence must
@@ -37,7 +38,14 @@ export function prepareCaptions(beats,item,duration) {
     if(teaching&&/^\d+\.$/.test(text)&&original[i+1]&&/:$/.test(original[i+1])){
       text+=' '+original[i+1];
     }
-    const pages=captionPages(text);
+    let pages=captionPages(text);
+    if(topic==='read-a-hand-name'&&index===7&&i===2){
+      const names=lang==='es'?['los ases','los reyes','las reinas','as-rey','7-2']:['pocket aces','pocket kings','pocket queens','ace-king','7-2'];
+      const starts=names.map(name=>text.indexOf(name));
+      if(starts[0]!==0||starts.some((at,j)=>j&&at<=starts[j-1]))throw Error('Check nickname script');
+      pages=starts.map((at,j)=>text.slice(at,starts[j+1]??text.length).trim());
+      beat.captionCuts=nicknameCuts;
+    }
     if(pages.length>1||text!==beat.text){
       changed=true;
       beat.captionPages=pages;

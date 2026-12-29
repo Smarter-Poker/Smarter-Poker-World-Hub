@@ -104,3 +104,21 @@ test('comfortable-table lights the named group, then the cutoff and then both bl
   assert.deepEqual(lit(7),['CO','BTN']);
   assert.deepEqual(lit(8),['SB','BB']);
 });
+
+test('nickname captions change on the five matching card cuts',async()=>{
+  const {prepareCaptions}=await import('../scripts/academy-video/readerCaptions.mjs');
+  const {blocking}=await import('../scripts/academy-video/direction.mjs');
+  const item={topic:'read-a-hand-name',index:7,lang:'es',page:{kind:'teaching'}};
+  const beats=['Apodos','Por ejemplo','los ases son cohetes, los reyes son vaqueros, las reinas son damas, as-rey y 7-2.']
+    .map((text,start)=>({text,start,cards:[]}));
+  prepareCaptions(beats,item,12);
+  const take=blocking(direction(item.topic,item.index),beats,12);
+  const names=['los ases','los reyes','las reinas','as-rey','7-2'];
+  const cards=['AsAd','KcKh','QsQh','AcKs','7d2c'];
+  assert.equal(beats[2].captionCuts.length,names.length);
+  for(const [i,cut] of beats[2].captionCuts.entries()){
+    assert.ok(beats[2].captionPages[i].startsWith(names[i]));
+    const frame=take.frame(2+(cut+.08)*10);
+    assert.deepEqual(new Set(frame.cards.keys()),new Set(cards[i].match(/../g)));
+  }
+});

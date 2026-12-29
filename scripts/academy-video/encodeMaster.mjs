@@ -86,8 +86,8 @@ async function encodePass({plan,frames,backdrop,title,topic,index,arena},paced){
     for(let i=0;i<frames;i++){
       const beat=draw((i+.01)/30,false);
       const pages=beat.captionPages;
-      const fraction=Math.min(.999999,Math.max(0,(i/30-beat.start)/Math.max(.001,ends.get(beat)-beat.start)));
-      const text=pages?pages[Math.floor(fraction*pages.length)]:beat.text;
+      const fraction=Math.min(.999999,Math.max(0,((i+.01)/30-beat.start)/Math.max(.001,ends.get(beat)-beat.start)));
+      const text=pages?pages[beat.captionCuts?.findLastIndex(start=>start<=fraction)??Math.floor(fraction*pages.length)]:beat.text;
       if((previous!==beat||previousText!==text)&&topic!=='supplement')caption({...beat,text},title,shot);
       previous=beat;previousText=text;
       ctx.drawImage(screen,0,0);
