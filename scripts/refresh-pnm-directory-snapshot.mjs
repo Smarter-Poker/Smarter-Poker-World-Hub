@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomUUID } from 'node:crypto';
 import { open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,9 +99,17 @@ export async function promoteSnapshotPair({ cwd, relativeOutputs = OUTPUTS, seri
 }
 
 export async function buildSnapshotPayload({ sourceOrigin = SOURCE_ORIGIN, fetchImpl = fetch }) {
+  // A complete CDN response may still predate the collection we are shipping.
+  // Couple all pages to one build read, preserving the revision and count checks.
+  const refreshId = randomUUID();
+  const fetchFresh = (input, options) => {
+    const url = new URL(input);
+    url.searchParams.set('_refresh', refreshId);
+    return fetchImpl(url, { ...options, cache: 'no-store' });
+  };
   const [{ candidateCount, dataRevision, venues: sourceVenues }, health] = await Promise.all([
-    fetchCompleteDirectory({ sourceOrigin, fetchImpl }),
-    fetchHealth({ sourceOrigin, fetchImpl }),
+    fetchCompleteDirectory({ sourceOrigin, fetchImpl: fetchFresh }),
+    fetchHealth({ sourceOrigin, fetchImpl: fetchFresh }),
   ]);
   if (!sourceVenues.every((venue) => venue?.id && venue?.location_quality?.status)) {
     throw new Error('Directory source omitted identity or location-integrity metadata');

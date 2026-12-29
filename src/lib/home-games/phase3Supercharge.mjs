@@ -280,7 +280,7 @@ export function buildTonightsSheetText({ groupName = 'Home Game', dateLabel = ''
     'Social Friendly Home Game · $0 Rake · No Platform Fees',
     '',
     'CONFIRMED SEATS:',
-    ...(seats.length ? seats.map((s, i) => `  Seat ${s.seatNumber || i + 1}: ${s.name || 'Open'}${s.vouchedBy ? ` (Vouched By ${s.vouchedBy})` : ''}`) : ['  (None Assigned Yet)']),
+    ...(seats.length ? seats.map((s, i) => `  ${s.tableNumber ? 'Table ' + s.tableNumber + ' ' : ''}Seat ${s.seatNumber || i + 1}: ${s.name || 'Open'}${s.vouchedBy ? ` (Vouched By ${s.vouchedBy})` : ''}`) : ['  (None Assigned Yet)']),
     '',
     'WAITLIST:',
     ...(waitlist.length ? waitlist.map((w, i) => `  #${i + 1}: ${w.name || 'Player'}`) : ['  (Empty)']),
@@ -368,13 +368,15 @@ export function createOfflineNightStore(storageKey = 'sp_hg_offline_night_v1') {
  * 13. One-Tap SMS / WhatsApp Seat-Claim Invite Builder using short /hg/<slug> vanity URL.
  * Privacy invariant: general area only; never includes residential addresses.
  */
-export function buildSmsWhatsappSeatInvite({ groupName = 'Home Game', slug = '', dateLabel = '', stakes = 'Friendly', area = 'General Area' }) {
+export function buildSmsWhatsappSeatInvite({ board, gameId, groupName = 'Home Game', slug = '', dateLabel = '', stakes = 'Friendly', area = 'General Area' }) {
   const safeName = sanitizePublicHomeGameText(groupName).slice(0, 60) || 'Home Game';
   const safeArea = sanitizePublicHomeGameText(area).slice(0, 60) || 'General Area';
   const cleanSlug = String(slug || '').replace(/[^a-zA-Z0-9-_]/g, '').slice(0, 120);
-  const url = cleanSlug ? `https://smarter.poker/hg/${cleanSlug}` : 'https://smarter.poker/hub/home-games';
+  const route = /^\/(?:hub\/home-games|home-game)\/[a-zA-Z0-9_%-]+$/.test(board) ? board : null;
+  const target = route && gameId && route.startsWith('/hub/home-games/') ? route + '?seatEvent=' + encodeURIComponent(gameId) : route;
+  const url = target ? 'https://smarter.poker' + target : cleanSlug ? `https://smarter.poker/hg/${cleanSlug}` : 'https://smarter.poker/hub/home-games';
   const when = dateLabel ? ` (${String(dateLabel).slice(0, 40)})` : '';
-  return `${safeName}${when} - ${stakes} In ${safeArea}. Grab Your Seat Free ($0 Rake): ${url}`;
+  return `${safeName}${when} - ${sanitizePublicHomeGameText(stakes)} In ${safeArea}. Contact The Host For The Address ($0 Rake): ${url}`;
 }
 
 /**

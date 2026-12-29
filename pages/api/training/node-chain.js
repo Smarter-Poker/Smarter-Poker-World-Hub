@@ -84,7 +84,7 @@ async function readRunoutIndex(supabase) {
     const { data, error } = await withTrainingQueryTimeout(
       supabase
         .from('solved_spots_gold')
-        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, quality_status')
         .eq('quality_status', 'validated')
         .eq('game_type', 'gto_v31_training_multistreet')
         .eq('street', 'turn')
@@ -140,7 +140,7 @@ export default async function handler(req, res) {
       if (!resolvedFlopFilter && artifactId && UUID_RE.test(artifactId)) {
         const { data: seedRows, error: seedErr } = await supabase
           .from('solved_spots_gold')
-          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, quality_status')
           .eq('id', artifactId)
           .eq('quality_status', 'validated')
           .limit(1);
@@ -298,7 +298,7 @@ export default async function handler(req, res) {
 
     const { data: currentData, error: curErr } = await supabase
       .from('solved_spots_gold')
-      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, quality_status')
       .eq('id', artifactId)
       .eq('quality_status', 'validated')
       .limit(1);

@@ -86,3 +86,33 @@
   .room { padding: 14px 22px; }
   .seat { gap: 12px; }
 }
+
+.setup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(114px, 100%), 1fr));
+  gap: 8px;
+}
+.setup label {
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-width: 0;
+}
+.setup input, .setup select {
+  font: inherit;
+  font-size: 16px;
+  color: var(--training-ink, #f4f8ff);
+  color-scheme: dark;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  padding: 4px;
+  border: 1px solid transparent;
+  background: var(--training-face) padding-box, var(--training-chrome) border-box;
+}
+.setup :is(input, select):focus-visible {
+  outline: 2px solid var(--training-ice, #86daff);
+  outline-offset: 2px;
+}

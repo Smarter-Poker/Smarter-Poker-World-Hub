@@ -661,11 +661,14 @@ export default function PokerClubStartClient() {
 
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setSearchQuery('');
+                  if (e.key === 'Escape' && searchQuery) {
+                    e.preventDefault();
+                    setSearchQuery('');
+                  }
                 }}
                 autoComplete="off"
                 spellCheck={false}

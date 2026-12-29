@@ -38,8 +38,43 @@ export function buildTableInviteModel(searchParams) {
     return Array.isArray(v) ? v[0] : (v ?? null);
   };
 
-  const code = cleanCardText(get('code'), 'HG-DEMO01', 20).toUpperCase();
-  const title = cleanCardText(get('title'), 'Live Poker Night Seat Check-In', 72);
+  const isLeague = cleanCardText(get('mode'), '', 20).toLowerCase() === 'league';
+  const mode = isLeague ? 'league' : 'invite';
+  const code = cleanCardText(get('code'), isLeague ? 'BL-SEASON' : 'HG-DEMO01', 20).toUpperCase();
+  const title = cleanCardText(
+    get('title'),
+    isLeague ? 'Season Poker League Standings' : 'Live Poker Night Seat Check-In',
+    72
+  );
+
+  if (isLeague) {
+    const players = cleanBoundedInt(get('players') ?? get('taken'), 1, 5000, 28);
+    const leader = cleanCardText(get('leader') || get('first'), 'Season Points Leader', 40);
+    const season = cleanCardText(get('season'), 'Active Season', 32);
+    return {
+      mode,
+      isLeague: true,
+      code,
+      title,
+      taken: players,
+      maxSeats: players,
+      seatsLeft: 0,
+      headerBadge: 'SEASON LEAGUE STANDINGS',
+      counterHeadline: `${season} | ${players} Ranked Players | #1 Leader: ${leader}`,
+      meterSlots: 10,
+      filledSlots: 10,
+      pill: 'SEASON RANKINGS',
+      pillAccent: '#10b981',
+      metric1Label: 'LEAGUE CODE',
+      metric1Value: code,
+      metric2Label: 'RANKED PLAYERS',
+      metric2Value: String(players),
+      metric3Label: 'POINTS SCALE',
+      metric3Value: '100 / 80 / 68 + KO',
+      domain: `Smarter.Poker/League/${code}`,
+    };
+  }
+
   const maxSeats = cleanBoundedInt(get('max'), 2, 2000, 9);
   const taken = Math.min(maxSeats, cleanBoundedInt(get('taken'), 0, maxSeats, 6));
   const seatsLeft = Math.max(0, maxSeats - taken);
@@ -53,16 +88,25 @@ export function buildTableInviteModel(searchParams) {
   const filledSlots = Math.round((taken / maxSeats) * meterSlots);
 
   return {
+    mode,
+    isLeague: false,
     code,
     title,
     taken,
     maxSeats,
     seatsLeft,
+    headerBadge: 'LIVE SEAT RSVP & POCKET CLOCK',
     counterHeadline,
     meterSlots,
     filledSlots,
     pill: seatsLeft > 0 ? `${seatsLeft} SEATS OPEN` : 'WAITLIST ACTIVE',
-    pillAccent: seatsLeft > 0 ? '#34D399' : '#38BDF8',
+    pillAccent: seatsLeft > 0 ? '#10b981' : '#38bdf8',
+    metric1Label: 'TABLE CODE',
+    metric1Value: code,
+    metric2Label: 'SEATS CLAIMED',
+    metric2Value: `${taken} / ${maxSeats}`,
+    metric3Label: 'SYNCED TIMER',
+    metric3Value: 'POCKET BLIND CLOCK',
     domain: `Smarter.Poker/Table-Scan/${code}`,
   };
 }
@@ -127,17 +171,17 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 13,
                   fontWeight: 800,
-                  color: '#86DAFF',
+                  color: '#38bdf8',
                   marginLeft: 16,
                   padding: '6px 12px',
                   borderRadius: 0,
                   background: 'rgba(56,189,248,0.12)',
-                  border: '1px solid rgba(56,189,248,0.45)',
+                  border: '1px solid #1d4ed8',
                   letterSpacing: 1.2,
                   textTransform: 'uppercase',
                 }}
               >
-                LIVE SEAT RSVP & POCKET CLOCK
+                {model.headerBadge}
               </div>
             </div>
 
@@ -147,8 +191,8 @@ export default async function handler(req) {
                 alignItems: 'center',
                 padding: '8px 16px',
                 borderRadius: 0,
-                background: 'rgba(52,211,153,0.12)',
-                border: '1px solid rgba(52,211,153,0.45)',
+                background: 'rgba(16,185,129,0.14)',
+                border: '1px solid #10b981',
                 color: model.pillAccent,
                 fontSize: 14,
                 fontWeight: 800,
@@ -189,7 +233,7 @@ export default async function handler(req) {
                 display: 'flex',
                 fontSize: 26,
                 fontWeight: 800,
-                color: '#34D399',
+                color: '#10b981',
                 marginTop: 16,
               }}
             >
@@ -215,8 +259,8 @@ export default async function handler(req) {
                       height: 22,
                       marginRight: idx < slotIndexes.length - 1 ? 8 : 0,
                       borderRadius: 0,
-                      background: isClaimed ? '#34D399' : '#102038',
-                      border: isClaimed ? '1px solid #6EE7B7' : '1px solid #2B4663',
+                      background: isClaimed ? '#10b981' : '#102038',
+                      border: isClaimed ? '1px solid #38bdf8' : '1px solid #1d4ed8',
                     }}
                   />
                 );
@@ -244,7 +288,7 @@ export default async function handler(req) {
                   marginRight: 14,
                   borderRadius: 0,
                   background: '#0d192b',
-                  border: '1px solid #355270',
+                  border: '1px solid #1d4ed8',
                 }}
               >
                 <div
@@ -252,23 +296,23 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 11,
                     fontWeight: 800,
-                    color: '#86DAFF',
+                    color: '#cbd5e1',
                     letterSpacing: 1.1,
                     textTransform: 'uppercase',
                   }}
                 >
-                  TABLE CODE
+                  {model.metric1Label}
                 </div>
                 <div
                   style={{
                     display: 'flex',
                     fontSize: 23,
                     fontWeight: 900,
-                    color: '#38BDF8',
+                    color: '#38bdf8',
                     marginTop: 5,
                   }}
                 >
-                  {model.code}
+                  {model.metric1Value}
                 </div>
               </div>
 
@@ -280,7 +324,7 @@ export default async function handler(req) {
                   marginRight: 14,
                   borderRadius: 0,
                   background: '#0d192b',
-                  border: '1px solid #355270',
+                  border: '1px solid #1d4ed8',
                 }}
               >
                 <div
@@ -288,23 +332,23 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 11,
                     fontWeight: 800,
-                    color: '#86DAFF',
+                    color: '#cbd5e1',
                     letterSpacing: 1.1,
                     textTransform: 'uppercase',
                   }}
                 >
-                  SEATS CLAIMED
+                  {model.metric2Label}
                 </div>
                 <div
                   style={{
                     display: 'flex',
                     fontSize: 23,
                     fontWeight: 900,
-                    color: '#34D399',
+                    color: '#10b981',
                     marginTop: 5,
                   }}
                 >
-                  {`${model.taken} / ${model.maxSeats}`}
+                  {model.metric2Value}
                 </div>
               </div>
 
@@ -315,7 +359,7 @@ export default async function handler(req) {
                   padding: '12px 20px',
                   borderRadius: 0,
                   background: '#0d192b',
-                  border: '1px solid #355270',
+                  border: '1px solid #1d4ed8',
                 }}
               >
                 <div
@@ -323,23 +367,23 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 11,
                     fontWeight: 800,
-                    color: '#86DAFF',
+                    color: '#cbd5e1',
                     letterSpacing: 1.1,
                     textTransform: 'uppercase',
                   }}
                 >
-                  SYNCED TIMER
+                  {model.metric3Label}
                 </div>
                 <div
                   style={{
                     display: 'flex',
                     fontSize: 23,
                     fontWeight: 900,
-                    color: '#F2F7FF',
+                    color: '#cbd5e1',
                     marginTop: 5,
                   }}
                 >
-                  POCKET BLIND CLOCK
+                  {model.metric3Value}
                 </div>
               </div>
             </div>

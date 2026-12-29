@@ -127,9 +127,11 @@ import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, solveHeadsUpPushFold 
 import { CHART_MODEL_LABEL, PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
 import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, solveBlindVsBlind } from '../poker/tools/blind-vs-blind-calculator.mjs';
 import {
+  BAR_LEAGUE_POINTS_SCALE,
   assignAndBalanceMultiTableSeats,
   calculateBarLeaguePlan,
   calculateCharityPlan,
+  calculateLeaguePoints,
 } from '../growth/pokerLeadEngine.mjs';
 import { CHARITY_COMPLIANCE_DISCLAIMER, STATE_CHARITY_GUIDES, getStateCharityGuide } from '../growth/stateCharityGuides.mjs';
 import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
@@ -168,7 +170,7 @@ export const MCP_SERVER_INFO = {
 export const SERVER_INFO = MCP_SERVER_INFO;
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 85 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 86 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
@@ -3021,6 +3023,34 @@ export const MCP_TOOLS = [
           minimum: 1,
           maximum: 25,
           default: 10,
+        },
+      },
+    },
+  },
+  {
+    name: 'get_poker_league_standings_and_embed_kit',
+    description: 'Retrieve live multi-week poker league season standings for a Smarter.Poker league or table code, compute a deterministic BAR_LEAGUE_POINTS_SCALE nightly points table preview (places 1 through 10 plus participation and knockout bounty bonuses), and return canonical leaderboard, Markdown twin, and zero-cookie iframe HTML embed widget URLs.',
+    annotations: {
+      title: 'Poker League Season Standings & Iframe Embed Kit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        code: {
+          type: 'string',
+          description: 'Smarter.Poker league or table code (for example BL-SEASON, CC-FALL01, or CR-LIVE01). Defaults to BL-SEASON when omitted.',
+        },
+        entrants_sample: {
+          type: 'number',
+          description: 'Optional tournament field size (4-270) to compute a nightly points table preview using BAR_LEAGUE_POINTS_SCALE. Defaults to 24.',
+        },
+        bounties_sample: {
+          type: 'number',
+          description: 'Optional knockout bounties count (0-20) for 1st-place points breakdown preview. Defaults to 2.',
         },
       },
     },
@@ -9432,6 +9462,142 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         creatorKitUrl: `${base}/start/creator`,
         events,
         stateGuidance,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'get_poker_league_standings_and_embed_kit': {
+      const rawCode = String(args?.code || '').trim().toUpperCase();
+      const cleanCode = /^[A-Z0-9-]{3,24}$/.test(rawCode) ? rawCode : 'BL-SEASON';
+
+      const parsedEntrants = Number(args?.entrants_sample ?? args?.entrantsSample);
+      const entrantsSample = Number.isFinite(parsedEntrants)
+        ? Math.max(4, Math.min(270, Math.round(parsedEntrants)))
+        : 24;
+
+      const parsedBounties = Number(args?.bounties_sample ?? args?.bountiesSample);
+      const bountiesSample = Number.isFinite(parsedBounties)
+        ? Math.max(0, Math.min(20, Math.round(parsedBounties)))
+        : 2;
+
+      let leagueTitle = `Smarter.Poker League (${cleanCode})`;
+      let vertical = 'bar_leagues';
+      let standings = [];
+
+      try {
+        let client = supabase && typeof supabase.from === 'function' ? supabase : null;
+        if (!client) {
+          const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+          const readKey =
+            serviceRoleKeyOrNull('src/lib/mcp/mcpServer') ||
+            String(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+          if (supabaseUrl && readKey) {
+            client = createSupabaseReadClient(supabaseUrl, readKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+            });
+          }
+        }
+
+        if (client) {
+          try {
+            const { data: clockRows, error: clockErr } = await client
+              .from('growth_live_clocks')
+              .select('table_code, event_title, vertical')
+              .eq('table_code', cleanCode)
+              .limit(1);
+            const clockRow = !clockErr && Array.isArray(clockRows) ? clockRows[0] : null;
+            if (clockRow?.event_title) {
+              leagueTitle = String(clockRow.event_title);
+            }
+            if (clockRow?.vertical) {
+              vertical = String(clockRow.vertical);
+            }
+          } catch {
+            /* non-fatal live clock title lookup */
+          }
+
+          const { data: standingRows, error: standingErr } = await client
+            .from('growth_league_standings')
+            .select(
+              'league_code, season_label, player_key, display_name, season_points, games_played, wins_count, podiums_count, bounties_won, last_finish_place, last_played_at'
+            )
+            .eq('league_code', cleanCode)
+            .order('season_points', { ascending: false })
+            .order('wins_count', { ascending: false })
+            .limit(25);
+
+          if (!standingErr && Array.isArray(standingRows)) {
+            standings = standingRows.map((row, idx) => ({
+              rank: idx + 1,
+              playerKey: row.player_key || `player-${idx + 1}`,
+              displayName: row.display_name || `Player ${idx + 1}`,
+              playerName: row.display_name || `Player ${idx + 1}`,
+              seasonLabel: row.season_label || '2027 Season 1',
+              seasonPoints: Number(row.season_points ?? 0),
+              totalPoints: Number(row.season_points ?? 0),
+              gamesPlayed: Number(row.games_played ?? 0),
+              winsCount: Number(row.wins_count ?? 0),
+              wins: Number(row.wins_count ?? 0),
+              podiumsCount: Number(row.podiums_count ?? 0),
+              podiums: Number(row.podiums_count ?? 0),
+              bountiesWon: Number(row.bounties_won ?? 0),
+              lastFinishPlace: row.last_finish_place ?? null,
+              lastPlayedAt: row.last_played_at || null,
+            }));
+          }
+        }
+      } catch {
+        standings = [];
+      }
+
+      const seasonLabel = standings[0]?.seasonLabel || '2027 Season 1';
+      const pointsScalePreview = BAR_LEAGUE_POINTS_SCALE.map((basePoints, idx) => {
+        const place = idx + 1;
+        const calc = calculateLeaguePoints({
+          finishPlace: place,
+          totalEntrants: entrantsSample,
+          bountiesWon: place === 1 ? bountiesSample : 0,
+        });
+        return {
+          place,
+          baseScalePoints: basePoints,
+          entrantsSample,
+          participationPoints: calc.participationPoints,
+          placementPoints: calc.placementPoints,
+          bountiesWon: calc.bountiesWon,
+          bountyPoints: calc.bountyPoints,
+          totalPoints: calc.totalPoints,
+        };
+      });
+      const firstPlacePreview = pointsScalePreview[0];
+
+      const urls = {
+        leaderboardUrl: `${base}/league/${cleanCode}`,
+        markdownUrl: `${base}/league/${cleanCode}?format=md`,
+        embedWidgetUrl: `${base}/embed/league-standings?code=${cleanCode}`,
+        tableCheckInUrl: `${base}/table-scan/${cleanCode}`,
+        tvClockUrl: `${base}/tv/${cleanCode}`,
+        startBarLeagueUrl: `${base}/start/bar-league`,
+      };
+      const iframeEmbedHtml = `<iframe src="${base}/embed/league-standings?code=${cleanCode}" title="Smarter.Poker Live Poker League Standings" width="100%" height="560" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
+      const summary = `${leagueTitle} (${cleanCode} | ${seasonLabel}): ${standings.length} ranked player(s) loaded. Sample ${entrantsSample}-player night awards ${firstPlacePreview.totalPoints} total points for 1st place (${firstPlacePreview.placementPoints} placement + ${firstPlacePreview.participationPoints} attendance + ${firstPlacePreview.bountyPoints} for ${bountiesSample} knockout bounties). Live leaderboard: ${urls.leaderboardUrl} | Markdown twin: ${urls.markdownUrl} | Zero-cookie embed: ${urls.embedWidgetUrl}`;
+
+      const payload = {
+        tool: 'Smarter.Poker Poker League Season Standings & Iframe Embed Kit',
+        code: cleanCode,
+        leagueTitle,
+        vertical,
+        seasonLabel,
+        standingsCount: standings.length,
+        standings,
+        entrantsSample,
+        bountiesSample,
+        pointsScalePreview,
+        urls,
+        iframeEmbedHtml,
+        summary,
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],

@@ -1065,6 +1065,7 @@ export function buildClosedLoopRoiLeaderboard(capturedRows = []) {
   const buckets = new Map();
   for (const rawRow of Array.isArray(capturedRows) ? capturedRows : []) {
     if (!rawRow || typeof rawRow !== 'object') continue;
+    if (rawRow.tool_config?.mergedIntoLeadId) continue;
     const row = projectCapturedLeadRow(rawRow);
     const dealerOrCreator = String(row.dealer_referral_code || '').toUpperCase();
     const source =
@@ -1074,10 +1075,10 @@ export function buildClosedLoopRoiLeaderboard(capturedRows = []) {
       (row.source_ref_code ? 'social_outreach' : '') ||
       (row.parent_table_code ? 'qr_table_viral' : 'organic_direct');
     const vertical = row.vertical || 'home_games';
-    const key = `${source}|${vertical}`;
-    if (!buckets.has(key)) {
-      buckets.set(key, {
-        key,
+    const bucketId = `${source}|${vertical}`;
+    if (!buckets.has(bucketId)) {
+      buckets.set(bucketId, {
+        bucketId,
         utmSource: source,
         vertical,
         hostsCount: 0,
@@ -1087,7 +1088,7 @@ export function buildClosedLoopRoiLeaderboard(capturedRows = []) {
         accountsConverted: 0,
       });
     }
-    const b = buckets.get(key);
+    const b = buckets.get(bucketId);
     b.captured += 1;
     if (Number(row.step_completed) >= 2) b.step2Unlocked += 1;
     if (row.parent_table_code) b.guestScans += 1;
@@ -1096,16 +1097,31 @@ export function buildClosedLoopRoiLeaderboard(capturedRows = []) {
   }
 
   return [...buckets.values()]
-    .map((b) => ({
-      key: b.key,
-      utmSource: b.utmSource,
-      vertical: b.vertical,
-      captured: b.captured,
-      step2Unlocked: b.step2Unlocked,
-      guestScans: b.guestScans,
-      kFactor: b.hostsCount > 0 ? Number((b.guestScans / b.hostsCount).toFixed(2)) : 0,
-      accountsConverted: b.accountsConverted,
-    }))
+    .map((b) => {
+      const cfg = VERTICAL_CONFIG[b.vertical] || VERTICAL_CONFIG.home_games;
+      const vertLabel = cfg.label || b.vertical;
+      const step2RatePct =
+        b.captured > 0 ? Number(((b.step2Unlocked / b.captured) * 100).toFixed(1)) : 0;
+      const conversionRatePct =
+        b.captured > 0 ? Number(((b.accountsConverted / b.captured) * 100).toFixed(1)) : 0;
+      const kFactor = b.hostsCount > 0 ? Number((b.guestScans / b.hostsCount).toFixed(2)) : 0;
+      return {
+        source: `${b.utmSource} (${vertLabel})`,
+        utmSource: b.utmSource,
+        vertical: b.vertical,
+        label: `${b.utmSource} - ${vertLabel}`,
+        step1Captures: b.captured,
+        step2Enriched: b.step2Unlocked,
+        convertedUsers: b.accountsConverted,
+        step2RatePct,
+        conversionRatePct,
+        captured: b.captured,
+        step2Unlocked: b.step2Unlocked,
+        guestScans: b.guestScans,
+        kFactor,
+        accountsConverted: b.accountsConverted,
+      };
+    })
     .sort(
       (a, b) =>
         b.accountsConverted - a.accountsConverted ||
@@ -1273,13 +1289,26 @@ export async function runMorningLeadOutreachPlaybook(
     !roiRowsRes?.error && Array.isArray(roiRowsRes?.data) ? roiRowsRes.data : []
   ).slice(0, 10);
 
+  const capturedLast24h = Number(cap24Res?.count || 0);
+  const receiptsDeliveredLast24h = Number(rec24Res?.count || 0);
+  const suppressionsTotal = Number(supTotalRes?.count || 0);
+  const socialHarvestedLast24h = Number(soc24Res?.count || 0);
+  const dmFailuresLast24h = Number(dmFail24Res?.count || 0);
+  const creatorPartnersTotal = Number(creatorsTotalRes?.count || 0);
+
   const pipelineHealth = {
-    capturedLast24h: Number(cap24Res?.count || 0),
-    receiptsDeliveredLast24h: Number(rec24Res?.count || 0),
-    suppressionsTotal: Number(supTotalRes?.count || 0),
-    socialHarvestedLast24h: Number(soc24Res?.count || 0),
-    dmFailuresLast24h: Number(dmFail24Res?.count || 0),
-    creatorPartnersTotal: Number(creatorsTotalRes?.count || 0),
+    captures24h: capturedLast24h,
+    capturedLast24h,
+    receiptDeliveries24h: receiptsDeliveredLast24h,
+    receiptsDeliveredLast24h,
+    suppressionsCount: suppressionsTotal,
+    suppressionsTotal,
+    socialLeadsHarvested24h: socialHarvestedLast24h,
+    socialHarvestedLast24h,
+    dmFailures24h: dmFailuresLast24h,
+    dmFailuresLast24h,
+    creatorPartnersCount: creatorPartnersTotal,
+    creatorPartnersTotal,
   };
 
   if (dry) {

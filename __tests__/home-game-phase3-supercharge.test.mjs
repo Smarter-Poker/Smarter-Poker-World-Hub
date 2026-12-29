@@ -125,3 +125,39 @@ test('short vanity URL redirect /hg/:slug is configured in next.config.js with t
   assert.ok(cfgSrc.includes("source: '/hg/:slug'"));
   assert.ok(cfgSrc.includes("destination: '/hub/home-games/:slug?utm_source=table_tent'"));
 });
+
+test('player seat card never announces admission on a refusal, expiry or running-table acknowledgement', async () => {
+  const { world, load, mount } = await import('./helpers/home-game-screen.mjs');
+  const pending = { id: 'seat', user_id: 'ana', status: 'pending', expires_at: new Date(Date.now()+60000).toISOString() };
+  for (const [response, expected] of [
+    [{ status: 403, body: { error: 'OFFER_UNAVAILABLE' } }, /No Longer Available/],
+    [{ status: 200, body: { expired: true, ok: false } }, /No Longer Available/],
+    [{ status: 200, body: { ready: true, ok: true } }, /Waiting For Host Admission/],
+    [{ status: 200, body: { ok: true } }, /Seat Confirmed/],
+  ]) {
+    const env = world({ server: ({rpc,args}) => rpc==='hg_waitlist_offer' && args.p_action==='claim'
+      ? response : { status: 200, body: { ok: true, offers: [pending] } } });
+    const Card = load('src/components/home-games/PlayerPhase3Panel.jsx',env).default;
+    const view = await mount(Card, { currentUserId: 'ana', nextGame: { id: 'event' } },env);
+    try {
+      const claim = view.button('Claim Promoted Seat').props.onClick;
+      await view.do(() => Promise.all([claim(),claim()]));
+      assert.equal(env.requests.filter(r=>r.rpc==='hg_waitlist_offer' && r.args.p_action==='claim').length,1);
+      assert.match(view.text(),expected);
+      assert.equal(view.button('Claim Promoted Seat'),undefined);
+    } finally { await view.close(); }
+  }
+});
+
+test('player seat card reads the event wall clock before converting to the device zone', async () => {
+  const { world, load, mount } = await import('./helpers/home-game-screen.mjs');
+  const env = world();
+  const Card = load('src/components/home-games/PlayerPhase3Panel.jsx',env).default;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Pacific/Honolulu' ? 'Asia/Tokyo' : 'Pacific/Honolulu';
+  const nextGame = { scheduled_date: '2027-03-21', start_time: '18:45', timezone: zone };
+  const view = await mount(Card,{ nextGame, roomTimezone: 'America/Chicago' },env);
+  try {
+    assert.match(view.text(),/Room Time: Sun, 6:45 PM/);
+    assert.match(view.text(),/Your Device Time/);
+  } finally { await view.close(); }
+});

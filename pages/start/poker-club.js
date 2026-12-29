@@ -2,9 +2,10 @@ import React, { useMemo } from 'react';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
-import { buildGrowthToolJsonLd } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 // Extracted client chunk PokerClubStartClient enforces pacedTimeout(VENUE_SEARCH, ...) + firstTouchMetadata + resolveGrowthAttributionUtms
+const CANONICAL_URL = 'https://smarter.poker/start/poker-club';
 const CLUB_FAQS = [
   {
     question: 'How Are Local Poker Room Player Demand Signals Counted?',
@@ -35,10 +36,35 @@ const PokerClubStartClient = dynamic(
   }
 );
 
+export async function getServerSideProps({ req, res, query }) {
+  const lang = pokerLeadEngine.normalizeGrowthLang(query?.lang);
+  const wantsMd =
+    query?.format === 'md' ||
+    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+
+  if (wantsMd && res) {
+    const md =
+      typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
+        ? pokerLeadEngine.renderGrowthPageMarkdown({ pageKey: 'poker_clubs', lang })
+        : `# Claim Your Live Poker Room Page | Smarter.Poker\n\nCanonical URL: ${CANONICAL_URL}\n\n${PAGE_DESC}\n`;
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${CANONICAL_URL}>; rel="canonical"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.statusCode = 200;
+    res.end(md);
+    return { props: {} };
+  }
+
+  if (res) res.setHeader('Vary', 'Accept');
+  return { props: {} };
+}
+
 export default function StartPokerClubPage() {
   const jsonLd = useMemo(
     () =>
-      buildGrowthToolJsonLd({
+      pokerLeadEngine.buildGrowthToolJsonLd({
         name: 'Smarter.Poker Room Directory Claim & Club Commander Floor Sandbox',
         description: PAGE_DESC,
         canonicalPath: '/start/poker-club',
@@ -56,11 +82,9 @@ export default function StartPokerClubPage() {
           content="View Live Local Player Demand Signals In Your Area, Claim Your Listed Poker Room Directory Page, Preview Your Personalized Club Commander Floor Sandbox, And Book A 15-Minute Demo."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="canonical" href="https://smarter.poker/start/poker-club" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
+        <link rel="canonical" href={CANONICAL_URL} />
+        <link rel="alternate" type="text/markdown" href={`${CANONICAL_URL}?format=md`} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </Head>
       <PokerClubStartClient />
       <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '0 16px 64px' }}>

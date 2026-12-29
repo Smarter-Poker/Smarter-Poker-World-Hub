@@ -25,6 +25,7 @@ import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
@@ -250,6 +251,16 @@ export default function LearnIndex({ count, groups }) {
               <Link href="/compare/decision-matrix" style={styles.tocLink}>20-Scenario Decision Matrix</Link>
             </div>
           </section>
+
+          <NextStepSessionChain
+            heading="Apply Poker Strategy With Free Interactive Tools"
+            steps={[
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+              { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+              { href: '/auth/signup?redirect=/learn&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
+          />
 
           <SmarterAccountUnlockGate
             variant="study-deck"

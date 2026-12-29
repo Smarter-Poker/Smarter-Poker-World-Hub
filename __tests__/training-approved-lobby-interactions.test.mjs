@@ -456,15 +456,16 @@ test('Finder opens only populated categories, preserving catalog, warmup and Lea
   const nav = root.findByType('nav');
   assert.equal(nav.props['aria-label'], 'Training Games Menu');
   const links = nav.findAllByType('a');
-  assert.deepEqual(links.map(link => link.props.children), ['Home', 'All Games', 'Tools', 'Study Plan', 'Progress']);
+  assert.deepEqual(links.map(link => link.props.children), ['Train', 'Learn', 'Progress']);
   assert.equal(links[0].props['aria-current'], 'page');
-  const browse = root.findAllByType('a').find(link => link.props.href === links[1].props.href && !links.includes(link));
+  const browse = root.findAllByType('a').find(link => link.props.href === '/hub/training?tab=games' && !links.includes(link));
   assert.ok(browse);
   assert.equal(browse.props.href, '/hub/training?tab=games');
   const click = { button: 0, preventDefault: t.mock.fn() };
   act(() => { browse.props.onClick(click); links[1].props.onClick(click); });
   assert.equal(handlers.onBrowse.mock.callCount(), 1);
-  assert.deepEqual(handlers.onTab.mock.calls[0].arguments, ['games']);
+  assert.equal(links[1].props.href, '/hub/training?tab=learn');
+  assert.deepEqual(handlers.onTab.mock.calls[0].arguments, ['learn']);
   const warmup = root.findByProps({ 'data-start-training-cta': 'true' });
   assert.match(text(warmup), /10-Question Warmup/);
   act(() => warmup.props.onClick());
@@ -643,4 +644,44 @@ test('guest lesson is independent of scored play and recent reviews disclose the
   assert.ok(text(start).includes(sampleGame.name));
   act(() => start.props.onClick());
   assert.equal(onWarmup.mock.callCount(), 1);
+});
+
+test('device bookmarks round trip every available lesson without storing responses or grade data', async t => {
+  const { parseShelf, readShelf, saveExample, clearShelf } = await import('../src/lib/training/lessonShelf.mjs');
+  let raw;
+  const localStorage = {
+    setItem(_, value) { raw = value; },
+    getItem() { return raw; },
+    removeItem() { raw = null; },
+  };
+  const old = globalThis.window;
+  t.after(() => { if (old === undefined) delete globalThis.window; else globalThis.window = old; });
+  globalThis.window = { localStorage };
+  for (const game of TRAINING_LIBRARY) {
+    assert.equal(saveExample(game.id, 3), true, game.id);
+    assert.equal(readShelf().last, game.id);
+    assert.equal(readShelf().saved[game.id], 3);
+  }
+  assert.equal(Object.keys(readShelf().saved).length, 107);
+  assert.equal(saveExample('cash-001', 4), false);
+  assert.equal(saveExample('cash-001', null), true);
+  assert.equal(readShelf().saved['cash-001'], undefined);
+  assert.deepEqual(parseShelf('bad'), { saved: {}, last: null });
+  assert.deepEqual(parseShelf('{"last":"x","saved":{"cash-001":4,"x":1,"adv-001":2},"token":"never"}'),
+    { saved: { 'adv-001': 2 }, last: null });
+  assert.equal(clearShelf(), true);
+  assert.deepEqual(readShelf(), { saved: {}, last: null });
+  Object.defineProperty(globalThis.window, 'localStorage', { get() { throw Error('unavailable'); } });
+  assert.equal(saveExample('mtt-001', 2), false);
+  assert.equal(clearShelf(), false);
+  assert.equal(readShelf().last, null);
+});
+
+test('offline cards escape text and include only public question and answer fields', async () => {
+  const { offlineLesson } = await import('../src/lib/training/lessonShelf.mjs');
+  const card = { facts: ['A & B'], choices: ['A','B'], question: 'Choose', answer: 'B', why: '<img src=x>', attemptId: 'private' };
+  const html = offlineLesson('<script>', [card], 'es');
+  assert.match(html, /<summary>Ver respuesta<\/summary><strong>B<\/strong>/);
+  assert.match(html, /&lt;img src=x&gt;/);
+  assert.doesNotMatch(html, /private|<script|<img|https?:/);
 });

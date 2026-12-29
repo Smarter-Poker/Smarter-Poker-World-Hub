@@ -106,11 +106,36 @@ export default function TableScanCheckInPage({
     Number(initialClock?.players_remaining || initialTable?.checkedInPlayers || 9)
   );
   const [rebuysCount, setRebuysCount] = useState(
-    Number(initialClock?.rebuys_count || 0)
+    Number(initialClock?.rebuy_count ?? initialClock?.rebuys_count ?? 0)
+  );
+  const [addonCount, setAddonCount] = useState(
+    Number(initialClock?.addon_count ?? initialClock?.metadata?.addon_count ?? 0)
   );
   const [bountiesCount, setBountiesCount] = useState(
-    Number(initialClock?.bounties_count || 0)
+    Number(initialClock?.bounties_count ?? 0)
   );
+  const [seatRequests, setSeatRequests] = useState(
+    Array.isArray(initialClock?.seatRequests)
+      ? initialClock.seatRequests
+      : Array.isArray(initialClock?.seat_requests)
+        ? initialClock.seat_requests
+        : Array.isArray(initialClock?.metadata?.seat_requests)
+          ? initialClock.metadata.seat_requests
+          : []
+  );
+  const [playerBounties, setPlayerBounties] = useState(
+    initialClock?.playerBounties && typeof initialClock.playerBounties === 'object'
+      ? initialClock.playerBounties
+      : initialClock?.metadata?.player_bounties && typeof initialClock.metadata.player_bounties === 'object'
+        ? initialClock.metadata.player_bounties
+        : {}
+  );
+  const [actionPlayerName, setActionPlayerName] = useState('');
+  const [actionSeatLabel, setActionSeatLabel] = useState('');
+  const [actionTargetPlayerName, setActionTargetPlayerName] = useState('');
+  const [actionBusyType, setActionBusyType] = useState('');
+  const [actionFeedback, setActionFeedback] = useState('');
+  const [resolvingReqId, setResolvingReqId] = useState('');
   const [seatAssignments, setSeatAssignments] = useState(
     Array.isArray(initialClock?.seat_assignments) ? initialClock.seat_assignments : []
   );
@@ -219,11 +244,52 @@ export default function TableScanCheckInPage({
     const pRem = Number(rawClock.players_remaining ?? rawClock.playersRemaining);
     if (Number.isFinite(pRem) && pRem >= 0) setPlayersRemaining(pRem);
 
-    const rebuys = Number(rawClock.rebuys_count ?? rawClock.rebuysCount);
+    const embeddedClockMeta = Array.isArray(rawClock.payout_structure)
+      ? rawClock.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+      : null;
+
+    const rebuys = Number(
+      rawClock.rebuy_count ??
+        rawClock.rebuys_count ??
+        rawClock.rebuyCount ??
+        rawClock.rebuysCount ??
+        rawClock.metadata?.rebuy_count ??
+        embeddedClockMeta?.rebuy_count
+    );
     if (Number.isFinite(rebuys) && rebuys >= 0) setRebuysCount(rebuys);
+
+    const addons = Number(
+      rawClock.addon_count ??
+        rawClock.addons_count ??
+        rawClock.addonCount ??
+        rawClock.addonsCount ??
+        rawClock.metadata?.addon_count ??
+        embeddedClockMeta?.addon_count
+    );
+    if (Number.isFinite(addons) && addons >= 0) setAddonCount(addons);
 
     const bounties = Number(rawClock.bounties_count ?? rawClock.bountiesCount);
     if (Number.isFinite(bounties) && bounties >= 0) setBountiesCount(bounties);
+
+    const incomingReqs =
+      rawClock.seatRequests ??
+      rawClock.seat_requests ??
+      rawClock.metadata?.seat_requests ??
+      rawClock.metadata?.seatRequests ??
+      embeddedClockMeta?.seat_requests;
+    if (Array.isArray(incomingReqs)) {
+      setSeatRequests(incomingReqs);
+    }
+
+    const incomingBountiesMap =
+      rawClock.playerBounties ??
+      rawClock.player_bounties ??
+      rawClock.metadata?.player_bounties ??
+      rawClock.metadata?.playerBounties ??
+      embeddedClockMeta?.player_bounties;
+    if (incomingBountiesMap && typeof incomingBountiesMap === 'object') {
+      setPlayerBounties(incomingBountiesMap);
+    }
 
     const incomingSeats = rawClock.seat_assignments ?? rawClock.seatAssignments;
     if (Array.isArray(incomingSeats)) {
@@ -250,8 +316,12 @@ export default function TableScanCheckInPage({
     async (codeStr) => {
       if (!codeStr) return;
       try {
-        const res = await fetch(`/api/growth/table-scan?code=${encodeURIComponent(codeStr)}`);
+        const [res, syncRes] = await Promise.all([
+          fetch(`/api/growth/table-scan?code=${encodeURIComponent(codeStr)}`),
+          fetch(`/api/growth/clock-sync?code=${encodeURIComponent(codeStr)}`),
+        ]);
         const body = await res.json().catch(() => ({}));
+        const syncBody = await syncRes.json().catch(() => ({}));
         if (res.ok && body.ok && body.table) {
           setTable(body.table);
           if (body.table.preferredGame) {
@@ -263,6 +333,23 @@ export default function TableScanCheckInPage({
           const lc = body.liveClock || body.table.liveClock;
           if (lc) {
             applyIncomingClockState(lc);
+          }
+        }
+        if (syncRes.ok && syncBody?.ok) {
+          if (syncBody.clock) {
+            applyIncomingClockState(syncBody.clock);
+          }
+          if (Array.isArray(syncBody.seatRequests)) {
+            setSeatRequests(syncBody.seatRequests);
+          }
+          if (Number.isFinite(Number(syncBody.rebuyCount))) {
+            setRebuysCount(Number(syncBody.rebuyCount));
+          }
+          if (Number.isFinite(Number(syncBody.addonCount))) {
+            setAddonCount(Number(syncBody.addonCount));
+          }
+          if (syncBody.playerBounties && typeof syncBody.playerBounties === 'object') {
+            setPlayerBounties(syncBody.playerBounties);
           }
         }
       } catch {
@@ -475,6 +562,182 @@ export default function TableScanCheckInPage({
     }
     return null;
   }, [checkInDone, seatAssignments, displayName, table?.checkedInPlayers]);
+
+  useEffect(() => {
+    const candidateName =
+      displayName.trim() ||
+      String(checkInDone?.displayName || checkInDone?.display_name || '').trim();
+    if (candidateName && !actionPlayerName) {
+      setActionPlayerName(candidateName);
+    }
+  }, [displayName, checkInDone, actionPlayerName]);
+
+  useEffect(() => {
+    if (myAssignedSeat && !actionSeatLabel) {
+      setActionSeatLabel(`Table #${myAssignedSeat.tableNumber} - Seat #${myAssignedSeat.seatNumber}`);
+    }
+  }, [myAssignedSeat, actionSeatLabel]);
+
+  const handleRequestSeatAction = async (requestType) => {
+    if (!activeCode || actionBusyType) return;
+    const resolvedName = (
+      actionPlayerName.trim() ||
+      displayName.trim() ||
+      String(checkInDone?.displayName || '').trim()
+    ).slice(0, 80);
+    if (!resolvedName) {
+      setActionFeedback('Enter Your Player Name Before Submitting A Table Action Request.');
+      return;
+    }
+    const resolvedSeat = (
+      actionSeatLabel.trim() ||
+      (myAssignedSeat ? `Table #${myAssignedSeat.tableNumber} - Seat #${myAssignedSeat.seatNumber}` : '')
+    ).slice(0, 48);
+    const resolvedTarget = actionTargetPlayerName.trim().slice(0, 80);
+
+    setActionBusyType(requestType);
+    setActionFeedback('');
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'request_seat_action',
+          code: activeCode,
+          tableCode: activeCode,
+          playerName: resolvedName,
+          seatLabel: resolvedSeat || undefined,
+          requestType,
+          targetPlayerName: requestType === 'bounty_claim' && resolvedTarget ? resolvedTarget : undefined,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.ok) {
+        setActionFeedback(body?.error || 'Could Not Submit Request Right Now. Ask The Floor Host Directly.');
+        return;
+      }
+      if (body.clock) applyIncomingClockState(body.clock);
+      const nextReqs = Array.isArray(body.seatRequests)
+        ? body.seatRequests
+        : Array.isArray(body.clock?.seatRequests)
+          ? body.clock.seatRequests
+          : Array.isArray(body.clock?.metadata?.seat_requests)
+            ? body.clock.metadata.seat_requests
+            : null;
+      if (nextReqs) setSeatRequests(nextReqs);
+      if (Number.isFinite(Number(body.rebuyCount))) setRebuysCount(Number(body.rebuyCount));
+      if (Number.isFinite(Number(body.addonCount))) setAddonCount(Number(body.addonCount));
+      if (body.playerBounties && typeof body.playerBounties === 'object') {
+        setPlayerBounties(body.playerBounties);
+      }
+      if (requestType === 'bounty_claim') setActionTargetPlayerName('');
+      const typeLabel =
+        requestType === 'addon'
+          ? 'Add-On'
+          : requestType === 'bounty_claim'
+            ? 'Knockout Bounty'
+            : 'Rebuy';
+      setActionFeedback(`${typeLabel} Request Sent To Tournament Director Queue (Pending Host Approval).`);
+
+      if (realtimeChannelRef.current) {
+        void Promise.resolve(
+          realtimeChannelRef.current.send({
+            type: 'broadcast',
+            event: 'clock_state',
+            payload: {
+              ...(body.clock || {}),
+              seatRequests: nextReqs || seatRequests,
+            },
+          })
+        ).catch(() => {});
+      }
+    } catch {
+      setActionFeedback('Network Interrupted Submitting Request. Please Retry Or Notify Your Table Host.');
+    } finally {
+      setActionBusyType('');
+    }
+  };
+
+  const handleHostResolveSeatAction = async (requestId, resolution) => {
+    if (!activeCode || !requestId || resolvingReqId) return;
+    setResolvingReqId(requestId);
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'resolve_seat_action',
+          code: activeCode,
+          tableCode: activeCode,
+          leadToken: hostToken || undefined,
+          captureToken: hostToken || undefined,
+          requestId,
+          resolution,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body?.ok) {
+        if (body.clock) applyIncomingClockState(body.clock);
+        if (Array.isArray(body.seatRequests)) setSeatRequests(body.seatRequests);
+        if (Number.isFinite(Number(body.rebuyCount))) setRebuysCount(Number(body.rebuyCount));
+        if (Number.isFinite(Number(body.addonCount))) setAddonCount(Number(body.addonCount));
+        if (body.playerBounties && typeof body.playerBounties === 'object') {
+          setPlayerBounties(body.playerBounties);
+        }
+        setHostRemoteStatus(
+          resolution === 'approve' ? 'Seat Request Approved & Synced To TV' : 'Seat Request Dismissed'
+        );
+        if (realtimeChannelRef.current) {
+          void Promise.resolve(
+            realtimeChannelRef.current.send({
+              type: 'broadcast',
+              event: 'clock_state',
+              payload: {
+                ...(body.clock || {}),
+                seatRequests: body.seatRequests || [],
+                rebuyCount: body.rebuyCount ?? rebuysCount,
+                addonCount: body.addonCount ?? addonCount,
+                playerBounties: body.playerBounties || playerBounties,
+              },
+            })
+          ).catch(() => {});
+        }
+      } else {
+        setHostRemoteStatus(body?.error || 'Could Not Resolve Seat Request.');
+      }
+    } catch {
+      setHostRemoteStatus('Network Error Resolving Seat Request.');
+    } finally {
+      setResolvingReqId('');
+    }
+  };
+
+  const bountyLeaderEntries = useMemo(() => {
+    if (Array.isArray(playerBounties)) {
+      return playerBounties
+        .map((item) => ({
+          name: String(item?.playerName || item?.displayName || item?.name || ''),
+          count: Number(item?.bounties ?? item?.count ?? 0),
+        }))
+        .filter((x) => x.name && x.count > 0)
+        .sort((a, b) => b.count - a.count);
+    }
+    if (playerBounties && typeof playerBounties === 'object') {
+      return Object.entries(playerBounties)
+        .map(([name, count]) => ({ name: String(name), count: Number(count || 0) }))
+        .filter((x) => x.name && x.count > 0)
+        .sort((a, b) => b.count - a.count);
+    }
+    return [];
+  }, [playerBounties]);
+
+  const pendingHostSeatRequests = useMemo(
+    () =>
+      (Array.isArray(seatRequests) ? seatRequests : []).filter(
+        (r) => String(r?.status || 'pending').toLowerCase() === 'pending'
+      ),
+    [seatRequests]
+  );
 
   const handleCheckIn = async (e) => {
     e.preventDefault();
@@ -1218,6 +1481,7 @@ export default function TableScanCheckInPage({
             >
               <span>{`Players Active: ${playersRemaining}`}</span>
               <span>{`Rebuys: ${rebuysCount}`}</span>
+              {addonCount > 0 ? <span>{`Add-Ons: ${addonCount}`}</span> : null}
               <span>{`KO Bounties: ${bountiesCount}`}</span>
             </div>
           </section>
@@ -1792,6 +2056,315 @@ export default function TableScanCheckInPage({
             )}
           </section>
 
+          {/* TABLE ACTION REQUESTS (REBUY, ADD-ON & KNOCKOUT BOUNTY) */}
+          <section
+            aria-label="Table Action Requests"
+            style={{
+              background: '#081121',
+              border: '1px solid rgba(56, 189, 248, 0.36)',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '18px',
+              display: 'grid',
+              gap: '12px',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                Seat-Phone Floor Signaler
+              </div>
+              <h3 style={{ margin: '2px 0 4px', fontSize: '17px', fontWeight: 900, color: '#f8fafc' }}>
+                Table Action Requests (Rebuy, Add-On &amp; Knockout Bounty)
+              </h3>
+              <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                Send A 1-Tap Rebuy, Add-On, Or Knockout Bounty Claim Straight To The Tournament Director Queue And Big-Screen TV HUD.
+              </p>
+            </div>
+
+            {(rebuysCount > 0 || addonCount > 0 || bountyLeaderEntries.length > 0) ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {rebuysCount > 0 ? (
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      border: '1px solid rgba(56, 189, 248, 0.38)',
+                      color: '#38bdf8',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {`Rebuys: ${rebuysCount}`}
+                  </span>
+                ) : null}
+                {addonCount > 0 ? (
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      color: '#10b981',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {`Add-Ons: ${addonCount}`}
+                  </span>
+                ) : null}
+                {bountyLeaderEntries.slice(0, 3).map((ldr) => (
+                  <span
+                    key={ldr.name}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: '#0c192e',
+                      border: '1px solid rgba(148, 184, 224, 0.28)',
+                      color: '#f8fafc',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {`Bounty Leader: ${ldr.name} (${ldr.count} KO)`}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
+              <div>
+                <label
+                  htmlFor="ts-req-player"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}
+                >
+                  Seated Player Name
+                </label>
+                <input
+                  id="ts-req-player"
+                  type="text"
+                  value={actionPlayerName}
+                  onChange={(e) => setActionPlayerName(e.target.value)}
+                  placeholder="Your Name Or Seat Initials"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
+                    padding: '0 12px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ts-req-seat"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}
+                >
+                  Seat Label (Optional)
+                </label>
+                <input
+                  id="ts-req-seat"
+                  type="text"
+                  value={actionSeatLabel}
+                  onChange={(e) => setActionSeatLabel(e.target.value)}
+                  placeholder="Table #1 - Seat #4"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
+                    padding: '0 12px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ts-req-target"
+                  style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}
+                >
+                  Eliminated Opponent (KO Claim)
+                </label>
+                <input
+                  id="ts-req-target"
+                  type="text"
+                  value={actionTargetPlayerName}
+                  onChange={(e) => setActionTargetPlayerName(e.target.value)}
+                  placeholder="Opponent Name (Optional)"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
+                    padding: '0 12px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+              <button
+                type="button"
+                disabled={Boolean(actionBusyType)}
+                onClick={() => void handleRequestSeatAction('rebuy')}
+                style={{
+                  minHeight: '46px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: '#1d4ed8',
+                  color: '#ffffff',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: actionBusyType ? 'wait' : 'pointer',
+                }}
+              >
+                {actionBusyType === 'rebuy' ? 'Sending...' : 'Request Rebuy'}
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(actionBusyType)}
+                onClick={() => void handleRequestSeatAction('addon')}
+                style={{
+                  minHeight: '46px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: actionBusyType ? 'wait' : 'pointer',
+                }}
+              >
+                {actionBusyType === 'addon' ? 'Sending...' : 'Request Add-On'}
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(actionBusyType)}
+                onClick={() => void handleRequestSeatAction('bounty_claim')}
+                style={{
+                  minHeight: '46px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: '#0c192e',
+                  color: '#38bdf8',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: actionBusyType ? 'wait' : 'pointer',
+                }}
+              >
+                {actionBusyType === 'bounty_claim' ? 'Sending...' : 'Claim Knockout Bounty'}
+              </button>
+            </div>
+
+            {actionFeedback ? (
+              <div
+                role="status"
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: '10px',
+                  background: '#060d1a',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  color: '#38bdf8',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                }}
+              >
+                {actionFeedback}
+              </div>
+            ) : null}
+
+            {Array.isArray(seatRequests) && seatRequests.length > 0 ? (
+              <div
+                style={{
+                  background: '#060d1a',
+                  border: '1px solid rgba(148, 184, 224, 0.22)',
+                  borderRadius: '12px',
+                  padding: '10px 12px',
+                  display: 'grid',
+                  gap: '6px',
+                }}
+              >
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
+                  Recent Seat Action Queue Status
+                </div>
+                {seatRequests.slice(0, 6).map((reqItem, idx) => {
+                  const rawType = String(reqItem?.requestType || reqItem?.request_type || 'rebuy').toLowerCase();
+                  const typeLabel =
+                    rawType === 'addon'
+                      ? 'Add-On'
+                      : rawType === 'bounty_claim'
+                        ? 'Knockout Bounty'
+                        : 'Rebuy';
+                  const rawStatus = String(reqItem?.status || 'pending').toLowerCase();
+                  const statusLabel =
+                    rawStatus === 'approved'
+                      ? 'Approved'
+                      : rawStatus === 'dismissed'
+                        ? 'Dismissed'
+                        : 'Pending Host Approval';
+                  const pName = reqItem?.playerName || reqItem?.player_name || 'Player';
+                  const sLbl = reqItem?.seatLabel || reqItem?.seat_label || '';
+                  return (
+                    <div
+                      key={reqItem?.id || `${pName}-${idx}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        fontSize: '12.5px',
+                        paddingBottom: '4px',
+                        borderBottom: '1px solid rgba(148, 184, 224, 0.1)',
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: '#f8fafc' }}>
+                        {`${pName}${sLbl ? ` (${sLbl})` : ''} · ${typeLabel}`}
+                      </span>
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          background:
+                            rawStatus === 'approved'
+                              ? 'rgba(16, 185, 129, 0.18)'
+                              : rawStatus === 'dismissed'
+                                ? 'rgba(148, 184, 224, 0.14)'
+                                : 'rgba(56, 189, 248, 0.16)',
+                          color:
+                            rawStatus === 'approved'
+                              ? '#10b981'
+                              : rawStatus === 'dismissed'
+                                ? '#cbd5e1'
+                                : '#38bdf8',
+                        }}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+
           {/* WIRELESS MOBILE HOST REMOTE CONTROL DRAWER */}
           <section
             style={{
@@ -1859,7 +2432,7 @@ export default function TableScanCheckInPage({
                     background: '#070b14',
                     color: '#ffffff',
                     padding: '0 12px',
-                    fontSize: '14px',
+                    fontSize: '16px',
                     boxSizing: 'border-box',
                   }}
                 />
@@ -1894,6 +2467,93 @@ export default function TableScanCheckInPage({
 
             {hostToken && (
               <div style={{ marginTop: '14px', display: 'grid', gap: '10px' }}>
+                {pendingHostSeatRequests.length > 0 ? (
+                  <div
+                    style={{
+                      background: '#060d1a',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      borderRadius: '12px',
+                      padding: '12px',
+                      display: 'grid',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      {`Pending Seat Rebuy & Bounty Requests (${pendingHostSeatRequests.length})`}
+                    </div>
+                    {pendingHostSeatRequests.map((reqItem) => {
+                      const rawType = String(reqItem?.requestType || reqItem?.request_type || 'rebuy').toLowerCase();
+                      const typeLabel =
+                        rawType === 'addon'
+                          ? 'Add-On'
+                          : rawType === 'bounty_claim'
+                            ? 'Knockout Bounty'
+                            : 'Rebuy';
+                      const targetOpponent = reqItem?.targetPlayerName || reqItem?.target_player_name || '';
+                      return (
+                        <div
+                          key={reqItem.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: '8px',
+                            padding: '8px 10px',
+                            borderRadius: '10px',
+                            background: '#081121',
+                            border: '1px solid rgba(148, 184, 224, 0.22)',
+                          }}
+                        >
+                          <div style={{ fontSize: '12.5px', color: '#f8fafc', fontWeight: 800 }}>
+                            {`${reqItem.playerName || reqItem.player_name || 'Player'}${
+                              reqItem.seatLabel || reqItem.seat_label ? ` (${reqItem.seatLabel || reqItem.seat_label})` : ''
+                            } · ${typeLabel}${targetOpponent ? ` vs ${targetOpponent}` : ''}`}
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              disabled={resolvingReqId === reqItem.id}
+                              onClick={() => void handleHostResolveSeatAction(reqItem.id, 'approve')}
+                              style={{
+                                minHeight: '36px',
+                                padding: '0 12px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                background: '#1d4ed8',
+                                color: '#ffffff',
+                                fontWeight: 800,
+                                fontSize: '12px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={resolvingReqId === reqItem.id}
+                              onClick={() => void handleHostResolveSeatAction(reqItem.id, 'dismiss')}
+                              style={{
+                                minHeight: '36px',
+                                padding: '0 10px',
+                                borderRadius: '8px',
+                                border: '1px solid rgba(148, 184, 224, 0.28)',
+                                background: '#060d1a',
+                                color: '#cbd5e1',
+                                fontWeight: 700,
+                                fontSize: '12px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
                 {hostRemoteStatus && (
                   <div
                     style={{
@@ -2133,13 +2793,13 @@ export default function TableScanCheckInPage({
                         placeholder="$1 / $2 NLH"
                         aria-label="Cash Game Stakes"
                         style={{
-                          minHeight: '40px',
+                          minHeight: '42px',
                           borderRadius: '8px',
                           border: '1px solid rgba(255, 255, 255, 0.16)',
                           background: '#111827',
                           color: '#ffffff',
                           padding: '0 10px',
-                          fontSize: '13.5px',
+                          fontSize: '16px',
                         }}
                       />
                       <input
@@ -2150,13 +2810,13 @@ export default function TableScanCheckInPage({
                         onChange={(e) => setBombPotIntervalMinutes(Math.max(5, Number(e.target.value) || 20))}
                         aria-label="Bomb Pot Interval Minutes"
                         style={{
-                          minHeight: '40px',
+                          minHeight: '42px',
                           borderRadius: '8px',
                           border: '1px solid rgba(255, 255, 255, 0.16)',
                           background: '#111827',
                           color: '#ffffff',
                           padding: '0 10px',
-                          fontSize: '13.5px',
+                          fontSize: '16px',
                         }}
                       />
                     </div>
@@ -2187,13 +2847,13 @@ export default function TableScanCheckInPage({
                       placeholder="1st Winner"
                       aria-label="1st Place Winner"
                       style={{
-                        minHeight: '40px',
+                        minHeight: '42px',
                         borderRadius: '8px',
                         border: '1px solid rgba(16, 185, 129, 0.45)',
                         background: '#111827',
                         color: '#ffffff',
                         padding: '0 8px',
-                        fontSize: '13px',
+                        fontSize: '16px',
                       }}
                     />
                     <input
@@ -2203,13 +2863,13 @@ export default function TableScanCheckInPage({
                       placeholder="2nd Place"
                       aria-label="2nd Place Finisher"
                       style={{
-                        minHeight: '40px',
+                        minHeight: '42px',
                         borderRadius: '8px',
                         border: '1px solid rgba(255, 255, 255, 0.16)',
                         background: '#111827',
                         color: '#ffffff',
                         padding: '0 8px',
-                        fontSize: '13px',
+                        fontSize: '16px',
                       }}
                     />
                     <input
@@ -2219,13 +2879,13 @@ export default function TableScanCheckInPage({
                       placeholder="3rd Place"
                       aria-label="3rd Place Finisher"
                       style={{
-                        minHeight: '40px',
+                        minHeight: '42px',
                         borderRadius: '8px',
                         border: '1px solid rgba(255, 255, 255, 0.16)',
                         background: '#111827',
                         color: '#ffffff',
                         padding: '0 8px',
-                        fontSize: '13px',
+                        fontSize: '16px',
                       }}
                     />
                   </div>
@@ -2343,13 +3003,13 @@ export default function TableScanCheckInPage({
                         aria-label={`Seat ${idx + 1} Chip Stack`}
                         placeholder="Chips"
                         style={{
-                          minHeight: '40px',
+                          minHeight: '42px',
                           borderRadius: '8px',
                           border: '1px solid rgba(255, 255, 255, 0.16)',
                           background: '#070b14',
                           color: '#ffffff',
                           padding: '0 10px',
-                          fontSize: '13.5px',
+                          fontSize: '16px',
                         }}
                       />
                       <input
@@ -2363,13 +3023,13 @@ export default function TableScanCheckInPage({
                         aria-label={`Place ${idx + 1} Scheduled Payout`}
                         placeholder="Prize $"
                         style={{
-                          minHeight: '40px',
+                          minHeight: '42px',
                           borderRadius: '8px',
                           border: '1px solid rgba(16, 185, 129, 0.35)',
                           background: '#070b14',
                           color: '#ffffff',
                           padding: '0 10px',
-                          fontSize: '13.5px',
+                          fontSize: '16px',
                         }}
                       />
                     </div>
@@ -2388,13 +3048,13 @@ export default function TableScanCheckInPage({
                     onChange={(e) => setChopSaveAmount(Math.max(0, Number(e.target.value) || 0))}
                     style={{
                       width: '100%',
-                      minHeight: '40px',
+                      minHeight: '42px',
                       borderRadius: '8px',
                       border: '1px solid rgba(255, 255, 255, 0.16)',
                       background: '#070b14',
                       color: '#ffffff',
                       padding: '0 10px',
-                      fontSize: '13.5px',
+                      fontSize: '16px',
                       boxSizing: 'border-box',
                     }}
                   />

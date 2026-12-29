@@ -69,8 +69,7 @@ export async function discoverHomeGames(db, params = {}) {
   // ── PHASE 21 — GEO PARAMS ─────────────────────────────────────────
   //
   // Home Games Near Me passes lat/lng/radius_miles. We apply:
-  //   • Haversine distance from user → each group (on REAL coords,
-  //     computed BEFORE jittering for privacy)
+  //   • Haversine distance from user → each group (from the public area only)
   //   • radius filter (drop groups beyond radius_miles)
   //   • distance sort ascending
   // Distance is exposed on the response as `distance_miles` for UI.
@@ -174,13 +173,13 @@ export async function discoverHomeGames(db, params = {}) {
   // unaffected — they never had a radius to lie about.
   let geoBounds = null;
   if (hasGps) {
-    // Pad by 1 mile: the distance we filter on is measured from the
-    // privacy-jittered coordinate, which sits up to ~0.35 mi from the real
-    // one, so a group right at the radius edge must not fall out of the box.
-    const boxRadius = parsedRadius + 1;
-    const dLat = boxRadius / 69;
-    const cosLat = Math.max(0.05, Math.cos((parsedLat * Math.PI) / 180));
-    const dLng = boxRadius / (69 * cosLat);
+    // Match the Poker Near Me candidate window. Include the entire
+    // snapped cell (max diagonal displacement < 1.2 mi) and account for
+    // meridians converging toward the pole. Only the public point decides
+    // inclusion, even when probing from different origins at the radius edge.
+    const dLat = (parsedRadius + 2) / 68;
+    const poleward = Math.min(90, Math.abs(parsedLat) + dLat);
+    const dLng = dLat / Math.cos((poleward * Math.PI) / 180);
     const latMin = Math.max(-90, parsedLat - dLat);
     const latMax = Math.min(90, parsedLat + dLat);
     const lngMin = parsedLng - dLng;
@@ -372,17 +371,7 @@ export async function discoverHomeGames(db, params = {}) {
     // GPS points, trilaterate on the exposed distances, and recover the
     // REAL host address to ~0.05-mile precision — i.e., the exact house.
     //
-    // Fix layers:
-    //   1. Compute distance from the JITTERED coord. A trilateration now
-    //      solves for the jittered point, which is offset from the real
-    //      point by up to ±0.3 miles.
-    //   2. Round the EXPOSED distance to whole miles. Even if an attacker
-    //      reverses the jitter seed, the distance granularity caps the
-    //      attack at ≈0.5-mile precision — enough for "this group is in
-    //      the Loop" but not "this group is at 123 W Madison #4A."
-    //
-    // The internal radius filter and sort still use the unrounded value
-    // (below) so "within 5 mi" works exactly as before.
+    // Filter and sort from the public point, expose only whole miles.
     let distance_miles = null;
     let rawDistanceMiles = null;
     const jittered = jitterCoord(g.id, g.latitude, g.longitude);
@@ -407,7 +396,7 @@ export async function discoverHomeGames(db, params = {}) {
       city: g.city || '',
       state: g.state || '',
       country: 'US',
-      // Jittered ~0.3mi so exact host address isn't revealed. Stable per-group.
+      // Area-level coordinates so exact host address isn't revealed. Stable per-group.
       approximate_lat: jittered.lat,
       approximate_lng: jittered.lng,
       // Legacy aliases for VenueMap / VenueCard which read 'latitude'/'longitude'.
@@ -472,7 +461,7 @@ export async function discoverHomeGames(db, params = {}) {
     out = out.filter((g) =>
       g._rawDistanceMiles != null && g._rawDistanceMiles <= parsedRadius
     );
-    // Sort by real distance, nearest first.
+    // Sort by public-area distance, nearest first.
     out.sort((a, b) => a._rawDistanceMiles - b._rawDistanceMiles);
   }
 

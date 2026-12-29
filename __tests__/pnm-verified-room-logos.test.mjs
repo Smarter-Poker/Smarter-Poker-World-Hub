@@ -79,3 +79,22 @@ test('source corrections preserve place identity, require exclusive ownership an
   assert.equal(club.hours_weekday, null);
   assert.equal(club.hours_weekend, null);
 });
+
+test('Rimrock uses the reviewed host mark for its plate, pin and popup', () => {
+  const room = venues.find(v => v.id === 3651);
+  const mirror = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/venue-logos/3651-c596b5b5.png';
+  assert.equal(room.name, sources[3651].name);
+  assert.equal(room.address, '6 Rimrock Lane');
+  assert.equal(sources[3651].found_on, 'https://sanderscochamber.org/memberinfo');
+  assert.equal(venuePlateUrl(3651), '/images/venues/plates/3651.webp');
+  assert.equal(getVenueLogoUrl(room), mirror);
+  const listing = read('supabase/migrations/20261229130000_pnm_reviewed_directory_hours.sql');
+  assert.ok(listing.includes(mirror));
+  assert.match(listing, /logo_url is null/);
+  assert.doesNotMatch(listing, /(?:last_verified_at|last_scraped(?:_at)?|scrape_status)\s*=/i);
+  for (const variant of ['compact', 'full']) {
+    const pin = createPokerVenueIcon({divIcon: options => options}, room, {variant});
+    assert.ok(pin.html.includes(mirror));
+    assert.ok(buildPokerVenuePopupHtml(room, {variant}).includes(mirror));
+  }
+});

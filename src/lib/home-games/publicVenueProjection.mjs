@@ -1,3 +1,5 @@
+import { publicLocationFilter } from './memberPrivacy.mjs';
+
 const SETTINGS_KEYS = ['schedule_summary', 'schedule_description', 'end_time', 'tables_count', 'schedules_tournaments'];
 const TABLE_KEYS = ['game_type', 'stakes'];
 const TOURNAMENT_KEYS = ['name', 'tournament_name', 'buy_in', 'starting_stack', 'structure', 'scheduled_date', 'scheduled_time', 'time', 'entries_cap', 'recurring', 'recurring_days', 'day', 'days', 'typical_day'];
@@ -14,7 +16,7 @@ export function publicHomeGameSettings(settings) {
   const result = pick(settings, SETTINGS_KEYS);
   if (Array.isArray(settings?.tables)) result.tables = settings.tables.map(row => pick(row, TABLE_KEYS));
   if (Array.isArray(settings?.tournaments)) result.tournaments = settings.tournaments.map(row => pick(row, TOURNAMENT_KEYS));
-  return result;
+  return publicLocationFilter(result);
 }
 
 // An unlinked public Commander group may still appear. Once linked, a
@@ -32,12 +34,12 @@ export function publicVenueSocialPage(page, homeGroups) {
   if (page.linked_entity_type !== 'home_group' || homeListingHidden(page)) return null;
   const group = homeGroups.get(String(page.linked_entity_id));
   if (!group || String(group.social_page_id) !== String(page.id)) return null;
-  return {
+  return publicLocationFilter({
     id: page.id, slug: group.slug, page_type: 'home_game',
     linked_entity_id: group.id, linked_entity_type: 'home_group',
     name: group.name, description: group.description, avatar_url: group.profile_photo_url || page.avatar_url,
     location_city: group.city, location_state: group.state, follower_count: group.follower_count,
-  };
+  });
 }
 
 export function publicHomeGroupsByLinkedPages(groups, pages) {

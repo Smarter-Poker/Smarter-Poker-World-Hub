@@ -685,8 +685,8 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   // 1. 84 MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 85);
-  assert.equal(MCP_TOOLS.length, 85);
+  assert.equal(MCP_TOOLS_COUNT, 86);
+  assert.equal(MCP_TOOLS.length, 86);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -1058,9 +1058,367 @@ test('Phase 4 hardening: SSR page shells stay thin (ssr: false), .vercelignore r
   const bridgeSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.jsx'), 'utf8');
   assert.doesNotMatch(bridgeSrc, /100%\s+Free/i);
   assert.doesNotMatch(bridgeSrc, /style=\{\{/);
+  const bridgeCssSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.module.css'), 'utf8');
+  assert.match(bridgeCssSrc, /grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'GrowthContextualSeoBridge CSS grids must clamp min-content width at 320px');
+  assert.match(bridgeCssSrc, /font-size:\s*16px/, 'GrowthContextualSeoBridge input must stay 16px to prevent iOS zoom');
 
   const dirSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityDirectoryClient.jsx'), 'utf8');
   assert.match(dirSrc, /autoComplete="off"/);
   assert.match(dirSrc, /spellCheck=\{false\}/);
   assert.match(dirSrc, /e\.key\s*===\s*'Escape'/);
+});
+
+test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool, /embed/league-standings, seat rebuy/bounty queue, host_pin_hash redaction, TDZ/contrast/input/title guards, Step-2 tool_config preservation, and CRM CSV/duplicate merge', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+
+  // 1. 86th MCP tool live execution & embed iframe parity
+  assert.equal(MCP_TOOLS_COUNT, 86);
+  assert.equal(MCP_TOOLS.length, 86);
+  const leagueMcpRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 501,
+    method: 'tools/call',
+    params: {
+      name: 'get_poker_league_standings_and_embed_kit',
+      arguments: { code: 'bl-season', entrants_sample: 28, bounties_sample: 3 },
+    },
+  });
+  const leagueMcpPayload = JSON.parse(leagueMcpRes.result.content[0].text);
+  assert.equal(leagueMcpPayload.code, 'BL-SEASON');
+  assert.equal(leagueMcpPayload.urls.leaderboardUrl, 'https://smarter.poker/league/BL-SEASON');
+  assert.equal(leagueMcpPayload.urls.markdownUrl, 'https://smarter.poker/league/BL-SEASON?format=md');
+  assert.equal(leagueMcpPayload.urls.embedWidgetUrl, 'https://smarter.poker/embed/league-standings?code=BL-SEASON');
+  assert.match(leagueMcpPayload.iframeEmbedHtml, /https:\/\/smarter\.poker\/embed\/league-standings\?code=BL-SEASON/);
+  assert.equal(Array.isArray(leagueMcpPayload.pointsScalePreview), true);
+  assert.equal(leagueMcpPayload.pointsScalePreview.length, 10);
+
+  // 2. Isomorphic renderGrowthPageMarkdown across all 11 pageKeys & EN/ES/PT
+  const allMdPageKeys = [
+    'hub',
+    'home_games',
+    'poker_clubs',
+    'charities',
+    'online_players',
+    'casino_vendors',
+    'college_corporate',
+    'bar_leagues',
+    'creators',
+    'charity_directory',
+    'league_standings',
+  ];
+  assert.equal(allMdPageKeys.length, 11);
+  for (const pageKey of allMdPageKeys) {
+    const md = engine.renderGrowthPageMarkdown({
+      pageKey,
+      lang: 'en',
+      leagueCode: 'BL-SEASON',
+      leagueTitle: 'Austin Pub Season 1',
+      standings: [{ display_name: 'Alice Ace', season_points: 185, wins_count: 2, podiums_count: 3, bounties_won: 4, games_played: 4 }],
+      events: [{ slug: 'austin-gala', event_title: 'Austin Charity Gala', organization_name: 'Rotary', city: 'Austin', state: 'TX', suggested_buyin_dollars: 100 }],
+    });
+    assert.ok(typeof md === 'string' && md.length > 200, `Markdown twin for ${pageKey} must be non-trivial`);
+    assert.doesNotMatch(md, /[\u2013\u2014]/, `Markdown twin for ${pageKey} must contain zero em/en dashes`);
+    assert.doesNotMatch(md, /100%\s+Free/i, `Markdown twin for ${pageKey} must use No-Cost terminology`);
+  }
+  const esHubMd = engine.renderGrowthPageMarkdown({ pageKey: 'hub', lang: 'es' });
+  const ptHubMd = engine.renderGrowthPageMarkdown({ pageKey: 'hub', lang: 'pt' });
+  assert.ok(esHubMd.includes('https://smarter.poker/start/hub'));
+  assert.ok(ptHubMd.includes('https://smarter.poker/start/hub'));
+
+  // 3. All 11 new Markdown-twin SSR pages enforce Content-Type: text/markdown, X-Robots-Tag: noindex, follow, canonical Link, and Vary: Accept
+  const phase5MdPages = [
+    'pages/start/hub.js',
+    'pages/start/home-game.js',
+    'pages/start/poker-club.js',
+    'pages/start/charity-poker.js',
+    'pages/start/play-online.js',
+    'pages/start/casino-vendor.js',
+    'pages/start/campus-league.js',
+    'pages/start/bar-league.js',
+    'pages/start/creator.js',
+    'pages/charity/index.js',
+    'pages/league/[code].js',
+  ];
+  assert.equal(phase5MdPages.length, 11);
+  for (const rel of phase5MdPages) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.match(src, /text\/markdown;\s*charset=utf-8/, `${rel} must serve text/markdown; charset=utf-8`);
+    assert.match(src, /noindex,\s*follow/, `${rel} Markdown twin must set X-Robots-Tag: noindex, follow`);
+    assert.match(src, /rel="canonical"/, `${rel} Markdown twin must emit RFC 8288 canonical Link header`);
+    assert.match(src, /Vary['"],\s*['"]Accept/, `${rel} must set Vary: Accept`);
+  }
+
+  // 4. Thin SSR shells (<= 220 lines) + ssr: false client isolation across newly extracted & created pages
+  for (const rel of [
+    'pages/start/hub.js',
+    'pages/league/[code].js',
+    'pages/tv/[code].js',
+    'pages/embed/home-game-clock.js',
+    'pages/embed/charity-calculator.js',
+    'pages/embed/league-standings.js',
+  ]) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.split('\n').length <= 220, `${rel} must remain a thin <= 220-line SSR shell`);
+    assert.match(src, /ssr:\s*false/, `${rel} must load heavy interactive client chunk via ssr: false`);
+    assert.match(src, /<title>[^{}<]{10,55}<\/title>/, `${rel} must have a static literal <title> <= 55 chars`);
+  }
+
+  // 5. Forensic Root-Cause Guards (#32 TDZ in AdminGrowthLeadsClient, #40/#41 banned colors & contrast, #42 static titles, #43 search inputs)
+  const adminClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/AdminGrowthLeadsClient.jsx'), 'utf8');
+  const filteredLeadsIdx = adminClientSrc.indexOf('const filteredLeads');
+  const approvalDraftLeadsIdx = adminClientSrc.indexOf('const approvalDraftLeads');
+  assert.ok(filteredLeadsIdx > 0 && approvalDraftLeadsIdx > filteredLeadsIdx, 'filteredLeads must be initialized before approvalDraftLeads to prevent TDZ ReferenceError');
+  assert.doesNotMatch(adminClientSrc, /#0284c7|#0369a1/i, 'AdminGrowthLeadsClient must not use < 4.5:1 #0284c7/#0369a1 with white text');
+  assert.match(adminClientSrc, /export=captured_csv/, 'AdminGrowthLeadsClient must wire Export Captured Leads CSV');
+  assert.match(adminClientSrc, /coalesce_duplicate_leads/, 'AdminGrowthLeadsClient must wire duplicate contact coalescing');
+  assert.match(adminClientSrc, /wa\.me\//, 'AdminGrowthLeadsClient must wire 1-tap WhatsApp founder outreach');
+
+  for (const ogRel of ['pages/api/og/charity-event.js', 'pages/api/og/podium-card.js', 'pages/api/og/table-invite.js']) {
+    const ogSrc = readFileSync(join(REPO_ROOT, ogRel), 'utf8');
+    assert.doesNotMatch(ogSrc, /#fbbf24|#f59e0b|#eab308|#a855f7|#ec4899/i, `${ogRel} must strictly honor #SMARTERDESIGN palette`);
+  }
+  assert.match(readFileSync(join(REPO_ROOT, 'pages/api/og/podium-card.js'), 'utf8'), /league/i);
+  assert.match(readFileSync(join(REPO_ROOT, 'pages/api/og/table-invite.js'), 'utf8'), /league/i);
+
+  for (const searchRel of [
+    'pages/guides/charity-poker-by-state.js',
+    'src/components/growth/clients/PokerClubStartClient.jsx',
+    'src/components/growth/clients/EmbedLeagueStandingsClient.jsx',
+  ]) {
+    const sSrc = readFileSync(join(REPO_ROOT, searchRel), 'utf8');
+    assert.match(sSrc, /type="search"/, `${searchRel} must use type="search"`);
+    assert.match(sSrc, /autoComplete="off"/, `${searchRel} must set autoComplete="off"`);
+    assert.match(sSrc, /spellCheck=\{false\}/, `${searchRel} must set spellCheck={false}`);
+    assert.match(sSrc, /Escape/, `${searchRel} must support Escape-to-clear`);
+  }
+
+  // 6. All-8-vertical table-code prefix & keyword parity (#34, #38)
+  for (const [codeSample, expectedVert] of [
+    ['HG-123456', 'home_games'],
+    ['PC-123456', 'poker_clubs'],
+    ['CH-123456', 'charities'],
+    ['OP-123456', 'online_players'],
+    ['CV-123456', 'casino_vendors'],
+    ['CC-123456', 'college_corporate'],
+    ['BL-123456', 'bar_leagues'],
+    ['CR-123456', 'creators'],
+  ]) {
+    assert.equal(engine.inferVerticalFromTableCode(codeSample), expectedVert);
+  }
+  assert.deepEqual(engine.matchCommentKeyword('RENTALS for corporate night'), { keyword: 'RENTALS', vertical: 'casino_vendors' });
+  assert.deepEqual(engine.matchCommentKeyword('CRIADOR poker live'), { keyword: 'CRIADOR', vertical: 'creators' });
+  assert.deepEqual(engine.matchCommentKeyword('ATLETICA poker'), { keyword: 'ATLETICA', vertical: 'college_corporate' });
+  assert.equal(engine.toDbGrowthVertical('creators'), 'online_players');
+  assert.equal(engine.toDbSocialPlatform('twitch'), 'web');
+  assert.equal(engine.toDbSocialPlatform('kick'), 'web');
+
+  // 7. VM Route E2E Proof: Seat-phone rebuy/bounty request + 60s dedupe + 403 unauthorized + Host PIN approval + host_pin_hash redaction on table-scan (#37, #44)
+  const vm = await import('node:vm');
+  if (typeof vm.SourceTextModule === 'function') {
+    const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
+    const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+    const homeGameSolvers = await import('../src/lib/home-games/homeGameSolvers.mjs');
+
+    const pinHash = tokens.hashHostPin('4829');
+    const dbClock = {
+      table_code: 'BL-E2ETST',
+      vertical: 'bar_leagues',
+      event_title: 'Tuesday Pub Poker',
+      current_level: 2,
+      remaining_seconds: 900,
+      is_paused: false,
+      players_remaining: 18,
+      total_entrants: 20,
+      max_seats: 27,
+      rebuy_count: 1,
+      blind_structure: [],
+      payout_structure: [
+        { place: 1, pct: 50 },
+        {
+          __clockMeta: true,
+          host_pin_hash: pinHash,
+          seat_requests: [],
+          rebuy_count: 1,
+          addon_count: 0,
+          bounty_claims_approved: 0,
+          player_bounties: {},
+        },
+      ],
+    };
+    const dbHostLead = {
+      id: '99999999-9999-4999-8999-999999999999',
+      table_code: 'BL-E2ETST',
+      vertical: 'bar_leagues',
+      display_name: 'Pub Director',
+      organization_name: 'Downtown Taproom',
+      max_seats: 27,
+      created_at: new Date().toISOString(),
+      tool_config: { hostPinHash: pinHash },
+    };
+
+    const mockClockSb = {
+      from(tbl) {
+        const state = { patch: null, headCount: false };
+        const q = {
+          select(_cols, opts) { if (opts?.head) state.headCount = true; return q; },
+          eq() { return q; },
+          in() { return q; },
+          order() { return q; },
+          limit() { return Promise.resolve({ data: [], error: null }); },
+          update(patch) { state.patch = patch; return q; },
+          upsert(row) { Object.assign(dbClock, row); return q; },
+          maybeSingle() {
+            if (tbl === 'growth_live_clocks') {
+              if (state.patch) Object.assign(dbClock, state.patch);
+              return Promise.resolve({ data: { ...dbClock }, error: null });
+            }
+            if (tbl === 'growth_captured_leads') {
+              if (state.patch) Object.assign(dbHostLead, state.patch);
+              return Promise.resolve({ data: { ...dbHostLead }, error: null });
+            }
+            return Promise.resolve({ data: null, error: null });
+          },
+          single() {
+            return q.maybeSingle();
+          },
+          then(done) {
+            if (state.headCount) return Promise.resolve({ count: 6, error: null }).then(done);
+            if (tbl === 'growth_live_clocks' && state.patch) {
+              Object.assign(dbClock, state.patch);
+              return Promise.resolve({ data: [{ ...dbClock }], error: null }).then(done);
+            }
+            if (tbl === 'growth_captured_leads' && state.patch) {
+              Object.assign(dbHostLead, state.patch);
+              return Promise.resolve({ data: [{ ...dbHostLead }], error: null }).then(done);
+            }
+            return Promise.resolve({ data: [{ ...dbClock }], error: null }).then(done);
+          },
+        };
+        return q;
+      },
+    };
+
+    const clockSharedDeps = {
+      apiSupabase: { getServiceSupabase: () => mockClockSb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+      'growthEventLifecycle.server': lifecycle,
+      homeGameSolvers,
+      'web-push': { vapidConfig: () => ({ publicKey: null }) },
+      'push-endpoint': { validatePushEndpoint: () => true, validatePushKeys: () => true },
+    };
+
+    const clockSyncMod = await loadModule('pages/api/growth/clock-sync.js', clockSharedDeps, createRouteContext());
+
+    // 7a. Checked-in player submits a Knockout Bounty claim
+    const reqRes1 = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          action: 'request_seat_action',
+          code: 'BL-E2ETST',
+          playerName: 'Sarah River',
+          seatLabel: 'Table 1 - Seat 4',
+          requestType: 'bounty_claim',
+          targetPlayerName: 'Mike Villain',
+        },
+      },
+      reqRes1
+    );
+    assert.equal(reqRes1.statusCode, 200);
+    assert.equal(reqRes1.body.ok, true);
+    assert.equal(reqRes1.body.pendingCount, 1);
+    const createdReqId = reqRes1.body.request.id;
+    assert.ok(createdReqId.startsWith('req_'));
+
+    // 7b. Duplicate request within 60s deduplicates cleanly
+    const reqResDup = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          action: 'request_seat_action',
+          code: 'BL-E2ETST',
+          playerName: 'sarah river',
+          requestType: 'bounty_claim',
+        },
+      },
+      reqResDup
+    );
+    assert.equal(reqResDup.statusCode, 200);
+    assert.equal(reqResDup.body.deduplicated, true);
+    assert.equal(reqResDup.body.pendingCount, 1);
+
+    // 7c. Wrong Host PIN is rejected with 403
+    const unauthRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          action: 'resolve_seat_action',
+          code: 'BL-E2ETST',
+          hostPin: '0000',
+          requestId: createdReqId,
+          resolution: 'approve',
+        },
+      },
+      unauthRes
+    );
+    assert.equal(unauthRes.statusCode, 403);
+
+    // 7d. Valid Host PIN approves bounty claim & increments playerBounties
+    const approveRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: {
+          action: 'resolve_seat_action',
+          code: 'BL-E2ETST',
+          hostPin: '4829',
+          requestId: createdReqId,
+          resolution: 'approve',
+        },
+      },
+      approveRes
+    );
+    assert.equal(approveRes.statusCode, 200);
+    assert.equal(approveRes.body.ok, true);
+    assert.equal(approveRes.body.pendingCount, 0);
+    assert.equal(approveRes.body.playerBounties['Sarah River'], 1);
+
+    // 7e. Public GET /api/growth/table-scan strips __clockMeta and NEVER leaks host_pin_hash (#44)
+    const tableScanMod = await loadModule(
+      'pages/api/growth/table-scan.js',
+      {
+        ...clockSharedDeps,
+        '../../../src/lib/growth/growthReceiptDelivery.server.mjs': await import('../src/lib/growth/growthReceiptDelivery.server.mjs'),
+        '../../../src/lib/serverAuth.js': { getServerUserWithFallback: async () => ({ user: null }) },
+      },
+      createRouteContext()
+    );
+    const scanGetRes = response();
+    await tableScanMod.namespace.default(
+      { method: 'GET', headers: {}, query: { code: 'BL-E2ETST' } },
+      scanGetRes
+    );
+    assert.equal(scanGetRes.statusCode, 200);
+    const scanJsonStr = JSON.stringify(scanGetRes.body);
+    assert.equal(scanJsonStr.includes('host_pin_hash'), false, 'table-scan GET must never leak host_pin_hash');
+    assert.equal(scanJsonStr.includes('__clockMeta'), false, 'table-scan GET must unpack and strip __clockMeta from payout_structure');
+    assert.equal(scanGetRes.body.liveClock.metadata.player_bounties['Sarah River'], 1);
+  }
 });

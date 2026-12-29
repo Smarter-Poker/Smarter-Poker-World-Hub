@@ -71,16 +71,22 @@ test('helpers read the board and pick a future date', () => {
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false } = {}) {
+function harness({ rosterLeak=false, game = {}, claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false } = {}) {
   const calls = [];
   let search = null;
+  let deadline;
   let mine = false;
   global.fetch = async (url, init) => {
     const route = url.replace('https://smarter.poker', '');
     calls.push(`${init.method} ${route}`);
     const reply = (status, json) => ({ status, text: async () => JSON.stringify(json) });
     if (route === '/api/admin/pnm-search-gaps?home=1') return staffReportLeak?reply(200,{home:{}}):reply(403,{});
-    if (route === '/api/commander/home-games/events') return reply(201, { event: { id: 'game-1' } });
+    if (route === '/api/commander/home-games/events') {
+      deadline = JSON.parse(init.body).rsvp_closes_at;
+      return reply(201, { event: { id: 'game-1' } });
+    }
+    if (route === '/api/commander/home-games/events/game-1' && init.method === 'GET')
+      return reply(200,{event:{id:'game-1', rsvp_closes_at:deadline, ...game}});
     if (route.startsWith('/api/home-games/tables?')) return reply(200, { success: true, data: [{ id: 'table-1' }] });
     if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
     if (route === '/api/home-games/seats/r-1/release') { mine = false; return reply(200, { success: true }); }
@@ -101,6 +107,11 @@ function harness({ claimStatus = 201, alert = true, swept = true, room = {}, sta
     },
     rpc: async (name, args) => {
       const who = opts.global.headers.Authorization;
+      if (name==='hg_waitlist_offer') {
+        assert.equal(args.p_game,'game-1');
+        assert.equal(args.p_action,'read');
+        return {data:{ok:true,can_manage:who.endsWith('host'),confirmed:rosterLeak?[{}]:[],waitlist:[],offers:[]}};
+      }
       if (name==='hg_night') return {data:{private:true,owner:who.endsWith('host'),staff:staffLeak||who.endsWith('host'),posts:[]}};
       if (name.startsWith('hg_') && name.includes('search')) {
         calls.push(name);
@@ -330,4 +341,24 @@ test('the private host can accept only the exact incoming player request and lea
     {...thread,is_request:null},{...thread,request_sender_id:'other'}]){
     assert.throws(()=>pendingWalkthroughRequest(invalid,'thread','player'));
   }
+});
+
+test('a lost deadline or exposed location fails the night and still cancels the fixture', async () => {
+  for (const game of [{rsvp_closes_at:null},{address:'private'},{commander_home_groups:{latitude:41.81}}]) {
+    const h = harness({game});
+    const report = await runHomeGamesLiveCheck({sessions:h.sessions, createClient:h.createClient, anonKey:'anon', sleepMs:1});
+    assert.equal(report.ok,false);
+    assert.match(report.failure,/deadline changed|location reached/);
+    assert.equal(report.cancelled,true);
+    assert.ok(!h.calls.includes('POST /api/home-games/seats/claim'));
+  }
+});
+
+test('staff roster exposure stops the walkthrough before a seat claim',async()=>{
+  const h=harness({rosterLeak:true});
+  const report=await runHomeGamesLiveCheck({sessions:h.sessions,createClient:h.createClient,anonKey:'anon',sleepMs:1});
+  assert.equal(report.ok,false);
+  assert.match(report.failure,/other players/);
+  assert.equal(report.cancelled,true);
+  assert.ok(!h.calls.includes('POST /api/home-games/seats/claim'));
 });

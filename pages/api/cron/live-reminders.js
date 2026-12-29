@@ -162,8 +162,14 @@ async function handler(req, res) {
 
       const CHUNK = 50;
       for (let i = 0; i < notifications.length; i += CHUNK) {
-        const { error: err_notifications_1bjhx } = await supabase.from('notifications').insert(notifications.slice(i, i + CHUNK));
-        if (err_notifications_1bjhx) console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_1bjhx.message);
+        const { data: insNotifs, error: err_notifications_1bjhx } = await supabase
+          .from('notifications')
+          .insert(notifications.slice(i, i + CHUNK))
+          .select('id');
+        if (err_notifications_1bjhx) {
+          void insNotifs;
+          console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_1bjhx.message);
+        }
       }
 
       totalNotified += eligible.length;
@@ -249,6 +255,443 @@ async function growthMorningPlaybookHandler(req, res) {
   }
 }
 
+const INGEST_ALLOWED_VERTICALS = Object.freeze([
+  'home_games',
+  'poker_clubs',
+  'charities',
+  'online_players',
+  'casino_vendors',
+  'college_corporate',
+  'bar_leagues',
+  'creators',
+]);
+
+const INGEST_DB_VERTICALS = new Set([
+  'home_games',
+  'poker_clubs',
+  'charities',
+  'online_players',
+  'casino_vendors',
+  'college_corporate',
+  'bar_leagues',
+]);
+
+const INGEST_ALLOWED_PLATFORMS = Object.freeze([
+  'facebook',
+  'instagram',
+  'tiktok',
+  'youtube',
+  'twitch',
+  'kick',
+  'reddit',
+  'meetup',
+  'eventbrite',
+  'app_store',
+  'google_play',
+  'linkedin',
+  'x',
+  'web',
+]);
+
+const INGEST_DB_PLATFORMS = new Set([
+  'facebook',
+  'instagram',
+  'tiktok',
+  'youtube',
+  'reddit',
+  'meetup',
+  'eventbrite',
+  'app_store',
+  'google_play',
+  'web',
+]);
+
+const INGEST_VERTICAL_META = Object.freeze({
+  home_games: { startPath: '/start/home-game', keyword: 'CLOCK', score: 68, tier: 'organizer_whale' },
+  poker_clubs: { startPath: '/start/poker-club', keyword: 'CLUB', score: 88, tier: 'organizer_whale' },
+  charities: { startPath: '/start/charity-poker', keyword: 'CHARITY', score: 90, tier: 'organizer_whale' },
+  online_players: { startPath: '/start/play-online', keyword: 'PLAY', score: 48, tier: 'active_seeker' },
+  casino_vendors: { startPath: '/start/casino-vendor', keyword: 'PARTNER', score: 95, tier: 'partner_multiplier' },
+  college_corporate: { startPath: '/start/campus-league', keyword: 'CAMPUS', score: 80, tier: 'organizer_whale' },
+  bar_leagues: { startPath: '/start/bar-league', keyword: 'BAR', score: 86, tier: 'partner_multiplier' },
+  creators: { startPath: '/start/creator', keyword: 'CREATOR', score: 84, tier: 'partner_multiplier' },
+});
+
+const INGEST_VERTICAL_ALIASES = Object.freeze({
+  home_game: 'home_games',
+  'home-game': 'home_games',
+  poker_club: 'poker_clubs',
+  'poker-club': 'poker_clubs',
+  charity: 'charities',
+  'charity-poker': 'charities',
+  charity_poker: 'charities',
+  online_player: 'online_players',
+  'play-online': 'online_players',
+  casino_vendor: 'casino_vendors',
+  'casino-vendor': 'casino_vendors',
+  'campus-league': 'college_corporate',
+  campus_league: 'college_corporate',
+  bar_league: 'bar_leagues',
+  'bar-league': 'bar_leagues',
+  creator: 'creators',
+  streamer: 'creators',
+});
+
+function ingestSanitizeHttpUrl(rawUrl, maxLen = 500) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw || raw.length > maxLen) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString().slice(0, maxLen);
+  } catch {
+    return null;
+  }
+}
+
+function ingestNormalizeHandle(rawHandle) {
+  const clean = String(rawHandle || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/^https?:\/\/(www\.)?(instagram|tiktok|facebook|youtube|twitch|kick|reddit|linkedin|x|twitter)\.com\/(u\/|user\/|in\/|company\/|@)?/i, '')
+    .replace(/^https?:\/\/(www\.)?kick\.com\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/[^a-z0-9._-]/g, '');
+  return clean.slice(0, 80) || 'unknown_author';
+}
+
+function ingestRandomRefCode() {
+  let hex = '';
+  for (let i = 0; i < 10; i += 1) {
+    hex += Math.floor(Math.random() * 16).toString(16);
+  }
+  return `lf_${hex}`;
+}
+
+function extractFallbackVerbatimQuote(rawText) {
+  const clean = String(rawText || '').trim();
+  if (!clean) return null;
+  const sentences = clean
+    .split(/(?<=[.!?])\s+|\r?\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 6);
+  const hit = sentences[0] || clean;
+  if (hit.length <= 140) return hit;
+  const cut = hit.slice(0, 140);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 30 ? cut.slice(0, sp) : cut).trim();
+}
+
+function normalizeQuoteCheckText(str) {
+  return String(str || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function toVerifiedQuoteList(rawText, rawList) {
+  const arr = Array.isArray(rawList)
+    ? rawList
+    : typeof rawList === 'string' && rawList.trim()
+      ? [rawList]
+      : [];
+  const normSource = normalizeQuoteCheckText(rawText);
+  const out = [];
+  for (const item of arr) {
+    const cleaned = String(item || '')
+      .trim()
+      .replace(/^["'\u201C\u2018]+|["'\u201D\u2019]+$/g, '')
+      .trim();
+    if (!cleaned) continue;
+    if (normSource.includes(normalizeQuoteCheckText(cleaned))) {
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+async function growthIngestHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (req.method !== 'POST') {
+    if (typeof res?.setHeader === 'function') res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (!Array.isArray(body.leads)) {
+      return res.status(400).json({ error: 'Provide A `leads` Array In POST Body (Max 100 Per Batch).' });
+    }
+    const rawLeads = body.leads.slice(0, 100);
+    if (rawLeads.length === 0) {
+      return res.status(200).json({
+        ok: true,
+        success: true,
+        mode: 'growth-ingest',
+        received: 0,
+        ingestedCount: 0,
+        rejectedCount: 0,
+        saved: [],
+        rejected: [],
+      });
+    }
+
+    const normHandles = [
+      ...new Set(
+        rawLeads.map((l) =>
+          ingestNormalizeHandle(l?.authorHandle || l?.author_handle || l?.author)
+        )
+      ),
+    ].slice(0, 100);
+
+    const suppressedHandles = new Set();
+    if (normHandles.length > 0 && supabase && typeof supabase.from === 'function') {
+      try {
+        const { data: supRows, error: supErr } = await supabase
+          .from('growth_suppressions')
+          .select('normalized_value')
+          .eq('suppression_type', 'handle')
+          // in-list: bounded max 100 cron-ingested social handles
+          .in('normalized_value', normHandles);
+        if (!supErr && Array.isArray(supRows)) {
+          for (const s of supRows) {
+            if (s?.normalized_value) suppressedHandles.add(s.normalized_value);
+          }
+        }
+      } catch {
+        /* non-blocking suppression read */
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const rejected = [];
+    const dedupedUpserts = new Map();
+
+    for (let idx = 0; idx < rawLeads.length; idx += 1) {
+      const item = rawLeads[idx] || {};
+      const authorHandle = String(
+        item.authorHandle || item.author_handle || item.author || ''
+      )
+        .trim()
+        .slice(0, 120);
+      const rawVert = String(item.vertical || 'home_games').trim().toLowerCase();
+      const mappedVert = INGEST_VERTICAL_ALIASES[rawVert] || rawVert;
+      const logicalVertical = INGEST_ALLOWED_VERTICALS.includes(mappedVert)
+        ? mappedVert
+        : 'home_games';
+
+      const rawPlat = String(item.platform || 'web').trim().toLowerCase();
+      const normLogicalPlat = rawPlat === 'twitter' ? 'x' : rawPlat;
+      const logicalPlatform = INGEST_ALLOWED_PLATFORMS.includes(normLogicalPlat)
+        ? normLogicalPlat
+        : 'web';
+      const rawLang = String(item.language || 'en').trim().toLowerCase().slice(0, 2);
+      const language = rawLang === 'es' || rawLang === 'pt' ? rawLang : 'en';
+
+      const rawText =
+        typeof item.rawText === 'string'
+          ? item.rawText.trim()
+          : typeof item.raw_text === 'string'
+            ? item.raw_text.trim()
+            : typeof item.text === 'string'
+              ? item.text.trim()
+              : '';
+      const rawPostUrl =
+        typeof item.postUrl === 'string'
+          ? item.postUrl.trim()
+          : typeof item.post_url === 'string'
+            ? item.post_url.trim()
+            : typeof item.url === 'string'
+              ? item.url.trim()
+              : '';
+      const postUrl = ingestSanitizeHttpUrl(rawPostUrl, 500);
+      const rawAuthorUrl =
+        typeof item.authorUrl === 'string'
+          ? item.authorUrl
+          : typeof item.author_url === 'string'
+            ? item.author_url
+            : null;
+      const authorUrl = rawAuthorUrl ? ingestSanitizeHttpUrl(rawAuthorUrl, 300) : null;
+
+      if (!rawText || !postUrl || !authorHandle) {
+        rejected.push({
+          index: idx,
+          authorHandle,
+          reason: 'Missing raw_text, valid http(s) post_url, or author_handle',
+        });
+        continue;
+      }
+
+      const normalizedHandle = ingestNormalizeHandle(authorHandle);
+      if (suppressedHandles.has(normalizedHandle)) {
+        rejected.push({ index: idx, authorHandle, reason: 'Suppressed in Do-Not-Contact list' });
+        continue;
+      }
+
+      let verifiedProblems = toVerifiedQuoteList(
+        rawText,
+        item.problem || item.quoteProblem || item.quote_problem
+      );
+      const verifiedWishes = toVerifiedQuoteList(
+        rawText,
+        item.wish || item.quoteWish || item.quote_wish
+      );
+      const verifiedObjections = toVerifiedQuoteList(
+        rawText,
+        item.objection || item.quoteObjection || item.quote_objection
+      );
+
+      if (verifiedProblems.length === 0 && verifiedWishes.length === 0 && verifiedObjections.length === 0) {
+        const fallbackSpan = extractFallbackVerbatimQuote(rawText);
+        if (fallbackSpan) verifiedProblems = [fallbackSpan];
+      }
+
+      const city = typeof item.city === 'string' ? item.city.trim().slice(0, 80) : null;
+      const state = typeof item.state === 'string' ? item.state.trim().slice(0, 32) : null;
+      const vMeta = INGEST_VERTICAL_META[logicalVertical] || INGEST_VERTICAL_META.home_games;
+
+      const rawWhale = Number(item.whale_score ?? item.whaleScore);
+      const whaleScore = Number.isFinite(rawWhale)
+        ? Math.max(0, Math.min(100, Math.round(rawWhale)))
+        : vMeta.score;
+      const allowedTiers = ['organizer_whale', 'partner_multiplier', 'competitor_switcher', 'active_seeker'];
+      const rawTier = String(item.lead_tier || item.leadTier || '').trim();
+      const leadTier = allowedTiers.includes(rawTier) ? rawTier : vMeta.tier;
+
+      const rawRefCode = item.refCode || item.ref_code;
+      const refCode =
+        typeof rawRefCode === 'string' && /^lf_[a-z0-9_]{4,32}$/i.test(rawRefCode)
+          ? rawRefCode
+          : ingestRandomRefCode();
+
+      const params = new URLSearchParams({ ref: refCode });
+      if (city) params.set('city', city);
+      if (language !== 'en') params.set('lang', language);
+      const prebuiltAssetPath = `${vMeta.startPath}?${params.toString()}`;
+      const fullUrl = `https://smarter.poker${prebuiltAssetPath}`;
+
+      const dbVertical = INGEST_DB_VERTICALS.has(logicalVertical)
+        ? logicalVertical
+        : 'online_players';
+      const dbPlatform = INGEST_DB_PLATFORMS.has(logicalPlatform)
+        ? logicalPlatform
+        : 'web';
+
+      const tagParts = [];
+      if (logicalVertical !== dbVertical) tagParts.push(`[${logicalVertical.toUpperCase()}]`);
+      if (logicalPlatform !== dbPlatform) tagParts.push(`[PLATFORM: ${logicalPlatform.toUpperCase()}]`);
+      const rawNote = typeof item.admin_notes === 'string' ? item.admin_notes.trim() : '';
+      const noteText = [tagParts.join(' '), rawNote].filter(Boolean).join(' ').trim();
+
+      const approvalDraftText = `Full Disclosure: I Work With Smarter.Poker. We offer a no-cost browser setup for this with zero app install required: ${fullUrl}`;
+      const metaObj = {
+        note: noteText,
+        ...(logicalPlatform !== dbPlatform ? { originalPlatform: logicalPlatform } : {}),
+        ...(logicalVertical !== dbVertical ? { verticalSubtype: logicalVertical } : {}),
+        approvalDraftText,
+      };
+      const adminNotes = JSON.stringify(metaObj).slice(0, 3800);
+
+      const rawEventMonth = Number(item.event_month ?? item.eventMonth);
+      const eventMonth =
+        Number.isInteger(rawEventMonth) && rawEventMonth >= 1 && rawEventMonth <= 12
+          ? rawEventMonth
+          : null;
+
+      const rawSourceKind = item.sourceKind || item.source_kind;
+      const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
+      dedupedUpserts.set(dedupeKey, {
+        ref_code: refCode,
+        vertical: dbVertical,
+        language,
+        platform: dbPlatform,
+        source_kind: ['post', 'comment', 'group_post', 'listing', 'review', 'inbound_comment'].includes(rawSourceKind)
+          ? rawSourceKind
+          : 'post',
+        author_handle: authorHandle,
+        normalized_handle: normalizedHandle,
+        author_url: authorUrl,
+        post_url: postUrl,
+        raw_text: rawText.slice(0, 5000),
+        quote_problem: verifiedProblems,
+        quote_wish: verifiedWishes,
+        quote_objection: verifiedObjections,
+        why_fit:
+          typeof (item.whyFit ?? item.why_fit) === 'string'
+            ? String(item.whyFit ?? item.why_fit).trim().slice(0, 300)
+            : null,
+        whale_score: whaleScore,
+        lead_tier: leadTier,
+        city,
+        state,
+        event_month: eventMonth,
+        search_query:
+          typeof (item.searchQuery ?? item.search_query) === 'string'
+            ? String(item.searchQuery ?? item.search_query).trim().slice(0, 160)
+            : null,
+        public_keyword_reply:
+          typeof (item.publicKeywordReply ?? item.public_keyword_reply) === 'string' &&
+          String(item.publicKeywordReply ?? item.public_keyword_reply).trim()
+            ? String(item.publicKeywordReply ?? item.public_keyword_reply).trim().slice(0, 600)
+            : `We built a no-cost tool for this. Reply or DM @Smarter.Poker the word ${vMeta.keyword} for your setup link.`,
+        outreach_message:
+          typeof (item.outreachMessage ?? item.outreach_message) === 'string' &&
+          String(item.outreachMessage ?? item.outreach_message).trim()
+            ? String(item.outreachMessage ?? item.outreach_message).trim().slice(0, 1000)
+            : `We built a ready-to-use setup on Smarter.Poker for this: ${fullUrl}`,
+        prebuilt_asset_path: prebuiltAssetPath,
+        admin_notes: adminNotes,
+        updated_at: nowIso,
+      });
+    }
+
+    const toUpsert = [...dedupedUpserts.values()];
+    let saved = [];
+    if (toUpsert.length > 0) {
+      const { data: upsertedRows, error: upErr } = await supabase
+        .from('growth_social_leads')
+        .upsert(toUpsert, { onConflict: 'platform,normalized_handle,post_url' })
+        .select('id, ref_code, platform, normalized_handle, post_url');
+      if (upErr || !Array.isArray(upsertedRows)) {
+        return res.status(500).json({
+          ok: false,
+          success: false,
+          error: upErr?.message || 'Failed To Batch Ingest Social Leads.',
+        });
+      }
+      saved = upsertedRows.map((r) => ({
+        id: r.id,
+        ref_code: r.ref_code,
+        dedupe_key: `${r.platform}|${r.normalized_handle}|${r.post_url}`,
+      }));
+    }
+
+    return res.status(200).json({
+      ok: true,
+      success: true,
+      mode: 'growth-ingest',
+      received: rawLeads.length,
+      ingestedCount: saved.length,
+      rejectedCount: rejected.length,
+      saved,
+      rejected,
+    });
+  } catch (err) {
+    console.error('[growth-lead-ingest]', err?.message || err);
+    return res.status(500).json({ ok: false, success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
@@ -257,11 +700,16 @@ const microTaskReminders = withCronHealth('micro-task-reminders', microTaskHandl
 const growthEventReminders = withCronHealth('growth-event-reminders', growthEventRemindersHandler);
 const growthHarvester = withCronHealth('growth-lead-harvester', growthHarvesterHandler);
 const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMorningPlaybookHandler);
+const growthIngest = withCronHealth('growth-lead-ingest', growthIngestHandler);
 
 export default function reminders(req, res) {
+  if (typeof res?.setHeader === 'function') {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
   if (req.query?.mode === 'micro-tasks') return microTaskReminders(req, res);
   if (req.query?.mode === 'growth-events') return growthEventReminders(req, res);
   if (req.query?.mode === 'growth-harvester') return growthHarvester(req, res);
   if (req.query?.mode === 'growth-morning-playbook') return growthMorningPlaybook(req, res);
+  if (req.query?.mode === 'growth-ingest') return growthIngest(req, res);
   return liveReminders(req, res);
 }
