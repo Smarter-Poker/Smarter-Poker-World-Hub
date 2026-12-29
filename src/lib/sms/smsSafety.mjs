@@ -14,6 +14,38 @@
 
 export const MAX_TWILIO_SMS_BODY = 1550;
 
+const GSM7_REPLACEMENTS = [
+    [/[\u2018\u2019\u201A\u201B\u2032]/g, "'"],
+    [/[\u201C\u201D\u201E\u201F\u2033]/g, '"'],
+    [/[\u2013\u2014\u2212]/g, '-'],
+    [/\u2026/g, '...'],
+    [/[\u00A0\u2007\u202F]/g, ' '],
+];
+
+const STOP_KEYWORDS = new Set([
+    'STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'REVOKE', 'OPTOUT',
+]);
+
+/**
+ * Replace common non-GSM-7 punctuation (smart quotes, em/en dashes, ellipsis,
+ * non-breaking spaces) with GSM-7 ASCII equivalents so Twilio does not fall
+ * back to 70-char UCS-2 segments and double/triple SMS segment cost.
+ */
+export function sanitizeGsm7Sms(body) {
+    let text = String(body ?? '');
+    for (const [re, rep] of GSM7_REPLACEMENTS) {
+        text = text.replace(re, rep);
+    }
+    return text;
+}
+
+/** True when an inbound SMS body or Twilio OptOutType is a carrier STOP opt-out. */
+export function isSmsOptOutMessage(body, optOutType = '') {
+    if (String(optOutType || '').trim().toUpperCase() === 'STOP') return true;
+    const firstWord = String(body || '').trim().toUpperCase().replace(/[^A-Z]/g, ' ').trim().split(/\s+/)[0] || '';
+    return STOP_KEYWORDS.has(firstWord);
+}
+
 export const PERMANENT_TWILIO_ERROR_CODES = new Set([
     21211, // Invalid 'To' Phone Number
     21408, // Permission to send an SMS has not been enabled for the region
@@ -103,9 +135,9 @@ export function validateSmsDestination(to, from = null) {
     return { ok: true, to: normalized };
 }
 
-/** Guarantee an SMS body stays safely below Twilio's 1,600-character hard limit. */
+/** Guarantee an SMS body is GSM-7 clean and safely below Twilio's 1,600-character hard limit. */
 export function truncateSmsBody(body, maxLen = MAX_TWILIO_SMS_BODY) {
-    const text = String(body ?? '');
+    const text = sanitizeGsm7Sms(body);
     const limit = Math.max(16, Math.min(Number(maxLen) || MAX_TWILIO_SMS_BODY, MAX_TWILIO_SMS_BODY));
     if (text.length <= limit) return text;
     return `${text.slice(0, limit - 3)}...`;

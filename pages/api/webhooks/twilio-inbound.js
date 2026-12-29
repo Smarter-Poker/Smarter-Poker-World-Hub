@@ -7,10 +7,12 @@
  *
  * Auth: Twilio X-Twilio-Signature (HMAC-SHA1 with TWILIO_AUTH_TOKEN). Fails closed.
  */
+import crypto from 'crypto';
 import { exactEmailPattern } from '../../../src/lib/security/exactEmailPattern.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
+import { isSmsOptOutMessage } from '../../../src/lib/sms/smsSafety.mjs';
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
@@ -38,10 +40,11 @@ export default async function handler(req, res) {
 
     const phone = sendablePhone(params.From);
     const keyword = String(params.Body || '').trim().toUpperCase().split(/\s+/)[0] || '';
+    const isOptOut = isSmsOptOutMessage(params.Body, params.OptOutType);
     const nowIso = new Date().toISOString();
 
-    if (phone && (OPT_OUT_WORDS.has(keyword) || OPT_IN_WORDS.has(keyword))) {
-        const optingOut = OPT_OUT_WORDS.has(keyword);
+    if (phone && (isOptOut || OPT_OUT_WORDS.has(keyword) || OPT_IN_WORDS.has(keyword))) {
+        const optingOut = isOptOut || OPT_OUT_WORDS.has(keyword);
         const smsKey = `sms:${phone}`;
         try {
             const sb = createClient();
@@ -75,6 +78,27 @@ export default async function handler(req, res) {
                 await sb
                     .from('newsletter_subscribers')
                     .insert(insertPayload);
+            }
+
+            // Proactively record a 21610 receipt in sms_delivery_receipts on STOP so
+            // trg_sms_receipt_suppresses_refused_number adds the handset to
+            // smarter_private.sms_suppressed_numbers before any campaign dials Twilio again.
+            if (optingOut) {
+                const rawSid = String(params.MessageSid || params.SmsSid || '').trim();
+                const stopSid = (rawSid ? `inbound-stop-${rawSid}` : `inbound-stop-${crypto.randomBytes(8).toString('hex')}`).slice(0, 64);
+                await sb
+                    .from('sms_delivery_receipts')
+                    .upsert(
+                        {
+                            sid: stopSid,
+                            to_number: phone.slice(0, 32),
+                            status: 'failed',
+                            error_code: 21610,
+                            error_message: 'Inbound STOP opt-out received',
+                            updated_at: nowIso,
+                        },
+                        { onConflict: 'sid' }
+                    );
             }
 
             // Mirror handset SMS opt-out (STOP) or re-subscription (START) strictly onto
