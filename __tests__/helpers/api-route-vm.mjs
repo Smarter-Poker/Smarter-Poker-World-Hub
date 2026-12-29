@@ -135,6 +135,7 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
                 return { data: hit, error: null };
             }
             if (state.order) hit = [...hit].sort((a, b) => (a[state.order.col] < b[state.order.col] ? 1 : -1) * (state.order.ascending ? -1 : 1));
+            if (state.range) hit = hit.slice(state.range[0], state.range[1] + 1);
             if (state.limit != null) hit = hit.slice(0, state.limit);
             return { data: state.head ? null : hit, error: null, count: state.count ? hit.length : null };
         }
@@ -157,6 +158,7 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
                 state.filters.push(['jsoneq', c, v]); return api;
             },
             order(col, opts) { state.order = { col, ascending: opts?.ascending !== false }; return api; },
+            range(start, end) { state.range = [start, end]; return api; },
             limit(n) { state.limit = n; return api; },
             async maybeSingle() { const r = run(); return { ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data }; },
             then(resolve, reject) { return Promise.resolve().then(run).then(resolve, reject); },

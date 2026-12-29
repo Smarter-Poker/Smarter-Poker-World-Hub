@@ -256,9 +256,9 @@ test('public merchandise catalog retries cold reads without serial variant laten
   ]);
 
   assert.match(catalog, /withTransientRetry/);
-  assert.match(catalog, /const MAX_VARIANTS = 1_000/);
+  assert.match(catalog, /const VARIANT_PAGE_SIZE = 500/);
   assert.match(catalog, /const \[itemResult, variantResult\] = await Promise\.all/);
-  assert.match(catalog, /\.limit\(MAX_VARIANTS \+ \(strict \? 1 : 0\)\)/);
+  assert.match(catalog, /readAllActive\([\s\S]*DEFAULT_MAX_VARIANTS, VARIANT_PAGE_SIZE, \['sort_order', 'sku'\]/);
   assert.doesNotMatch(catalog, /\.in\('item_id'/);
   assert.doesNotMatch(catalog, /\.in\('id'/);
   assert.match(catalog, /activeRows\.filter\(\(item\) => isApprovedMerch\(item\.id\)\)/);
