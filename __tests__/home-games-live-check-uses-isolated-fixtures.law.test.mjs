@@ -320,3 +320,14 @@ test('walkthrough creates only passwordless isolated accounts, proves private en
   await assert.rejects(setup());
   assert.equal(requests.length, 3);
 });
+
+test('the private host can accept only the exact incoming player request and leaves accepted threads alone',async()=>{
+  const {pendingWalkthroughRequest}=await import('../scripts/ci/home-games-qa-identity.mjs');
+  const thread={id:'thread',is_group:false,is_request:true,request_sender_id:'player'};
+  assert.equal(pendingWalkthroughRequest(thread,'thread','player'),true);
+  assert.equal(pendingWalkthroughRequest({...thread,is_request:false},'thread','player'),false);
+  for(const invalid of [null,{}, {...thread,is_group:true},{...thread,id:'other'},
+    {...thread,is_request:null},{...thread,request_sender_id:'other'}]){
+    assert.throws(()=>pendingWalkthroughRequest(invalid,'thread','player'));
+  }
+});

@@ -136,6 +136,8 @@ jobs:
 
       - name: Check the private host and member screens on production
         if: env.HOME_GAMES_QA_JOURNEY == '1'
+        env:
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/qualification/homeGamesJourney.mjs
 
       - name: Forget the sessions
