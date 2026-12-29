@@ -1,3 +1,4 @@
+import { parseSmartDiscoveryQuery } from '../src/lib/poker-near-me/smartSearch.mjs';
 import { localEvents, localTours } from '../src/lib/poker-near-me/localDiscovery.mjs';
 /**
  * Poker Near Me lobby and global search on the painted #ClubArenaConsole
@@ -258,6 +259,8 @@ test('the actual submit callback refuses an older cached failure after a newer r
 
   scope.savedSearchRef.current = null;
   scope.parseSmartDiscoveryQuery = () => ({openAfterMinutes:null});
+  await scope.submit(null, 'tournaments near me');
+  assert.equal(state.SearchError, 'distance');
   await scope.submit(null,'NLH within 20 miles');
   assert.equal(state.SearchError,'distance');
   scope.userLocation = {lat:41.7143,lng:-87.7516};
@@ -273,6 +276,27 @@ test('the actual submit callback refuses an older cached failure after a newer r
     assert.equal(state.VenueResults[0].id,42);
     assert.equal(state.NlIntent.openAfterMinutes,undefined);
   }
+
+  scope.parseSmartDiscoveryQuery = parseSmartDiscoveryQuery;
+  scope.matchTours = () => [{ id: 91 }];
+  scope.matchSeries = () => [{ id: 92 }];
+  const start = { venue_id: 1, buy_in: 99, event_date: '2026-12-04', start_time: '7 PM', game_type: 'PLO' };
+  scope.cachedFetch = async url => {
+    const params = new URL(url, 'https://smarter.poker').searchParams;
+    if (url.includes('/venues?')) {
+      assert.equal(params.has('search'), false);
+      assert.equal(params.has('state'), false);
+      assert.equal(params.get('radius'), '50');
+      return { data: [{ id: 1, games_offered: ['NLH'] }], has_more: false };
+    }
+    return { tournaments: [start, { ...start, venue_id: 2 }, { ...start, buy_in: 100 },
+      { ...start, game_type: 'NLH' }, { ...start, start_time: '6 PM' }, { ...start, event_date: '2026-12-03' }] };
+  };
+  await scope.submit(null, 'PLO tournaments under $100 near me on Friday after 6 PM');
+  assert.equal(state.SearchError, false);
+  assert.equal(state.DailyResults.matches.length, 1);
+  assert.equal(state.DailyResults.matches[0], start);
+  assert.equal(state.VenueResults.length + state.TourResults.length + state.SeriesResults.length, 0);
 });
 
 test('saved search deep links preserve structured scope and open the actual search overlay', () => {
@@ -626,4 +650,28 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
   } finally {
     if (tree) await renderer.act(async () => tree.unmount());
   }
+});
+
+test('strict prices, guarantees and real-time evidence remain distinct from inclusive and catalog filters', () => {
+  const { parseBuyInBounds, filterDailyTournamentRows, matchingCashGames, buyInLabel } = discoverySearch;
+  const rows = [99, 100, 101].map(buy_in => ({ buy_in }));
+  const amounts = q => filterDailyTournamentRows(rows, parseBuyInBounds(q)).matches.map(t => t.buy_in);
+  assert.deepEqual(amounts('under $100'), [99]);
+  assert.deepEqual(amounts('max $100'), [99, 100]);
+  assert.deepEqual(amounts('over $100'), [101]);
+  assert.deepEqual(amounts('at least $100'), [100, 101]);
+  assert.deepEqual(amounts('$100 tournament'), [100]);
+  assert.equal(buyInLabel(parseBuyInBounds('under $100')), 'Buy-In Under $100');
+  assert.equal(parseSmartDiscoveryQuery('tournaments near me').stateCode, null);
+  assert.equal(parseSmartDiscoveryQuery('tournaments in ME').stateCode, 'ME');
+  assert.equal(parseSmartDiscoveryQuery('$10,000 GTD').minGuaranteed, 10000);
+  assert.equal(parseBuyInBounds('over $10k GTD'), null);
+  assert.equal(discoverySearch.minutesOfDay('20:12:00'), 1212);
+  assert.equal(discoverySearch.minutesOfDay('29:62'), 1440);
+  const observed = { game: '1/3 NL', tables_running: 1, observation_kind: 'observed' };
+  const games = [observed, { ...observed, is_stale: true }, { ...observed, tables_running: 0 },
+    { ...observed, observation_kind: 'catalog' }, { ...observed, observation_kind: 'estimated' }];
+  const filters = { liveOnly: true, gameType: 'NLH', stakes: [1, 3] };
+  assert.deepEqual(matchingCashGames({ games }, filters), [observed]);
+  assert.deepEqual(matchingCashGames({ games, is_stale: true }, filters), []);
 });

@@ -5,7 +5,37 @@ import { matchesPokerVariant, parseMoneyNumber } from './personalRanker.mjs';
 import { getVenueOpenStatus } from './openNow.mjs';
 
 export { getVenueOpenStatus };
-export const defaultLobbyChoices = Object.freeze({game:'ALL', cap:0, lead:0, saved:false, open:false});
+export const defaultLobbyChoices = Object.freeze({game:'ALL', cap:0, lead:0, saved:false, open:false, live:false});
+
+export const lobbyCaps = [75,100,150,250,400,500,1000];
+export const travelMinutes = [15,30,45,60,90,120];
+
+export function lobbyProfileKey(account) {
+  return 'pnm:lobby:v1:' + (account ? 'account:' + account : 'guest');
+}
+
+// Persist only display preferences. Never restore a location, alert setting,
+// saved-room ID or an unknown choice from older versions of this screen.
+export function lobbyPreferences(input, account) {
+  return {
+    game: ['NLH','PLO','MIXED'].includes(input?.game) ? input.game : 'ALL',
+    cap: lobbyCaps.includes(input?.cap) ? input.cap : 0,
+    lead: travelMinutes.includes(input?.lead) ? input.lead : 0,
+    saved: Boolean(account) && input?.saved === true,
+    open: input?.open === true,
+    live: input?.live === true,
+  };
+}
+
+// Stable within each group so the nearest confirmed game appears first.
+export function prioritizeCash(rows, liveOnly) {
+  const live = [], other = [];
+  for (const item of rows) {
+    if (/^[1-9]\d* Live$/.test(item.status)) live.push(item);
+    else if (!liveOnly) other.push(item);
+  }
+  return live.concat(other);
+}
 
 export function eligibleTournament({row, at}, choices, favorites, now) {
   if (choices.saved && !favorites?.['venue-'+row.venue_id]) return false;
@@ -159,4 +189,17 @@ export function previewTime(area, venues, events) {
     batch.lat === area.lat && batch.lng === area.lng && batch.radius === area.radius &&
     Number.isFinite(batch.at))) return null;
   return Math.min(venues.at,events.at);
+}
+
+// The venue search panel uses actual events, never the room's default
+// stakes or an unknown price, as proof of a matching tournament.
+export function pricedStarts(rows, min, max, variant, now) {
+  const floor = min === '' ? 0 : parseMoneyNumber(min);
+  const ceiling = max === '' ? Infinity : parseMoneyNumber(max);
+  if (!(floor >= 0 && ceiling >= floor)) return [];
+  return upcomingPicks(rows, '', now).filter(({row}) => {
+    const amount = parseMoneyNumber(row.buy_in);
+    return ((min === '' && max === '') || (amount >= floor && amount <= ceiling)) &&
+      matchesPokerVariant([row.game_type,row.tournament_name].join(' '),variant.toUpperCase());
+  }).map(({row}) => row);
 }

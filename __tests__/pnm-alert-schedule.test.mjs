@@ -40,3 +40,28 @@ test('incomplete schedules never become zero matches or partial guest notificati
     }
     assert.equal(calls,0);
 });
+
+test('weekly previews cover the exact 168-hour window with bounded requests and no partial results',async()=>{
+    const week=alertDates(now,'weekly');
+    assert.deepEqual(week,['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05']);
+    let active=0,peak=0;
+    const read=async url=>{
+        peak=Math.max(peak,++active);
+        await new Promise(resolve=>setImmediate(resolve));
+        active--;
+        const event_date=new URL(url,'https://smarter.poker').searchParams.get('exact_date');
+        return {ok:true,json:async()=>({success:true,venueMeta:{1:{timezone:'America/Chicago',lat:41.72,lng:-87.75}},
+            tournaments:['11:30PM','11:31PM'].map((start_time,i)=>({id:i+1,start_time,venue_id:1,event_date}))})};
+    };
+    const rows=await loadAlertSchedule(41.71,-87.75,50,week,null,read);
+    assert.equal(rows.length,18);
+    assert.ok(peak<=3);
+    const matches=upcomingAlertMatches(rows,new Map(),now,'weekly');
+    assert.equal(matches.length,14);
+    assert.equal(matches.at(-1).event_date,'2027-01-04');
+    assert.equal(matches.at(-1).start_time,'11:30PM');
+    assert.equal(upcomingAlertMatches(rows,new Map(),now,'daily').length,2);
+    await assert.rejects(loadAlertSchedule(41.71,-87.75,50,week,null,
+        url=>url.includes('2027-01-04') ? {ok:false}:read(url)),/unavailable/);
+    await assert.rejects(loadAlertSchedule(41.71,-87.75,50,[...week,'2027-01-06'],null,read),/Invalid/);
+});
