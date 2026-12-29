@@ -70,7 +70,7 @@ async function catalogProduct(productId, signal) {
     .maybeSingle();
   if (error || !item) return null;
 
-  const { data: variants, error: variantError } = item.has_variants
+  const { data: rows, error: variantError } = item.has_variants
     ? await supabase
         .from('merchandise_item_variants')
         .select('id, sku, size, color, price_usd, price_diamonds, stock, sort_order, metadata')
@@ -80,6 +80,7 @@ async function catalogProduct(productId, signal) {
         .abortSignal(signal)
     : { data: [], error: null };
   if (variantError) return null;
+  const variants = (rows || []).filter(v => isStoreOption(productId, v.color));
 
   const metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
   const art = resolveReviewedMerchArt(item.id);
@@ -114,7 +115,7 @@ async function catalogProduct(productId, signal) {
   return {
     id: item.id,
     name: item.name,
-    description: item.description || 'Official Smarter.Poker marketplace equipment.',
+    description: approvedMerchById(item.id)?.description || item.description || 'Official Smarter.Poker marketplace equipment.',
     category: item.category || 'equipment',
     image: art.image,
     imageCropPosition: art.atlasPosition,
