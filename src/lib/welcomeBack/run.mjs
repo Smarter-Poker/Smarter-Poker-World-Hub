@@ -25,6 +25,7 @@ const PLAY_URL = 'https://smarter.poker/hub/club-arena/';
 const WELCOME_URL = `${PLAY_URL}?welcome=chips`;
 const fmtChips = (v) => Number(v || WELCOME_BACK_AMOUNT).toLocaleString('en-US', { maximumFractionDigits: 2 });
 import { POSTAL_ADDRESS, optedOutOfEmail } from '../email/marketingFooter.mjs';
+import { normalizeSendablePhone, isPermanentSmsError } from '../sms/smsSafety.mjs';
 
 const unsubscribeHeaders = () => ({ 'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>` });
 const unsubscribeFootHtml = () => `<div style="padding:14px 0 0 0;color:#8b95a7;font-size:11px;line-height:1.5;">You are getting this because you signed up at Smarter.Poker. <a href="${UNSUBSCRIBE_URL}" style="color:#8b95a7;">Manage or turn off these emails</a>.<br>${POSTAL_ADDRESS}</div>`;
@@ -184,15 +185,9 @@ export function playNudgeSms({ username, club, amount = WELCOME_BACK_AMOUNT }) {
     return `Smarter.Poker: ${username ? `${username}, ` : ''}your ${fmtChips(amount)} free chips in ${where} are still waiting. Pick a game and sit down: ${WELCOME_URL} Reply STOP to opt out.`;
 }
 
-/** E.164 or null. Mirrors mfaSmsCode.normalizePhone; a number too short to dial is dropped. */
+/** E.164 or null. Rejects undialable, trunk-zero, and fictional NANP 555 test numbers. */
 export function sendablePhone(raw) {
-    const digits = String(raw || '').replace(/\D/g, '');
-    if (!digits) return null;
-    if (digits.startsWith('0')) return null; // a trunk-zero national number has no country code to dial
-    if (digits.length === 10) return `+1${digits}`;
-    if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
-    if (digits.length >= 10 && digits.length <= 15) return `+${digits}`;
-    return null;
+    return normalizeSendablePhone(raw);
 }
 
 /**
@@ -266,7 +261,7 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
         const quietForADay = !p.updated_at || new Date(p.updated_at).getTime() < dueAgain;
         const retryable = (err) => !err || fresh || quietForADay;
         const needEmail = !!p.email && !p.email_sent_at && !FINAL_EMAIL.has(p.email_error) && !refusedByPlayer(p.email_error) && retryable(p.email_error);
-        const needSms = !!p.phone && !p.sms_sent_at && !FINAL_SMS.has(p.sms_error) && !refusedByPlayer(p.sms_error) && retryable(p.sms_error);
+        const needSms = !!p.phone && !p.sms_sent_at && !FINAL_SMS.has(p.sms_error) && !refusedByPlayer(p.sms_error) && !isPermanentSmsError(p.sms_error) && retryable(p.sms_error);
         if (!needEmail && !needSms) continue;
         todo.set(p.user_id, { ...p, needEmail, needSms, source: 'retry' });
         summary.retried++;
@@ -384,7 +379,7 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
             if (new Date(at).getTime() < Date.now() - 7 * 86400000) continue;
             const retryable = (err) => !err || fresh || quietForADay;
             const needEmail = !!p.email && !p[`${kind}_nudge_email_at`] && !FINAL_EMAIL.has(p[`${kind}_nudge_email_error`]) && !refusedByPlayer(p[`${kind}_nudge_email_error`]) && retryable(p[`${kind}_nudge_email_error`]);
-            const needSms = !!p.phone && !p[`${kind}_nudge_sms_at`] && !FINAL_SMS.has(p[`${kind}_nudge_sms_error`]) && !refusedByPlayer(p[`${kind}_nudge_sms_error`]) && retryable(p[`${kind}_nudge_sms_error`]);
+            const needSms = !!p.phone && !p[`${kind}_nudge_sms_at`] && !FINAL_SMS.has(p[`${kind}_nudge_sms_error`]) && !refusedByPlayer(p[`${kind}_nudge_sms_error`]) && !isPermanentSmsError(p[`${kind}_nudge_sms_error`]) && retryable(p[`${kind}_nudge_sms_error`]);
             if (!needEmail && !needSms) continue;
             nudgeTodo.push({ kind, user_id: p.user_id, email: p.email, phone: p.phone, club_id: p.club_id, amount: p.amount, needEmail, needSms, source: 'retry' });
             seen.add(`${kind}:${p.user_id}`);

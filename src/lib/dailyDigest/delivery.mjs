@@ -4,6 +4,12 @@
  * Every network call is bounded and returns a result object; nothing throws.
  */
 import crypto from 'crypto';
+import {
+    validateSmsDestination,
+    truncateSmsBody,
+    isPermanentTwilioErrorCode,
+    isSuppressibleTwilioErrorCode,
+} from '../sms/smsSafety.mjs';
 import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
 import { isVipCompensatedRefundReason } from '../store/vipCompensatedRefundReasons.mjs';
 
@@ -181,6 +187,37 @@ export async function filterSuppressedPhones(sb, candidatePhones, { chunkSize = 
 }
 
 /**
+ * Best-effort record of a synchronous Twilio HTTP 400 permanent recipient
+ * rejection (21211, 21610, 21614, 30004, 30005, 30006) into
+ * sms_delivery_receipts so trg_sms_receipt_suppresses_refused_number adds the
+ * number to smarter_private.sms_suppressed_numbers immediately. Twilio never
+ * fires StatusCallback on synchronous 400 rejections.
+ */
+async function recordSyncRejectionReceipt(to, code, message, { sb = null } = {}) {
+    if (!isSuppressibleTwilioErrorCode(code)) return;
+    try {
+        let client = sb;
+        if (!client && !trim(process.env.SUPABASE_SERVICE_ROLE_KEY)) return;
+        if (!client) {
+            const { createClient } = await import('../supabaseServerClient');
+            client = createClient();
+        }
+        if (!client || typeof client.from !== 'function') return;
+        const sid = `sync-reject-${code}-${crypto.randomBytes(8).toString('hex')}`;
+        await client.from('sms_delivery_receipts').upsert({
+            sid,
+            to_number: String(to).slice(0, 32),
+            status: 'failed',
+            error_code: Number(code),
+            error_message: String(message || '').slice(0, 300) || null,
+            updated_at: new Date().toISOString(),
+        }, { onConflict: 'sid' });
+    } catch {
+        // Best-effort: never fail or throw when recording a rejection receipt.
+    }
+}
+
+/**
  * Texts `to` (E.164). There is no default number: until 2026-12-24 a call
  * without one texted the owner and skipped the carrier-refused list. The owner
  * is messaged instead (src/lib/ops/ownerMessenger.mjs).
@@ -191,8 +228,13 @@ export async function sendSms(body, { fetchImpl = fetch, to = null, sb = null, s
     const from = trim(process.env.TWILIO_PHONE_NUMBER);
     if (!sid || !token || !from) return { ok: false, error: 'Twilio not configured' };
     if (!to) return { ok: false, error: 'No phone number' };
-    if (await suppressionCheck(to, { sb })) {
-        return { ok: false, suppressed: true, error: 'number refused by the carrier (suppressed)' };
+    const validated = validateSmsDestination(to, from);
+    if (!validated.ok) {
+        return { ok: false, permanent: true, code: validated.code, error: validated.reason };
+    }
+    const dest = validated.to;
+    if (await suppressionCheck(dest, { sb })) {
+        return { ok: false, suppressed: true, permanent: true, error: 'number refused by the carrier (suppressed)' };
     }
     try {
         const res = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
@@ -202,11 +244,21 @@ export async function sendSms(body, { fetchImpl = fetch, to = null, sb = null, s
                 'Content-Type': 'application/x-www-form-urlencoded',
             },
             signal: AbortSignal.timeout(30000),
-            body: new URLSearchParams({ To: to, From: from, Body: String(body).slice(0, 600), StatusCallback: smsStatusCallbackUrl() }).toString(),
+            body: new URLSearchParams({ To: dest, From: from, Body: truncateSmsBody(body, 600), StatusCallback: smsStatusCallbackUrl() }).toString(),
         });
         const json = await res.json().catch(() => ({}));
         if (res.ok && json?.sid) return { ok: true, id: json.sid };
-        return { ok: false, error: `twilio ${res.status}: ${String(json?.message || '').slice(0, 200)}` };
+        const code = Number.isFinite(Number(json?.code)) ? Number(json.code) : null;
+        const permanent = isPermanentTwilioErrorCode(code);
+        if (isSuppressibleTwilioErrorCode(code)) {
+            await recordSyncRejectionReceipt(dest, code, json?.message, { sb });
+        }
+        return {
+            ok: false,
+            code,
+            permanent,
+            error: `twilio ${res.status}${code ? ` (${code})` : ''}: ${String(json?.message || '').slice(0, 200)}`,
+        };
     } catch (err) {
         return { ok: false, error: `twilio threw: ${String(err?.message || err).slice(0, 200)}` };
     }
