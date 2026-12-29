@@ -87,8 +87,8 @@ test('public companion reads beyond the old 100-row cutoff without losing histor
   assert.match(companion, /setDailyScheduleUnavailable\(data\.data\.daily_schedule_unavailable === true\)/);
   assert.match(companion, /dailyScheduleUnavailable &&[\s\S]*Daily Schedule Unavailable/);
   const stale = { event_date: null, last_scraped: '2025-01-01T00:00:00Z' };
-  const fresh = { event_date: null, last_scraped: new Date(Date.now() - 1000).toISOString() };
-  const freshnessScope = vm.createContext({ getSupabase: () => client, id: 1828, req: {}, dailyScheduleUnavailable: false, reportApiError() {}, console, readVenueTournamentRows: async () => ({ rows: [stale, fresh], error: null }), orderDiscoverySchedules, isServableDailyTournamentRow });
+  const fresh = { event_date: '2027-01-01', last_scraped: new Date(Date.now() - 1000).toISOString() };
+  const freshnessScope = vm.createContext({ getSupabase: () => client, id: 1828, req: {}, dailyScheduleUnavailable: false, reportApiError() {}, console, readVenueTournamentRows: async () => ({ rows: [stale, { ...fresh, event_date: null }, fresh], error: null }), orderDiscoverySchedules, isServableDailyTournamentRow });
   const qualified = await vm.runInContext(block.slice(block.indexOf('(async () =>'), block.lastIndexOf('(),') + 2), freshnessScope);
   assert.equal(qualified.length, 1);
   assert.equal(qualified[0], fresh);

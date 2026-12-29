@@ -1682,7 +1682,7 @@ def deactivate_past_events(max_rows: int = 5000) -> bool:
     return True
 
 
-def deactivate_stale_recurring_projections(stale_days: int = 7) -> bool:
+def deactivate_stale_recurring_projections(stale_days: int = 7, *, generated_only: bool = False) -> bool:
     """Retire legacy generated dates and stale recurring templates.
 
     Dated source events are not affected. Expanded schedule children carry the
@@ -1697,7 +1697,7 @@ def deactivate_stale_recurring_projections(stale_days: int = 7) -> bool:
     projection_json = urllib.parse.quote(
         json.dumps(["pnm_recurring_projection"], separators=(",", ":")), safe=""
     )
-    identities = (
+    identities = (f"flags=cs.{projection_json}",) if generated_only else (
         "is_recurring=eq.true&event_date=is.null",
         "is_recurring=eq.true&event_date=eq.1970-01-01",
         f"flags=cs.{projection_json}",
@@ -4752,6 +4752,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             # Never replace a nested property with the parent brand's homepage.
             paths = [exact.path + ("?" + exact.query if exact.query else "")]
             paths.extend(base + path for path in WEBSITE_PATHS if path or not base)
+        confirmed_paths = set()
         # Keep a known, same-site schedule deep link even if the home page
         # omits it. Aggregator links are handled by their own parsers.
         for field in ("schedule_scrape_url", "scrape_url"):
@@ -4759,9 +4760,16 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             if known and url_to_origin(known) == origin:
                 target = urllib.parse.urlsplit(known)
                 if target.path and not target.path.lower().endswith(".pdf"):
-                    paths.insert(1, target.path + ("?" + target.query if target.query else ""))
+                    known_path = target.path + ("?" + target.query if target.query else "")
+                    confirmed_paths.add(known_path)
+                    paths.insert(1, known_path)
         paths = list(dict.fromkeys(paths))
+        found_date = False
         for index, path in enumerate(paths):
+            # One teaser on the property page does not exhaust its calendar.
+            # Once dates are found skip guesses, never explicit schedule links.
+            if found_date and path not in confirmed_paths:
+                continue
             wurl = origin + path
             try:
                 recs = []
@@ -4819,6 +4827,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                         for link in official_schedule_links(html, final_url):
                             parsed = urllib.parse.urlsplit(link)
                             rel = parsed.path + ("?" + parsed.query if parsed.query else "")
+                            confirmed_paths.add(rel)
                             if rel != path:
                                 preferred.append(rel)
                         # Preserve rank, including links already among the guesses.
@@ -4839,7 +4848,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                             for r in precs: r["scrape_html_hash"] = pdf_h
                             add(precs, "pdf_site", pdf_url)
                             log(f"      [PDF] {pdf_url[:60]}")
-                if any(has_source_date(row) for row in recs): break
+                found_date = found_date or any(has_source_date(row) for row in recs)
             except Exception as e:
                 note_source_error(session, "website_page_exception")
                 log(f"      [Web {path}] {str(e)[:60]}")
@@ -6446,6 +6455,15 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         if past_sweep is not None:
             with guard.deferred():
                 past_sweep.run_if_due()
+        # A release can interrupt a many-hour pass. Never require a full
+        # cycle to retire known generated rows. This does not infer cancellations
+        # from missing pages or touch real dates, templates or manual records.
+        if daemon_mode and not args.dry_run and venues:
+            if not deactivate_stale_recurring_projections(generated_only=True):
+                log("  [SWEEP] Generated date retirement failed; retry at cycle end")
+                WRITE_FAILURES += 1
+            else:
+                log("  [SWEEP] Processed legacy generated dates before venue reads")
         log(f"\n  Processing {len(venues)} venues in chunks of {CHUNK_SIZE}\n")
         drift = SleepWakeDetector()
 

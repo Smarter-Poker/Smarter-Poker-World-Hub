@@ -91,7 +91,6 @@ import {
   isValidIsoMonth,
   matchesHomeGameTournamentFilters,
   parseDailyTournamentStartMinutes,
-  projectDailyTournamentDate,
 } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import {
   dedupeTourDetailRows,
@@ -467,8 +466,8 @@ test('every public tournament reader applies the shared text decoder', () => {
   assert.match(dailyApi, /combineDailyTournamentQueryResults\(\{/);
   assert.match(dailyApi, /scheduleResult\.readErrorCount > 0/);
   assert.match(dailyApi, /res\.status\(503\)/);
-  assert.match(dailyApi, /event_date\.is\.null,event_date\.eq\.1970-01-01/);
-  // 2026-11-29: templates are projected per venue date in dailyTournamentServing.mjs.
+  assert.doesNotMatch(dailyApi, /event_date\.is\.null,event_date\.eq\.1970-01-01/);
+  // 2026-11-29: dates are qualified per venue in dailyTournamentServing.mjs.
   assert.match(dailyApi, /qualifyDailyTournamentRows\(textSafeRows, \{/);
   assert.match(dailyApi, /formatStoredTournamentStartTime\(hg\.start_time\)/);
   assert.doesNotMatch(dailyApi, /hg\.start_time\s*\|\|\s*['"]7:00 PM['"]/);
@@ -510,7 +509,7 @@ test('stale recurring schedules cannot manufacture future calendar occurrences',
   }, now), false);
   assert.equal(isServableDailyTournamentRow({
     event_date: '1970-01-01', scrape_timestamp: fresh,
-  }, now), true);
+  }, now), false);
   assert.equal(isServableDailyTournamentRow({
     event_date: null, scrape_timestamp: null,
   }, now), false);
@@ -519,18 +518,16 @@ test('stale recurring schedules cannot manufacture future calendar occurrences',
   }, now), true);
 });
 
-test('both undated template representations project onto the requested date', () => {
-  const targetDate = '2026-09-11';
-  assert.deepEqual(
-    projectDailyTournamentDate({ id: 1, event_date: null, is_recurring: true }, targetDate),
-    { id: 1, event_date: targetDate, is_recurring: true },
-  );
-  assert.deepEqual(
-    projectDailyTournamentDate({ id: 2, event_date: '1970-01-01', is_recurring: true }, targetDate),
-    { id: 2, event_date: targetDate, is_recurring: true },
-  );
-  const dated = { id: 3, event_date: '2026-09-12', is_recurring: false };
-  assert.equal(projectDailyTournamentDate(dated, targetDate), dated);
+test('no recent scrape can turn a template or generated date into a published event', () => {
+  const now = Date.parse('2026-09-06T12:00:00Z');
+  const fresh = { last_scraped: new Date(now - 1000).toISOString() };
+  for (const event_date of [null, '', '1970-01-01', '2026-02-29', '2026-04-31']) {
+    assert.equal(isServableDailyTournamentRow({ ...fresh, event_date, is_recurring: true }, now), false);
+  }
+  for (const flags of [['pnm_recurring_projection'], { pnm_recurring_projection: true }]) {
+    assert.equal(isServableDailyTournamentRow({ ...fresh, event_date: '2026-09-12', flags }, now), false);
+  }
+  assert.equal(isServableDailyTournamentRow({ event_date: '2028-02-29', flags: ['pa_calendar'] }, now), true);
 });
 
 test('daily tournament retrieval exhausts more than one PostgREST page in order', async () => {

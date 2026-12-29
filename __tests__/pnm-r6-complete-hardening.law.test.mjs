@@ -45,6 +45,7 @@ test('Wave A2: groupVenueDailyTournamentRows preserves rich tournament structure
         id: 1,
         venue_id: 1828,
         day_of_week: 'Daily',
+        event_date: '2026-12-03',
         start_time: '7:00 PM',
         buy_in: 120,
         guaranteed: 5000,

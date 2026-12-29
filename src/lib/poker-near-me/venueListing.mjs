@@ -2,23 +2,10 @@
  * Pure pieces of the /api/poker/venues list answer, kept here so they can be
  * tested without the route (2026-11-30).
  */
-import { isRecurringScheduleRow } from './dailyTournamentData.mjs';
+import { hasPublishedTournamentDate } from './publishedTournamentDate.mjs';
 
-/**
- * Whether a daily-tournament row runs on a given day. A row with a real date
- * (including a weekly template's dated projection) runs on that date only; a
- * row without one (a weekly template) runs on its weekday.
- *
- * Measured 2026-11-29: the list preview matched every "recurring" row by
- * weekday, and the collector's dated projections carry the
- * pnm_recurring_projection flag, so all four upcoming Sundays of Atlantis's
- * "Green Chip Bounty 2:00PM" landed on today's card; 362 of 607 preview rows
- * were repeats.
- */
-export function matchesScheduleDay(row, { date, dayOfWeek }) {
-  const eventDate = String(row?.event_date || '').slice(0, 10);
-  if (eventDate && eventDate !== '1970-01-01') return eventDate === date;
-  return isRecurringScheduleRow(row) && String(row?.day_of_week || '').toLowerCase() === dayOfWeek;
+export function matchesScheduleDay(row, { date }) {
+  return hasPublishedTournamentDate(row) && row.event_date === date;
 }
 
 /** One entry per tournament as a card shows it (time, name, buy-in, game). */
