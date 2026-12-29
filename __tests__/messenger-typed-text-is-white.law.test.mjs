@@ -35,6 +35,8 @@ test('search names and handles stay legible even under a white page text color',
     const src = readFileSync(new URL('../src/components/messenger/SearchBar.js', import.meta.url), 'utf8');
     assert.equal(getTheme(false).searchName, '#000000');
     assert.equal(getTheme(true).searchName, '#FFFFFF');
-    assert.match(src, /color: C\.searchName[^>]*>\{user\.display_name \|\| user\.username\}/);
-    assert.match(src, /color: C\.searchName[^>]*>@\{user\.username\}/);
+    assert.match(src, /color: C\.searchName[^>]*>\{highlight\(user\.display_name \|\| user\.username\)\}/);
+    assert.match(src, /color: C\.searchName[^>]*>@\{highlight\(user\.username\)\}/);
+    assert.match(src, /color: C\.searchName[^>]*>Player #\{highlight\(user\.player_number\)\}/);
+    assert.match(src, /<mark .*background: C\.searchMatch, color: C\.searchName/);
 });
