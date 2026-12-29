@@ -16,7 +16,23 @@ export const CLAIM_CREDIT_WINDOW_MS = 48 * 3_600_000;
 export const UNSETTLED_INBOX_MS = 6 * 3_600_000;
 
 const FIRST_PARTY = new Set(['smarter', 'smarterpoker']);
-const PAID_EVENTS = new Set(['credit', 'payout', 'screened_out']);
+const PAID_EVENTS = new Set(['credit', 'completion', 'payout', 'screened_out']);
+
+function normalizePaidOfferId(provider, rawOfferId) {
+  const raw = String(rawOfferId || '').trim();
+  if (!raw || !provider) return raw;
+  const prefix = `${provider}:`;
+  return raw.toLowerCase().startsWith(prefix)
+    ? raw.slice(prefix.length).trim()
+    : raw;
+}
+
+function normalizedPaidActivityKey(userId, rawProvider, rawOfferId) {
+  const uid = String(userId || '').trim();
+  const provider = String(rawProvider || '').trim().toLowerCase();
+  const offerId = normalizePaidOfferId(provider, rawOfferId);
+  return `${uid}|${provider}|${offerId}`;
+}
 
 const stamp = (value) => {
   const ms = Date.parse(value || '');
@@ -68,7 +84,7 @@ function paidKeys(activityRows) {
   const keys = new Set();
   for (const row of Array.isArray(activityRows) ? activityRows : []) {
     if (!PAID_EVENTS.has(row?.event)) continue;
-    keys.add(`${row.user_id}|${row.provider}|${row.offer_id}`);
+    keys.add(normalizedPaidActivityKey(row.user_id, row.provider, row.offer_id));
   }
   return keys;
 }
@@ -122,7 +138,7 @@ export function buildPostbackHealth({
       if (String(row?.provider || '').trim().toLowerCase() !== provider) continue;
       const at = stamp(row.created_at);
       if (at === null) continue;
-      const key = `${row.user_id}|${row.provider}|${row.offer_id}`;
+      const key = normalizedPaidActivityKey(row.user_id, provider, row.offer_id);
       if (paid.has(key)) continue;
       if (row.event === 'start' && nowMs - at > START_CREDIT_WINDOW_MS) {
         overdueStarts.push({

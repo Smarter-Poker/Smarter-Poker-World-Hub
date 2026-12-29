@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getStorage } from '../lib/storage';
 import { sanitizePersistedFilterObject } from '../lib/searchInputHardening.mjs';
+import { fetchPokerSeriesJson, normalizePokerSeriesUrl } from '../lib/poker-near-me/seriesClientCache.mjs';
 
 const useRadarStore = create(
     persist(
@@ -197,13 +198,14 @@ const useRadarStore = create(
                         params.set('types', filters.venueTypes.join(','));
                     }
 
-                    // Execute API calls
+                    // Execute API calls (normalize /api/poker/series URL so dead geo/cash params
+                    // do not bust Edge CDN cache or re-fetch identical tournament date windows)
                     const [venuesRes, tournamentsRes] = await Promise.all([
                         gameType === 'CASH'
                             ? fetch(`/api/poker/venues?${params}`).then(r => r.json())
                             : Promise.resolve({ data: [] }),
                         gameType === 'TOURNAMENT'
-                            ? fetch(`/api/poker/series?${params}`).then(r => r.json())
+                            ? fetchPokerSeriesJson(normalizePokerSeriesUrl(`/api/poker/series?${params}`))
                             : Promise.resolve({ data: [] }),
                     ]);
 

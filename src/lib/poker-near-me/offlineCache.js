@@ -228,9 +228,11 @@ export function clearPnmOfflineCache(key) {
 
 const MAX_ETAG_ENTRIES = 120;
 const etagMemoryCache = new Map();
+const etagInflightRequests = new Map();
 
 export function __resetEtagFetchCache() {
   etagMemoryCache.clear();
+  etagInflightRequests.clear();
 }
 
 export async function etagFetchJson(url, options = {}, fetchImpl = globalThis.fetch) {
@@ -240,7 +242,6 @@ export async function etagFetchJson(url, options = {}, fetchImpl = globalThis.fe
   const key = String(url || '');
   const method = String(options.method || 'GET').toUpperCase();
   const useCache = method === 'GET';
-  const cached = useCache ? etagMemoryCache.get(key) : undefined;
 
   let headers;
   let callerSuppliedInm = false;
@@ -253,46 +254,67 @@ export async function etagFetchJson(url, options = {}, fetchImpl = globalThis.fe
     callerSuppliedInm = Object.keys(headers).some((k) => k.toLowerCase() === 'if-none-match');
   }
 
-  const sentCachedEtag = Boolean(useCache && cached?.etag && !callerSuppliedInm);
-  if (sentCachedEtag) {
-    headers['If-None-Match'] = cached.etag;
+  const canCoalesce = useCache && fetchImpl === globalThis.fetch && !options.signal && !callerSuppliedInm;
+  if (canCoalesce && etagInflightRequests.has(key)) {
+    return etagInflightRequests.get(key);
   }
 
-  let res = await fetchImpl(key, { ...options, headers });
-  if (res.status === 304) {
-    if (sentCachedEtag && cached) {
-      etagMemoryCache.delete(key);
-      etagMemoryCache.set(key, cached);
-      return cached.data;
+  const execute = async () => {
+    const cached = useCache ? etagMemoryCache.get(key) : undefined;
+    const reqHeaders = { ...headers };
+    const sentCachedEtag = Boolean(useCache && cached?.etag && !callerSuppliedInm);
+    if (sentCachedEtag) {
+      reqHeaders['If-None-Match'] = cached.etag;
     }
-    if (useCache && !callerSuppliedInm) {
-      const retryHeaders = { ...headers };
-      delete retryHeaders['If-None-Match'];
-      delete retryHeaders['if-none-match'];
-      res = await fetchImpl(key, { ...options, headers: retryHeaders, cache: 'no-store' });
-    }
-  }
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = new Error(data?.error || `Request failed with HTTP ${res.status}`);
-    err.status = res.status;
-    err.payload = data;
-    throw err;
-  }
-  if (useCache) {
-    const nextEtag = typeof res.headers?.get === 'function' ? res.headers.get('etag') : null;
-    if (nextEtag && data != null) {
-      if (etagMemoryCache.has(key)) {
+    let res = await fetchImpl(key, { ...options, headers: reqHeaders });
+    if (res.status === 304) {
+      if (sentCachedEtag && cached) {
         etagMemoryCache.delete(key);
-      } else if (etagMemoryCache.size >= MAX_ETAG_ENTRIES) {
-        const oldestKey = etagMemoryCache.keys().next().value;
-        if (oldestKey !== undefined) etagMemoryCache.delete(oldestKey);
+        etagMemoryCache.set(key, cached);
+        return cached.data;
       }
-      etagMemoryCache.set(key, { etag: nextEtag, data });
-    } else {
-      etagMemoryCache.delete(key);
+      if (useCache && !callerSuppliedInm) {
+        const retryHeaders = { ...reqHeaders };
+        delete retryHeaders['If-None-Match'];
+        delete retryHeaders['if-none-match'];
+        res = await fetchImpl(key, { ...options, headers: retryHeaders, cache: 'no-store' });
+      }
     }
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error(data?.error || `Request failed with HTTP ${res.status}`);
+      err.status = res.status;
+      err.payload = data;
+      throw err;
+    }
+    if (useCache) {
+      const nextEtag = typeof res.headers?.get === 'function' ? res.headers.get('etag') : null;
+      if (nextEtag && data != null) {
+        if (etagMemoryCache.has(key)) {
+          etagMemoryCache.delete(key);
+        } else if (etagMemoryCache.size >= MAX_ETAG_ENTRIES) {
+          const oldestKey = etagMemoryCache.keys().next().value;
+          if (oldestKey !== undefined) etagMemoryCache.delete(oldestKey);
+        }
+        etagMemoryCache.set(key, { etag: nextEtag, data });
+      } else {
+        etagMemoryCache.delete(key);
+      }
+    }
+    return data;
+  };
+
+  if (!canCoalesce) {
+    return execute();
   }
-  return data;
+
+  const pending = execute().finally(() => {
+    if (etagInflightRequests.get(key) === pending) {
+      etagInflightRequests.delete(key);
+    }
+  });
+  etagInflightRequests.set(key, pending);
+  return pending;
 }

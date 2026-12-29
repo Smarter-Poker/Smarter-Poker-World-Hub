@@ -265,12 +265,21 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     // page happened to fetch it. No recorded time, no stamp.
     const [lastSuccessfulSync, setLastSuccessfulSync] = useState(initialSeriesMeta?.lastUpdated || null);
     const refreshSeriesRef = useRef(() => {});
+    const venueRealtimeMountedRef = useRef(false);
 
     // The shared poll/recovery hook now revalidates the canonical API resource.
-    // The old path duplicated the entire Supabase query in the browser, fetched
-    // select('*') twice, and produced ID collisions between the two source tables.
+    // Ignore the synchronous mount-time null tick because useSWR already owns
+    // initial hydration/mount state; 5-min poll ticks and visibility recovery still fire.
     useVenueRealtime((payload) => {
-        if (!payload || payload.table === 'poker_series' || payload.table === 'tournament_series') {
+        if (!payload) {
+            if (!venueRealtimeMountedRef.current) {
+                venueRealtimeMountedRef.current = true;
+                return;
+            }
+            refreshSeriesRef.current();
+            return;
+        }
+        if (payload.table === 'poker_series' || payload.table === 'tournament_series') {
             refreshSeriesRef.current();
         }
     });
@@ -461,7 +470,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
         },
         refreshInterval: 300000,
         revalidateOnFocus: true,
-        focusThrottleInterval: 1000,
+        focusThrottleInterval: 30000,
     });
     refreshSeriesRef.current = refreshSeries;
     const liveSeries = seriesPayload?.data;
