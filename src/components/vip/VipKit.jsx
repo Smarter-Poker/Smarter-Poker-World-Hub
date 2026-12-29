@@ -9,6 +9,7 @@ import {
   readPhoneOfferSkipped,
   rememberPhoneOfferSkipped,
 } from '../../lib/store/phoneWelcomeOfferTerms.mjs';
+import VipArt from './VipArt';
 import styles from './VipKit.module.css';
 import { VIP_PROMPT_ROW_IDS, vipWallHighlights } from '../../data/vipWall';
 import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
@@ -57,8 +58,8 @@ export function VipMasthead({
 }) {
   return (
     <header className={cx(styles.kit, styles.frame, styles.masthead, className)} data-vip-masthead="">
-      <img className={styles.scene} src={VIP_SCENE_SRC} alt="" width="620" height="196" fetchPriority="high" decoding="async" aria-hidden="true" />
-      <VipSeal />
+      <VipArt name="room" className={styles.room} />
+      <VipArt name="spade" className={styles.medallion} />
       <div className={styles.mastCopy}>
         {parent && <p className={styles.parent}>{parent}</p>}
         <Heading id={titleId} className={styles.title}>{title}</Heading>
@@ -331,11 +332,11 @@ export function VipCrest({ className = '' }) {
  * One plan as one framed panel: crest and name, the price readout, the
  * Diamond route as its own line, what the plan includes, one action.
  */
-export function VipPlanPanel({ name, heading: Heading = 'h2', price, perks = [], action, featured = false, className = '' }) {
+export function VipPlanPanel({ art, name, heading: Heading = 'h2', price, perks = [], action, featured = false, className = '' }) {
   return (
     <section className={cx(styles.kit, styles.frame, styles.planPanel, featured && styles.planFeatured, className)}>
       <div className={styles.planHead}>
-        <VipCrest />
+        {art ? <VipArt name={art} className={styles.planArt} /> : <VipCrest />}
         <Heading className={styles.planName}>{name}</Heading>
       </div>
       {price}

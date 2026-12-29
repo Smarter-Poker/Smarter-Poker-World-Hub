@@ -1,7 +1,7 @@
 /* VIP plan cards on #SMARTERDESIGN: each plan is one chrome-stat well over
    the card fill; the selected plan is chrome-active over cobalt. The approved
    VIP crest is the plan marker, every word is live and the price is the
-   largest thing on the card. Square corners. */
+   largest thing on the card. Rounded steel edges. */
 .vipCard {
   --vc-type: var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
   position: relative;
@@ -77,3 +77,21 @@
 /* "$1 First Month" is one line in one size (owner rule). */
 .vipPriceRow.vipPriceOneSize > strong,
 .vipPriceRow.vipPriceOneSize > span { font-size: clamp(28px, 7.6vw, 34px); line-height: 1.05; }
+
+.vipCard { composes: control from '../vip/VipFinish.module.css'; }
+.vipCardSelected { composes: active from '../vip/VipFinish.module.css'; }
+.vipCard.vipCard {
+  grid-template-columns: 22% minmax(0,1fr) 30px;
+  align-items:center; justify-items:stretch; text-align:left;
+  padding:10px; gap:10px; min-height:78px;
+}
+.vipCard .vipCardCrown { width:100%; height:auto; filter:none; }
+.vipCard .vipCardReadout { display:grid; gap:4px; justify-items:start; padding-left:10px; }
+.vipCardReadout .vipPlanName, .vipCardReadout .vipOfferTag, .vipCardReadout .vipPriceRow, .vipCardReadout .vipPlanDetail { grid-column:auto; grid-row:auto; font-family:inherit; }
+.vipCardReadout .vipPlanName { font-size:clamp(18px,5.3vw,28px); font-weight:850; line-height:1.1; }
+.vipCardReadout .vipPriceRow { justify-content:start; gap:4px; }
+.vipCard .vipPriceRow > strong, .vipCard .vipPriceRow > span { font:750 clamp(15px,4vw,21px)/1.1 var(--font-inter),Arial,sans-serif; }
+.vipCard .vipSelection { display:grid; place-content:center; font-size:26px; width:28px; height:28px; }
+.vipCard .vipSelection::before { display:none; }
+.vipCardSelected .vipSelection { border-radius:50%; border:2px solid #fff; font-size:17px; box-shadow:0 0 8px #86daff; }
+.vipCardSelected.vipCard { --vip-face:linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); }

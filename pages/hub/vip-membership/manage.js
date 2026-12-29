@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import VipArt from '../../../src/components/vip/VipArt';
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
 import { marketplaceCopy } from '../../../src/lib/store/marketplaceCopy';
 import {
@@ -10,12 +11,12 @@ import {
   VipLead,
   VipMasthead,
   VipPricePlate,
-  VipSeal,
   vipKitStyles as k,
 } from '../../../src/components/vip/VipKit';
 import { VipPaymentBanner } from '../../../src/components/vip/VipPaymentBanner';
 import { VipRenewalDetails } from '../../../src/components/vip/VipRenewalDetails';
 import { withVerifiedBilling } from '../../../src/lib/store/vipMemberTools.mjs';
+import { vipCancellationReceipt } from '../../../src/lib/store/vipCancelTerms.mjs';
 import { VipCancelBody } from '../../../src/components/vip/VipCancelBody';
 import { VipMemberHistory, vipHelpLink } from '../../../src/components/vip/VipMemberHistory';
 import m from '../../../src/components/vip/VipManage.module.css';
@@ -139,6 +140,7 @@ export default function VipManagePage() {
   const [portal, setPortal] = useState({ status: 'idle', message: '' });
   const [portalOwnerId, setPortalOwnerId] = useState(null);
   const portalControllerRef = useRef(null);
+  const receiptRef = useRef(null);
   const dialogTitleRef = useRef(null);
   const dialogRef = useRef(null);
   const dialogReturnFocusRef = useRef(null);
@@ -480,6 +482,10 @@ export default function VipManagePage() {
         }
         return;
       }
+      const canceling = successUpdate?.cancelAtPeriodEnd === true;
+      if (canceling && response.ok && (payload?.success !== true || payload.cancelAtPeriodEnd !== true)) {
+        throw new Error('Cancellation Was Not Confirmed. Retry To Verify Your Request.');
+      }
       if (!response.ok || !payload?.success) {
         if ([400, 402, 404, 409].includes(response.status) && !payload?.reconciliationPending) {
           clearRetainedMembershipAction(intentIdentity, intentKey);
@@ -490,6 +496,7 @@ export default function VipManagePage() {
       setView((current) => {
         if (!commitOwnsCurrentAccount()) return current;
         const next = { ...current.membership, ...successUpdate };
+        if (canceling && payload.currentPeriodEnd) next.currentPeriodEnd = payload.currentPeriodEnd;
         if (body.plan && !body.resume) {
           // Old invoice previews no longer apply to the new interval.
           next.currentPeriodEnd = payload.currentPeriodEnd || null;
@@ -499,7 +506,7 @@ export default function VipManagePage() {
       });
       setAction((current) =>
         commitOwnsCurrentAccount()
-          ? { status: 'success', message: payload.message || 'Your membership record was updated.' }
+          ? { status: 'success', cancellation: canceling, notification: payload.notification, message: payload.message || 'Your membership record was updated.' }
           : current
       );
       clearRetainedMembershipAction(intentIdentity, intentKey);
@@ -622,6 +629,13 @@ export default function VipManagePage() {
   );
 
   const membership = accountView.membership;
+  const receipt = accountView.status === 'ready' && vipCancellationReceipt(membership);
+  useEffect(() => {
+    if (accountAction.cancellation && !confirmOpen && receiptRef.current) {
+      receiptRef.current.focus({ preventScroll: true });
+      receiptRef.current.scrollIntoView({ block: 'center' });
+    }
+  }, [accountAction.cancellation, confirmOpen]);
   const busyPortal = accountPortal.status === 'busy' || accountPortal.status === 'leaving';
   const controlsBusy = busyPortal || accountAction.status === 'busy';
   const paymentFailed = membership.renewalFailed || membership.paymentDue;
@@ -681,6 +695,14 @@ export default function VipManagePage() {
             helpHref="/hub/vip-membership#vip-faq"
             helpLabel="VIP Command Center Help And Frequently Asked Questions"
           />
+          {receipt && (
+            <section className={m.receipt} ref={receiptRef} role="status" aria-atomic="true"
+              tabIndex={-1} aria-labelledby="vip-receipt-title">
+              <h2 id="vip-receipt-title">{receipt.title}</h2>
+              <p>{receipt.message}</p>
+              {accountAction.notification === 'ledger_failed' && <p>Inbox Delivery Could Not Be Confirmed.</p>}
+            </section>
+          )}
           {showPaymentBanner && (
             <VipPaymentBanner
               onUpdateCard={openBillingPortal}
@@ -690,6 +712,7 @@ export default function VipManagePage() {
               detail={nextAttempt ? `Your Card Is Tried Again On ${formatDate(nextAttempt)}.` : null}
             />
           )}
+          {!receipt && !billingProblem && <VipArt name="pass" className={m.memberPass} />}
           <VipLead
             actions={
               <>
@@ -703,11 +726,7 @@ export default function VipManagePage() {
             <span className={m.stateChip} data-state={membership.isVip ? 'on' : 'off'}>
               {stateLabel}
             </span>{' '}
-            {accountView.status === 'ready' && membership.cancelAtPeriodEnd
-              ? billingProblem
-                ? 'Your Card Subscription Is Canceled And Will Not Renew.'
-                : `VIP Is Canceled. It Stays On Until ${accessEndLabel} And Your Card Will Not Be Charged Again.`
-              : 'Your Renewal, Plan And Card, Read From Your Verified Account.'}
+            {!receipt && 'Your Renewal, Plan And Card, Read From Your Verified Account.'}
           </VipLead>
         </div>
       }
@@ -966,7 +985,7 @@ export default function VipManagePage() {
               </p>
             )}
 
-            {!accountAction.rewardCheck && accountAction.message && (
+            {!accountAction.cancellation && !accountAction.rewardCheck && accountAction.message && (
               <p
                 className={`${m.notice} ${accountAction.status === 'error' ? m.noticeError : ''}`}
                 role={accountAction.status === 'error' ? 'alert' : 'status'}
@@ -1006,7 +1025,7 @@ export default function VipManagePage() {
                 decoding="async"
                 aria-hidden="true"
               />
-              <VipSeal />
+              <VipArt name={pendingPlan === 'yearly' ? 'yearly' : pendingPlan === 'monthly' ? 'monthly' : 'spade'} />
               <div className={k.mastCopy}>
                 <p className={k.parent}>VIP Command Center</p>
                 <h2

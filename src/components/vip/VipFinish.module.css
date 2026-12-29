@@ -1,0 +1,30 @@
+/* Shared rounded steel finish for the VIP collection. Keep the chrome
+   nine-slice as the fallback on browsers without layered backgrounds. */
+@supports (background: linear-gradient(black,white) border-box) {
+  .steel, .control, .active, .stack > details, .stack > li {
+    border: 2px solid transparent !important;
+    border-image: none !important;
+    border-radius: 14px !important;
+    background:
+      var(--vip-face,linear-gradient(155deg,#102644,#030d1e 63%,#061b32)) padding-box,
+      linear-gradient(155deg,#f2fcff,#527193 20%,#c6d7ea 43%,#223c53 66%,#bee0ff) border-box !important;
+    box-shadow: inset 0 2px 6px #a3daff42, inset 0 -3px 7px #010711aa, 0 7px 14px #0008;
+    color: #f4f8ff;
+  }
+  .control, .active {
+    text-shadow: 0 2px 3px #0009;
+    cursor:pointer;
+  }
+  .control { --vip-face:linear-gradient(#16375c,#09172a 46%,#020d1c 80%,#112943); }
+  .active {
+    --vip-face:linear-gradient(#238fff,#075ce2 22%,#01328e 75%,#065ae3);
+    border-color:#9cdfff !important;
+    box-shadow: inset 0 1px 6px white, 0 0 12px #006cfcab;
+  }
+  .control:is(:hover,:focus-visible), .active:is(:hover,:focus-visible) { filter:brightness(1.16); }
+  .control:disabled, .active:disabled { cursor:not-allowed; filter:saturate(.3) brightness(.75); }
+}
+.steel :is(h1,h2,h3,summary), .active :is(span,strong), .control :is(span,strong), .control, .active {
+  font-family: var(--font-inter),Arial,sans-serif !important;
+  letter-spacing: -.025em !important;
+}

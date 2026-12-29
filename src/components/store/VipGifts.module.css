@@ -1,6 +1,6 @@
 /* VIP gift cards on #SMARTERDESIGN: the section is one chrome-readout panel;
    the gift-card preview, each public term, the review and the status message
-   are chrome-stat wells; fields are chrome-row controls. Square corners. */
+   are chrome-stat wells; fields are chrome-row controls. Rounded steel edges. */
 .section { position: relative; margin-top: 36px; padding: 22px 16px 22px; border: 5px solid transparent; border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch; border-radius: 0; background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%); box-shadow: 0 18px 34px rgb(0 0 0 / 72%); scroll-margin-top: 120px; }
 .section > p { color: #bdd0e2; }
 .section h2 { margin-top: 8px; }
@@ -37,3 +37,12 @@
 .publicTerms strong { color: #f2f7ff; font: 800 20px/1.15 var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif; letter-spacing: .01em; text-shadow: 0 2px 0 #243951, 0 3px 6px #020914; }
 .publicTerms span { color: #86daff; font-weight: 700; font-variant-numeric: tabular-nums; }
 .publicTerms small { color: #bdd0e2; font-size: 13px; line-height: 1.6; }
+
+.section { composes: steel from '../vip/VipFinish.module.css'; }
+.review { composes: steel from '../vip/VipFinish.module.css'; }
+.card { composes: steel from '../vip/VipFinish.module.css'; }
+.publicTerms { composes: stack from '../vip/VipFinish.module.css'; }
+.publicTerms li::before { content:none; }
+.publicTerms .termArt { position:absolute; left:8px; top:22px; width:65px; }
+.publicTerms a::after { content:''; position:absolute; inset:0; }
+.publicTerms li > a { position:static; }

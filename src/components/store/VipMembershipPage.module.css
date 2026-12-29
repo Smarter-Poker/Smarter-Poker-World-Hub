@@ -4,7 +4,7 @@
  * the guide) sits in ONE continuous steel rim: the approved Club Arena
  * console nine-slices in public/images/smarterdesign. Controls are chrome-row
  * over the control fill, the primary action is chrome-active over cobalt,
- * readouts are chrome-stat wells. Square corners, live lettering.
+ * readouts are chrome-stat wells. Rounded steel edges, live lettering.
  * Text inks: white, silver, ice blue.
  */
 .page {
@@ -173,31 +173,38 @@
 }
 .membershipLabel { display: block; color: var(--vip-ice); font: 700 12px/1.2 var(--vip-type); letter-spacing: 0.08em; }
 
-.diamondClub {
-  position:relative; text-align:center; isolation:isolate; overflow:hidden;
-  border:5px solid transparent; border-image:url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch; padding:clamp(14px,3vw,36px) 4% 18px;
-  background:linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
-  box-shadow:inset 0 2px 3px #fff9,inset 0 -3px 4px #799abb77,0 12px 25px #0008;
-  font:700 16px/1.2 var(--vip-type); margin-bottom:20px;
-}
-.diamondClub:before {
-  content:'';position:absolute;inset:0 0 auto;height:clamp(350px,62vw,590px);
-  background:url('/images/smarterdesign/headers/diamond-club.webp') center 49% / min(94vw,810px) auto no-repeat;
-  box-shadow:inset 0 -45px 46px #071422,inset 0 35px 36px #081728;z-index:-1;
-}
-.diamondClub header {height:clamp(227px,42vw,370px);text-transform:uppercase}
-.diamondClub header span{letter-spacing:.34em;font:900 clamp(12px,2vw,21px) var(--font-orbitron),sans-serif;color:#94eaff}
-.diamondClub h1{margin:0;font:italic 800 clamp(34px,8vw,94px)/1.1 var(--vip-type);color:#f2f7ff;filter:drop-shadow(0 3px #193c67) drop-shadow(0 5px 4px #000)}
-.diamondClub a{color:#d3efff;text-decoration:none}
-.bounty,.diamondClub button,.diamondClub .review{display:flex;align-items:center;justify-content:center;max-width:600px;margin:0 auto;transform:skew(-6deg);background:linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);border:3px solid transparent;border-image:url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;box-shadow:0 4px #213b57,0 9px 20px #000a,inset 0 1px 4px #d9f7ff88}
-.bounty>div{width:50%;padding:8px 0;display:grid;align-content:center;gap:3px;text-transform:uppercase;font-size:clamp(13px,2.8vw,25px)}
-.bounty>div+div{box-shadow:inset 1px 0 #87bcf5;color:#bceaff}
-.bounty strong{font:800 clamp(46px,8vw,87px)/.95 var(--vip-type)}
-.diamondClub button,.diamondClub .review{margin:18px auto 10px;width:91%;padding:13px 6px;background:linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);border-image:url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;color:white;text-transform:uppercase;cursor:pointer;font:800 clamp(20px,4vw,32px)/1 var(--vip-type);text-shadow:0 2px 4px #003}
-.diamondClub button:disabled{filter:saturate(.3);cursor:wait}
-.diamondClub p{margin:13px 0 4px}
-.diamondClub small{display:block;color:#bdd0e2;max-width:640px;margin:auto;font-weight:400}
-.diamondClub nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:17px auto;max-width:900px}
-.diamondClub nav a{background-size:cover;background-position:78% center;display:grid;align-items:end;min-height:clamp(90px,14vw,146px);padding:9px 2px;transform:skew(-5deg);border:3px solid transparent;border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;box-shadow:inset 0 -36px 26px #041225,0 5px 9px #0009;text-shadow:0 2px 5px black;font-size:clamp(14px,2.4vw,22px);color:white}
-.diamondClub nav a:active,.diamondClub button:enabled:active{filter:brightness(1.2)}
 .page [data-vip-wall-group]{scroll-margin-top:calc(var(--sp-header-height,65px) + 16px)}
+
+.purchase { composes: steel from '../vip/VipFinish.module.css'; }
+.faq { composes: steel stack from '../vip/VipFinish.module.css'; }
+.productGuide { composes: steel from '../vip/VipFinish.module.css'; }
+.memberStatus { composes: steel from '../vip/VipFinish.module.css'; }
+.spendDialog { composes: steel from '../vip/VipFinish.module.css'; }
+.action { composes: control from '../vip/VipFinish.module.css'; }
+.heroAction { composes: control from '../vip/VipFinish.module.css'; }
+.primaryAction { composes: active from '../vip/VipFinish.module.css'; }
+.page { --vip-type:var(--font-inter),Arial,sans-serif; }
+.content { padding-bottom:calc(110px + env(safe-area-inset-bottom)) !important; }
+.content .plans { grid-template-columns:minmax(0,1fr); max-width:620px; margin:auto; gap:10px; }
+.purchase .sectionHeading, .heroCopy, .faq h2, .productGuide h2 { text-align:center; margin:14px auto; }
+.purchase .sectionHeading h2, .faq h2, .productGuide h2 { font-style:normal; font-weight:850; letter-spacing:-.035em; }
+.heroCopy { max-width:680px; }
+.hero .productArt[data-vip-art="rewards"] { width:150px; margin:auto; }
+.spendDialog .dialogArt { width:106px; margin:auto; }
+.included { max-width:620px; margin:18px auto; }
+.included h3 { font-size:23px; letter-spacing:-.04em; }
+.included p { margin-top:8px; font-weight:700; color:#f2f7ff; }
+.included p::before { content:'✓'; display:inline-grid; place-content:center; width:23px; height:23px; margin-right:10px; border:1px solid #86daff; border-radius:50%; background:#0c55c0; }
+.faq details, .productGuide .relatedOptions a { margin-block:10px; }
+.faq details { padding-inline:12px; }
+.faq details[open] { border-color:#86daff; box-shadow:inset 0 1px 8px #0c55c0; }
+.page .paymentActions .action { flex-direction:column; gap:4px; }
+.page .content :is(h1,h2,h3,summary,button,a[href]) {
+  font-family:var(--font-inter),Arial,sans-serif !important;
+  letter-spacing:-.03em;
+}
+.page .content [data-vip-masthead] h1 { font-size:clamp(18px,5.3vw,34px); }
+.page .content .heroCopy > :is(button,a) { width:100%; min-height:52px; }
+.page .content .heroText + button { grid-column:1/-1; }
+.page .content .heroCopy button ~ a { grid-column:1/-1; }
+.page .content .heroText { text-wrap:balance; }
