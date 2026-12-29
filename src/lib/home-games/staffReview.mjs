@@ -68,16 +68,25 @@ export async function launchInventory(db, now=Date.now()) {
   const groups=rooms.data.slice(0,50);
   if(!groups.length) return inventoryFigures([],[],[],now);
   const ids=groups.map(g=>g.id);
-  const [events,members]=await Promise.all([
-    db.from('commander_home_games').select('id,group_id,host_id,scheduled_date,start_time,timezone,rsvp_yes,max_players')
-      .in('group_id',ids).in('status',['scheduled','confirmed']).gte('scheduled_date',new Date(now-86400000).toISOString().slice(0,10))
-      .order('scheduled_date').order('id').limit(501),
-    db.from('commander_home_members').select('group_id,user_id,role,status,banned_at')
-      .in('group_id',ids).in('role',['owner','admin','co_host']).order('id').limit(501),
-  ]);
-  if(events.error || members.error || !Array.isArray(events.data) || !Array.isArray(members.data)) throw Error('Review Unavailable');
-  const partial=rooms.data.length>50 || events.data.length>500 || members.data.length>500;
-  return inventoryFigures(groups,events.data.slice(0,500),members.data.slice(0,500),now,partial);
+  const games=[], staff=[];
+  let partial=rooms.data.length>50;
+  // Keep encoded UUID filters below a kilobyte. One extra row detects
+  // truncation without treating an incomplete roster as missing staff.
+  for (let start=0;start<ids.length;start+=25) {
+    const batch=ids.slice(start,start+25);
+    const [events,members]=await Promise.all([
+      db.from('commander_home_games').select('id,group_id,host_id,scheduled_date,start_time,timezone,rsvp_yes,max_players')
+        .in('group_id',batch).in('status',['scheduled','confirmed']).gte('scheduled_date',new Date(now-86400000).toISOString().slice(0,10))
+        .order('scheduled_date').order('id').limit(501-games.length),
+      db.from('commander_home_members').select('group_id,user_id,role,status,banned_at')
+        .in('group_id',batch).in('role',['owner','admin','co_host']).order('id').limit(501-staff.length),
+    ]);
+    if(events.error || members.error || !Array.isArray(events.data) || !Array.isArray(members.data)) throw Error('Review Unavailable');
+    games.push(...events.data);
+    staff.push(...members.data);
+    if (games.length>500 || staff.length>500) { partial=true; break; }
+  }
+  return inventoryFigures(groups,games.slice(0,500),staff.slice(0,500),now,partial);
 }
 
 export function inventoryFigures(groups,events,members,now,partial=false) {

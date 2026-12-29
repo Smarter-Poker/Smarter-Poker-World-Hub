@@ -97,3 +97,25 @@ test('launch inventory scopes hosts by group and distinguishes upcoming dates, g
   assert.equal((await launchInventory(db,Date.parse('2027-01-01'))).upcoming,1);
   await assert.rejects(launchInventory({from:()=>{throw Error('offline')}}));
 });
+
+test('large directories bound each staff and event lookup and report truncation',async()=>{
+  const {launchInventory}=await import('../src/lib/home-games/staffReview.mjs');
+  const rooms=Array.from({length:51},(_,i)=>({id:String(i)}));
+  const requests=[];
+  const db={from(table){
+    const q={select:()=>q,eq:()=>q,order:()=>q,gte:()=>q,
+      in:(field,values)=>{if(field==='group_id')requests.push([table,values]);return q;},
+      limit:async()=>({data:table==='commander_home_groups'?rooms:[]})};
+    return q;
+  }};
+  const report=await launchInventory(db);
+  assert.equal(report.groups,50);
+  assert.equal(report.partial,true);
+  assert.equal(report.owners,null);
+  assert.equal(report.empty,null);
+  for(const table of ['commander_home_games','commander_home_members']){
+    const batches=requests.filter(([name])=>name===table).map(([,ids])=>ids);
+    assert.deepEqual(batches.map(ids=>ids.length),[25,25]);
+    assert.deepEqual(batches.flat(),rooms.slice(0,50).map(r=>r.id));
+  }
+});
