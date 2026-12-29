@@ -233,7 +233,9 @@ test('tournament alerts keep stable defaults and receive venue coordinates witho
   const more = read('src/components/poker-near-me/MoreTabPanel.jsx');
 
   assert.match(alerts, /const EMPTY_LIST = Object\.freeze\(\[\]\)/);
-  assert.match(alerts, /dailyTournaments = EMPTY_LIST[\s\S]*?venues = EMPTY_LIST/);
+  assert.match(alerts, /venues = EMPTY_LIST/);
+  assert.match(alerts, /const dailyTournaments = currentSchedule\?\.rows \?\? EMPTY_LIST/);
+  assert.doesNotMatch(more, /<TournamentAlerts[^>]*dailyTournaments=/, 'preview must not borrow a single day');
   assert.doesNotMatch(alerts, /setMatches\(/, 'derived rows cannot cause an effect-driven render loop');
   assert.match(alerts, /const matches = useMemo\(\(\) => \{[\s\S]*?return EMPTY_LIST;[\s\S]*?dailyTournaments\.filter\(t => matchesTournament\(filters, t, center, venueCoords\)\)/);
   assert.match(alerts, /\[loaded, prefs, searchRadius, dailyTournaments, center, venueCoords, previewTime\]/);
