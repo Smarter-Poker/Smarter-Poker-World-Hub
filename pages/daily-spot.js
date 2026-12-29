@@ -5,6 +5,7 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../src/components/seo/NextStepSessionChain';
 import SmarterExitIntentOffer from '../src/components/seo/SmarterExitIntentOffer';
 import SmarterShareableResultCard from '../src/components/seo/SmarterShareableResultCard';
 import SmarterPokerLeakQuiz from '../src/components/seo/SmarterPokerLeakQuiz';
@@ -191,7 +192,7 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   res.setHeader('Vary', 'Accept');
-  setPublicSeoHtmlCache(res, { sMaxAge: 1800, staleWhileRevalidate: 86400 });
+  setPublicSeoHtmlCache(res, { sMaxAge: 1800, staleWhileRevalidate: 86400, req });
   const rawScore = Number.parseInt(String(query?.score ?? ''), 10);
   const rawGrade = String(query?.grade || '').trim().toUpperCase();
   const validGrades = new Set(['A+', 'A', 'B', 'C', 'D']);
@@ -572,6 +573,16 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot, shareScore 
           label="Embed Smarter.Poker Daily GTO Spot On Your Site Or Blog"
           iframeTitle="Smarter.Poker Daily GTO Spot Widget"
           description="Paste This Zero-Cookie Iframe On Any Poker Blog, Study Group, Or Club Page To Embed Interactive GTO Spots Free."
+        />
+
+        <NextStepSessionChain
+          heading="Continue Training GTO Poker On Smarter.Poker"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+            { href: '/freerolls', label: '5 Free Daily Poker Freerolls' },
+            { href: '/auth/signup?redirect=/daily-spot&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
         />
 
         <SmarterAccountUnlockGate

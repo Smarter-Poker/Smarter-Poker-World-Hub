@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
@@ -398,6 +399,16 @@ export default function UsDailyTournamentsDirectory({
           subtitle="Poker rooms, blogs, and local clubs can embed our free, always-updated national daily tournament directory with zero paywalls."
           embedPath="/daily-tournaments"
           linkText="U.S. Daily Poker Tournaments | Smarter.Poker"
+        />
+
+        <NextStepSessionChain
+          heading="Continue Planning Your Next Poker Tournament"
+          steps={[
+            { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/poker-rooms', label: 'Browse Live U.S. Poker Rooms' },
+            { href: '/auth/signup?redirect=/daily-tournaments&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
         />
 
         <SmarterAccountUnlockGate variant="video-drill" context="daily-tournaments-index" redirectPath="/daily-tournaments" />

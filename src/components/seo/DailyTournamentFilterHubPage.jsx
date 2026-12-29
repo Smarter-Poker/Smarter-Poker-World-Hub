@@ -6,6 +6,7 @@ import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from './SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
 import AiQuickAnswerBox from './AiQuickAnswerBox';
+import NextStepSessionChain from './NextStepSessionChain';
 import SmarterExitIntentOffer from './SmarterExitIntentOffer';
 import { createClient } from '../../lib/supabaseServerClient';
 import { requireServiceRoleKey } from '../../lib/server/serviceRoleKey';
@@ -532,6 +533,16 @@ export default function DailyTournamentFilterHubPage({
             { href: '/daily-tournaments', label: 'All US Daily Tournaments' },
             { href: '/poker-rooms', label: 'Live US Poker Rooms' },
             { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+          ]}
+        />
+
+        <NextStepSessionChain
+          heading="Explore More Live Poker Schedules & Tools"
+          steps={[
+            { href: '/daily-tournaments', label: 'All U.S. Daily Tournaments' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/freerolls', label: '5 Free Daily Poker Freerolls' },
+            { href: `/auth/signup?redirect=/daily-tournaments/${cfg.slug}&src=session-chain`, label: 'Free Account + 500 Diamonds' },
           ]}
         />
 
