@@ -8,7 +8,7 @@
  */
 
 /** PROMO_PLAY_THROUGH_SENDER_TERMS in Club Arena, word for word. */
-const PLAY_THROUGH = 'All Promo Chips Received Can Be Played Right Away. A Promo Can Be Cashed Out Once Four Times The Promo Chips Received Is Paid In Qualifying Fees, Oldest Promo First. Winnings From Promo Chips Can Be Cashed Out Once Four Times All Open Promo Chips Plus Twice Those Winnings Is Paid In Qualifying Fees. Your Own Chips, Deposits And Rakeback Need No Fees Of Their Own, But No Cashout Can Be Requested While Promo Chips In That Club Still Need Fees, Unless Net Deposits There Are More Than The Promo Chips Received.';
+const PLAY_THROUGH = 'All Promo Chips Received Can Be Played Right Away. Before Any Cashout, Pay Four Times All Promo Chips Ever Received In That Club In Qualifying Fees. Every New Promo Credit From Any Source Adds Four Times Its Amount To The Total. Spending, Losing Or Returning Chips Does Not Reduce It. Deposits Do Not Bypass This Rule. To Cash Out Promo Winnings, Pay Twice Those Winnings In Additional Qualifying Fees. Each Fee Counts Only Once.';
 
 export const PROMO_CHIP_RULES = PLAY_THROUGH
   + ' Cashouts Open 14 Days After Signup.'
