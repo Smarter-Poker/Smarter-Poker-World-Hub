@@ -28,6 +28,7 @@ import {
 import {
   VERTICAL_CONFIG,
   buildPrebuiltAssetPath,
+  detectSocialLeadUrgency,
   extractSocialCommentEvents,
   generateRefCode,
   matchCommentKeyword,
@@ -247,9 +248,16 @@ export default async function handler(req, res) {
       }
 
       const dbVertical = toDbGrowthVertical(match.vertical);
+      const urgency = detectSocialLeadUrgency({ text: ev.text });
       const adminNotes = serializeSocialLeadMeta('', {
-        note: match.vertical !== dbVertical ? `[${match.vertical.toUpperCase()}]` : '',
+        note: [
+          urgency.adminTag || '',
+          match.vertical !== dbVertical ? `[${match.vertical.toUpperCase()}]` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
         verticalSubtype: match.vertical !== dbVertical ? match.vertical : null,
+        urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
       });
 
       const syntheticPostUrl = `https://www.${ev.platform}.com/comment/${encodeURIComponent(ev.commentId)}`;
@@ -268,8 +276,9 @@ export default async function handler(req, res) {
             raw_text: ev.text.slice(0, 1000),
             quote_wish: [ev.text.slice(0, 200)],
             why_fit: `Inbound ${ev.platform} keyword trigger: ${match.keyword}`,
-            whale_score: cfg.baseWhaleScore,
+            whale_score: Math.min(100, (cfg.baseWhaleScore || 65) + urgency.whaleBoost),
             lead_tier: cfg.defaultTier,
+            urgency_tier: urgency.urgencyTier,
             outreach_message: dmText,
             prebuilt_asset_path: assetPath,
             admin_notes: adminNotes || null,

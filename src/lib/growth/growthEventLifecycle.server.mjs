@@ -19,6 +19,7 @@ import {
   buildGovernanceSafeSocialDraft,
   buildPoweredByOrganizerUrl,
   detectEventMonthAndAnniversary,
+  detectSocialLeadUrgency,
   draftLeadMessages,
   generateRefCode,
   normalizeHandle,
@@ -532,9 +533,21 @@ function buildSocialDbInsertRow(logicalDraft) {
   const dbVertical = toDbGrowthVertical(logicalDraft.vertical);
   const dbPlatform = toDbSocialPlatform(logicalDraft.platform);
   const approvalDraft = buildGovernanceSafeSocialDraft(logicalDraft);
+  const urgency = detectSocialLeadUrgency({
+    text: logicalDraft.raw_text || '',
+    publishedAt: logicalDraft.published_at || null,
+    referenceDate: logicalDraft.reference_date || null,
+  });
+  const noteParts = [];
+  if (urgency.adminTag) noteParts.push(urgency.adminTag);
+  if (typeof logicalDraft.note === 'string' && logicalDraft.note.trim()) {
+    noteParts.push(logicalDraft.note.trim());
+  }
   const adminNotes = serializeSocialLeadMeta('', {
+    note: noteParts.join(' '),
     originalPlatform: logicalDraft.platform !== dbPlatform ? logicalDraft.platform : null,
     verticalSubtype: logicalDraft.vertical !== dbVertical ? logicalDraft.vertical : null,
+    urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
     approvalDraftText: approvalDraft,
   });
   return {
@@ -554,6 +567,7 @@ function buildSocialDbInsertRow(logicalDraft) {
     why_fit: logicalDraft.why_fit,
     whale_score: logicalDraft.whale_score,
     lead_tier: logicalDraft.lead_tier,
+    urgency_tier: urgency.urgencyTier,
     event_month: logicalDraft.event_month ?? null,
     next_anniversary_remind_at: logicalDraft.next_anniversary_remind_at ?? null,
     search_query: logicalDraft.search_query,
@@ -616,10 +630,15 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       seenKey.add(dedupKey);
 
       const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      const redditPublishedAt = Number.isFinite(Number(post.created_utc))
+        ? new Date(Number(post.created_utc) * 1000)
+        : null;
       const { whaleScore, leadTier } = scoreSocialLead({
         vertical,
         rawText,
         quoteProblem: quoteCheck.verified.problem,
+        publishedAt: redditPublishedAt,
+        referenceDate: refDate,
       });
       const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
       const refCode = generateRefCode();
@@ -642,6 +661,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
           author_url: sanitizeHttpUrl(`https://www.reddit.com/user/${encodeURIComponent(author)}`, 300),
           post_url: postUrl,
           raw_text: rawText,
+          published_at: redditPublishedAt,
+          reference_date: refDate,
           quote_problem: quoteCheck.verified.problem,
           quote_wish: [],
           quote_objection: [],
@@ -698,10 +719,13 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
       seenKey.add(dedupKey);
 
       const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      const reviewPublishedAt = entry?.updated?.label || null;
       const { whaleScore, leadTier } = scoreSocialLead({
         vertical,
         rawText: `${feed.appName} ${rawText}`,
         quoteProblem: quoteCheck.verified.problem,
+        publishedAt: reviewPublishedAt,
+        referenceDate: refDate,
       });
       const refCode = generateRefCode();
       const drafted = draftLeadMessages({
@@ -723,6 +747,8 @@ export async function runHourlyPublicLeadHarvesterAndDigest(
           author_url: null,
           post_url: postUrl,
           raw_text: rawText,
+          published_at: reviewPublishedAt,
+          reference_date: refDate,
           quote_problem: quoteCheck.verified.problem,
           quote_wish: [],
           quote_objection: [],
@@ -1189,11 +1215,11 @@ export async function runMorningLeadOutreachPlaybook(
         supabase
           .from('growth_social_leads')
           .select(
-            'id, ref_code, vertical, platform, author_handle, post_url, whale_score, quote_problem, quote_wish, prebuilt_asset_path, admin_notes'
+            'id, ref_code, vertical, platform, author_handle, post_url, raw_text, created_at, whale_score, quote_problem, quote_wish, prebuilt_asset_path, admin_notes'
           )
           .eq('status', 'found')
           .order('whale_score', { ascending: false })
-          .limit(30)
+          .limit(40)
       )
       .catch(() => ({ data: [], error: null })),
     Promise.resolve()
@@ -1279,10 +1305,26 @@ export async function runMorningLeadOutreachPlaybook(
     .sort((a, b) => Number(b.whale_score || 0) - Number(a.whale_score || 0))
     .slice(0, 10);
 
+  const socialUrgencyRank = (proj, rawRow) => {
+    const rawNotes = `${String(proj?.admin_notes || '')} ${String(rawRow?.admin_notes || '')}`;
+    if (proj?.urgency_tier === 'urgent_tonight' || /\[URGENT-TONIGHT\]/i.test(rawNotes)) return 2;
+    if (proj?.urgency_tier === 'this_weekend' || /\[THIS-WEEKEND\]/i.test(rawNotes)) return 1;
+    return 0;
+  };
+
   const socialDrafts = (!draftsRes?.error && Array.isArray(draftsRes?.data) ? draftsRes.data : [])
     .map((raw) => ({ raw, projected: projectSocialLeadRow(raw) }))
     .filter(({ projected }) => !projected.morning_playbook_included_at)
+    .sort(
+      (a, b) =>
+        socialUrgencyRank(b.projected, b.raw) - socialUrgencyRank(a.projected, a.raw) ||
+        Number(b.projected.whale_score || 0) - Number(a.projected.whale_score || 0)
+    )
     .slice(0, 10);
+
+  const urgentTonightCount = socialDrafts.filter(
+    ({ projected, raw }) => socialUrgencyRank(projected, raw) === 2
+  ).length;
 
   const charityRenewals = !renewalsRes?.error && Array.isArray(renewalsRes?.data) ? renewalsRes.data : [];
   const roiLeaderboard = buildClosedLoopRoiLeaderboard(
@@ -1318,6 +1360,7 @@ export async function runMorningLeadOutreachPlaybook(
       playbookSent: false,
       topWhalesCount: topWhales.length,
       socialDraftsCount: socialDrafts.length,
+      urgentTonightCount,
       charityRenewalsCount: charityRenewals.length,
       roiLeaderboard,
       pipelineHealth,
@@ -1375,12 +1418,19 @@ export async function runMorningLeadOutreachPlaybook(
 
     const draftsHtml = socialDrafts.length
       ? socialDrafts
-          .map(({ projected: d }) => {
+          .map(({ projected: d, raw }) => {
             const triage = buildOwnerTriageActionUrls('social', d.id);
             const draft = sanitizeDashes(d.approval_draft_text || buildGovernanceSafeSocialDraft(d));
+            const uRank = socialUrgencyRank(d, raw);
+            const urgencyBadgeHtml =
+              uRank === 2
+                ? '<span style="display:inline-block;padding:2px 8px;margin-right:8px;background:#10b981;color:#060d1a;font-size:11px;font-weight:900;">[URGENT-TONIGHT]</span>'
+                : uRank === 1
+                  ? '<span style="display:inline-block;padding:2px 8px;margin-right:8px;background:#1d4ed8;color:#f8fafc;font-size:11px;font-weight:800;">[THIS-WEEKEND]</span>'
+                  : '';
             return [
               '<div style="background:#081121;border:1px solid #1e293b;padding:12px 14px;margin-bottom:8px;">',
-              `<div style="font-size:13px;font-weight:800;color:#f8fafc;">@${escapeHtml(d.author_handle)} (${escapeHtml(d.platform)} | Score ${Number(d.whale_score || 60)})</div>`,
+              `<div style="font-size:13px;font-weight:800;color:#f8fafc;">${urgencyBadgeHtml}@${escapeHtml(d.author_handle)} (${escapeHtml(d.platform)} | Score ${Number(d.whale_score || 60)})</div>`,
               `<div style="font-size:12px;color:#cbd5e1;margin:6px 0;">${escapeHtml(draft)}</div>`,
               `<a href="${escapeHtml(d.post_url)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Open Thread</a>`,
               `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;margin-right:10px;">Mark Contacted</a>`,
@@ -1485,6 +1535,7 @@ export async function runMorningLeadOutreachPlaybook(
     bellOk: Boolean(notifyRes?.ok),
     topWhalesCount: topWhales.length,
     socialDraftsCount: socialDrafts.length,
+    urgentTonightCount,
     charityRenewalsCount: charityRenewals.length,
     roiLeaderboard,
     pipelineHealth,

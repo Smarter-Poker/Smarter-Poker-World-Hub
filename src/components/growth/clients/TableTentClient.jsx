@@ -13,18 +13,51 @@ const LANG_OPTIONS = [
   { code: 'pt', label: 'Portugues' },
 ];
 
-export default function PrintableTableTentPage() {
+const TDA_FLOOR_RULES_BY_LANG = Object.freeze({
+  en: [
+    'Big Blind Ante Posts First: Big Blind Covers Its Blind Before The Ante When Short-Stacked.',
+    'Verbal Declarations In Turn Are Binding; Unannounced Chips Must Reach 50% Minimum Raise.',
+    'One Player To A Hand: Never Discuss Or Expose Folded Cards While Live Action Continues.',
+    'No String Bets: Announce Your Total Raise Amount Clearly Or Push Chips In One Motion.',
+    'Odd Chips In Split Pots Go To The First Active Player Left Of The Dealer Button.',
+    'Phones Off The Felt Once Cards Are Viewed; Table All Cards Promptly To Claim Showdown Pots.',
+  ],
+  es: [
+    'Ante De Ciega Grande Primero: La Ciega Grande Cubre Su Ciega Antes Del Ante Si Esta Corto.',
+    'Declaracion Verbal En Turno Es Obligatoria; Fichas Sin Anuncio Requieren 50% De Subida Minima.',
+    'Un Jugador Por Mano: Prohibido Mostrar O Comentar Cartas Foldeadas Con Accion En Curso.',
+    'Sin Apuestas En Cadena (String Bets): Anuncia El Monto Total O Mueve Fichas En Un Solo Gesto.',
+    'Fichas Impares En Botes Divididos Van Al Primer Jugador Activo A La Izquierda Del Boton.',
+    'Telefono Fuera Del Paño Al Mirar Tus Cartas; Muestra Ambas Cartas Para Reclamar El Bote.',
+  ],
+  pt: [
+    'Big Blind Ante Primeiro: O Big Blind Cobre O Blind Antes Do Ante Quando Estiver Short-Stack.',
+    'Declaracao Verbal Na Vez E Vinculante; Fichas Sem Anuncio Exigem 50% Do Raise Minimo.',
+    'Um Jogador Por Mao: Nao Mostre Nem Comente Cartas Descartadas Com Acao Em Andamento.',
+    'Sem String Bet: Anuncie O Valor Total Do Raise Ou Avance As Fichas Em Um Unico Movimento.',
+    'Fichas Impares Em Potes Divididos Vao Para O Primeiro Jogador Ativo A Esquerda Do Botao.',
+    'Celular Fora Do Feltro Ao Olhar As Cartas; Mostre Todas As Cartas No Showdown Para Vencer.',
+  ],
+});
+
+export default function PrintableTableTentPage({
+  initialCode = 'HG-LIVE01',
+  initialLang = 'en',
+}) {
   const router = useRouter();
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState(normalizeGrowthLang(initialLang));
   const [table, setTable] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Toggle between 'web' (`/table-scan/${code}`) and 'sms' (`sms:...?body=JOIN%20${code}`)
   const [qrMode, setQrMode] = useState('web');
   const [cobrandSubtitle, setCobrandSubtitle] = useState('');
   const [packetTableCount, setPacketTableCount] = useState(1);
+  const [includeTdaPlacard, setIncludeTdaPlacard] = useState(true);
 
-  const rawCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
+  const rawCode =
+    typeof router.query.code === 'string' && router.query.code.trim()
+      ? router.query.code.trim().toUpperCase()
+      : initialCode;
   const activeCode = table?.tableCode || rawCode || 'HG-LIVE01';
 
   const isEs = lang === 'es';
@@ -60,7 +93,9 @@ export default function PrintableTableTentPage() {
 
   useEffect(() => {
     if (!router.isReady) return;
-    setLang(normalizeGrowthLang(router.query.lang));
+    if (router.query.lang) {
+      setLang(normalizeGrowthLang(router.query.lang));
+    }
     if (typeof router.query.brand === 'string' && router.query.brand.trim()) {
       setCobrandSubtitle(router.query.brand.trim());
     }
@@ -72,7 +107,7 @@ export default function PrintableTableTentPage() {
       setPacketTableCount(count);
     }
     if (rawCode) {
-      fetchTableDetails(rawCode);
+      void fetchTableDetails(rawCode);
     } else {
       setLoading(false);
     }
@@ -120,7 +155,8 @@ export default function PrintableTableTentPage() {
     return map;
   }, [table?.sponsorSlots, table?.sponsor_slots]);
 
-  const scanUrl = `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}`;
+  const langSuffix = lang === 'es' || lang === 'pt' ? `&lang=${lang}` : '';
+  const scanUrl = `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}?src=qr_tent${langSuffix}`;
   const inboundDest = String(table?.inboundSmsNumber || '').replace(/[^\d+]/g, '');
   const smsQrPayload = inboundDest
     ? `sms:${inboundDest}?body=JOIN%20${encodeURIComponent(activeCode)}`
@@ -132,8 +168,8 @@ export default function PrintableTableTentPage() {
     try {
       return renderQrSvgString(activeQrPayload, {
         margin: 4,
-        pixelSize: 268,
-        darkColor: '#070b14',
+        pixelSize: 264,
+        darkColor: '#060d1a',
         lightColor: '#ffffff',
       });
     } catch {
@@ -148,10 +184,13 @@ export default function PrintableTableTentPage() {
       'Reloj De Torneo En Vivo Y Check-In De Mesa',
       'Relogio De Torneio Ao Vivo E Check-In De Mesa'
     );
-  const displayHost = table?.hostName || 'Smarter.Poker Host';
+  const displayHost =
+    table?.hostName ||
+    tr('Smarter.Poker Official Floor', 'Anfitrion Oficial Smarter.Poker', 'Organizador Oficial Smarter.Poker');
   const locationLine = [table?.city, table?.state].filter(Boolean).join(', ');
   const activeBrand = cobrandSubtitle.trim() || table?.cobrandVendorName || '';
   const topLevels = Array.isArray(table?.blindLevels) ? table.blindLevels.slice(0, 4) : [];
+  const tdaRules = TDA_FLOOR_RULES_BY_LANG[lang] || TDA_FLOOR_RULES_BY_LANG.en;
 
   const safePacketCount = Math.max(1, Math.min(30, Math.round(Number(packetTableCount) || 1)));
   const packetNumbers = useMemo(
@@ -171,15 +210,14 @@ export default function PrintableTableTentPage() {
 
   return (
     <>
-
-      <style jsx global>{`
+      <style>{`
         @media print {
           @page {
             margin: 0.4in;
           }
           body {
             background: #ffffff !important;
-            color: #070b14 !important;
+            color: #060d1a !important;
             margin: 0 !important;
             padding: 0 !important;
           }
@@ -193,7 +231,7 @@ export default function PrintableTableTentPage() {
           }
           .tent-printable-card {
             box-shadow: none !important;
-            border: 3px solid #070b14 !important;
+            border: 3px solid #060d1a !important;
             margin: 0 auto !important;
             page-break-inside: avoid;
             break-inside: avoid;
@@ -209,21 +247,24 @@ export default function PrintableTableTentPage() {
         className="tent-page-shell"
         style={{
           minHeight: '100vh',
-          background: '#070b14',
+          background: '#060d1a',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
+          boxSizing: 'border-box',
+          maxWidth: '100%',
+          overflowX: 'hidden',
         }}
       >
-        <div style={{ maxWidth: '880px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '880px', margin: '0 auto', minWidth: 0 }}>
           {/* SCREEN TOOLBAR (HIDDEN ON PRINT) */}
           <header
             className="no-print"
             style={{
               display: 'grid',
               gap: '14px',
-              background: '#111827',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: '#081121',
+              border: '1px solid rgba(148, 184, 224, 0.28)',
               borderRadius: '16px',
               padding: '16px 18px',
               marginBottom: '24px',
@@ -247,11 +288,12 @@ export default function PrintableTableTentPage() {
                     minHeight: '44px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    color: '#e2e8f0',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#cbd5e1',
                     textDecoration: 'none',
-                    fontWeight: 700,
-                    fontSize: '14px',
+                    fontWeight: 800,
+                    fontSize: '13.5px',
                   }}
                 >
                   {tr('<- Back To Setup', '<- Volver Al Panel', '<- Voltar Ao Painel')}
@@ -265,12 +307,12 @@ export default function PrintableTableTentPage() {
                     minHeight: '44px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    color: '#34d399',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    color: '#10b981',
                     textDecoration: 'none',
                     fontWeight: 800,
-                    fontSize: '14px',
+                    fontSize: '13.5px',
                   }}
                 >
                   {tr('Preview Player Pocket Clock', 'Probar Vista Del Jugador', 'Testar Visao Do Jogador')}
@@ -284,15 +326,15 @@ export default function PrintableTableTentPage() {
                     minHeight: '44px',
                     padding: '0 14px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(56, 189, 248, 0.4)',
-                    background: 'rgba(56, 189, 248, 0.12)',
-                    color: '#38bdf8',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: '#1d4ed8',
+                    color: '#f8fafc',
                     textDecoration: 'none',
                     fontWeight: 800,
-                    fontSize: '14px',
+                    fontSize: '13.5px',
                   }}
                 >
-                  4K TV Clock Display
+                  {tr('4K TV Clock Display', 'Pantalla TV 4K', 'Tela Smart TV 4K')}
                 </Link>
               </div>
 
@@ -303,8 +345,8 @@ export default function PrintableTableTentPage() {
                   style={{
                     display: 'inline-flex',
                     borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.16)',
-                    background: '#070b14',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
                     padding: '2px',
                     gap: '3px',
                   }}
@@ -321,8 +363,8 @@ export default function PrintableTableTentPage() {
                           padding: '0 10px',
                           borderRadius: '8px',
                           border: 'none',
-                          background: active ? '#00d4ff' : 'transparent',
-                          color: active ? '#070b14' : '#cbd5e1',
+                          background: active ? '#1d4ed8' : 'transparent',
+                          color: active ? '#f8fafc' : '#cbd5e1',
                           fontWeight: 800,
                           fontSize: '12.5px',
                           cursor: 'pointer',
@@ -344,36 +386,48 @@ export default function PrintableTableTentPage() {
                     padding: '0 20px',
                     borderRadius: '12px',
                     border: 'none',
-                    background: 'linear-gradient(135deg, #10b981, #34d399)',
-                    color: '#070b14',
+                    background: '#10b981',
+                    color: '#060d1a',
                     fontWeight: 900,
-                    fontSize: '15px',
+                    fontSize: '14.5px',
                     cursor: 'pointer',
                   }}
                 >
                   {safePacketCount > 1
-                    ? `Print All ${safePacketCount} Table-Tents / Save PDF`
-                    : tr('Print Table-Tent / Save PDF', 'Imprimir Carpa / Guardar PDF', 'Imprimir Cartao / Salvar PDF')}
+                    ? tr(
+                        `Print All ${safePacketCount} Table-Tents / Save PDF`,
+                        `Imprimir ${safePacketCount} Carpas De Mesa / PDF`,
+                        `Imprimir ${safePacketCount} Cartoes De Mesa / PDF`
+                      )
+                    : tr(
+                        'Print Table-Tent / Save PDF',
+                        'Imprimir Carpa / Guardar PDF',
+                        'Imprimir Cartao / Salvar PDF'
+                      )}
                 </button>
               </div>
             </div>
 
-            {/* QR MODE TOGGLE + MULTI-TABLE TENT PACKET + WHITE-LABEL CO-BRAND INPUT */}
+            {/* QR MODE TOGGLE + MULTI-TABLE TENT PACKET + TDA PLACARD + CO-BRAND INPUT */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
                 gap: '12px',
                 paddingTop: '12px',
-                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                borderTop: '1px solid rgba(148, 184, 224, 0.18)',
                 alignItems: 'end',
               }}
             >
               <div>
                 <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
-                  Select Smartphone Scan QR Action Mode
+                  {tr(
+                    'Select Smartphone Scan QR Action Mode',
+                    'Modo De Escaneo QR Para Jugadores',
+                    'Modo De Leitura QR Para Jogadores'
+                  )}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px' }}>
                   <button
                     type="button"
                     onClick={() => setQrMode('web')}
@@ -381,15 +435,15 @@ export default function PrintableTableTentPage() {
                       minHeight: '44px',
                       padding: '0 10px',
                       borderRadius: '10px',
-                      border: qrMode === 'web' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                      background: qrMode === 'web' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
-                      color: qrMode === 'web' ? '#34d399' : '#cbd5e1',
+                      border: qrMode === 'web' ? '2px solid #10b981' : '1px solid rgba(148, 184, 224, 0.28)',
+                      background: qrMode === 'web' ? 'rgba(16, 185, 129, 0.18)' : '#060d1a',
+                      color: qrMode === 'web' ? '#10b981' : '#cbd5e1',
                       fontWeight: 800,
                       fontSize: '12.5px',
                       cursor: 'pointer',
                     }}
                   >
-                    Web Browser QR Mode
+                    {tr('Web Browser QR Mode', 'Modo Web QR', 'Modo Web QR')}
                   </button>
 
                   <button
@@ -399,26 +453,30 @@ export default function PrintableTableTentPage() {
                       minHeight: '44px',
                       padding: '0 10px',
                       borderRadius: '10px',
-                      border: qrMode === 'sms' ? '2px solid #00d4ff' : '1px solid rgba(255, 255, 255, 0.16)',
-                      background: qrMode === 'sms' ? 'rgba(0, 212, 255, 0.16)' : '#070b14',
-                      color: qrMode === 'sms' ? '#38bdf8' : '#cbd5e1',
+                      border: qrMode === 'sms' ? '2px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+                      background: qrMode === 'sms' ? '#1d4ed8' : '#060d1a',
+                      color: qrMode === 'sms' ? '#f8fafc' : '#cbd5e1',
                       fontWeight: 800,
                       fontSize: '12.5px',
                       cursor: 'pointer',
                     }}
                   >
-                    1.5-Second Text-Message QR Mode
+                    {tr('1.5s Text-Message QR', 'Modo SMS Rapido', 'Modo SMS Rapido')}
                   </button>
                 </div>
               </div>
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <label htmlFor="tent-packet-count" style={{ fontSize: '12.5px', fontWeight: 800, color: '#34d399' }}>
-                    {`Multi-Table Tent Packet (Tables 1 To ${safePacketCount})`}
+                  <label htmlFor="tent-packet-count" style={{ fontSize: '12.5px', fontWeight: 800, color: '#10b981' }}>
+                    {tr(
+                      `Multi-Table Tent Packet (1 To ${safePacketCount})`,
+                      `Paquete De Mesas (1 A ${safePacketCount})`,
+                      `Pacote De Mesas (1 A ${safePacketCount})`
+                    )}
                   </label>
-                  <span style={{ fontSize: '12.5px', fontWeight: 900, color: '#ffffff' }}>
-                    {`${safePacketCount} ${safePacketCount === 1 ? 'Table' : 'Tables'}`}
+                  <span style={{ fontSize: '12.5px', fontWeight: 900, color: '#f8fafc' }}>
+                    {`${safePacketCount}`}
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -429,7 +487,7 @@ export default function PrintableTableTentPage() {
                     max="30"
                     value={safePacketCount}
                     onChange={(e) => setPacketTableCount(Number(e.target.value))}
-                    style={{ flex: 1, accentColor: '#10b981', cursor: 'pointer' }}
+                    style={{ flex: 1, accentColor: '#10b981', cursor: 'pointer', fontSize: '16px' }}
                   />
                   <input
                     type="number"
@@ -437,14 +495,16 @@ export default function PrintableTableTentPage() {
                     max="30"
                     aria-label="Number Of Numbered Table Tents In Packet"
                     value={safePacketCount}
-                    onChange={(e) => setPacketTableCount(Math.max(1, Math.min(30, Number(e.target.value) || 1)))}
+                    onChange={(e) =>
+                      setPacketTableCount(Math.max(1, Math.min(30, Number(e.target.value) || 1)))
+                    }
                     style={{
                       width: '64px',
                       minHeight: '44px',
                       borderRadius: '10px',
                       border: '1px solid rgba(16, 185, 129, 0.45)',
-                      background: '#070b14',
-                      color: '#ffffff',
+                      background: '#060d1a',
+                      color: '#f8fafc',
                       padding: '0 10px',
                       fontSize: '16px',
                       fontWeight: 800,
@@ -459,21 +519,25 @@ export default function PrintableTableTentPage() {
                   htmlFor="tent-cobrand"
                   style={{ display: 'block', fontSize: '12.5px', fontWeight: 800, color: '#cbd5e1', marginBottom: '6px' }}
                 >
-                  {'Co-Brand Vendor, Sponsor, Or Club Subtitle (Optional)'}
+                  {tr(
+                    'Co-Brand Vendor Or Sponsor Subtitle',
+                    'Marca O Patrocinador Co-Brandeado',
+                    'Marca Ou Patrocinador Co-Branded'
+                  )}
                 </label>
                 <input
                   id="tent-cobrand"
                   type="text"
                   value={cobrandSubtitle}
                   onChange={(e) => setCobrandSubtitle(e.target.value)}
-                  placeholder="Ace High Casino Rentals Or Sponsor Brand"
+                  placeholder="Ace High Rentals Or Sponsor Brand"
                   style={{
                     width: '100%',
                     minHeight: '44px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.18)',
-                    background: '#070b14',
-                    color: '#ffffff',
+                    border: '1px solid rgba(148, 184, 224, 0.28)',
+                    background: '#060d1a',
+                    color: '#f8fafc',
                     padding: '0 12px',
                     fontSize: '16px',
                     boxSizing: 'border-box',
@@ -481,16 +545,50 @@ export default function PrintableTableTentPage() {
                 />
               </div>
             </div>
+
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '13px',
+                fontWeight: 800,
+                color: '#cbd5e1',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={includeTdaPlacard}
+                onChange={(e) => setIncludeTdaPlacard(e.target.checked)}
+                style={{ width: '18px', height: '18px', accentColor: '#10b981', fontSize: '16px' }}
+              />
+              <span>
+                {tr(
+                  'Include Official TDA Floor Rules Placard On Printed Table-Tents',
+                  'Incluir Reglas Oficiales De Mesa TDA En Cada Carpa Impresa',
+                  'Incluir Regras Oficiais De Mesa TDA Em Cada Cartao Impresso'
+                )}
+              </span>
+            </label>
           </header>
 
-          {/* PRINT-READY HIGH-CONTRAST FOLDED TABLE-TENT PACKET (TABLES 1 TO N) */}
+          {/* PRINT-READY HIGH-CONTRAST TRI-LINGUAL FOLDED TABLE-TENT PACKET */}
           <div style={{ display: 'grid', gap: '28px' }}>
             {packetNumbers.map((tableNum) => {
               const pledgedSponsor = sponsorByTable.get(tableNum) || '';
               const showTableHeader = safePacketCount > 1 || Boolean(pledgedSponsor);
               const tableHeaderBadge = pledgedSponsor
-                ? `Table ${tableNum} - Sponsored By ${pledgedSponsor}`
-                : `Table ${tableNum} Official Check-In`;
+                ? tr(
+                    `Table ${tableNum} - Sponsored By ${pledgedSponsor}`,
+                    `Mesa ${tableNum} - Patrocinada Por ${pledgedSponsor}`,
+                    `Mesa ${tableNum} - Patrocinada Por ${pledgedSponsor}`
+                  )
+                : tr(
+                    `Table ${tableNum} Official Check-In`,
+                    `Mesa ${tableNum} Check-In Oficial`,
+                    `Mesa ${tableNum} Check-In Oficial`
+                  );
               const isLastTent = tableNum === safePacketCount;
 
               return (
@@ -499,10 +597,10 @@ export default function PrintableTableTentPage() {
                   className={`tent-printable-card${isLastTent ? '' : ' tent-page-break'}`}
                   style={{
                     background: '#ffffff',
-                    color: '#070b14',
+                    color: '#060d1a',
                     borderRadius: '20px',
-                    border: '3px solid #070b14',
-                    padding: '28px 28px 26px',
+                    border: '3px solid #060d1a',
+                    padding: '26px 24px 24px',
                     maxWidth: '680px',
                     width: '100%',
                     boxSizing: 'border-box',
@@ -511,69 +609,87 @@ export default function PrintableTableTentPage() {
                     textAlign: 'center',
                   }}
                 >
-                  {/* FOLD GUIDE STRIP FOR TABLE-TENT USE */}
+                  {/* FOLD GUIDE STRIP */}
                   <div
                     style={{
-                      borderBottom: '2px dashed #94a3b8',
+                      borderBottom: '2px dashed #64748b',
                       paddingBottom: '12px',
                       marginBottom: '18px',
                       fontSize: '11.5px',
                       fontWeight: 800,
-                      letterSpacing: '1.2px',
-                      color: '#475569',
+                      letterSpacing: '1.1px',
+                      color: '#334155',
                       textTransform: 'uppercase',
                     }}
                   >
-                    Optional Tent Fold Line | Fold For Poker Table Or Post At Check-In Desk
+                    {tr(
+                      'Optional Tent Fold Line | Fold For Poker Table Or Post At Check-In Desk',
+                      'Linea De Pliegue Opcional | Doblar Para La Mesa De Poker O Mostrar En Entrada',
+                      'Linha De Dobra Opcional | Dobre Para A Mesa De Poker Ou Fixe Na Recepcao'
+                    )}
                   </div>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      marginBottom: '12px',
+                    }}
+                  >
                     <span
                       style={{
                         display: 'inline-block',
                         padding: '6px 16px',
                         borderRadius: '999px',
-                        border: '2px solid #070b14',
+                        border: '2px solid #060d1a',
                         background: '#f8fafc',
-                        color: '#070b14',
+                        color: '#060d1a',
                         fontSize: '13px',
                         fontWeight: 900,
-                        letterSpacing: '1px',
+                        letterSpacing: '0.8px',
                         textTransform: 'uppercase',
                       }}
                     >
-                      {`OFFICIAL TABLE CODE: ${activeCode}`}
+                      {tr(
+                        `OFFICIAL TABLE CODE: ${activeCode}`,
+                        `CODIGO OFICIAL DE MESA: ${activeCode}`,
+                        `CODIGO OFICIAL DA MESA: ${activeCode}`
+                      )}
                     </span>
 
-                    {showTableHeader && (
+                    {showTableHeader ? (
                       <span
                         style={{
                           display: 'inline-block',
                           padding: '6px 16px',
                           borderRadius: '999px',
-                          border: '2px solid #070b14',
-                          background: '#070b14',
+                          border: '2px solid #060d1a',
+                          background: '#060d1a',
                           color: '#ffffff',
                           fontSize: '13px',
                           fontWeight: 900,
-                          letterSpacing: '0.6px',
+                          letterSpacing: '0.5px',
                         }}
                       >
                         {tableHeaderBadge}
                       </span>
-                    )}
+                    ) : null}
                   </div>
 
                   <h1
                     style={{
                       margin: '0 0 6px',
-                      fontSize: '28px',
+                      fontSize: '27px',
                       lineHeight: 1.18,
                       fontWeight: 900,
-                      color: '#070b14',
+                      color: '#060d1a',
                     }}
                   >
-                    {loading && !table ? 'Loading Table...' : displayTitle}
+                    {loading && !table
+                      ? tr('Loading Table...', 'Cargando Mesa...', 'Carregando Mesa...')
+                      : displayTitle}
                   </h1>
 
                   <div style={{ fontSize: '15px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
@@ -581,7 +697,7 @@ export default function PrintableTableTentPage() {
                     {locationLine ? ` | ${locationLine}` : ''}
                   </div>
 
-                  {(pledgedSponsor || activeBrand) && (
+                  {pledgedSponsor || activeBrand ? (
                     <div
                       style={{
                         display: 'inline-block',
@@ -589,27 +705,37 @@ export default function PrintableTableTentPage() {
                         marginBottom: '8px',
                         padding: '5px 14px',
                         borderRadius: '8px',
-                        border: '2px solid #070b14',
+                        border: '2px solid #060d1a',
                         fontSize: '13.5px',
                         fontWeight: 900,
-                        color: '#070b14',
+                        color: '#060d1a',
                       }}
                     >
                       {pledgedSponsor
-                        ? `Table ${tableNum} - Sponsored By ${pledgedSponsor}`
-                        : `Powered By ${activeBrand} x Smarter.Poker`}
+                        ? tr(
+                            `Table ${tableNum} - Sponsored By ${pledgedSponsor}`,
+                            `Mesa ${tableNum} - Patrocinada Por ${pledgedSponsor}`,
+                            `Mesa ${tableNum} - Patrocinada Por ${pledgedSponsor}`
+                          )
+                        : tr(
+                            `Presented By ${activeBrand} x Smarter.Poker`,
+                            `Presentado Por ${activeBrand} x Smarter.Poker`,
+                            `Apresentado Por ${activeBrand} x Smarter.Poker`
+                          )}
                     </div>
-                  )}
+                  ) : null}
 
                   <div
                     style={{
-                      margin: '16px auto',
-                      padding: '16px',
+                      margin: '14px auto',
+                      padding: '14px',
                       display: 'inline-block',
-                      border: '3px solid #070b14',
+                      border: '3px solid #060d1a',
                       borderRadius: '18px',
                       background: '#ffffff',
                       lineHeight: 0,
+                      maxWidth: '100%',
+                      boxSizing: 'border-box',
                     }}
                     dangerouslySetInnerHTML={{ __html: qrSvg }}
                   />
@@ -617,37 +743,45 @@ export default function PrintableTableTentPage() {
                   <h2
                     style={{
                       margin: '6px auto 8px',
-                      maxWidth: '520px',
-                      fontSize: '21px',
+                      maxWidth: '540px',
+                      fontSize: '20px',
                       lineHeight: 1.25,
                       fontWeight: 900,
-                      color: '#070b14',
+                      color: '#060d1a',
                     }}
                   >
                     {qrMode === 'sms'
-                      ? `Point Camera & Tap Send To Text "JOIN ${activeCode}" In 1.5 Seconds`
-                      : 'Scan For Live Pocket Blind Clock, Seat Assignment & Alerts'}
+                      ? tr(
+                          `Point Camera & Tap Send To Text "JOIN ${activeCode}" In 1.5 Seconds`,
+                          `Apunta Tu Camara Y Toca Enviar Con "JOIN ${activeCode}" En 1.5 Segundos`,
+                          `Aponte A Camera E Toque Enviar Com "JOIN ${activeCode}" Em 1.5 Segundos`
+                        )
+                      : tr(
+                          'Scan For Live Pocket Blind Clock, Seat Assignment & Alerts',
+                          'Escanea Para Ver Reloj De Ciegas En Vivo, Asiento Y Alertas',
+                          'Escaneie Para Relogio De Blinds Ao Vivo, Assento E Alertas'
+                        )}
                   </h2>
 
                   <div
                     style={{
-                      fontSize: '14px',
+                      fontSize: '13.5px',
                       fontWeight: 800,
                       color: '#1e293b',
-                      marginBottom: '16px',
+                      marginBottom: '14px',
                     }}
                   >
-                    {`Smarter.Poker/Table-Scan/${activeCode}`}
+                    {`Smarter.Poker/Table-Scan/${activeCode}?src=qr_tent`}
                   </div>
 
-                  {topLevels.length > 0 && (
+                  {topLevels.length > 0 ? (
                     <div
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: `repeat(${topLevels.length}, 1fr)`,
+                        gridTemplateColumns: `repeat(${topLevels.length}, minmax(0, 1fr))`,
                         gap: '8px',
-                        marginBottom: '16px',
-                        padding: '12px',
+                        marginBottom: '14px',
+                        padding: '10px',
                         borderRadius: '12px',
                         border: '1.5px solid #cbd5e1',
                         background: '#f8fafc',
@@ -655,15 +789,67 @@ export default function PrintableTableTentPage() {
                     >
                       {topLevels.map((lvl) => (
                         <div key={lvl.level} style={{ fontSize: '12.5px' }}>
-                          <div style={{ fontWeight: 900, color: '#070b14' }}>{`Level ${lvl.level}`}</div>
-                          <div style={{ fontWeight: 700, color: '#334155' }}>
-                            {`${Number(lvl.smallBlind || 0).toLocaleString()}/${Number(lvl.bigBlind || 0).toLocaleString()}`}
+                          <div style={{ fontWeight: 900, color: '#060d1a' }}>
+                            {`${tr('Level', 'Nivel', 'Nivel')} ${lvl.level}`}
                           </div>
-                          <div style={{ color: '#64748b' }}>{`${lvl.minutes}m`}</div>
+                          <div style={{ fontWeight: 700, color: '#334155' }}>
+                            {`${Number(lvl.smallBlind || 0).toLocaleString()}/${Number(
+                              lvl.bigBlind || 0
+                            ).toLocaleString()}`}
+                          </div>
+                          <div style={{ color: '#475569' }}>{`${lvl.minutes}m`}</div>
                         </div>
                       ))}
                     </div>
-                  )}
+                  ) : null}
+
+                  {/* TRI-LINGUAL TDA FLOOR RULES PLACARD */}
+                  {includeTdaPlacard ? (
+                    <div
+                      data-testid="tda-floor-rules-placard"
+                      style={{
+                        textAlign: 'left',
+                        marginBottom: '14px',
+                        padding: '12px 14px',
+                        borderRadius: '12px',
+                        border: '2px solid #060d1a',
+                        background: '#f8fafc',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 900,
+                          color: '#060d1a',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.6px',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        {tr(
+                          'Official TDA Poker Floor Etiquette & House Rules',
+                          'Reglas Oficiales De Mesa Y Etiqueta TDA De Poker',
+                          'Regras Oficiais De Mesa E Etiqueta TDA De Poker'
+                        )}
+                      </div>
+                      <ul
+                        style={{
+                          margin: 0,
+                          paddingLeft: '18px',
+                          fontSize: '11.5px',
+                          lineHeight: 1.45,
+                          fontWeight: 700,
+                          color: '#1e293b',
+                          display: 'grid',
+                          gap: '3px',
+                        }}
+                      >
+                        {tdaRules.map((rule, rIdx) => (
+                          <li key={rIdx}>{rule}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
 
                   <div
                     style={{
@@ -679,11 +865,25 @@ export default function PrintableTableTentPage() {
                       color: '#334155',
                     }}
                   >
-                    <span>Powered By Smarter.Poker</span>
+                    <span>
+                      {tr(
+                        'Powered By Smarter.Poker',
+                        'Impulsado Por Smarter.Poker',
+                        'Desenvolvido Por Smarter.Poker'
+                      )}
+                    </span>
                     <span>
                       {qrMode === 'sms'
-                        ? '1.5-Second SMS Seat Check-In & Pocket Clock'
-                        : 'Synchronized Pocket Blind Clock & Seat Waitlist'}
+                        ? tr(
+                            '1.5-Second SMS Seat Check-In & Pocket Clock',
+                            'Check-In Por SMS En 1.5s Y Reloj De Bolsillo',
+                            'Check-In Por SMS Em 1.5s E Relogio De Bolso'
+                          )
+                        : tr(
+                            'Synchronized Pocket Blind Clock & Seat Waitlist',
+                            'Reloj De Ciegas Sincronizado Y Lista De Espera',
+                            'Relogio De Blinds Sincronizado E Fila De Espera'
+                          )}
                     </span>
                   </div>
                 </article>
@@ -691,7 +891,6 @@ export default function PrintableTableTentPage() {
             })}
           </div>
 
-          {/* SCREEN POWERED BY UTM FOOTER */}
           <footer
             className="no-print"
             style={{
@@ -708,7 +907,11 @@ export default function PrintableTableTentPage() {
                 textDecoration: 'none',
               }}
             >
-              Powered By Smarter.Poker - Run Free Smart TV Poker Clocks & Printable QR Table-Tents
+              {tr(
+                'Powered By Smarter.Poker - Run No-Cost Smart TV Poker Clocks & Printable QR Table-Tents',
+                'Impulsado Por Smarter.Poker - Relojes De Poker Para Smart TV Y Carpas QR Sin Costo',
+                'Smarter.Poker - Relogios De Poker Para Smart TV E Cartoes QR De Mesa Sem Custo'
+              )}
             </a>
           </footer>
         </div>

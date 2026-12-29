@@ -44,6 +44,15 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   const [emailSuggestion, setEmailSuggestion] = useState('');
   const [submittedResult, setSubmittedResult] = useState(null);
   const [discordCopied, setDiscordCopied] = useState(false);
+  const [showSponsorReport, setShowSponsorReport] = useState(false);
+  const [liveClockMetrics, setLiveClockMetrics] = useState({
+    qrScansTotal: 0,
+    qrScansBySurface: {},
+    seatsTaken: 0,
+    totalEntrants: 0,
+    rebuyCount: 0,
+    sponsorBanners: [],
+  });
 
   const slug = (
     typeof router.query.slug === 'string' && router.query.slug.trim()
@@ -146,6 +155,35 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
   useEffect(() => {
     setSelectedTableNumber(firstUnsponsoredTable);
   }, [firstUnsponsoredTable]);
+
+  useEffect(() => {
+    const code = eventData?.table_code;
+    if (!code) return undefined;
+    let cancelled = false;
+    fetch(`/api/growth/clock-sync?code=${encodeURIComponent(code)}`)
+      .then((r) => r.json().catch(() => ({})))
+      .then((body) => {
+        if (cancelled || !body?.ok) return;
+        const clk = body.clock || {};
+        const meta = clk.metadata || {};
+        const bySurf =
+          (body.qrScansBySurface && typeof body.qrScansBySurface === 'object' ? body.qrScansBySurface : null) ||
+          (meta.qr_scans_by_surface && typeof meta.qr_scans_by_surface === 'object' ? meta.qr_scans_by_surface : {});
+        const sumSurf = Object.values(bySurf).reduce((a, v) => a + (Number(v) || 0), 0);
+        setLiveClockMetrics({
+          qrScansTotal: Math.max(Number(body.qrScansTotal ?? meta.qr_scans_total ?? 0), sumSurf),
+          qrScansBySurface: bySurf,
+          seatsTaken: Number(body.seatsTaken || 0),
+          totalEntrants: Number(clk.total_entrants || 0),
+          rebuyCount: Number(body.rebuyCount ?? clk.rebuy_count ?? meta.rebuy_count ?? 0),
+          sponsorBanners: Array.isArray(clk.sponsor_banners) ? clk.sponsor_banners : [],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [eventData?.table_code]);
 
   const qrSvg = useMemo(() => {
     const code = eventData?.table_code;
@@ -312,15 +350,32 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
 
   return (
     <>
+      <style>{`
+        @media print {
+          body { background: #ffffff !important; color: #060d1a !important; }
+          .ce-no-print { display: none !important; }
+          .ce-sponsor-print-report {
+            display: block !important;
+            background: #ffffff !important;
+            color: #060d1a !important;
+            border: 2px solid #060d1a !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+          }
+        }
+      `}</style>
 
       <div
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(0, 212, 255, 0.12), transparent 42%), #070b14',
+            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 44%), radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 42%), #060d1a',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           padding: '20px 16px 64px',
+          boxSizing: 'border-box',
+          maxWidth: '100%',
+          overflowX: 'hidden',
         }}
       >
         <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
@@ -648,8 +703,8 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                       minHeight: '42px',
                       padding: '0 14px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(255, 255, 255, 0.16)',
-                      background: '#070b14',
+                      border: '1px solid rgba(148, 184, 224, 0.28)',
+                      background: '#060d1a',
                       color: '#f8fafc',
                       fontWeight: 800,
                       fontSize: '13px',
@@ -658,8 +713,186 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                   >
                     {discordCopied ? 'Discord Card Copied!' : 'Copy Discord Card'}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSponsorReport((v) => !v)}
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: showSponsorReport ? '#1d4ed8' : '#081121',
+                      color: '#f8fafc',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {showSponsorReport ? 'Hide Sponsor Report' : 'Print Sponsor Impact Report'}
+                  </button>
                 </div>
               </section>
+
+              {/* PRINTABLE 1-PAGE POST-EVENT SPONSOR IMPACT & QR IMPRESSIONS REPORT */}
+              {showSponsorReport ? (
+                <section
+                  aria-label="Printable Charity Sponsor Impact Report"
+                  className="ce-sponsor-print-report"
+                  style={{
+                    background: '#081121',
+                    border: '2px solid #38bdf8',
+                    borderRadius: '18px',
+                    padding: '22px',
+                    marginBottom: '22px',
+                    display: 'grid',
+                    gap: '16px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '12px',
+                      borderBottom: '1px solid rgba(148, 184, 224, 0.28)',
+                      paddingBottom: '14px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                        Verified Post-Event Sponsor Impact &amp; QR Impressions Report
+                      </div>
+                      <h2 style={{ margin: '4px 0 2px', fontSize: '21px', fontWeight: 900 }}>
+                        {`${eventData.event_title} - ${eventData.organization_name}`}
+                      </h2>
+                      <div style={{ fontSize: '13px', color: '#cbd5e1' }}>
+                        {`Table Code: ${eventData.table_code || 'CH-EVENT'} · ${[eventData.city, eventData.state].filter(Boolean).join(', ') || 'Official Charity Gala'}`}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="ce-no-print"
+                      onClick={() => {
+                        if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                          window.print();
+                        }
+                      }}
+                      style={{
+                        minHeight: '46px',
+                        padding: '0 20px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        fontWeight: 900,
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Print 1-Page Sponsor Report / Save PDF
+                    </button>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
+                      gap: '12px',
+                    }}
+                  >
+                    <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.26)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                        Verified QR Scans
+                      </div>
+                      <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                        {liveClockMetrics.qrScansTotal}
+                      </div>
+                    </div>
+
+                    <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.26)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                        Confirmed Seats &amp; RSVPs
+                      </div>
+                      <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                        {Math.max(Number(eventData.rsvp_player_count || 0), liveClockMetrics.seatsTaken)}
+                      </div>
+                    </div>
+
+                    <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.26)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
+                        Entrants &amp; Rebuys
+                      </div>
+                      <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                        {`${Math.max(Number(eventData.expected_players || 0), liveClockMetrics.totalEntrants)} + ${liveClockMetrics.rebuyCount} Rebuys`}
+                      </div>
+                    </div>
+
+                    <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.26)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                        Sponsored Tables
+                      </div>
+                      <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                        {`${Math.max(Number(eventData.sponsor_pledge_count || 0), sponsorByTable.size)} / ${totalTables}`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                      gap: '14px',
+                    }}
+                  >
+                    <div style={{ background: '#060d1a', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#38bdf8', marginBottom: '8px' }}>
+                        QR Impressions By Surface
+                      </div>
+                      <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>4K Projector &amp; TV Bug</span>
+                          <strong>{Number(liveClockMetrics.qrScansBySurface?.tv_bug || 0)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Printed Sponsor Table-Tents</span>
+                          <strong>{Number(liveClockMetrics.qrScansBySurface?.qr_tent || 0)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Livestream OBS Overlay</span>
+                          <strong>{Number(liveClockMetrics.qrScansBySurface?.obs_overlay || 0)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Direct Donor Page &amp; Group Shares</span>
+                          <strong>{Number(liveClockMetrics.qrScansBySurface?.direct || 0)}</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ background: '#060d1a', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#10b981', marginBottom: '8px' }}>
+                        Official Table-Sponsor Roster
+                      </div>
+                      {sponsorByTable.size === 0 ? (
+                        <div style={{ fontSize: '13px', color: '#cbd5e1' }}>
+                          Table Sponsorship Slots Open For Brand Placement Across All {totalTables} Tables.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+                          {[...sponsorByTable.entries()].map(([tNum, bizName]) => (
+                            <div key={tNum} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                              <span>{`Table #${tNum}`}</span>
+                              <strong>{bizName}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              ) : null}
 
               {/* LIVE RSVP & SPONSOR COUNTERS */}
               <section
@@ -853,7 +1086,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 285px), 1fr))',
                   gap: '22px',
                   alignItems: 'start',
                 }}
@@ -1390,7 +1623,7 @@ export default function PublicCharityEventPage({ initialEvent = null, initialSlu
                 textDecoration: 'none',
               }}
             >
-              Powered By Smarter.Poker - Run Your Own Free Charity Poker Night
+              Powered By Smarter.Poker - Run Your Own No-Cost Charity Poker Night
             </a>
           </footer>
         </div>

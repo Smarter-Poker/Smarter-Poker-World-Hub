@@ -73,6 +73,9 @@ export default function StartBarLeaguePage() {
   const [displayName, setDisplayName] = useState('');
   const [city, setCity] = useState('');
   const [stateCode, setStateCode] = useState('');
+  const [isPublicLeague, setIsPublicLeague] = useState(true);
+  const [circuitCode, setCircuitCode] = useState('');
+  const [qualifyingSpots, setQualifyingSpots] = useState(9);
   const [step2Loading, setStep2Loading] = useState(false);
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
@@ -254,6 +257,13 @@ export default function StartBarLeaguePage() {
     setStep2Error('');
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const cleanCircuit = circuitCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      const normalizedCircuit = cleanCircuit
+        ? cleanCircuit.startsWith('CIRCUIT-')
+          ? cleanCircuit
+          : `CIRCUIT-${cleanCircuit}`
+        : '';
+      const safeCutline = [9, 18, 27].includes(Number(qualifyingSpots)) ? Number(qualifyingSpots) : 9;
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -265,6 +275,11 @@ export default function StartBarLeaguePage() {
           organizationName: leagueName.trim() || 'Pub Poker Season League',
           city,
           state: stateCode,
+          isPublicLeague,
+          circuitCode: normalizedCircuit || undefined,
+          leagueCity: city || undefined,
+          leagueState: stateCode || undefined,
+          qualifyingSpots: safeCutline,
           tableCount: plan.tablesPerNight,
           expectedPlayers: plan.avgPlayersPerNight,
           durationHours: 2.5,
@@ -281,6 +296,11 @@ export default function StartBarLeaguePage() {
             seasonWeeks: plan.seasonWeeks,
             estimatedSeasonBarRevenue: plan.estimatedSeasonBarRevenue,
             blindLevels: plan.blindLevels,
+            isPublicLeague,
+            circuitCode: normalizedCircuit || null,
+            leagueCity: city || null,
+            leagueState: stateCode || null,
+            qualifyingSpots: safeCutline,
           },
         }),
       });
@@ -289,6 +309,7 @@ export default function StartBarLeaguePage() {
         setStep2Error(data.error || 'Could Not Save Bar League Venue Profile.');
         return;
       }
+      const syncedCode = data.tableCode || tableCode;
       if (data.tableCode) {
         setTableCode(data.tableCode);
         if (typeof window !== 'undefined' && captureToken) {
@@ -298,6 +319,22 @@ export default function StartBarLeaguePage() {
             /* ignore */
           }
         }
+      }
+      if (syncedCode) {
+        fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            captureToken,
+            tableCode: syncedCode,
+            eventTitle: leagueName.trim() || 'Pub Poker Season League',
+            isPublicLeague,
+            circuitCode: normalizedCircuit || null,
+            leagueCity: city || null,
+            leagueState: stateCode || null,
+            qualifyingSpots: safeCutline,
+          }),
+        }).catch(() => {});
       }
       setStep2Saved(true);
     } catch {
@@ -375,6 +412,25 @@ export default function StartBarLeaguePage() {
             </Link>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <Link
+                href="/leagues"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '42px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(16, 185, 129, 0.42)',
+                  background: 'rgba(16, 185, 129, 0.12)',
+                  color: '#10b981',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                }}
+              >
+                Public Leagues Directory
+              </Link>
               <Link
                 href="/start/casino-vendor"
                 style={{
@@ -545,7 +601,7 @@ export default function StartBarLeaguePage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 285px), 1fr))',
               gap: '22px',
               alignItems: 'start',
             }}
@@ -1172,40 +1228,110 @@ export default function StartBarLeaguePage() {
                         fontSize: '16px',
                       }}
                     />
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.8fr', gap: '8px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 0.8fr)', gap: '8px' }}>
                       <input
                         type="text"
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
-                        placeholder="City"
-                        aria-label="City"
+                        placeholder="League City"
+                        aria-label="League City"
                         style={{
                           minHeight: '44px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(255, 255, 255, 0.16)',
-                          background: '#070b14',
-                          color: '#ffffff',
+                          border: '1px solid rgba(148, 184, 224, 0.28)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
                           padding: '0 12px',
                           fontSize: '16px',
+                          boxSizing: 'border-box',
+                          width: '100%',
                         }}
                       />
                       <input
                         type="text"
                         value={stateCode}
-                        onChange={(e) => setStateCode(e.target.value)}
+                        onChange={(e) => setStateCode(e.target.value.toUpperCase())}
                         placeholder="State"
-                        aria-label="State"
+                        aria-label="League State"
                         style={{
                           minHeight: '44px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(255, 255, 255, 0.16)',
-                          background: '#070b14',
-                          color: '#ffffff',
+                          border: '1px solid rgba(148, 184, 224, 0.28)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
                           padding: '0 12px',
                           fontSize: '16px',
+                          boxSizing: 'border-box',
+                          width: '100%',
                         }}
                       />
                     </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={circuitCode}
+                        onChange={(e) => setCircuitCode(e.target.value.toUpperCase())}
+                        placeholder="Regional Circuit (CIRCUIT-ATX1)"
+                        aria-label="Regional Circuit Code"
+                        style={{
+                          minHeight: '44px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
+                          padding: '0 12px',
+                          fontSize: '16px',
+                          boxSizing: 'border-box',
+                          width: '100%',
+                        }}
+                      />
+
+                      <select
+                        value={qualifyingSpots}
+                        onChange={(e) => setQualifyingSpots(Number(e.target.value) || 9)}
+                        aria-label="Season Playoff Cutline"
+                        style={{
+                          minHeight: '44px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(16, 185, 129, 0.4)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
+                          padding: '0 10px',
+                          fontSize: '16px',
+                          fontWeight: 700,
+                          boxSizing: 'border-box',
+                          width: '100%',
+                        }}
+                      >
+                        <option value={9}>Cutline: Top 9</option>
+                        <option value={18}>Cutline: Top 18</option>
+                        <option value={27}>Cutline: Top 27</option>
+                      </select>
+                    </div>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        background: '#060d1a',
+                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        fontSize: '12.5px',
+                        color: '#cbd5e1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isPublicLeague}
+                        onChange={(e) => setIsPublicLeague(e.target.checked)}
+                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                      />
+                      <span>List League In Public Leagues Directory With Live Standings</span>
+                    </label>
                     <button
                       type="submit"
                       disabled={step2Loading}

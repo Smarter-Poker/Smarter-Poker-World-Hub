@@ -35,6 +35,7 @@ function formatClock(totalSeconds) {
 export default function BigScreenTvSpectatorPage({
   initialCode = 'HG-LIVE01',
   initialLang = 'en',
+  initialObsMode = '',
   initialEventTitle = 'Live Poker Tournament & Seat Display',
   initialVertical = 'home_games',
 }) {
@@ -43,6 +44,13 @@ export default function BigScreenTvSpectatorPage({
   const [soundEnabled, setSoundEnabled] = useState(false);
   const soundEnabledRef = useRef(false);
   const langRef = useRef(initialLang);
+  const realtimeChannelRef = useRef(null);
+
+  // Screen Wake Lock API State
+  const [wakeLockSupported, setWakeLockSupported] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const wakeLockWantedRef = useRef(true);
+  const wakeLockSentinelRef = useRef(null);
 
   const [eventTitle, setEventTitle] = useState(initialEventTitle || 'Live Poker Tournament & Seat Display');
   const [hostName, setHostName] = useState('Smarter.Poker Live Floor');
@@ -76,14 +84,34 @@ export default function BigScreenTvSpectatorPage({
   const [directorControlsOpen, setDirectorControlsOpen] = useState(false);
   const [leadToken, setLeadToken] = useState('');
   const [hostPin, setHostPin] = useState('');
+  const [assistantPin, setAssistantPin] = useState('');
+  const [newAssistantPin, setNewAssistantPin] = useState('');
+  const [directorBusyAction, setDirectorBusyAction] = useState('');
   const [resolvingReqId, setResolvingReqId] = useState('');
   const [directorStatus, setDirectorStatus] = useState('');
   const [sponsorBanners, setSponsorBanners] = useState([]);
   const [sponsorIdx, setSponsorIdx] = useState(0);
   const [podiumWinners, setPodiumWinners] = useState([]);
+  const [activeBreak, setActiveBreak] = useState(null);
+  const [breakSecondsLeft, setBreakSecondsLeft] = useState(0);
+  const [qrScansTotal, setQrScansTotal] = useState(0);
+  const [qrScansBySurface, setQrScansBySurface] = useState({});
+  const [showSponsorReport, setShowSponsorReport] = useState(false);
 
   const rawQueryCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = rawQueryCode || initialCode || 'HG-LIVE01';
+
+  const rawObsParam = (
+    typeof router.query.obs === 'string' ? router.query.obs : initialObsMode || ''
+  )
+    .trim()
+    .toLowerCase();
+  const isObsOverlay =
+    rawObsParam === '1' ||
+    rawObsParam === 'true' ||
+    rawObsParam === 'compact' ||
+    rawObsParam === 'banner';
+  const isObsBanner = rawObsParam === 'banner';
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -245,6 +273,56 @@ export default function BigScreenTvSpectatorPage({
     if (Array.isArray(winners)) {
       setPodiumWinners(winners);
     }
+
+    const incomingBreak =
+      rawClock.active_break ??
+      rawClock.activeBreak ??
+      rawClock.metadata?.active_break ??
+      rawClock.metadata?.activeBreak ??
+      embeddedClockMeta?.active_break;
+    if (incomingBreak !== undefined) {
+      if (incomingBreak && typeof incomingBreak === 'object' && incomingBreak.active !== false) {
+        setActiveBreak(incomingBreak);
+        const endsIso = incomingBreak.endsAt || incomingBreak.ends_at || '';
+        const endsMs = endsIso ? Date.parse(endsIso) : NaN;
+        if (Number.isFinite(endsMs)) {
+          const left = Math.max(0, Math.floor((endsMs - Date.now()) / 1000));
+          setBreakSecondsLeft(left);
+          if (left === 0) setActiveBreak(null);
+        } else {
+          const fallbackSecs = Number(
+            incomingBreak.remainingSeconds ??
+              incomingBreak.remaining_seconds ??
+              Number(incomingBreak.durationMinutes || 15) * 60
+          );
+          setBreakSecondsLeft(Math.max(0, Number.isFinite(fallbackSecs) ? fallbackSecs : 900));
+        }
+      } else {
+        setActiveBreak(null);
+        setBreakSecondsLeft(0);
+      }
+    }
+
+    const incomingScansTotal = Number(
+      rawClock.qr_scans_total ??
+        rawClock.qrScansTotal ??
+        rawClock.metadata?.qr_scans_total ??
+        rawClock.metadata?.qrScansTotal ??
+        embeddedClockMeta?.qr_scans_total
+    );
+    if (Number.isFinite(incomingScansTotal) && incomingScansTotal >= 0) {
+      setQrScansTotal(incomingScansTotal);
+    }
+
+    const incomingScansBySurface =
+      rawClock.qr_scans_by_surface ??
+      rawClock.qrScansBySurface ??
+      rawClock.metadata?.qr_scans_by_surface ??
+      rawClock.metadata?.qrScansBySurface ??
+      embeddedClockMeta?.qr_scans_by_surface;
+    if (incomingScansBySurface && typeof incomingScansBySurface === 'object' && !Array.isArray(incomingScansBySurface)) {
+      setQrScansBySurface(incomingScansBySurface);
+    }
   }, []);
 
   const fetchInitialSnapshot = useCallback(
@@ -303,6 +381,12 @@ export default function BigScreenTvSpectatorPage({
           if (syncBody.playerBounties && typeof syncBody.playerBounties === 'object') {
             setPlayerBounties(syncBody.playerBounties);
           }
+          if (Number.isFinite(Number(syncBody.qrScansTotal))) {
+            setQrScansTotal(Number(syncBody.qrScansTotal));
+          }
+          if (syncBody.qrScansBySurface && typeof syncBody.qrScansBySurface === 'object') {
+            setQrScansBySurface(syncBody.qrScansBySurface);
+          }
         }
       } catch {
         /* keep local defaults offline */
@@ -310,6 +394,106 @@ export default function BigScreenTvSpectatorPage({
     },
     [applyClockPayload]
   );
+
+  // Screen Wake Lock API: request on mount, re-acquire on visibilitychange, release on unmount
+  const acquireWakeLock = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+      return false;
+    }
+    try {
+      if (wakeLockSentinelRef.current && !wakeLockSentinelRef.current.released) {
+        setWakeLockActive(true);
+        return true;
+      }
+      const sentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinelRef.current = sentinel;
+      setWakeLockActive(true);
+      if (typeof sentinel.addEventListener === 'function') {
+        sentinel.addEventListener('release', () => {
+          if (wakeLockSentinelRef.current === sentinel) {
+            setWakeLockActive(false);
+          }
+        });
+      }
+      return true;
+    } catch {
+      setWakeLockActive(false);
+      return false;
+    }
+  }, []);
+
+  const releaseWakeLock = useCallback(async () => {
+    const sentinel = wakeLockSentinelRef.current;
+    wakeLockSentinelRef.current = null;
+    setWakeLockActive(false);
+    if (sentinel && typeof sentinel.release === 'function') {
+      try {
+        await sentinel.release();
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || typeof document === 'undefined') return undefined;
+    const supported = Boolean(navigator.wakeLock && typeof navigator.wakeLock.request === 'function');
+    setWakeLockSupported(supported);
+    if (!supported) return undefined;
+
+    if (wakeLockWantedRef.current) {
+      void acquireWakeLock();
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && wakeLockWantedRef.current) {
+        void acquireWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      void releaseWakeLock();
+    };
+  }, [acquireWakeLock, releaseWakeLock]);
+
+  const handleToggleWakeLock = async () => {
+    if (wakeLockActive) {
+      wakeLockWantedRef.current = false;
+      await releaseWakeLock();
+    } else {
+      wakeLockWantedRef.current = true;
+      await acquireWakeLock();
+    }
+  };
+
+  // OBS Transparent Browser Source Canvas Mode (restores prior background on cleanup)
+  useEffect(() => {
+    if (typeof document === 'undefined' || !isObsOverlay) return undefined;
+    const prevHtmlBg = document.documentElement.style.background;
+    const prevBodyBg = document.body.style.background;
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+    return () => {
+      document.documentElement.style.background = prevHtmlBg;
+      document.body.style.background = prevBodyBg;
+    };
+  }, [isObsOverlay]);
+
+  // 1-Second Active Break Countdown Ticker
+  useEffect(() => {
+    if (!activeBreak || breakSecondsLeft <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setBreakSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setActiveBreak(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeBreak, breakSecondsLeft]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !activeCode) return;
@@ -383,6 +567,7 @@ export default function BigScreenTvSpectatorPage({
           code: activeCode,
           tableCode: activeCode,
           hostPin: hostPin.trim() || undefined,
+          assistantPin: assistantPin.trim() || undefined,
           leadToken: leadToken.trim() || undefined,
           captureToken: leadToken.trim() || undefined,
           requestId,
@@ -412,6 +597,75 @@ export default function BigScreenTvSpectatorPage({
     }
   };
 
+  const handleDirectorFloorAction = async (actionName, extraPayload = {}, successMsg = 'Floor Action Synced.') => {
+    if (!activeCode || directorBusyAction) return;
+    setDirectorBusyAction(actionName);
+    setDirectorStatus('');
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: actionName,
+          code: activeCode,
+          tableCode: activeCode,
+          hostPin: hostPin.trim() || undefined,
+          assistantPin: assistantPin.trim() || undefined,
+          leadToken: leadToken.trim() || undefined,
+          captureToken: leadToken.trim() || undefined,
+          ...extraPayload,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body?.ok) {
+        if (body.clock) applyClockPayload(body.clock);
+        if (actionName === 'start_break' && !body.clock?.metadata?.active_break) {
+          const endsAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+          setActiveBreak({ active: true, label: '15-Minute Color-Up Break', durationMinutes: 15, endsAt });
+          setBreakSecondsLeft(900);
+          setClockPaused(true);
+        } else if (actionName === 'end_break') {
+          setActiveBreak(null);
+          setBreakSecondsLeft(0);
+        } else if (actionName === 'start_new_session_night') {
+          setClockLevelNum(1);
+          const lvl1Mins = Number(blindLevels[0]?.minutes || 20);
+          setClockSecondsLeft(lvl1Mins * 60);
+          setClockPaused(true);
+          setRebuysCount(0);
+          setAddonCount(0);
+          setBountiesCount(0);
+          setPlayerBounties({});
+          setPodiumWinners([]);
+          setActiveBreak(null);
+          setBreakSecondsLeft(0);
+        }
+        if (actionName === 'set_assistant_pin') {
+          setNewAssistantPin('');
+        }
+        setDirectorStatus(successMsg);
+        if (realtimeChannelRef.current && body.clock) {
+          void Promise.resolve(
+            realtimeChannelRef.current.send({
+              type: 'broadcast',
+              event: 'clock_state',
+              payload: body.clock,
+            })
+          ).catch(() => {});
+        }
+      } else {
+        setDirectorStatus(
+          body?.error || 'Provide Valid Host Token, Primary Host PIN, Or Scoped Assistant PIN.'
+        );
+        setDirectorControlsOpen(true);
+      }
+    } catch {
+      setDirectorStatus('Network Error Syncing Floor Action.');
+    } finally {
+      setDirectorBusyAction('');
+    }
+  };
+
   useEffect(() => {
     if (router.isReady && router.query.lang) {
       setLang(normalizeGrowthLang(router.query.lang));
@@ -430,10 +684,12 @@ export default function BigScreenTvSpectatorPage({
           applyClockPayload(msg?.payload || msg);
         })
         .subscribe();
+      realtimeChannelRef.current = channel;
     } catch {
       /* ignore offline */
     }
     return () => {
+      realtimeChannelRef.current = null;
       if (channel) {
         try {
           supabase.removeChannel(channel);
@@ -528,16 +784,35 @@ export default function BigScreenTvSpectatorPage({
 
   const qrSvg = useMemo(() => {
     try {
-      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}`, {
-        margin: 3,
-        pixelSize: 168,
-        darkColor: '#050811',
-        lightColor: '#ffffff',
-      });
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}?src=tv_bug`,
+        {
+          margin: 3,
+          pixelSize: 168,
+          darkColor: '#060d1a',
+          lightColor: '#ffffff',
+        }
+      );
     } catch {
       return '';
     }
   }, [activeCode]);
+
+  const obsQrSvg = useMemo(() => {
+    try {
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}?src=obs_overlay`,
+        {
+          margin: 2,
+          pixelSize: isObsBanner ? 112 : 124,
+          darkColor: '#060d1a',
+          lightColor: '#ffffff',
+        }
+      );
+    } catch {
+      return '';
+    }
+  }, [activeCode, isObsBanner]);
 
   const activeSponsor = useMemo(() => {
     if (sponsorBanners.length === 0) return null;
@@ -592,40 +867,296 @@ export default function BigScreenTvSpectatorPage({
   const poweredByHref = useMemo(
     () =>
       buildPoweredByOrganizerUrl({
-        surface: 'tv_spectator_display',
+        surface: isObsOverlay ? 'obs_stream_overlay' : 'tv_spectator_display',
         vertical,
         code: activeCode,
       }),
-    [vertical, activeCode]
+    [isObsOverlay, vertical, activeCode]
   );
+
+  const isBreakRunning = Boolean(activeBreak && breakSecondsLeft > 0);
+  const effectiveQrScans = useMemo(() => {
+    const bySurf = qrScansBySurface && typeof qrScansBySurface === 'object' ? qrScansBySurface : {};
+    const sumSurf = Object.values(bySurf).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    return Math.max(Number(qrScansTotal) || 0, sumSurf);
+  }, [qrScansTotal, qrScansBySurface]);
+
+  if (isObsOverlay) {
+    if (isObsBanner) {
+      return (
+        <div
+          data-testid="obs-banner-overlay"
+          style={{
+            position: 'fixed',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: '160px',
+            minHeight: '160px',
+            background: 'rgba(8, 17, 33, 0.94)',
+            borderTop: '3px solid #1d4ed8',
+            boxShadow: '0 -12px 36px rgba(6, 13, 26, 0.65)',
+            color: '#f8fafc',
+            fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+            padding: '12px 24px',
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '20px',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <span
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: '999px',
+                  background: '#1d4ed8',
+                  color: '#f8fafc',
+                  fontSize: '11.5px',
+                  fontWeight: 900,
+                }}
+              >
+                {activeCode}
+              </span>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                {isBreakRunning
+                  ? activeBreak?.label || 'Color-Up Break Active'
+                  : gameMode === 'cash'
+                    ? 'Live Cash Bomb-Pot Stream'
+                    : `Level ${activeBlind.level} Of ${blindLevels.length}`}
+              </span>
+            </div>
+            <div
+              style={{
+                fontSize: '22px',
+                fontWeight: 900,
+                color: '#f8fafc',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {eventTitle}
+            </div>
+            <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#cbd5e1', marginTop: '3px' }}>
+              {`${playersRemaining} / ${Math.max(playersRemaining, totalEntrants)} Players · ${rebuysCount} Rebuys${
+                activeSponsor ? ` · ${activeSponsor.name}` : ''
+              }`}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexShrink: 0 }}>
+            <div style={{ textAlign: 'right' }}>
+              <div
+                style={{
+                  fontSize: '58px',
+                  lineHeight: 1,
+                  fontWeight: 900,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: isBreakRunning ? '#38bdf8' : clockPaused ? '#f8fafc' : '#10b981',
+                }}
+              >
+                {formatClock(
+                  isBreakRunning
+                    ? breakSecondsLeft
+                    : gameMode === 'cash'
+                      ? bombPotSecondsLeft
+                      : clockSecondsLeft
+                )}
+              </div>
+              <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
+                {isBreakRunning
+                  ? 'Break Countdown'
+                  : gameMode === 'cash'
+                    ? cashStakes
+                    : `${Number(activeBlind.smallBlind || 0).toLocaleString()} / ${Number(activeBlind.bigBlind || 0).toLocaleString()}${
+                        activeBlind.ante ? ` + BBA ${Number(activeBlind.ante).toLocaleString()}` : ''
+                      }`}
+              </div>
+            </div>
+
+            {obsQrSvg ? (
+              <div
+                style={{
+                  background: '#ffffff',
+                  padding: '6px',
+                  borderRadius: '10px',
+                  border: '2px solid #1d4ed8',
+                  lineHeight: 0,
+                }}
+                dangerouslySetInnerHTML={{ __html: obsQrSvg }}
+              />
+            ) : null}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        style={{
+          background: 'transparent',
+          padding: '12px',
+          boxSizing: 'border-box',
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+        }}
+      >
+        <aside
+          data-testid="obs-compact-overlay"
+          style={{
+            width: '100%',
+            maxWidth: '420px',
+            background: 'rgba(8, 17, 33, 0.92)',
+            border: '2px solid #1d4ed8',
+            borderRadius: '18px',
+            padding: '16px 18px',
+            color: '#f8fafc',
+            boxShadow: '0 18px 42px rgba(6, 13, 26, 0.7)',
+            boxSizing: 'border-box',
+            display: 'grid',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <span
+              style={{
+                padding: '3px 10px',
+                borderRadius: '999px',
+                background: '#1d4ed8',
+                color: '#f8fafc',
+                fontSize: '11.5px',
+                fontWeight: 900,
+              }}
+            >
+              {`LIVE · ${activeCode}`}
+            </span>
+            <span style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+              {isBreakRunning
+                ? 'Color-Up Break'
+                : gameMode === 'cash'
+                  ? `${bombPotIntervalMinutes}m Bomb Pot`
+                  : `Level ${activeBlind.level} / ${blindLevels.length}`}
+            </span>
+          </div>
+
+          <div
+            style={{
+              fontSize: '17px',
+              fontWeight: 900,
+              color: '#f8fafc',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {eventTitle}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: '54px',
+                  lineHeight: 1,
+                  fontWeight: 900,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: isBreakRunning ? '#38bdf8' : clockPaused ? '#f8fafc' : '#10b981',
+                }}
+              >
+                {formatClock(
+                  isBreakRunning
+                    ? breakSecondsLeft
+                    : gameMode === 'cash'
+                      ? bombPotSecondsLeft
+                      : clockSecondsLeft
+                )}
+              </div>
+
+              <div style={{ fontSize: '20px', fontWeight: 900, color: '#38bdf8', marginTop: '6px' }}>
+                {isBreakRunning
+                  ? activeBreak?.label || '15-Min Color-Up Break'
+                  : gameMode === 'cash'
+                    ? cashStakes
+                    : `${Number(activeBlind.smallBlind || 0).toLocaleString()} / ${Number(activeBlind.bigBlind || 0).toLocaleString()}${
+                        activeBlind.ante ? ` (${Number(activeBlind.ante).toLocaleString()})` : ''
+                      }`}
+              </div>
+
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#cbd5e1', marginTop: '4px' }}>
+                {`${playersRemaining}/${Math.max(playersRemaining, totalEntrants)} Players · ${rebuysCount} Rebuys`}
+              </div>
+            </div>
+
+            {obsQrSvg ? (
+              <div style={{ textAlign: 'center', flexShrink: 0 }}>
+                <div
+                  style={{
+                    background: '#ffffff',
+                    padding: '6px',
+                    borderRadius: '10px',
+                    border: '1.5px solid #38bdf8',
+                    lineHeight: 0,
+                  }}
+                  dangerouslySetInnerHTML={{ __html: obsQrSvg }}
+                />
+                <div style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8', marginTop: '4px' }}>
+                  Scan To Join
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <>
+      <style>{`
+        @media print {
+          body { background: #ffffff !important; color: #060d1a !important; }
+          .tv-no-print { display: none !important; }
+          .tv-sponsor-print-report {
+            display: block !important;
+            background: #ffffff !important;
+            color: #060d1a !important;
+            border: 2px solid #060d1a !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+          }
+        }
+      `}</style>
 
       <div
+        className={showSponsorReport ? '' : undefined}
         style={{
           minHeight: '100vh',
           background:
-            'radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 52%), radial-gradient(circle at 15% 95%, rgba(16, 185, 129, 0.12), transparent 45%), #050811',
+            'radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 52%), radial-gradient(circle at 15% 95%, rgba(16, 185, 129, 0.12), transparent 45%), #060d1a',
           color: '#f8fafc',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-          padding: '20px 28px 24px',
+          padding: '20px 24px 24px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           gap: '18px',
+          maxWidth: '100%',
+          overflowX: 'hidden',
         }}
       >
         {/* TOP 4K HEADER BAR */}
         <header
+          className="tv-no-print"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '14px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+            borderBottom: '1px solid rgba(148, 184, 224, 0.2)',
             paddingBottom: '14px',
           }}
         >
@@ -686,6 +1217,48 @@ export default function BigScreenTvSpectatorPage({
                 {`Add-Ons: ${addonCount}`}
               </span>
             ) : null}
+
+            <button
+              type="button"
+              onClick={() => void handleToggleWakeLock()}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: wakeLockActive
+                  ? '1.5px solid #10b981'
+                  : '1px solid rgba(148, 184, 224, 0.28)',
+                background: wakeLockActive ? 'rgba(16, 185, 129, 0.18)' : '#081121',
+                color: wakeLockActive ? '#10b981' : '#cbd5e1',
+                fontWeight: 800,
+                fontSize: '13px',
+                cursor: wakeLockSupported ? 'pointer' : 'default',
+              }}
+            >
+              {wakeLockActive
+                ? 'Screen Wake Lock: Active'
+                : wakeLockSupported
+                  ? 'Keep Screen Awake'
+                  : 'Screen Wake Lock: Standby'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSponsorReport((v) => !v)}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(56, 189, 248, 0.42)',
+                background: showSponsorReport ? '#1d4ed8' : '#0c192e',
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              {showSponsorReport ? 'Hide Sponsor Report' : 'Print Sponsor Impact Report'}
+            </button>
 
             <button
               type="button"
@@ -764,10 +1337,236 @@ export default function BigScreenTvSpectatorPage({
           </div>
         </header>
 
+        {/* PRINTABLE 1-PAGE POST-EVENT SPONSOR IMPACT & QR IMPRESSIONS REPORT */}
+        {showSponsorReport ? (
+          <section
+            aria-label="Printable Sponsor Impact And QR Impressions Report"
+            className="tv-sponsor-print-report"
+            style={{
+              background: '#081121',
+              border: '2px solid #38bdf8',
+              borderRadius: '18px',
+              padding: '22px',
+              display: 'grid',
+              gap: '16px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                borderBottom: '1px solid rgba(148, 184, 224, 0.28)',
+                paddingBottom: '14px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                  Verified Post-Event Sponsor Impact &amp; Floor Telemetry
+                </div>
+                <h2 style={{ margin: '4px 0 2px', fontSize: '22px', fontWeight: 900 }}>
+                  {`${eventTitle} (${activeCode}) - Sponsor Impact Report`}
+                </h2>
+                <div style={{ fontSize: '13px', color: '#cbd5e1' }}>
+                  {`Host Floor: ${hostName} · Verified Smarter.Poker QR & Table Attribution`}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="tv-no-print"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                    window.print();
+                  }
+                }}
+                style={{
+                  minHeight: '46px',
+                  padding: '0 20px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                }}
+              >
+                Print 1-Page Sponsor Report / Save PDF
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
+                gap: '12px',
+              }}
+            >
+              <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.28)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Total Verified QR Scans
+                </div>
+                <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>{effectiveQrScans}</div>
+              </div>
+
+              <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.28)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                  Confirmed Seats Checked In
+                </div>
+                <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                  {`${seatsTaken} / ${maxSeats}`}
+                </div>
+              </div>
+
+              <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.28)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
+                  Total Entrants &amp; Rebuys
+                </div>
+                <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                  {`${Math.max(seatsTaken, totalEntrants)} + ${rebuysCount} Rebuys`}
+                </div>
+              </div>
+
+              <div style={{ background: '#0c192e', border: '1px solid rgba(148, 184, 224, 0.28)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Active Sponsor Placements
+                </div>
+                <div style={{ fontSize: '26px', fontWeight: 900, marginTop: '4px' }}>
+                  {sponsorBanners.length}
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+                gap: '14px',
+              }}
+            >
+              <div style={{ background: '#060d1a', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#38bdf8', marginBottom: '8px' }}>
+                  QR Scans By Attribution Surface
+                </div>
+                <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>4K TV Display QR Bug</span>
+                    <strong>{Number(qrScansBySurface?.tv_bug || 0)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Printed Table-Tent Cards</span>
+                    <strong>{Number(qrScansBySurface?.qr_tent || 0)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>OBS Stream Overlay QR</span>
+                    <strong>{Number(qrScansBySurface?.obs_overlay || 0)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Direct Invite &amp; Group Links</span>
+                    <strong>{Number(qrScansBySurface?.direct || 0)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: '#060d1a', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#10b981', marginBottom: '8px' }}>
+                  Featured Table &amp; Event Sponsors
+                </div>
+                {sponsorBanners.length === 0 ? (
+                  <div style={{ fontSize: '13px', color: '#cbd5e1' }}>
+                    Partner-Branded Event Floor Ready For Table-Sponsor Rotation &amp; Printed QR Tents.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+                    {sponsorBanners.map((sp, i) => {
+                      const spName =
+                        typeof sp === 'string'
+                          ? sp
+                          : sp?.businessName || sp?.companyName || sp?.sponsorName || sp?.name || `Sponsor #${i + 1}`;
+                      const tNum = typeof sp === 'object' ? sp?.tableNumber || sp?.table_number || i + 1 : i + 1;
+                      return (
+                        <div key={`${spName}-${i}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{`Table #${tNum}`}</span>
+                          <strong>{spName}</strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ACTIVE COLOR-UP BREAK COUNTDOWN BANNER */}
+        {isBreakRunning ? (
+          <section
+            aria-label="Active Color-Up Break Countdown"
+            className="tv-no-print"
+            style={{
+              background: '#0c192e',
+              border: '2px solid #10b981',
+              borderRadius: '18px',
+              padding: '16px 22px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '14px',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 900, color: '#10b981', textTransform: 'uppercase' }}>
+                Official Tournament Floor Break In Progress
+              </div>
+              <div style={{ fontSize: '24px', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+                {activeBreak?.label || '15-Minute Color-Up & Registration Break'}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  fontSize: '42px',
+                  fontWeight: 900,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: '#38bdf8',
+                }}
+              >
+                {formatClock(breakSecondsLeft)}
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(directorBusyAction)}
+                onClick={() =>
+                  void handleDirectorFloorAction('end_break', {}, 'Floor Break Ended - Play Resumed.')
+                }
+                style={{
+                  minHeight: '44px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: '#060d1a',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                End Break Now
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         {/* PENDING SEAT REBUY & BOUNTY REQUESTS + HOST DIRECTOR CONTROLS */}
         {(pendingSeatRequests.length > 0 || directorControlsOpen) ? (
           <section
             aria-label="Pending Seat Rebuy And Bounty Requests"
+            className="tv-no-print"
             style={{
               background: '#081121',
               border: '1.5px solid rgba(56, 189, 248, 0.48)',
@@ -794,13 +1593,32 @@ export default function BigScreenTvSpectatorPage({
                     autoComplete="off"
                     value={hostPin}
                     onChange={(e) => setHostPin(e.target.value)}
-                    placeholder="Host PIN (Optional)"
-                    aria-label="Host PIN"
+                    placeholder="Primary Host PIN"
+                    aria-label="Primary Host PIN"
                     style={{
                       minHeight: '40px',
-                      width: '155px',
+                      width: '145px',
                       borderRadius: '10px',
                       border: '1px solid rgba(148, 184, 224, 0.32)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={assistantPin}
+                    onChange={(e) => setAssistantPin(e.target.value)}
+                    placeholder="Assistant PIN"
+                    aria-label="Floor Assistant PIN"
+                    style={{
+                      minHeight: '40px',
+                      width: '140px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.38)',
                       background: '#060d1a',
                       color: '#f8fafc',
                       padding: '0 12px',
@@ -839,6 +1657,182 @@ export default function BigScreenTvSpectatorPage({
               ) : null}
             </div>
 
+            {directorControlsOpen ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  paddingTop: '10px',
+                  borderTop: '1px solid rgba(148, 184, 224, 0.18)',
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {isBreakRunning ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(directorBusyAction)}
+                      onClick={() =>
+                        void handleDirectorFloorAction('end_break', {}, 'Floor Break Ended.')
+                      }
+                      style={{
+                        minHeight: '42px',
+                        padding: '0 14px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        fontWeight: 900,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      End Break
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={Boolean(directorBusyAction)}
+                      onClick={() =>
+                        void handleDirectorFloorAction(
+                          'start_break',
+                          { durationMinutes: 15, label: '15-Minute Color-Up Break' },
+                          '15-Minute Color-Up Break Started.'
+                        )
+                      }
+                      style={{
+                        minHeight: '42px',
+                        padding: '0 14px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: '#10b981',
+                        color: '#060d1a',
+                        fontWeight: 900,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Start 15-Min Color-Up Break
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={Boolean(directorBusyAction)}
+                    onClick={() =>
+                      void handleDirectorFloorAction(
+                        'start_new_session_night',
+                        {},
+                        'Next Session Night Initialized At Level 1 (Season Standings Preserved).'
+                      )
+                    }
+                    style={{
+                      minHeight: '42px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      fontWeight: 900,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Start Next Session Night
+                  </button>
+
+                  <Link
+                    href={`/tv/${encodeURIComponent(activeCode)}?obs=1`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '42px',
+                      padding: '0 12px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#060d1a',
+                      color: '#38bdf8',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                    }}
+                  >
+                    OBS Corner HUD
+                  </Link>
+
+                  <Link
+                    href={`/tv/${encodeURIComponent(activeCode)}?obs=banner`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '42px',
+                      padding: '0 12px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#060d1a',
+                      color: '#cbd5e1',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '12.5px',
+                    }}
+                  >
+                    OBS Broadcast Ticker
+                  </Link>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={newAssistantPin}
+                    onChange={(e) => setNewAssistantPin(e.target.value)}
+                    placeholder="Set Dealer Assistant PIN"
+                    aria-label="Configure Scoped Floor Assistant PIN"
+                    style={{
+                      minHeight: '40px',
+                      width: '185px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!newAssistantPin.trim() || Boolean(directorBusyAction)}
+                    onClick={() =>
+                      void handleDirectorFloorAction(
+                        'set_assistant_pin',
+                        {
+                          assistantPinToSet: newAssistantPin.trim(),
+                          setAssistantPin: newAssistantPin.trim(),
+                        },
+                        'Scoped Floor Assistant PIN Saved For Dealers & Volunteers.'
+                      )
+                    }
+                    style={{
+                      minHeight: '40px',
+                      padding: '0 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      background: '#0c192e',
+                      color: '#10b981',
+                      fontWeight: 900,
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save Assistant PIN
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             {directorStatus ? (
               <div style={{ fontSize: '13px', fontWeight: 800, color: '#10b981' }}>
                 {directorStatus}
@@ -850,7 +1844,7 @@ export default function BigScreenTvSpectatorPage({
                 No Pending Seat Rebuy, Add-On, Or Knockout Bounty Requests Right Now.
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '10px' }}>
                 {pendingSeatRequests.map((reqItem) => {
                   const rawType = String(reqItem?.requestType || reqItem?.request_type || 'rebuy').toLowerCase();
                   const typeLabel =
@@ -935,6 +1929,7 @@ export default function BigScreenTvSpectatorPage({
         {/* ROTATING TABLE-SPONSOR TV SIGNAGE BANNER */}
         <section
           aria-label="Official Table Sponsor Signage"
+          className="tv-no-print"
           style={{
             background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.15) 0%, rgba(56, 189, 248, 0.15) 100%)',
             border: '1px solid rgba(56, 189, 248, 0.38)',
@@ -1005,9 +2000,10 @@ export default function BigScreenTvSpectatorPage({
 
         {/* CENTER 16:9 MAIN CLOCK + CORNER QR CHECK-IN GRID */}
         <main
+          className="tv-no-print"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) 300px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: '22px',
             alignItems: 'stretch',
             flex: 1,
@@ -1179,9 +2175,10 @@ export default function BigScreenTvSpectatorPage({
         {/* LIVE 5-CARD HUD STRIP */}
         <section
           aria-label="Live Tournament Metrics Strip"
+          className="tv-no-print"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 165px), 1fr))',
             gap: '12px',
           }}
         >
@@ -1279,6 +2276,7 @@ export default function BigScreenTvSpectatorPage({
 
         {/* SUBTLE POWERED BY SMARTER.POKER FOOTER */}
         <footer
+          className="tv-no-print"
           style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -1299,7 +2297,7 @@ export default function BigScreenTvSpectatorPage({
               textDecoration: 'none',
             }}
           >
-            Powered By Smarter.Poker - Free Smart TV Blind Clocks & Seat Check-In
+            Powered By Smarter.Poker - No-Cost Smart TV Blind Clocks &amp; Seat Check-In
           </a>
         </footer>
       </div>

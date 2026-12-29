@@ -33,8 +33,10 @@ import {
   ALLOWED_LEAD_STATUSES,
   ALLOWED_PLATFORMS,
   ALLOWED_VERTICALS,
+  VERTICAL_CONFIG,
   buildGovernanceSafeSocialDraft,
   detectEventMonthAndAnniversary,
+  detectSocialLeadUrgency,
   draftLeadMessages,
   generateRefCode,
   matchCommentKeyword,
@@ -65,6 +67,178 @@ const HOST_ROLES = new Set([
   'bar_owner',
   'creator_partner',
 ]);
+
+const REEL_KEYWORD_MATRIX_SPECS = Object.freeze([
+  { id: 'reel_01', keyword: 'CLOCK', vertical: 'home_games', route: '/start/home-game' },
+  { id: 'reel_02', keyword: 'CHARITY', vertical: 'charities', route: '/start/charity-poker' },
+  { id: 'reel_03', keyword: 'BAR', vertical: 'bar_leagues', route: '/start/bar-league' },
+  { id: 'reel_04', keyword: 'CLUB', vertical: 'poker_clubs', route: '/start/poker-club' },
+  { id: 'reel_05', keyword: 'PLAY', vertical: 'online_players', route: '/start/play-online' },
+  { id: 'reel_06', keyword: 'CREATOR', vertical: 'creators', route: '/start/creator' },
+  { id: 'reel_07', keyword: 'PARTNER', vertical: 'casino_vendors', route: '/start/casino-vendor' },
+  { id: 'reel_08', keyword: 'CAMPUS', vertical: 'college_corporate', route: '/start/campus-league' },
+]);
+
+const MARKET_VENUES_CACHE_TTL_MS = 60 * 1000;
+const marketVenuesCacheByClient = new WeakMap();
+
+async function loadGroupedMarketVenuesIndex(adm) {
+  const cached = marketVenuesCacheByClient.get(adm);
+  const nowMs = Date.now();
+  if (cached && nowMs - cached.cachedAt < MARKET_VENUES_CACHE_TTL_MS) {
+    return cached.index;
+  }
+
+  let rows = [];
+  try {
+    const { data, error } = await adm
+      .from('poker_venues')
+      .select('city, state')
+      .limit(1500);
+    if (!error && Array.isArray(data)) {
+      rows = data;
+    }
+  } catch {
+    rows = [];
+  }
+
+  const byState = new Map();
+  const byCityState = new Map();
+  const byCity = new Map();
+
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const rawCity = String(r.city || '').trim();
+    const rawState = String(r.state || '').trim().toUpperCase();
+    const cityLower = rawCity.toLowerCase();
+
+    if (rawState) {
+      byState.set(rawState, (byState.get(rawState) || 0) + 1);
+    }
+    if (cityLower) {
+      byCity.set(cityLower, (byCity.get(cityLower) || 0) + 1);
+    }
+    if (cityLower && rawState) {
+      const csKey = `${cityLower}|${rawState}`;
+      byCityState.set(csKey, (byCityState.get(csKey) || 0) + 1);
+    }
+  }
+
+  const index = { byState, byCityState, byCity, totalVenues: rows.length };
+  if (rows.length > 0) {
+    marketVenuesCacheByClient.set(adm, { cachedAt: nowMs, index });
+  }
+  return index;
+}
+
+function enrichRowWithLocalMarketProof(row, marketIndex) {
+  if (!row || typeof row !== 'object') return row;
+  const cleanCity = String(row.city || '').trim();
+  const cleanState = String(row.state || '').trim().toUpperCase();
+  const cityLower = cleanCity.toLowerCase();
+
+  let localMarketVenuesCount = 0;
+  let localMarketProof = null;
+
+  if (cityLower && cleanState) {
+    const exactCityState = marketIndex.byCityState.get(`${cityLower}|${cleanState}`) || 0;
+    const stateTotal = marketIndex.byState.get(cleanState) || 0;
+    if (exactCityState > 0) {
+      localMarketVenuesCount = exactCityState;
+      localMarketProof = `${exactCityState} Listed Poker Venue${exactCityState === 1 ? '' : 's'} In ${cleanCity}, ${cleanState}`;
+    } else if (stateTotal > 0) {
+      localMarketVenuesCount = stateTotal;
+      localMarketProof = `${stateTotal} Listed Poker Venue${stateTotal === 1 ? '' : 's'} Across ${cleanState}`;
+    }
+  } else if (cleanState) {
+    const stateTotal = marketIndex.byState.get(cleanState) || 0;
+    localMarketVenuesCount = stateTotal;
+    if (stateTotal > 0) {
+      localMarketProof = `${stateTotal} Listed Poker Venue${stateTotal === 1 ? '' : 's'} Across ${cleanState}`;
+    }
+  } else if (cityLower) {
+    const cityTotal = marketIndex.byCity.get(cityLower) || 0;
+    localMarketVenuesCount = cityTotal;
+    if (cityTotal > 0) {
+      localMarketProof = `${cityTotal} Listed Poker Venue${cityTotal === 1 ? '' : 's'} In ${cleanCity}`;
+    }
+  }
+
+  return {
+    ...row,
+    localMarketVenuesCount,
+    localMarketProof,
+  };
+}
+
+function buildReelKeywordVelocityMatrix({
+  capturedRows = [],
+  socialLeads = [],
+  commentDmReceipts = [],
+} = {}) {
+  const byVert = new Map();
+  for (const spec of REEL_KEYWORD_MATRIX_SPECS) {
+    byVert.set(spec.vertical, {
+      captures: 0,
+      step2Unlocked: 0,
+      convertedUsers: 0,
+      socialCommentsMatched: 0,
+      seenCommentRefs: new Set(),
+    });
+  }
+
+  for (const rawCap of Array.isArray(capturedRows) ? capturedRows : []) {
+    if (!rawCap || typeof rawCap !== 'object') continue;
+    if (rawCap.merged_into_lead_id || rawCap.tool_config?.mergedIntoLeadId) continue;
+    const projected = rawCap.b2b_domain_tier ? rawCap : projectCapturedLeadRow(rawCap);
+    const bucket = byVert.get(projected.vertical);
+    if (!bucket) continue;
+    bucket.captures += 1;
+    if (Number(projected.step_completed) >= 2) bucket.step2Unlocked += 1;
+    if (projected.converted_user_id) bucket.convertedUsers += 1;
+  }
+
+  for (const receipt of Array.isArray(commentDmReceipts) ? commentDmReceipts : []) {
+    if (!receipt || typeof receipt !== 'object') continue;
+    const kwMatch = matchCommentKeyword(receipt.keyword_matched || '');
+    const resolvedVert = kwMatch?.vertical || receipt.vertical || null;
+    const bucket = resolvedVert ? byVert.get(resolvedVert) : null;
+    if (!bucket) continue;
+    if (receipt.ref_code) bucket.seenCommentRefs.add(String(receipt.ref_code));
+    bucket.socialCommentsMatched += 1;
+  }
+
+  for (const lead of Array.isArray(socialLeads) ? socialLeads : []) {
+    if (!lead || typeof lead !== 'object') continue;
+    if (lead.ref_code && byVert.get(lead.vertical)?.seenCommentRefs.has(String(lead.ref_code))) {
+      continue;
+    }
+    const isCommentSource =
+      lead.source_kind === 'inbound_comment' || lead.source_kind === 'comment';
+    const kwMatch = matchCommentKeyword(lead.raw_text || '');
+    if (isCommentSource && byVert.has(lead.vertical)) {
+      byVert.get(lead.vertical).socialCommentsMatched += 1;
+    } else if (kwMatch?.vertical && byVert.has(kwMatch.vertical)) {
+      byVert.get(kwMatch.vertical).socialCommentsMatched += 1;
+    }
+  }
+
+  return REEL_KEYWORD_MATRIX_SPECS.map((spec) => {
+    const b = byVert.get(spec.vertical);
+    const cfg = VERTICAL_CONFIG[spec.vertical] || VERTICAL_CONFIG.home_games;
+    return {
+      id: spec.id,
+      keyword: spec.keyword,
+      vertical: spec.vertical,
+      label: cfg.label,
+      route: spec.route,
+      captures: b.captures,
+      step2Unlocked: b.step2Unlocked,
+      convertedUsers: b.convertedUsers,
+      socialCommentsMatched: b.socialCommentsMatched,
+    };
+  });
+}
 
 const VERTICAL_INGEST_ALIASES = Object.freeze({
   home_game: 'home_games',
@@ -705,6 +879,16 @@ async function handler(req, res) {
           .limit(2000)
       ).catch(() => ({ data: null, error: null }));
 
+      const commentDmReceiptsPromise = Promise.resolve(
+        adm
+          .from('growth_comment_dm_receipts')
+          .select('ref_code, keyword_matched, vertical, dm_status')
+          .order('created_at', { ascending: false })
+          .limit(1000)
+      ).catch(() => ({ data: [], error: null }));
+
+      const marketIndexPromise = loadGroupedMarketVenuesIndex(adm);
+
       const [
         { data: socialLeads, error: slErr },
         { data: capturedLeads, error: clErr },
@@ -717,6 +901,8 @@ async function handler(req, res) {
         receipts24hRes,
         social24hRes,
         roiAggregateRes,
+        commentDmReceiptsRes,
+        marketVenuesIndex,
       ] = await Promise.all([
         q,
         adm
@@ -739,6 +925,8 @@ async function handler(req, res) {
         receipts24hPromise,
         social24hPromise,
         roiAggregatePromise,
+        commentDmReceiptsPromise,
+        marketIndexPromise,
       ]);
 
       if (slErr || clErr || vdErr) {
@@ -750,8 +938,11 @@ async function handler(req, res) {
       const leads = (Array.isArray(socialLeads) ? socialLeads : [])
         .map(projectSocialLeadRow)
         .filter((r) => (!filterLogicalVert || r.vertical === filterLogicalVert))
-        .filter((r) => (!filterLogicalPlatform || r.platform === filterLogicalPlatform));
-      const captured = (Array.isArray(capturedLeads) ? capturedLeads : []).map(projectCapturedLeadRow);
+        .filter((r) => (!filterLogicalPlatform || r.platform === filterLogicalPlatform))
+        .map((r) => enrichRowWithLocalMarketProof(r, marketVenuesIndex));
+      const captured = (Array.isArray(capturedLeads) ? capturedLeads : [])
+        .map(projectCapturedLeadRow)
+        .map((r) => enrichRowWithLocalMarketProof(r, marketVenuesIndex));
       const demand = Array.isArray(venueDemand) ? venueDemand : [];
       const rawVenues = !venuesRes?.error && Array.isArray(venuesRes?.data) ? venuesRes.data : [];
       const rawCreatorCards =
@@ -863,6 +1054,15 @@ async function handler(req, res) {
           : captured;
       const roiLeaderboard = buildClosedLoopRoiLeaderboard(roiSourceRows);
       const duplicateGroups = computeDuplicateLeadGroups(captured);
+      const commentDmReceipts =
+        !commentDmReceiptsRes?.error && Array.isArray(commentDmReceiptsRes?.data)
+          ? commentDmReceiptsRes.data
+          : [];
+      const reelKeywordVelocity = buildReelKeywordVelocityMatrix({
+        capturedRows: roiSourceRows,
+        socialLeads: leads,
+        commentDmReceipts,
+      });
 
       // Merge authenticated creator cards + unauthenticated creator funnel captures
       const creatorByCode = new Map();
@@ -976,6 +1176,7 @@ async function handler(req, res) {
         webhookHealth,
         webhookDiagnostics,
         roiLeaderboard,
+        reelKeywordVelocity,
         pipelineHealth,
         creatorPartners,
         cohortTelemetry: {
@@ -1228,9 +1429,17 @@ async function handler(req, res) {
             triageStatus: normalizedTriage,
             triageSnoozedUntil: snoozeUntilIso,
           };
+          const dbCapturedTriage =
+            normalizedTriage === 'snoozed'
+              ? 'snooze_7d'
+              : normalizedTriage === 'converted'
+                ? 'contacted'
+                : ['new', 'contacted', 'vip_starred', 'snooze_7d', 'suppressed'].includes(normalizedTriage)
+                  ? normalizedTriage
+                  : 'new';
           const { data: updatedCap, error: updCapErr } = await adm
             .from('growth_captured_leads')
-            .update({ tool_config: nextTc, updated_at: nowIso })
+            .update({ tool_config: nextTc, triage_status: dbCapturedTriage, updated_at: nowIso })
             .eq('id', leadId)
             .select('*')
             .maybeSingle();
@@ -1419,6 +1628,8 @@ async function handler(req, res) {
         const city = typeof item.city === 'string' ? item.city.trim().slice(0, 80) : null;
         const state = typeof item.state === 'string' ? item.state.trim().slice(0, 32) : null;
         const matchedVenue = city ? await matchLocalVenueByCity(adm, city) : null;
+        const itemPublishedAt =
+          item.publishedAt || item.published_at || item.createdAt || item.created_at || null;
 
         const { whaleScore, leadTier } = scoreSocialLead({
           vertical,
@@ -1426,6 +1637,11 @@ async function handler(req, res) {
           quoteProblem: quoteCheck.verified.problem,
           quoteWish: quoteCheck.verified.wish,
           matchedVenueSlug: matchedVenue?.slug || null,
+          publishedAt: itemPublishedAt,
+        });
+        const urgency = detectSocialLeadUrgency({
+          text: rawText,
+          publishedAt: itemPublishedAt,
         });
 
         const rawEventMonth = item.eventMonth ?? item.event_month;
@@ -1465,14 +1681,19 @@ async function handler(req, res) {
           prebuilt_asset_path: drafted.prebuiltAssetPath,
         });
         const tagParts = [];
+        if (urgency.adminTag) tagParts.push(urgency.adminTag);
         if (vertical !== dbVertical) tagParts.push(`[${vertical.toUpperCase()}]`);
         if (platform !== dbPlatform) tagParts.push(`[PLATFORM: ${platform.toUpperCase()}]`);
         const rawOperatorNote = typeof item.admin_notes === 'string' ? item.admin_notes.trim() : '';
-        const noteWithTags = [tagParts.join(' '), rawOperatorNote].filter(Boolean).join(' ').trim();
+        const cleanedOperatorNote = urgency.adminTag
+          ? rawOperatorNote.replace(urgency.adminTag, '').trim()
+          : rawOperatorNote;
+        const noteWithTags = [tagParts.join(' '), cleanedOperatorNote].filter(Boolean).join(' ').trim();
         const adminNotes = serializeSocialLeadMeta('', {
           note: noteWithTags,
           originalPlatform: platform !== dbPlatform ? platform : null,
           verticalSubtype: vertical !== dbVertical ? vertical : null,
+          urgencyTier: urgency.urgencyTier !== 'standard' ? urgency.urgencyTier : null,
           approvalDraftText: approvalDraft,
         });
 
@@ -1497,6 +1718,7 @@ async function handler(req, res) {
           why_fit: typeof (item.whyFit ?? item.why_fit) === 'string' ? String(item.whyFit ?? item.why_fit).trim().slice(0, 300) : null,
           whale_score: whaleScore,
           lead_tier: leadTier,
+          urgency_tier: urgency.urgencyTier,
           city: city || matchedVenue?.city || null,
           state: state || matchedVenue?.state || null,
           matched_venue_slug: matchedVenue?.slug || null,
