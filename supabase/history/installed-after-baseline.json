@@ -3625,6 +3625,12 @@
       "sha256": "9ad8b14a051de4b27f57768429de0b0ac03fabb6c4b242086afe92ed3aa0a6d9",
       "installedVersion": "20261229222828",
       "installedName": "pnm_tournament_host_locations"
+    },
+    {
+      "path": "supabase/migrations/20261229223150_pnm_rialto_operator_mark.sql",
+      "sha256": "d8a474168f37a19fad6a520e6160aa9b65782b96d579dd30ef14768d8fd1e8b2",
+      "installedVersion": "20261229223156",
+      "installedName": "pnm_rialto_operator_mark"
     }
   ]
 }

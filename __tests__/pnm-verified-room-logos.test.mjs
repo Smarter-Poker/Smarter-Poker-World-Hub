@@ -132,11 +132,12 @@ test('closed test room stays off both directories without changing Commander his
 });
 
 test('operator artwork is tied to the reviewed host on both sizes of map markers', () => {
-  for (const [id,address,hash] of [[3091,'33500 Ford Rd','5a91c6a4'],[3697,'1650 English Ave.','bd69eb4e']]) {
+  for (const [id,address,hash] of [[3091,'33500 Ford Rd','5a91c6a4'],[3697,'1650 English Ave.','bd69eb4e'],[3650,'52 N Last Chance Gulch St','280772db']]) {
     const room = venues.find(v => v.id === id);
     assert.equal(room.address, address);
     assert.equal(room.name, sources[id].name);
-    assert.ok(sources[id].found_on.startsWith('https://web.archive.org/'));
+    if (id === 3650) assert.equal(sources[id].operator, 'https://www.facebook.com/rialto.bar.montana');
+    else assert.ok(sources[id].found_on.startsWith('https://web.archive.org/'));
     assert.ok(room.logo_url.endsWith('/venue-logos/' + id + '-' + hash + '.png'));
     assert.equal(venuePlateUrl(id), '/images/venues/plates/' + id + '.webp');
     for (const variant of ['compact','full']) {

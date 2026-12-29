@@ -1,6 +1,4 @@
 {
   "_about": "Listed Poker Near Me rooms that have no logo plate, and why. Leave the artwork empty until a correct mark is verified. Remove an entry when a reviewed logo for the room is added to data/venue-logo-sources.json. Checked by __tests__/every-listed-room-has-a-logo-plate.test.mjs.",
-  "rooms": {
-    "3650": "Rialto, Helena MT: rialtobar.com points to a landing page. No verified room logo was available from PokerAtlas (2026-12-28)."
-  }
+  "rooms": {}
 }
