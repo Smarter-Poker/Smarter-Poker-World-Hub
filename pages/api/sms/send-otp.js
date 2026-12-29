@@ -25,7 +25,14 @@ import {
     recentCodeSend,
     dialCodeForCountryName,
 } from '../../../src/lib/phoneVerification.mjs';
-import { guardSmsSend, checkSmsDestination, checkTwilioVoipLineType, resolvePhone } from '../../../src/lib/smsSendGuard.mjs';
+import {
+    guardSmsSend,
+    checkSmsDestination,
+    checkTwilioVoipLineType,
+    checkGeoCountryMismatch,
+    ABUSE_DENIED_OFFRAMP_MESSAGE,
+    resolvePhone,
+} from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -248,6 +255,40 @@ export default async function handler(req, res) {
           if (owners.length) {
               return res.status(409).json({ success: false, reason: 'phone_taken',
                   error: 'This phone number is already registered to another verified account.' });
+          }
+
+          // ── Guard: pre-Twilio abuse-denied check + zero-human $1 VIP off-ramp ──
+          // Accounts already denied for multi-account / VoIP bonus farming must not
+          // burn Twilio Lookup v2 or Verify SMS credits.
+          try {
+              const { data: reviewRow } = await supabase
+                  .from('ca_signup_bonus_reviews')
+                  .select('decision')
+                  .eq('user_id', authedUserId)
+                  .maybeSingle();
+              if (reviewRow?.decision === 'denied') {
+                  await logSendAttempt(supabase, 'abuse_denied');
+                  return res.status(403).json({
+                      success: false,
+                      reason: 'bonus_abuse_denied',
+                      error: ABUSE_DENIED_OFFRAMP_MESSAGE,
+                      vipOffRamp: true,
+                  });
+              }
+          } catch (reviewErr) {
+              console.warn('[send-otp] abuse review pre-check failed (continuing):', reviewErr?.message || reviewErr);
+          }
+
+          // ── Guard: zero-cost geo-country mismatch (x-vercel-ip-country) ──
+          const geoVerdict = checkGeoCountryMismatch(req.headers, verdict.country);
+          if (!geoVerdict.ok) {
+              await logSendAttempt(supabase, 'geo_blocked');
+              return res.status(geoVerdict.status || 400).json({
+                  success: false,
+                  reason: geoVerdict.reason,
+                  error: geoVerdict.error,
+                  vipOffRamp: true,
+              });
           }
 
           // ── Guard: block virtual/app VoIP numbers via cached Twilio Lookup v2 ──
