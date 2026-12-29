@@ -3451,6 +3451,12 @@
       "sha256": "633230a379d38fe957a5001f87125bedf931295e12e115c83b93d8ba78e4b035",
       "installedVersion": "20261229021642",
       "installedName": "pnm_amarillo_social_club_move"
+    },
+    {
+      "path": "supabase/migrations/20261229023500_pnm_ballys_lincoln_resort.sql",
+      "sha256": "3c0e3f20ab05da8b71bd2f1865aec92d9bed55bb867eec777c3f1e4b17c4a625",
+      "installedVersion": "20261229024026",
+      "installedName": "pnm_ballys_lincoln_resort"
     }
   ]
 }
