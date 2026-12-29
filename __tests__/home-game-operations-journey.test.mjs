@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  DELIVERY_SECTIONS, JOURNEY_FIGURES, OPERATIONS_SECTIONS, allAttentionCount, attentionCount, diagnosticRows, journeyRate,
+  incompleteReport, DELIVERY_SECTIONS, JOURNEY_FIGURES, OPERATIONS_SECTIONS, allAttentionCount, attentionCount, diagnosticRows, journeyRate,
 } from '../src/lib/home-games/operationsReport.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -63,4 +63,14 @@ test('the public listing counts a view without anything about the viewer', () =>
   const call = route.slice(route.indexOf("rpc('hg_count_listing_view'"), route.indexOf("rpc('hg_count_listing_view'") + 120);
   assert.doesNotMatch(call, /user|ip|forwarded|session/i);
   assert.ok(route.indexOf("hg_count_listing_view") > route.indexOf('!group.is_active'), 'only an active group is counted');
+});
+
+test('only complete review queues and counts allow an all clear',()=>{
+  const report={review:{safety:[],ageFlags:[]}};
+  for(const section of [...OPERATIONS_SECTIONS,...DELIVERY_SECTIONS]) {
+    if(section.attention) for(const [key] of section.figures) report[key]=0;
+  }
+  assert.equal(incompleteReport(report),false);
+  for(const patch of [{review:null},{review:{safety:[]}},{opsAlerts:-1},{failedPush:null},{support:'0'}])
+    assert.equal(incompleteReport({...report,...patch}),true);
 });

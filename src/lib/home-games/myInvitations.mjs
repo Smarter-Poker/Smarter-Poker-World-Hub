@@ -22,10 +22,18 @@ export function invitationDetail(i) {
 
 /** Keep only well-formed, still-open invitations; never trust a shape the server did not send. */
 export function openInvitations(list, now = Date.now()) {
-  return (Array.isArray(list) ? list : []).filter((i) => i && typeof i.id === 'string'
+  const seen=new Set();
+  return (Array.isArray(list) ? list : []).filter((i) => i && typeof i.id === 'string' && i.id.trim()
     && ['seat_offer', 'seat_swap', 'one_time'].includes(i.kind)
     && (!i.until || Date.parse(i.until) > now)
-    && (i.kind === 'one_time' || typeof i.game === 'string'));
+    && (i.kind === 'one_time' || (typeof i.game === 'string' && i.game.trim())))
+    .sort((a,b)=>(Date.parse(a.until)||Infinity)-(Date.parse(b.until)||Infinity))
+    .filter(item=>{
+      const key=item.kind+':'+item.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 export function invitationRequest(i, answer) {

@@ -1,3 +1,5 @@
+import { locationProblem } from './memberPrivacy.mjs';
+
 // Convert the room's wall clock to an instant. Never infer the room zone from
 // the viewer's browser or roll nonexistent spring-forward times into a new slot.
 function instant(day, time, zone) {
@@ -86,30 +88,46 @@ export function myReply(event) {
 }
 
 export function playerSchedule(events) {
-  const slots = events.filter(e=>['scheduled','confirmed','in_progress'].includes(e.status)).map(e=>{
-    const zone = e.timezone || e.commander_home_groups?.timezone;
-    const start = instant(e.scheduled_date,e.start_time,zone);
+  const seen=new Set();
+  const slots = events.filter(e=>{
+    if (!e?.id || seen.has(e.id) || e.past || !['scheduled','confirmed','in_progress'].includes(e.status)) return false;
+    seen.add(e.id);
+    return true;
+  }).map(e=>{
+    const zone = e.timezone || e.zone || e.commander_home_groups?.timezone;
+    const start = gameStart(e,zone);
     let end = instant(e.scheduled_date,e.end_time,zone);
     if (start != null && end != null && end < start) {
       const tomorrow = new Date(Date.parse(e.scheduled_date+'T00:00Z')+86400000).toISOString().slice(0,10);
       end = instant(tomorrow,e.end_time,zone);
     }
-    return {...e,start,end,zone};
+    const reply=myReply(e);
+    return {...e,start,end,zone,my_rsvp:reply?.response??null,my_confirmed:reply?.is_confirmed??e.my_confirmed};
   });
-  return slots.map(e=>({...e,conflict:e.start!=null && slots.some(other=>other.id!==e.id &&
-    other.my_rsvp==='yes' && other.start!=null &&
-    (other.start===e.start || (other.start<e.start ? other.end>e.start : e.end>other.start)))}))
+  // Declared end times are exclusive. A held seat is a commitment even
+  // when the RSVP row has not arrived yet. Never invent an end time.
+  const commitments=slots.filter(e=>e.start!=null && (e.my_rsvp==='yes'||e.spot));
+  return slots.map(e=>{
+    const collision=e.start==null?null:commitments.find(other=>other.id!==e.id &&
+      (other.start===e.start || (other.start<e.start ? other.end>e.start : e.end>other.start)));
+    return {...e,conflict:Boolean(collision),conflictWith:collision?.id??null};
+  })
     .sort((a,b)=>Number(b.status==='in_progress')-Number(a.status==='in_progress') || (a.start??Infinity)-(b.start??Infinity));
+}
+
+function calendarName(title) {
+  return typeof title==='string' && title.trim() && !locationProblem(title) &&
+    !/[\r\n]|https?:|www\.|\b(?:apt|unit|suite)\s*#?\d/i.test(title) ? title.trim() : 'Home Game';
 }
 
 const stamp = ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
 export function calendarFile(event, now=Date.now()) {
-  if (event.start == null || !/^[a-z0-9-]+$/i.test(event.id)) return null;
+  if (!Number.isFinite(event.start) || !event.id || !/^[a-z0-9-]+$/i.test(event.id)) return null;
   const escape = value=>String(value).replace(/[\\,;]/g,'\\$&').replace(/[\r\n]+/g,'\\n');
   const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Smarter.Poker//Home Games//EN',
     'BEGIN:VEVENT','UID:home-game-'+event.id+'@smarter.poker','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(event.start)];
   if (event.end>event.start) lines.push('DTEND:'+stamp(event.end));
-  lines.push('SUMMARY:'+escape(event.title || 'Home Game'),'END:VEVENT','END:VCALENDAR');
+  lines.push('SUMMARY:'+escape(calendarName(event.title)),'END:VEVENT','END:VCALENDAR');
   return lines.map(line=>{
     let folded='',length=0;
     for (const ch of line) {
@@ -130,7 +148,7 @@ export function gameCountdown(ms) {
 // Keep addresses, guest lists and member links out of calendar providers.
 export function calendarLinks({start,end,title}) {
   if (!Number.isFinite(start)) return null;
-  const name = title || 'Home Game';
+  const name = calendarName(title);
   const stop = end > start ? end : start;
   const google = new URLSearchParams({action:'TEMPLATE',text:name,dates:stamp(start)+'/'+stamp(stop)});
   const outlook = new URLSearchParams({subject:name,startdt:new Date(start).toISOString()});
@@ -156,4 +174,53 @@ export function nextGameDate(today,weekday) {
   const date=new Date(today+'T12:00:00');
   date.setDate(date.getDate()+((weekday-date.getDay()+7)%7||7));
   return getLocalDateKey(null,date);
+}
+
+// Read the same dates and opt-ins as hg_smart_fill. This is an on-screen
+// preview in room time. It never creates alerts or infers hidden details.
+export function availabilityCalendar(groupId,profile,nights,now=Date.now()) {
+  const p=profile?.preferences;
+  if (!groupId || !p || !Array.isArray(profile.days) || !Array.isArray(profile.dates) ||
+      !profile.zone || profile.dates[0]!==getLocalDateKey(profile.zone,new Date(now))) return [];
+  const tokens=(value,compact=false)=>String(value||'').split(',').map(s=>{
+    const entry=s.trim().toLowerCase();
+    return compact ? entry.replace(/ /g,'') : entry;
+  }).filter(Boolean);
+  const games=tokens(p.games),stakes=tokens(p.stakes,true);
+  const travel=p.max_miles!=='' && p.max_miles!=null && (p.miles==null||p.miles===''||!(Number(p.miles)<=Number(p.max_miles)));
+  const inTime=t=>p.earliest && p.latest && p.earliest>p.latest
+    ? t>=p.earliest || t<=p.latest : (!p.earliest || t>=p.earliest) && (!p.latest || t<=p.latest);
+  const byDate=new Map();
+  for (const game of nights || []) {
+    if (!game?.id || game.group_id!==groupId || !['scheduled','confirmed'].includes(game.status) ||
+      game.start==null || game.start<=now || game.zone!==profile.zone) continue;
+    if (!byDate.has(game.scheduled_date)) byDate.set(game.scheduled_date,[]);
+    byDate.get(game.scheduled_date).push(game);
+  }
+  return profile.dates.slice(0,14).map(date=>{
+    const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+    const paused=Boolean(p.vacation && date<=p.vacation);
+    const available=!paused && (profile.days.includes(weekday) || Boolean(profile.today && date===profile.dates[0]) ||
+      Boolean(p.invites && date===p.vote));
+    const choices=(byDate.get(date)||[]).map(game=>{
+      const time=game.start_time?.slice(0,5)||'19:00';
+      let reason;
+      if (game.spot || game.my_rsvp==='yes') reason='Already On Your Schedule';
+      else if (game.conflict) reason='Schedule Conflict';
+      else if (game.queue || game.my_rsvp==='waitlist') reason='On Waiting List';
+      else if (game.my_rsvp==='no') reason='Declined';
+      else if (game.my_rsvp==='pending') reason='Awaiting Approval';
+      else if (paused) reason='Matches Paused';
+      else if (!available) reason='Outside Availability';
+      else if (travel) reason='Outside Travel Limit';
+      else if (!inTime(time) || (p.short_notice===false && game.start<=now+7200000)) reason='Outside Start Window';
+      else if (games.length && !games.includes(String(game.game_type||'').trim().toLowerCase())) reason='Check Game Type';
+      else if (stakes.length && !stakes.includes(String(game.stakes||'').replace(/ /g,'').toLowerCase())) reason='Check Stakes';
+      else if (p.format && p.format!==game.format) reason='Check Format';
+      else if (!(game.open>0)) reason='Check Seat Availability';
+      else reason='Matches Your Preferences';
+      return {id:game.id,time,reason};
+    });
+    return {date,weekday,paused,available,choices};
+  });
 }

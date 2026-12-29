@@ -7,6 +7,7 @@ import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { MyAttendance, MatchingPreferences, profileForm, profilePayload, smartCall } from './HomeSmartFill';
 import { MatchSubscriptions, Reachability } from './HomeMatchControls';
 import { rosterCall } from './rosterImport.mjs';
+import { availabilityCalendar, getLocalDateKey } from '../../lib/home-games/playerSchedule.mjs';
 import styles from './HomeAlertPreferences.module.css';
 
 export const audiences = {
@@ -197,10 +198,10 @@ export function AlertDialog({ groupId, mode, onClose }) {
   </CasinoActionDialog>;
 }
 
-export default function HomeAlertPreferences({ groupId }) {
+export default function HomeAlertPreferences({ groupId, nights, showGame }) {
   const [open,setOpen] = useState(false);
   return <>
-    <MyAvailability key={groupId} groupId={groupId}/>
+    <MyAvailability key={groupId} groupId={groupId} nights={nights} showGame={showGame}/>
     <MatchSubscriptions key={'extras-'+groupId} groupId={groupId}/>
     <MyAttendance key={"attendance-"+groupId} groupId={groupId}/>
     <button type="button" className={styles.action} onClick={() => setOpen(true)}>My Game Alerts</button>
@@ -208,7 +209,24 @@ export default function HomeAlertPreferences({ groupId }) {
   </>;
 }
 
-function MyAvailability({groupId}) {
+function MatchCalendar({groupId,value,nights,showGame}) {
+  const days=availabilityCalendar(groupId,value,nights);
+  if (!days.length) return null;
+  return <details>
+    <summary>Next Two Weeks · {days.filter(d=>d.available).length} Available Days</summary>
+    <small>Preview With Your Current Choices In {value.zone}. Save Availability To Share With Hosts. Check The Lineup Before Making Plans.</small>
+    <div className={styles.pair}>
+      {days.map(day=><article key={day.date}>
+        <strong>{new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'})}</strong>
+        <p>{day.paused?'Paused':day.available?'Available':'Not Selected'}</p>
+        {day.choices.map(game=><button type="button" key={game.id} onClick={()=>showGame(game.id)}
+          aria-label={day.date+' · '+game.time+' · '+game.reason+' · Review Game'}>{game.time} · {game.reason} · Review Game</button>)}
+      </article>)}
+    </div>
+  </details>;
+}
+
+function MyAvailability({groupId,nights,showGame}) {
   const [value,setValue]=useState(null);
   const [input,setInput]=useState('');
   const [error,setError]=useState('');
@@ -235,8 +253,15 @@ function MyAvailability({groupId}) {
         const result=await rosterCall(supabase,groupId,'claim',{key});
         setValue(current=>({...current,pending:result.pending}));
       } else {
+        if (action==='availability' && value.dates?.[0]!==getLocalDateKey(value.zone)) {
+          throw new Error('The Room Date Changed. Refresh Availability Before Saving.');
+        }
         const result=action==='availability'
           ? await smartCall(groupId,'save',profilePayload(value)) : await smartCall(groupId,'profile');
+        if (!Array.isArray(result?.days) || !Array.isArray(result.dates) || result.dates.length!==14 ||
+            !result.zone || typeof result.today!=='boolean' || typeof result.standby!=='boolean') {
+          throw new Error('Availability Unconfirmed. Refresh Before Trying Again.');
+        }
         setValue(profileForm(result));
       }
       if (action==='claim') {
@@ -269,6 +294,7 @@ function MyAvailability({groupId}) {
             }}>{day}</button>)}
         </div>
         <MatchingPreferences value={value} setValue={setValue}/>
+        {nights && showGame && <MatchCalendar groupId={groupId} value={value} nights={nights} showGame={showGame}/>}
         <AlertSwitch label="Standby Alerts" enabled={value.standby} onChange={standby=>setValue(old => ({...old,standby}))}/>
         <small>Get Open Seat Alerts For Selected Dates When The Waitlist Clears. Your Game Alert Preferences Apply.</small>
         {value.standby && !(value.today || value.days.length || (value.preferences.invites && value.preferences.vote)) && <small>Choose Tonight Or A Weekday To Receive Alerts.</small>}

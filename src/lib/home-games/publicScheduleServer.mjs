@@ -1,3 +1,4 @@
+import { locationProblem } from './memberPrivacy.mjs';
 import { HOME_GAME_DIRECTORY_MAX_ROWS, fetchAllHomeGameDirectoryRows, markHomeGameDirectoryUnavailable } from './geoDirectoryServer.mjs';
 import { nextGame } from './playerSchedule.mjs';
 import { homeListingHidden } from './publicVenueProjection.mjs';
@@ -52,7 +53,7 @@ export async function addPublicHomeGameSeatCounts(supabase, games) {
   const now = Date.now();
   return games.map((game) => ({
     ...game,
-    rsvp_closed: game.rsvps_closed === true || (!!game.rsvp_closes_at && Date.parse(game.rsvp_closes_at) <= now),
+    rsvp_closed: game.rsvps_closed === true || (!!game.rsvp_closes_at && !(Date.parse(game.rsvp_closes_at) > now)),
     rsvp_seats: seatsByGame.get(game.id) || 0,
   }));
 }
@@ -105,4 +106,28 @@ export function publicHomeGamesUnavailable(res) {
     success: false,
     error: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Home Game Information Is Temporarily Unavailable. Please Try Again.' },
   });
+}
+
+
+// Old social posts and room descriptions predate the write-time validation.
+// Apply the same location filter after projecting each public response, before
+// it can enter HTML, structured data, a share preview or a directory cache.
+// Keep identifiers, dates, counts and share codes intact.
+const publicText = new Set([
+  'name','display_name','host','description','tagline','title','content','neighborhood','food_drinks',
+  'city','state','country','default_stakes','default_game_type','typical_day','frequency','typical_time',
+  'game_type','stakes','structure','next_game_type','next_game_stakes','next_game_title','next_game_structure',
+  'games_offered','contact_phone','website_url','media_urls','avatar_url','cover_url','host_avatar',
+  'profile_photo_url','cover_photo_url',
+]);
+export function publicLocationFilter(value, key='') {
+  if (Array.isArray(value)) return value.map(item => publicLocationFilter(item,key)).filter(item=>item!=null);
+  if (value && typeof value==='object') {
+    return Object.fromEntries(Object.entries(value).map(([field,item])=>[field,publicLocationFilter(item,field)]));
+  }
+  if (typeof value!=='string' || !publicText.has(key) || !locationProblem(value)) return value;
+  if (key==='name') return 'Home Game';
+  if (key==='display_name' || key==='host') return 'Host';
+  if (key==='content' || key==='description') return 'Contact The Host Directly For The Address.';
+  return null;
 }

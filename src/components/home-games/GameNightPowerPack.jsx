@@ -8,20 +8,23 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { hostReadiness } from '../../lib/home-games/hostForecast.mjs';
+import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import { computeChipSettlement, playClockChime } from '../../lib/home-games/powerPack.mjs';
 
 const btn = 'min-h-[44px] px-3 py-2 rounded-lg border border-[#62829e] bg-[#0b2037] text-white text-sm font-semibold cursor-pointer';
 const primaryBtn = 'min-h-[44px] px-3 py-2 rounded-lg border border-[#8fd3ff] bg-[#1554af] text-white text-sm font-bold cursor-pointer';
 const inputCls = 'w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#62829e] bg-[#071526] text-white text-sm';
 
-function SideGameTimers({ groupId }) {
+function SideGameTimers({ groupId, gameId, userId }) {
+  const recordKey=JSON.stringify(['hg.highhand.v2',groupId,gameId,userId]);
   const [bombMin, setBombMin] = useState(30);
   const [bombLeft, setBombLeft] = useState(0);
   const [dealerMin, setDealerMin] = useState(30);
   const [dealerLeft, setDealerLeft] = useState(0);
   const [highHand, setHighHand] = useState(() => {
     if (typeof window === 'undefined') return '';
-    try { return window.localStorage.getItem('hg.highhand.' + groupId) || ''; } catch { return ''; }
+    try { return window.sessionStorage.getItem(recordKey) || ''; } catch { return ''; }
   });
   const [highDraft, setHighDraft] = useState('');
 
@@ -90,7 +93,7 @@ function SideGameTimers({ groupId }) {
                 if (!clean) return;
                 setHighHand(clean);
                 setHighDraft('');
-                try { window.localStorage.setItem('hg.highhand.' + groupId, clean); } catch { /* ignore */ }
+                try { window.sessionStorage.setItem(recordKey, clean); } catch { /* ignore */ }
               }}
             >
               Update High Hand
@@ -101,7 +104,7 @@ function SideGameTimers({ groupId }) {
                 className={btn}
                 onClick={() => {
                   setHighHand('');
-                  try { window.localStorage.removeItem('hg.highhand.' + groupId); } catch { /* ignore */ }
+                  try { window.sessionStorage.removeItem(recordKey); } catch { /* ignore */ }
                 }}
               >
                 Clear High Hand
@@ -320,21 +323,21 @@ function DemandRadarAndSeasons({ groupId, season, people = [] }) {
   );
 }
 
-export default function GameNightPowerPack({ groupId, gameId, game, row, members = [], canManage, onDraftAnnouncement }) {
-  const startsMs = row?.start ? Date.parse(row.start) : NaN;
-  const withinFourHours = Number.isFinite(startsMs) && startsMs > Date.now() && (startsMs - Date.now()) <= 4 * 3600000;
-  const openSeats = Math.max(0, (Number(game?.max_players) || 0) - (Number(row?.counts?.yes) || 0));
+export default function GameNightPowerPack({ groupId, gameId, userId, game, row, members = [], events, canManage, onDraftAnnouncement }) {
+  const switches=useHomeFeatureSwitches();
+  const readiness=canManage&&gameId===game?.id?hostReadiness(row,game,events,members,userId):null;
+  const openSeats=readiness?.open;
 
   return (
     <div className="grid gap-2">
-      {canManage && withinFourHours && openSeats > 0 && game?.status !== 'completed' && (
+      {readiness?.lastMinute && switches.fill_my_game && (
         <div className="p-3 rounded-lg border border-[#8fd3ff] bg-[#0e2a4a]">
           <strong>Last-Minute Open Seat Cascade</strong>
           <p>{openSeats} Open {openSeats === 1 ? 'Seat' : 'Seats'} Within 4 Hours Of Start.</p>
           <button
             type="button"
             className={primaryBtn}
-            onClick={() => onDraftAnnouncement?.('smart', `Open Seat Tonight For ${game?.title || 'Home Game'} · Reply Now To Claim It.`)}
+            onClick={() => onDraftAnnouncement?.('smart', 'Please Check Current Seat Availability And Request A Seat If You Can Attend.')}
           >
             Draft Last-Minute Fill Blast
           </button>
@@ -349,9 +352,9 @@ export default function GameNightPowerPack({ groupId, gameId, game, row, members
             <button
               type="button"
               className={primaryBtn}
-              onClick={() => onDraftAnnouncement?.('confirmed', 'Great Game Tonight. Reply To Lock In Your Seat For Next Week Before Spots Fill Up.')}
+              onClick={() => onDraftAnnouncement?.('return', 'Thanks For Playing. Review Our Upcoming Schedule And Request A Seat If You Can Attend.')}
             >
-              Pre-Fill Next Week With Tonight’s Players
+              Review A Return Invitation
             </button>
             <a className={btn} href={`/hub/bankroll-manager?venueType=home_game&gameType=${encodeURIComponent(game?.game_type || 'nlhe')}&date=${encodeURIComponent(game?.scheduled_date || '')}`}>
               Log Session In Bankroll Manager
@@ -361,7 +364,7 @@ export default function GameNightPowerPack({ groupId, gameId, game, row, members
       )}
 
       {gameId && <ChipLedgerSection gameId={gameId} game={game} members={members} canManage={canManage} />}
-      {canManage && <SideGameTimers groupId={groupId} />}
+      {canManage && userId && gameId && <SideGameTimers groupId={groupId} gameId={gameId} userId={userId} />}
       {canManage && <DemandRadarAndSeasons groupId={groupId} season={row?.season} people={row?.people} />}
 
       {canManage && (

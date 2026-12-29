@@ -59,11 +59,19 @@ test('helpers read the board and pick a future date', () => {
   const board = { events: [{ id: 'g', tables: [{ id: 't', seats: [{ seat: 5, mine: 'r-1' }, { seat: 2, mine: null }] }] }] };
   assert.deepEqual(seatsOf(board, 'g'), { taken: [5, 2], mine: [5], reservations: ['r-1'] });
   assert.equal(seatsOf(board, 'other'), null);
+  assert.equal(tomorrowInChicago(new Date('2026-03-08T05:30:00Z')), '2026-03-08');
+  assert.equal(tomorrowInChicago(new Date('2026-11-01T05:30:00Z')), '2026-11-02');
+  const seats=board.events[0].tables[0].seats;
+  seats.push({seat:5});
+  assert.throws(()=>seatsOf(board,'g'),/duplicate table seat/);
+  seats.pop();
+  seats.push({seat:4,mine:'r-1'});
+  assert.throws(()=>seatsOf(board,'g'),/duplicate reservation/);
   assert.equal(tomorrowInChicago(new Date('2026-12-18T05:30:00Z')), '2026-12-18');
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ claimStatus = 201, alert = true, swept = true, room = {}, staffLeak = false } = {}) {
+function harness({ claimStatus = 201, alert = true, swept = true, room = {}, staffReportLeak=false, staffLeak = false } = {}) {
   const calls = [];
   let search = null;
   let mine = false;
@@ -71,6 +79,7 @@ function harness({ claimStatus = 201, alert = true, swept = true, room = {}, sta
     const route = url.replace('https://smarter.poker', '');
     calls.push(`${init.method} ${route}`);
     const reply = (status, json) => ({ status, text: async () => JSON.stringify(json) });
+    if (route === '/api/admin/pnm-search-gaps?home=1') return staffReportLeak?reply(200,{home:{}}):reply(403,{});
     if (route === '/api/commander/home-games/events') return reply(201, { event: { id: 'game-1' } });
     if (route.startsWith('/api/home-games/tables?')) return reply(200, { success: true, data: [{ id: 'table-1' }] });
     if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
@@ -186,4 +195,12 @@ test('a private fixture that turned public, exposed its address or gave staff ac
     assert.equal(h.calls.some(c=>c.startsWith('POST')),false);
     assert.doesNotMatch(JSON.stringify(report),/Private Example|private-code/);
   }
+});
+
+test('staff report exposure stops qualification before scheduling', async()=>{
+  const h=harness({staffReportLeak:true});
+  const report=await runHomeGamesLiveCheck({sessions:h.sessions, createClient:h.createClient,anonKey:'anon',sleepMs:1});
+  assert.equal(report.ok,false);
+  assert.ok(h.calls.includes('GET /api/admin/pnm-search-gaps?home=1'));
+  assert.ok(!h.calls.some(c=>c.startsWith('POST ')));
 });
