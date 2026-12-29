@@ -141,3 +141,16 @@ test('directory listings without days or closing times never assert open now', (
     assert.ok(sql.includes(guard), guard);
   }
 });
+
+test('poker starts, changing hosts and partial days cannot advertise an open room', () => {
+  for (const listing of [
+    'First tournaments Fri/Sat 2pm, Sun noon (confirm host and date)',
+    'Operator lists poker nightly from 6pm (call to confirm)',
+    'Most events 1pm-2am (confirm location and date)',
+    'Thu/Fri from 5:30pm (confirm closing time)',
+  ]) check(room(listing), 5, 1200, 'unknown');
+  const listed = room('Wed/Fri 6pm-2am');
+  check(listed, 5, 1200, 'open');
+  check(listed, 6, 60, 'closing_soon');
+  check(listed, 6, 1200, 'unknown');
+});
