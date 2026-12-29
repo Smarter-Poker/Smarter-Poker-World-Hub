@@ -16,6 +16,8 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  assignAndBalanceMultiTableSeats,
+  buildPoweredByOrganizerUrl,
   evaluateCaptureBotSignals,
   generateTableCode,
   normalizeGrowthLang,
@@ -73,7 +75,15 @@ export default async function handler(req, res) {
       if (!ev) {
         return res.status(404).json({ error: 'Charity Event Not Found.' });
       }
-      return res.status(200).json({ ok: true, event: ev });
+      return res.status(200).json({
+        ok: true,
+        event: ev,
+        poweredByUrl: buildPoweredByOrganizerUrl({
+          surface: 'charity_page',
+          vertical: 'charities',
+          code: ev.table_code,
+        }),
+      });
     }
 
     // POST: Donor Player RSVP or Table-Sponsor Pledge
@@ -129,6 +139,49 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Unable To Check Existing Registration.' });
     }
 
+    let assignedTableNumber = isSponsor ? tableNumber : null;
+    let assignedSeatNumber = null;
+    if (!isSponsor) {
+      const { data: peers, error: peersErr } = await adm
+        .from('growth_captured_leads')
+        .select('id, contact_key, display_name, assigned_table_number, assigned_seat_number')
+        .eq('parent_table_code', ev.table_code)
+        .eq('seat_status', 'confirmed')
+        .neq('role_type', 'sponsor')
+        .order('created_at', { ascending: true })
+        .limit(500);
+
+      let running = [];
+      for (const peer of !peersErr && Array.isArray(peers) ? peers : []) {
+        if (existingLead?.id && peer.id === existingLead.id) continue;
+        const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
+        if (peer.assigned_table_number && peer.assigned_seat_number) {
+          running.push({
+            playerKey: pKey,
+            displayName: peer.display_name || 'Player',
+            tableNumber: peer.assigned_table_number,
+            seatNumber: peer.assigned_seat_number,
+          });
+        } else {
+          running = assignAndBalanceMultiTableSeats({
+            existingAssignments: running,
+            newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
+            maxPerTable: 9,
+          }).assignments;
+        }
+      }
+      const drawn = assignAndBalanceMultiTableSeats({
+        existingAssignments: running,
+        newPlayer: {
+          playerKey: contact.contactKey.toLowerCase(),
+          displayName: contactName || 'Player',
+        },
+        maxPerTable: 9,
+      });
+      assignedTableNumber = drawn.newlySeated?.tableNumber ?? 1;
+      assignedSeatNumber = drawn.newlySeated?.seatNumber ?? 1;
+    }
+
     const { data: savedLead, error: leadErr } = await adm
       .from('growth_captured_leads')
       .upsert(
@@ -150,6 +203,8 @@ export default async function handler(req, res) {
           step_completed: 2,
           parent_table_code: ev.table_code,
           seat_status: 'confirmed',
+          assigned_table_number: assignedTableNumber,
+          assigned_seat_number: assignedSeatNumber,
           landing_path: `/charity/${ev.slug}`,
           tool_config: {
             charitySlug: ev.slug,
@@ -160,7 +215,7 @@ export default async function handler(req, res) {
         },
         { onConflict: 'vertical,contact_key' }
       )
-      .select('id')
+      .select('id, assigned_table_number, assigned_seat_number')
       .maybeSingle();
 
     if (leadErr || !savedLead) {
@@ -191,9 +246,16 @@ export default async function handler(req, res) {
       ok: true,
       pledgeType: isSponsor ? 'table_sponsor' : 'player_rsvp',
       captureToken,
+      assignedTableNumber: savedLead.assigned_table_number ?? assignedTableNumber,
+      assignedSeatNumber: savedLead.assigned_seat_number ?? assignedSeatNumber,
       rsvpPlayerCount: counterRes.rsvp_player_count,
       sponsorPledgeCount: counterRes.sponsor_pledge_count,
       sponsorSlot,
+      poweredByUrl: buildPoweredByOrganizerUrl({
+        surface: 'charity_page',
+        vertical: 'charities',
+        code: ev.table_code,
+      }),
       onlineWarmupUrl: ev.online_warmup_enabled ? `/start/play-online?ref=lf_charity_${ev.table_code}` : null,
     });
   } catch (err) {

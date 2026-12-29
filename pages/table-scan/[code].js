@@ -3,12 +3,19 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
+import { createClient } from '../../src/lib/supabaseServerClient';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import { solveChop } from '../../src/lib/poker/tools/chop-calculator.mjs';
 import {
+  assignAndBalanceMultiTableSeats,
   buildGroupChatInviteLinks,
+  buildPoweredByOrganizerUrl,
+  buildViralUnlockRewardPack,
+  calculateHomeGamePlan,
   normalizeGrowthLang,
 } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
+const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const OFFLINE_SCAN_QUEUE_KEY = 'sp_offline_table_scans_v1';
 
 const LANG_OPTIONS = [
@@ -22,6 +29,17 @@ function formatClock(totalSeconds) {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = typeof window !== 'undefined' ? window.atob(base64) : '';
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
 }
 
 function readOfflineQueue() {
@@ -49,28 +67,277 @@ function writeOfflineQueue(items) {
   }
 }
 
-export default function TableScanCheckInPage() {
+export async function getServerSideProps({ params, query }) {
+  const rawCode = String(params?.code || '').trim().toUpperCase();
+  const initialCode = CODE_RE.test(rawCode) ? rawCode : 'HG-LIVE01';
+  const initialRsvpQuery = typeof query?.rsvp === 'string' ? query.rsvp.trim().toUpperCase() : '';
+  const defaultPlan = calculateHomeGamePlan({ players: 9, buyIn: 40 });
+
+  const fallbackTable = {
+    tableCode: initialCode,
+    title: 'Live Tournament Clock And Seat Check-In',
+    hostName: 'Smarter.Poker Live Table',
+    cobrandVendorName: null,
+    city: null,
+    state: null,
+    vertical: initialCode.startsWith('CH-')
+      ? 'charities'
+      : initialCode.startsWith('BL-')
+        ? 'bar_leagues'
+        : initialCode.startsWith('PC-')
+          ? 'poker_clubs'
+          : 'home_games',
+    preferredGame: 'NLH',
+    checkedInPlayers: 0,
+    seatsTaken: 0,
+    waitlistCount: 0,
+    maxSeats: 9,
+    blindLevels: defaultPlan.blindLevels,
+  };
+
+  const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const hasServerKey = Boolean(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+
+  if (!supabaseUrl || !hasServerKey || !CODE_RE.test(rawCode)) {
+    return {
+      props: {
+        initialTable: fallbackTable,
+        initialClock: null,
+        initialCode,
+        initialRsvpQuery,
+      },
+    };
+  }
+
+  try {
+    const adm = createClient(supabaseUrl);
+    const [
+      { data: charity, error: charErr },
+      { data: hostLead, error: hostErr },
+      { data: liveClock, error: clockErr },
+      { count: confirmedCount, error: confErr },
+      { count: waitlistCount, error: waitErr },
+    ] = await Promise.all([
+      adm
+        .from('growth_charity_events')
+        .select(
+          'slug, table_code, organization_name, event_title, city, state, cobrand_vendor_name, blind_structure, rsvp_player_count, expected_players, prize_mode, sponsor_slots'
+        )
+        .eq('table_code', initialCode)
+        .eq('is_public', true)
+        .maybeSingle(),
+      // Privacy law: NEVER select city, state, email, or phone_e164 from growth_captured_leads on a public route.
+      adm
+        .from('growth_captured_leads')
+        .select(
+          'table_code, vertical, display_name, organization_name, preferred_game, max_seats, recurrence_rule, recurrence_weekday, tool_config'
+        )
+        .eq('table_code', initialCode)
+        .maybeSingle(),
+      adm
+        .from('growth_live_clocks')
+        .select('*')
+        .eq('table_code', initialCode)
+        .maybeSingle(),
+      adm
+        .from('growth_captured_leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('parent_table_code', initialCode)
+        .eq('seat_status', 'confirmed'),
+      adm
+        .from('growth_captured_leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('parent_table_code', initialCode)
+        .eq('seat_status', 'waitlist'),
+    ]);
+
+    const safeClock = !clockErr && liveClock ? liveClock : null;
+    // Strip any internal host_lead_id if present on wildcard clock read
+    const publicClock = safeClock
+      ? (() => {
+          const copy = { ...safeClock };
+          delete copy.host_lead_id;
+          return copy;
+        })()
+      : null;
+
+    const safeConfirmed = confErr ? 0 : Number(confirmedCount || 0);
+    const safeWaitlist = waitErr ? 0 : Number(waitlistCount || 0);
+    const inboundSmsNumber = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
+
+    if (!charErr && charity) {
+      const maxSeats =
+        publicClock?.max_seats ||
+        (!hostErr && hostLead?.max_seats) ||
+        charity.expected_players ||
+        60;
+      const seatsTaken = Math.max(Number(charity.rsvp_player_count || 0), safeConfirmed);
+      return {
+        props: {
+          initialCode,
+          initialRsvpQuery,
+          initialClock: publicClock,
+          initialTable: {
+            tableCode: charity.table_code,
+            title: charity.event_title,
+            hostName: charity.organization_name,
+            cobrandVendorName: charity.cobrand_vendor_name || null,
+            city: charity.city || null,
+            state: charity.state || null,
+            vertical: 'charities',
+            charitySlug: charity.slug,
+            prizeMode: charity.prize_mode || 'cash_split',
+            sponsorSlots: Array.isArray(charity.sponsor_slots) ? charity.sponsor_slots : [],
+            checkedInPlayers: seatsTaken,
+            seatsTaken,
+            waitlistCount: safeWaitlist,
+            maxSeats,
+            inboundSmsNumber,
+            blindLevels:
+              Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
+                ? publicClock.blind_structure
+                : Array.isArray(charity.blind_structure) && charity.blind_structure.length > 0
+                  ? charity.blind_structure
+                  : calculateHomeGamePlan({ players: 54, buyIn: 100 }).blindLevels,
+          },
+        },
+      };
+    }
+
+    if (!hostErr && hostLead) {
+      const cfg = hostLead.tool_config || {};
+      const maxSeats = publicClock?.max_seats || hostLead.max_seats || 9;
+      return {
+        props: {
+          initialCode,
+          initialRsvpQuery,
+          initialClock: publicClock,
+          initialTable: {
+            tableCode: hostLead.table_code,
+            title:
+              publicClock?.event_title ||
+              hostLead.organization_name ||
+              (hostLead.display_name
+                ? `${hostLead.display_name} Poker Table`
+                : 'Verified Live Poker Table'),
+            hostName: hostLead.display_name || hostLead.organization_name || 'Verified Host',
+            cobrandVendorName: publicClock?.cobrand_vendor_name || cfg.cobrandVendorName || null,
+            city: null,
+            state: null,
+            vertical: hostLead.vertical || 'home_games',
+            preferredGame: hostLead.preferred_game || 'NLH',
+            checkedInPlayers: safeConfirmed,
+            seatsTaken: safeConfirmed,
+            waitlistCount: safeWaitlist,
+            maxSeats,
+            inboundSmsNumber,
+            blindLevels:
+              Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
+                ? publicClock.blind_structure
+                : Array.isArray(cfg.blindLevels) && cfg.blindLevels.length > 0
+                  ? cfg.blindLevels
+                  : defaultPlan.blindLevels,
+          },
+        },
+      };
+    }
+
+    const fallbackMax = publicClock?.max_seats || 9;
+    return {
+      props: {
+        initialCode,
+        initialRsvpQuery,
+        initialClock: publicClock,
+        initialTable: {
+          ...fallbackTable,
+          title: publicClock?.event_title || fallbackTable.title,
+          cobrandVendorName: publicClock?.cobrand_vendor_name || null,
+          checkedInPlayers: safeConfirmed,
+          seatsTaken: safeConfirmed,
+          waitlistCount: safeWaitlist,
+          maxSeats: fallbackMax,
+          inboundSmsNumber,
+          blindLevels:
+            Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
+              ? publicClock.blind_structure
+              : defaultPlan.blindLevels,
+        },
+      },
+    };
+  } catch {
+    return {
+      props: {
+        initialTable: fallbackTable,
+        initialClock: null,
+        initialCode,
+        initialRsvpQuery,
+      },
+    };
+  }
+}
+
+export default function TableScanCheckInPage({
+  initialTable = null,
+  initialClock = null,
+  initialCode = '',
+  initialRsvpQuery = '',
+}) {
   const router = useRouter();
   const mountedAtRef = useRef(Date.now());
+  const realtimeChannelRef = useRef(null);
   const [lang, setLang] = useState('en');
   const [honeypot, setHoneypot] = useState('');
 
-  const [loading, setLoading] = useState(true);
-  const [table, setTable] = useState(null);
+  const [loading, setLoading] = useState(!initialTable);
+  const [table, setTable] = useState(initialTable);
   const [showAllLevels, setShowAllLevels] = useState(false);
 
-  // Live Synchronized Pocket Blind Clock State
-  const [liveClockActive, setLiveClockActive] = useState(false);
-  const [clockLevelNum, setClockLevelNum] = useState(1);
-  const [clockSecondsLeft, setClockSecondsLeft] = useState(1200);
-  const [clockPaused, setClockPaused] = useState(true);
-  const [podiumWinners, setPodiumWinners] = useState([]);
-  const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState('');
+  // Live Synchronized Pocket Blind Clock & Cash/Bomb-Pot State
+  const [liveClockActive, setLiveClockActive] = useState(Boolean(initialClock));
+  const [clockLevelNum, setClockLevelNum] = useState(
+    Number(initialClock?.current_level || 1)
+  );
+  const [clockSecondsLeft, setClockSecondsLeft] = useState(
+    Number(initialClock?.remaining_seconds || 1200)
+  );
+  const [clockPaused, setClockPaused] = useState(
+    initialClock ? Boolean(initialClock.is_paused ?? true) : true
+  );
+  const [gameMode, setGameMode] = useState(
+    initialClock?.game_mode === 'cash' ? 'cash' : 'tournament'
+  );
+  const [cashStakes, setCashStakes] = useState(
+    initialClock?.cash_stakes || '$1 / $2 NLH'
+  );
+  const [bombPotIntervalMinutes, setBombPotIntervalMinutes] = useState(
+    Number(initialClock?.bomb_pot_interval_minutes || 20)
+  );
+  const [playersRemaining, setPlayersRemaining] = useState(
+    Number(initialClock?.players_remaining || initialTable?.checkedInPlayers || 9)
+  );
+  const [rebuysCount, setRebuysCount] = useState(
+    Number(initialClock?.rebuys_count || 0)
+  );
+  const [bountiesCount, setBountiesCount] = useState(
+    Number(initialClock?.bounties_count || 0)
+  );
+  const [seatAssignments, setSeatAssignments] = useState(
+    Array.isArray(initialClock?.seat_assignments) ? initialClock.seat_assignments : []
+  );
+  const [tableBalanceMoves, setTableBalanceMoves] = useState([]);
+  const [podiumWinners, setPodiumWinners] = useState(
+    Array.isArray(initialClock?.podium_winners) ? initialClock.podium_winners : []
+  );
+  const [clubArenaRescueUrl, setClubArenaRescueUrl] = useState(
+    initialClock?.club_arena_rescue_url || ''
+  );
 
   // Fast 1-Tap Check-In & RSVP Toggle State
   const [contactInput, setContactInput] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [preferredGame, setPreferredGame] = useState('NLH');
+  const [preferredGame, setPreferredGame] = useState(initialTable?.preferredGame || 'NLH');
   const [smsOptIn, setSmsOptIn] = useState(true);
   const [onlineOptIn, setOnlineOptIn] = useState(true);
 
@@ -79,11 +346,41 @@ export default function TableScanCheckInPage() {
   const [emailSuggestion, setEmailSuggestion] = useState('');
   const [checkInDone, setCheckInDone] = useState(null);
   const [queuedOfflineNotice, setQueuedOfflineNotice] = useState('');
-  const [rsvpState, setRsvpState] = useState('IN');
+  const [rsvpState, setRsvpState] = useState(
+    initialRsvpQuery === 'OUT' ? 'OUT' : 'IN'
+  );
   const [rsvpUpdating, setRsvpUpdating] = useState(false);
 
-  const rawCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
-  const activeCode = table?.tableCode || rawCode || '';
+  // 1-Tap Zero-Cost Web Push Alerts State
+  const [pushSubscribing, setPushSubscribing] = useState(false);
+  const [pushStatusMsg, setPushStatusMsg] = useState('');
+
+  // Viral 2-Invite Unlock Card State
+  const [inviteCount, setInviteCount] = useState(0);
+  const [showRewardPack, setShowRewardPack] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
+
+  // Wireless Mobile Host Remote Control Drawer State
+  const [hostToken, setHostToken] = useState('');
+  const [hostUnlockOpen, setHostUnlockOpen] = useState(false);
+  const [hostTokenInput, setHostTokenInput] = useState('');
+  const [hostRemoteStatus, setHostRemoteStatus] = useState('');
+  const [podiumFirst, setPodiumFirst] = useState('');
+  const [podiumSecond, setPodiumSecond] = useState('');
+  const [podiumThird, setPodiumThird] = useState('');
+
+  // 1-Tap Final-Table ICM & Chip-Chop Drawer State
+  const [chopDrawerOpen, setChopDrawerOpen] = useState(false);
+  const [chopPlayerCount, setChopPlayerCount] = useState(3);
+  const [chopStacks, setChopStacks] = useState([240000, 165000, 95000, 60000, 45000, 30000]);
+  const [chopPayouts, setChopPayouts] = useState([500, 300, 200, 120, 80, 50]);
+  const [chopSaveAmount, setChopSaveAmount] = useState(0);
+
+  const rawCode =
+    typeof router.query.code === 'string' && router.query.code.trim()
+      ? router.query.code.trim().toUpperCase()
+      : initialCode;
+  const activeCode = table?.tableCode || rawCode || 'HG-LIVE01';
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -105,6 +402,18 @@ export default function TableScanCheckInPage() {
     const paused = Boolean(rawClock.is_paused ?? rawClock.isPaused ?? true);
     setClockPaused(paused);
 
+    const incomingMode = rawClock.game_mode || rawClock.gameMode;
+    if (incomingMode === 'cash' || incomingMode === 'tournament') {
+      setGameMode(incomingMode);
+    }
+    if (rawClock.cash_stakes || rawClock.cashStakes) {
+      setCashStakes(String(rawClock.cash_stakes || rawClock.cashStakes));
+    }
+    const bpMins = Number(rawClock.bomb_pot_interval_minutes ?? rawClock.bombPotIntervalMinutes);
+    if (Number.isFinite(bpMins) && bpMins >= 1) {
+      setBombPotIntervalMinutes(bpMins);
+    }
+
     const baseSecs = Number(
       rawClock.remaining_seconds ?? rawClock.remainingSeconds ?? rawClock.secondsLeft ?? 1200
     );
@@ -117,6 +426,20 @@ export default function TableScanCheckInPage() {
       setClockSecondsLeft(Math.max(0, baseSecs - elapsed));
     } else if (Number.isFinite(baseSecs)) {
       setClockSecondsLeft(Math.max(0, baseSecs));
+    }
+
+    const pRem = Number(rawClock.players_remaining ?? rawClock.playersRemaining);
+    if (Number.isFinite(pRem) && pRem >= 0) setPlayersRemaining(pRem);
+
+    const rebuys = Number(rawClock.rebuys_count ?? rawClock.rebuysCount);
+    if (Number.isFinite(rebuys) && rebuys >= 0) setRebuysCount(rebuys);
+
+    const bounties = Number(rawClock.bounties_count ?? rawClock.bountiesCount);
+    if (Number.isFinite(bounties) && bounties >= 0) setBountiesCount(bounties);
+
+    const incomingSeats = rawClock.seat_assignments ?? rawClock.seatAssignments;
+    if (Array.isArray(incomingSeats)) {
+      setSeatAssignments(incomingSeats);
     }
 
     const winners = rawClock.podium_winners ?? rawClock.podiumWinners;
@@ -138,7 +461,6 @@ export default function TableScanCheckInPage() {
   const loadTable = useCallback(
     async (codeStr) => {
       if (!codeStr) return;
-      setLoading(true);
       try {
         const res = await fetch(`/api/growth/table-scan?code=${encodeURIComponent(codeStr)}`);
         const body = await res.json().catch(() => ({}));
@@ -164,7 +486,40 @@ export default function TableScanCheckInPage() {
     [applyIncomingClockState]
   );
 
-  // Flush queued offline basement check-ins on reconnect (`window.addEventListener('online')`)
+  // Hydrate Host Remote captureToken from `?host_token=` or `localStorage.getItem('sp_host_token_<code>')`
+  useEffect(() => {
+    if (typeof window === 'undefined' || !activeCode) return;
+    const queryHostToken =
+      typeof router.query.host_token === 'string' ? router.query.host_token.trim() : '';
+    if (queryHostToken) {
+      setHostToken(queryHostToken);
+      try {
+        window.localStorage.setItem(`sp_host_token_${activeCode}`, queryHostToken);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    try {
+      const stored = window.localStorage.getItem(`sp_host_token_${activeCode}`);
+      if (stored && stored.trim()) {
+        setHostToken(stored.trim());
+        return;
+      }
+      // Also check local home game storage if tableCode matches
+      const hgRaw = window.localStorage.getItem('sp_hg_clock_v2');
+      if (hgRaw) {
+        const parsed = JSON.parse(hgRaw);
+        if (parsed?.tableCode === activeCode && parsed?.captureToken) {
+          setHostToken(String(parsed.captureToken));
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [activeCode, router.query.host_token]);
+
+  // Flush queued offline basement check-ins on reconnect
   const flushOfflineQueue = useCallback(async () => {
     const queued = readOfflineQueue();
     if (queued.length === 0) return;
@@ -204,14 +559,24 @@ export default function TableScanCheckInPage() {
   }, [flushOfflineQueue]);
 
   useEffect(() => {
+    if (initialClock) {
+      applyIncomingClockState(initialClock);
+    }
+  }, [initialClock, applyIncomingClockState]);
+
+  useEffect(() => {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
+    if (typeof router.query.rsvp === 'string') {
+      const qRsvp = router.query.rsvp.trim().toUpperCase();
+      if (qRsvp === 'IN' || qRsvp === 'OUT') setRsvpState(qRsvp);
+    }
     if (rawCode) {
-      loadTable(rawCode);
+      void loadTable(rawCode);
     } else {
       setLoading(false);
     }
-  }, [router.isReady, router.query.lang, rawCode, loadTable]);
+  }, [router.isReady, router.query.lang, router.query.rsvp, rawCode, loadTable]);
 
   // Subscribe to Supabase Realtime broadcast channel `growth-clock:${activeCode}`
   useEffect(() => {
@@ -225,10 +590,12 @@ export default function TableScanCheckInPage() {
           applyIncomingClockState(payload);
         })
         .subscribe();
+      realtimeChannelRef.current = channel;
     } catch {
       /* realtime unavailable */
     }
     return () => {
+      realtimeChannelRef.current = null;
       if (channel) {
         try {
           supabase.removeChannel(channel);
@@ -239,7 +606,7 @@ export default function TableScanCheckInPage() {
     };
   }, [activeCode, applyIncomingClockState]);
 
-  // Local-only 1-second Pocket Blind Clock tick (ZERO network polling!)
+  // Local-only 1-second Pocket Blind / Bomb-Pot Clock tick (ZERO network polling!)
   const blindLevels = Array.isArray(table?.blindLevels) ? table.blindLevels : [];
 
   useEffect(() => {
@@ -247,6 +614,9 @@ export default function TableScanCheckInPage() {
     const timer = window.setInterval(() => {
       setClockSecondsLeft((prev) => {
         if (prev > 1) return prev - 1;
+        if (gameMode === 'cash') {
+          return Math.max(60, bombPotIntervalMinutes * 60);
+        }
         setClockLevelNum((lvlNum) => {
           const maxLvls = blindLevels.length || 12;
           const nextNum = Math.min(maxLvls, lvlNum + 1);
@@ -258,7 +628,7 @@ export default function TableScanCheckInPage() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [liveClockActive, clockPaused, blindLevels]);
+  }, [liveClockActive, clockPaused, gameMode, bombPotIntervalMinutes, blindLevels]);
 
   const selectLanguage = (nextCode) => {
     const norm = normalizeGrowthLang(nextCode);
@@ -277,6 +647,46 @@ export default function TableScanCheckInPage() {
     }
     return { email: '', phone: raw };
   }, [contactInput]);
+
+  // Resolve Player's Assigned `Table # - Seat #`
+  const myAssignedSeat = useMemo(() => {
+    if (checkInDone) {
+      const directTable =
+        checkInDone.assignedTableNumber ??
+        checkInDone.assigned_table_number ??
+        checkInDone.seatAssignment?.tableNumber;
+      const directSeat =
+        checkInDone.assignedSeatNumber ??
+        checkInDone.assigned_seat_number ??
+        checkInDone.seatAssignment?.seatNumber;
+      if (directTable && directSeat) {
+        return { tableNumber: Number(directTable), seatNumber: Number(directSeat) };
+      }
+    }
+    if (seatAssignments.length > 0) {
+      const passKey = String(checkInDone?.playerPassCode || '').trim().toLowerCase();
+      const nameKey = displayName.trim().toLowerCase();
+      const found = seatAssignments.find((s) => {
+        const k = String(s.playerKey || '').toLowerCase();
+        const n = String(s.displayName || '').toLowerCase();
+        return (passKey && k.includes(passKey)) || (nameKey && (n === nameKey || k === nameKey));
+      });
+      if (found) {
+        return {
+          tableNumber: Number(found.tableNumber || 1),
+          seatNumber: Number(found.seatNumber || 1),
+        };
+      }
+    }
+    if (checkInDone && checkInDone.seatStatus !== 'waitlist') {
+      const idx = Math.max(1, Number(table?.checkedInPlayers || 1));
+      return {
+        tableNumber: Math.ceil(idx / 9),
+        seatNumber: ((idx - 1) % 9) + 1,
+      };
+    }
+    return null;
+  }, [checkInDone, seatAssignments, displayName, table?.checkedInPlayers]);
 
   const handleCheckIn = async (e) => {
     e.preventDefault();
@@ -319,12 +729,14 @@ export default function TableScanCheckInPage() {
         return;
       }
       setCheckInDone(body);
+      if (Array.isArray(body.seatAssignments)) {
+        setSeatAssignments(body.seatAssignments);
+      }
       setRsvpState('IN');
       setTable((prev) =>
         prev ? { ...prev, checkedInPlayers: Number(prev.checkedInPlayers || 0) + 1 } : prev
       );
     } catch {
-      // Basement offline fallback: queue locally in `sp_offline_table_scans_v1`
       const currentQueue = readOfflineQueue();
       writeOfflineQueue([...currentQueue, payload]);
       setQueuedOfflineNotice(
@@ -371,8 +783,200 @@ export default function TableScanCheckInPage() {
     }
   };
 
+  // 1-Tap Zero-Cost Web Push Alerts Handler
+  const handleSubscribeWebPush = async () => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushStatusMsg('Browser Web Push Is Unavailable On This Device. Use SMS Alerts Above.');
+      return;
+    }
+    setPushSubscribing(true);
+    setPushStatusMsg('');
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+        setPushStatusMsg('Notifications Are Muted In Browser Settings. Enable Notifications To Subscribe.');
+        return;
+      }
+      const keyRes = await fetch('/api/push/vapid-public-key');
+      const keyBody = await keyRes.json().catch(() => ({}));
+      if (!keyRes.ok || !keyBody?.key) {
+        setPushStatusMsg('Live Pocket Clock Sync Is Active. Web Push Alerts Will Activate Once Configured.');
+        return;
+      }
+      const reg =
+        (await navigator.serviceWorker.getRegistration()) ||
+        (await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('sw_timeout')), 3000)),
+        ]));
+      if (!reg || !reg.pushManager) {
+        setPushStatusMsg('Service Worker Ready Pending: Keep This Pocket Tab Open For Real-Time Clock Sync.');
+        return;
+      }
+      const subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyBody.key),
+      });
+      const subJson = subscription.toJSON ? subscription.toJSON() : subscription;
+      const saveRes = await fetch('/api/growth/table-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'subscribe_push',
+          tableCode: activeCode,
+          subscription: subJson,
+          captureToken: checkInDone?.captureToken || undefined,
+          playerPassCode: checkInDone?.playerPassCode || undefined,
+        }),
+      });
+      if (saveRes.ok) {
+        setPushStatusMsg('1-Tap Web Push Blind & Waitlist Alerts Activated!');
+      } else {
+        setPushStatusMsg('Pocket Clock Realtime Alerts Active In Browser.');
+      }
+    } catch {
+      setPushStatusMsg('Pocket Clock Realtime Sync Active. Check Browser Notification Permissions For Push.');
+    } finally {
+      setPushSubscribing(false);
+    }
+  };
+
+  // Wireless Mobile Host Remote Control Dispatcher
+  const sendHostRemoteCommand = async (overrides = {}, statusLabel = 'Synced To Big-Screen TV & Phones') => {
+    if (!hostToken || !activeCode) return;
+    const nowIso = new Date().toISOString();
+    const nextPaused = overrides.isPaused !== undefined ? overrides.isPaused : clockPaused;
+    const nextLevel = overrides.currentLevel !== undefined ? overrides.currentLevel : clockLevelNum;
+    const nextSecs = overrides.remainingSeconds !== undefined ? overrides.remainingSeconds : clockSecondsLeft;
+    const nextMode = overrides.gameMode || gameMode;
+    const nextRebuys = overrides.rebuysCount !== undefined ? overrides.rebuysCount : rebuysCount;
+    const nextBounties = overrides.bountiesCount !== undefined ? overrides.bountiesCount : bountiesCount;
+    const nextRemaining =
+      overrides.playersRemaining !== undefined ? overrides.playersRemaining : playersRemaining;
+    const nextSeats = overrides.seatAssignments !== undefined ? overrides.seatAssignments : seatAssignments;
+
+    setLiveClockActive(true);
+    setClockPaused(nextPaused);
+    setClockLevelNum(nextLevel);
+    setClockSecondsLeft(nextSecs);
+    setGameMode(nextMode);
+    setRebuysCount(nextRebuys);
+    setBountiesCount(nextBounties);
+    setPlayersRemaining(nextRemaining);
+    if (Array.isArray(nextSeats)) setSeatAssignments(nextSeats);
+
+    const payload = {
+      captureToken: hostToken,
+      tableCode: activeCode,
+      eventTitle: table?.title || 'Live Poker Night',
+      currentLevel: nextLevel,
+      current_level: nextLevel,
+      remainingSeconds: nextSecs,
+      remaining_seconds: nextSecs,
+      isPaused: nextPaused,
+      is_paused: nextPaused,
+      levelStartedAt: nextPaused ? null : nowIso,
+      level_started_at: nextPaused ? null : nowIso,
+      gameMode: nextMode,
+      game_mode: nextMode,
+      cashStakes,
+      cash_stakes: cashStakes,
+      bombPotIntervalMinutes,
+      bomb_pot_interval_minutes: bombPotIntervalMinutes,
+      rebuysCount: nextRebuys,
+      rebuys_count: nextRebuys,
+      bountiesCount: nextBounties,
+      bounties_count: nextBounties,
+      playersRemaining: nextRemaining,
+      players_remaining: nextRemaining,
+      seatAssignments: nextSeats,
+      seat_assignments: nextSeats,
+      blindStructure: blindLevels,
+      blind_structure: blindLevels,
+      ...overrides,
+    };
+
+    try {
+      if (realtimeChannelRef.current) {
+        const broadcastCopy = { ...payload };
+        delete broadcastCopy.captureToken;
+        void Promise.resolve(
+          realtimeChannelRef.current.send({
+            type: 'broadcast',
+            event: 'clock_state',
+            payload: broadcastCopy,
+          })
+        ).catch(() => {});
+      }
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body.ok) {
+        if (body.clock) applyIncomingClockState(body.clock);
+        setHostRemoteStatus(statusLabel);
+      } else {
+        setHostRemoteStatus(body.error || 'Broadcast Sent Locally (Verify Host Token For Cloud Sync)');
+      }
+    } catch {
+      setHostRemoteStatus('Broadcast Sent Locally (Offline Basement Mode)');
+    }
+  };
+
+  const handleHostEliminatePlayer = () => {
+    const nextRem = Math.max(1, (playersRemaining || Number(table?.checkedInPlayers || 9)) - 1);
+    let nextSeats = seatAssignments;
+    if (seatAssignments.length > 1) {
+      const victim = seatAssignments[seatAssignments.length - 1];
+      const balanced = assignAndBalanceMultiTableSeats({
+        existingAssignments: seatAssignments,
+        bustedPlayerKeys: [victim.playerKey],
+        maxPerTable: 9,
+      });
+      nextSeats = balanced.assignments;
+      setTableBalanceMoves(balanced.moves || []);
+    }
+    void sendHostRemoteCommand(
+      {
+        action: 'eliminate_player',
+        playersRemaining: nextRem,
+        seatAssignments: nextSeats,
+      },
+      `Player Eliminated (${nextRem} Remaining) - Tables Balanced`
+    );
+  };
+
+  const handleHostSavePodium = (e) => {
+    e.preventDefault();
+    if (!podiumFirst.trim()) return;
+    const winners = [
+      { place: 1, name: podiumFirst.trim() },
+      ...(podiumSecond.trim() ? [{ place: 2, name: podiumSecond.trim() }] : []),
+      ...(podiumThird.trim() ? [{ place: 3, name: podiumThird.trim() }] : []),
+    ];
+    setPodiumWinners(winners);
+    void sendHostRemoteCommand(
+      {
+        action: 'record_podium',
+        isPaused: true,
+        podiumWinners: winners,
+        podium_winners: winners,
+        recordLeaguePoints: true,
+        totalEntrants: Math.max(winners.length, Number(table?.checkedInPlayers || playersRemaining || 9)),
+      },
+      'Podium Crowned & Season League Points Recorded!'
+    );
+  };
+
   const checkedInCount = Number(table?.checkedInPlayers || 0);
-  const maxSeats = Number(table?.maxSeats || table?.liveClock?.max_seats || 9);
+  const maxSeats = Number(table?.maxSeats || 9);
+  const seatsLeftCount = Math.max(0, maxSeats - checkedInCount);
   const isWaitlistActive = checkedInCount >= maxSeats;
 
   const inviteLinks = useMemo(
@@ -387,6 +991,68 @@ export default function TableScanCheckInPage() {
     [activeCode, table?.title, table?.inboundSmsNumber, checkedInCount, maxSeats]
   );
 
+  // Viral 2-Invite OS Share & Reward Pack
+  const rewardPack = useMemo(
+    () =>
+      buildViralUnlockRewardPack({
+        tableCode: activeCode,
+        hostName: table?.hostName || 'Poker Night',
+        gameFormat: preferredGame,
+      }),
+    [activeCode, table?.hostName, preferredGame]
+  );
+
+  const handleViralInviteShare = async () => {
+    const nextInvites = inviteCount + 1;
+    setInviteCount(nextInvites);
+    if (nextInvites >= 2) {
+      setShowRewardPack(true);
+    }
+    const shareData = {
+      title: `${table?.title || 'Poker Night'} (${seatsLeftCount} Of ${maxSeats} Seats Left)`,
+      text: inviteLinks.shareCopy,
+      url: inviteLinks.scanUrl,
+    };
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share(shareData);
+        setShareFeedback('Invite Sent! Invite 1 More Player To Unlock The Full Table Pack.');
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteLinks.shareCopy);
+        setShareFeedback('Table Invite Link Copied To Clipboard!');
+      }
+    } catch {
+      /* user dismissed native sheet */
+    }
+    const tokenToCredit = checkInDone?.captureToken || hostToken;
+    if (tokenToCredit) {
+      fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'record_invite',
+          captureToken: tokenToCredit,
+          invitedCount: 1,
+        }),
+      }).catch(() => {});
+    }
+  };
+
+  // Final-Table ICM & Chip-Chop Calculation
+  const chopSolution = useMemo(() => {
+    try {
+      const stacks = chopStacks.slice(0, chopPlayerCount).map((n) => Math.max(1, Number(n) || 1000));
+      const payouts = chopPayouts.slice(0, chopPlayerCount).map((n) => Math.max(0, Number(n) || 0));
+      return solveChop({
+        stacks,
+        payouts,
+        save: Math.max(0, Number(chopSaveAmount) || 0),
+      });
+    } catch {
+      return null;
+    }
+  }, [chopStacks, chopPayouts, chopPlayerCount, chopSaveAmount]);
+
   const activeBlindSpec = blindLevels[Math.max(0, clockLevelNum - 1)] || blindLevels[0] || {
     level: clockLevelNum,
     smallBlind: 25,
@@ -397,15 +1063,37 @@ export default function TableScanCheckInPage() {
   const nextBlindSpec = blindLevels[clockLevelNum] || null;
   const visibleLevels = showAllLevels ? blindLevels : blindLevels.slice(0, 5);
 
+  const ogTitle = `${table?.title || 'Live Poker Night'} - ${
+    seatsLeftCount > 0 ? `${seatsLeftCount} Of ${maxSeats} Seats Left` : 'Waitlist Open'
+  } | Smarter.Poker`;
+  const ogDescription = `${checkedInCount} Of ${maxSeats} Seats Claimed (${seatsLeftCount} Of ${maxSeats} Seats Left). Claim Your Seat, View Table & Seat Assignment, And Open Live Pocket Blind Clock.`;
+  const ogImageUrl = `https://smarter.poker/api/og/table-invite?code=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(
+    table?.title || 'Live Poker Night'
+  )}&taken=${checkedInCount}&max=${maxSeats}`;
+
+  const poweredByHref = useMemo(
+    () =>
+      buildPoweredByOrganizerUrl({
+        surface: 'table_scan',
+        vertical: table?.vertical || 'home_games',
+        code: activeCode,
+      }),
+    [table?.vertical, activeCode]
+  );
+
   return (
     <>
       <Head>
-        <title>Live Table Clock And Seat Check-In | Smarter.Poker</title>
-        <meta
-          name="description"
-          content="Synchronized Mobile Pocket Blind Clock, 1-Tap Seat And Waitlist Check-In, Scan-To-Text SMS Join, And Offline Basement Queue On Smarter.Poker."
-        />
+        <title>{ogTitle}</title>
+        <meta name="description" content={ogDescription} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta property="og:title" content={ogTitle} />
+        <meta property="og:description" content={ogDescription} />
+        <meta property="og:image" content={ogImageUrl} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={ogTitle} />
+        <meta name="twitter:description" content={ogDescription} />
+        <meta name="twitter:image" content={ogImageUrl} />
       </Head>
 
       <div
@@ -418,7 +1106,7 @@ export default function TableScanCheckInPage() {
           padding: '16px 14px 56px',
         }}
       >
-        <div style={{ maxWidth: '560px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '580px', margin: '0 auto' }}>
           <header
             style={{
               display: 'flex',
@@ -461,41 +1149,62 @@ export default function TableScanCheckInPage() {
               <span>Smarter.Poker</span>
             </Link>
 
-            <div
-              role="group"
-              aria-label="Select Language"
-              style={{
-                display: 'inline-flex',
-                borderRadius: '10px',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
-                background: '#111827',
-                padding: '2px',
-                gap: '3px',
-              }}
-            >
-              {LANG_OPTIONS.map((opt) => {
-                const active = lang === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => selectLanguage(opt.code)}
-                    style={{
-                      minHeight: '34px',
-                      padding: '0 9px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: active ? '#00d4ff' : 'transparent',
-                      color: active ? '#070b14' : '#cbd5e1',
-                      fontSize: '12.5px',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Link
+                href={`/tv/${encodeURIComponent(activeCode)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '34px',
+                  padding: '0 10px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                }}
+              >
+                4K TV View
+              </Link>
+
+              <div
+                role="group"
+                aria-label="Select Language"
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  background: '#111827',
+                  padding: '2px',
+                  gap: '3px',
+                }}
+              >
+                {LANG_OPTIONS.map((opt) => {
+                  const active = lang === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => selectLanguage(opt.code)}
+                      style={{
+                        minHeight: '34px',
+                        padding: '0 9px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: active ? '#00d4ff' : 'transparent',
+                        color: active ? '#070b14' : '#cbd5e1',
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </header>
 
@@ -558,6 +1267,25 @@ export default function TableScanCheckInPage() {
                   </div>
                 ))}
               </div>
+              <Link
+                href={`/league/${encodeURIComponent(activeCode)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginTop: '10px',
+                  minHeight: '40px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  background: '#10b981',
+                  color: '#070b14',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13px',
+                }}
+              >
+                View Updated Season League Leaderboard
+              </Link>
             </section>
           )}
 
@@ -606,7 +1334,7 @@ export default function TableScanCheckInPage() {
               >
                 {isWaitlistActive
                   ? 'Waitlist Active'
-                  : `${checkedInCount} Of ${maxSeats} Seats Confirmed`}
+                  : `${seatsLeftCount} Of ${maxSeats} Seats Left`}
               </span>
             </div>
 
@@ -618,7 +1346,7 @@ export default function TableScanCheckInPage() {
 
             <div style={{ fontSize: '13.5px', color: '#cbd5e1' }}>
               {table?.hostName || 'Smarter.Poker Live Table'}
-              {table?.city ? ` · ${[table.city, table.state].filter(Boolean).join(', ')}` : ''}
+              {table?.city ? ` | ${[table.city, table.state].filter(Boolean).join(', ')}` : ''}
             </div>
 
             {table?.cobrandVendorName && (
@@ -640,7 +1368,7 @@ export default function TableScanCheckInPage() {
             )}
           </section>
 
-          {/* LIVE SYNCHRONIZED POCKET BLIND CLOCK */}
+          {/* LIVE SYNCHRONIZED POCKET BLIND / BOMB-POT CLOCK */}
           <section
             style={{
               background: 'linear-gradient(160deg, #0b1324 0%, #111827 100%)',
@@ -662,7 +1390,11 @@ export default function TableScanCheckInPage() {
                 textTransform: 'uppercase',
               }}
             >
-              <span>Synchronized Pocket Blind Clock</span>
+              <span>
+                {gameMode === 'cash'
+                  ? `Cash Game & ${bombPotIntervalMinutes}m Bomb-Pot Clock`
+                  : 'Synchronized Pocket Blind Clock'}
+              </span>
               <span style={{ color: clockPaused ? '#94a3b8' : '#34d399' }}>
                 {clockPaused ? 'Clock Paused / Ready' : 'Live Sync Running'}
               </span>
@@ -681,18 +1413,40 @@ export default function TableScanCheckInPage() {
             </div>
 
             <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8' }}>
-              {`Level ${activeBlindSpec.level}: ${Number(activeBlindSpec.smallBlind || 25).toLocaleString()} / ${Number(activeBlindSpec.bigBlind || 50).toLocaleString()}`}
-              {activeBlindSpec.ante ? ` (Ante ${Number(activeBlindSpec.ante).toLocaleString()})` : ''}
+              {gameMode === 'cash'
+                ? `${cashStakes} (Bomb Pot Timer)`
+                : `Level ${activeBlindSpec.level}: ${Number(activeBlindSpec.smallBlind || 25).toLocaleString()} / ${Number(activeBlindSpec.bigBlind || 50).toLocaleString()}${
+                    activeBlindSpec.ante ? ` (Ante ${Number(activeBlindSpec.ante).toLocaleString()})` : ''
+                  }`}
             </div>
 
-            {nextBlindSpec && (
+            {gameMode !== 'cash' && nextBlindSpec && (
               <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '4px' }}>
                 {`Next Level ${nextBlindSpec.level}: ${Number(nextBlindSpec.smallBlind).toLocaleString()} / ${Number(nextBlindSpec.bigBlind).toLocaleString()}`}
               </div>
             )}
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                flexWrap: 'wrap',
+                gap: '14px',
+                marginTop: '10px',
+                paddingTop: '10px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                fontSize: '12px',
+                color: '#cbd5e1',
+                fontWeight: 700,
+              }}
+            >
+              <span>{`Players Active: ${playersRemaining}`}</span>
+              <span>{`Rebuys: ${rebuysCount}`}</span>
+              <span>{`KO Bounties: ${bountiesCount}`}</span>
+            </div>
           </section>
 
-          {/* 1-TAP MOBILE PLAYER CHECK-IN + SCAN-TO-TEXT + IN/OUT TOGGLE */}
+          {/* 1-TAP MOBILE PLAYER CHECK-IN + ASSIGNED TABLE/SEAT CARD + PUSH ALERTS */}
           <section
             style={{
               background: '#111827',
@@ -735,29 +1489,53 @@ export default function TableScanCheckInPage() {
                     marginBottom: '8px',
                   }}
                 >
-                  {`SEAT CHECK-IN CONFIRMED · PASS ${checkInDone.playerPassCode || activeCode}`}
+                  {`SEAT CHECK-IN CONFIRMED | PASS ${checkInDone.playerPassCode || activeCode}`}
                 </div>
 
-                <h2 style={{ margin: '0 0 8px', fontSize: '21px', fontWeight: 900 }}>
+                {/* PROMINENT ASSIGNED TABLE # - SEAT # CARD */}
+                {myAssignedSeat && rsvpState === 'IN' && (
+                  <div
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.16))',
+                      border: '2px solid #34d399',
+                      borderRadius: '16px',
+                      padding: '14px 16px',
+                      marginBottom: '14px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      Official Balanced Floor Assignment
+                    </div>
+                    <div style={{ fontSize: '28px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
+                      {`Table #${myAssignedSeat.tableNumber} - Seat #${myAssignedSeat.seatNumber}`}
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                      Updates Automatically When Tables Break Or Re-Balance
+                    </div>
+                  </div>
+                )}
+
+                <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontWeight: 900 }}>
                   {rsvpState === 'IN'
                     ? 'Your Seat Status Is Confirmed (IN)'
                     : 'Your Seat Is Released To Next On Waitlist (OUT)'}
                 </h2>
 
                 {/* IN / OUT SEAT RSVP TOGGLE */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', margin: '14px 0 16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', margin: '12px 0 14px' }}>
                   <button
                     type="button"
                     disabled={rsvpUpdating}
                     onClick={() => handleRsvpToggle('IN')}
                     style={{
-                      minHeight: '48px',
+                      minHeight: '46px',
                       borderRadius: '12px',
                       border: rsvpState === 'IN' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
                       background: rsvpState === 'IN' ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
                       color: rsvpState === 'IN' ? '#34d399' : '#cbd5e1',
                       fontWeight: 900,
-                      fontSize: '15px',
+                      fontSize: '14.5px',
                       cursor: 'pointer',
                     }}
                   >
@@ -769,18 +1547,47 @@ export default function TableScanCheckInPage() {
                     disabled={rsvpUpdating}
                     onClick={() => handleRsvpToggle('OUT')}
                     style={{
-                      minHeight: '48px',
+                      minHeight: '46px',
                       borderRadius: '12px',
-                      border: rsvpState === 'OUT' ? '2px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.16)',
-                      background: rsvpState === 'OUT' ? 'rgba(239, 68, 68, 0.16)' : '#070b14',
-                      color: rsvpState === 'OUT' ? '#fca5a5' : '#cbd5e1',
+                      border: rsvpState === 'OUT' ? '2px solid #f87171' : '1px solid rgba(255, 255, 255, 0.16)',
+                      background: rsvpState === 'OUT' ? 'rgba(248, 113, 113, 0.16)' : '#070b14',
+                      color: rsvpState === 'OUT' ? '#f87171' : '#cbd5e1',
                       fontWeight: 900,
-                      fontSize: '15px',
+                      fontSize: '14.5px',
                       cursor: 'pointer',
                     }}
                   >
                     {"I'm OUT (Release Seat)"}
                   </button>
+                </div>
+
+                {/* 1-TAP ZERO-COST WEB PUSH ALERTS */}
+                <div style={{ marginBottom: '12px' }}>
+                  <button
+                    type="button"
+                    disabled={pushSubscribing}
+                    onClick={handleSubscribeWebPush}
+                    style={{
+                      width: '100%',
+                      minHeight: '46px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#38bdf8',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: pushSubscribing ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {pushSubscribing
+                      ? 'Activating Browser Push Alerts...'
+                      : 'Enable 1-Tap Web Push Blind & Seat Alerts'}
+                  </button>
+                  {pushStatusMsg && (
+                    <div style={{ fontSize: '12.5px', color: '#34d399', fontWeight: 700, marginTop: '6px', textAlign: 'center' }}>
+                      {pushStatusMsg}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'grid', gap: '10px' }}>
@@ -794,13 +1601,13 @@ export default function TableScanCheckInPage() {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          minHeight: '48px',
+                          minHeight: '46px',
                           borderRadius: '12px',
                           background: 'linear-gradient(135deg, #10b981, #34d399)',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
-                          fontSize: '15px',
+                          fontSize: '14.5px',
                         }}
                       >
                         Take 3-Hand EV Spot Quiz + Freeroll Pass
@@ -812,38 +1619,19 @@ export default function TableScanCheckInPage() {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          minHeight: '48px',
+                          minHeight: '46px',
                           borderRadius: '12px',
                           background: 'linear-gradient(135deg, #10b981, #34d399)',
                           color: '#070b14',
                           textDecoration: 'none',
                           fontWeight: 900,
-                          fontSize: '15px',
+                          fontSize: '14.5px',
                         }}
                       >
                         Take 3-Hand EV Spot Quiz + Freeroll Pass
                       </Link>
                     );
                   })()}
-
-                  <Link
-                    href="/freerolls"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minHeight: '48px',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(0, 212, 255, 0.45)',
-                      background: 'rgba(0, 212, 255, 0.14)',
-                      color: '#38bdf8',
-                      textDecoration: 'none',
-                      fontWeight: 800,
-                      fontSize: '14.5px',
-                    }}
-                  >
-                    View Daily Online Freerolls
-                  </Link>
 
                   {table?.charitySlug && (
                     <Link
@@ -852,7 +1640,7 @@ export default function TableScanCheckInPage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        minHeight: '48px',
+                        minHeight: '46px',
                         borderRadius: '12px',
                         border: '1px solid rgba(255, 255, 255, 0.16)',
                         background: '#070b14',
@@ -889,10 +1677,9 @@ export default function TableScanCheckInPage() {
                 </h2>
 
                 <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
-                  Enter Your Mobile Number Or Email Below, Or Tap 1.5-Second Scan-To-Text To Claim Your Seat Via SMS.
+                  Enter Your Mobile Number Or Email Below To Receive Your Balanced Table & Seat Assignment, Or Tap 1.5-Second Scan-To-Text.
                 </p>
 
-                {/* 1-TAP SCAN-TO-TEXT CHECK-IN LINK */}
                 <a
                   href={inviteLinks.scanToTextHref}
                   style={{
@@ -917,9 +1704,9 @@ export default function TableScanCheckInPage() {
                   <div
                     role="alert"
                     style={{
-                      background: 'rgba(239, 68, 68, 0.14)',
-                      border: '1px solid #ef4444',
-                      color: '#fca5a5',
+                      background: 'rgba(248, 113, 113, 0.14)',
+                      border: '1px solid #f87171',
+                      color: '#f87171',
                       padding: '12px 14px',
                       borderRadius: '12px',
                       fontSize: '13.5px',
@@ -987,7 +1774,7 @@ export default function TableScanCheckInPage() {
                       htmlFor="ts-name"
                       style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '5px' }}
                     >
-                      First Name Or Seat Initials (Optional)
+                      First Name Or Seat Initials (For Seat & League Leaderboard)
                     </label>
                     <input
                       id="ts-name"
@@ -1078,8 +1865,823 @@ export default function TableScanCheckInPage() {
                         ? 'Join Backup Seat Waitlist Now'
                         : 'Confirm My Table Seat Now'}
                   </button>
+
+                  <button
+                    type="button"
+                    disabled={pushSubscribing}
+                    onClick={handleSubscribeWebPush}
+                    style={{
+                      width: '100%',
+                      minHeight: '44px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      background: 'transparent',
+                      color: '#38bdf8',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: pushSubscribing ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {pushSubscribing
+                      ? 'Subscribing To Browser Alerts...'
+                      : 'Or Subscribe To Zero-Cost Browser Push Alerts'}
+                  </button>
+                  {pushStatusMsg && (
+                    <div style={{ fontSize: '12.5px', color: '#34d399', fontWeight: 700, textAlign: 'center' }}>
+                      {pushStatusMsg}
+                    </div>
+                  )}
                 </div>
               </form>
+            )}
+          </section>
+
+          {/* WIRELESS MOBILE HOST REMOTE CONTROL DRAWER */}
+          <section
+            style={{
+              background: '#111827',
+              border: hostToken
+                ? '2px solid rgba(56, 189, 248, 0.55)'
+                : '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '16px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Wireless Tournament Director Remote
+                </div>
+                <h3 style={{ margin: '2px 0 0', fontSize: '16.5px', fontWeight: 900 }}>
+                  {hostToken ? 'Pocket Host Remote Control Active' : 'Host Remote Control (Unlock To Control TV)'}
+                </h3>
+              </div>
+
+              {!hostToken && (
+                <button
+                  type="button"
+                  onClick={() => setHostUnlockOpen((v) => !v)}
+                  style={{
+                    minHeight: '40px',
+                    padding: '0 12px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    color: '#38bdf8',
+                    fontWeight: 800,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {hostUnlockOpen ? 'Close' : 'Unlock Host Remote'}
+                </button>
+              )}
+            </div>
+
+            {!hostToken && hostUnlockOpen && (
+              <div style={{ marginTop: '12px', display: 'grid', gap: '8px' }}>
+                <input
+                  type="text"
+                  value={hostTokenInput}
+                  onChange={(e) => setHostTokenInput(e.target.value)}
+                  placeholder="Paste Host Capture Token From Setup Device"
+                  aria-label="Host Capture Token"
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: '#070b14',
+                    color: '#ffffff',
+                    padding: '0 12px',
+                    fontSize: '14px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = hostTokenInput.trim();
+                    if (!clean) return;
+                    setHostToken(clean);
+                    setHostUnlockOpen(false);
+                    try {
+                      window.localStorage.setItem(`sp_host_token_${activeCode}`, clean);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                  style={{
+                    minHeight: '44px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: '#00d4ff',
+                    color: '#070b14',
+                    fontWeight: 900,
+                    fontSize: '14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Connect Wireless Host Remote
+                </button>
+              </div>
+            )}
+
+            {hostToken && (
+              <div style={{ marginTop: '14px', display: 'grid', gap: '10px' }}>
+                {hostRemoteStatus && (
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      background: 'rgba(16, 185, 129, 0.14)',
+                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      color: '#34d399',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {hostRemoteStatus}
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void sendHostRemoteCommand(
+                        { isPaused: !clockPaused },
+                        clockPaused ? 'Clock Started On Big-Screen TV' : 'Clock Paused On Big-Screen TV'
+                      )
+                    }
+                    style={{
+                      minHeight: '46px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: clockPaused ? '#10b981' : '#00d4ff',
+                      color: '#070b14',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {clockPaused ? 'Resume Clock' : 'Pause Clock'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prevLvl = Math.max(1, clockLevelNum - 1);
+                      const spec = blindLevels[prevLvl - 1];
+                      void sendHostRemoteCommand(
+                        {
+                          currentLevel: prevLvl,
+                          remainingSeconds: (spec?.minutes || 20) * 60,
+                        },
+                        `Moved To Level ${prevLvl}`
+                      );
+                    }}
+                    style={{
+                      minHeight: '46px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      background: '#070b14',
+                      color: '#e2e8f0',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Prev Level
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const maxLvls = blindLevels.length || 12;
+                      const nextLvl = Math.min(maxLvls, clockLevelNum + 1);
+                      const spec = blindLevels[nextLvl - 1];
+                      void sendHostRemoteCommand(
+                        {
+                          currentLevel: nextLvl,
+                          remainingSeconds: (spec?.minutes || 20) * 60,
+                        },
+                        `Advanced To Level ${nextLvl}`
+                      );
+                    }}
+                    style={{
+                      minHeight: '46px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      background: '#070b14',
+                      color: '#e2e8f0',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Next Level
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void sendHostRemoteCommand(
+                        { action: 'rebuy', rebuysCount: rebuysCount + 1 },
+                        `Recorded Rebuy #${rebuysCount + 1}`
+                      )
+                    }
+                    style={{
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#38bdf8',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`+1 Rebuy (${rebuysCount})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void sendHostRemoteCommand(
+                        { action: 'bounty', bountiesCount: bountiesCount + 1 },
+                        `Recorded Knockout Bounty #${bountiesCount + 1}`
+                      )
+                    }
+                    style={{
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      background: 'rgba(16, 185, 129, 0.14)',
+                      color: '#34d399',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`+1 Knockout Bounty (${bountiesCount})`}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleHostEliminatePlayer}
+                  style={{
+                    minHeight: '46px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(248, 113, 113, 0.45)',
+                    background: 'rgba(248, 113, 113, 0.14)',
+                    color: '#f87171',
+                    fontWeight: 900,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {`Player Eliminated - Auto Table-Break & Balance (${playersRemaining} Left)`}
+                </button>
+
+                {tableBalanceMoves.length > 0 && (
+                  <div
+                    style={{
+                      background: '#070b14',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      borderRadius: '10px',
+                      padding: '10px 12px',
+                      fontSize: '12.5px',
+                      color: '#e2e8f0',
+                    }}
+                  >
+                    <div style={{ fontWeight: 900, color: '#38bdf8', marginBottom: '4px' }}>
+                      Table Re-Balance Moves Announced:
+                    </div>
+                    {tableBalanceMoves.map((mv, idx) => (
+                      <div key={idx}>
+                        {`Move ${mv.displayName}: Table #${mv.fromTable} Seat #${mv.fromSeat} -> Table #${mv.toTable} Seat #${mv.toSeat}`}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* SWITCH TOURNAMENT / CASH & BOMB-POT MODE */}
+                <div
+                  style={{
+                    background: '#070b14',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    display: 'grid',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#cbd5e1' }}>
+                      {`Active Mode: ${gameMode === 'cash' ? 'Cash & Bomb-Pot' : 'Tournament Blinds'}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMode = gameMode === 'cash' ? 'tournament' : 'cash';
+                        const nextSecs =
+                          nextMode === 'cash'
+                            ? bombPotIntervalMinutes * 60
+                            : (activeBlindSpec?.minutes || 20) * 60;
+                        void sendHostRemoteCommand(
+                          {
+                            action: 'switch_mode',
+                            gameMode: nextMode,
+                            remainingSeconds: nextSecs,
+                          },
+                          nextMode === 'cash'
+                            ? `Switched To Cash & ${bombPotIntervalMinutes}m Bomb-Pot Mode`
+                            : 'Switched To Tournament Blind Schedule'
+                        );
+                      }}
+                      style={{
+                        minHeight: '38px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        color: '#38bdf8',
+                        fontWeight: 800,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Switch Tournament / Cash & Bomb-Pot Mode
+                    </button>
+                  </div>
+
+                  {gameMode === 'cash' && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={cashStakes}
+                        onChange={(e) => setCashStakes(e.target.value)}
+                        placeholder="$1 / $2 NLH"
+                        aria-label="Cash Game Stakes"
+                        style={{
+                          minHeight: '40px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          background: '#111827',
+                          color: '#ffffff',
+                          padding: '0 10px',
+                          fontSize: '13.5px',
+                        }}
+                      />
+                      <input
+                        type="number"
+                        min="5"
+                        max="120"
+                        value={bombPotIntervalMinutes}
+                        onChange={(e) => setBombPotIntervalMinutes(Math.max(5, Number(e.target.value) || 20))}
+                        aria-label="Bomb Pot Interval Minutes"
+                        style={{
+                          minHeight: '40px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          background: '#111827',
+                          color: '#ffffff',
+                          padding: '0 10px',
+                          fontSize: '13.5px',
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* SAVE PODIUM & RECORD SEASON LEAGUE POINTS */}
+                <form
+                  onSubmit={handleHostSavePodium}
+                  style={{
+                    background: '#070b14',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    display: 'grid',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#34d399' }}>
+                    Save Podium & Record Season League Points
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+                    <input
+                      type="text"
+                      required
+                      value={podiumFirst}
+                      onChange={(e) => setPodiumFirst(e.target.value)}
+                      placeholder="1st Winner"
+                      aria-label="1st Place Winner"
+                      style={{
+                        minHeight: '40px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(16, 185, 129, 0.45)',
+                        background: '#111827',
+                        color: '#ffffff',
+                        padding: '0 8px',
+                        fontSize: '13px',
+                      }}
+                    />
+                    <input
+                      type="text"
+                      value={podiumSecond}
+                      onChange={(e) => setPodiumSecond(e.target.value)}
+                      placeholder="2nd Place"
+                      aria-label="2nd Place Finisher"
+                      style={{
+                        minHeight: '40px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        background: '#111827',
+                        color: '#ffffff',
+                        padding: '0 8px',
+                        fontSize: '13px',
+                      }}
+                    />
+                    <input
+                      type="text"
+                      value={podiumThird}
+                      onChange={(e) => setPodiumThird(e.target.value)}
+                      placeholder="3rd Place"
+                      aria-label="3rd Place Finisher"
+                      style={{
+                        minHeight: '40px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        background: '#111827',
+                        color: '#ffffff',
+                        padding: '0 8px',
+                        fontSize: '13px',
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    style={{
+                      minHeight: '44px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #10b981, #34d399)',
+                      color: '#070b14',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save Podium & Post Season League Points
+                  </button>
+                </form>
+              </div>
+            )}
+          </section>
+
+          {/* 1-TAP FINAL-TABLE ICM & CHIP-CHOP DRAWER */}
+          <section
+            style={{
+              background: '#111827',
+              border: '1px solid rgba(56, 189, 248, 0.32)',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Malmuth-Harville ICM Vs. Chip Chop
+                </div>
+                <h3 style={{ margin: '2px 0 0', fontSize: '16.5px', fontWeight: 900 }}>
+                  1-Tap Final-Table ICM & Chip-Chop Calculator
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setChopDrawerOpen((v) => !v)}
+                style={{
+                  minHeight: '40px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: chopDrawerOpen ? '#00d4ff' : 'rgba(56, 189, 248, 0.14)',
+                  color: chopDrawerOpen ? '#070b14' : '#38bdf8',
+                  fontWeight: 900,
+                  fontSize: '12.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {chopDrawerOpen ? 'Hide Deal Math' : 'Open Chop Drawer'}
+              </button>
+            </div>
+
+            {chopDrawerOpen && (
+              <div style={{ marginTop: '14px', display: 'grid', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: '#cbd5e1' }}>
+                    Remaining Players In Deal:
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {[2, 3, 4, 5, 6].map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => setChopPlayerCount(cnt)}
+                        style={{
+                          minHeight: '36px',
+                          padding: '0 11px',
+                          borderRadius: '8px',
+                          border: chopPlayerCount === cnt ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
+                          background: chopPlayerCount === cnt ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
+                          color: chopPlayerCount === cnt ? '#34d399' : '#cbd5e1',
+                          fontWeight: 900,
+                          fontSize: '13px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {`${cnt}P`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: '8px' }}>
+                  {Array.from({ length: chopPlayerCount }, (_, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '64px 1fr 1fr',
+                        gap: '8px',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                        {`Seat ${idx + 1}`}
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={chopStacks[idx]}
+                        onChange={(e) => {
+                          const val = Math.max(1, Number(e.target.value) || 1);
+                          setChopStacks((prev) => prev.map((v, i) => (i === idx ? val : v)));
+                        }}
+                        aria-label={`Seat ${idx + 1} Chip Stack`}
+                        placeholder="Chips"
+                        style={{
+                          minHeight: '40px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '0 10px',
+                          fontSize: '13.5px',
+                        }}
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        value={chopPayouts[idx]}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setChopPayouts((prev) => prev.map((v, i) => (i === idx ? val : v)));
+                        }}
+                        aria-label={`Place ${idx + 1} Scheduled Payout`}
+                        placeholder="Prize $"
+                        style={{
+                          minHeight: '40px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '0 10px',
+                          fontSize: '13.5px',
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label htmlFor="ts-chop-save" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                    Optional Winner Save Set Aside For 1st ($)
+                  </label>
+                  <input
+                    id="ts-chop-save"
+                    type="number"
+                    min="0"
+                    value={chopSaveAmount}
+                    onChange={(e) => setChopSaveAmount(Math.max(0, Number(e.target.value) || 0))}
+                    style={{
+                      width: '100%',
+                      minHeight: '40px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: '#070b14',
+                      color: '#ffffff',
+                      padding: '0 10px',
+                      fontSize: '13.5px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                {chopSolution && (
+                  <div
+                    style={{
+                      background: '#070b14',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      borderRadius: '12px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+                          <th style={{ padding: '8px 10px' }}>Seat</th>
+                          <th style={{ padding: '8px 10px' }}>Chips %</th>
+                          <th style={{ padding: '8px 10px', color: '#34d399' }}>Exact ICM</th>
+                          <th style={{ padding: '8px 10px', color: '#38bdf8' }}>Chip Chop</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chopSolution.players.map((p) => (
+                          <tr key={p.seat} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                            <td style={{ padding: '8px 10px', fontWeight: 800 }}>{`#${p.seat}`}</td>
+                            <td style={{ padding: '8px 10px', color: '#cbd5e1' }}>
+                              {`${p.chipSharePct.toFixed(1)}%`}
+                            </td>
+                            <td style={{ padding: '8px 10px', fontWeight: 900, color: '#34d399' }}>
+                              {`$${Math.round(chopSolution.saveAmount > 0 ? p.saveChop : p.icmChop).toLocaleString()}`}
+                            </td>
+                            <td style={{ padding: '8px 10px', fontWeight: 800, color: '#38bdf8' }}>
+                              {`$${Math.round(p.chipChop).toLocaleString()}`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* TANGIBLE 2-INVITE VIRAL UNLOCK CARD (TDA HOUSE RULES + PREFLOP RANGES) */}
+          <section
+            style={{
+              background: '#111827',
+              border: '1px solid rgba(16, 185, 129, 0.38)',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                {`2-Invite Table Bonus (${Math.min(2, inviteCount)}/2 Shared)`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRewardPack((v) => !v)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#38bdf8',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {showRewardPack ? 'Hide Pack' : 'Preview TDA & Range Sheet'}
+              </button>
+            </div>
+
+            <h3 style={{ margin: '0 0 6px', fontSize: '17px', fontWeight: 900 }}>
+              Share Seat Invite With 2 Friends To Unlock TDA Rules & Opening Ranges
+            </h3>
+            <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#cbd5e1', lineHeight: 1.45 }}>
+              Fill Remaining Seats Faster And Unlock The Printable TDA House-Rules Placard Plus 6-Max And 9-Max Preflop Quick-Reference Ranges.
+            </p>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={handleViralInviteShare}
+                style={{
+                  flex: 1,
+                  minHeight: '46px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #10b981, #34d399)',
+                  color: '#070b14',
+                  fontWeight: 900,
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                }}
+              >
+                Share Table Seat Link Now
+              </button>
+
+              <a
+                href={inviteLinks.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  const next = inviteCount + 1;
+                  setInviteCount(next);
+                  if (next >= 2) setShowRewardPack(true);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '46px',
+                  padding: '0 14px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                }}
+              >
+                WhatsApp
+              </a>
+            </div>
+
+            {shareFeedback && (
+              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#34d399', fontWeight: 700 }}>
+                {shareFeedback}
+              </div>
+            )}
+
+            {(showRewardPack || inviteCount >= 2) && (
+              <div
+                style={{
+                  marginTop: '14px',
+                  background: '#070b14',
+                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  display: 'grid',
+                  gap: '12px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    {rewardPack.headline} - Official TDA House Rules
+                  </div>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: '#e2e8f0', lineHeight: 1.5, display: 'grid', gap: '4px' }}>
+                    {rewardPack.tdaHouseRules.map((rule, idx) => (
+                      <li key={idx}>{rule}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div style={{ paddingTop: '10px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    6-Max & 9-Max Unopened Opening Ranges
+                  </div>
+                  <div style={{ display: 'grid', gap: '6px', fontSize: '12.5px', color: '#cbd5e1' }}>
+                    <div>
+                      <strong style={{ color: '#ffffff' }}>9-Max Early Position: </strong>
+                      <span>{rewardPack.preflopQuickRanges.earlyPosition9Max}</span>
+                    </div>
+                    <div>
+                      <strong style={{ color: '#ffffff' }}>6-Max Cutoff: </strong>
+                      <span>{rewardPack.preflopQuickRanges.cutoff6Max}</span>
+                    </div>
+                    <div>
+                      <strong style={{ color: '#ffffff' }}>6-Max Button: </strong>
+                      <span>{rewardPack.preflopQuickRanges.button6Max}</span>
+                    </div>
+                    <div>
+                      <strong style={{ color: '#34d399' }}>15BB Short-Stack Push: </strong>
+                      <span>{rewardPack.preflopQuickRanges.shortStack15BbPushHint}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </section>
 
@@ -1091,6 +2693,7 @@ export default function TableScanCheckInPage() {
                 border: '1px solid rgba(255, 255, 255, 0.1)',
                 borderRadius: '18px',
                 padding: '18px',
+                marginBottom: '16px',
               }}
             >
               <div
@@ -1109,7 +2712,7 @@ export default function TableScanCheckInPage() {
                     type="button"
                     onClick={() => setShowAllLevels((v) => !v)}
                     style={{
-                      minHeight: '42px',
+                      minHeight: '40px',
                       padding: '0 12px',
                       borderRadius: '10px',
                       border: '1px solid rgba(255, 255, 255, 0.14)',
@@ -1171,6 +2774,124 @@ export default function TableScanCheckInPage() {
               </div>
             </section>
           )}
+
+          {/* POST-GAME ECOSYSTEM FLYWHEEL BRIDGES */}
+          <section
+            style={{
+              background: '#111827',
+              border: '1px solid rgba(56, 189, 248, 0.28)',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '20px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase', marginBottom: '4px' }}>
+              Smarter.Poker Player & League Ecosystem
+            </div>
+            <h3 style={{ margin: '0 0 12px', fontSize: '16.5px', fontWeight: 900 }}>
+              Log Tonight Session, View League Standings, Or Train EV
+            </h3>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <Link
+                href={rewardPack.ecosystemLinks.bankrollPrefillUrl}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 10px',
+                  borderRadius: '10px',
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  color: '#34d399',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '12.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Log Session In Bankroll Manager
+              </Link>
+
+              <Link
+                href={`/league/${encodeURIComponent(activeCode)}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 10px',
+                  borderRadius: '10px',
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '12.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Season League Standings
+              </Link>
+
+              <Link
+                href="/hub/poker-academy"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 10px',
+                  borderRadius: '10px',
+                  background: '#070b14',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '12.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Poker Academy EV Drills
+              </Link>
+
+              <Link
+                href="/freerolls"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 10px',
+                  borderRadius: '10px',
+                  background: '#070b14',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 800,
+                  fontSize: '12.5px',
+                  textAlign: 'center',
+                }}
+              >
+                Daily Online Freerolls
+              </Link>
+            </div>
+          </section>
+
+          <footer style={{ textAlign: 'center', paddingTop: '6px' }}>
+            <a
+              href={poweredByHref}
+              style={{
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '13px',
+                textDecoration: 'none',
+              }}
+            >
+              Powered By Smarter.Poker - Run Your Own Free Live TV Clock & Table Check-In
+            </a>
+          </footer>
         </div>
       </div>
     </>

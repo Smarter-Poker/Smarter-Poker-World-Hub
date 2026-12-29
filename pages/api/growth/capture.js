@@ -34,6 +34,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
   ALLOWED_VERTICALS,
+  assignAndBalanceMultiTableSeats,
   calculateCharityPlan,
   detectEventMonthAndAnniversary,
   evaluateCaptureBotSignals,
@@ -48,6 +49,8 @@ import {
   issueProgressiveCaptureToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
+import { broadcastTableWebPush } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
 
 const ALLOWED_ROLES = new Set([
   'host',
@@ -57,6 +60,7 @@ const ALLOWED_ROLES = new Set([
   'table_player',
   'vendor_operator',
   'campus_organizer',
+  'bar_league_host',
   'dealer_ambassador',
   'sponsor',
   'player',
@@ -111,11 +115,118 @@ async function incrementVenueDemand(adm, { venueSlug, venueName, city, state }) 
   return data;
 }
 
-async function promoteOldestWaitlistPlayer(adm, tableCode) {
+function resolveMaxPerTable(hostMaxSeats) {
+  const n = Number(hostMaxSeats);
+  if (Number.isFinite(n) && n >= 2 && n <= 10) return Math.round(n);
+  return 9;
+}
+
+async function computeAndPersistBalancedSeat(
+  adm,
+  {
+    parentTableCode,
+    excludeLeadId = null,
+    playerKey,
+    displayName,
+    hostMaxSeats = 9,
+    persistTargetLeadId = null,
+  }
+) {
+  if (!parentTableCode || !playerKey) {
+    return { assignedTableNumber: null, assignedSeatNumber: null, balance: null };
+  }
+  const maxPerTable = resolveMaxPerTable(hostMaxSeats);
+  const { data: confirmedRows, error: confRowsErr } = await adm
+    .from('growth_captured_leads')
+    .select('id, contact_key, display_name, assigned_table_number, assigned_seat_number')
+    .eq('parent_table_code', parentTableCode)
+    .eq('seat_status', 'confirmed')
+    .order('created_at', { ascending: true })
+    .limit(500);
+
+  if (confRowsErr) {
+    return { assignedTableNumber: 1, assignedSeatNumber: 1, balance: null };
+  }
+
+  const peers = (Array.isArray(confirmedRows) ? confirmedRows : []).filter(
+    (r) => r?.id && r.id !== excludeLeadId
+  );
+
+  let runningAssignments = [];
+  const rowByKey = new Map();
+  for (const peer of peers) {
+    const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
+    rowByKey.set(pKey, peer);
+    if (peer.assigned_table_number && peer.assigned_seat_number) {
+      runningAssignments.push({
+        playerKey: pKey,
+        displayName: peer.display_name || 'Player',
+        tableNumber: peer.assigned_table_number,
+        seatNumber: peer.assigned_seat_number,
+      });
+    } else {
+      const seeded = assignAndBalanceMultiTableSeats({
+        existingAssignments: runningAssignments,
+        newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
+        maxPerTable,
+      });
+      runningAssignments = seeded.assignments;
+    }
+  }
+
+  const normNewKey = String(playerKey).trim().toLowerCase();
+  const balance = assignAndBalanceMultiTableSeats({
+    existingAssignments: runningAssignments,
+    newPlayer: { playerKey: normNewKey, displayName: displayName || 'Player' },
+    maxPerTable,
+  });
+
+  const assignedTableNumber = balance.newlySeated?.tableNumber ?? 1;
+  const assignedSeatNumber = balance.newlySeated?.seatNumber ?? 1;
+  const nowIso = new Date().toISOString();
+
+  // Persist any rebalanced peer moves so growth_captured_leads stays in sync
+  for (const finalSeat of balance.assignments) {
+    const peer = rowByKey.get(finalSeat.playerKey);
+    if (
+      peer &&
+      (peer.assigned_table_number !== finalSeat.tableNumber ||
+        peer.assigned_seat_number !== finalSeat.seatNumber)
+    ) {
+      const { data: peerUpd, error: peerErr } = await adm
+        .from('growth_captured_leads')
+        .update({
+          assigned_table_number: finalSeat.tableNumber,
+          assigned_seat_number: finalSeat.seatNumber,
+          updated_at: nowIso,
+        })
+        .eq('id', peer.id)
+        .select('id');
+      if (peerErr) void peerUpd;
+    }
+  }
+
+  if (persistTargetLeadId) {
+    const { data: selfUpd, error: selfErr } = await adm
+      .from('growth_captured_leads')
+      .update({
+        assigned_table_number: assignedTableNumber,
+        assigned_seat_number: assignedSeatNumber,
+        updated_at: nowIso,
+      })
+      .eq('id', persistTargetLeadId)
+      .select('id');
+    if (selfErr) void selfUpd;
+  }
+
+  return { assignedTableNumber, assignedSeatNumber, balance };
+}
+
+async function promoteOldestWaitlistPlayer(adm, tableCode, hostMaxSeats = 9) {
   if (!tableCode) return null;
   const { data: candidate, error: candErr } = await adm
     .from('growth_captured_leads')
-    .select('id, table_code')
+    .select('id, table_code, contact_key, display_name')
     .eq('parent_table_code', tableCode)
     .eq('seat_status', 'waitlist')
     .order('created_at', { ascending: true })
@@ -132,11 +243,37 @@ async function promoteOldestWaitlistPlayer(adm, tableCode) {
     })
     .eq('id', candidate.id)
     .eq('seat_status', 'waitlist')
-    .select('id, table_code, seat_status')
+    .select('id, table_code, seat_status, contact_key, display_name')
     .maybeSingle();
 
   if (promErr || !promoted) return null;
-  return promoted;
+
+  const seatDraw = await computeAndPersistBalancedSeat(adm, {
+    parentTableCode: tableCode,
+    excludeLeadId: promoted.id,
+    playerKey: promoted.contact_key || promoted.id,
+    displayName: promoted.display_name || 'Player',
+    hostMaxSeats,
+    persistTargetLeadId: promoted.id,
+  });
+
+  await broadcastTableWebPush(adm, tableCode, {
+    title: `Seat Open At Table ${tableCode}`,
+    body: `${promoted.display_name || 'Waitlisted Player'} Promoted To Table ${seatDraw.assignedTableNumber || 1}, Seat ${seatDraw.assignedSeatNumber || 1}.`,
+    url: `/table-scan/${encodeURIComponent(tableCode)}`,
+    tag: `waitlist-promoted-${tableCode}`,
+    data: {
+      promotedLeadId: promoted.id,
+      assignedTableNumber: seatDraw.assignedTableNumber,
+      assignedSeatNumber: seatDraw.assignedSeatNumber,
+    },
+  }).catch(() => null);
+
+  return {
+    ...promoted,
+    assigned_table_number: seatDraw.assignedTableNumber,
+    assigned_seat_number: seatDraw.assignedSeatNumber,
+  };
 }
 
 export default async function handler(req, res) {
@@ -204,7 +341,7 @@ export default async function handler(req, res) {
 
       const { data: playerLead, error: plErr } = await adm
         .from('growth_captured_leads')
-        .select('id, table_code, parent_table_code, seat_status')
+        .select('id, table_code, parent_table_code, seat_status, contact_key, display_name, assigned_table_number, assigned_seat_number')
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
 
@@ -227,7 +364,8 @@ export default async function handler(req, res) {
       }
 
       let nextStatus = requestedStatus;
-      if (requestedStatus === 'confirmed' && targetTableCode) {
+      let hostMaxSeats = 9;
+      if (targetTableCode) {
         const [
           { data: hostRow, error: hostErr },
           { count: confirmedCount, error: cntErr },
@@ -244,8 +382,8 @@ export default async function handler(req, res) {
             .eq('seat_status', 'confirmed')
             .neq('id', playerLead.id),
         ]);
-        const maxSeats = !hostErr && hostRow?.max_seats ? Number(hostRow.max_seats) : 9;
-        if (!cntErr && Number(confirmedCount || 0) >= maxSeats) {
+        hostMaxSeats = !hostErr && hostRow?.max_seats ? Number(hostRow.max_seats) : 9;
+        if (requestedStatus === 'confirmed' && !cntErr && Number(confirmedCount || 0) >= hostMaxSeats) {
           nextStatus = 'waitlist';
         }
       }
@@ -254,6 +392,9 @@ export default async function handler(req, res) {
         .from('growth_captured_leads')
         .update({
           seat_status: nextStatus,
+          ...(nextStatus !== 'confirmed'
+            ? { assigned_table_number: null, assigned_seat_number: null }
+            : {}),
           updated_at: new Date().toISOString(),
         })
         .eq('id', playerLead.id)
@@ -264,10 +405,25 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'Failed To Update Seat Status.' });
       }
 
+      let assignedTableNumber = null;
+      let assignedSeatNumber = null;
+      if (nextStatus === 'confirmed' && targetTableCode) {
+        const seatDraw = await computeAndPersistBalancedSeat(adm, {
+          parentTableCode: targetTableCode,
+          excludeLeadId: playerLead.id,
+          playerKey: playerLead.contact_key || playerLead.id,
+          displayName: playerLead.display_name || 'Player',
+          hostMaxSeats,
+          persistTargetLeadId: playerLead.id,
+        });
+        assignedTableNumber = seatDraw.assignedTableNumber;
+        assignedSeatNumber = seatDraw.assignedSeatNumber;
+      }
+
       let promoted = null;
       let rsvpDelta = 0;
       if (playerLead.seat_status === 'confirmed' && nextStatus === 'declined') {
-        promoted = await promoteOldestWaitlistPlayer(adm, targetTableCode);
+        promoted = await promoteOldestWaitlistPlayer(adm, targetTableCode, hostMaxSeats);
         rsvpDelta = promoted ? 0 : -1;
       } else if (playerLead.seat_status !== 'confirmed' && nextStatus === 'confirmed') {
         rsvpDelta = 1;
@@ -288,6 +444,8 @@ export default async function handler(req, res) {
         ok: true,
         tableCode: targetTableCode,
         seatStatus: updatedPlayer.seat_status,
+        assignedTableNumber,
+        assignedSeatNumber,
         promotedLeadId: promoted?.id || null,
       });
     }
@@ -702,19 +860,24 @@ export default async function handler(req, res) {
       }
 
       if (charityNewlyCreated && charityPage?.slug) {
-        await sendGrowthCaptureReceipt(adm, {
-          req,
-          leadId: updated.id,
-          step: 2,
-          vertical: updated.vertical,
-          email: lead.email,
-          phoneE164: lead.phone_e164,
-          smsOptIn: Boolean(updated.sms_opt_in),
-          contactKey: lead.contact_key,
-          tableCode: updated.table_code,
-          charitySlug: charityPage.slug,
-          displayName: cleanStr(body.displayName, 120),
-        }).catch(() => null);
+        await Promise.all([
+          sendGrowthCaptureReceipt(adm, {
+            req,
+            leadId: updated.id,
+            step: 2,
+            vertical: updated.vertical,
+            email: lead.email,
+            phoneE164: lead.phone_e164,
+            smsOptIn: Boolean(updated.sms_opt_in),
+            contactKey: lead.contact_key,
+            tableCode: updated.table_code,
+            charitySlug: charityPage.slug,
+            displayName: cleanStr(body.displayName, 120),
+          }).catch(() => null),
+          submitToIndexNow([`https://smarter.poker/charity/${charityPage.slug}`], {
+            timeoutMs: 3500,
+          }).catch(() => null),
+        ]);
       }
 
       return res.status(200).json({
@@ -775,7 +938,7 @@ export default async function handler(req, res) {
     // Preserve table_code if this contact already captured in this vertical
     const { data: existingLead, error: exErr } = await adm
       .from('growth_captured_leads')
-      .select('id, table_code, step_completed, invite_count, seat_status')
+      .select('id, table_code, step_completed, invite_count, seat_status, receipt_sent_at')
       .eq('vertical', vertical)
       .eq('contact_key', contact.contactKey)
       .maybeSingle();
@@ -798,6 +961,10 @@ export default async function handler(req, res) {
     const prizeMode = cleanPrizeMode(body.prizeMode);
 
     let seatStatus = 'confirmed';
+    let assignedTableNumber = null;
+    let assignedSeatNumber = null;
+    const cleanDisplayName = cleanStr(body.displayName, 120);
+
     if (parentTableCode) {
       let confirmedQuery = adm
         .from('growth_captured_leads')
@@ -820,6 +987,19 @@ export default async function handler(req, res) {
       ]);
       const hostMaxSeats = !phErr && parentHost?.max_seats ? Number(parentHost.max_seats) : 9;
       seatStatus = !confErr && Number(confirmedCount || 0) >= hostMaxSeats ? 'waitlist' : 'confirmed';
+
+      if (seatStatus === 'confirmed') {
+        const seatDraw = await computeAndPersistBalancedSeat(adm, {
+          parentTableCode,
+          excludeLeadId: existingLead?.id || null,
+          playerKey: contact.contactKey,
+          displayName: cleanDisplayName || 'Player',
+          hostMaxSeats,
+          persistTargetLeadId: null,
+        });
+        assignedTableNumber = seatDraw.assignedTableNumber;
+        assignedSeatNumber = seatDraw.assignedSeatNumber;
+      }
     }
 
     const city = cleanStr(body.city, 80);
@@ -839,7 +1019,7 @@ export default async function handler(req, res) {
       email: contact.email,
       phone_e164: contact.phoneE164,
       contact_key: contact.contactKey,
-      display_name: cleanStr(body.displayName, 120),
+      display_name: cleanDisplayName,
       organization_name: cleanStr(body.organizationName, 140),
       city,
       state,
@@ -856,6 +1036,12 @@ export default async function handler(req, res) {
       recurrence_rule: recurrenceRule,
       recurrence_weekday: recurrenceWeekday,
       seat_status: seatStatus,
+      ...(parentTableCode
+        ? {
+            assigned_table_number: assignedTableNumber,
+            assigned_seat_number: assignedSeatNumber,
+          }
+        : {}),
       utm_source: cleanStr(body.utmSource, 80),
       utm_medium: cleanStr(body.utmMedium, 80),
       utm_campaign: cleanStr(body.utmCampaign, 120),
@@ -867,7 +1053,7 @@ export default async function handler(req, res) {
     const { data: savedLead, error: saveErr } = await adm
       .from('growth_captured_leads')
       .upsert(rowPayload, { onConflict: 'vertical,contact_key' })
-      .select('id, table_code, vertical, step_completed, invite_count, seat_status')
+      .select('id, table_code, vertical, step_completed, invite_count, seat_status, assigned_table_number, assigned_seat_number')
       .maybeSingle();
 
     if (saveErr || !savedLead) {
@@ -914,7 +1100,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // Non-blocking transactional receipt email / opt-in SMS
+    // Non-blocking transactional receipt email / opt-in SMS (5-min cooldown enforced)
     await sendGrowthCaptureReceipt(adm, {
       req,
       leadId: savedLead.id,
@@ -926,7 +1112,8 @@ export default async function handler(req, res) {
       contactKey: contact.contactKey,
       tableCode: savedLead.table_code,
       charitySlug: null,
-      displayName: cleanStr(body.displayName, 120),
+      displayName: cleanDisplayName,
+      existingLead,
     }).catch(() => null);
 
     return res.status(200).json({
@@ -937,6 +1124,8 @@ export default async function handler(req, res) {
       stepCompleted: savedLead.step_completed,
       inviteCount: savedLead.invite_count || 0,
       seatStatus: savedLead.seat_status || seatStatus,
+      assignedTableNumber: savedLead.assigned_table_number ?? assignedTableNumber,
+      assignedSeatNumber: savedLead.assigned_seat_number ?? assignedSeatNumber,
       tableTentUrl: `/table-tent/${savedLead.table_code}`,
       tableScanUrl: `/table-scan/${savedLead.table_code}`,
       demandSignal,

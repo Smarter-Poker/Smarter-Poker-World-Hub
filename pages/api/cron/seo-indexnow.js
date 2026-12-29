@@ -10,6 +10,7 @@ import { validateCronAuth } from '../../../src/utils/cron-auth.js';
 import { withCronHealth } from '../../../src/lib/cronHealth.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { SITE_ORIGIN, pingIndexNow } from '../../../src/lib/seo/indexNowPing.mjs';
+import { STATE_CHARITY_GUIDES } from '../../../src/lib/growth/stateCharityGuides.mjs';
 
 export const config = { maxDuration: 30 };
 
@@ -61,10 +62,12 @@ export const PRIORITY_WAVE_PATHS = Object.freeze([
   '/start/play-online',
   '/start/casino-vendor',
   '/start/campus-league',
+  '/start/bar-league',
   '/compare/smarter-poker-vs-meetup',
   '/compare/club-commander-vs-pokeratlas',
   '/templates/charity-poker-blind-structure',
   '/guides/charity-poker-by-state',
+  ...STATE_CHARITY_GUIDES.map((g) => `/guides/charity-poker-by-state/${g.slug}`),
   '/embed/home-game-clock',
   '/embed/charity-calculator',
 ]);

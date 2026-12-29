@@ -33,7 +33,7 @@ const SENDERS = {
     // Same rules, its own claim under the same lock.
     ownClaim: ['src/lib/promoCampaigns/lowChipsNotice.mjs', 'src/lib/promoCampaigns/dispatch.mjs', 'src/lib/offerwall/comebackNudges.mjs'],
     // Follow-ups a person asked for by sending us a form; they have no account yet.
-    leads: ['pages/api/internal/lead-prefill-link.js', 'pages/api/webhooks/meta-leads.js', 'src/lib/growth/growthReceiptDelivery.server.mjs'],
+    leads: ['pages/api/internal/lead-prefill-link.js', 'pages/api/webhooks/meta-leads.js', 'src/lib/growth/growthReceiptDelivery.server.mjs', 'src/lib/growth/growthEventLifecycle.server.mjs'],
     // Subscriptions with their own list and their own unsubscribe.
     newsletters: ['pages/api/news/digest.js', 'pages/api/news/magazine.js', 'pages/api/news/magazine-rooms.js', 'pages/api/news/magazine-room-invites.js', 'pages/api/news/subscribe.js',
         'pages/api/retention/weekly-hand-breakdown.js', 'src/lib/retention/weeklyHandBreakdown.mjs',
@@ -160,14 +160,21 @@ test('a promotion never reaches for a real transport itself', () => {
     const host = read('pages/api/admin/host-ticket-action.js');
     assert.doesNotMatch(host.replace(/createPromoLimit\([^\n]+/, ''), /await sendSms\(|await sendTransactionalEmail\(/, 'the ticket reminder uses the gate');
     assert.match(read('src/lib/promoCampaigns/dispatch.mjs'), /if \(!inSendHours\(null, now\)\)[\s\S]+claimBroadcastDay\([\s\S]+claimBroadcastDay\(/, 'the broadcast keeps the hours and claims both channels');
+    const immediateOrCronGrowthSenders = new Set([
+        'src/lib/growth/growthReceiptDelivery.server.mjs',
+        'src/lib/growth/growthEventLifecycle.server.mjs',
+    ]);
     for (const file of SENDERS.leads) {
         const source = read(file);
         const scheduled = (source.match(/scheduledAt:/g) || []).length;
         assert.equal((source.match(/scheduledAt: latestSendTime\(/g) || []).length, scheduled, file);
-        if (file !== 'src/lib/growth/growthReceiptDelivery.server.mjs') assert.equal(scheduled, 2, file);
+        if (!immediateOrCronGrowthSenders.has(file)) assert.equal(scheduled, 2, file);
     }
     assert.match(read('src/lib/growth/growthReceiptDelivery.server.mjs'), /guardSmsSend\(/, 'growth SMS receipts pass guardSmsSend');
     assert.match(read('src/lib/growth/growthReceiptDelivery.server.mjs'), /List-Unsubscribe/, 'growth email receipts carry 1-click List-Unsubscribe');
+    assert.match(read('src/lib/growth/growthEventLifecycle.server.mjs'), /if \(!dryRun && !inSendHours\(null, refDate\)\)/, 'growth lifecycle cron holds during quiet hours');
+    assert.match(read('src/lib/growth/growthEventLifecycle.server.mjs'), /guardSmsSend\(/, 'growth roll-call SMS passes guardSmsSend');
+    assert.match(read('src/lib/growth/growthEventLifecycle.server.mjs'), /List-Unsubscribe/, 'growth roll-call & recap emails carry 1-click List-Unsubscribe');
 });
 
 test('codes, receipts and security mail know nothing of the gate, so it can never hold one', () => {

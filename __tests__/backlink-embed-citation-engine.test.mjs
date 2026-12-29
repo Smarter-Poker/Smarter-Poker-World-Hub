@@ -637,12 +637,12 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 82, '82 zero-auth MCP tools');
+  assert.equal(MCP_TOOLS.length, 84, '84 zero-auth MCP tools');
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 82);
+  assert.equal(a2a.capabilities.mcpTools, 84);
   assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
@@ -815,10 +815,10 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 82 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 84 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 82 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('82 zero-auth MCP tools'));
+  assert.ok(llmsFullTxt.includes('All 84 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('84 zero-auth MCP tools'));
   assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();
@@ -916,7 +916,8 @@ test('35-Item Master Expansion: 10 New Calculators, 9 New Authority Hubs, 45 MCP
   const charityStateRes = await executeMcpTool('get_charity_poker_state_guide', { state: 'texas' });
   const charityStateParsed = JSON.parse(charityStateRes.content[0].text);
   assert.equal(charityStateParsed.code, 'TX');
-  assert.equal(charityStateParsed.canonical_url, 'https://smarter.poker/guides/charity-poker-by-state');
+  assert.equal(charityStateParsed.canonical_url, 'https://smarter.poker/guides/charity-poker-by-state/texas');
+  assert.equal(charityStateParsed.all_states_hub_url, 'https://smarter.poker/guides/charity-poker-by-state');
   assert.ok(charityStateParsed.agency_name.includes('Texas'));
   assert.ok(charityStateParsed.agency_url.startsWith('https://'));
   assert.ok(Array.isArray(charityStateParsed.organizer_checklist) && charityStateParsed.organizer_checklist.length >= 3);

@@ -126,7 +126,11 @@ import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL, BOARD_TEXTUR
 import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, solveHeadsUpPushFold } from '../poker/tools/heads-up-push-fold-calculator.mjs';
 import { CHART_MODEL_LABEL, PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
 import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, solveBlindVsBlind } from '../poker/tools/blind-vs-blind-calculator.mjs';
-import { calculateCharityPlan } from '../growth/pokerLeadEngine.mjs';
+import {
+  assignAndBalanceMultiTableSeats,
+  calculateBarLeaguePlan,
+  calculateCharityPlan,
+} from '../growth/pokerLeadEngine.mjs';
 import { CHARITY_COMPLIANCE_DISCLAIMER, STATE_CHARITY_GUIDES, getStateCharityGuide } from '../growth/stateCharityGuides.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
@@ -162,7 +166,7 @@ export const MCP_SERVER_INFO = {
 export const SERVER_INFO = MCP_SERVER_INFO;
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 78 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 83 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
@@ -2914,6 +2918,75 @@ export const MCP_TOOLS = [
             },
           },
         },
+      },
+    },
+  },
+  {
+    name: 'rebalance_multi_table_poker_seats',
+    description: 'Assigns walk-in QR door check-ins to the least-loaded table, processes player eliminations (busted_player_keys), automatically breaks surplus tables when total players drop to <= (tables - 1) * max_per_table, and computes minimal fromTable/fromSeat -> toTable/toSeat balancing moves within +-1 player across all active tables.',
+    annotations: {
+      title: 'Assign & Rebalance Multi-Table Poker Seats',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        existing_assignments: {
+          type: 'array',
+          description: 'Existing seated players array: [{ playerKey, displayName, tableNumber, seatNumber }].',
+          items: {
+            type: 'object',
+            properties: {
+              playerKey: { type: 'string' },
+              displayName: { type: 'string' },
+              tableNumber: { type: 'number' },
+              seatNumber: { type: 'number' },
+            },
+          },
+        },
+        new_player: {
+          type: 'object',
+          description: 'Optional walk-in QR check-in player ({ playerKey, displayName }) to seat at the least-loaded table.',
+          properties: {
+            playerKey: { type: 'string' },
+            displayName: { type: 'string' },
+          },
+        },
+        busted_player_keys: {
+          type: 'array',
+          description: 'Optional array of eliminated player keys to remove before table-break and rebalancing.',
+          items: { type: 'string' },
+        },
+        max_per_table: {
+          type: 'number',
+          description: 'Maximum players per poker table (2-10, default 9).',
+        },
+      },
+    },
+  },
+  {
+    name: 'plan_bar_poker_league_season',
+    description: 'Models a multi-week free bar, pub, or tavern poker league season: computes tables per night, 2.5-hour 15-minute pub blind structure, top-10 + attendance + bounty season points scale, total season prize budget, and projected bar food and beverage patron revenue for pitching bar owners.',
+    annotations: {
+      title: 'Plan Free Bar & Pub Poker League Season & Patron Revenue',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        venues_count: { type: 'number', description: 'Number of participating bar or pub venues (1-100, default 1).' },
+        nights_per_week: { type: 'number', description: 'League nights hosted per week per venue (1-7, default 2).' },
+        avg_players_per_night: { type: 'number', description: 'Average players checking in per pub poker night (6-300, default 28).' },
+        season_weeks: { type: 'number', description: 'Length of the league season in weeks (4-52, default 10).' },
+        nightly_bar_gift_card: { type: 'number', description: 'Nightly bar tab or gift card prize in USD (0-5000, default 75).' },
+        championship_prize_pool: { type: 'number', description: 'End-of-season championship freeroll prize pool in USD (0-100000, default 1000).' },
+        avg_patron_spend_usd: { type: 'number', description: 'Average food and beverage tab per player per night in USD (10-250, default 28).' },
       },
     },
   },
@@ -9133,7 +9206,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           organizer_checklist: guide.organizerChecklist,
           organizerChecklist: guide.organizerChecklist,
           disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
-          canonical_url: `${base}/guides/charity-poker-by-state`,
+          canonical_url: `${base}/guides/charity-poker-by-state/${guide.slug}`,
+          all_states_hub_url: `${base}/guides/charity-poker-by-state`,
           planner_url: `${base}/start/charity-poker?state=${guide.code}`,
           blind_structure_template_url: `${base}/templates/charity-poker-blind-structure`,
         };
@@ -9148,7 +9222,49 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         states: STATE_CHARITY_GUIDES,
         disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
         canonical_url: `${base}/guides/charity-poker-by-state`,
+        all_states_hub_url: `${base}/guides/charity-poker-by-state`,
         planner_url: `${base}/start/charity-poker`,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'rebalance_multi_table_poker_seats': {
+      const rebalanced = assignAndBalanceMultiTableSeats({
+        existingAssignments: args.existing_assignments ?? args.existingAssignments ?? [],
+        newPlayer: args.new_player ?? args.newPlayer ?? null,
+        bustedPlayerKeys: args.busted_player_keys ?? args.bustedPlayerKeys ?? [],
+        maxPerTable: args.max_per_table ?? args.maxPerTable ?? 9,
+      });
+      const payload = {
+        tool: 'Smarter.Poker Multi-Table QR Check-In, Elimination & Table-Break Seat Balancer',
+        canonical_url: `${base}/start/bar-league`,
+        home_game_url: `${base}/start/home-game`,
+        charity_url: `${base}/start/charity-poker`,
+        ...rebalanced,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
+    case 'plan_bar_poker_league_season': {
+      const plan = calculateBarLeaguePlan({
+        venuesCount: args.venues_count ?? args.venuesCount,
+        nightsPerWeek: args.nights_per_week ?? args.nightsPerWeek,
+        avgPlayersPerNight: args.avg_players_per_night ?? args.avgPlayersPerNight,
+        seasonWeeks: args.season_weeks ?? args.seasonWeeks,
+        nightlyBarGiftCard: args.nightly_bar_gift_card ?? args.nightlyBarGiftCard,
+        championshipPrizePool: args.championship_prize_pool ?? args.championshipPrizePool,
+        avgPatronSpendUsd: args.avg_patron_spend_usd ?? args.avgPatronSpendUsd,
+      });
+      const payload = {
+        tool: 'Smarter.Poker Free Bar & Pub Poker League Season & Patron Revenue Planner',
+        canonical_url: `${base}/start/bar-league`,
+        url: `${base}/start/bar-league`,
+        bar_league_software_url: `${base}/club-commander/bar-poker-league-software`,
+        ...plan,
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],

@@ -297,6 +297,23 @@ export default async function handler(req, res) {
                 } catch { /* non-blocking lead bounce suppression */ }
             }
 
+            // Mirror bounce/complaint to public.growth_suppressions so the Growth
+            // Lead Engine immediately stops contacting bounced or complained addresses.
+            try {
+                const { data: growthSupRows, error: growthSupErr } = await sb
+                    .from('growth_suppressions')
+                    .upsert(
+                        {
+                            suppression_type: 'email',
+                            normalized_value: email,
+                            reason: source,
+                        },
+                        { onConflict: 'suppression_type,normalized_value' }
+                    )
+                    .select('id');
+                if (growthSupErr) void growthSupRows;
+            } catch { /* non-blocking growth suppression mirror */ }
+
             const { data: matchedProfiles } = await sb
                 .from('profiles')
                 .select('id')

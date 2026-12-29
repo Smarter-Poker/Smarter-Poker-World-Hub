@@ -45,6 +45,7 @@ export const ALLOWED_VERTICALS = Object.freeze([
   'online_players',
   'casino_vendors',
   'college_corporate',
+  'bar_leagues',
 ]);
 
 export const ALLOWED_PLATFORMS = Object.freeze([
@@ -293,6 +294,35 @@ export const VERTICAL_CONFIG = Object.freeze({
     offerHookEn: 'Campus And Team Poker Suite With Semester Leaderboard, Projector Clock, And Online Tables',
     offerHookEs: 'Suite Para Clubes Universitarios Y Equipos Con Ranking Semestral Y Reloj En Vivo',
     offerHookPt: 'Suite Para Clubes Universitarios E Equipes Com Ranking Semestral E Relogio Ao Vivo',
+  },
+  bar_leagues: {
+    key: 'bar_leagues',
+    label: 'Free Bar And Pub Leagues',
+    labelEs: 'Ligas De Poker En Bares',
+    labelPt: 'Ligas De Poker Em Bares',
+    keyword: 'BAR',
+    altKeywords: ['PUB', 'TAVERN', 'BARES'],
+    startPath: '/start/bar-league',
+    codePrefix: 'BL',
+    baseWhaleScore: 86,
+    defaultTier: 'partner_multiplier',
+    queriesEn: [
+      'start a free bar poker league software',
+      'pub poker night tournament timer and standings',
+      'tavern poker league points leaderboard app',
+      'how to bring poker players to a sports bar Tuesday night',
+    ],
+    queriesEs: [
+      'liga de poker gratis en bares software',
+      'ranking y reloj para torneo de poker en bar',
+    ],
+    queriesPt: [
+      'liga de poker em bares ranking gratis',
+      'torneio de poker em pub software e relogio',
+    ],
+    offerHookEn: 'Free 2.5-Hour Pub Poker Blind Clock, Door QR Check-In, And Multi-Week Season Points Leaderboard',
+    offerHookEs: 'Reloj De 2.5 Horas Para Poker En Bares, Check-In QR Y Ranking De Temporada',
+    offerHookPt: 'Relogio De 2.5 Horas Para Poker Em Bares, Check-In QR E Ranking De Temporada',
   },
 });
 
@@ -1085,4 +1115,383 @@ export function extractSocialCommentEvents(payload) {
     }
   }
   return events;
+}
+
+export const BAR_LEAGUE_POINTS_SCALE = Object.freeze([100, 80, 68, 58, 50, 44, 38, 34, 30, 26]);
+
+export function calculateLeaguePoints({
+  finishPlace = null,
+  totalEntrants = 18,
+  bountiesWon = 0,
+  bountyPointsEach = 5,
+  participationPoints = 10,
+} = {}) {
+  const safeEntrants = Math.max(2, Math.min(2000, Math.round(Number(totalEntrants) || 18)));
+  const safeBounties = Math.max(0, Math.min(500, Math.round(Number(bountiesWon) || 0)));
+  const safeBountyPts = Math.max(0, Math.min(100, Math.round(Number(bountyPointsEach) || 5)));
+  const safePartPts = Math.max(0, Math.min(100, Math.round(Number(participationPoints) || 10)));
+  const place = finishPlace !== null && finishPlace !== undefined && Number(finishPlace) >= 1
+    ? Math.round(Number(finishPlace))
+    : null;
+
+  let placementPoints = 0;
+  if (place !== null) {
+    if (place <= BAR_LEAGUE_POINTS_SCALE.length) {
+      const fieldMultiplier = safeEntrants >= 36 ? 1.25 : safeEntrants >= 20 ? 1.1 : 1.0;
+      placementPoints = Math.round(BAR_LEAGUE_POINTS_SCALE[place - 1] * fieldMultiplier);
+    } else if (place <= Math.ceil(safeEntrants * 0.5)) {
+      placementPoints = 15;
+    }
+  }
+
+  const bountyPoints = safeBounties * safeBountyPts;
+  const totalPoints = safePartPts + placementPoints + bountyPoints;
+
+  return {
+    finishPlace: place,
+    totalEntrants: safeEntrants,
+    participationPoints: safePartPts,
+    placementPoints,
+    bountiesWon: safeBounties,
+    bountyPoints,
+    totalPoints,
+  };
+}
+
+export function calculateBarLeaguePlan({
+  venuesCount = 1,
+  nightsPerWeek = 2,
+  avgPlayersPerNight = 28,
+  seasonWeeks = 10,
+  nightlyBarGiftCard = 75,
+  championshipPrizePool = 1000,
+  avgPatronSpendUsd = 28,
+} = {}) {
+  const safeVenues = Math.max(1, Math.min(100, Math.round(Number(venuesCount) || 1)));
+  const safeNights = Math.max(1, Math.min(7, Math.round(Number(nightsPerWeek) || 2)));
+  const safePlayers = Math.max(6, Math.min(300, Math.round(Number(avgPlayersPerNight) || 28)));
+  const safeWeeks = Math.max(4, Math.min(52, Math.round(Number(seasonWeeks) || 10)));
+  const safeGiftCard = Math.max(0, Math.min(5000, Math.round(Number(nightlyBarGiftCard) || 75)));
+  const safeChampPool = Math.max(0, Math.min(100000, Math.round(Number(championshipPrizePool) || 1000)));
+  const safeSpend = Math.max(10, Math.min(250, Math.round(Number(avgPatronSpendUsd) || 28)));
+
+  const tablesPerNight = Math.max(1, Math.ceil(safePlayers / 9));
+  const totalGamesInSeason = safeVenues * safeNights * safeWeeks;
+  const totalPlayerCheckIns = totalGamesInSeason * safePlayers;
+  const estimatedNightlyBarSales = safePlayers * safeSpend;
+  const estimatedSeasonBarRevenue = totalPlayerCheckIns * safeSpend;
+  const totalSeasonPrizeCost = totalGamesInSeason * safeGiftCard + safeChampPool;
+  const fastPubPlan = calculateHomeGamePlan({
+    players: safePlayers,
+    buyIn: 20,
+    durationHours: 2.5,
+    smallestChip: 100,
+    rebuysExpected: 0,
+  });
+
+  const pointsTable = BAR_LEAGUE_POINTS_SCALE.map((pts, idx) => ({
+    place: idx + 1,
+    basePoints: pts,
+    withParticipation: pts + 10,
+  }));
+
+  return {
+    venuesCount: safeVenues,
+    nightsPerWeek: safeNights,
+    avgPlayersPerNight: safePlayers,
+    tablesPerNight,
+    seasonWeeks: safeWeeks,
+    totalGamesInSeason,
+    totalPlayerCheckIns,
+    nightlyBarGiftCard: safeGiftCard,
+    championshipPrizePool: safeChampPool,
+    totalSeasonPrizeCost,
+    avgPatronSpendUsd: safeSpend,
+    estimatedNightlyBarSales,
+    estimatedSeasonBarRevenue,
+    targetDurationHours: 2.5,
+    levelMinutes: fastPubPlan.levelMinutes,
+    startingStack: fastPubPlan.startingStack,
+    blindLevels: fastPubPlan.blindLevels,
+    pointsTable,
+  };
+}
+
+export function assignAndBalanceMultiTableSeats({
+  existingAssignments = [],
+  newPlayer = null,
+  bustedPlayerKeys = [],
+  maxPerTable = 9,
+} = {}) {
+  const safeMax = Math.max(2, Math.min(10, Math.round(Number(maxPerTable) || 9)));
+  const bustedSet = new Set(
+    (Array.isArray(bustedPlayerKeys) ? bustedPlayerKeys : [])
+      .map((k) => String(k || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const active = [];
+  const seenKeys = new Set();
+  for (const raw of Array.isArray(existingAssignments) ? existingAssignments : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const playerKey = String(raw.playerKey || raw.contactKey || raw.displayName || '')
+      .trim()
+      .toLowerCase();
+    if (!playerKey || bustedSet.has(playerKey) || seenKeys.has(playerKey)) continue;
+    seenKeys.add(playerKey);
+    active.push({
+      playerKey,
+      displayName: String(raw.displayName || raw.player || raw.playerKey || 'Player').trim().slice(0, 80),
+      tableNumber: Math.max(1, Math.round(Number(raw.tableNumber) || 1)),
+      seatNumber: Math.max(1, Math.min(safeMax, Math.round(Number(raw.seatNumber) || 1))),
+    });
+  }
+
+  let newlySeated = null;
+  if (newPlayer && typeof newPlayer === 'object') {
+    const newKey = String(newPlayer.playerKey || newPlayer.contactKey || newPlayer.displayName || '')
+      .trim()
+      .toLowerCase();
+    const newName = String(newPlayer.displayName || newPlayer.player || 'Player').trim().slice(0, 80);
+    if (newKey && !bustedSet.has(newKey)) {
+      const existingMatch = active.find((a) => a.playerKey === newKey);
+      if (existingMatch) {
+        newlySeated = { ...existingMatch };
+      } else {
+        const nextTotal = active.length + 1;
+        const targetTables = Math.max(1, Math.ceil(nextTotal / safeMax));
+        const byTable = new Map();
+        for (let t = 1; t <= targetTables; t += 1) byTable.set(t, []);
+        for (const a of active) {
+          if (!byTable.has(a.tableNumber)) byTable.set(a.tableNumber, []);
+          byTable.get(a.tableNumber).push(a);
+        }
+        let bestTable = 1;
+        let minOccupancy = Infinity;
+        for (const [tNum, list] of byTable.entries()) {
+          if (list.length < safeMax && list.length < minOccupancy) {
+            minOccupancy = list.length;
+            bestTable = tNum;
+          }
+        }
+        const occupiedSeats = new Set((byTable.get(bestTable) || []).map((p) => p.seatNumber));
+        let chosenSeat = 1;
+        for (let s = 1; s <= safeMax; s += 1) {
+          if (!occupiedSeats.has(s)) {
+            chosenSeat = s;
+            break;
+          }
+        }
+        newlySeated = {
+          playerKey: newKey,
+          displayName: newName,
+          tableNumber: bestTable,
+          seatNumber: chosenSeat,
+        };
+        active.push(newlySeated);
+      }
+    }
+  }
+
+  if (active.length === 0) {
+    return {
+      totalSeated: 0,
+      maxPerTable: safeMax,
+      activeTablesCount: 0,
+      newlySeated: null,
+      brokenTables: [],
+      moves: [],
+      assignments: [],
+      tables: [],
+    };
+  }
+
+  const requiredTables = Math.max(1, Math.ceil(active.length / safeMax));
+  const tableMap = new Map();
+  for (let t = 1; t <= requiredTables; t += 1) tableMap.set(t, []);
+
+  const overflowPool = [];
+  const brokenTablesSet = new Set();
+
+  for (const p of active) {
+    if (p.tableNumber > requiredTables) {
+      brokenTablesSet.add(p.tableNumber);
+      overflowPool.push(p);
+    } else {
+      const bucket = tableMap.get(p.tableNumber);
+      const seatTaken = bucket.some((x) => x.seatNumber === p.seatNumber);
+      if (bucket.length < safeMax && !seatTaken) {
+        bucket.push({ ...p });
+      } else {
+        overflowPool.push(p);
+      }
+    }
+  }
+
+  const moves = [];
+  const placeIntoLeastLoadedTable = (playerObj, fromTable, fromSeat, reason) => {
+    let destTable = 1;
+    let lowest = Infinity;
+    for (let t = 1; t <= requiredTables; t += 1) {
+      const list = tableMap.get(t);
+      if (list.length < safeMax && list.length < lowest) {
+        lowest = list.length;
+        destTable = t;
+      }
+    }
+    const list = tableMap.get(destTable);
+    const taken = new Set(list.map((x) => x.seatNumber));
+    let destSeat = 1;
+    for (let s = 1; s <= safeMax; s += 1) {
+      if (!taken.has(s)) {
+        destSeat = s;
+        break;
+      }
+    }
+    const updated = {
+      playerKey: playerObj.playerKey,
+      displayName: playerObj.displayName,
+      tableNumber: destTable,
+      seatNumber: destSeat,
+    };
+    list.push(updated);
+    if (fromTable !== destTable || fromSeat !== destSeat) {
+      moves.push({
+        playerKey: updated.playerKey,
+        displayName: updated.displayName,
+        fromTable,
+        fromSeat,
+        toTable: destTable,
+        toSeat: destSeat,
+        reason,
+      });
+    }
+  };
+
+  for (const p of overflowPool) {
+    placeIntoLeastLoadedTable(
+      p,
+      p.tableNumber,
+      p.seatNumber,
+      p.tableNumber > requiredTables ? 'table_break' : 'seat_conflict'
+    );
+  }
+
+  // Balance tables within +-1 player difference
+  let guard = 0;
+  while (guard < 200) {
+    guard += 1;
+    let maxT = 1;
+    let minT = 1;
+    for (let t = 1; t <= requiredTables; t += 1) {
+      if (tableMap.get(t).length > tableMap.get(maxT).length) maxT = t;
+      if (tableMap.get(t).length < tableMap.get(minT).length) minT = t;
+    }
+    if (tableMap.get(maxT).length - tableMap.get(minT).length <= 1) break;
+    const donorList = tableMap.get(maxT);
+    donorList.sort((a, b) => b.seatNumber - a.seatNumber);
+    const movedPlayer = donorList.shift();
+    placeIntoLeastLoadedTable(movedPlayer, maxT, movedPlayer.seatNumber, 'table_balance');
+  }
+
+  const tables = [];
+  const assignments = [];
+  for (let t = 1; t <= requiredTables; t += 1) {
+    const seats = tableMap.get(t).sort((a, b) => a.seatNumber - b.seatNumber);
+    tables.push({ tableNumber: t, seats });
+    for (const s of seats) assignments.push(s);
+  }
+
+  if (newlySeated) {
+    const finalNew = assignments.find((a) => a.playerKey === newlySeated.playerKey);
+    if (finalNew) newlySeated = { ...finalNew };
+  }
+
+  return {
+    totalSeated: assignments.length,
+    maxPerTable: safeMax,
+    activeTablesCount: requiredTables,
+    newlySeated,
+    brokenTables: [...brokenTablesSet].sort((a, b) => a - b),
+    moves,
+    assignments,
+    tables,
+  };
+}
+
+export function resolveGrowthAttributionUtms({
+  query = {},
+  firstTouch = null,
+  defaultSource = '',
+  defaultMedium = '',
+  defaultCampaign = '',
+} = {}) {
+  const q = query && typeof query === 'object' ? query : {};
+  const ft = firstTouch && typeof firstTouch === 'object' ? firstTouch : {};
+  const pick = (qVal, ftVal, fallback = '') => {
+    const a = typeof qVal === 'string' ? qVal.trim() : '';
+    if (a) return a.slice(0, 120);
+    const b = typeof ftVal === 'string' ? ftVal.trim() : '';
+    if (b) return b.slice(0, 120);
+    return fallback ? String(fallback).trim().slice(0, 120) : undefined;
+  };
+  return {
+    utmSource: pick(q.utm_source, ft.acquisition_utm_source || ft.utm_source, defaultSource),
+    utmMedium: pick(q.utm_medium, ft.acquisition_utm_medium || ft.utm_medium, defaultMedium),
+    utmCampaign: pick(q.utm_campaign, ft.acquisition_utm_campaign || ft.utm_campaign, defaultCampaign),
+    utmContent: pick(q.utm_content, ft.acquisition_utm_content || ft.utm_content, ''),
+  };
+}
+
+export function buildPoweredByOrganizerUrl({
+  surface = 'artifact',
+  vertical = 'home_games',
+  code = '',
+  siteOrigin = 'https://smarter.poker',
+} = {}) {
+  const cleanSurface = String(surface || 'artifact').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'artifact';
+  const cleanVert = String(vertical || 'home_games').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'home_games';
+  const params = new URLSearchParams({
+    utm_source: 'powered_by',
+    utm_medium: cleanSurface,
+    utm_campaign: cleanVert,
+  });
+  if (code) params.set('utm_content', String(code).trim().toUpperCase().slice(0, 24));
+  return `${siteOrigin}/start/hub?${params.toString()}`;
+}
+
+export function buildViralUnlockRewardPack({
+  tableCode = 'HG-LIVE01',
+  hostName = 'Poker Night',
+  gameFormat = 'NLH',
+} = {}) {
+  const cleanCode = String(tableCode || 'HG-LIVE01').trim().toUpperCase();
+  const fmt = String(gameFormat || 'NLH').toUpperCase();
+  return {
+    tableCode: cleanCode,
+    hostName,
+    gameFormat: fmt,
+    headline: '2-Invite Host & Player Table Pack Unlocked',
+    tdaHouseRules: [
+      'Big Blind Ante Posts First: Big Blind Covers Its Blind Before The Ante If All-In Short.',
+      'Verbal Declarations In Turn Are Binding; Chips Released Without Declaration Must Meet Minimum Raise Threshold (50% Rule).',
+      'One Player To A Hand: No Showing Or Discussing Folded Cards While Action Remains Live.',
+      'String Bets Are Not Permitted: Announce Raise Amount Clearly Or Move Chips Forward In One Clean Motion.',
+      'Odd Chips On Split Pots Go To First Seat Left Of The Button (Or High Card By Suit Only On Color-Ups).',
+      'Phones Off The Felt Once Hole Cards Are Looked At; Show All Cards Promptly To Claim The Pot At Showdown.',
+    ],
+    preflopQuickRanges: {
+      earlyPosition9Max: '77+, ATs+, KQs, AJo+ (~11% Opening Frequency)',
+      cutoff6Max: '22+, A2s+, K8s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, A9o+, KTo+, QJo (~27%)',
+      button6Max: '22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 75s+, 65s, 54s, A2o+, K8o+, Q9o+, J9o+, T9o (~44%)',
+      shortStack15BbPushHint: 'Any Pocket Pair, Any suited Ace, A7o+, K9s+, KJo+, QTs+, JTs From Late Position Unopened',
+    },
+    ecosystemLinks: {
+      bankrollPrefillUrl: `/hub/bankroll-manager?source=table_scan&code=${encodeURIComponent(cleanCode)}&game=${encodeURIComponent(fmt)}`,
+      pokerAcademyUrl: '/hub/poker-academy',
+      feltLabUrl: '/hub/training/academy/felt-lab',
+      dailyFreerollsUrl: '/freerolls',
+      preflopChartsUrl: '/hub/preflop-charts',
+    },
+  };
 }

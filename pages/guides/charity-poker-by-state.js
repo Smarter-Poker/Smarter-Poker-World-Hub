@@ -33,6 +33,8 @@ export async function getServerSideProps({ req, res, query }) {
     const md = renderStateCharityGuidesMarkdown();
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${PAGE_URL}>; rel="canonical"`);
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     res.statusCode = 200;
     res.end(md);
@@ -361,7 +363,8 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                         marginBottom: '10px',
                       }}
                     >
-                      <span
+                      <Link
+                        href={`/guides/charity-poker-by-state/${encodeURIComponent(g.slug)}`}
                         style={{
                           padding: '4px 10px',
                           borderRadius: '8px',
@@ -369,10 +372,11 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                           color: '#ffffff',
                           fontSize: '13px',
                           fontWeight: 900,
+                          textDecoration: 'none',
                         }}
                       >
                         {`${g.name} (${g.code})`}
-                      </span>
+                      </Link>
 
                       <span
                         style={{
@@ -423,28 +427,49 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
                     </ul>
                   </div>
 
-                  <Link
-                    href={`/start/charity-poker?state=${encodeURIComponent(g.code)}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minHeight: '46px',
-                      borderRadius: '12px',
-                      background: isPrizeInKind
-                        ? 'rgba(16, 185, 129, 0.16)'
-                        : 'rgba(0, 212, 255, 0.15)',
-                      border: isPrizeInKind
-                        ? '1px solid rgba(16, 185, 129, 0.45)'
-                        : '1px solid rgba(0, 212, 255, 0.45)',
-                      color: isPrizeInKind ? '#34d399' : '#38bdf8',
-                      textDecoration: 'none',
-                      fontWeight: 800,
-                      fontSize: '13.5px',
-                    }}
-                  >
-                    {`Plan ${g.name} Fundraiser In Calculator`}
-                  </Link>
+                  <div style={{ display: 'grid', gap: '8px' }}>
+                    <Link
+                      href={`/guides/charity-poker-by-state/${encodeURIComponent(g.slug)}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '44px',
+                        borderRadius: '12px',
+                        background: 'rgba(255, 255, 255, 0.05)',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        color: '#f8fafc',
+                        textDecoration: 'none',
+                        fontWeight: 800,
+                        fontSize: '13px',
+                      }}
+                    >
+                      {`Read ${g.name} Charity Guide & Agency Rules`}
+                    </Link>
+
+                    <Link
+                      href={`/start/charity-poker?state=${encodeURIComponent(g.code)}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '46px',
+                        borderRadius: '12px',
+                        background: isPrizeInKind
+                          ? 'rgba(16, 185, 129, 0.16)'
+                          : 'rgba(0, 212, 255, 0.15)',
+                        border: isPrizeInKind
+                          ? '1px solid rgba(16, 185, 129, 0.45)'
+                          : '1px solid rgba(0, 212, 255, 0.45)',
+                        color: isPrizeInKind ? '#34d399' : '#38bdf8',
+                        textDecoration: 'none',
+                        fontWeight: 800,
+                        fontSize: '13.5px',
+                      }}
+                    >
+                      {`Plan ${g.name} Fundraiser In Calculator`}
+                    </Link>
+                  </div>
                 </article>
               );
             })}

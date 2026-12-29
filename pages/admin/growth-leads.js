@@ -7,7 +7,7 @@
  *  - Real-Time Cohort & Viral K-Factor Telemetry Strip reading data.cohortTelemetry.
  *  - Webhook & Channel Readiness Status Bar reading data.webhookHealth.
  *  - 1-Click SHA-256 Hashed Lookalike Seed CSV Export button.
- *  - 6 Acquisition Vertical tabs + 60-Day Anniversary Renewals toggle + EN/ES/PT filter.
+ *  - 7 Acquisition Vertical tabs + 60-Day Anniversary Renewals toggle + EN/ES/PT filter.
  *  - Top Analytics Scorecard, Social Outreach Cards, Captured Funnel & QR Leads,
  *    Club Reverse-Demand Alerts, Orphaned & High-Demand Rooms tab, Win-Rate
  *    Attribution, and Batch JSON Lead Import Drawer.
@@ -17,7 +17,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Head from 'next/head';
 import Link from 'next/link';
 import { getAccessToken } from '../../src/lib/authUtils';
-import { VERTICAL_CONFIG } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import { ALLOWED_VERTICALS, VERTICAL_CONFIG } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const ADMIN_SECRET_SESSION_KEY = 'sp_growth_admin_secret';
 
@@ -25,10 +25,11 @@ const VERTICAL_TABS = [
   { key: '', label: 'All' },
   { key: 'home_games', label: 'Home Games' },
   { key: 'poker_clubs', label: 'Poker Clubs' },
-  { key: 'charities', label: 'Charities' },
+  { key: 'charities', label: 'Charities And Fundraisers' },
   { key: 'online_players', label: 'Online Players' },
-  { key: 'casino_vendors', label: 'Casino Vendors' },
-  { key: 'college_corporate', label: 'College / Corporate' },
+  { key: 'casino_vendors', label: 'Casino Rentals And Bar Leagues' },
+  { key: 'college_corporate', label: 'College And Corporate Clubs' },
+  { key: 'bar_leagues', label: 'Free Bar And Pub Leagues' },
 ];
 
 const LANGUAGE_OPTIONS = [
@@ -55,6 +56,7 @@ const DEFAULT_COHORT_TELEMETRY = Object.freeze({
   tableScans: 0,
   viralKFactor: 0,
   registeredAccounts: 0,
+  byVertical: {},
 });
 
 function readBearerTokenFromStorage() {
@@ -183,12 +185,18 @@ function buildMfaStepUpHref(requiresEnrollment) {
 function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
   const ct = rawCohort && typeof rawCohort === 'object' ? rawCohort : {};
   const discovered = Number(
-    ct.discovered ?? ct.totalDiscovered ?? ct.found ?? analyticsFallback.totalSocialLeads ?? 0
+    ct.discovered ??
+      ct.totalDiscovered ??
+      ct.found ??
+      ct.socialFound ??
+      analyticsFallback.totalSocialLeads ??
+      0
   ) || 0;
-  const messaged = Number(ct.messaged ?? ct.totalMessaged ?? 0) || 0;
-  const clicked = Number(ct.clicked ?? ct.totalClicked ?? 0) || 0;
+  const messaged = Number(ct.messaged ?? ct.totalMessaged ?? ct.socialMessaged ?? 0) || 0;
+  const clicked = Number(ct.clicked ?? ct.totalClicked ?? ct.socialClicked ?? 0) || 0;
   const step1Captured = Number(
     ct.step1Captured ??
+      ct.capturedStep1 ??
       ct.step_1_captured ??
       ct.step1_captured ??
       ct.captured ??
@@ -196,10 +204,20 @@ function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
       0
   ) || 0;
   const step2Enriched = Number(
-    ct.step2Enriched ?? ct.step_2_enriched ?? ct.step2_enriched ?? ct.enriched ?? 0
+    ct.step2Enriched ??
+      ct.capturedStep2 ??
+      ct.step_2_enriched ??
+      ct.step2_enriched ??
+      ct.enriched ??
+      0
   ) || 0;
   const tableScans = Number(
-    ct.tableScans ?? ct.table_scans ?? ct.qrScans ?? analyticsFallback.qrViralCaptures ?? 0
+    ct.tableScans ??
+      ct.totalTableScans ??
+      ct.table_scans ??
+      ct.qrScans ??
+      analyticsFallback.qrViralCaptures ??
+      0
   ) || 0;
   const rawK =
     ct.viralKFactor ??
@@ -210,12 +228,14 @@ function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
   const viralKFactor = Number.isFinite(Number(rawK)) ? Number(rawK) : 0;
   const registeredAccounts = Number(
     ct.registeredAccounts ??
+      ct.convertedUsersCount ??
       ct.registered_accounts ??
       ct.convertedUsers ??
       ct.converted_users ??
       ct.converted ??
       0
   ) || 0;
+  const byVertical = ct.byVertical && typeof ct.byVertical === 'object' ? ct.byVertical : {};
 
   return {
     discovered,
@@ -226,6 +246,7 @@ function normalizeCohortTelemetry(rawCohort, analyticsFallback = {}) {
     tableScans,
     viralKFactor,
     registeredAccounts,
+    byVertical,
   };
 }
 
@@ -700,23 +721,37 @@ export default function AdminGrowthLeadsConsole() {
   }, [analytics.byPlatform]);
 
   const verticalRows = useMemo(() => {
-    return Object.entries(analytics.byVertical || {}).map(([vert, counts]) => {
-      const socialFound = Number(counts?.socialFound) || 0;
-      const socialCaptured = Number(counts?.socialCaptured) || 0;
-      const funnelCaptures = Number(counts?.funnelCaptures) || 0;
-      const qrTableScans = Number(counts?.qrTableScans) || 0;
+    const byVertAnalytics = analytics.byVertical || {};
+    const byVertCohort = cohortTelemetry?.byVertical || {};
+    const orderedKeys = [
+      ...ALLOWED_VERTICALS,
+      ...Object.keys(byVertAnalytics).filter((k) => !ALLOWED_VERTICALS.includes(k)),
+    ];
+    return orderedKeys.map((vert) => {
+      const counts = byVertAnalytics[vert] || {};
+      const cohort = byVertCohort[vert] || {};
+      const socialFound = Number(cohort.socialFound ?? counts.socialFound) || 0;
+      const socialMessaged = Number(cohort.socialMessaged) || 0;
+      const socialCaptured = Number(cohort.socialCaptured ?? counts.socialCaptured) || 0;
+      const funnelCaptures = Number(cohort.capturedStep1 ?? counts.funnelCaptures) || 0;
+      const step2Enriched = Number(cohort.capturedStep2) || 0;
+      const qrTableScans = Number(cohort.totalTableScans ?? counts.qrTableScans) || 0;
+      const convertedUsersCount = Number(cohort.convertedUsersCount) || 0;
       const capturePct = socialFound > 0 ? ((socialCaptured / socialFound) * 100).toFixed(1) : '0.0';
       return {
         vertical: vert,
         label: formatVerticalLabel(vert),
         socialFound,
+        socialMessaged,
         socialCaptured,
         funnelCaptures,
+        step2Enriched,
         qrTableScans,
+        convertedUsersCount,
         capturePct,
       };
     });
-  }, [analytics.byVertical]);
+  }, [analytics.byVertical, cohortTelemetry]);
 
   const channelChecks = useMemo(() => {
     const wh = webhookHealth && typeof webhookHealth === 'object' ? webhookHealth : {};
@@ -1592,23 +1627,26 @@ export default function AdminGrowthLeadsConsole() {
               </table>
             </div>
 
-            <h2 style={S.h2}>Win-Rate &amp; Viral Multiplier Attribution By Vertical</h2>
+            <h2 style={S.h2}>Cohort Funnel &amp; Viral Multiplier Breakdown By Vertical</h2>
             <div style={S.tableWrap}>
               <table style={S.table}>
                 <thead>
                   <tr>
                     <th style={S.th}>Vertical</th>
                     <th style={S.th}>Social Found</th>
+                    <th style={S.th}>Messaged</th>
                     <th style={S.th}>Social Captured</th>
                     <th style={S.th}>Social Capture Rate</th>
-                    <th style={S.th}>Direct Funnel Captures</th>
+                    <th style={S.th}>Step-1 Captures</th>
+                    <th style={S.th}>Step-2 Enriched</th>
                     <th style={S.th}>B2B2C QR Table Scans</th>
+                    <th style={S.th}>Converted Users</th>
                   </tr>
                 </thead>
                 <tbody>
                   {verticalRows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} style={S.tdEmpty}>
+                      <td colSpan={9} style={S.tdEmpty}>
                         No Vertical Attribution Data Available Yet.
                       </td>
                     </tr>
@@ -1617,10 +1655,13 @@ export default function AdminGrowthLeadsConsole() {
                       <tr key={r.vertical}>
                         <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>{r.label}</td>
                         <td style={S.td}>{r.socialFound}</td>
+                        <td style={S.td}>{r.socialMessaged}</td>
                         <td style={{ ...S.td, color: '#34d399' }}>{r.socialCaptured}</td>
                         <td style={S.td}>{`${r.capturePct}%`}</td>
                         <td style={{ ...S.td, color: '#38bdf8' }}>{r.funnelCaptures}</td>
+                        <td style={{ ...S.td, color: '#34d399' }}>{r.step2Enriched}</td>
                         <td style={{ ...S.td, color: '#00d4ff', fontWeight: 700 }}>{r.qrTableScans}</td>
+                        <td style={{ ...S.td, color: '#10b981', fontWeight: 700 }}>{r.convertedUsersCount}</td>
                       </tr>
                     ))
                   )}

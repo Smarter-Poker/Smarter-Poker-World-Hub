@@ -57,9 +57,9 @@ test('Phase 94: calculateHomeGameBountyPayouts splits main and bounty pools in e
   assert.ok(ZERO_RAKE_SOCIAL_PLEDGE_TEXT.includes('Zero House Rake'));
 });
 
-test('Phase 94: 82 MCP tools parity including calculate_home_game_bounty_payouts RPC & FR/DE agent links', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 82);
-  assert.equal(MCP_TOOLS.length, 82);
+test('Phase 94: 84 MCP tools parity including calculate_home_game_bounty_payouts RPC & FR/DE agent links', async () => {
+  assert.equal(MCP_TOOLS_COUNT, 84);
+  assert.equal(MCP_TOOLS.length, 84);
   assert.ok(MCP_TOOLS.some((t) => t.name === 'calculate_home_game_bounty_payouts'));
 
   const rpc = await handleMcpRpc({

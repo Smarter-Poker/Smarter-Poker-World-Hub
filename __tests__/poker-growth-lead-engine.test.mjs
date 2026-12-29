@@ -8,13 +8,18 @@ import {
   ALLOWED_LANGUAGES,
   ALLOWED_VERTICALS,
   VERTICAL_CONFIG,
+  assignAndBalanceMultiTableSeats,
   buildCharityEventJsonLd,
   buildClubArenaRescueUrl,
   buildGroupChatInviteLinks,
   buildGrowthToolJsonLd,
+  buildPoweredByOrganizerUrl,
   buildPrebuiltAssetPath,
+  buildViralUnlockRewardPack,
+  calculateBarLeaguePlan,
   calculateCharityPlan,
   calculateHomeGamePlan,
+  calculateLeaguePoints,
   detectEventMonthAndAnniversary,
   draftLeadMessages,
   evaluateCaptureBotSignals,
@@ -27,6 +32,7 @@ import {
   normalizeHandle,
   normalizePhoneE164,
   parseOptedInRosterText,
+  resolveGrowthAttributionUtms,
   sanitizeHttpUrl,
   scoreSocialLead,
   slugifyCharityEvent,
@@ -43,6 +49,7 @@ import {
   CHARITY_COMPLIANCE_DISCLAIMER,
   STATE_CHARITY_GUIDES,
   getStateCharityGuide,
+  renderSingleStateCharityGuideMarkdown,
   renderStateCharityGuidesMarkdown,
 } from '../src/lib/growth/stateCharityGuides.mjs';
 import { buildQrMatrix, renderQrSvgString } from '../src/lib/growth/qrSvg.mjs';
@@ -51,15 +58,16 @@ import { auditMigration } from '../scripts/ci/check-explicit-table-access.mjs';
 
 const REPO_ROOT = process.cwd();
 
-test('pokerLeadEngine: supports all 6 acquisition verticals and bilingual hooks', () => {
-  assert.equal(ALLOWED_VERTICALS.length, 6);
+test('pokerLeadEngine: supports all 7 acquisition verticals and tri-lingual hooks', () => {
+  assert.equal(ALLOWED_VERTICALS.length, 7);
   for (const key of ALLOWED_VERTICALS) {
     const cfg = VERTICAL_CONFIG[key];
     assert.ok(cfg, `Missing config for ${key}`);
-    assert.ok(cfg.keyword.length >= 4);
+    assert.ok(cfg.keyword.length >= 3);
     assert.ok(cfg.startPath.startsWith('/start/'));
     assert.ok(cfg.queriesEn.length >= 2);
     assert.ok(cfg.queriesEs.length >= 2);
+    assert.ok(cfg.queriesPt.length >= 2);
   }
 });
 
@@ -286,8 +294,9 @@ test('browser-imported growth modules stay 100% pure isomorphic JS (no node: imp
     'src/lib/growth/pokerLeadEngine.mjs',
     'src/lib/growth/qrSvg.mjs',
     'src/lib/growth/stateCharityGuides.mjs',
+    'src/lib/growth/blindClockAudio.mjs',
   ];
-  assert.equal(isoModules.length, 3);
+  assert.equal(isoModules.length, 4);
   for (const rel of isoModules) {
     const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
     assert.equal(/\bnode:crypto\b|\bfrom\s+['"]crypto['"]/.test(src), false, `${rel} must not import node:crypto`);
@@ -568,4 +577,241 @@ test('compare-markdown: serves 200 text/markdown for smarter-poker-vs-meetup, cl
   const commanderMd = await invoke('club-commander-vs-pokeratlas');
   assert.ok(commanderMd.body.includes('https://smarter.poker/start/poker-club'));
   assert.ok(commanderMd.body.includes('PokerAtlas TableCaptain'));
+});
+
+test('Phase 3 migration 20261229022638_poker_growth_lead_engine_phase3.sql enforces RLS, service_role boundary, and installed lineage receipt', () => {
+  const rel = 'supabase/migrations/20261229022638_poker_growth_lead_engine_phase3.sql';
+  const migPath = join(REPO_ROOT, rel);
+  assert.equal(existsSync(migPath), true);
+  const raw = readFileSync(migPath, 'utf8');
+  const issues = auditMigration(raw);
+  assert.deepEqual(issues, []);
+  assert.ok(raw.includes('growth_league_standings'));
+  assert.ok(raw.includes('growth_table_push_subscriptions'));
+  assert.ok(raw.includes('fn_growth_upsert_league_standing'));
+  assert.equal(/CREATE\s+OR\s+REPLACE\s+FUNCTION/i.test(raw), false, 'brand-new function must use plain CREATE FUNCTION');
+
+  const sha = createHash('sha256').update(raw, 'utf8').digest('hex');
+  const lineage = JSON.parse(readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8'));
+  const entries = Array.isArray(lineage) ? lineage : lineage.migrations || lineage.installed || Object.values(lineage).find(Array.isArray) || [];
+  const rec = entries.find((e) => e.path === rel);
+  assert.ok(rec, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+  assert.equal(rec.installedVersion, '20261229022638');
+  assert.equal(rec.sha256, sha);
+});
+
+test('Phase 3 bar_leagues 7th vertical, multi-table seat balancer & table-break solver, league points, firstTouch UTM fallback, and 51-state Markdown', () => {
+  assert.deepEqual(matchCommentKeyword('Send BAR league kit'), { keyword: 'BAR', vertical: 'bar_leagues' });
+  assert.deepEqual(matchCommentKeyword('PUB poker info'), { keyword: 'PUB', vertical: 'bar_leagues' });
+  assert.match(generateTableCode('bar_leagues'), /^BL-[A-Z0-9]{6}$/);
+
+  const barPlan = calculateBarLeaguePlan({
+    venuesCount: 2,
+    nightsPerWeek: 2,
+    avgPlayersPerNight: 32,
+    seasonWeeks: 10,
+    nightlyBarGiftCard: 75,
+    championshipPrizePool: 1000,
+    avgPatronSpendUsd: 30,
+  });
+  assert.equal(barPlan.tablesPerNight, 4);
+  assert.equal(barPlan.totalGamesInSeason, 40);
+  assert.equal(barPlan.totalPlayerCheckIns, 1280);
+  assert.equal(barPlan.estimatedNightlyBarSales, 960);
+  assert.equal(barPlan.estimatedSeasonBarRevenue, 38400);
+  assert.equal(barPlan.totalSeasonPrizeCost, 4000);
+  assert.equal(barPlan.targetDurationHours, 2.5);
+
+  const pts = calculateLeaguePoints({ finishPlace: 1, totalEntrants: 38, bountiesWon: 3 });
+  assert.equal(pts.placementPoints, 125);
+  assert.equal(pts.bountyPoints, 15);
+  assert.equal(pts.totalPoints, 150);
+
+  // Walk-in door check-in balances across tables within +-1 player
+  let state = { assignments: [] };
+  for (let i = 1; i <= 11; i += 1) {
+    state = assignAndBalanceMultiTableSeats({
+      existingAssignments: state.assignments,
+      newPlayer: { playerKey: `p${i}`, displayName: `Player ${i}` },
+      maxPerTable: 6,
+    });
+  }
+  assert.equal(state.activeTablesCount, 2);
+  assert.equal(state.totalSeated, 11);
+  assert.ok(Math.abs(state.tables[0].seats.length - state.tables[1].seats.length) <= 1);
+
+  // Busting 5 players drops 11 -> 6, breaking Table 2 into a single full 6-handed Table 1!
+  const broken = assignAndBalanceMultiTableSeats({
+    existingAssignments: state.assignments,
+    bustedPlayerKeys: ['p1', 'p2', 'p3', 'p4', 'p5'],
+    maxPerTable: 6,
+  });
+  assert.equal(broken.totalSeated, 6);
+  assert.equal(broken.activeTablesCount, 1);
+  assert.deepEqual(broken.brokenTables, [2]);
+  assert.ok(broken.moves.some((m) => m.reason === 'table_break'));
+
+  // 90-day firstTouch UTM fallback when child navigation drops query params
+  const utms = resolveGrowthAttributionUtms({
+    query: {},
+    firstTouch: {
+      acquisition_utm_source: 'instagram',
+      acquisition_utm_medium: 'social',
+      acquisition_utm_campaign: 'reel_clock_01',
+    },
+  });
+  assert.equal(utms.utmSource, 'instagram');
+  assert.equal(utms.utmMedium, 'social');
+  assert.equal(utms.utmCampaign, 'reel_clock_01');
+
+  const poweredBy = buildPoweredByOrganizerUrl({ surface: 'table_tent', vertical: 'charities', code: 'CH-123456' });
+  assert.ok(poweredBy.includes('utm_source=powered_by'));
+  assert.ok(poweredBy.includes('utm_medium=table_tent'));
+  assert.ok(poweredBy.includes('utm_content=CH-123456'));
+
+  const rewardPack = buildViralUnlockRewardPack({ tableCode: 'HG-778899', hostName: 'Friday Crew', gameFormat: 'PLO4' });
+  assert.ok(rewardPack.tdaHouseRules.length >= 6);
+  assert.ok(rewardPack.ecosystemLinks.bankrollPrefillUrl.includes('code=HG-778899'));
+
+  // Verify all 51 individual state charity poker Markdown twins
+  for (const g of STATE_CHARITY_GUIDES) {
+    const singleMd = renderSingleStateCharityGuideMarkdown(g.slug);
+    assert.ok(singleMd && singleMd.includes(`https://smarter.poker/guides/charity-poker-by-state/${g.slug}`));
+    assert.ok(singleMd.includes(g.agencyUrl));
+  }
+});
+
+test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noindex+canonical headers, auth conversion hook, Resend suppression schema, 5m receipt cooldown, and firstTouch UTM fallback', async () => {
+  // 1. 84 MCP tools live execution + per-state guide URL
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+  assert.equal(MCP_TOOLS_COUNT, 84);
+  assert.equal(MCP_TOOLS.length, 84);
+
+  const rebRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 301,
+    method: 'tools/call',
+    params: {
+      name: 'rebalance_multi_table_poker_seats',
+      arguments: {
+        max_per_table: 6,
+        existing_assignments: [
+          { playerKey: 'a1', displayName: 'A1', tableNumber: 1, seatNumber: 1 },
+          { playerKey: 'a2', displayName: 'A2', tableNumber: 1, seatNumber: 2 },
+          { playerKey: 'a3', displayName: 'A3', tableNumber: 1, seatNumber: 3 },
+          { playerKey: 'b1', displayName: 'B1', tableNumber: 2, seatNumber: 1 },
+          { playerKey: 'b2', displayName: 'B2', tableNumber: 2, seatNumber: 2 },
+          { playerKey: 'b3', displayName: 'B3', tableNumber: 2, seatNumber: 3 },
+          { playerKey: 'b4', displayName: 'B4', tableNumber: 2, seatNumber: 4 },
+        ],
+        busted_player_keys: ['b4'],
+      },
+    },
+  });
+  const rebPayload = JSON.parse(rebRpc.result.content[0].text);
+  assert.equal(rebPayload.activeTablesCount, 1);
+  assert.deepEqual(rebPayload.brokenTables, [2]);
+
+  const barRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 302,
+    method: 'tools/call',
+    params: {
+      name: 'plan_bar_poker_league_season',
+      arguments: { venues_count: 1, nights_per_week: 2, avg_players_per_night: 27, season_weeks: 8 },
+    },
+  });
+  const barPayload = JSON.parse(barRpc.result.content[0].text);
+  assert.equal(barPayload.tablesPerNight, 3);
+  assert.ok(JSON.stringify(barPayload).includes('/start/bar-league'));
+
+  const stateRpc = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 303,
+    method: 'tools/call',
+    params: { name: 'get_charity_poker_state_guide', arguments: { state: 'michigan' } },
+  });
+  const statePayload = JSON.parse(stateRpc.result.content[0].text);
+  assert.equal(statePayload.canonical_url, 'https://smarter.poker/guides/charity-poker-by-state/michigan');
+
+  // 2. /start/bar-league bypasses redditStart edge middleware & all 7 /start/* pages use firstTouchMetadata fallback
+  const { isStartDocumentPath } = await import('../src/lib/redditStart/paths.mjs');
+  assert.equal(isStartDocumentPath('/start/bar-league'), false);
+  const startVerticalFiles = [
+    'pages/start/home-game.js',
+    'pages/start/poker-club.js',
+    'pages/start/charity-poker.js',
+    'pages/start/play-online.js',
+    'pages/start/casino-vendor.js',
+    'pages/start/campus-league.js',
+    'pages/start/bar-league.js',
+  ];
+  assert.equal(startVerticalFiles.length, 7);
+  for (const rel of startVerticalFiles) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.includes('firstTouchMetadata'), `${rel} must use 90-day firstTouchMetadata fallback`);
+    assert.ok(src.includes('resolveGrowthAttributionUtms'), `${rel} must resolve UTMs via resolveGrowthAttributionUtms`);
+  }
+
+  // 3. True SSR unfurling (getServerSideProps) on /charity/[slug] & /table-scan/[code], plus new /tv/[code] and /league/[code]
+  const charitySsrSrc = readFileSync(join(REPO_ROOT, 'pages/charity/[slug].js'), 'utf8');
+  assert.ok(charitySsrSrc.includes('export async function getServerSideProps'), 'pages/charity/[slug].js must export getServerSideProps');
+  assert.ok(charitySsrSrc.includes('notFound: true'), 'pages/charity/[slug].js must return true HTTP 404 for unknown slugs');
+
+  const scanSsrSrc = readFileSync(join(REPO_ROOT, 'pages/table-scan/[code].js'), 'utf8');
+  assert.ok(scanSsrSrc.includes('export async function getServerSideProps'), 'pages/table-scan/[code].js must export getServerSideProps');
+  assert.ok(scanSsrSrc.includes('/api/og/table-invite'), 'pages/table-scan/[code].js must emit dynamic table-invite OG image');
+  assert.ok(scanSsrSrc.includes('solveChop'), 'pages/table-scan/[code].js must wire Final-Table ICM/Chip-Chop drawer');
+
+  assert.equal(existsSync(join(REPO_ROOT, 'pages/tv/[code].js')), true);
+  assert.equal(existsSync(join(REPO_ROOT, 'pages/league/[code].js')), true);
+  assert.equal(existsSync(join(REPO_ROOT, 'pages/guides/charity-poker-by-state/[state].js')), true);
+
+  // 4. Markdown twins enforce X-Robots-Tag: noindex, follow + canonical Link header & zero banned #fbbf24 amber colors
+  const mdTwinPages = [
+    'pages/guides/charity-poker-by-state.js',
+    'pages/guides/charity-poker-by-state/[state].js',
+    'pages/templates/charity-poker-blind-structure.js',
+  ];
+  assert.equal(mdTwinPages.length, 3);
+  for (const rel of mdTwinPages) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.includes('noindex, follow'), `${rel} Markdown twin must set X-Robots-Tag: noindex, follow`);
+    assert.ok(src.includes('rel="canonical"'), `${rel} Markdown twin must set canonical Link header`);
+    assert.equal(/#fbbf24|#f59e0b/i.test(src), false, `${rel} must not use banned yellow/amber colors`);
+  }
+
+  // 5. Auth conversion hook, Resend suppression schema guard, 5-min receipt cooldown, and lifecycle cron multiplexing
+  const ensureProfileSrc = readFileSync(join(REPO_ROOT, 'pages/api/auth/ensure-profile.js'), 'utf8');
+  assert.ok(ensureProfileSrc.includes('fn_growth_link_user_conversion'), 'ensure-profile.js must auto-link growth lead conversions');
+
+  const resendSrc = readFileSync(join(REPO_ROOT, 'pages/api/webhooks/resend.js'), 'utf8');
+  assert.ok(resendSrc.includes('growth_suppressions'), 'resend.js must mirror bounces/complaints to growth_suppressions');
+  assert.ok(resendSrc.includes('suppression_type,normalized_value'), 'resend.js must target actual suppression_type,normalized_value constraint');
+
+  const receiptSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/growthReceiptDelivery.server.mjs'), 'utf8');
+  assert.ok(receiptSrc.includes('cooldown_active'), 'growthReceiptDelivery must enforce per-lead 5-minute cooldown');
+
+  const lifecycleSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/growthEventLifecycle.server.mjs'), 'utf8');
+  assert.ok(lifecycleSrc.includes("../email/postalAddress.mjs"), 'growthEventLifecycle must import canonical POSTAL_ADDRESS');
+  assert.ok(lifecycleSrc.includes('inSendHours(null, refDate)'), 'growthEventLifecycle must pass (null, refDate) to inSendHours');
+  const { runGrowthEventLifecycle } = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const emptyChain = {
+    select() { return this; },
+    gte() { return this; },
+    lte() { return this; },
+    eq() { return this; },
+    is() { return this; },
+    order() { return this; },
+    limit() { return Promise.resolve({ data: [], error: null }); },
+  };
+  const heldNight = await runGrowthEventLifecycle({ from: () => emptyChain }, { dryRun: false, now: new Date('2026-12-26T08:17:00Z') });
+  assert.equal(heldNight.ok, true);
+  assert.equal(heldNight.heldQuietHours, true);
+  const allowedNoon = await runGrowthEventLifecycle({ from: () => emptyChain }, { dryRun: false, now: new Date('2026-12-26T18:00:00Z') });
+  assert.equal(allowedNoon.ok, true);
+  assert.equal(Boolean(allowedNoon.heldQuietHours), false);
+  const remindersCronSrc = readFileSync(join(REPO_ROOT, 'pages/api/cron/live-reminders.js'), 'utf8');
+  assert.ok(remindersCronSrc.includes('growth-events') && remindersCronSrc.includes('growth-event-reminders'));
 });

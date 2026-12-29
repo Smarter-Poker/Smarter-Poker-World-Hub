@@ -26,6 +26,38 @@ import {
     isExpiringMetaAvatarUrl,
     mirrorOAuthAvatar,
 } from '../../../src/lib/auth/mirrorOAuthAvatar.mjs';
+import { normalizePhoneE164 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+
+const DEALER_REFERRAL_CODE_RE = /^DEALER-[A-Z0-9]{4,12}$/i;
+
+function extractDealerReferralCode(body, authUser) {
+    const raw = String(
+        body?.metadata?.dealer_referral_code
+        || authUser?.user_metadata?.dealer_referral_code
+        || ''
+    ).trim().toUpperCase();
+    return DEALER_REFERRAL_CODE_RE.test(raw) ? raw : null;
+}
+
+async function linkGrowthLeadConversionBestEffort(supabase, { userId, email, phone, dealerCode }) {
+    if (!supabase || typeof supabase.rpc !== 'function' || !userId) return;
+    const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+    const cleanPhone = typeof phone === 'string' && phone.trim() ? normalizePhoneE164(phone) : null;
+    const cleanDealer = typeof dealerCode === 'string' && DEALER_REFERRAL_CODE_RE.test(dealerCode.trim())
+        ? dealerCode.trim().toUpperCase()
+        : null;
+    if (!cleanEmail && !cleanPhone && !cleanDealer) return;
+    try {
+        await supabase.rpc('fn_growth_link_user_conversion', {
+            p_user_id: userId,
+            p_email: cleanEmail,
+            p_phone_e164: cleanPhone,
+            p_dealer_code: cleanDealer,
+        });
+    } catch {
+        /* non-fatal best-effort growth conversion attribution */
+    }
+}
 
 /**
  * How long a phone-verification receipt stays usable. HISTORICAL (pre
@@ -355,6 +387,15 @@ export default async function handler(req, res) {
               // qualifies (2026-10-08, Dan: no age window); the callback and
               // the hub honour a dismissal in user metadata.
               const phoneVerifiedNow = existingProfile.phone_verified === true;
+
+              if (!presenceFresh && (submittedEmail || authUser?.phone)) {
+                  await linkGrowthLeadConversionBestEffort(getSupabase(), {
+                      userId: user_id,
+                      email: submittedEmail,
+                      phone: authUser?.phone || null,
+                      dealerCode: extractDealerReferralCode(body, authUser),
+                  });
+              }
 
               return res.json({
                   status: 'EXISTS',
@@ -718,6 +759,13 @@ export default async function handler(req, res) {
                   }
               }
 
+              await linkGrowthLeadConversionBestEffort(getSupabase(), {
+                  userId: user_id,
+                  email: submittedEmail || authUser?.email || null,
+                  phone: authUser?.phone || metadata?.phone || metadata?.phone_number || null,
+                  dealerCode: extractDealerReferralCode(body, authUser),
+              });
+
               return res.json({
                   status: 'CREATED_MINIMAL',
                   profile: minimalProfile,
@@ -772,6 +820,13 @@ export default async function handler(req, res) {
                   console.warn('[ANTIGRAVITY] Owner signup alert (created) failed (non-fatal):', alertErr?.message || alertErr);
               }
           }
+
+          await linkGrowthLeadConversionBestEffort(getSupabase(), {
+              userId: user_id,
+              email: submittedEmail || authUser?.email || null,
+              phone: authUser?.phone || metadata?.phone || metadata?.phone_number || null,
+              dealerCode: extractDealerReferralCode(body, authUser),
+          });
 
           return res.json({
               status: 'CREATED',

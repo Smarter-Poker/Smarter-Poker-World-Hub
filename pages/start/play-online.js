@@ -4,9 +4,11 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import {
   buildGrowthToolJsonLd,
   normalizeGrowthLang,
+  resolveGrowthAttributionUtms,
 } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const LANG_OPTIONS = [
@@ -261,6 +263,10 @@ export default function StartPlayOnlinePage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const utms = resolveGrowthAttributionUtms({
+        query: router.query,
+        firstTouch: firstTouchMetadata(),
+      });
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -280,10 +286,7 @@ export default function StartPlayOnlinePage() {
           city: city || undefined,
           language: lang,
           landingPath: router.asPath || '/start/play-online',
-          utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
-          utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
-          utmCampaign: typeof router.query.utm_campaign === 'string' ? router.query.utm_campaign : undefined,
-          utmContent: typeof router.query.utm_content === 'string' ? router.query.utm_content : undefined,
+          ...utms,
           toolConfig: {
             quizScore,
             answeredCount,

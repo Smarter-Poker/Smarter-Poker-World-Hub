@@ -247,13 +247,16 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
       '../../../src/lib/notify': { notify: async () => ({}) },
       '../../../src/lib/offerwall/taskReminders.mjs': { runTaskReminders: async (_db, options) => { runs.push(options.dryRun); return { ok: true, sent: 0 }; } },
       '../../../src/lib/offerwall/comebackNudges.mjs': { runComebackNudges: async () => ({ ok: true, sentInApp: 0, sentSms: 0 }) },
+      '../../../src/lib/growth/growthEventLifecycle.server.mjs': { runGrowthEventLifecycle: async (_db, options) => { runs.push(`growth:${Boolean(options?.dryRun)}`); return { ok: true, rollCallSent: 0, recapsSent: 0 }; } },
     }, real: ['../../../src/lib/operationalAlerts.mjs'] });
     const ask = async (query, authorization) => { const res = fakeRes(); await route.default(fakeReq({ query, headers: authorization ? { authorization } : {} }), res); return res.statusCode; };
     assert.equal(await ask({ mode: 'micro-tasks' }), 401);
     assert.equal(await ask({ mode: 'micro-tasks', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
+    assert.equal(await ask({ mode: 'growth-events' }), 401);
+    assert.equal(await ask({ mode: 'growth-events', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
     assert.equal(await ask({}, `Bearer ${CRON_SECRET}`), 500, 'without the mode it is the job it always was');
   });
-  assert.deepEqual(runs, ['micro-task-reminders', 'micro-task-reminders', true, 'live-reminders']);
+  assert.deepEqual(runs, ['micro-task-reminders', 'micro-task-reminders', true, 'growth-event-reminders', 'growth-event-reminders', 'growth:true', 'live-reminders']);
 });
 
 test('the shared picture check reads a picture of any size without running out of stack', async () => {

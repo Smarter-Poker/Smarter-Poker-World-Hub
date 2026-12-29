@@ -3,12 +3,16 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import { createClient } from '../../src/lib/supabaseServerClient';
 import {
   buildCharityEventJsonLd,
   buildGroupChatInviteLinks,
+  buildPoweredByOrganizerUrl,
   normalizeGrowthLang,
 } from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
+
+const SLUG_RE = /^[a-z0-9-]{3,80}$/;
 
 const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
@@ -16,16 +20,63 @@ const LANG_OPTIONS = [
   { code: 'pt', label: 'Portugues' },
 ];
 
-export default function PublicCharityEventPage() {
+export async function getServerSideProps({ params }) {
+  const rawSlug = String(params?.slug || '').trim().toLowerCase();
+  if (!SLUG_RE.test(rawSlug)) {
+    return { notFound: true };
+  }
+
+  const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const hasServerKey = Boolean(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+
+  if (supabaseUrl && hasServerKey) {
+    try {
+      const adm = createClient(supabaseUrl);
+      const { data: ev, error: evErr } = await adm
+        .from('growth_charity_events')
+        .select(
+          'slug, table_code, organization_name, event_title, city, state, event_date, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, online_warmup_enabled, prize_mode, sponsor_slots, blind_structure, rsvp_player_count, sponsor_pledge_count, is_public'
+        )
+        .eq('slug', rawSlug)
+        .eq('is_public', true)
+        .maybeSingle();
+
+      if (!evErr && !ev) {
+        return { notFound: true };
+      }
+      if (!evErr && ev) {
+        return {
+          props: {
+            initialEvent: ev,
+            initialSlug: rawSlug,
+          },
+        };
+      }
+    } catch {
+      /* graceful fallback when server env is unavailable */
+    }
+  }
+
+  return {
+    props: {
+      initialEvent: null,
+      initialSlug: rawSlug,
+    },
+  };
+}
+
+export default function PublicCharityEventPage({ initialEvent = null, initialSlug = '' }) {
   const router = useRouter();
   const mountedAtRef = useRef(Date.now());
   const [lang, setLang] = useState('en');
   const [honeypot, setHoneypot] = useState('');
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialEvent);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [eventData, setEventData] = useState(null);
+  const [eventData, setEventData] = useState(initialEvent);
 
   // Registration & Table Sponsor Pledge Form State
   const [pledgeType, setPledgeType] = useState('player_rsvp');
@@ -43,7 +94,13 @@ export default function PublicCharityEventPage() {
   const [submittedResult, setSubmittedResult] = useState(null);
   const [discordCopied, setDiscordCopied] = useState(false);
 
-  const slug = typeof router.query.slug === 'string' ? router.query.slug.trim().toLowerCase() : '';
+  const slug = (
+    typeof router.query.slug === 'string' && router.query.slug.trim()
+      ? router.query.slug
+      : initialSlug
+  )
+    .trim()
+    .toLowerCase();
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
   const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
@@ -77,12 +134,16 @@ export default function PublicCharityEventPage() {
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
     if (slug) {
-      loadCharityEvent(slug);
+      if (initialEvent && initialEvent.slug === slug) {
+        setLoading(false);
+      } else {
+        loadCharityEvent(slug);
+      }
     } else {
       setLoading(false);
       setNotFound(true);
     }
-  }, [router.isReady, router.query.lang, slug, loadCharityEvent]);
+  }, [router.isReady, router.query.lang, slug, initialEvent, loadCharityEvent]);
 
   const selectLanguage = (nextCode) => {
     const norm = normalizeGrowthLang(nextCode);
@@ -266,8 +327,23 @@ export default function PublicCharityEventPage() {
   }, [eventData?.event_title]);
 
   const activeSlug = eventData?.slug || slug || 'charity-poker';
-  const ogImageUrl = `https://smarter.poker/api/og/charity-event?slug=${encodeURIComponent(activeSlug)}`;
+  const ogTitleParam = eventData?.event_title || 'Charity Poker Fundraiser';
+  const ogOrgParam = eventData?.organization_name || '501(c)(3) Nonprofit';
+  const ogGoalParam = Number(eventData?.target_raise_dollars || 5000);
+  const ogImageUrl = `https://smarter.poker/api/og/charity-event?slug=${encodeURIComponent(activeSlug)}&title=${encodeURIComponent(ogTitleParam)}&org=${encodeURIComponent(ogOrgParam)}&goal=${encodeURIComponent(String(ogGoalParam))}`;
   const calendarIcsHref = `/api/calendar/charity-event.ics?slug=${encodeURIComponent(activeSlug)}`;
+  const metaDescription = eventData?.organization_name
+    ? `Reserve Your Donor Player Seat Or Sponsor An Official Poker Table For ${eventData.event_title || 'This Charity Poker Night'} Benefiting ${eventData.organization_name} On Smarter.Poker.`
+    : 'Reserve Your Donor Player Seat, Add Event Reminders To Your Calendar, Or Sponsor An Official Poker Table To Support This Charity Fundraiser On Smarter.Poker.';
+  const poweredByHref = useMemo(
+    () =>
+      buildPoweredByOrganizerUrl({
+        surface: 'charity_event_page',
+        vertical: 'charities',
+        code: eventData?.table_code || activeSlug,
+      }),
+    [eventData?.table_code, activeSlug]
+  );
 
   const eventJsonLd = useMemo(
     () => (eventData ? buildCharityEventJsonLd(eventData) : null),
@@ -289,10 +365,11 @@ export default function PublicCharityEventPage() {
         <title>{pageTitle}</title>
         <meta
           name="description"
-          content="Reserve Your Donor Player Seat, Add Event Reminders To Your Calendar, Or Sponsor An Official Poker Table To Support This Charity Fundraiser On Smarter.Poker."
+          content={metaDescription}
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta property="og:title" content={pageTitle} />
+        <meta property="og:description" content={metaDescription} />
         <meta property="og:image" content={ogImageUrl} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:image" content={ogImageUrl} />
@@ -1363,6 +1440,27 @@ export default function PublicCharityEventPage() {
               </div>
             </>
           )}
+
+          <footer
+            style={{
+              marginTop: '36px',
+              paddingTop: '18px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              textAlign: 'center',
+            }}
+          >
+            <a
+              href={poweredByHref}
+              style={{
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '13.5px',
+                textDecoration: 'none',
+              }}
+            >
+              Powered By Smarter.Poker - Run Your Own Free Charity Poker Night
+            </a>
+          </footer>
         </div>
       </div>
     </>

@@ -5,12 +5,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
+import { settleHomeGameCashLedger } from '../../src/lib/home-games/homeGameSolvers.mjs';
+import { solveChop } from '../../src/lib/poker/tools/chop-calculator.mjs';
+import {
+  announceBlindLevel,
+  playBlindClockChime,
+} from '../../src/lib/growth/blindClockAudio.mjs';
 import {
   buildClubArenaRescueUrl,
   buildGroupChatInviteLinks,
   buildGrowthToolJsonLd,
   calculateHomeGamePlan,
   normalizeGrowthLang,
+  resolveGrowthAttributionUtms,
 } from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
 
@@ -122,6 +130,32 @@ export default function StartHomeGamePage() {
   const [thirdPlace, setThirdPlace] = useState('');
   const [podiumSynced, setPodiumSynced] = useState(false);
 
+  // Phase 3: Sound & Voice Chimes, Rebook Banner, Cash/Bomb-Pot Mode, and ICM Chop Drawer
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(false);
+  const langRef = useRef('en');
+  const [rebookCode, setRebookCode] = useState('');
+  const [gameMode, setGameMode] = useState('tournament');
+  const [cashStakes, setCashStakes] = useState('$1 / $2 NLH');
+  const [bombPotIntervalMinutes, setBombPotIntervalMinutes] = useState(20);
+  const [cashLedgerPlayers, setCashLedgerPlayers] = useState([
+    { name: 'Player 1', buyIn: 200, cashOut: 340 },
+    { name: 'Player 2', buyIn: 200, cashOut: 110 },
+    { name: 'Player 3', buyIn: 200, cashOut: 150 },
+  ]);
+  const [chopDrawerOpen, setChopDrawerOpen] = useState(false);
+  const [chopPlayerCount, setChopPlayerCount] = useState(3);
+  const [chopStacks, setChopStacks] = useState([220000, 150000, 90000, 55000, 40000, 25000]);
+  const [chopPayouts, setChopPayouts] = useState([260, 140, 80, 40, 20, 10]);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
   const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
@@ -172,7 +206,13 @@ export default function StartHomeGamePage() {
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-  }, [router.isReady, router.query.lang, router.query.city]);
+    if (typeof router.query.rebook === 'string' && router.query.rebook.trim()) {
+      const cleanRebook = router.query.rebook.trim().toUpperCase();
+      setRebookCode(cleanRebook);
+      setTableCode((prev) => prev || cleanRebook);
+      setClockUnlocked(true);
+    }
+  }, [router.isReady, router.query.lang, router.query.city, router.query.rebook]);
 
   const plan = useMemo(
     () =>
@@ -241,18 +281,38 @@ export default function StartHomeGamePage() {
     if (!clockRunning) return undefined;
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
+        if (prev === 61 && soundEnabledRef.current) {
+          playBlindClockChime('warning_60s');
+        }
         if (prev > 1) return prev - 1;
+        if (gameMode === 'cash') {
+          if (soundEnabledRef.current) {
+            playBlindClockChime('bomb_pot');
+            announceBlindLevel({ isBombPot: true, lang: langRef.current });
+          }
+          return Math.max(60, bombPotIntervalMinutes * 60);
+        }
         setCurrentLevelIdx((idx) => {
           const nextIdx = Math.min(plan.blindLevels.length - 1, idx + 1);
           const nextLevel = plan.blindLevels[nextIdx] || plan.blindLevels[plan.blindLevels.length - 1];
           setSecondsLeft((nextLevel?.minutes || 20) * 60);
+          if (soundEnabledRef.current && nextLevel) {
+            playBlindClockChime('level_up');
+            announceBlindLevel({
+              level: nextLevel.level,
+              smallBlind: nextLevel.smallBlind,
+              bigBlind: nextLevel.bigBlind,
+              ante: nextLevel.ante || 0,
+              lang: langRef.current,
+            });
+          }
           return nextIdx;
         });
         return 0;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [clockRunning, plan.blindLevels]);
+  }, [clockRunning, gameMode, bombPotIntervalMinutes, plan.blindLevels]);
 
   // Cleanup Realtime channel on unmount
   useEffect(() => {
@@ -299,6 +359,12 @@ export default function StartHomeGamePage() {
         level_started_at: isPaused ? null : nowIso,
         maxSeats,
         max_seats: maxSeats,
+        gameMode,
+        game_mode: gameMode,
+        cashStakes,
+        cash_stakes: cashStakes,
+        bombPotIntervalMinutes,
+        bomb_pot_interval_minutes: bombPotIntervalMinutes,
         blindStructure: plan.blindLevels,
         blind_structure: plan.blindLevels,
         payoutStructure: plan.payouts,
@@ -349,7 +415,19 @@ export default function StartHomeGamePage() {
         setSyncStatus('Offline Basement Mode Active · Local Clock Saved');
       }
     },
-    [captureToken, tableCode, eventTitle, currentLevelIdx, secondsLeft, clockRunning, maxSeats, plan]
+    [
+      captureToken,
+      tableCode,
+      eventTitle,
+      currentLevelIdx,
+      secondsLeft,
+      clockRunning,
+      maxSeats,
+      gameMode,
+      cashStakes,
+      bombPotIntervalMinutes,
+      plan,
+    ]
   );
 
   const handleToggleClock = () => {
@@ -460,6 +538,10 @@ export default function StartHomeGamePage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const utms = resolveGrowthAttributionUtms({
+        query: router.query,
+        firstTouch: firstTouchMetadata(),
+      });
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -481,10 +563,7 @@ export default function StartHomeGamePage() {
           maxSeats,
           language: lang,
           landingPath: router.asPath || '/start/home-game',
-          utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
-          utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
-          utmCampaign: typeof router.query.utm_campaign === 'string' ? router.query.utm_campaign : undefined,
-          utmContent: typeof router.query.utm_content === 'string' ? router.query.utm_content : undefined,
+          ...utms,
           toolConfig: {
             players: plan.players,
             buyIn: plan.buyIn,
@@ -493,6 +572,9 @@ export default function StartHomeGamePage() {
             rebuysExpected: plan.rebuysExpected,
             blindLevels: plan.blindLevels,
             maxSeats,
+            gameMode,
+            cashStakes,
+            bombPotIntervalMinutes,
           },
         }),
       });
@@ -511,13 +593,23 @@ export default function StartHomeGamePage() {
       }
       const nextToken = data.captureToken || '';
       const nextCode = data.tableCode || '';
-      const initSecs = (plan.blindLevels[0]?.minutes || 20) * 60;
+      const initSecs =
+        gameMode === 'cash'
+          ? bombPotIntervalMinutes * 60
+          : (plan.blindLevels[0]?.minutes || 20) * 60;
       setCaptureToken(nextToken);
       setTableCode(nextCode);
       setMaxSeats(plan.players);
       setCurrentLevelIdx(0);
       setSecondsLeft(initSecs);
       setClockUnlocked(true);
+      if (typeof window !== 'undefined' && nextToken && nextCode) {
+        try {
+          window.localStorage.setItem(`sp_host_token_${nextCode}`, nextToken);
+        } catch {
+          /* ignore */
+        }
+      }
     } catch {
       setStep1Error(
         tr(
@@ -582,7 +674,16 @@ export default function StartHomeGamePage() {
         );
         return;
       }
-      if (data.tableCode) setTableCode(data.tableCode);
+      if (data.tableCode) {
+        setTableCode(data.tableCode);
+        if (typeof window !== 'undefined' && captureToken) {
+          try {
+            window.localStorage.setItem(`sp_host_token_${data.tableCode}`, captureToken);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
       setStep2Saved(true);
     } catch {
       setStep2Error(
@@ -698,6 +799,37 @@ export default function StartHomeGamePage() {
     'Calculadora Interactiva De Fichas, Reloj De Torneo En Pantalla Completa Para TV Con Modo Offline, Reloj De Bolsillo Y Carpas QR Imprimibles.',
     'Calculadora De Fichas, Relogio De Torneio Em Tela Cheia Para TV Com Modo Offline, Relogio De Bolso Sincronizado E Cartoes QR De Mesa.'
   );
+
+  const cashSettlement = useMemo(
+    () => settleHomeGameCashLedger({ players: cashLedgerPlayers, currency: 'USD' }),
+    [cashLedgerPlayers]
+  );
+
+  const chopSolution = useMemo(() => {
+    try {
+      const stacks = chopStacks.slice(0, chopPlayerCount).map((n) => Math.max(1, Number(n) || 1000));
+      const payouts = chopPayouts.slice(0, chopPlayerCount).map((n) => Math.max(0, Number(n) || 0));
+      return solveChop({ stacks, payouts, save: 0 });
+    } catch {
+      return null;
+    }
+  }, [chopStacks, chopPayouts, chopPlayerCount]);
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    if (next) {
+      playBlindClockChime(gameMode === 'cash' ? 'bomb_pot' : 'level_up');
+      announceBlindLevel({
+        level: activeLevel?.level || 1,
+        smallBlind: activeLevel?.smallBlind || 25,
+        bigBlind: activeLevel?.bigBlind || 50,
+        ante: activeLevel?.ante || 0,
+        lang,
+        isBombPot: gameMode === 'cash',
+      });
+    }
+  };
 
   const jsonLd = useMemo(
     () =>
@@ -841,6 +973,51 @@ export default function StartHomeGamePage() {
             </header>
           )}
 
+          {!fullScreenClock && rebookCode && (
+            <div
+              role="status"
+              style={{
+                marginTop: '16px',
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
+                borderRadius: '16px',
+                padding: '14px 18px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                  Next-Game Instant Rebook Ready
+                </div>
+                <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff', marginTop: '2px' }}>
+                  {`Welcome Back! Table Code ${rebookCode} Is Loaded For Your Next Scheduled Session.`}
+                </div>
+              </div>
+
+              <Link
+                href={`/tv/${encodeURIComponent(rebookCode)}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '42px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  background: '#10b981',
+                  color: '#070b14',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                }}
+              >
+                Open 4K TV Clock Display
+              </Link>
+            </div>
+          )}
+
           {!fullScreenClock && (
             <section style={{ padding: '26px 0 18px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
@@ -931,6 +1108,64 @@ export default function StartHomeGamePage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                   <button
                     type="button"
+                    onClick={handleToggleSound}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 14px',
+                      borderRadius: '12px',
+                      border: soundEnabled ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.2)',
+                      background: soundEnabled ? 'rgba(16, 185, 129, 0.2)' : '#070b14',
+                      color: soundEnabled ? '#34d399' : '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {soundEnabled ? 'Sound & Voice Alerts: On' : 'Sound & Voice Alerts: Off'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setChopDrawerOpen((v) => !v)}
+                    style={{
+                      minHeight: '48px',
+                      padding: '0 14px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: chopDrawerOpen ? '#00d4ff' : 'rgba(56, 189, 248, 0.14)',
+                      color: chopDrawerOpen ? '#070b14' : '#38bdf8',
+                      fontWeight: 800,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Final-Table ICM Chop
+                  </button>
+
+                  {tableCode && (
+                    <Link
+                      href={`/tv/${encodeURIComponent(tableCode)}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minHeight: '48px',
+                        padding: '0 14px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        background: '#070b14',
+                        color: '#38bdf8',
+                        textDecoration: 'none',
+                        fontWeight: 800,
+                        fontSize: '13.5px',
+                      }}
+                    >
+                      Cast 4K TV View
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
                     onClick={() => setPodiumModalOpen(true)}
                     style={{
                       minHeight: '48px',
@@ -987,7 +1222,9 @@ export default function StartHomeGamePage() {
                   }}
                 >
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-                    {`${tr('Current Blind Level', 'Nivel Actual', 'Nivel Atual')} ${activeLevel?.level || 1}`}
+                    {gameMode === 'cash'
+                      ? `Cash Game & ${bombPotIntervalMinutes}m Bomb-Pot Timer`
+                      : `${tr('Current Blind Level', 'Nivel Actual', 'Nivel Atual')} ${activeLevel?.level || 1}`}
                   </div>
 
                   <div
@@ -1011,8 +1248,11 @@ export default function StartHomeGamePage() {
                       marginBottom: '6px',
                     }}
                   >
-                    {`${activeLevel?.smallBlind?.toLocaleString()} / ${activeLevel?.bigBlind?.toLocaleString()}`}
-                    {activeLevel?.ante ? ` (BB Ante ${activeLevel.ante.toLocaleString()})` : ''}
+                    {gameMode === 'cash'
+                      ? cashStakes
+                      : `${activeLevel?.smallBlind?.toLocaleString()} / ${activeLevel?.bigBlind?.toLocaleString()}${
+                          activeLevel?.ante ? ` (BB Ante ${activeLevel.ante.toLocaleString()})` : ''
+                        }`}
                   </div>
 
                   <div style={{ fontSize: '14px', color: '#cbd5e1', marginBottom: '18px' }}>
@@ -1612,13 +1852,407 @@ export default function StartHomeGamePage() {
                   padding: '22px',
                 }}
               >
-                <h2 style={{ margin: '0 0 16px', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
+                <h2 style={{ margin: '0 0 14px', fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
                   {tr(
-                    '1. Live Chip And Blind Structure Calculator',
-                    '1. Configura Tu Torneo En Vivo',
-                    '1. Calculadora De Fichas E Blinds'
+                    '1. Live Chip, Blind & Cash-Game Mode Planner',
+                    '1. Configura Tu Torneo O Partida Cash',
+                    '1. Calculadora De Fichas, Blinds E Cash Game'
                   )}
                 </h2>
+
+                {/* TOURNAMENT VS. CASH-GAME & BOMB-POT MODE TOGGLE + SOUND CHIMES */}
+                <div style={{ display: 'grid', gap: '10px', marginBottom: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGameMode('tournament');
+                        setSecondsLeft((plan.blindLevels[currentLevelIdx]?.minutes || 20) * 60);
+                      }}
+                      style={{
+                        minHeight: '44px',
+                        borderRadius: '10px',
+                        border: gameMode === 'tournament' ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
+                        background: gameMode === 'tournament' ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
+                        color: gameMode === 'tournament' ? '#34d399' : '#cbd5e1',
+                        fontWeight: 900,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Tournament Blind Mode
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGameMode('cash');
+                        setSecondsLeft(bombPotIntervalMinutes * 60);
+                      }}
+                      style={{
+                        minHeight: '44px',
+                        borderRadius: '10px',
+                        border: gameMode === 'cash' ? '2px solid #00d4ff' : '1px solid rgba(255, 255, 255, 0.16)',
+                        background: gameMode === 'cash' ? 'rgba(0, 212, 255, 0.18)' : '#070b14',
+                        color: gameMode === 'cash' ? '#38bdf8' : '#cbd5e1',
+                        fontWeight: 900,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cash-Game & Bomb-Pot Mode
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={handleToggleSound}
+                      style={{
+                        flex: 1,
+                        minHeight: '42px',
+                        borderRadius: '10px',
+                        border: soundEnabled ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
+                        background: soundEnabled ? 'rgba(16, 185, 129, 0.16)' : '#070b14',
+                        color: soundEnabled ? '#34d399' : '#cbd5e1',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {soundEnabled ? 'Sound & Voice Alerts: On' : 'Sound & Voice Alerts: Off'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setChopDrawerOpen((v) => !v)}
+                      style={{
+                        flex: 1,
+                        minHeight: '42px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        background: chopDrawerOpen ? '#00d4ff' : 'rgba(56, 189, 248, 0.12)',
+                        color: chopDrawerOpen ? '#070b14' : '#38bdf8',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {chopDrawerOpen ? 'Hide ICM Chop Drawer' : 'Final-Table ICM & Chip-Chop'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* CASH-GAME STAKES, BOMB-POT INTERVAL & MINIMUM-TRANSFER CASH-OUT SOLVER */}
+                {gameMode === 'cash' && (
+                  <div
+                    style={{
+                      background: '#070b14',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      marginBottom: '16px',
+                      display: 'grid',
+                      gap: '12px',
+                    }}
+                  >
+                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      Cash-Game Bomb-Pot Timer & Minimum-Transfer Settlement Solver
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '8px' }}>
+                      <div>
+                        <label htmlFor="hg-cash-stakes" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                          Cash Stakes
+                        </label>
+                        <input
+                          id="hg-cash-stakes"
+                          type="text"
+                          value={cashStakes}
+                          onChange={(e) => setCashStakes(e.target.value)}
+                          placeholder="$1 / $2 NLH"
+                          style={{
+                            width: '100%',
+                            minHeight: '42px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(255, 255, 255, 0.16)',
+                            background: '#111827',
+                            color: '#ffffff',
+                            padding: '0 10px',
+                            fontSize: '14px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="hg-bomb-mins" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                          Bomb-Pot Every (Min)
+                        </label>
+                        <input
+                          id="hg-bomb-mins"
+                          type="number"
+                          min="5"
+                          max="120"
+                          value={bombPotIntervalMinutes}
+                          onChange={(e) => {
+                            const mins = Math.max(5, Number(e.target.value) || 20);
+                            setBombPotIntervalMinutes(mins);
+                            if (!clockRunning) setSecondsLeft(mins * 60);
+                          }}
+                          style={{
+                            width: '100%',
+                            minHeight: '42px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(255, 255, 255, 0.16)',
+                            background: '#111827',
+                            color: '#ffffff',
+                            padding: '0 10px',
+                            fontSize: '14px',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gap: '8px' }}>
+                      {cashLedgerPlayers.map((pl, idx) => (
+                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '6px' }}>
+                          <input
+                            type="text"
+                            value={pl.name}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCashLedgerPlayers((prev) => prev.map((r, i) => (i === idx ? { ...r, name: val } : r)));
+                            }}
+                            aria-label={`Player ${idx + 1} Name`}
+                            placeholder="Player Name"
+                            style={{
+                              minHeight: '38px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(255, 255, 255, 0.16)',
+                              background: '#111827',
+                              color: '#ffffff',
+                              padding: '0 8px',
+                              fontSize: '13px',
+                            }}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={pl.buyIn}
+                            onChange={(e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              setCashLedgerPlayers((prev) => prev.map((r, i) => (i === idx ? { ...r, buyIn: val } : r)));
+                            }}
+                            aria-label={`Player ${idx + 1} Buy-In`}
+                            placeholder="Buy-In $"
+                            style={{
+                              minHeight: '38px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(255, 255, 255, 0.16)',
+                              background: '#111827',
+                              color: '#ffffff',
+                              padding: '0 8px',
+                              fontSize: '13px',
+                            }}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={pl.cashOut}
+                            onChange={(e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              setCashLedgerPlayers((prev) => prev.map((r, i) => (i === idx ? { ...r, cashOut: val } : r)));
+                            }}
+                            aria-label={`Player ${idx + 1} Cash-Out`}
+                            placeholder="Cash-Out $"
+                            style={{
+                              minHeight: '38px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(16, 185, 129, 0.35)',
+                              background: '#111827',
+                              color: '#ffffff',
+                              padding: '0 8px',
+                              fontSize: '13px',
+                            }}
+                          />
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCashLedgerPlayers((prev) => [
+                            ...prev,
+                            { name: `Player ${prev.length + 1}`, buyIn: 200, cashOut: 200 },
+                          ])
+                        }
+                        style={{
+                          minHeight: '36px',
+                          borderRadius: '8px',
+                          border: '1px dashed rgba(56, 189, 248, 0.4)',
+                          background: 'transparent',
+                          color: '#38bdf8',
+                          fontWeight: 800,
+                          fontSize: '12.5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + Add Cash-Game Seat To Ledger
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        background: '#111827',
+                        borderRadius: '10px',
+                        padding: '10px 12px',
+                        border: cashSettlement.balanced
+                          ? '1px solid rgba(16, 185, 129, 0.4)'
+                          : '1px solid rgba(248, 113, 113, 0.4)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 800, marginBottom: '6px' }}>
+                        <span style={{ color: '#cbd5e1' }}>
+                          {`Bank: $${cashSettlement.totalBuyIn.toLocaleString()} In / $${cashSettlement.totalCashOut.toLocaleString()} Out`}
+                        </span>
+                        <span style={{ color: cashSettlement.balanced ? '#34d399' : '#f87171' }}>
+                          {cashSettlement.balanced
+                            ? 'Zero-Sum Balanced'
+                            : `Discrepancy: $${cashSettlement.discrepancy}`}
+                        </span>
+                      </div>
+                      {cashSettlement.transfers.length === 0 ? (
+                        <div style={{ fontSize: '12.5px', color: '#94a3b8' }}>
+                          Enter Buy-In And Cash-Out Totals To Solve Minimum Venmo Or Zelle Transfers.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 800, color: '#34d399' }}>
+                          {cashSettlement.transfers.map((trItem, idx) => (
+                            <div key={idx}>{`${idx + 1}. ${trItem.formatted}`}</div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* FINAL-TABLE ICM & CHIP-CHOP DRAWER */}
+                {chopDrawerOpen && (
+                  <div
+                    style={{
+                      background: '#070b14',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      marginBottom: '16px',
+                      display: 'grid',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                        Exact Malmuth-Harville ICM Vs. Chip Chop
+                      </span>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        {[2, 3, 4, 5, 6].map((cnt) => (
+                          <button
+                            key={cnt}
+                            type="button"
+                            onClick={() => setChopPlayerCount(cnt)}
+                            style={{
+                              minHeight: '32px',
+                              padding: '0 9px',
+                              borderRadius: '6px',
+                              border: chopPlayerCount === cnt ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.16)',
+                              background: chopPlayerCount === cnt ? 'rgba(16,185,129,0.2)' : '#111827',
+                              color: chopPlayerCount === cnt ? '#34d399' : '#cbd5e1',
+                              fontWeight: 800,
+                              fontSize: '12px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {`${cnt}P`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gap: '6px' }}>
+                      {Array.from({ length: chopPlayerCount }, (_, idx) => (
+                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: '60px 1fr 1fr', gap: '6px', alignItems: 'center' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>{`Seat ${idx + 1}`}</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={chopStacks[idx]}
+                            onChange={(e) => {
+                              const v = Math.max(1, Number(e.target.value) || 1);
+                              setChopStacks((prev) => prev.map((x, i) => (i === idx ? v : x)));
+                            }}
+                            aria-label={`Chop Seat ${idx + 1} Chips`}
+                            style={{
+                              minHeight: '36px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(255,255,255,0.16)',
+                              background: '#111827',
+                              color: '#ffffff',
+                              padding: '0 8px',
+                              fontSize: '13px',
+                            }}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={chopPayouts[idx]}
+                            onChange={(e) => {
+                              const v = Math.max(0, Number(e.target.value) || 0);
+                              setChopPayouts((prev) => prev.map((x, i) => (i === idx ? v : x)));
+                            }}
+                            aria-label={`Chop Place ${idx + 1} Prize`}
+                            style={{
+                              minHeight: '36px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(16,185,129,0.35)',
+                              background: '#111827',
+                              color: '#ffffff',
+                              padding: '0 8px',
+                              fontSize: '13px',
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    {chopSolution && (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+                            <th style={{ padding: '6px 8px' }}>Seat</th>
+                            <th style={{ padding: '6px 8px' }}>Chips</th>
+                            <th style={{ padding: '6px 8px', color: '#34d399' }}>ICM Chop</th>
+                            <th style={{ padding: '6px 8px', color: '#38bdf8' }}>Chip Chop</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {chopSolution.players.map((p) => (
+                            <tr key={p.seat} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                              <td style={{ padding: '6px 8px', fontWeight: 800 }}>{`#${p.seat}`}</td>
+                              <td style={{ padding: '6px 8px', color: '#cbd5e1' }}>{`${p.chipSharePct.toFixed(1)}%`}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: 900, color: '#34d399' }}>
+                                {`$${Math.round(p.icmChop).toLocaleString()}`}
+                              </td>
+                              <td style={{ padding: '6px 8px', fontWeight: 800, color: '#38bdf8' }}>
+                                {`$${Math.round(p.chipChop).toLocaleString()}`}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                )}
 
                 <div style={{ display: 'grid', gap: '16px' }}>
                   <div>
