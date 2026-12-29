@@ -280,3 +280,30 @@ test('direct product pages filter colors before checking stock even with an acti
   assert.equal(result.variants[0].color, 'Classic - Navy');
   assert.equal(result.inStock, false);
 });
+
+test('both storefront reads retain late sizes after full pages of hidden colors and reject repeated IDs', async () => {
+  const id = 'graphic-tee-r01';
+  const variants = Array.from({ length: 1500 }, (_, i) => ({
+    id: String(i).padStart(5, '0'), item_id: id, is_active: true, stock: 1,
+    color: i === 1499 ? 'Dry Fit - Graphite' : 'Classic - Mint',
+  }));
+  const client = fakeSupabase({ tables: {
+    merchandise_items: [{ id, is_active: true, has_variants: true, price_usd: 39 }],
+    merchandise_item_variants: variants,
+  } });
+  const { default: handler } = await loadRoute('pages/api/store/merch-catalog.js', { imports: {
+    signatureMerch, supabaseServerClient: { createClient: () => client },
+    apiRateLimit: { applyRateLimit: () => true, LIMITS: {} }, apiErrorHandler: { reportApiError() {} },
+  } });
+  for (const strict of ['0', '1']) {
+    const res = response();
+    await handler({ method: 'GET', query: { strict } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.items[0].variants[0].id, '01499');
+    assert.equal(res.body.data.items[0].stock, 1);
+  }
+  variants.push({ ...variants.at(-1) });
+  const res = response();
+  await handler({ method: 'GET', query: {} }, res);
+  assert.equal(res.statusCode, 503);
+});
