@@ -181,7 +181,8 @@ export default function HomeGameOperationsAdmin() {
 
   const { report } = state;
   const review = Array.isArray(report?.review?.safety) && Array.isArray(report?.review?.ageFlags) ? report.review : null;
-  const incomplete = state.actionError || incompleteReport(report);
+  const inventory = review?.inventory;
+  const incomplete = !inventory || inventory.partial || state.actionError || incompleteReport(report);
   const attention = report ? allAttentionCount(report) + (review ? review.safety.length + review.ageFlags.length : 0) : 0;
   let body;
   if (state.loading && !report) {
@@ -215,6 +216,18 @@ export default function HomeGameOperationsAdmin() {
           {incomplete && ' · Refresh To Confirm All Reports'}
           {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}
         </p>
+        <section aria-label="Public Game Readiness" style={{margin:'20px 0'}}>
+          <h2 style={{fontSize:16,fontWeight:700}}>Public Game Readiness</h2>
+          {!inventory ? <p role="alert">Schedule Review Unavailable</p> : <>
+            <p>Active Public Groups · {inventory.groups} · Future Games · {inventory.upcoming}</p>
+            {inventory.partial && <p role="alert">Partial Results · Up To 50 Groups, 500 Games And 500 Staff Records</p>}
+            {Object.entries({empty:'Groups Without Future Games',missing:'Incomplete Room Defaults',
+              owners:'Owners To Verify',coverage:'Game Hosts To Verify',capacity:'Capacity Or RSVP Counts To Review',
+              invalid:'Unverified Start Times',duplicate:'Repeated Dates In A Group'}).map(([key,label])=>
+              <p key={key} style={{color:inventory[key]>0?C.red:C.dim}}>{label} · {figureText(inventory,key)}</p>)}
+            <p>Counts Include Active Public Groups Even When Discovery Is Paused. Check Host Approval Before Publishing.</p>
+          </>}
+        </section>
         <section aria-label="Safety And Age Review" style={{ margin: '20px 0' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Safety And Age Review</h2>
           {!review && <p role="alert" style={{ color: C.red, fontSize: 14 }}>Safety Reports And Age Flags Are Unavailable. Refresh Before Assuming There Are None.</p>}
@@ -369,6 +382,15 @@ export default function HomeGameOperationsAdmin() {
         <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Home Game Operations</h1>
           <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Counts Only, Except Safety And Age Review. No Address Appears Here.</p>
+          {state.data?.cohorts?.ok && (
+            <section aria-label="Channel Conversion And Retention Cohorts" style={{ marginTop: 14, padding: 12, borderRadius: 10, border: `1px solid ${C.border}`, background: C.panelSoft, fontSize: 13 }}>
+              <strong style={{ color: C.cyan }}>Live Self-Health &amp; 30-Day Retention Cohorts:</strong>{' '}
+              Active Players: {state.data.cohorts.cohorts?.active_30d_players ?? 0} ·
+              Repeat Players (2+ Games): {state.data.cohorts.cohorts?.repeat_30d_players ?? 0} ·
+              Open Local Requests: {state.data.cohorts.cohorts?.open_local_requests ?? 0} ·
+              Channels Tracked: {(state.data.cohorts.channels || []).length}
+            </section>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             <button type="button" disabled={state.loading} onClick={() => load()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.cyan}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>
               {state.loading ? 'Refreshing...' : 'Refresh'}

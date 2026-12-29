@@ -1,0 +1,365 @@
+/**
+ * GameNightPhase3Tools — Dynamically loaded (ssr: false) inside GameDesk.jsx.
+ * Provides: Dry-Run Sandbox Mode, Random Seat Draw & Table Balance, Side-Game/Bounty Tags,
+ * Sub-Host 1-Night Handoff, Potluck Host Manager, Waitlist 30-Min Auto-Offer,
+ * Conversational JARVIS Host Command Bar, 9:16 Night Recap Story Download,
+ * One-Tap Tonight's Sheet Print/Copy, Rainout Pivot to Club Arena, and Offline Persistence.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import {
+  buildNightRecapStorySvg,
+  buildTonightsSheetText,
+  computeTableBalanceMoves,
+  createOfflineNightStore,
+  drawRandomSeats,
+  isWithinQuietHours,
+  parseJarvisHostCommand,
+} from '../../lib/home-games/phase3Supercharge.mjs';
+
+const SIDE_GAME_OPTIONS = [
+  { key: 'bounty', label: 'Bounty / KO Tags' },
+  { key: 'seven_deuce', label: '7-2 Game' },
+  { key: 'stand_up', label: 'Stand-Up Game' },
+  { key: 'straddle_rit', label: 'Straddle / Run-It-Twice' },
+];
+
+const SAMPLE_SANDBOX_PLAYERS = [
+  { id: 'demo-1', name: 'Alex (Demo)' },
+  { id: 'demo-2', name: 'Jordan (Demo)' },
+  { id: 'demo-3', name: 'Casey (Demo)' },
+  { id: 'demo-4', name: 'Morgan (Demo)' },
+  { id: 'demo-5', name: 'Taylor (Demo)' },
+  { id: 'demo-6', name: 'Riley (Demo)' },
+];
+
+const offlineStore = createOfflineNightStore();
+
+export default function GameNightPhase3Tools({ groupId, gameId, game, members = [], canManage = false, onDraftAnnouncement }) {
+  const [dryRun, setDryRun] = useState(false);
+  const [sideGames, setSideGames] = useState([]);
+  const [drawnSeats, setDrawnSeats] = useState([]);
+  const [potluck, setPotluck] = useState([]);
+  const [newPotluck, setNewPotluck] = useState('');
+  const [subhosts, setSubhosts] = useState([]);
+  const [subhostId, setSubhostId] = useState('');
+  const [jarvisInput, setJarvisInput] = useState('');
+  const [jarvisDraft, setJarvisDraft] = useState(null);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [offlineSavedAt, setOfflineSavedAt] = useState(null);
+
+  const roomTz = game?.timezone || 'America/Chicago';
+  const quietNow = useMemo(() => isWithinQuietHours(roomTz), [roomTz]);
+  const activeRoster = dryRun
+    ? SAMPLE_SANDBOX_PLAYERS
+    : (Array.isArray(members) ? members.map((m) => ({ id: m.user_id || m.id, name: m.display_name || m.name || 'Regular' })) : []);
+
+  useEffect(() => {
+    if (!gameId || dryRun) return undefined;
+    let live = true;
+    offlineStore.load(gameId).then((saved) => {
+      if (live && saved?.payload?.sideGames) {
+        setSideGames(saved.payload.sideGames);
+        setOfflineSavedAt(saved.updatedAt);
+      }
+    }, () => {});
+    supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+      if (live && !error && data?.ok) setPotluck(data.items || []);
+    }, () => {});
+    if (canManage) {
+      supabase.rpc('hg_subhost_handoff', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+        if (live && !error && data?.ok) setSubhosts(data.active_subhosts || []);
+      }, () => {});
+    }
+    return () => { live = false; };
+  }, [gameId, canManage, dryRun]);
+
+  if (!canManage) return null;
+
+  const toggleSideGame = async (key) => {
+    const next = sideGames.includes(key) ? sideGames.filter((k) => k !== key) : [...sideGames, key];
+    setSideGames(next);
+    if (gameId && !dryRun) {
+      await offlineStore.save(gameId, { sideGames: next });
+      setOfflineSavedAt(Date.now());
+    }
+  };
+
+  const handleSeatDraw = () => {
+    const seats = drawRandomSeats(activeRoster, 9, Date.now() & 0xffff);
+    setDrawnSeats(seats);
+    setStatusMsg(dryRun ? 'Dry-Run Seat Draw Ready (Zero Writes)' : `Drew ${seats.length} Random Seats`);
+  };
+
+  const handleCopySheet = async () => {
+    const text = buildTonightsSheetText({
+      groupName: game?.title || 'Home Game',
+      dateLabel: game?.scheduled_date || '',
+      seats: drawnSeats.length ? drawnSeats : activeRoster.map((p, i) => ({ seatNumber: i + 1, name: p.name })),
+      waitlist: [],
+      potluck,
+      rules: sideGames.map((k) => SIDE_GAME_OPTIONS.find((o) => o.key === k)?.label).filter(Boolean),
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatusMsg("Copied Tonight's Sheet To Clipboard");
+    } catch {
+      setStatusMsg("Tonight's Sheet Generated");
+    }
+  };
+
+  const handleDownloadRecap = () => {
+    const svg = buildNightRecapStorySvg({
+      groupName: game?.title || 'Home Game',
+      area: [game?.city, game?.state].filter(Boolean).join(', ') || 'General Area Only',
+      dateLabel: game?.scheduled_date || 'Game Night',
+      winnerName: activeRoster[0]?.name || 'Great Night At The Felt',
+      playersCount: activeRoster.length,
+      nextDateLabel: 'Next Game Open For RSVPs',
+    });
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'home-game-night-recap-9x16.svg';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatusMsg('Downloaded 9:16 Night Recap Story Card');
+  };
+
+  const handleAddPotluck = async () => {
+    const label = newPotluck.trim();
+    if (!label) return;
+    if (dryRun) {
+      setPotluck((prev) => [...prev, { id: `demo-${Date.now()}`, label, claimed_name: null }]);
+      setNewPotluck('');
+      return;
+    }
+    const { data, error } = await supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'add', p_data: { label } });
+    if (!error && data?.ok) {
+      setPotluck(data.items || []);
+      setNewPotluck('');
+      setStatusMsg(`Added "${label}" To Potluck`);
+    }
+  };
+
+  const handleAssignSubhost = async () => {
+    if (!subhostId || dryRun) {
+      setStatusMsg(dryRun ? 'Dry-Run: Sub-Host Handoff Simulated' : 'Select A Co-Host First');
+      return;
+    }
+    const { data, error } = await supabase.rpc('hg_subhost_handoff', {
+      p_game: gameId,
+      p_action: 'assign',
+      p_data: { subhost_user_id: subhostId, hours: 12 },
+    });
+    if (!error && data?.ok) {
+      setSubhosts(data.active_subhosts || []);
+      setStatusMsg('Delegated Tonight’s Desk For 12 Hours (Auto-Reverts)');
+    }
+  };
+
+  const handleJarvisParse = () => {
+    if (!jarvisInput.trim()) return;
+    setJarvisDraft(parseJarvisHostCommand(jarvisInput));
+  };
+
+  const balanceMoves = drawnSeats.length > 9 ? computeTableBalanceMoves([Math.ceil(drawnSeats.length / 2), Math.floor(drawnSeats.length / 2)]) : [];
+
+  return (
+    <section
+      data-testid="home-game-phase3-tools"
+      style={{
+        marginTop: 16,
+        padding: 16,
+        borderRadius: 12,
+        background: '#081426',
+        border: '1px solid rgba(56, 189, 248, 0.32)',
+        color: '#e2e8f0',
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <strong style={{ fontSize: 15, color: '#7dd3fc' }}>Phase 3 Host Supercharge Toolkit</strong>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {offlineSavedAt && <span style={{ fontSize: 11, color: '#94a3b8' }}>Offline Cache Active</span>}
+          <button
+            type="button"
+            onClick={() => setDryRun((v) => !v)}
+            style={{
+              minHeight: 36,
+              padding: '0 12px',
+              borderRadius: 8,
+              border: '1px solid rgba(56,189,248,0.45)',
+              background: dryRun ? '#0284c7' : '#0f2744',
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: 12,
+              cursor: 'pointer',
+            }}
+          >
+            {dryRun ? 'Exit Dry-Run Sandbox' : 'Try Dry-Run Sandbox'}
+          </button>
+        </div>
+      </div>
+
+      {dryRun && (
+        <div role="status" style={{ padding: 10, marginBottom: 12, borderRadius: 8, background: 'rgba(2,132,199,0.2)', border: '1px solid #38bdf8', fontSize: 12.5 }}>
+          Dry-Run Sandbox Active: Practicing On 6 Sample Players. Zero Notifications Sent And Zero Real Records Modified.
+        </div>
+      )}
+
+      {quietNow && (
+        <div style={{ padding: 8, marginBottom: 12, borderRadius: 8, background: 'rgba(15,39,68,0.8)', border: '1px solid rgba(148,163,184,0.35)', fontSize: 12, color: '#cbd5e1' }}>
+          Quiet Hours Active ({roomTz}, 10 PM - 8 AM): Non-Urgent Player Nudges Will Be Queued Until Morning.
+        </div>
+      )}
+
+      {/* Quick Actions Row */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+        <button type="button" onClick={handleSeatDraw} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+          Draw Random Seats
+        </button>
+        <button type="button" onClick={handleCopySheet} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+          Copy Tonight&apos;S Sheet
+        </button>
+        <button type="button" onClick={handleDownloadRecap} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+          Download 9:16 Night Recap
+        </button>
+        {typeof onDraftAnnouncement === 'function' && (
+          <button
+            type="button"
+            onClick={() => onDraftAnnouncement('Wrapping Up Tonight! Tap Upcoming Games To Lock In Your Seat For Next Week Before They Fill.')}
+            style={{ minHeight: 40, padding: '0 12px', background: '#075985', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Wrap Up &amp; Lock In Next Week
+          </button>
+        )}
+        <a
+          href={`/hub/club-arena?source=home_game_rainout&group=${encodeURIComponent(groupId || '')}`}
+          style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 12px', background: '#1e293b', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 8, fontWeight: 700, textDecoration: 'none', fontSize: 13 }}
+        >
+          Rainout Pivot → Club Arena
+        </a>
+      </div>
+
+      {drawnSeats.length > 0 && (
+        <div style={{ marginBottom: 14, padding: 10, borderRadius: 8, background: '#0c1d36', fontSize: 12.5 }}>
+          <strong>Random Seat Assignments:</strong>{' '}
+          {drawnSeats.map((s) => `T${s.tableNumber}S${s.seatNumber}: ${s.name}`).join(' · ')}
+          {balanceMoves.length > 0 && (
+            <div style={{ marginTop: 4, color: '#7dd3fc' }}>
+              Balance Suggestion: {balanceMoves.map((m) => `Move 1 from Table ${m.fromTable} → Table ${m.toTable}`).join(', ')}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Side-Game & Bounty Tags */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>Friendly Side-Game Tags (Non-Cash)</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {SIDE_GAME_OPTIONS.map((opt) => {
+            const active = sideGames.includes(opt.key);
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleSideGame(opt.key)}
+                style={{
+                  minHeight: 34,
+                  padding: '0 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(56,189,248,0.4)',
+                  background: active ? '#0284c7' : '#0c1d36',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {active ? '✓ ' : '+ '}{opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Potluck Host Manager */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>Potluck &amp; Supplies Checklist</div>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+          <input
+            type="text"
+            value={newPotluck}
+            onChange={(e) => setNewPotluck(e.target.value)}
+            placeholder="E.G., Pizza, Ice, Extra Chip Set"
+            style={{ flex: 1, minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          />
+          <button type="button" onClick={handleAddPotluck} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+            Add Item
+          </button>
+        </div>
+        {potluck.length > 0 && (
+          <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+            {potluck.map((item) => (
+              <span key={item.id} style={{ display: 'inline-block', marginRight: 10, marginBottom: 4 }}>
+                • {item.label} ({item.claimed_name || 'Open'})
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Sub-Host 1-Night Desk Handoff */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>1-Night Sub-Host Desk Handoff</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <select
+            value={subhostId}
+            onChange={(e) => setSubhostId(e.target.value)}
+            style={{ flex: '1 1 180px', minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          >
+            <option value="">Choose Approved Member…</option>
+            {activeRoster.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+          <button type="button" onClick={handleAssignSubhost} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#fff', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 700, cursor: 'pointer' }}>
+            Delegate Tonight (12h)
+          </button>
+        </div>
+        {subhosts.length > 0 && (
+          <div style={{ fontSize: 12, color: '#7dd3fc', marginTop: 4 }}>
+            Active Sub-Hosts: {subhosts.length} (Auto-Reverts After Expiry)
+          </div>
+        )}
+      </div>
+
+      {/* Conversational JARVIS Natural-Language Host Command Bar */}
+      <div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>JARVIS Quick Schedule Draft</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            value={jarvisInput}
+            onChange={(e) => setJarvisInput(e.target.value)}
+            placeholder='E.G., "Friday 7pm $1/$2 PLO 9 Seats, Top Regulars First"'
+            style={{ flex: 1, minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          />
+          <button type="button" onClick={handleJarvisParse} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+            Draft
+          </button>
+        </div>
+        {jarvisDraft && (
+          <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: '#0c1d36', fontSize: 12.5 }}>
+            <strong>Review Draft (Not Sent):</strong> {jarvisDraft.day} At {jarvisDraft.startTime} · {jarvisDraft.gameType} ({jarvisDraft.stakes}) · {jarvisDraft.maxPlayers} Seats
+            {jarvisDraft.earlyAccessForVipRegulars ? ' · Regulars-First Early Access Wave' : ''}
+          </div>
+        )}
+      </div>
+
+      {statusMsg && <div role="status" style={{ marginTop: 10, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{statusMsg}</div>}
+    </section>
+  );
+}

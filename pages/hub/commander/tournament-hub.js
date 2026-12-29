@@ -22,7 +22,7 @@ import {
   Users,
   DollarSign,
 } from 'lucide-react';
-import SEOHead from '../../../src/components/seo/SEOHead';
+import CommanderDiscoverySeoHead from '../../../src/components/commander/CommanderDiscoverySeoHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import TournamentLiveMediaCard from '../../../src/components/commander/player/TournamentLiveMediaCard';
 import CalendarSubscribeButton from '../../../src/components/commander/CalendarSubscribeButton';
@@ -137,10 +137,17 @@ export default function TournamentOverviewPage() {
   return (
     <CommanderPageShell>
       <>
-        <SEOHead
+        <CommanderDiscoverySeoHead
+          schemaType={cleanId ? 'tournament' : 'collection'}
+          entity={tournament}
           title={`${eventTitle} - Club Commander`}
           description="Live Tournament Clock, Registration, Staking Splits, Dinner Pre-Order, And Media Feed On Smarter.Poker."
-          noindex={true}
+          canonical={
+            cleanId
+              ? `/hub/commander/tournament-hub?id=${encodeURIComponent(cleanId)}`
+              : '/hub/commander/tournament-hub'
+          }
+          fallbackPath="/hub/commander/tournament-hub"
         />
 
         <div className="cmd-page min-h-screen bg-[#040D18] text-[#F2F7FF]">

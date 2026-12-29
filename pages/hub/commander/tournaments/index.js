@@ -18,11 +18,19 @@ import {
 import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 const isLiveStatus = status => ['running', 'paused', 'break', 'final_table', 'hand_for_hand'].includes(status);
 const registrationOpen = status => ['registering', 'registration'].includes(status);
+const TOURNAMENT_FILTER_KEYS = {
+  all: 'trn_filter_all',
+  upcoming: 'trn_filter_upcoming',
+  live: 'trn_filter_live',
+  registered: 'trn_filter_registered'
+};
 
-function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pending, message }) {
+function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pending, message, t = (k) => k }) {
   const router = useRouter();
   const startDate = new Date(tournament.scheduled_start);
   const isLive = isLiveStatus(tournament.status);
@@ -93,7 +101,7 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
         {/* Prize pool */}
         <div className="cmd-divider" style={{ margin: '12px 0' }} />
         <div className="flex items-center justify-between py-2 mb-4">
-          <span className="text-sm text-[#9FB3C8] uppercase tracking-wide font-bold">Prize Pool</span>
+          <span className="text-sm text-[#9FB3C8] uppercase tracking-wide font-bold">{t('trn_card_prize_pool')}</span>
           <span className="text-lg font-bold text-[#10B981]">
             ${(tournament.actual_prizepool || guarantee || 0).toLocaleString()}
             {Boolean(guarantee) && !tournament.actual_prizepool && ' GTD'}
@@ -106,12 +114,12 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
           isAlternate ? (
             <div className="cmd-badge cmd-badge-warning w-full justify-center py-3">
               <Users size={18} />
-              <span className="font-bold">ON ALTERNATES LIST</span>
+              <span className="font-bold">{t('trn_card_on_alternates')}</span>
             </div>
           ) : (
             <div className="cmd-badge cmd-badge-live w-full justify-center py-3">
               <CheckCircle size={18} />
-              <span className="font-bold">REGISTERED</span>
+              <span className="font-bold">{t('trn_card_registered')}</span>
             </div>
           )
         ) : canRegister ? (
@@ -120,20 +128,20 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
             onClick={() => onRegister(tournament)}
             className={`cmd-btn ${isFull ? 'cmd-btn-secondary' : 'cmd-btn-primary'} w-full justify-center`}
           >
-            {isFull ? 'JOIN ALTERNATES LIST' : 'REGISTER NOW'}
+            {isFull ? t('trn_card_join_alternates') : t('trn_card_register_now')}
           </button>
         ) : isLive ? (
           <button onClick={() => router.push('/hub/commander/tournament/' + tournament.id + '/clock')} className="cmd-btn cmd-btn-success w-full justify-center">
             <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" aria-hidden="true" />
-            View Live
+            {t('trn_card_view_live')}
           </button>
         ) : tournament.status === 'completed' ? (
           <button onClick={() => router.push('/hub/commander/tournament/' + tournament.id + '/clock')} className="cmd-btn cmd-btn-secondary w-full justify-center">
-            VIEW RESULTS
+            {t('trn_card_view_results')}
           </button>
         ) : (
           <button className="cmd-btn cmd-btn-secondary w-full justify-center opacity-50 cursor-not-allowed" disabled>
-            REGISTRATION CLOSED
+            {t('trn_card_reg_closed')}
           </button>
         )}
       </div>
@@ -143,6 +151,7 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pen
 
 export default function PlayerTournamentsHub() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
   const [myRegistrations, setMyRegistrations] = useState([]);
   // Tournament ids where my entry status is 'alternate' (field was full).
   const [myAlternates, setMyAlternates] = useState([]);
@@ -284,7 +293,7 @@ export default function PlayerTournamentsHub() {
                 <Trophy className="w-7 h-7" />
               </div>
               <div>
-                <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">Tournaments</h1>
+                <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">{t('trn_hub_title')}</h1>
               </div>
               {/* Rivets */}
               <div className="ml-auto flex gap-2">
@@ -319,11 +328,15 @@ export default function PlayerTournamentsHub() {
                         : 'cmd-tab'
                     }`}
                   >
-                    {f.label}
+                    {t(TOURNAMENT_FILTER_KEYS[f.id]) || f.label}
                   </button>
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="max-w-6xl mx-auto px-4 pt-4 flex justify-end">
+            <PlayerLocaleSwitcher />
           </div>
 
           {/* Tournament Grid */}
@@ -345,11 +358,11 @@ export default function PlayerTournamentsHub() {
               <div className="cmd-icon-box mx-auto mb-4">
                 <Trophy className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-bold text-white">No Tournaments Found</h3>
+              <h3 className="text-lg font-bold text-white">{t('trn_empty_title')}</h3>
               <p className="text-[#9FB3C8] mt-1">
                 {filter === 'registered'
-                  ? 'You Haven\'t Registered For Any Tournaments Yet'
-                  : 'Check Back Later For Upcoming Tournaments'
+                  ? t('trn_empty_my_sub')
+                  : t('trn_empty_all_sub')
                 }
               </p>
             </div>
@@ -364,6 +377,7 @@ export default function PlayerTournamentsHub() {
                   onRegister={handleRegister}
                   isRegistered={myRegistrations.includes(tournament.id)}
                   isAlternate={myAlternates.includes(tournament.id)}
+                  t={t}
                 />
               ))}
             </div>

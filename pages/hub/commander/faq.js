@@ -9,6 +9,8 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import { commanderBreadcrumbs } from '../../../src/lib/seo/commanderBreadcrumbs';
 import Link from 'next/link';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
 import {
   ChevronLeft,
   ChevronDown,
@@ -372,6 +374,7 @@ export default function PlayerFAQPage() {
   const [activeCategory, setActiveCategory] = useState('waitlist');
   const [expandedFAQ, setExpandedFAQ] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const { t } = usePlayerLocale();
 
   const toggleFAQ = (key) => {
     setExpandedFAQ(expandedFAQ === key ? null : key);
@@ -412,14 +415,14 @@ export default function PlayerFAQPage() {
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 <HelpCircle className="w-6 h-6 text-[#22D3EE]" />
-                <h1 className="text-xl font-bold text-white">Club Commander FAQ</h1>
+                <h1 className="text-xl font-bold text-white">{t('faq_title')}</h1>
               </div>
             </div>
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9FB3C8]" />
               <input
                 type="text"
-                placeholder="Search Questions..."
+                placeholder={t('faq_search_placeholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 autoComplete="off"
@@ -432,6 +435,10 @@ export default function PlayerFAQPage() {
         </header>
 
         <main className="max-w-4xl mx-auto px-4 py-6">
+          <div className="flex justify-end mb-4">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Category Tabs */}
           {!searchTerm && (
             <div className="flex gap-2 overflow-x-auto pb-4 mb-6 scrollbar-hide">
@@ -452,7 +459,7 @@ export default function PlayerFAQPage() {
                     }`}
                   >
                     <Icon className="w-4 h-4" />
-                    <span className="text-sm font-medium">{cat.title}</span>
+                    <span className="text-sm font-medium">{t(`faq_cat_${cat.id}`) || cat.title}</span>
                   </button>
                 );
               })}
@@ -527,22 +534,22 @@ export default function PlayerFAQPage() {
                 onClick={() => setSearchTerm('')}
                 className="text-[#22D3EE] hover:underline mt-2"
               >
-                Clear Search
+                {t('faq_clear_search')}
               </button>
             </div>
           )}
 
           {/* Contact Support */}
           <div className="mt-8 cmd-panel p-6 text-center">
-            <h3 className="font-semibold text-white mb-2">Still Have Questions?</h3>
+            <h3 className="font-semibold text-white mb-2">{t('faq_still_questions')}</h3>
             <p className="text-[#9FB3C8] mb-4">
-              Contact The Poker Room Staff Or Reach Out To Our Support Team.
+              {t('faq_contact_sub')}
             </p>
             <a
               href="mailto:support@smarter.poker"
               className="cmd-btn cmd-btn-primary min-h-[44px] inline-flex items-center gap-2"
             >
-              Contact Support
+              {t('faq_contact_btn')}
             </a>
           </div>
         </main>

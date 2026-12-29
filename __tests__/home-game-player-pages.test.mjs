@@ -315,7 +315,10 @@ for (const [file, props, answers, open] of drafts) {
 
 test('Game Night Tools keeps a half filled form through a locked phone, and shows nothing meanwhile', async () => {
   const env = world({ server: ({ rpc }) => ({ status: 200, body: rpc === 'hg_game_desk' ? { ok: true, staff: false, games: [event('g1', 2)], items: [], people: [], help: [], zone: 'America/Chicago' } : {} }) });
-  const view = await mount(load('src/components/home-games/GameDesk.jsx', env).default, { groupId: 'r1', userId: 'ana', initialGame: 'g1' }, env);
+  let stops=0;
+  const view = await mount(load('src/components/home-games/GameDesk.jsx', env, {
+    HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{stops++;}},
+  }).default, { groupId: 'r1', userId: 'ana', initialGame: 'g1' }, env);
   const desk = () => view.root.findAll(n => n.type === 'fieldset')[0];
   const form = view.root.findAll(n => n.type === 'form')[0];
   assert.ok(form, 'there is a form to write in');
@@ -329,6 +332,7 @@ test('Game Night Tools keeps a half filled form through a locked phone, and show
   await env.refresh();
   assert.equal(desk(), undefined, 'a refusal still clears the desk');
   await view.close();
+  assert.equal(stops,1);
 });
 
 // ── Joining ─────────────────────────────────────────────────────────────────
@@ -525,4 +529,45 @@ test('expired and ready-only offers never confirm a seat, and a second tap canno
     assert.doesNotMatch(view.text(),/Accepted\. Your Seat Is Updated/);
     await view.close();
   }
+});
+
+test('a changed registration requires local review, survives a stale read and never writes an RSVP',async()=>{
+  let game=event('night',2,{my_rsvp:'yes',my_confirmed:true,stakes:'1/2',host_id:'host'});
+  const offer={kind:'seat_offer',id:'offer',game:'night',until:new Date(Date.now()+600000).toISOString()};
+  const env=world({server:()=>({status:200,body:{rooms:[{id:'r1',name:'Group'}],events:[game],invitations:[offer]}})});
+  const view=await mount(load('pages/hub/my-poker-nights.js',env).default,{},env);
+  assert.match(view.text(),/0 Assigned Seats/);
+  assert.match(view.text(),/1 Confirmed Without A Seat Assignment/);
+  assert.doesNotMatch(view.text(),/Game Details Changed/);
+  game={...game,start_time:'20:00',stakes:'2/4',host_id:'new',buyin_min:0,buyin_max:125};
+  await env.change();
+  assert.match(view.text(),/Game Details Changed/);
+  assert.match(view.text(),/Start · Host · Stakes/);
+  assert.match(view.text(),/Buy-In · Minimum 0 · Maximum 125/);
+  assert.equal(view.button('Accept').props.disabled,true);
+  await view.do(()=>view.button('Accept').props.onClick());
+  await env.connect(false);
+  assert.equal(view.button('I Reviewed These Changes').props.disabled,true);
+  await env.connect(true);
+  await view.do(()=>view.button('I Reviewed These Changes').props.onClick());
+  assert.equal(view.button('Accept').props.disabled,false);
+  game={...game,friends:2};
+  await env.change();
+  assert.doesNotMatch(view.text(),/Game Details Changed/);
+  game={...game,timezone:'America/New_York'};
+  await env.change();
+  assert.match(view.text(),/Game Details Changed/);
+  assert.equal(env.requests.some(r=>r.rpc==='hg_lineup_action'),false);
+  await view.close();
+});
+
+test('empty nights distinguish pending membership and give a way back to upcoming games',async()=>{
+  const env=world({server:()=>({status:200,body:{rooms:[{id:'r1',name:'Room',pending:true}],events:[],invitations:[]}})});
+  const view=await mount(load('pages/hub/my-poker-nights.js',env).default,{},env);
+  assert.match(view.text(),/Each Game Has A Separate RSVP And Seat Assignment/);
+  assert.match(view.text(),/Browse Home Games/);
+  await view.do(()=>view.button('Waiting Lists').props.onClick());
+  await view.do(()=>view.button('Show Upcoming Games').props.onClick());
+  assert.equal(view.button('Upcoming').props['aria-pressed'],true);
+  await view.close();
 });

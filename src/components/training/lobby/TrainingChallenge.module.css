@@ -1,0 +1,43 @@
+.challenge {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--training-silver, #d1e5ff);
+  overflow-wrap: anywhere;
+}
+.challenge summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--training-ice, #a9defc);
+}
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.actions p { margin: 0; }
+.actions :is(button, select, input, a) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--training-line, #759aba);
+  color: #fff;
+  background: #0b233d;
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.actions button:first-child { background: #154b9a; }
+.actions button:disabled { opacity: 0.7; cursor: wait; }
+.challenge :is(summary, button, a, select, input):focus-visible {
+  outline: 2px solid #a9defc;
+  outline-offset: 2px;
+}

@@ -8,6 +8,8 @@ import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
 import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import {
   ArrowLeft, Flame, Smile, Zap, Star, Send, CheckCircle2, Loader2, MapPin
@@ -23,6 +25,7 @@ export default function RateTable() {
   const router = useRouter();
   const { venue_id, table_number, game_type, stakes } = router.query;
   const { checking: authChecking } = useRequireAuth('/hub/commander/rate-table');
+  const { locale, t } = usePlayerLocale();
 
   const [selectedVenueId, setSelectedVenueId] = useState('');
   const [selectedTableNumber, setSelectedTableNumber] = useState('');
@@ -188,10 +191,10 @@ export default function RateTable() {
         <main className="cmd-page min-h-screen flex items-center justify-center px-4">
           <div className="cmd-panel text-center p-8 max-w-md w-full">
             <CheckCircle2 size={56} color="#31A24C" className="mx-auto mb-4" aria-hidden="true" />
-            <h1 className="text-2xl font-extrabold text-[#F2F7FF] mb-1.5">Thanks For Rating</h1>
-            <p className="text-sm text-[#BDD0E2] mb-6">Your Feedback Helps Other Players Find The Right Game.</p>
+            <h1 className="text-2xl font-extrabold text-[#F2F7FF] mb-1.5">{t('rate_table_thanks')}</h1>
+            <p className="text-sm text-[#BDD0E2] mb-6">{t('rate_table_thanks_sub')}</p>
             <button type="button" onClick={() => router.back()} className="cmd-btn cmd-btn-primary min-h-[44px] h-12 px-8 justify-center font-bold">
-              Done
+              {t('rate_table_done')}
             </button>
           </div>
         </main>
@@ -199,7 +202,12 @@ export default function RateTable() {
     );
   }
 
-  const headerTitle = validTableNum ? `Rate Table ${parsedTableNum}` : 'Rate A Table';
+  const defaultHeaderTitle = validTableNum ? `Rate Table ${parsedTableNum}` : 'Rate A Table';
+  const headerTitle = locale === 'en'
+    ? defaultHeaderTitle
+    : validTableNum
+      ? t('rate_table_num_title', { num: parsedTableNum })
+      : t('rate_table_title');
 
   return (
     <CommanderPageShell>
@@ -226,7 +234,10 @@ export default function RateTable() {
         </header>
 
         <main className="px-4 pb-6 max-w-[480px] mx-auto flex flex-col gap-3">
-          <p className="text-sm text-[#BDD0E2] text-center">How Was The Game?</p>
+          <div className="flex justify-end pt-2">
+            <PlayerLocaleSwitcher />
+          </div>
+          <p className="text-sm text-[#BDD0E2] text-center">{t('rate_table_prompt')}</p>
 
           {/* Guided Venue & Table Selector when opened without query params */}
           {(!venue_id || !table_number) && (
@@ -306,12 +317,12 @@ export default function RateTable() {
             </div>
           )}
 
-          <RatingSlider label="Action Level" value={action} onChange={setAction} config={LABELS.action_level} />
-          <RatingSlider label="Friendliness" value={friendly} onChange={setFriendly} config={LABELS.friendliness} />
-          <RatingSlider label="Pace" value={pace} onChange={setPace} config={LABELS.pace} />
+          <RatingSlider label={t('rate_table_action_level')} value={action} onChange={setAction} config={LABELS.action_level} />
+          <RatingSlider label={t('rate_table_friendliness')} value={friendly} onChange={setFriendly} config={LABELS.friendliness} />
+          <RatingSlider label={t('rate_table_pace')} value={pace} onChange={setPace} config={LABELS.pace} />
 
           <div className="cmd-panel p-4">
-            <label htmlFor="rate-table-comment" className="block font-semibold text-sm text-[#F2F7FF] mb-1.5">Comment (Optional)</label>
+            <label htmlFor="rate-table-comment" className="block font-semibold text-sm text-[#F2F7FF] mb-1.5">{t('rate_table_comment_label')}</label>
             <textarea id="rate-table-comment" value={comment} onChange={e => setComment(e.target.value)} rows={2}
               placeholder="How Was The Table?"
               className="cmd-input w-full px-3 py-2.5 text-sm resize-y" />
@@ -326,7 +337,7 @@ export default function RateTable() {
           <button type="button" onClick={handleSubmit} disabled={submitting}
             className="cmd-btn cmd-btn-primary w-full min-h-[44px] h-12 justify-center gap-2 text-base font-bold disabled:opacity-70 flex items-center">
             {submitting ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
-            Submit Rating
+            {t('rate_table_submit')}
           </button>
         </main>
       </div>

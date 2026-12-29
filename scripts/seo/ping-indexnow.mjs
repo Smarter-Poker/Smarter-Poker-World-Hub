@@ -21,6 +21,7 @@ import { listPublicQuizTopics } from '../../src/lib/trivia/publicQuizTopics.mjs'
 import { TRIVIA_TOURNAMENT_RELEASE_ENV } from '../../src/lib/trivia/tournamentReleaseControl.mjs';
 import { TRIVIA_PVP_RELEASE_ENV } from '../../src/lib/trivia/pvpReleaseControl.mjs';
 import { ALL_COURSES } from '../../src/content/academy/curriculum.js';
+import { COMMANDER_PAGES } from '../../src/content/commander/seoCatalog.mjs';
 
 export function buildTriviaIndexNowPaths(env = process.env) {
   const tournamentsEnabled = env?.[TRIVIA_TOURNAMENT_RELEASE_ENV] !== 'false'
@@ -99,6 +100,7 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/hub/club-arena',
   // Phases 65-67 AI Search Query Fan-Out Ranked Buyer Guides (Waves 1-3)
   '/club-commander',
+  ...COMMANDER_PAGES.map((p) => `/club-commander/${p.slug}`),
   '/club-commander/best-poker-room-management-software',
   '/club-commander/vs-lynx-poker',
   '/club-commander/vs-the-tournament-director',

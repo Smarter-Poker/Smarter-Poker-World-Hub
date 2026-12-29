@@ -63,7 +63,7 @@ export default function SettingsTab({
   const conflict = current.updated_at !== base.updated_at;
   const status = discoveryState(current, listingBusy ? null : listing, pageSlug);
   const editable = canEdit && !stale && !saving && !listingBusy;
-  const ownerActions=isGroupOwner && editable && !draft && current.owner_id===currentUserId;
+  const ownerActions=!!currentUserId && current.id===id && isGroupOwner && editable && !draft && current.owner_id===currentUserId;
   const conflicts=(draft?.conflicts||[]).filter(k=>changed.includes(k));
   const {recover,reviewUndo,forget,saveCopy,rememberUndo,copiedFields,recovered,prior} =
     useRoomRecovery({current,currentUserId,canEdit,isGroupOwner,draft,base,setNotice});
@@ -76,7 +76,8 @@ export default function SettingsTab({
     if (!editable || lock.current) return;
     setNotice('');
     const values = { ...draft?.values, [key]: value };
-    const dirty = Object.keys(values).some(k => String(values[k] ?? '') !== String(base[k] ?? ''));
+    const dirty = Object.keys(values).some(k => k==='typical_time' ?
+      Object.hasOwn(changesFor(base,values),k) : String(values[k] ?? '') !== String(base[k] ?? ''));
     if ((!draft && recovered) || !dirty) forget();
     const pending=conflicts.filter(k=>k!==key || Object.hasOwn(changesFor(base,values),k));
     setDraft(dirty ? {id, user:currentUserId, base, values, conflicts:pending} : null);
@@ -101,7 +102,7 @@ export default function SettingsTab({
       setNotice('Refresh To Verify Your Group And Account.');
       return;
     }
-    if (!isGroupOwner && changed.some(k=>['calendar_skip','calendar_anchor','auto_generate_games','auto_generate_weeks_ahead'].includes(k))) {
+    if ((!isGroupOwner || current.owner_id!==currentUserId) && changed.some(k=>['calendar_skip','calendar_anchor','auto_generate_games','auto_generate_weeks_ahead'].includes(k))) {
       setNotice('Only The Owner Can Change The Automatic Calendar Here.');
       return;
     }
@@ -155,7 +156,7 @@ export default function SettingsTab({
         <p>Your Last Save In This Tab · {Object.keys(prior).map(k=>fields[k]).join(', ')}</p>
         <button type="button" onClick={()=>restore(reviewUndo())}>Review My Previous Defaults</button>
       </div>}
-      <SettingsOverview {...{group, events, members, setActiveTab, status, socialPageId, draft, history, isGroupOwner, schedule, pageSlug, stale, editable, restore, listingBusy, blockSharing, previewBlocked}} />
+      <SettingsOverview {...{group, events, members, ownerActions, currentUserId, setActiveTab, status, socialPageId, draft, history, isGroupOwner, schedule, pageSlug, stale, editable, restore, listingBusy, blockSharing, previewBlocked}} />
       {!canEdit && <p>Only Owners And Administrators Can Edit Group Details.</p>}
       {isGroupOwner && <div tabIndex={-1} id="hg-listing"><HomeListing groupId={id} key={id+current.visibility} onState={setListing} onDirty={setListingBusy}
         recovered={listingDraft?.values} remember={values=>setListingDraft(values ? {id, user:currentUserId, values} : null)}

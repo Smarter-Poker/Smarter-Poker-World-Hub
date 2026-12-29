@@ -49,6 +49,12 @@ function HomePokerGamesPage() {
           title="Smarter.Poker Home Poker Games Features RSS Feed"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Smarter.Poker Home Poker Games Features JSON Feed Feed"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
       </Head>
       <FeatureLanderLayout
         title="Home Poker Game Directory And Host Tools"

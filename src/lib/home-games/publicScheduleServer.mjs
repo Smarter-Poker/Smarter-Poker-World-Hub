@@ -1,6 +1,7 @@
 import { locationProblem } from './memberPrivacy.mjs';
 import { HOME_GAME_DIRECTORY_MAX_ROWS, fetchAllHomeGameDirectoryRows, markHomeGameDirectoryUnavailable } from './geoDirectoryServer.mjs';
-import { nextGame } from './playerSchedule.mjs';
+import { gameStart, nextGame } from './playerSchedule.mjs';
+import { isGroupPubliclyVisible } from './locationUtils.js';
 import { homeListingHidden } from './publicVenueProjection.mjs';
 
 export async function publicCalendarPage(db, groupId) {
@@ -130,4 +131,36 @@ export function publicLocationFilter(value, key='') {
   if (key==='display_name' || key==='host') return 'Host';
   if (key==='content' || key==='description') return 'Contact The Host Directly For The Address.';
   return null;
+}
+
+
+// Webcal and social previews are unauthenticated exports. Require the same
+// publication decision as discovery, including older promoted club pages.
+// The service client must never be used as proof of access.
+export async function publishedHomeSchedule(db,slug,now=Date.now()) {
+  if (!slug || locationProblem(slug,slug.replace(/[-_]+/g,' '))) return null;
+  const {data:page,error:pageError}=await db.from('social_pages')
+    .select('slug, name, is_public, linked_entity_type, linked_entity_id, home_listing:metadata->home_listing')
+    .eq('slug',slug).in('page_type',['home_game','club']).maybeSingle();
+  if (pageError) throw pageError;
+  if (!page || page.slug!==slug || page.linked_entity_type!=='home_group' || !page.linked_entity_id || homeListingHidden(page)) return null;
+  const {data:group,error:groupError}=await db.from('commander_home_groups')
+    .select('id, name, city, state, timezone, is_private, is_active, last_activity_at, created_at, visibility_override_until, default_game_type, default_stakes')
+    .eq('id',page.linked_entity_id).maybeSingle();
+  if (groupError) throw groupError;
+  if (!group || group.id!==page.linked_entity_id || group.is_private!==false || group.is_active!==true || !isGroupPubliclyVisible(group)) return null;
+  const linked=await publicCalendarPage(db,group.id);
+  if (!linked.listed || linked.slug!==slug) return null;
+
+  const from=new Date(now-48*3600000).toISOString().slice(0,10);
+  const events=await publicGameWindow((start,end)=>db.from('commander_home_games')
+    .select('id, title, scheduled_date, start_time, end_time, timezone, status, game_type, stakes, max_players, rsvps_closed, rsvp_closes_at')
+    .eq('group_id',group.id).in('status',['scheduled','confirmed']).gte('scheduled_date',from)
+    .order('scheduled_date').order('start_time').order('id').range(start,end),
+    rows=>rows.filter(event=>gameStart(event,group.timezone)>now));
+  return publicLocationFilter({
+    group:{id:group.id,slug,name:group.name||page.name,city:group.city,state:group.state,timezone:group.timezone,
+      default_game_type:group.default_game_type,default_stakes:group.default_stakes},
+    events,
+  });
 }

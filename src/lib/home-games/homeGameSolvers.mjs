@@ -557,3 +557,92 @@ export function formatBenchmark2027Csv() {
     ),
   ].join('\r\n');
 }
+
+/**
+ * Exact integer-cent knockout / bounty home game tournament payout calculator.
+ * Splits each entry into Main Prize Pool + Bounty Pool and computes per-player
+ * knockout bounty earnings plus total payout summary.
+ */
+export function calculateHomeGameBountyPayouts({
+  entries = 9,
+  buyIn = 50,
+  bountyPerEntry = 10,
+  currency = 'USD',
+  knockouts = [],
+} = {}) {
+  const curCode = normalizeHomeGameCurrency(currency);
+  const safeEntries = Math.max(2, Math.min(200, Math.round(Number(entries) || 9)));
+  const buyInCents = Math.max(100, Math.round((Number(buyIn) || 50) * 100));
+  const bountyCents = Math.max(0, Math.min(buyInCents - 100, Math.round((Number(bountyPerEntry) || 0) * 100)));
+  const mainPerEntryCents = buyInCents - bountyCents;
+
+  const totalPoolCents = safeEntries * buyInCents;
+  const mainPoolCents = safeEntries * mainPerEntryCents;
+  const bountyPoolCents = safeEntries * bountyCents;
+
+  const koRows = (Array.isArray(knockouts) ? knockouts : [])
+    .slice(0, 40)
+    .map((k, idx) => {
+      const player = String(k?.player || k?.name || `Player ${idx + 1}`).trim().slice(0, 40) || `Player ${idx + 1}`;
+      const count = Math.max(0, Math.min(safeEntries, Math.round(Number(k?.kos ?? k?.knockouts ?? 0) || 0)));
+      const earnedCents = count * bountyCents;
+      return {
+        player,
+        knockouts: count,
+        bountyEarned: earnedCents / 100,
+        formattedBounty: formatHomeGameMoney(earnedCents / 100, curCode),
+      };
+    });
+
+  return {
+    currency: curCode,
+    entries: safeEntries,
+    buyIn: buyInCents / 100,
+    bountyPerEntry: bountyCents / 100,
+    mainPerEntry: mainPerEntryCents / 100,
+    totalPool: totalPoolCents / 100,
+    mainPool: mainPoolCents / 100,
+    bountyPool: bountyPoolCents / 100,
+    formattedTotalPool: formatHomeGameMoney(totalPoolCents / 100, curCode),
+    formattedMainPool: formatHomeGameMoney(mainPoolCents / 100, curCode),
+    formattedBountyPool: formatHomeGameMoney(bountyPoolCents / 100, curCode),
+    knockoutLedger: koRows,
+  };
+}
+
+/**
+ * Formats a clean WhatsApp/SMS/Discord tournament results recap with finishers,
+ * prize pool breakdown, and optional knockout bounties.
+ */
+export function formatTournamentRecapText({
+  players = 9,
+  buyIn = 50,
+  rebuys = 0,
+  addons = 0,
+  prizePool = 450,
+  payouts = [],
+  finishers = [],
+  currency = 'USD',
+} = {}) {
+  const curCode = normalizeHomeGameCurrency(currency);
+  const lines = [
+    `Poker Home Game Tournament Recap (${curCode})`,
+    `Entries: ${players} Players + ${rebuys} Rebuys + ${addons} Add-Ons @ ${formatHomeGameMoney(buyIn, curCode)}`,
+    `Total Prize Pool: ${formatHomeGameMoney(prizePool, curCode)}`,
+    'Official Finishes:',
+    ...(Array.isArray(payouts) ? payouts : []).map((p, idx) => {
+      const winner = String(finishers?.[idx] || '').trim() || `Finisher ${idx + 1}`;
+      return `  ${p.place}: ${winner} (${formatHomeGameMoney(p.amount, curCode)})`;
+    }),
+    'Run Your Next Poker Night Free: https://smarter.poker/tools/home-game-director',
+  ];
+  return lines.join('\n');
+}
+
+export const ZERO_RAKE_SOCIAL_PLEDGE_TEXT = [
+  'Our Home Poker Game Pledge (Zero Rake Social Game)',
+  '1. Zero House Rake: 100% Of All Buy-Ins Return To Players At The Table.',
+  '2. Privacy First: Public Listings Show City And Stakes Only; Exact Address Shared Only With Approved Players.',
+  '3. Clear Floor Rules: Table Stakes Only, One-Chip Call Rule, And Agreed Cash-Out Notice.',
+  '4. Verified Local Discovery & Free Host Tools: https://smarter.poker/hub/home-games',
+].join('\n');

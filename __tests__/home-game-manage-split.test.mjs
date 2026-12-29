@@ -41,10 +41,12 @@ test('the first load stays inside its budget', () => {
   const statics = [...page.matchAll(/^import .* from '([^']+)';/gm)].map((m) => m[1].replace(/^(\.\.\/)+/, ''));
   assert.deepEqual(statics.sort(), [
     'lucide-react', 'next/router', 'react',
-    'src/components/commander/CommanderPageShell', 'src/components/home-games/HomeGameManagement.module.css',
+    'src/components/commander/CommanderPageShell', 'src/components/commander/player/PlayerLocaleSwitcher',
+    'src/components/home-games/HomeGameManagement.module.css',
     'src/components/home-games/manage/tabChunk',
     'src/components/poker-near-me/CasinoActionDialog', 'src/components/seo/SEOHead',
-    'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/home-games/hostConsole.mjs', 'src/lib/home-games/urls', 'src/lib/supabase', 'src/stores/toastStore',
+    'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/commander/usePlayerLocale',
+    'src/lib/home-games/hostConsole.mjs', 'src/lib/home-games/urls', 'src/lib/supabase', 'src/stores/toastStore',
   ]);
   // The site mounts ToastContainer, which listens only to the Hub store.
   for (const file of [MANAGE_PAGE, ...manageParts()]) assert.doesNotMatch(read(file), /from 'react-hot-toast'/);
@@ -619,4 +621,106 @@ test('only an owner can submit a revision-checked calendar with sibling settings
   assert.ok(rules.settingsError(group,{auto_generate_weeks_ahead:13}));
   assert.ok(rules.settingsError(group,{calendar_skip:'2027-02-30'}));
   assert.equal(rules.calendarProblem({...group,frequency:'irregular'},{auto_generate_games:false}), '');
+});
+
+import { suggestedNights } from '../src/lib/home-games/hostSchedule.mjs';
+
+test('suggestions follow the owner calendar, skips, cancellations and Monday-based cadence',()=>{
+  const now=Date.parse('2027-01-01T12:00:00Z');
+  const room={...base,frequency:'biweekly',typical_day:'Friday, Sunday',typical_time:'19:00',
+    settings:{home_calendar_v1:{anchor:'2027-01-03',skip:['2027-01-15']}}};
+  const dates=group=>suggestedNights(group,[{scheduled_date:'2027-01-17',status:'cancelled'}],now).map(x=>x.date);
+  assert.deepEqual(dates(room),['2027-01-03','2027-01-29','2027-01-31','2027-02-12']);
+  assert.deepEqual(dates({...room,typical_day:'fri,sun'}),dates(room));
+  assert.deepEqual(dates({...room,frequency:'monthly',typical_day:'Friday',
+    settings:{home_calendar_v1:{anchor:'2027-01-29'}}}),['2027-01-29']);
+  assert.deepEqual(dates({...room,frequency:'weekly',settings:{home_calendar_v1:{anchor:'2027-01-08',skip:['2027-01-08']}}}).slice(0,2),
+    ['2027-01-10','2027-01-15']);
+  assert.equal(dates({...room,settings:{},created_at:'2027-01-04T02:00:00Z'})[0],'2027-01-03');
+  for(const calendar of [{anchor:'2027-02-29'},{skip:'2027-01-15'},{anchor:'2027-01-01',skip:[false]},{}])
+    assert.deepEqual(dates({...room,settings:{home_calendar_v1:calendar}}),[]);
+  assert.deepEqual(dates({...room,timezone:'Invalid/Zone'}),[]);
+});
+
+test('a vacation is inclusive across the clock change, deduplicated and revision checked',async()=>{
+  assert.equal(rules.holidayRange('2027-03-14','2027-03-13','2027-03-15'),'2027-03-13,2027-03-14,2027-03-15');
+  assert.equal(rules.holidayRange('2027-03-14','2027-03-14',''),null);
+  assert.equal(rules.holidayRange(null,'2027-03-15','2027-03-12'),null);
+  assert.equal(rules.holidayRange(null,'2027-01-01','2027-06-30'),null);
+  let sent;
+  const group={...base,settings:{other:1,home_calendar_v1:{anchor:'2027-01-01'}}};
+  const p=await mount(async(url,req)=>{
+    sent=JSON.parse(req.body);
+    return {ok:true,json:async()=>({success:true,group:{...group,...sent,updated_at:'v2'}})};
+  },{group});
+  for(const [key,value] of [['skip','2027-03-13'],['through','2027-03-15']]){
+    await act(async()=>p.field(key).props.onChange({target:{value}}));
+  }
+  await act(async()=>p.view.root.findAllByType('button').find(b=>words(b)==='Skip Date Range').props.onClick());
+  assert.equal(sent,undefined);
+  await act(async()=>p.submit());
+  assert.deepEqual(sent,{expected_updated_at:'v1',settings:{other:1,home_calendar_v1:{
+    anchor:'2027-01-01',skip:['2027-03-13','2027-03-14','2027-03-15']}}});
+  assert.match(p.text(),/Settings Saved/);
+  await act(async()=>p.view.unmount());
+});
+
+test('owner templates cross rooms only through a reviewed draft and leave access, clock and text behind',async()=>{
+  const data=new Map();
+  const globals={window:{sessionStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},
+    addEventListener(){},removeEventListener(){},setInterval(){},clearInterval(){}},
+    document:{getElementById:()=>null,addEventListener(){},removeEventListener(){}}};
+  const source={...base,max_players:8,stakes:'$1/$2',default_game_type:'PLO',typical_buyin_min:0,
+    contact_phone:'SECRET',description:'Home address',auto_generate_games:true};
+  const first=await mount(()=>assert.fail('implicit write'),{group:source},globals);
+  const click=(p,label)=>act(async()=>p.view.root.findAllByType('button').find(b=>words(b)===label).props.onClick());
+  await click(first,'Save Template 1');
+  assert.doesNotMatch(JSON.stringify([...data]),/SECRET|address|Friday|approval|visibility|Chicago|auto_generate/);
+  assert.equal(rules.readTemplates(globals.window,'different').length,0);
+  assert.equal(rules.saveTemplate(globals.window,'different',source,0),false);
+  assert.equal(rules.readTemplates(globals.window,'user',Date.now()+3600000)[0],null);
+  await act(async()=>first.view.unmount());
+  let sent;
+  const group={...base,id:'b',updated_at:'rev2',timezone:'America/New_York',requires_approval:false};
+  const second=await mount(async(url,req)=>{
+    sent=JSON.parse(req.body);
+    assert.equal(url,'/api/commander/home-games/groups/b');
+    return {ok:true,json:async()=>({success:true,group:{...group,...sent,updated_at:'rev3'}})};
+  },{id:'b',group},globals);
+  await click(second,'Review Template 1');
+  assert.equal(second.field('capacity').props.value,8);
+  assert.equal(sent,undefined);
+  await act(async()=>second.submit());
+  assert.deepEqual(sent,{expected_updated_at:'rev2',max_players:8,stakes:'$1/$2',default_game_type:'PLO',typical_buyin_min:0});
+  await act(async()=>second.view.unmount());
+  const admin=await mount(empty,{isGroupOwner:false},globals);
+  assert.doesNotMatch(admin.text(),/Save Template|Review Template/);
+  await act(async()=>admin.view.unmount());
+});
+
+test('prior defaults use only the last completed cash game in this room',()=>{
+  const game={group_id:'a',status:'completed',format:'cash',game_type:'NLH',max_players:7,
+    scheduled_date:'2027-01-02',start_time:'19:00',stakes:'123 Main Street',notes:'secret'};
+  const events=[game,...[{group_id:'other'},{format:'tournament'},{status:'cancelled'},{scheduled_date:'2027-11-10'}]
+    .map(patch=>({...game,scheduled_date:'2027-01-03',max_players:15,...patch}))];
+  const previous=rules.previousCashGame(base,events,base.timezone,Date.parse('2027-01-05T12:00:00Z'));
+  assert.deepEqual(previous.values,{default_game_type:'NLH',max_players:7});
+  assert.equal(previous.date,game.scheduled_date);
+});
+
+test('round trips to the same wall time do not leave an unsavable draft',async()=>{
+  const p=await mount(()=>assert.fail('implicit write'),{group:{...base,typical_time:'19:00:00'}});
+  for(const value of ['20:00','19:00']) await act(async()=>p.field('time').props.onChange({target:{value}}));
+  assert.match(p.text(),/No Pending Edits/);
+  assert.doesNotMatch(p.text(),/Discard Edits/);
+  await act(async()=>p.view.unmount());
+});
+
+test('an owner-only calendar draft cannot outlive a transfer',async()=>{
+  const group={...base,owner_id:'different'};
+  const draft={id:group.id,user:'user',base,values:{auto_generate_games:false}};
+  const p=await mount(()=>assert.fail('implicit write'),{group,draft});
+  await act(async()=>p.submit());
+  assert.match(p.text(),/Only The Owner Can Change The Automatic Calendar/);
+  await act(async()=>p.view.unmount());
 });

@@ -336,13 +336,22 @@ export default function HomeGameQrPosterPage() {
               const slugMatch = /\/hub\/home-games\/([^/?#]+)/i.exec(shareUrl);
               if (!slugMatch) return null;
               const webcalHref = `webcal://smarter.poker/api/public/home-games/${encodeURIComponent(slugMatch[1])}/calendar.ics`;
+              const shortHref = `https://smarter.poker/hg/${encodeURIComponent(slugMatch[1])}`;
               return (
-                <a
-                  href={webcalHref}
-                  style={{ minHeight: 44, padding: '10px 18px', background: '#071931', color: '#8fd3ff', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 800, fontSize: 13.5, textAlign: 'center', textDecoration: 'none' }}
-                >
-                  Subscribe To Live Group Calendar (Webcal)
-                </a>
+                <>
+                  <a
+                    href={webcalHref}
+                    style={{ minHeight: 44, padding: '10px 18px', background: '#071931', color: '#8fd3ff', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 800, fontSize: 13.5, textAlign: 'center', textDecoration: 'none' }}
+                  >
+                    Subscribe To Live Group Calendar (Webcal)
+                  </a>
+                  <a
+                    href={shortHref}
+                    style={{ minHeight: 40, padding: '8px 14px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' }}
+                  >
+                    Short Table-Tent Link: Smarter.Poker/Hg/{slugMatch[1]}
+                  </a>
+                </>
               );
             })()}
             <div data-testid="home-game-invite-copy-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>

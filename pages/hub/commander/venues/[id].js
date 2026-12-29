@@ -6,6 +6,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import { fetchVenue, venueTitle, venueDescription, venueEntityPath, isPublicVenue } from '../../../../src/lib/commander/venueSeo';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
 import { ArrowLeft, MapPin, Clock, Users, Phone, Globe, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink, QrCode, AlertCircle, CheckCircle } from 'lucide-react';
@@ -241,12 +242,14 @@ function VenueHead({ venue }) {
     );
   }
   return (
-    <SEOHead
+    <CommanderDiscoverySeoHead
+      schemaType="venue"
+      entity={venue}
       title={venueTitle(venue)}
       description={venueDescription(venue)}
       canonical={venueEntityPath(venue)}
       ogImage={venue.logo_url}
-      jsonLd={commanderBreadcrumbs(venue.name, `/hub/commander/venues/${venue.id}`)}
+      extraSchemas={[commanderBreadcrumbs(venue.name, `/hub/commander/venues/${venue.id}`)]}
     />
   );
 }

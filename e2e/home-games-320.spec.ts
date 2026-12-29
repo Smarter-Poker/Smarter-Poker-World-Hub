@@ -372,7 +372,9 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
     if (path === '/events') return route.fulfill({ json: { events: exists ? [game] : [] } });
     if (path === '/rsvps/' + memberId && method === 'PATCH') {
       reply = request.postDataJSON().status;
-      return route.fulfill({ json: { success: true } });
+      return route.fulfill({ json: { success: true, data: { action:'approve', rsvp:{
+        id:memberId,game_id:GAME_ID,user_id:ANA.id,response:reply,is_confirmed:true
+      } } } });
     }
     if (path === '/events/' + GAME_ID + '/rsvp') {
       if (++reads === 1) return route.fulfill({ json: { error: 'Unavailable' } });
@@ -464,7 +466,7 @@ test('host actions: switching games retires a slow RSVP read', async ({ browser,
     const first = route.request().url().includes(GAME_ID);
     if (first) await firstRead;
     const player = first ? ANA : BEN;
-    await route.fulfill({ json: { rsvps: [{ id: player.id, player_name: player.name, status: 'pending' }] } });
+    await route.fulfill({ json: { rsvps: [{ id: player.id, user_id: player.id, game_id: first ? GAME_ID : otherGame, player_name: player.name, status: 'pending' }] } });
     if (first) answered = true;
   });
   await page.goto(managePath);
@@ -1163,4 +1165,71 @@ test('host actions: owner schedules future games with a skipped date in Commande
   await page.reload();
   await page.getByText('Automatic Scheduling · On',{exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove Skip · 2027-01-01'})).toBeVisible();
+});
+
+test('host actions: pause discovery without publishing or archiving, cancel or confirm once',async({browser,baseURL})=>{
+  const page=await hostPhone(browser,baseURL!);
+  await page.route('**'+groupApi, route=>route.fulfill({json:{success:true,
+    group:{...room.group(),is_private:false,visibility:'public',updated_at:'v1'}}}));
+  const writes:unknown[]=[];
+  let listing={revision:'v1',private:false,fresh:true,listed:true,accepting:true,amenities:['parking']};
+  await page.route('**/rest/v1/rpc/hg_listing',route=>{
+    if (route.request().method()!=='POST') return route.fallback();
+    const body=route.request().postDataJSON();
+    if(body.p_changes){
+      writes.push(body);
+      listing={...listing,...body.p_changes,revision:'v2'};
+    }
+    return route.fulfill({headers:{'access-control-allow-origin':'*','access-control-expose-headers':'*'},json:listing});
+  });
+  await page.goto(managePath+'?tab=settings');
+  const pause=page.getByRole('button',{name:'Pause Public Discovery',exact:true});
+  await pause.click();
+  const dialog=page.getByRole('dialog',{name:'Confirm Listing Change'});
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  expect(writes).toEqual([]);
+  await pause.click();
+  await dialog.getByRole('button',{name:'Confirm Listing Change'}).click();
+  await expect(page.getByText('Listing Preferences Saved.',{exact:true})).toBeVisible();
+  expect(writes).toEqual([{p_group_id:GROUP_ID,p_changes:{listed:false,accepting:false,amenities:['parking'],revision:'v1'}}]);
+  await expect(pause).toHaveCount(0);
+  const emergency:unknown[]=[];
+  await page.route('**/rest/v1/rpc/hg_pause_home_discovery',route=>{
+    if(route.request().method()!=='POST')return route.fallback();
+    emergency.push(route.request().postDataJSON());
+    listing={...listing,revision:'v3'};
+    return route.fulfill({headers:{'access-control-allow-origin':'*','access-control-expose-headers':'*'},
+      json:{...listing,pausedGroup:GROUP_ID,closed:2,revoked:3}});
+  });
+  await page.getByRole('button',{name:'Emergency Privacy Pause'}).click();
+  await dialog.getByRole('button',{name:'Confirm Listing Change'}).click();
+  await expect(page.getByText(/Registration Closed For 2 Games · 3 Invitations Revoked/)).toBeVisible();
+  expect(emergency).toEqual([{p_group:GROUP_ID,p_revision:'v2'}]);
+});
+
+test('host actions: a template restores only selected defaults through a reviewed draft',async({browser,baseURL})=>{
+  const page=await hostPhone(browser,baseURL!);
+  const writes:unknown[]=[];
+  let group={...room.group(),visibility:'private',updated_at:'v1',max_players:9};
+  await page.route('**'+groupApi,route=>{
+    if(route.request().method()==='PATCH'){
+      const body=route.request().postDataJSON();
+      writes.push(body);
+      group={...group,...body,updated_at:'v3'};
+    }
+    return route.fulfill({json:{success:true,group}});
+  });
+  await page.goto(managePath+'?tab=settings');
+  const templates=page.getByText('Game Templates',{exact:true});
+  await templates.click();
+  await page.getByRole('button',{name:'Save Template 1',exact:true}).click();
+  group={...group,updated_at:'v2',max_players:7};
+  await page.reload();
+  await templates.click();
+  await page.getByRole('button',{name:'Review Template 1',exact:true}).click();
+  await expect(page.locator('#hg-setting-capacity')).toHaveValue('9');
+  expect(writes).toEqual([]);
+  await page.getByRole('button',{name:'Save Settings',exact:true}).click();
+  await expect(page.getByText(/Settings Saved/).first()).toBeVisible();
+  expect(writes).toEqual([{max_players:9,expected_updated_at:'v2'}]);
 });

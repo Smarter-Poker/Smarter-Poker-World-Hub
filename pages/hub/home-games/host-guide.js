@@ -6,6 +6,8 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
+import { ZERO_RAKE_SOCIAL_PLEDGE_TEXT } from '../../../src/lib/home-games/homeGameSolvers.mjs';
+import { safeCopyToClipboard } from '../../../src/lib/clipboard';
 import { HOST_GUIDE_DESCRIPTION, HOST_GUIDE_FAQ, HOST_GUIDE_PATH, HOST_GUIDE_SECTIONS, HOST_GUIDE_TITLE } from '../../../src/lib/home-games/hostGuide.mjs';
 
 // The public host guide. Static content, no data reads, safe to cache.
@@ -20,6 +22,7 @@ const HOST_READINESS_STEPS = [
 
 export default function HomeGameHostGuide() {
   const [checkedSteps, setCheckedSteps] = useState({});
+  const [copiedPledge, setCopiedPledge] = useState(false);
   const toggleStep = (id) => setCheckedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
   const completedCount = Object.values(checkedSteps).filter(Boolean).length;
   const faq = {
@@ -94,6 +97,25 @@ export default function HomeGameHostGuide() {
             <Link href="/tools/home-game-kit?format=tournament&players=9&set=500&preset=t10000" className="hg-guide-btn">
               500-Chip Set Setup Card
             </Link>
+          </div>
+        </section>
+        <section className="hg-guide-card" data-testid="zero-rake-social-pledge">
+          <h2>Zero-Rake Social Game &amp; Privacy Pledge (Copy For Your Group)</h2>
+          <p>Paste This Pledge Into Your Meetup, Facebook Group, Or Discord Invite So New Players Know Your Table Is Friendly, Rake-Free, And Privacy-First:</p>
+          <div className="hg-guide-actions">
+            <button
+              type="button"
+              className="hg-guide-btn hg-guide-primary"
+              onClick={async () => {
+                const ok = await safeCopyToClipboard(ZERO_RAKE_SOCIAL_PLEDGE_TEXT);
+                if (ok) {
+                  setCopiedPledge(true);
+                  setTimeout(() => setCopiedPledge(false), 2500);
+                }
+              }}
+            >
+              {copiedPledge ? 'Copied Zero-Rake Pledge!' : 'Copy Zero-Rake Social Game Pledge'}
+            </button>
           </div>
         </section>
         <section className="hg-guide-card">

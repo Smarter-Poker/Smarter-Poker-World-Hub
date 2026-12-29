@@ -274,6 +274,7 @@ export default function HomeGamesPage() {
     const [userLocation, setUserLocation] = useState(null);
     const [gpsLoading, setGpsLoading] = useState(false);
     const [gpsLocationLabel, setGpsLocationLabel] = useState(null);
+    const savedSearchPanel=useRef(null);
     const [displayCount, setDisplayCount] = useState(PAGE_SIZE);
     const [sortBy, setSortBy] = useState('default');
     const [favorites, setFavorites] = useState({});
@@ -681,6 +682,35 @@ export default function HomeGamesPage() {
         e.preventDefault();
     };
 
+    // Match the manual origin store's 150 mile ceiling. Keep a custom
+    // saved radius visible even when it is between the standard choices.
+    const radiusOptions = origin.manual ? [10,25,50,100,150] : [10,25,50,100,150,200,500];
+    const miles = Number(filters.radius);
+    if (miles > 0 && miles <= radiusOptions.at(-1) && !radiusOptions.includes(miles)) {
+        radiusOptions.push(miles);
+        radiusOptions.sort((a,b)=>a-b);
+    }
+    const widerRadius = userLocation && miles > 0 ? radiusOptions.find(option=>option>miles) : null;
+    const changeRadius = value => {
+        origin.rememberRadius(String(value));
+        setFilters(current=>({...current,radius:value==='Any'?'Any':Number(value)}));
+    };
+    const hasFilters = searchQuery.trim() || filters.selectedState!=='all' || filters.gameType!=='all' ||
+        filters.format!=='all' || Object.values(night.prefs || {}).some(Boolean);
+    function clearMatches() {
+        setFilters(current=>({...current,selectedState:'all',gameType:'all',format:'all'}));
+        setSearchQuery('');
+        night.setPrefs({});
+        setDisplayCount(PAGE_SIZE);
+    }
+    function showSearchAlerts() {
+        const panel=savedSearchPanel.current?.querySelector('details');
+        if (!panel) return;
+        panel.open=true;
+        panel.querySelector('summary')?.focus();
+        panel.scrollIntoView({block:'center'});
+    }
+
     // Get unique states from home game venues
     const availableStates = useMemo(() => Object.keys(US_STATES_BY_CODE).sort(), []);
 
@@ -699,6 +729,12 @@ export default function HomeGamesPage() {
                     type="application/rss+xml"
                     title="Smarter.Poker Home Games Directory Hub RSS Feed"
                     href="https://smarter.poker/api/feeds/home-games.xml"
+                />
+                <link
+                    rel="alternate"
+                    type="application/feed+json"
+                    title="Smarter.Poker Home Games Directory Hub JSON Feed Feed"
+                    href="https://smarter.poker/api/feeds/home-games.json"
                 />
             </Head>
 
@@ -813,15 +849,9 @@ export default function HomeGamesPage() {
                                             value={filters.radius}
                                             disabled={!userLocation}
                                             aria-describedby={!userLocation ? 'home-games-radius-hint' : undefined}
-                                            onChange={e => { origin.rememberRadius(e.target.value); setFilters({ ...filters, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) }); }}
+                                            onChange={e => changeRadius(e.target.value)}
                                         >
-                                            <option value={10}>{formatRadiusOption(10, distanceUnit)}</option>
-                                            <option value={150}>{formatRadiusOption(150, distanceUnit)}</option>
-                                            <option value={25}>{formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
-                                            <option value={50}>{formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
-                                            <option value={100}>{formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
-                                            <option value={200}>{formatRadiusOption(200, distanceUnit) || '200 Mi'}</option>
-                                            <option value={500}>{formatRadiusOption(500, distanceUnit) || '500 Mi'}</option>
+                                            {radiusOptions.map(value=><option key={value} value={value}>{formatRadiusOption(value, distanceUnit)}</option>)}
                                             {(!origin.manual || !userLocation) && <option value="Any">Any</option>}
                                         </select>
                                     </div>
@@ -893,7 +923,7 @@ export default function HomeGamesPage() {
                                     Manage Seat Requests In Club Commander
                                 </Link>
                             )}
-                            {userId && <SavedHomeSearch key={userId} userId={userId}
+                            {userId && <div ref={savedSearchPanel}><SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}
                                 location={userLocation}
@@ -904,7 +934,7 @@ export default function HomeGamesPage() {
                                     setSortBy(saved.sortBy);
                                     night.setPrefs(saved.prefs);
                                     setLoadRevision(v => v + 1);
-                                }} />}
+                                }} /></div>}
                             {!loading && !loadError && night.controls}
                             {loading ? (
                                 <PokerNearMePanelShell
@@ -991,8 +1021,20 @@ export default function HomeGamesPage() {
                                             bodyClassName="hgd-state-console__body"
                                         >
                                             <PokerNearMeConsoleIcon name="home" />
-                                            <h2>No Home Games Found</h2>
-                                            <p>Adjust Your Filters Or Expand Your Search Radius.</p>
+                                            <h2>{night.loading?'Checking Game Matches':night.failed?'Some Matches Are Unavailable':'No Home Games Found'}</h2>
+                                            <p>{hasFilters?'Try Fewer Filters In The Same Area.':'Try Another Area Or Browse Nearby Venues.'}</p>
+                                            {hasFilters && <button type="button" className="hgd-painted-button hgd-painted-button--secondary" onClick={clearMatches}>
+                                                <span>Clear Search And Filters</span>
+                                            </button>}
+                                            {widerRadius && <button type="button" className="hgd-painted-button hgd-painted-button--primary" onClick={()=>changeRadius(widerRadius)}>
+                                                <span>Expand To {formatRadiusOption(widerRadius,distanceUnit)}</span>
+                                            </button>}
+                                            {userId && <button type="button" className="hgd-painted-button hgd-painted-button--secondary" onClick={showSearchAlerts}>
+                                                <span>Saved Searches And Alerts</span>
+                                            </button>}
+                                            <Link className="hgd-painted-button hgd-painted-button--secondary" href="/hub/poker-near-me/lobby">
+                                                <span>Browse Poker Near Me</span>
+                                            </Link>
                                             <HostHomeGameButton />
                                         </PokerNearMePanelShell>
                                     ) : (

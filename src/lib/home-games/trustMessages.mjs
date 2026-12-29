@@ -9,7 +9,7 @@ export const TRUST_CODES = Object.freeze([
   'ONBOARDING_REQUIRED',
   // Round three (2026-12-18): every code the installed functions raise.
   'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING', 'UNDERAGE_ACCOUNT', 'FEATURE_PAUSED', 'TARGET_NOT_COHOST',
-  'OWNER_REQUIRED', 'RATING_CLOSED', 'RATING_NOT_ALLOWED', 'INVALID_RATING', 'NOT_GAME_DAY', 'MEMBERS_ONLY', 'NOT_A_MEMBER',
+  'ROOM_BUSY', 'PAUSE_UNCONFIRMED', 'OWNER_REQUIRED', 'RATING_CLOSED', 'RATING_NOT_ALLOWED', 'INVALID_RATING', 'NOT_GAME_DAY', 'MEMBERS_ONLY', 'NOT_A_MEMBER',
 ]);
 
 const LIMITS = Object.freeze({
@@ -37,6 +37,8 @@ const MESSAGES = Object.freeze({
   // A Home Games feature staff paused from the operations page (hg_feature_switches).
   FEATURE_PAUSED: 'This Feature Is Paused For A Moment While We Check Something. Try Again Later.',
   TARGET_NOT_COHOST: 'Choose A Co-Host Of This Group. Make Them A Co-Host First.',
+  ROOM_BUSY: 'The Room Is Updating. Refresh Before Trying Again.',
+  PAUSE_UNCONFIRMED: 'Pause Unconfirmed. Reload And Check Registration And Invitations Before Retrying.',
   OWNER_REQUIRED: 'Only The Group Owner Can Do This.',
   RATING_CLOSED: 'Ratings Close Seven Days After The Game.',
   RATING_NOT_ALLOWED: 'Only The Host And The Players Who Were Seated Can Rate This Game.',

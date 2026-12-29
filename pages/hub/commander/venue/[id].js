@@ -5,7 +5,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
-import SEOHead from '../../../../src/components/seo/SEOHead';
+import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -224,10 +224,23 @@ export default function VenueDetail() {
   return (
     <CommanderPageShell>
     <>
-      <SEOHead
-        title="Venue Details"
-        description="Smarter.Poker - The Future Of The Game."
-        noindex={true}
+      <CommanderDiscoverySeoHead
+        schemaType="venue"
+        entity={venue}
+        title={venue?.name ? `${venue.name} Poker Room` : 'Venue Details'}
+        description={
+          venue?.name
+            ? `Live Cash Games, Waitlists, And Tournaments At ${venue.name}${venue.city && venue.state ? ` In ${venue.city}, ${venue.state}` : ''} On Club Commander.`
+            : 'Live Poker Room Games, Waitlists, And Tournaments On Club Commander.'
+        }
+        canonical={
+          venue?.id
+            ? `/hub/venues/${encodeURIComponent(String(venue.id))}`
+            : id
+              ? `/hub/commander/venues/${encodeURIComponent(String(id))}`
+              : '/hub/commander/venues'
+        }
+        ogImage={venue?.cover_photo_url || venue?.logo_url}
       />
 
       <div className="cmd-page">

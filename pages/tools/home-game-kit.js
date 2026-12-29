@@ -40,6 +40,7 @@ import {
   normalizeKitInputs,
 } from '../../src/lib/poker/tools/home-game-kit.mjs';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
+import { HOME_GAME_CURRENCIES, formatHomeGameMoney } from '../../src/lib/home-games/homeGameSolvers.mjs';
 
 // Solved tubes, labels and stack values come from the shared module.
 const STAKE_PRESETS = CHIP_KIT_PRESETS;
@@ -92,6 +93,7 @@ export default function HomeGameKitPage({
   const [copying, setCopying] = useState(false);
   const [manualCopy, setManualCopy] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [currency, setCurrency] = useState('USD');
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -142,7 +144,7 @@ export default function HomeGameKitPage({
       ...r,
       recommendedSetCount: r.setCount,
       playerSubValue:
-        activePreset.format === 'cash' ? `$${r.subValue.toFixed(2)}` : `T${r.subValue.toLocaleString('en-US')}`,
+        activePreset.format === 'cash' ? formatHomeGameMoney(r.subValue, currency) : `T${r.subValue.toLocaleString('en-US')}`,
     }));
 
     return {
@@ -158,7 +160,7 @@ export default function HomeGameKitPage({
       summary: homeGameKitSummary(kit),
       rows,
     };
-  }, [players, chipSetSize, presetKey]);
+  }, [players, chipSetSize, presetKey, currency]);
 
   const handleCopyScenarioLink = async () => {
     const shareUrl = `${window.location.origin}/tools/home-game-kit?format=${gameFormat}&players=${kitMetrics.safePlayers}&set=${kitMetrics.safeSetSize}&preset=${kitMetrics.activePreset.id}`;
@@ -326,8 +328,22 @@ export default function HomeGameKitPage({
         <section className="sd-panel sd-tool-panel" aria-label="Interactive Home Game Chip Set Calculator">
           <div className="sd-tool-panel-head">
             <h2 className="sd-section-title">
-              Interactive Per-Player Starting Tube &amp; Case Allocation Solver
+              Interactive Per-Player Starting Tube &amp; Case Allocation Solver ({currency})
             </h2>
+            <label className="sd-field">
+              <span className="sd-field-label">Display Currency</span>
+              <select
+                className="sd-input"
+                aria-label="Display Currency"
+                data-testid="home-game-kit-currency-select"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                {Object.values(HOME_GAME_CURRENCIES).map((c) => (
+                  <option key={c.code} value={c.code}>{c.label}</option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               className="sd-button sd-primary"

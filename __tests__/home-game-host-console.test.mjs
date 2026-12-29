@@ -62,7 +62,8 @@ const answer = (status, body) => ({ ok: status < 300, status, json: async () => 
 
 /* ------------------------------------------------ the manage page */
 
-function managePage({ replies = {}, rpc = {} } = {}) {
+function managePage({ replies = {}, rpc = {}, identity = async () => ({id:'host'}) } = {}) {
+  let notify;
   const channels = [];
   const tabs = {};
   const { said, module: toastStore } = toasts();
@@ -80,13 +81,14 @@ function managePage({ replies = {}, rpc = {} } = {}) {
     return query;
   }, maybeSingle: async () => ({ data: null, error: null }), then: (ok) => Promise.resolve({ data: null, error: { message: 'permission denied' } }).then(ok) };
   const supabase = {
+    auth:{onAuthStateChange:fn=>{notify=fn;return {data:{subscription:{unsubscribe:nothing}}};}},
     rpc: async (name, args) => calls[name](args), from: () => query, removeChannel: nothing,
     channel: () => { const c = { on: (_t, _f, fn) => { channels.push(fn); return c; }, subscribe: () => c }; return c; },
   };
   const chunk = (load) => { const name = /\/(\w+)['"]\)/.exec(String(load))?.[1]; const Part = (props) => { tabs[name] = props; return h('div', null, `[${name}]`); }; Part.preload = nothing; return Part; };
   const Page = load('pages/hub/commander/home-games/[id]/manage.js', {
     'next/router': { useRouter: () => router }, 'manage/tabChunk': { tabChunk: chunk, dialogChunk: chunk }, 'stores/toastStore': toastStore,
-    'lib/supabase': { supabase }, 'lib/authUtils': { useRequireAuth: () => ({ checking: false }), getAccessToken: () => 'token', getSafeUser: async () => ({ id: 'host' }) },
+    'lib/supabase': { supabase }, 'lib/authUtils': { useRequireAuth: () => ({ checking: false }), getAccessToken: () => 'token', getSafeUser: identity },
     'commander/CommanderPageShell': { __esModule: true, default: ({ children }) => children, commanderPageLayout: nothing },
     'poker-near-me/CasinoActionDialog': { __esModule: true, default: nothing }, 'seo/SEOHead': { __esModule: true, default: nothing },
     'hooks/useTrainingBus': { __esModule: true, default: nothing }, 'home-games/urls': { homeGameUrl: () => '/x' },
@@ -95,6 +97,7 @@ function managePage({ replies = {}, rpc = {} } = {}) {
   let view;
   return {
     net, calls, tabs, said,
+    switchTo: async id=>{await act(async()=>notify(id?'SIGNED_IN':'SIGNED_OUT',id?{user:{id}}:null));await settle();},
     text: () => text(view),
     open: async () => { await act(async () => { view = create(h(Page)); }); await settle(); return view; },
     changed: async () => { await act(async () => { channels[0](); }); await settle(); },
@@ -421,6 +424,8 @@ test('planner shows the room wall time and stops street addresses before sharing
   const planner = async (group, game, action, data) => { if (action) writes.push({ action, data }); return row; };
   const observer = { addEventListener: nothing, removeEventListener: nothing };
   const Planner = load('src/components/home-games/HomePlanner.jsx', {
+    useHomeAccount: { useHomeAccount: () => 'owner' },
+    'memberPrivacy.mjs': await import('../src/lib/home-games/memberPrivacy.mjs'),
     plannerRpc: { planner }, HomeGameLineup: { listenToLineup: () => nothing },
   }, { window: observer, document: observer, navigator: { onLine: true }, setInterval: nothing, clearInterval: nothing,
     FormData: class { constructor(values) { return Object.entries(values); } } }).default;
@@ -489,4 +494,87 @@ test('a host can set buy-ins and an inverted range never reaches Commander',asyn
   assert.equal(body.buyin_min,100);
   assert.equal(body.buyin_max,500);
   assert.equal(editor.saved.length,1);
+});
+
+test('host account changes retire all previously authorized tabs and late identity answers',async()=>{
+  let finish;
+  const page=managePage({identity:()=>new Promise(resolve=>{finish=resolve})});
+  await page.open();
+  await page.switchTo('other');
+  await act(async()=>finish({id:'host'}));
+  assert.doesNotMatch(page.text(),/SettingsTab|Friday Game/);
+  await page.switchTo('host');
+  assert.match(page.text(),/SettingsTab/);
+  await page.switchTo(null);
+  assert.doesNotMatch(page.text(),/SettingsTab|Friday Game/);
+});
+
+test('archiving requires the same room and the requested state in the response',async()=>{
+  let data={id:'different',is_active:false};
+  const page=managePage({rpc:{hg_set_group_active:()=>({data})}});
+  await page.open();
+  await act(async()=>page.tabs.SettingsTab.onSetActive(false));
+  assert.match(page.said.at(-1),/Could Not Archive/);
+  data={id:GROUP,is_active:false};
+  await act(async()=>page.tabs.SettingsTab.onSetActive(false));
+  assert.match(page.said.at(-1),/Group Archived/);
+});
+
+test('approval checks the actual player, game, confirmation and action and detects inconsistent rosters',()=>{
+  const {rosterProblem,confirmedAction,readiness}=load('src/components/home-games/manage/EventsTab.jsx',{'./tabChunk':{tabChunk:()=>nothing}});
+  const row={id:'reply',user_id:'ana',game_id:'game',response:'yes',is_confirmed:true};
+  const receipt=patch=>({success:true,data:{action:'approve',rsvp:{...row,...patch}}});
+  assert.equal(confirmedAction(receipt({}),row,'game','yes'),true);
+  for(const patch of [{id:'other'},{game_id:'other'},{user_id:'ben'},{response:'waitlist'},{is_confirmed:false}])
+    assert.equal(confirmedAction(receipt(patch),row,'game','yes'),false);
+  assert.equal(confirmedAction({success:true},row,'game','yes'),false);
+  assert.equal(confirmedAction({success:true,data:{action:'remove',removed:true,rsvp_id:'reply'}},row,'game','removed'),true);
+  assert.equal(rosterProblem([row],'game'),false);
+  assert.equal(rosterProblem([row],'other'),true);
+  assert.equal(rosterProblem([row,{...row,id:'duplicate'}],'game'),true);
+  assert.match(readiness({rsvp_seats:11,max_players:10}),/Review Capacity/);
+  assert.match(readiness({rsvp_yes:4,min_players:6}),/Below Minimum/);
+  assert.match(readiness({rsvp_closes_at:'invalid'}),/Deadline/);
+});
+
+test('a listing pause must return a changed revision and the exact submitted preferences',()=>{
+  const {verifiedListing}=load('src/components/home-games/HomeListing.jsx',{});
+  const changes={revision:'r1',listed:false,accepting:false,amenities:['food','parking']};
+  const ok={...changes,private:false,revision:'r2',amenities:['parking','food']};
+  assert.equal(verifiedListing(ok,changes),true);
+  for(const change of [{listed:true},{accepting:true},{revision:'r1'},{amenities:['parking','parking']},{private:null}])
+    assert.equal(verifiedListing({...ok,...change},changes),false);
+});
+
+test('repeated approvals submit once and a lost receipt rechecks the roster without replay',async()=>{
+  let writes=0,reads=0,release,manager;
+  const game={id:'game',group_id:GROUP,status:'scheduled',scheduled_date:day(3),start_time:'20:00',max_players:9};
+  const row={id:'reply',game_id:game.id,user_id:'ana'};
+  const Tab=load('src/components/home-games/manage/EventsTab.jsx',{
+    './tabChunk':{tabChunk:fn=>String(fn).includes('RSVPManager')?props=>{manager=props;return null;}:nothing},
+    'lib/authUtils':{getAccessToken:()=> 'fixture'},
+    'usePlayerLocale':{usePlayerLocale:()=>({locale:'en'})},
+  },{fetch:async(url,req)=>{
+    if(req.method!=='PATCH'){reads++;return answer(200,{rsvps:[row]});}
+    writes++;
+    return new Promise(resolve=>{release=()=>resolve(answer(200,{success:true}));});
+  }}).default;
+  function Room(){
+    const [eventRsvps,setEventRsvps]=React.useState([]);
+    const [rsvpLoading,setRsvpLoading]=React.useState(false);
+    return h(Tab,{group:{id:GROUP,timezone:'America/Chicago'},currentUserId:'host',events:[game],isGroupStaff:true,
+      expandedEventId:game.id,tournaments:[],setEventRsvps,eventRsvps,rsvpLoading,setRsvpLoading,fetchData:nothing});
+  }
+  let view;
+  await act(async()=>{view=create(h(Room));});
+  await settle();
+  await act(async()=>{
+    const a=manager.onApprove(row.id), b=manager.onApprove(row.id);
+    assert.equal(writes,1);
+    release();await Promise.all([a,b]);
+  });
+  await settle();
+  assert.equal(reads,2);
+  assert.match(text(view),/Change Not Confirmed/);
+  await act(async()=>view.unmount());
 });

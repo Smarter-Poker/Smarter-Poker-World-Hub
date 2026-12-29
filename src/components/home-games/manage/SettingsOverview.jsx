@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { defaultSnapshot, undoSnapshot, readSnapshot, recoverableChoices, interruptedChoices, changesFor, roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
+import { holidayRange, saveTemplate, readTemplates, gameDefaults, previousCashGame, defaultSnapshot, undoSnapshot, readSnapshot, recoverableChoices, interruptedChoices, changesFor, roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
 import { gamesAhead, nextGame, gameStart } from '../../../lib/home-games/playerSchedule.mjs';
 import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
 import styles from './SettingsOverview.module.css';
-
 function dateLabel(game, zone) {
   const at = gameStart(game, zone);
   if (at == null) return 'Check Start Time';
@@ -106,14 +105,12 @@ function PublicPreview({id, slug, zone, blockSharing}) {
     </div>}
   </div>;
 }
-
-const views = ['Visitor','Poker Near Me','Social Page','Invited Player','Member','Registered Player'];
+const views = ['Visitor','Poker Near Me','Social Page','Signed In','Pending Member','Invited Player','Member','Registered Player','Waitlisted Player','Removed Member'];
 function goToControl(id) {
   const element = document.getElementById(id);
   element?.scrollIntoView({block:'center'});
   element?.focus({preventScroll:true});
 }
-
 const walkthrough = [
   ['Identify The Group','Add A Description And Your Usual Game Format. Keep Residential Details Out Of Public Fields.','hg-setting-description'],
   ['Set The Local Clock','Use The Room Time Zone. Review Existing Dates Separately When It Changes.','hg-setting-zone'],
@@ -141,7 +138,7 @@ function SetupGuide({visit}) {
   </details>;
 }
 
-export default function SettingsOverview({group, events, members, setActiveTab, status, socialPageId, draft,
+export default function SettingsOverview({group, events, members, ownerActions, currentUserId, setActiveTab, status, socialPageId, draft,
   history, isGroupOwner, pageSlug, stale, editable, restore, schedule, listingBusy, blockSharing, previewBlocked}) {
   const [view, setView] = useState('Visitor');
   const zone = scheduleTimeZoneForVenue(group);
@@ -159,7 +156,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
   const privateGroup = group.visibility !== 'public';
   const available = !stale && status === 'Listed' && !privateGroup && !listingBusy && group.is_active!==false;
   const listed = available && !previewBlocked;
-  const isPublicView = views.slice(0,3).includes(view);
+  const isPublicView = ['Visitor','Poker Near Me','Social Page','Signed In','Pending Member','Removed Member'].includes(view);
   const showGroup = !isPublicView || listed;
   const checks = [
     [!!group.name && !!group.description,'Profile','hg-setting-description'],
@@ -186,6 +183,10 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     Visitor: privateGroup ? 'Invitation Required' : !listed ? 'Public Access Is Not Confirmed.' : group.requires_approval !== false ? 'Membership Requires Approval' : 'Open Membership',
     'Poker Near Me': listed ? 'General Area Only. Players Request Seats On Your Public Page.' : 'Discovery Is Not Confirmed.',
     'Social Page': listed && socialPageId ? 'Players Can Follow Your Page And Review Upcoming Games.' : 'Public Page Access Is Not Confirmed.',
+    'Signed In': 'Signing In Does Not Approve Membership Or Reserve A Seat.',
+    'Pending Member': 'Wait For Host Approval Before Opening Member Tools.',
+    'Removed Member': 'Member Tools Are Unavailable. Public Information May Still Be Visible.',
+    'Waitlisted Player': 'A Waiting List Spot Is Not A Reservation. Check Your Offer Before Travelling.',
     'Invited Player': 'An Invitation Does Not Reserve A Seat. Membership Rules Still Apply.',
     Member: 'Members Can Check The Schedule And Request A Seat.',
     'Registered Player': 'A Confirmed Seat Keeps Arrival Details Private.',
@@ -215,6 +216,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
       </>}
     </details>
     {!stale && <SetupGuide visit={visit}/>}
+    {ownerActions && group.updated_at && <GameTemplates key={JSON.stringify([group.id,currentUserId])} user={currentUserId} {...{group,events,zone,now,restore}}/>}
     <details className={styles.preview}>
       <summary>{stale ? 'Refresh To Check Readiness' : 'Setup Checklist · '+checks.filter(([ok])=>ok).length+' Of '+checks.length}</summary>
       {!stale && checks.map(([ok,label,target])=><button className={styles.check} key={label} type="button"
@@ -225,6 +227,7 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     </details>
     <div className={styles.preview}>
       <div className={styles.top}><h3>Preview As Player</h3><span>{draft ? 'Draft' : 'Saved Settings'}</span></div>
+      <p>Role Guide Only. Use The Public Preview To Check The Live Listing.</p>
       <div className={styles.switches}>
         {views.map(label=><button type="button" aria-pressed={view===label} key={label} onClick={()=>setView(label)}>{label}</button>)}
       </div>
@@ -272,7 +275,6 @@ export default function SettingsOverview({group, events, members, setActiveTab, 
     </details>
   </section>;
 }
-
 
 // Tab recovery retains safe choices only. A separate owner snapshot is saved
 // across browser restarts only when requested, never as a result of typing.
@@ -365,7 +367,6 @@ export function useRoomRecovery({current,currentUserId:user,canEdit,isGroupOwner
     recovered:interruptedChoices(recovery,user,current,now) || (owner && readSnapshot(device,user,current,now)),
     prior:owner && readSnapshot(previous,user,current,now)};
 }
-
 export function ConflictReview({conflicts,current,changes,decide}) {
   return conflicts.map(k=><article className={styles.conflict} key={k}>
     <strong>{fields[k]} Changed Elsewhere</strong>
@@ -375,9 +376,9 @@ export function ConflictReview({conflicts,current,changes,decide}) {
     <button type="button" onClick={()=>decide(k,true)}>Keep My Edit</button>
   </article>);
 }
-
 export function AutomaticScheduling({group,edit}) {
-  const [skipDate,chooseSkip]=useState('');
+  const [skipDate,chooseSkip]=useState(''), [through,chooseEnd]=useState('');
+  const range=holidayRange(group.calendar_skip,skipDate,through);
   return <details className="rounded-xl border border-[#39638D] bg-[#07182D] p-3 space-y-3">
           <summary className="cursor-pointer py-2">Automatic Scheduling · {group.auto_generate_games?'On':'Off'}</summary>
           <p>Each Night, Create Cash Games From Tomorrow Using The Room Clock, Days And Buy-Ins Above. Confirm The Time Zone Before Enabling.</p>
@@ -392,10 +393,55 @@ export function AutomaticScheduling({group,edit}) {
           <p>Every Two Weeks Uses The Selected Monday-Based Week. Monthly Uses The Same Weekday Occurrence, Such As The Second Friday.</p>
           <label className="block">Vacation Or Holiday
             <input type="date" className="cmd-input w-full" id="hg-setting-skip" value={skipDate} onChange={e=>chooseSkip(e.target.value)}/></label>
-          <button type="button" className="cmd-btn" disabled={!skipDate || (group.calendar_skip||'').split(',').includes(skipDate)}
-            onClick={()=>{edit('calendar_skip',[...(group.calendar_skip?group.calendar_skip.split(','):[]),skipDate].sort().join(','));chooseSkip('');}}>Skip Date</button>
+          <label className="block">Through Date · Optional
+            <input type="date" className="cmd-input w-full" id="hg-setting-through" min={skipDate} value={through} onChange={e=>chooseEnd(e.target.value)}/></label>
+          {skipDate && !range && <p role="status">Choose New Dates In Order. You Can Skip Up To 84 Days.</p>}
+          <button type="button" className="cmd-btn" disabled={!range}
+            onClick={()=>{edit('calendar_skip',range);chooseSkip('');chooseEnd('');}}>{through?'Skip Date Range':'Skip Date'}</button>
           {group.calendar_skip?.split(',').map(date=><button type="button" className="cmd-btn" key={date}
             onClick={()=>edit('calendar_skip',group.calendar_skip.split(',').filter(d=>d!==date).join(','))}>Remove Skip · {date}</button>)}
           <p>Skipping A Date Or Turning Scheduling Off Leaves Existing Games In Place. Change Them In Upcoming Games. Cancelled Dates Stay Skipped.</p>
         </details>;
+}
+function GameTemplates({user,group,events,restore,now,zone}) {
+  const [slots,show]=useState([]);
+  const [notice,say]=useState('');
+  useEffect(()=>{if(typeof window!=='undefined') show(readTemplates(window,user));},[user,now]);
+  const prior=previousCashGame(group,events,zone,now);
+  const defaults=gameDefaults(group);
+  function save(index,remove=false){
+    const ok=saveTemplate(window,user,group,index,remove);
+    show(readTemplates(window,user));
+    say(!ok?'Template Change Unconfirmed. Check Browser Storage.':remove?'Template Removed.':'Template Saved For One Hour.');
+  }
+  function card(values,index){
+    const changes=changesFor(group,values);
+    const changed=Object.keys(changes);
+    function review(){
+      if(index!=null){
+        const latest=readTemplates(window,user);
+        if(JSON.stringify(latest[index])!==JSON.stringify(slots[index])){
+          show(latest); say('Template Changed Or Expired. Review Again.'); return;
+        }
+      }
+      restore(changes);
+    }
+    return <>
+      <p>{Object.entries(values).map(([key,value])=>fields[key]+' · '+value).join(' · ')}</p>
+      {changed.map(key=><p key={key}>{fields[key]} · {defaults[key]??'Check Current Setting'} → {changes[key]}</p>)}
+      {changed.length?<button type="button" onClick={review}>{index==null?'Review Previous Game':'Review Template '+(index+1)}</button>:<p>No Comparable Changes</p>}
+    </>;
+  }
+  return <details className={styles.preview}>
+    <summary>Game Templates</summary>
+    <p>Save The Defaults Below For One Hour In This Tab. Review Them In Any Room You Own. Dates, Time Zones, Access And Existing Games Stay Unchanged.</p>
+    <p>Current Defaults · {Object.entries(defaults).map(([key,value])=>fields[key]+' · '+value).join(' · ')||'No Supported Defaults'}</p>
+    {notice && <p role="status">{notice}</p>}
+    {prior && <article><strong>Last Completed Cash Game · {prior.date}</strong>{card(prior.values)}</article>}
+    {[0,1,2].map(i=><article key={i}>
+      {slots[i] && <><strong>Template {i+1}</strong>{card(slots[i].values,i)}
+        <button type="button" onClick={()=>save(i,true)}>Remove Template {i+1}</button></>}
+      <button type="button" disabled={!Object.keys(defaults).length} onClick={()=>save(i)}>{(slots[i]?'Replace':'Save')+' Template '+(i+1)}</button>
+    </article>)}
+  </details>;
 }

@@ -1,4 +1,7 @@
-// Home Games Power Pack: pure, zero-dependency, non-cash logic for chip reconciliation,
+import { locationProblem } from './memberPrivacy.mjs';
+import { gameStart } from './playerSchedule.mjs';
+
+// Home Games Power Pack: pure, non-cash logic for chip reconciliation,
 // structured house rules, built-in #SMARTERDESIGN emblems, dynamic OG cards, webcal feeds,
 // attribution parsing, clock chimes, and persisted Game Night display preferences.
 
@@ -180,14 +183,18 @@ function escapeXml(value) {
  * Dynamic 1200x630 #SMARTERDESIGN OG Share Card SVG.
  * Never includes street addresses, coordinates, or invite codes.
  */
-export function buildHomeGameOgSvg({ name, area, schedule, stakes, openSeats }) {
+export function buildHomeGameOgSvg({ name, area, schedule, stakes, openSeats, closed }) {
+  if (locationProblem(name)) name=null;
+  if (locationProblem(area) || /\d/.test(area)) area=null;
+  if (locationProblem(stakes)) stakes=null;
+  if (locationProblem(schedule)) schedule=null;
   const safeName = escapeXml(String(name || 'Poker Home Game').slice(0, 48));
   const safeArea = escapeXml(String(area || 'General Area Only').slice(0, 48));
   const safeSchedule = escapeXml(String(schedule || 'Contact Host For Upcoming Dates').slice(0, 56));
   const safeStakes = escapeXml(String(stakes || 'Friendly Home Game').slice(0, 48));
-  const seatBadge = Number.isInteger(openSeats) && openSeats >= 0
-    ? (openSeats === 0 ? 'Waitlist Open' : `${openSeats} ${openSeats === 1 ? 'Seat' : 'Seats'} Open`)
-    : 'Free RSVP On Smarter.Poker';
+  const seatBadge = closed ? 'Registration Closed' : Number.isInteger(openSeats) && openSeats >= 0
+    ? (openSeats === 0 ? 'No Open Seats' : `${openSeats} ${openSeats === 1 ? 'Seat' : 'Seats'} Open`)
+    : 'Check Availability';
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
@@ -221,7 +228,8 @@ export function buildHomeGameOgSvg({ name, area, schedule, stakes, openSeats }) 
 export function buildGroupCalendarFeed({ group, events = [], baseUrl = 'https://smarter.poker' }) {
   const cleanIcs = (v) => String(v || '').replace(/[\r\n,;\\]/g, ' ').trim();
   const fmtUtc = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}T${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}00Z`;
-  const area = [group?.city, group?.state].filter(Boolean).join(', ') || 'General Area Only';
+  const area = [group?.city, group?.state].filter(value=>value && !/\d/.test(value) && !locationProblem(value)).join(', ') || 'General Area Only';
+  const groupName = locationProblem(group?.name) ? null : group?.name;
   const groupUrl = `${baseUrl.replace(/\/$/, '')}/hub/home-games/${encodeURIComponent(group?.slug || group?.id || '')}`;
   const stamp = fmtUtc(new Date());
 
@@ -231,24 +239,32 @@ export function buildGroupCalendarFeed({ group, events = [], baseUrl = 'https://
     'PRODID:-//Smarter.Poker//Home Games Live Feed//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${cleanIcs(group?.name || 'Smarter.Poker Home Game')}`,
+    `X-WR-CALNAME:${cleanIcs(groupName || 'Smarter.Poker Home Game')}`,
   ];
 
   for (const ev of Array.isArray(events) ? events : []) {
-    if (!ev || ev.status === 'cancelled' || ev.status === 'completed') continue;
-    const ms = Number(ev.startMs) || Date.parse(`${ev.scheduled_date}T${String(ev.start_time || '19:00').slice(0, 5)}:00Z`);
+    if (!ev || !['scheduled','confirmed'].includes(ev.status)) continue;
+    const ms = gameStart(ev,group?.timezone);
     if (!Number.isFinite(ms)) continue;
     const start = new Date(ms);
-    const end = new Date(ms + 4 * 3600000);
+    let endMs=null;
+    if (ev.end_time) {
+      const overnight=ev.end_time.slice(0,5)<(ev.start_time || '19:00').slice(0,5);
+      const day=overnight ? new Date(Date.parse(ev.scheduled_date+'T00:00:00Z')+86400000).toISOString().slice(0,10) : ev.scheduled_date;
+      endMs=gameStart({...ev,scheduled_date:day,start_time:ev.end_time},group?.timezone);
+    }
+    // Unknown duration must not imply that a player has committed to four hours.
+    const title=locationProblem(ev.title)?null:ev.title;
+    const details=[ev.game_type,ev.stakes].filter(value=>value && !locationProblem(value)).join(' ');
     lines.push(
       'BEGIN:VEVENT',
       `UID:sp-hg-ev-${cleanIcs(ev.id || ms)}@smarter.poker`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${fmtUtc(start)}`,
-      `DTEND:${fmtUtc(end)}`,
-      `SUMMARY:${cleanIcs(ev.title || group?.name || 'Home Game')}`,
+      ...(endMs>ms ? [`DTEND:${fmtUtc(new Date(endMs))}`] : []),
+      `SUMMARY:${cleanIcs(title || groupName || 'Home Game')}`,
       `LOCATION:${cleanIcs(area)}`,
-      `DESCRIPTION:${cleanIcs(`${ev.game_type || ''} ${ev.stakes || ''} | General Area Only. Contact Host Directly For Address. ${groupUrl}`)}`,
+      `DESCRIPTION:${cleanIcs(`${details} | General Area Only. Contact Host Directly For Address. ${groupUrl}`)}`,
       `URL:${groupUrl}`,
       'END:VEVENT',
     );

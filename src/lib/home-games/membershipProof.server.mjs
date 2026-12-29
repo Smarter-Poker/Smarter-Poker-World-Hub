@@ -12,7 +12,7 @@ function sign(secret, row, expiry) {
 }
 
 function approved(row) {
-  return row?.status === 'approved' && row.group_id && row.id && row.user_id;
+  return row?.status === 'approved' && !row.banned_at && !row.is_roster_only && row.group_id && row.id && row.user_id;
 }
 
 export function membershipProof(secret, row, now) {
@@ -37,12 +37,12 @@ export async function checkMembership(db, actor, groupId, membershipId, code, ke
   if (group.error) throw group.error;
   if (!actor || group.data?.id !== groupId || group.data.is_active !== true) return null;
   if (code !== undefined && group.data.owner_id !== actor) {
-    const viewer = await db.from('commander_home_members').select('status, role')
+    const viewer = await db.from('commander_home_members').select('status, role, banned_at, is_roster_only')
       .eq('group_id',groupId).eq('user_id',actor).maybeSingle();
     if (viewer.error) throw viewer.error;
-    if (viewer.data?.status !== 'approved' || viewer.data.role !== 'admin') return null;
+    if (viewer.data?.status !== 'approved' || viewer.data.role !== 'admin' || viewer.data.banned_at || viewer.data.is_roster_only) return null;
   }
-  let query = db.from('commander_home_members').select('id, user_id, group_id, joined_at, status')
+  let query = db.from('commander_home_members').select('id, user_id, group_id, joined_at, status, banned_at, is_roster_only')
     .eq('group_id',groupId).eq('id',membershipId);
   if (code === undefined) query = query.eq('user_id',actor);
   const { data: row, error } = await query.maybeSingle();

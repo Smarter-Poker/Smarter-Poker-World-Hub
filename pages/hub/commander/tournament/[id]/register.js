@@ -13,6 +13,8 @@ import { supabase } from '../../../../../src/lib/supabase';
 import { getAccessToken, getAuthUser, getFreshAccessToken } from '../../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
+import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
 import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
 import {
   resolveTournamentVenue,
@@ -29,6 +31,7 @@ const parseBlinds = (raw) => {
 export default function TournamentRegisterPage() {
   const router = useRouter();
   const { id } = router.query;
+  const { t } = usePlayerLocale();
 
   const [tournament, setTournament] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -257,17 +260,20 @@ export default function TournamentRegisterPage() {
                     <Trophy className="w-6 h-6" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <h1>Tournament Registration</h1>
+                    <h1>{t('trn_reg_title')}</h1>
                   </div>
                 </div>
               </div>
             </header>
             <main className="max-w-lg mx-auto px-4 py-12 text-center space-y-4">
+              <div className="flex justify-end">
+                <PlayerLocaleSwitcher />
+              </div>
               <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto" />
-              <h2 className="text-xl font-semibold text-white">Tournament Not Found</h2>
+              <h2 className="text-xl font-semibold text-white">{t('trn_clock_not_found')}</h2>
               <div>
                 <Link href="/hub/daily-tournaments" className="inline-flex items-center px-4 py-2.5 rounded-lg bg-[#0369A1] text-white text-sm font-semibold hover:opacity-90">
-                  Browse Daily Tournaments
+                  {t('trn_clock_browse_daily')}
                 </Link>
               </div>
             </main>
@@ -339,7 +345,7 @@ export default function TournamentRegisterPage() {
                   )}
                   {id && (
                     <Link href={`/hub/commander/tournament/${encodeURIComponent(String(id))}/clock`} className="text-[#9FB3C8] hover:text-white underline">
-                      Live Clock
+                      {t('trn_reg_live_clock')}
                     </Link>
                   )}
                 </div>
@@ -349,7 +355,10 @@ export default function TournamentRegisterPage() {
         </header>
 
         {/* Content */}
-        <main className="max-w-lg mx-auto px-4">
+        <main className="max-w-lg mx-auto px-4 py-4">
+          <div className="flex justify-end mb-3">
+            <PlayerLocaleSwitcher />
+          </div>
           {isOfflineCached && (
             <div role="status" className="mb-3 px-4 py-2 rounded-lg bg-[#1E293B] border border-[#445E77] text-[#9FB3C8] text-center text-xs font-semibold">
               Offline: Showing Last Synced Details
@@ -373,12 +382,12 @@ export default function TournamentRegisterPage() {
                   isAlternate ? (
                     <span className="flex items-center gap-1 text-[#22D3EE] text-sm font-medium">
                       <Users className="w-4 h-4" />
-                      On Alternates List
+                      {t('trn_reg_alternates_badge')}
                     </span>
                   ) : (
                     <span className="flex items-center gap-1 text-[#10B981] text-sm font-medium">
                       <CheckCircle className="w-4 h-4" />
-                      Registered
+                      {t('trn_reg_registered_badge')}
                     </span>
                   )
                 )}
@@ -389,12 +398,12 @@ export default function TournamentRegisterPage() {
             <div className="p-4 space-y-4">
               <DetailRow
                 icon={Calendar}
-                label="Start Time"
+                label={t('trn_reg_start_time')}
                 value={formatDate(tournament.scheduled_start)}
               />
               <DetailRow
                 icon={DollarSign}
-                label="Buy-In"
+                label={t('trn_reg_buyin')}
                 value={
                   (tournament.buyin_amount ?? 0) === 0 && (tournament.buyin_fee ?? 0) === 0
                     ? 'Freeroll'
@@ -403,17 +412,17 @@ export default function TournamentRegisterPage() {
               />
               <DetailRow
                 icon={Users}
-                label="Entries"
+                label={t('trn_reg_entries')}
                 value={`${tournament.current_entries || 0}${tournament.max_entries ? ` / ${tournament.max_entries}` : ''} Players`}
               />
               <DetailRow
                 icon={Trophy}
-                label="Prize Pool"
+                label={t('trn_reg_prize_pool')}
                 value={formatTournamentPrizePool(tournament)}
               />
               <DetailRow
                 icon={Clock}
-                label="Starting Stack"
+                label={t('trn_reg_starting_stack')}
                 value={Number(tournament.starting_chips) > 0 ? `${Number(tournament.starting_chips).toLocaleString('en-US')} Chips` : 'TBD'}
               />
             </div>
@@ -471,7 +480,7 @@ export default function TournamentRegisterPage() {
                       disabled={registering || isOfflineCached}
                       className="cmd-btn cmd-btn-danger w-full h-12 disabled:opacity-50"
                     >
-                      {registering ? 'Processing...' : isAlternate ? 'Leave Alternates List' : 'Cancel Registration'}
+                      {registering ? 'Processing...' : isAlternate ? t('trn_reg_leave_alternates') : t('trn_reg_cancel_btn')}
                     </button>
                   )}
                 </div>
@@ -498,19 +507,19 @@ export default function TournamentRegisterPage() {
                     ) : isFull ? (
                       <>
                         <Users className="w-5 h-5" />
-                        Join Alternates List
+                        {t('trn_reg_join_alternates')}
                       </>
                     ) : (
                       <>
                         <Trophy className="w-5 h-5" />
-                        Register Now
+                        {t('trn_reg_register_now')}
                       </>
                     )}
                   </button>
                 </div>
               ) : (
                 <div className="p-4 bg-[#0D192E] rounded-lg text-center">
-                  <p className="font-medium text-[#9FB3C8]">Registration Closed</p>
+                  <p className="font-medium text-[#9FB3C8]">{t('trn_reg_closed')}</p>
                 </div>
               )}
             </div>
@@ -539,7 +548,7 @@ export default function TournamentRegisterPage() {
             });
             return (
               <div className="mt-6 cmd-panel p-4">
-                <h3 className="font-semibold text-white mb-3">Blind Structure</h3>
+                <h3 className="font-semibold text-white mb-3">{t('trn_reg_blind_structure')}</h3>
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {numbered.slice(0, 10).map(({ level, displayNumber }, idx) => (
                     <div

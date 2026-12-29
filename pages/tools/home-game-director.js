@@ -44,6 +44,8 @@ import {
   settleHomeGameCashLedger,
   drawHomeGameSeats,
   formatCashLedgerCsv,
+  calculateHomeGameBountyPayouts,
+  formatTournamentRecapText,
 } from '../../src/lib/home-games/homeGameSolvers.mjs';
 import { safeCopyToClipboard } from '../../src/lib/clipboard';
 
@@ -165,6 +167,10 @@ export default function HomeGameDirectorPage({
   const [maxSeatsPerTable, setMaxSeatsPerTable] = useState(9);
   const [seatSeed, setSeatSeed] = useState(1);
   const [copiedSeats, setCopiedSeats] = useState(false);
+  const [copiedShareUrl, setCopiedShareUrl] = useState(false);
+  const [bountyPerEntry, setBountyPerEntry] = useState(10);
+  const [finisherNames, setFinisherNames] = useState(['Alex', 'Jordan', 'Taylor', 'Morgan']);
+  const [copiedRecap, setCopiedRecap] = useState(false);
 
   const playClockAlert = (levelObj, isWarning = false) => {
     if (!soundEnabled || typeof window === 'undefined') return;
@@ -246,6 +252,16 @@ export default function HomeGameDirectorPage({
     if (ok) {
       setCopiedSeats(true);
       setTimeout(() => setCopiedSeats(false), 2500);
+    }
+  };
+
+  const handleCopyLiveTableLink = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
+    const url = `${origin}/tools/home-game-director?players=${players}&buyin=${buyin}&rebuys=${rebuys}&addons=${addons}&stack=${stack}&levelMins=${levelMins}&currency=${currency}`;
+    const ok = await safeCopyToClipboard(url);
+    if (ok) {
+      setCopiedShareUrl(true);
+      setTimeout(() => setCopiedShareUrl(false), 2500);
     }
   };
 
@@ -560,6 +576,14 @@ export default function HomeGameDirectorPage({
               >
                 Reset Saved Game
               </button>
+              <button
+                type="button"
+                data-testid="copy-live-table-share-link"
+                className="sd-button"
+                onClick={handleCopyLiveTableLink}
+              >
+                {copiedShareUrl ? 'Copied Table Link!' : 'Copy Live Table Share Link'}
+              </button>
             </div>
           </div>
 
@@ -857,6 +881,107 @@ export default function HomeGameDirectorPage({
             </div>
           </section>
         )}
+
+        {!isEmbed && (
+          <section
+            id="tournament-recap"
+            data-testid="home-game-tournament-recap-bounty"
+            className="sd-panel sd-tool-panel"
+            aria-label="Tournament Finisher Recap & Knockout Bounty Calculator"
+          >
+            <h2 className="sd-section-title">
+              Tournament Finisher Recap &amp; Knockout Bounty Split ({currency})
+            </h2>
+            <p className="sd-tool-note">
+              Enter Finishing Player Names And Optional Bounty Per Entry To Split Main Prize Pool Vs. Knockout Bounties And Copy A Clean League Recap.
+            </p>
+            <div className="sd-tool-fields">
+              <label className="sd-field">
+                <span className="sd-field-label">Bounty Portion Per Entry ({HOME_GAME_CURRENCIES[currency]?.symbol || '$'})</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={bountyPerEntry}
+                  onChange={(e) => setBountyPerEntry(e.target.value)}
+                />
+              </label>
+              {metrics.payouts.slice(0, 4).map((p, idx) => (
+                <label key={`fin-${p.place}`} className="sd-field">
+                  <span className="sd-field-label">{p.place} Winner ({formatHomeGameMoney(p.amount, currency)})</span>
+                  <input
+                    className="sd-input"
+                    type="text"
+                    value={finisherNames[idx] || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFinisherNames((prev) => {
+                        const next = [...prev];
+                        next[idx] = val;
+                        return next;
+                      });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {(() => {
+              const bountySplit = calculateHomeGameBountyPayouts({
+                entries: metrics.safePlayers + metrics.safeRebuys + metrics.safeAddons,
+                buyIn: metrics.safeBuyin,
+                bountyPerEntry,
+                currency,
+              });
+              const recapText = formatTournamentRecapText({
+                players: metrics.safePlayers,
+                buyIn: metrics.safeBuyin,
+                rebuys: metrics.safeRebuys,
+                addons: metrics.safeAddons,
+                prizePool: metrics.totalPrizePool,
+                payouts: metrics.payouts,
+                finishers: finisherNames,
+                currency,
+              });
+              return (
+                <>
+                  <div className="sd-tool-metrics">
+                    <div className="sd-metric">
+                      <span className="sd-metric-label">Main Prize Pool</span>
+                      <span className="sd-metric-value sd-emphasis">{bountySplit.formattedMainPool}</span>
+                      <span className="sd-metric-note">{bountySplit.entries} Entries @ {formatHomeGameMoney(bountySplit.mainPerEntry, currency)} Main</span>
+                    </div>
+                    <div className="sd-metric">
+                      <span className="sd-metric-label">Knockout Bounty Pool</span>
+                      <span className="sd-metric-value">{bountySplit.formattedBountyPool}</span>
+                      <span className="sd-metric-note">{bountySplit.entries} Bounties @ {formatHomeGameMoney(bountySplit.bountyPerEntry, currency)} Each</span>
+                    </div>
+                  </div>
+                  <div className="sd-tool-links">
+                    <button
+                      type="button"
+                      data-testid="copy-tournament-recap-btn"
+                      className="sd-button sd-primary"
+                      onClick={async () => {
+                        const ok = await safeCopyToClipboard(recapText);
+                        if (ok) {
+                          setCopiedRecap(true);
+                          setTimeout(() => setCopiedRecap(false), 2500);
+                        }
+                      }}
+                    >
+                      {copiedRecap ? 'Copied Tournament Recap!' : 'Copy WhatsApp/SMS Tournament Recap'}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </section>
+        )}
+
+        <p data-testid="print-attribution-footer" className="sd-tool-note">
+          Live Blind Clock, Chip Setup &amp; Free Local Home Games On Smarter.Poker
+        </p>
 
         <style jsx global>{`
             @media print {

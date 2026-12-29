@@ -15,21 +15,35 @@
 
 let twilioClient = null;
 
+const MAX_TWILIO_SMS_BODY = 1550;
+const US_TOLL_FREE_RE = /^\+1(800|833|844|855|866|877|888)\d{7}$/;
+const PERMANENT_TWILIO_ERROR_CODES = new Set([21211, 21408, 21610, 21612, 21614, 30003, 30004, 30005, 30006]);
+const SUPPRESSIBLE_TWILIO_ERROR_CODES = new Set([21211, 21610, 21614, 30004, 30005, 30006]);
+
+function isUsTollFreeNumber(e164) {
+  return US_TOLL_FREE_RE.test(String(e164 || '').trim());
+}
+
+function truncateSmsBody(body, maxLen = MAX_TWILIO_SMS_BODY) {
+  const text = String(body ?? '');
+  if (text.length <= maxLen) return text;
+  return `${text.slice(0, maxLen - 3)}...`;
+}
+
 // Initialize Twilio client
 async function getClient() {
   if (twilioClient) return twilioClient;
 
-  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
+  const sid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const token = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  if (!sid || !token) {
     console.warn('Twilio credentials not configured - SMS disabled');
     return null;
   }
 
   try {
     const twilio = await import('twilio');
-    twilioClient = twilio.default(
-      process.env.TWILIO_ACCOUNT_SID,
-      process.env.TWILIO_AUTH_TOKEN
-    );
+    twilioClient = twilio.default(sid, token);
     return twilioClient;
   } catch (err) {
     console.warn('Failed to initialize Twilio:', err.message);
@@ -101,12 +115,80 @@ export async function isSmsNumberSuppressed(phone, options = {}) {
 }
 
 /**
+ * Best-effort record of a synchronous Twilio permanent recipient rejection
+ * (21211, 21610, 21614, 30004, 30005, 30006) into sms_delivery_receipts so
+ * trg_sms_receipt_suppresses_refused_number suppresses the number immediately.
+ */
+async function recordSyncRejectionReceipt(formattedPhone, code, message, options = {}) {
+  const numCode = Number(code);
+  if (!Number.isFinite(numCode) || !SUPPRESSIBLE_TWILIO_ERROR_CODES.has(numCode)) return;
+
+  const sid = `sync-reject-${numCode}-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+  const row = {
+    sid,
+    to_number: String(formattedPhone).slice(0, 32),
+    status: 'failed',
+    error_code: numCode,
+    error_message: String(message || '').slice(0, 300) || null,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (options.sb && typeof options.sb.from === 'function') {
+    try {
+      await options.sb.from('sms_delivery_receipts').upsert(row, { onConflict: 'sid' });
+    } catch {
+      // best-effort
+    }
+    return;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  if (!supabaseUrl || !serviceKey || typeof fetchImpl !== 'function') return;
+
+  try {
+    await fetchImpl(
+      `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/sms_delivery_receipts?on_conflict=sid`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify(row),
+        signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(5000) : undefined,
+      },
+    );
+  } catch {
+    // best-effort
+  }
+}
+
+/**
  * Send an SMS message
  */
 export async function sendSMS(to, body, options = {}) {
   const formattedPhone = formatPhoneNumber(to);
   if (!formattedPhone) {
-    return { success: false, reason: 'Invalid phone number' };
+    return {
+      success: false,
+      permanent: true,
+      code: 'INVALID_PHONE',
+      reason: 'permanent: invalid or fictional phone number',
+    };
+  }
+
+  const fromNumber = String(options.from || process.env.TWILIO_PHONE_NUMBER || '').trim();
+  if (fromNumber && isUsTollFreeNumber(fromNumber) && !formattedPhone.startsWith('+1')) {
+    return {
+      success: false,
+      permanent: true,
+      code: 'TOLL_FREE_UNSUPPORTED_REGION',
+      reason: 'permanent: US toll-free sender cannot text non-NANP destination',
+    };
   }
 
   const suppressed = typeof options.isSuppressed === 'function'
@@ -116,6 +198,7 @@ export async function sendSMS(to, body, options = {}) {
     return {
       success: false,
       suppressed: true,
+      permanent: true,
       reason: 'Recipient number is permanently carrier-suppressed',
     };
   }
@@ -128,8 +211,8 @@ export async function sendSMS(to, body, options = {}) {
 
   try {
     const message = await client.messages.create({
-      body,
-      from: options.from || process.env.TWILIO_PHONE_NUMBER,
+      body: truncateSmsBody(body),
+      from: fromNumber,
       to: formattedPhone,
       statusCallback: options.statusCallback || smsStatusCallbackUrl(),
     });
@@ -140,36 +223,54 @@ export async function sendSMS(to, body, options = {}) {
       status: message.status
     };
   } catch (err) {
-    console.warn('SMS send error:', err.message);
-    return { success: false, reason: err.message };
+    const code = Number.isFinite(Number(err?.code)) ? Number(err.code) : null;
+    const permanent = code !== null && PERMANENT_TWILIO_ERROR_CODES.has(code);
+    if (code !== null && SUPPRESSIBLE_TWILIO_ERROR_CODES.has(code)) {
+      await recordSyncRejectionReceipt(formattedPhone, code, err?.message, options);
+    }
+    console.warn('SMS send error:', err?.message || err);
+    return {
+      success: false,
+      code,
+      permanent,
+      reason: err?.message || String(err),
+    };
   }
 }
 
 /**
- * Format phone number to E.164 format
+ * Format phone number to E.164 format, rejecting fictional NANP 555 test
+ * numbers, invalid NPA/NXX prefixes, trunk-zero numbers, and all-same-digit junk.
  */
-function formatPhoneNumber(phone) {
+export function formatPhoneNumber(phone) {
   if (!phone) return null;
 
   // Remove all non-numeric characters
-  const digits = phone.replace(/\D/g, '');
+  const digits = String(phone).replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('0')) return null;
+  if (digits.length < 10 || digits.length > 15) return null;
+  if (/^(\d)\1+$/.test(digits)) return null;
 
-  // US number without country code
+  let normalized;
   if (digits.length === 10) {
-    return `+1${digits}`;
+    normalized = `+1${digits}`;
+  } else if (digits.length === 11 && digits.startsWith('1')) {
+    normalized = `+${digits}`;
+  } else {
+    normalized = `+${digits}`;
   }
 
-  // Already has country code
-  if (digits.length === 11 && digits.startsWith('1')) {
-    return `+${digits}`;
+  if (normalized.startsWith('+1')) {
+    if (normalized.length !== 12) return null;
+    const npa = normalized.slice(2, 5);
+    const nxx = normalized.slice(5, 8);
+    if (npa[0] < '2' || nxx[0] < '2') return null;
+    if (npa === '555') return null;
+    if (/^(\d)\1{9}$/.test(normalized.slice(2))) return null;
   }
 
-  // International number
-  if (digits.length > 10) {
-    return `+${digits}`;
-  }
-
-  return null;
+  return normalized;
 }
 
 // ==================

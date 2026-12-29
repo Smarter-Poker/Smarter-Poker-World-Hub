@@ -681,12 +681,12 @@ test('Phase 3 bar_leagues 7th vertical, multi-table seat balancer & table-break 
   }
 });
 
-test('Phase 3 end-to-end hardening: 83 MCP tools, SSR unfurling, Markdown noindex+canonical headers, auth conversion hook, Resend suppression schema, 5m receipt cooldown, and firstTouch UTM fallback', async () => {
-  // 1. 83 MCP tools live execution + per-state guide URL
+test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noindex+canonical headers, auth conversion hook, Resend suppression schema, 5m receipt cooldown, and firstTouch UTM fallback', async () => {
+  // 1. 84 MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 83);
-  assert.equal(MCP_TOOLS.length, 83);
+  assert.equal(MCP_TOOLS_COUNT, 84);
+  assert.equal(MCP_TOOLS.length, 84);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',

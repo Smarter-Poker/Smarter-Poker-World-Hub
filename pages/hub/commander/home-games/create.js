@@ -63,6 +63,8 @@ import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mj
 import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../../../../src/lib/home-games/tournamentPublication.mjs';
 
 const GAME_TYPES = [
@@ -115,6 +117,9 @@ export default function CreateHomeGamePage() {
 
 function SetupWizard({owner}) {
   const router = useRouter();
+  const localeApi = usePlayerLocale({});
+  const tx = (key, fallback, vars = null) =>
+    typeof localeApi?.t === 'function' ? localeApi.t(key, vars) : fallback;
 
   const [step, setStep] = useState(1);
   // Host Terms must be agreed on the Ready step before the group is created.
@@ -870,9 +875,9 @@ function SetupWizard({owner}) {
         <header className="cmd-header-full">
           <div className="max-w-2xl mx-auto px-4 py-4 sm:py-5 flex items-center gap-3">
             <div className="min-w-0">
-              <h1>Host A Home Game</h1>
+              <h1>{tx('hg_create_title', 'Host A Home Game')}</h1>
               <p className="text-sm">
-                {step <= WIZARD_STEPS.length ? `Step ${step} Of ${WIZARD_STEPS.length} · ${WIZARD_STEPS[step-1]}` : 'Schedule First Game'}
+                {step <= WIZARD_STEPS.length ? `Step ${step} Of ${WIZARD_STEPS.length} · ${WIZARD_STEPS[step-1]}` : tx('hg_create_schedule_first', 'Schedule First Game')}
               </p>
             </div>
           </div>
@@ -982,6 +987,9 @@ function SetupWizard({owner}) {
 
         {/* Form Content */}
         <main className="max-w-2xl mx-auto px-4 py-6">
+          <div className="flex justify-end mb-4">
+            <PlayerLocaleSwitcher />
+          </div>
           {/* Dan-fix/error-visibility (2026-05-11): wrap the error banner with
               a ref so handleSubmit can scrollIntoView on failure. On step 3 the
               error renders at the top of <main> but the user is typically
@@ -999,11 +1007,11 @@ function SetupWizard({owner}) {
           )}
 
           {step<=WIZARD_STEPS.length && <section className="cmd-panel p-4 mb-4 space-y-3" aria-label="Setup Checklist">
-            <h2 className="font-semibold text-white">Setup Checklist</h2>
+            <h2 className="font-semibold text-white">{tx('hg_create_checklist_title', 'Setup Checklist')}</h2>
             {saved ? <>
               <p>{saved.pending?'Creation Not Confirmed. Check Your Dashboard Before Starting Over.':(saved.fromServer?'Resume The Setup Draft From Your Account?':'Resume Your Setup Draft?')} · {new Date(saved.savedAt).toLocaleString()}</p>
               {saved.pending ? <a className="cmd-btn cmd-btn-primary" href="/hub/commander/home-games">Review My Home Games</a> :
-                <button type="button" className="cmd-btn cmd-btn-primary" onClick={resumeSetup}>Resume Draft</button>}
+                <button type="button" className="cmd-btn cmd-btn-primary" onClick={resumeSetup}>{tx('hg_create_resume_draft', 'Resume Draft')}</button>}
             </> : <>
               <p>{formData.name.trim()?'Name Ready':'Add Name'} · {step>=2 && isStep2Valid()?'Game Setup Ready':'Review Game Setup'} · {formData.profile_photo_url?'Logo Ready':'Upload Logo'}</p>
               <button className="cmd-btn cmd-btn-secondary" type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(!previewOpen)}>
@@ -1013,7 +1021,7 @@ function SetupWizard({owner}) {
               {previewOpen && step===6 && <a className="cmd-btn" href="#player-preview">View Preview Below</a>}
             </>}
             {owner && <p className="text-sm text-[#BDD0E2]">Drafts Save On This Device And To Your Account, So You Can Finish On Another Device. Street Addresses Are Never Saved In A Draft. Avoid Private Details In Names.</p>}
-            {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={requestDiscardSetup}>Discard Draft</button>}
+            {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={requestDiscardSetup}>{tx('hg_create_discard_draft', 'Discard Draft')}</button>}
             {confirmDiscardOpen && (
               <div role="dialog" aria-modal="true" aria-label="Confirm Discard Draft" className="rounded-xl border border-[#EF4444]/40 bg-[#0A1829] p-4 space-y-3">
                 <p className="text-sm font-medium text-[#F2F7FF]">Discard This Local Setup Draft? This Does Not Delete Any Created Group.</p>
@@ -1032,11 +1040,11 @@ function SetupWizard({owner}) {
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
                   <Home className="w-5 h-5 text-[#22D3EE]" />
-                  Name Your Game
+                  {tx('hg_create_name_heading', 'Name Your Game')}
                 </h2>
                 <div className="flex flex-wrap gap-2">
-                  <a href="/hub/home-games/host-guide" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">Host Guide</a>
-                  <a href="/club-commander/home-game-templates" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">Rules And Invite Templates</a>
+                  <a href="/hub/home-games/host-guide" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">{tx('hg_create_host_guide', 'Host Guide')}</a>
+                  <a href="/club-commander/home-game-templates" target="_blank" rel="noreferrer" className="cmd-btn cmd-btn-secondary">{tx('hg_create_templates', 'Rules And Invite Templates')}</a>
                 </div>
 
                 <div>

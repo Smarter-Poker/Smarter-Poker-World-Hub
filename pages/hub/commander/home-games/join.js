@@ -27,6 +27,8 @@ import { Loader2 } from 'lucide-react';
 import {supabase} from '../../../../src/lib/supabase';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
@@ -35,6 +37,9 @@ import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.
 
 export default function JoinHomeGame() {
   const router = useRouter();
+  const localeApi = usePlayerLocale({});
+  const tx = (key, fallback, vars = null) =>
+    typeof localeApi?.t === 'function' ? localeApi.t(key, vars) : fallback;
   const [pass,setPass]=useState('');
   const [requestCode,setRequestCode]=useState('');
   const [joinedGroup,setJoinedGroup]=useState('');
@@ -209,20 +214,23 @@ export default function JoinHomeGame() {
       <SEOHead title="Join Home Game" description="Smarter.Poker" noindex={true} />
       <div className="cmd-page flex items-center justify-center px-4" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         <main className="cmd-panel hg-join max-w-md w-full text-center p-5">
+          <div className="flex justify-end mb-3">
+            <PlayerLocaleSwitcher />
+          </div>
           {(authChecking || state === 'idle' || state === 'joining') && (
             <>
-              <h1 className="text-xl font-semibold text-white mb-2">Joining The Game</h1>
+              <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_join_joining_title', 'Joining The Game')}</h1>
               <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE] mx-auto mb-4" aria-hidden="true" />
-              <p className="text-sm text-[#9FB3C8]" role="status" aria-live="polite">Redeeming Your Invite Code…</p>
+              <p className="text-sm text-[#9FB3C8]" role="status" aria-live="polite">{tx('hg_join_redeeming', 'Redeeming Your Invite Code...')}</p>
             </>
           )}
 
           {state==='age' && <>
-            <h1 className="text-xl font-semibold text-white mb-2">Confirm Your Age</h1>
+            <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_join_confirm_age_title', 'Confirm Your Age')}</h1>
             <p className="text-sm text-[#9FB3C8] mb-4">Home Games Are For Adults Only. Confirm Once To Request A Seat.</p>
             <div className="mb-4"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
             {message && <p className="text-sm text-[#F87171] mb-4" role="alert">{message}</p>}
-            <button type="button" className="cmd-btn cmd-btn-primary px-4 h-11" disabled={!ageConfirmed} onClick={() => doJoin(true)}>Confirm And Continue</button>
+            <button type="button" className="cmd-btn cmd-btn-primary px-4 h-11" disabled={!ageConfirmed} onClick={() => doJoin(true)}>{tx('hg_join_confirm_continue', 'Confirm And Continue')}</button>
           </>}
           {state==='consent' && <>
             <h1>One-Time Home Game Invitation</h1>
@@ -231,52 +239,52 @@ export default function JoinHomeGame() {
           </>}
           {state === 'pending' && (
             <>
-              <h1 className="text-xl font-semibold text-white mb-2">Request Sent</h1>
+              <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_join_request_sent', 'Request Sent')}</h1>
               {requestCode&&<details><summary>Ask A Member For A Referral</summary>
                 <p>Share This Code Privately With A Member You Know. They Can Recommend You Under Game Night Tools. Host Approval Still Applies.</p>
                 <input className="cmd-input w-full" readOnly aria-label="Request Code" value={requestCode} onFocus={e=>e.currentTarget.select()}/>
               </details>}
               <p className="text-sm text-[#9FB3C8] mb-6">{message}</p>
               <button type="button" onClick={goToGroup} className="cmd-btn cmd-btn-primary px-4 h-11">
-                View The Game
+                {tx('hg_join_view_game', 'View The Game')}
               </button>
             </>
           )}
 
           {state === 'joined' && (
             <>
-              <h1 className="text-xl font-semibold text-white mb-2">You Are In</h1>
+              <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_join_you_are_in', 'You Are In')}</h1>
               <p className="text-sm text-[#9FB3C8] mb-6">{message}</p>
               <button type="button" onClick={goToGroup} className="cmd-btn cmd-btn-primary px-4 h-11">
-                Go To The Game
+                {tx('hg_join_go_to_game', 'Go To The Game')}
               </button>
             </>
           )}
 
           {state === 'error' && (
             <>
-              <h1 className="text-xl font-semibold text-white mb-2">Could Not Join</h1>
+              <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_join_could_not_join', 'Could Not Join')}</h1>
               <p className="text-sm text-[#9FB3C8] mb-6">{message}</p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button type="button" onClick={() => doJoin()} className="cmd-btn cmd-btn-secondary px-4 h-11">
-                  Try Again
+                  {tx('hg_join_try_again', 'Try Again')}
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push('/hub/home-games')}
                   className="cmd-btn cmd-btn-primary px-4 h-11"
                 >
-                  Browse Home Games
+                  {tx('hg_join_browse_games', 'Browse Home Games')}
                 </button>
               </div>
             </>
           )}
           {state === 'unknown' && (
             <>
-              <h1 className="text-xl font-semibold text-white mb-2">Membership Not Confirmed</h1>
+              <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_join_not_confirmed', 'Membership Not Confirmed')}</h1>
               <p className="text-sm text-[#9FB3C8] mb-6" role="status">{message}</p>
               <button type="button" onClick={() => router.push('/hub/commander/home-games')} className="cmd-btn cmd-btn-primary px-4 h-11">
-                Review My Home Games
+                {tx('hg_join_review_my_games', 'Review My Home Games')}
               </button>
             </>
           )}

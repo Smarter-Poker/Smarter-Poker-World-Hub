@@ -167,6 +167,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
       />
       <Head>
         <link rel="alternate" type="application/rss+xml" title="Smarter.Poker US Home Games Directory RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
+        <link rel="alternate" type="application/feed+json" title="Smarter.Poker US Home Games Directory JSON Feed Feed" href="https://smarter.poker/api/feeds/home-games.json" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

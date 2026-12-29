@@ -423,6 +423,12 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           title="Poker Home Games Near Me RSS - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Poker Home Games Near Me JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
       </Head>
 
       <PokerNearMeFamilyNav className="pnm-family-nav--standalone" />

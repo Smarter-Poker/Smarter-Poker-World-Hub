@@ -27,6 +27,13 @@ const REDACTIONS = [
 
 export function redactMessage(value) {
   let text = typeof value === 'string' ? value : value && typeof value.message === 'string' ? value.message : String(value ?? '');
+  // Do not try to retain fragments of a location, a signed link or a
+  // short invitation in a support report. Check before truncating.
+  if (text.length>4096) return '[private]';
+  if (/%[0-9a-f]{2}/i.test(text)) {
+    try { text = decodeURIComponent(text); } catch { return '[private]'; }
+  }
+  if (/\b(?:address|directions|latitude|longitude|coordinates?|door\s*code|gate\s*code|passcode|invite(?:_code)?|invitation|bearer|authorization|cookie|password|access_token|refresh_token|secret)\b|(?:^|[?&#\s])(?:pass|code|pin|key|token)\s*[:=]|\b\d{1,6}\s+(?:[\w.'-]+\s+){1,6}(?:street|st|ave(?:nue)?|drive|dr|road|rd|lane|ln|blvd|boulevard|way|court|ct|place|pl|trail|parkway|pkwy)\b|\d{1,3}\.\d{3,}\s*[, ]\s*-?\d{1,3}\.\d{3,}|\/(?:home-games?|join|invite)\//i.test(text)) return '[private]';
   for (const [pattern, replacement] of REDACTIONS) text = text.replace(pattern, replacement);
   text = text.replace(/\s+/g, ' ').trim();
   return text.length > MAX_ERROR_LENGTH ? `${text.slice(0, MAX_ERROR_LENGTH - 3)}...` : text;
@@ -35,6 +42,7 @@ export function redactMessage(value) {
 // Keeps the last MAX_ERRORS redacted messages. Redaction happens on entry, so
 // the raw text is never held.
 export function createErrorBuffer(limit = MAX_ERRORS) {
+  limit = Number.isInteger(limit) ? Math.max(0, Math.min(limit, MAX_ERRORS)) : MAX_ERRORS;
   const items = [];
   return {
     push(error) {
