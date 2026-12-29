@@ -162,6 +162,9 @@ JOB_TIMEOUTS = {
     '/api/news/magazine?action=monthly_release': 300,   # the 1st: publishes online only when the quality gate passes; never emails
     '/api/news/magazine?action=daily_refresh':   300,   # feature wire + live edition rebuild
     '/api/news/magazine?action=release_preflight': 120, # last days of the month: release check, admins belled; read-only
+    '/api/cron/live-reminders?mode=growth-events': 90,
+    '/api/cron/live-reminders?mode=growth-harvester': 90,
+    '/api/cron/live-reminders?mode=growth-morning-playbook': 90,
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -1057,6 +1060,10 @@ ALL_CRONS = [
     # winter, an hour later in summer. The database allows one a player a day, so
     # the second run only reaches whoever the first did not.
     ('/api/cron/live-reminders?mode=micro-tasks', dict(hour='23,0', minute=11)),
+    # Growth Lead Engine Phase 4 multiplexed lifecycle, public harvester & 8 AM CT morning playbook
+    ('/api/cron/live-reminders?mode=growth-events', dict(minute='14,44')),
+    ('/api/cron/live-reminders?mode=growth-harvester', dict(minute=26)),
+    ('/api/cron/live-reminders?mode=growth-morning-playbook', dict(hour=8, minute=0, timezone='America/Chicago')),
     # STREAM-POLISH-R4 STORY-EXPIRY-1: hard-delete stories whose
     # expires_at + 24h grace has elapsed. Audit found ~23k expired
     # rows accumulated because nothing was actually deleting them.

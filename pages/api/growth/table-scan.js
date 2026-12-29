@@ -17,6 +17,7 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
   calculateHomeGamePlan,
   evaluateCaptureBotSignals,
@@ -25,13 +26,59 @@ import {
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import { sendInstantOwnerWhaleAlert } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { vapidConfig } from '../../../src/lib/push/web-push.js';
 import { validatePushEndpoint, validatePushKeys } from '../../../src/lib/push/push-endpoint.js';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const HOT_RETURN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+const REENGAGE_BUMP_COOLDOWN_MS = 10 * 60 * 1000;
 const PUBLIC_CLOCK_COLUMNS =
   'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, updated_at';
+
+async function recordHostHotReturnBestEffort(adm, hostRow) {
+  if (!adm || !hostRow?.id || hostRow.converted_user_id) return;
+  const createdMs = Date.parse(hostRow.created_at || '');
+  const nowMs = Date.now();
+  if (!Number.isFinite(createdMs) || nowMs - createdMs < HOT_RETURN_MIN_AGE_MS) return;
+
+  const tc =
+    hostRow.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
+      ? hostRow.tool_config
+      : {};
+  const lastReengagedMs = tc.lastReengagedAt ? Date.parse(tc.lastReengagedAt) : NaN;
+  const nowIso = new Date(nowMs).toISOString();
+  let nextTc = tc;
+
+  if (!Number.isFinite(lastReengagedMs) || nowMs - lastReengagedMs >= REENGAGE_BUMP_COOLDOWN_MS) {
+    nextTc = {
+      ...tc,
+      lastReengagedAt: nowIso,
+      reengageCount: Number(tc.reengageCount || 0) + 1,
+    };
+    const { data: updRow, error: updErr } = await adm
+      .from('growth_captured_leads')
+      .update({ tool_config: nextTc, updated_at: nowIso })
+      .eq('id', hostRow.id)
+      .select('id');
+    if (updErr) void updRow;
+  }
+
+  const logicalVertical = nextTc.verticalSubtype === 'creators' ? 'creators' : hostRow.vertical;
+  const cfg = VERTICAL_CONFIG[logicalVertical] || VERTICAL_CONFIG.home_games;
+  const whaleScore = Number.isFinite(Number(nextTc.whaleScore))
+    ? Number(nextTc.whaleScore)
+    : cfg.baseWhaleScore;
+
+  if (whaleScore >= 65 && !nextTc.reengageAlertedAt) {
+    await sendInstantOwnerWhaleAlert(
+      adm,
+      { ...hostRow, tool_config: nextTc },
+      { reason: 'hot_return' }
+    ).catch(() => null);
+  }
+}
 
 function buildClockExtraFields(safeClock, sponsorSlots = []) {
   return {
@@ -85,7 +132,9 @@ export default async function handler(req, res) {
         // NEVER select city, state, email, or phone_e164 from growth_captured_leads on a public route.
         adm
           .from('growth_captured_leads')
-          .select('table_code, vertical, display_name, organization_name, preferred_game, max_seats, recurrence_rule, recurrence_weekday, tool_config')
+          .select(
+            'id, table_code, vertical, display_name, organization_name, preferred_game, max_seats, recurrence_rule, recurrence_weekday, converted_user_id, created_at, tool_config'
+          )
           .eq('table_code', code)
           .maybeSingle(),
         adm
@@ -119,6 +168,10 @@ export default async function handler(req, res) {
             ? safeClock.sponsor_banners
             : [];
       const clockExtras = buildClockExtraFields(safeClock, sponsorSlots);
+
+      if (!hostErr && hostLead) {
+        await recordHostHotReturnBestEffort(adm, hostLead);
+      }
 
       if (!charErr && charity) {
         const maxSeats = safeClock?.max_seats || (!hostErr && hostLead?.max_seats) || charity.expected_players || 60;

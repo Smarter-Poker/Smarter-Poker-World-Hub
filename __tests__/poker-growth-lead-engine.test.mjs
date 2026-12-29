@@ -58,8 +58,8 @@ import { auditMigration } from '../scripts/ci/check-explicit-table-access.mjs';
 
 const REPO_ROOT = process.cwd();
 
-test('pokerLeadEngine: supports all 7 acquisition verticals and tri-lingual hooks', () => {
-  assert.equal(ALLOWED_VERTICALS.length, 7);
+test('pokerLeadEngine: supports all 8 acquisition verticals and tri-lingual hooks', () => {
+  assert.equal(ALLOWED_VERTICALS.length, 8);
   for (const key of ALLOWED_VERTICALS) {
     const cfg = VERTICAL_CONFIG[key];
     assert.ok(cfg, `Missing config for ${key}`);
@@ -685,8 +685,8 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   // 1. 84 MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 84);
-  assert.equal(MCP_TOOLS.length, 84);
+  assert.equal(MCP_TOOLS_COUNT, 85);
+  assert.equal(MCP_TOOLS.length, 85);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -837,4 +837,230 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   assert.equal(Boolean(allowedNoon.heldQuietHours), false);
   const remindersCronSrc = readFileSync(join(REPO_ROOT, 'pages/api/cron/live-reminders.js'), 'utf8');
   assert.ok(remindersCronSrc.includes('growth-events') && remindersCronSrc.includes('growth-event-reminders'));
+});
+
+test('Phase 4 creators vertical, B2B domain scoring, governance-safe drafts, VIP vCard, HMAC triage tokens, whale alerts, and zero-empty-spam harvester', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+
+  assert.ok(engine.ALLOWED_VERTICALS.includes('creators'));
+  assert.ok(engine.ALLOWED_PLATFORMS.includes('linkedin'));
+  assert.ok(engine.ALLOWED_PLATFORMS.includes('x'));
+  assert.deepEqual(engine.matchCommentKeyword('Send CREATOR freeroll kit'), { keyword: 'CREATOR', vertical: 'creators' });
+  assert.deepEqual(engine.matchCommentKeyword('TWITCH viewer game'), { keyword: 'TWITCH', vertical: 'creators' });
+  assert.match(engine.generateTableCode('creators'), /^CR-[A-Z0-9]{6}$/);
+  assert.match(engine.generateCreatorCode(), /^CREATOR-[A-Z0-9]{6}$/);
+
+  const freemailHome = engine.classifyB2BDomainAndScore({
+    email: 'player@gmail.com',
+    vertical: 'home_games',
+    roleType: 'player',
+    stepCompleted: 1,
+  });
+  assert.equal(freemailHome.b2bDomainTier, 'freemail');
+  assert.equal(freemailHome.isWhaleAlertEligible, false);
+
+  const nonprofit = engine.classifyB2BDomainAndScore({
+    email: 'events@austinrotary.org',
+    vertical: 'home_games',
+    roleType: 'charity_organizer',
+    expectedPlayers: 65,
+    stepCompleted: 2,
+  });
+  assert.equal(nonprofit.b2bDomainTier, 'nonprofit_org');
+  assert.equal(nonprofit.isWhaleAlertEligible, true);
+  assert.ok(nonprofit.whaleScore >= 85);
+
+  const edu = engine.classifyB2BDomainAndScore({ email: 'poker@utexas.edu', vertical: 'college_corporate' });
+  assert.equal(edu.b2bDomainTier, 'education_edu');
+  assert.equal(edu.isWhaleAlertEligible, true);
+
+  const gov = engine.classifyB2BDomainAndScore({ email: 'mwr@usmc.mil', vertical: 'home_games' });
+  assert.equal(gov.b2bDomainTier, 'government_gov');
+  assert.equal(gov.isWhaleAlertEligible, true);
+
+  const corp = engine.classifyB2BDomainAndScore({ email: 'gm@texascardhouse.com', vertical: 'poker_clubs' });
+  assert.equal(corp.b2bDomainTier, 'corporate_custom');
+  assert.equal(corp.isWhaleAlertEligible, true);
+
+  const draft = engine.buildGovernanceSafeSocialDraft({
+    vertical: 'charities',
+    quote_problem: ['keep charity poker tournament under 3 hours — without chaos'],
+    city: 'Chicago',
+    ref_code: 'lf_1234567890',
+  });
+  assert.ok(draft.startsWith('Full Disclosure: I Work With Smarter.Poker.'));
+  assert.doesNotMatch(draft, /[\u2013\u2014]/);
+
+  const vcard = engine.buildTableVipVcard({
+    tableCode: 'HG-88K9P2',
+    eventTitle: 'Friday Holdem Night',
+    smsPhone: '+15125550199',
+    scanUrl: 'https://smarter.poker/table-scan/HG-88K9P2',
+  });
+  assert.ok(vcard.startsWith('BEGIN:VCARD\r\nVERSION:3.0\r\n'));
+  assert.ok(vcard.endsWith('END:VCARD\r\n'));
+  assert.ok(vcard.includes('JOIN HG-88K9P2'));
+  assert.ok(vcard.includes('TEL;TYPE=CELL,VOICE,PREF:+15125550199'));
+
+  for (const action of ['contacted', 'vip_starred', 'snooze_7d', 'suppressed']) {
+    const tok = tokens.issueOwnerLeadTriageToken({
+      leadTable: 'captured',
+      leadId: '11111111-1111-4111-8111-111111111111',
+      action,
+    });
+    assert.ok(tok);
+    const verified = tokens.verifyOwnerLeadTriageToken(tok);
+    assert.equal(verified?.leadTable, 'captured');
+    assert.equal(verified?.action, action);
+    assert.equal(tokens.verifyOwnerLeadTriageToken(`${tok}x`), null);
+  }
+  const expiredTok = tokens.issueOwnerLeadTriageToken({
+    leadTable: 'social',
+    leadId: '22222222-2222-4222-8222-222222222222',
+    action: 'contacted',
+    ttlMs: 1,
+  });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(tokens.verifyOwnerLeadTriageToken(expiredTok), null);
+
+  // Atomic owner whale alert lock prevents duplicate sends
+  const memLead = {
+    id: '33333333-3333-4333-8333-333333333333',
+    table_code: 'PC-ABC123',
+    vertical: 'poker_clubs',
+    role_type: 'club_manager',
+    organization_name: 'Lone Star Card Club',
+    email: 'owner@lonestarcardclub.com',
+    phone_e164: '+15125550122',
+    city: 'Austin',
+    state: 'TX',
+    tool_config: { whaleScore: 96, b2bDomainTier: 'corporate_custom' },
+  };
+  let bellCalls = 0;
+  const mockSb = {
+    from(table) {
+      const state = { patch: null, nullJsonKey: null };
+      const q = {
+        select() { return q; },
+        eq() { return q; },
+        neq() { return q; },
+        gte() { return q; },
+        in() { return q; },
+        or() { return q; },
+        order() { return q; },
+        contains() { return q; },
+        is(col) {
+          const m = /^tool_config->>(.+)$/.exec(col);
+          if (m) state.nullJsonKey = m[1];
+          return q;
+        },
+        update(patch) { state.patch = patch; return q; },
+        limit() { return Promise.resolve({ data: [], error: null }); },
+        maybeSingle() {
+          if (table === 'profiles') return Promise.resolve({ data: { email: null, phone: null }, error: null });
+          if (table === 'growth_captured_leads') return Promise.resolve({ data: memLead, error: null });
+          return Promise.resolve({ data: null, error: null });
+        },
+        then(done) {
+          if (table === 'growth_captured_leads' && state.patch) {
+            if (state.nullJsonKey && memLead.tool_config?.[state.nullJsonKey]) {
+              return Promise.resolve({ data: [], error: null }).then(done);
+            }
+            Object.assign(memLead, state.patch);
+            return Promise.resolve({ data: [{ id: memLead.id }], error: null }).then(done);
+          }
+          return Promise.resolve({ data: [], error: null }).then(done);
+        },
+      };
+      return q;
+    },
+  };
+
+  const firstAlert = await lifecycle.sendInstantOwnerWhaleAlert(mockSb, memLead, {
+    reason: 'new_whale_capture',
+    referenceDate: new Date('2026-12-26T18:00:00Z'),
+    notifyFn: async () => { bellCalls += 1; return { ok: true }; },
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+  });
+  assert.equal(firstAlert.ok, true);
+  assert.equal(firstAlert.alerted, true);
+  assert.equal(bellCalls, 1);
+
+  const secondAlert = await lifecycle.sendInstantOwnerWhaleAlert(mockSb, memLead, {
+    reason: 'new_whale_capture',
+    referenceDate: new Date('2026-12-26T18:01:00Z'),
+    notifyFn: async () => { bellCalls += 1; return { ok: true }; },
+  });
+  assert.equal(secondAlert.alerted, false);
+  assert.equal(bellCalls, 1);
+
+  // Zero-empty-spam hourly harvester
+  const quietHarvester = await lifecycle.runHourlyPublicLeadHarvesterAndDigest(mockSb, {
+    referenceDate: new Date('2026-12-26T18:00:00Z'),
+    fetchImpl: async () => ({ ok: true, json: async () => ({ data: { children: [] }, feed: { entry: [] } }) }),
+    notifyFn: async () => { throw new Error('must not notify when 0 undigested leads'); },
+  });
+  assert.equal(quietHarvester.ok, true);
+  assert.equal(quietHarvester.digestSent, false);
+  assert.equal(quietHarvester.reason, 'zero_new_leads');
+
+  // Verify ?format=vcf on /api/calendar/charity-event.ics
+  const vm = await import('node:vm');
+  if (typeof vm.SourceTextModule === 'function') {
+    const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
+    const icsRoute = await loadModule(
+      'pages/api/calendar/charity-event.ics.js',
+      {
+        apiSupabase: { getServiceSupabase: () => null },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+        apiErrorHandler: { reportApiError() {} },
+        pokerLeadEngine: engine,
+      },
+      createRouteContext()
+    );
+    const vcfRes = response();
+    await icsRoute.namespace.default(
+      { method: 'GET', query: { format: 'vcf', code: 'CR-778899', title: 'Creator Viewer Freeroll' }, headers: {} },
+      vcfRes
+    );
+    assert.equal(vcfRes.statusCode, 200);
+    assert.ok(String(vcfRes.rawBody || vcfRes.body || '').includes('BEGIN:VCARD'));
+    assert.ok(String(vcfRes.rawBody || vcfRes.body || '').includes('JOIN CR-778899'));
+  }
+});
+
+test('Phase 4 hardening: SSR page shells stay thin (ssr: false), .vercelignore retains build:vercel fs-read targets, and SEO/directory inputs pass UX & claim gates', () => {
+  for (const rel of ['pages/start/creator.js', 'pages/charity/index.js', 'pages/start/poker-club.js']) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.split('\n').length <= 240, `${rel} must remain a thin <= 240-line SSR shell`);
+    assert.match(src, /ssr:\s*false/, `${rel} must load interactive UI behind ssr: false`);
+  }
+
+  const vercelIgnoreSrc = readFileSync(join(REPO_ROOT, '.vercelignore'), 'utf8');
+  assert.match(vercelIgnoreSrc, /!\/scripts\/openclaw-cron-dispatcher\.py/);
+  assert.match(vercelIgnoreSrc, /!\/scripts\/ingest_god_mode\.py/);
+  assert.match(vercelIgnoreSrc, /!\/scripts\/verify-database\.py/);
+  for (const forbiddenDirExclusion of [
+    '/scripts/render-marketplace/',
+    '/scripts/preflop-deep/',
+    '/scripts/harness/',
+    '/scripts/solver/',
+    '/scripts/qa/',
+  ]) {
+    assert.ok(
+      !vercelIgnoreSrc.split('\n').some((l) => l.trim() === forbiddenDirExclusion),
+      `.vercelignore must not exclude ${forbiddenDirExclusion} read by build:vercel tests`
+    );
+  }
+
+  const bridgeSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.jsx'), 'utf8');
+  assert.doesNotMatch(bridgeSrc, /100%\s+Free/i);
+  assert.doesNotMatch(bridgeSrc, /style=\{\{/);
+
+  const dirSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityDirectoryClient.jsx'), 'utf8');
+  assert.match(dirSrc, /autoComplete="off"/);
+  assert.match(dirSrc, /spellCheck=\{false\}/);
+  assert.match(dirSrc, /e\.key\s*===\s*'Escape'/);
 });

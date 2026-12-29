@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   buildGrowthToolJsonLd,
@@ -698,6 +699,48 @@ export default function StartCasinoVendorPage() {
                   <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
                     {'Save Your Fleet Preset And Generate Your Master Co-Branded Printable QR Table-Tent Code For Every Client Casino Night And Bar League Venue.'}
                   </p>
+
+                  <GrowthFastUnlockBar
+                    vertical="casino_vendors"
+                    roleType="vendor_operator"
+                    lang={lang}
+                    buildExtraPayload={() => ({
+                      organizationName: companyName.trim() || undefined,
+                      city: city || undefined,
+                      state: stateCode || undefined,
+                      landingPath: router.asPath || '/start/casino-vendor',
+                      ...resolveGrowthAttributionUtms({
+                        query: router.query,
+                        firstTouch: firstTouchMetadata(),
+                      }),
+                      toolConfig: {
+                        fleetTables: fleetMetrics.tables,
+                        seatsPerTable: fleetMetrics.seatsPerTable,
+                        dealersNeeded: fleetMetrics.dealersNeeded,
+                        chipCasesNeeded: fleetMetrics.chipCasesNeeded,
+                        cobrandVendorName: companyName.trim() || null,
+                        blindLevels: fleetMetrics.blindLevels,
+                      },
+                    })}
+                    onGeoDetected={({ city: gCity, state: gState }) => {
+                      if (gCity) setCity((prev) => prev || gCity);
+                      if (gState) setStateCode((prev) => prev || gState);
+                    }}
+                    onFastUnlocked={(data, seed) => {
+                      setCaptureToken(data.captureToken || '');
+                      setTableCode(data.tableCode || '');
+                      if (seed.email && !email) setEmail(seed.email);
+                      if (seed.displayName && !displayName) setDisplayName(seed.displayName);
+                      if (typeof window !== 'undefined' && data.captureToken && data.tableCode) {
+                        try {
+                          window.localStorage.setItem(`sp_host_token_${data.tableCode}`, data.captureToken);
+                        } catch {
+                          /* ignore */
+                        }
+                      }
+                      setUnlocked(true);
+                    }}
+                  />
 
                   {step1Error && (
                     <div

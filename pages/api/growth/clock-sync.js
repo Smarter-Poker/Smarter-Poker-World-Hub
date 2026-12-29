@@ -17,17 +17,66 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
-  ALLOWED_VERTICALS,
+  VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
   calculateLeaguePoints,
+  toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { hashProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
-import { broadcastTableWebPush } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  broadcastTableWebPush,
+  sendInstantOwnerWhaleAlert,
+} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSolvers.mjs';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const HOT_RETURN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+const REENGAGE_BUMP_COOLDOWN_MS = 10 * 60 * 1000;
 const PUBLIC_CLOCK_COLUMNS =
   'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, updated_at';
+
+async function recordHostHotReturnBestEffort(adm, hostRow) {
+  if (!adm || !hostRow?.id || hostRow.converted_user_id) return;
+  const createdMs = Date.parse(hostRow.created_at || '');
+  const nowMs = Date.now();
+  if (!Number.isFinite(createdMs) || nowMs - createdMs < HOT_RETURN_MIN_AGE_MS) return;
+
+  const tc =
+    hostRow.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
+      ? hostRow.tool_config
+      : {};
+  const lastReengagedMs = tc.lastReengagedAt ? Date.parse(tc.lastReengagedAt) : NaN;
+  const nowIso = new Date(nowMs).toISOString();
+  let nextTc = tc;
+
+  if (!Number.isFinite(lastReengagedMs) || nowMs - lastReengagedMs >= REENGAGE_BUMP_COOLDOWN_MS) {
+    nextTc = {
+      ...tc,
+      lastReengagedAt: nowIso,
+      reengageCount: Number(tc.reengageCount || 0) + 1,
+    };
+    const { data: updRow, error: updErr } = await adm
+      .from('growth_captured_leads')
+      .update({ tool_config: nextTc, updated_at: nowIso })
+      .eq('id', hostRow.id)
+      .select('id');
+    if (updErr) void updRow;
+  }
+
+  const logicalVertical = nextTc.verticalSubtype === 'creators' ? 'creators' : hostRow.vertical;
+  const cfg = VERTICAL_CONFIG[logicalVertical] || VERTICAL_CONFIG.home_games;
+  const whaleScore = Number.isFinite(Number(nextTc.whaleScore))
+    ? Number(nextTc.whaleScore)
+    : cfg.baseWhaleScore;
+
+  if (whaleScore >= 65 && !nextTc.reengageAlertedAt) {
+    await sendInstantOwnerWhaleAlert(
+      adm,
+      { ...hostRow, tool_config: nextTc },
+      { reason: 'hot_return' }
+    ).catch(() => null);
+  }
+}
 
 function cleanStr(val, max = 160) {
   if (typeof val !== 'string') return null;
@@ -247,17 +296,19 @@ export default async function handler(req, res) {
               .order('podiums_count', { ascending: false })
               .limit(200)
           : Promise.resolve({ data: null, error: null }),
-        includeLeague
-          ? adm
-              .from('growth_captured_leads')
-              .select('table_code, vertical, organization_name, display_name, tool_config')
-              .eq('table_code', code)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
+        adm
+          .from('growth_captured_leads')
+          .select('id, table_code, vertical, organization_name, display_name, converted_user_id, created_at, tool_config')
+          .eq('table_code', code)
+          .maybeSingle(),
       ]);
 
       if (clockErr) {
         return res.status(500).json({ error: 'Failed To Load Live Clock.' });
+      }
+
+      if (!hostMetaRes?.error && hostMetaRes?.data) {
+        await recordHostHotReturnBestEffort(adm, hostMetaRes.data);
       }
 
       const responseBody = {
@@ -303,13 +354,17 @@ export default async function handler(req, res) {
 
     const { data: host, error: hostErr } = await adm
       .from('growth_captured_leads')
-      .select('id, table_code, vertical, organization_name, max_seats, tool_config')
+      .select(
+        'id, table_code, vertical, organization_name, max_seats, converted_user_id, created_at, tool_config'
+      )
       .eq('capture_token_hash', tokenHash)
       .maybeSingle();
 
     if (hostErr || !host) {
       return res.status(404).json({ error: 'Host Session Not Found.' });
     }
+
+    await recordHostHotReturnBestEffort(adm, host);
 
     const { data: existingClock, error: exErr } = await adm
       .from('growth_live_clocks')
@@ -446,7 +501,7 @@ export default async function handler(req, res) {
       levelStartedAt = nowIso;
     }
 
-    const vertical = ALLOWED_VERTICALS.includes(host.vertical) ? host.vertical : 'home_games';
+    const vertical = toDbGrowthVertical(host.vertical);
     const blindStructure =
       sanitizeBlindLevels(body.blindStructure || body.blindLevels) ??
       existingClock?.blind_structure ??

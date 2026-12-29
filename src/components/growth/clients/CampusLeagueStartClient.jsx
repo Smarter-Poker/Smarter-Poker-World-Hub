@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
@@ -633,6 +634,48 @@ export default function StartCampusLeaguePage() {
                   <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
                     Save Your 2.5-Hour Weeknight Structure, Generate Student/Team Mobile QR Seat Check-Ins, And Bridge Off-Night Sessions Online.
                   </p>
+
+                  <GrowthFastUnlockBar
+                    vertical="college_corporate"
+                    roleType="campus_organizer"
+                    lang={lang}
+                    buildExtraPayload={() => ({
+                      organizationName: clubTitle.trim() || undefined,
+                      city: city || undefined,
+                      state: stateCode || undefined,
+                      maxSeats: fieldSize,
+                      landingPath: router.asPath || '/start/campus-league',
+                      ...resolveGrowthAttributionUtms({
+                        query: router.query,
+                        firstTouch: firstTouchMetadata(),
+                      }),
+                      toolConfig: {
+                        fieldSize,
+                        semesterWeeks,
+                        formula: '100 * sqrt(Field / Finish)',
+                        pointsPreview,
+                        blindLevels: turboPlan.blindLevels,
+                      },
+                    })}
+                    onGeoDetected={({ city: gCity, state: gState }) => {
+                      if (gCity) setCity((prev) => prev || gCity);
+                      if (gState) setStateCode((prev) => prev || gState);
+                    }}
+                    onFastUnlocked={(data, seed) => {
+                      setCaptureToken(data.captureToken || '');
+                      setTableCode(data.tableCode || '');
+                      if (seed.email && !email) setEmail(seed.email);
+                      if (seed.displayName && !displayName) setDisplayName(seed.displayName);
+                      if (typeof window !== 'undefined' && data.captureToken && data.tableCode) {
+                        try {
+                          window.localStorage.setItem(`sp_host_token_${data.tableCode}`, data.captureToken);
+                        } catch {
+                          /* ignore */
+                        }
+                      }
+                      setUnlocked(true);
+                    }}
+                  />
 
                   {step1Error && (
                     <div

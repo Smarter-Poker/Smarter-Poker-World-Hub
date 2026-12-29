@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { supabase } from '../../../lib/supabase';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { solveChop } from '../../../lib/poker/tools/chop-calculator.mjs';
@@ -1336,6 +1337,49 @@ export default function TableScanCheckInPage({
                   </button>
                 </div>
 
+                {/* DELIVERABLE #23: 1-TAP .VCF TABLE VIP CONTACT CARD SAVER + HOME SCREEN HELPER */}
+                <div
+                  style={{
+                    marginBottom: '12px',
+                    display: 'grid',
+                    gap: '8px',
+                  }}
+                >
+                  <a
+                    href={`/api/calendar/charity-event.ics?format=vcf&code=${encodeURIComponent(activeCode)}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      padding: '0 14px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {'Save Table VIP Contact Card (.vcf)'}
+                  </a>
+                  <div
+                    style={{
+                      background: '#081121',
+                      border: '1px solid rgba(148, 184, 224, 0.25)',
+                      borderRadius: '10px',
+                      padding: '8px 12px',
+                      fontSize: '12px',
+                      color: '#cbd5e1',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <strong style={{ color: '#38bdf8' }}>Add Pocket Clock To Home Screen:</strong> Tap Share In Safari Or Menu In Chrome And Choose Add To Home Screen For 1-Tap Synchronized Blind Access All Night.
+                  </div>
+                </div>
+
                 {/* 1-TAP ZERO-COST WEB PUSH ALERTS */}
                 <div style={{ marginBottom: '12px' }}>
                   <button
@@ -1454,6 +1498,83 @@ export default function TableScanCheckInPage({
                 <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
                   Enter Your Mobile Number Or Email Below To Receive Your Balanced Table & Seat Assignment, Or Tap 1.5-Second Scan-To-Text.
                 </p>
+
+                <GrowthFastUnlockBar
+                  vertical="home_games"
+                  roleType="table_player"
+                  lang={lang}
+                  captureEndpoint="/api/growth/table-scan"
+                  buildExtraPayload={(u, geo) => ({
+                    tableCode: activeCode,
+                    displayName:
+                      displayName.trim() ||
+                      u?.user_metadata?.full_name ||
+                      u?.user_metadata?.name ||
+                      undefined,
+                    city: table?.city || geo?.city || undefined,
+                    preferredGame,
+                  })}
+                  onFastUnlocked={(body, seed) => {
+                    if (seed?.email && !contactInput) setContactInput(seed.email);
+                    if (seed?.displayName && !displayName) setDisplayName(seed.displayName);
+                    setCheckInDone(body);
+                    if (Array.isArray(body.seatAssignments)) {
+                      setSeatAssignments(body.seatAssignments);
+                    }
+                    setRsvpState('IN');
+                    setTable((prev) =>
+                      prev ? { ...prev, checkedInPlayers: Number(prev.checkedInPlayers || 0) + 1 } : prev
+                    );
+                  }}
+                />
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                    gap: '8px',
+                    marginBottom: '12px',
+                  }}
+                >
+                  <a
+                    href={`/api/calendar/charity-event.ics?format=vcf&code=${encodeURIComponent(activeCode)}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(148, 184, 224, 0.3)',
+                      background: '#081121',
+                      color: '#f8fafc',
+                      textDecoration: 'none',
+                      fontWeight: 800,
+                      fontSize: '13px',
+                      padding: '0 12px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {'Save Table VIP Contact Card (.vcf)'}
+                  </a>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '44px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
+                      background: '#0c192e',
+                      color: '#cbd5e1',
+                      fontWeight: 700,
+                      fontSize: '12px',
+                      padding: '6px 10px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Add Pocket Clock To Home Screen Via Browser Share Menu
+                  </div>
+                </div>
 
                 <a
                   href={inviteLinks.scanToTextHref}

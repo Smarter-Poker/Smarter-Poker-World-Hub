@@ -82,8 +82,8 @@ test('Phase 92: buildHomeGameInviteKit outputs privacy-safe SMS/WhatsApp & Disco
 });
 
 test('Phase 92: 84 MCP tools parity across mcpToolCount, mcpServer, and RPC calls', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 84);
-  assert.equal(MCP_TOOLS.length, 84);
+  assert.equal(MCP_TOOLS_COUNT, 85);
+  assert.equal(MCP_TOOLS.length, 85);
   const names = new Set(MCP_TOOLS.map((t) => t.name));
   assert.ok(names.has('settle_home_game_cash_ledger'));
   assert.ok(names.has('generate_home_game_invite_kit'));

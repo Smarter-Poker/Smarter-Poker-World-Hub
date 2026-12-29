@@ -33,15 +33,23 @@ import {
   ALLOWED_LEAD_STATUSES,
   ALLOWED_PLATFORMS,
   ALLOWED_VERTICALS,
+  buildGovernanceSafeSocialDraft,
   detectEventMonthAndAnniversary,
   draftLeadMessages,
   generateRefCode,
+  matchCommentKeyword,
   normalizeGrowthLang,
   normalizeHandle,
+  projectCapturedLeadRow,
+  projectSocialLeadRow,
   sanitizeHttpUrl,
   scoreSocialLead,
+  serializeSocialLeadMeta,
+  toDbGrowthVertical,
+  toDbSocialPlatform,
   verifyVerbatimQuotes,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { buildClosedLoopRoiLeaderboard } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,8 +59,10 @@ const HOST_ROLES = new Set([
   'charity_organizer',
   'vendor_operator',
   'campus_organizer',
+  'bar_league_host',
   'bar_league_director',
   'bar_owner',
+  'creator_partner',
 ]);
 
 const VERTICAL_INGEST_ALIASES = Object.freeze({
@@ -73,6 +83,8 @@ const VERTICAL_INGEST_ALIASES = Object.freeze({
   'bar-league': 'bar_leagues',
   'bar-leagues': 'bar_leagues',
   pub_leagues: 'bar_leagues',
+  creator: 'creators',
+  streamer: 'creators',
 });
 
 function resolveValidVertical(rawVertical) {
@@ -139,6 +151,35 @@ function buildWebhookHealth(env = process.env) {
       String(env.TWILIO_AUTH_TOKEN || '').trim() && String(env.TWILIO_PHONE_NUMBER || '').trim()
     ),
     resendConfigured: Boolean(resendApiKey(env)),
+  };
+}
+
+function buildWebhookDiagnostics(env = process.env) {
+  return {
+    metaVerifyTokenConfigured: Boolean(
+      String(env.META_SOCIAL_DM_VERIFY_TOKEN || env.META_LEADS_VERIFY_TOKEN || '').trim()
+    ),
+    metaAppSecretConfigured: Boolean(
+      String(env.META_SOCIAL_DM_APP_SECRET || env.META_LEADS_APP_SECRET || '').trim()
+    ),
+    igAccessTokenConfigured: Boolean(
+      String(
+        env.META_IG_ACCESS_TOKEN ||
+          env.META_SOCIAL_IG_ACCESS_TOKEN ||
+          env.META_SOCIAL_PAGE_ACCESS_TOKEN ||
+          ''
+      ).trim()
+    ),
+    pageAccessTokenConfigured: Boolean(
+      String(env.META_SOCIAL_PAGE_ACCESS_TOKEN || '').trim()
+    ),
+    resendConfigured: Boolean(resendApiKey(env)),
+    twilioConfigured: Boolean(
+      String(env.TWILIO_ACCOUNT_SID || '').trim() &&
+        String(env.TWILIO_AUTH_TOKEN || '').trim() &&
+        String(env.TWILIO_PHONE_NUMBER || env.TWILIO_FROM_NUMBER || '').trim()
+    ),
+    callbackUrl: 'https://smarter.poker/api/webhooks/social-comment-dm',
   };
 }
 
@@ -312,7 +353,7 @@ async function handler(req, res) {
       if (req.query.export === 'lookalike_csv') {
         let csvQuery = adm
           .from('growth_captured_leads')
-          .select('email, phone_e164, city, state, vertical, role_type, step_completed')
+          .select('email, phone_e164, city, state, vertical, role_type, step_completed, tool_config')
           .order('created_at', { ascending: false })
           .limit(5000);
 
@@ -320,7 +361,7 @@ async function handler(req, res) {
           ? resolveValidVertical(req.query.vertical)
           : { ok: false, vertical: null };
         if (requestedCsvVertical.ok && req.query.vertical) {
-          csvQuery = csvQuery.eq('vertical', requestedCsvVertical.vertical);
+          csvQuery = csvQuery.eq('vertical', toDbGrowthVertical(requestedCsvVertical.vertical));
         }
 
         const { data: rows, error: csvErr } = await csvQuery;
@@ -331,7 +372,15 @@ async function handler(req, res) {
         const csvLines = [
           'email_sha256,phone_sha256,city_sha256,state_sha256,vertical,role_type,step_completed',
         ];
-        for (const r of rows || []) {
+        for (const rawRow of rows || []) {
+          const r = projectCapturedLeadRow(rawRow);
+          if (
+            requestedCsvVertical.ok &&
+            req.query.vertical &&
+            r.vertical !== requestedCsvVertical.vertical
+          ) {
+            continue;
+          }
           const eHash = hashEmailLookalike(r.email);
           const pHash = hashPhoneLookalike(r.phone_e164);
           if (!eHash && !pHash) continue;
@@ -363,10 +412,12 @@ async function handler(req, res) {
         .order('created_at', { ascending: false })
         .limit(limit);
 
+      let filterLogicalVert = null;
       if (req.query.vertical) {
         const resolvedFilterVert = resolveValidVertical(req.query.vertical);
         if (resolvedFilterVert.ok) {
-          q = q.eq('vertical', resolvedFilterVert.vertical);
+          filterLogicalVert = resolvedFilterVert.vertical;
+          q = q.eq('vertical', toDbGrowthVertical(resolvedFilterVert.vertical));
         }
       }
       if (req.query.status && ALLOWED_LEAD_STATUSES.includes(req.query.status)) {
@@ -374,8 +425,10 @@ async function handler(req, res) {
       } else if (req.query.includeSuppressed !== '1') {
         q = q.neq('status', 'suppressed');
       }
+      let filterLogicalPlatform = null;
       if (req.query.platform && ALLOWED_PLATFORMS.includes(req.query.platform)) {
-        q = q.eq('platform', req.query.platform);
+        filterLogicalPlatform = req.query.platform;
+        q = q.eq('platform', toDbSocialPlatform(req.query.platform));
       }
       if (req.query.language && ALLOWED_LANGUAGES.includes(req.query.language)) {
         q = q.eq('language', req.query.language);
@@ -383,6 +436,8 @@ async function handler(req, res) {
       if (req.query.anniversaryOnly === '1') {
         q = q.not('next_anniversary_remind_at', 'is', null);
       }
+
+      const since24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
       const venuesPromise = Promise.resolve(
         adm
@@ -393,24 +448,55 @@ async function handler(req, res) {
           .limit(60)
       ).catch(() => ({ data: [], error: null }));
 
+      const creatorCardsPromise = Promise.resolve(
+        adm
+          .from('growth_dealer_ambassadors')
+          .select(
+            'id, dealer_code, user_id, display_name, home_city, home_state, referred_hosts_count, referred_players_count, referred_clubs_count, created_at, updated_at'
+          )
+          .like('dealer_code', 'CREATOR-%')
+          .order('referred_players_count', { ascending: false })
+          .limit(50)
+      ).catch(() => ({ data: [], error: null }));
+
+      const suppressionsCountPromise = Promise.resolve(
+        adm.from('growth_suppressions').select('id', { count: 'exact', head: true })
+      ).catch(() => ({ count: 0, error: null }));
+
+      const dmFailCountPromise = Promise.resolve(
+        adm
+          .from('growth_comment_dm_receipts')
+          .select('comment_id', { count: 'exact', head: true })
+          .eq('dm_status', 'failed')
+          .gte('created_at', since24hIso)
+      ).catch(() => ({ count: 0, error: null }));
+
       const [
         { data: socialLeads, error: slErr },
         { data: capturedLeads, error: clErr },
         { data: venueDemand, error: vdErr },
         venuesRes,
+        creatorCardsRes,
+        suppressionsCountRes,
+        dmFailCountRes,
       ] = await Promise.all([
         q,
         adm
           .from('growth_captured_leads')
-          .select('id, table_code, vertical, role_type, language, display_name, organization_name, city, state, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, seat_status, dealer_referral_code, recurrence_rule, max_seats, created_at')
+          .select(
+            'id, table_code, vertical, role_type, language, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, receipt_sent_at, tool_config, created_at'
+          )
           .order('created_at', { ascending: false })
-          .limit(200),
+          .limit(250),
         adm
           .from('growth_venue_demand')
           .select('venue_key, venue_slug, venue_name, city, state, player_request_count, claim_alert_ready, stale_days, orphan_reason, last_requested_at')
           .order('player_request_count', { ascending: false })
           .limit(60),
         venuesPromise,
+        creatorCardsPromise,
+        suppressionsCountPromise,
+        dmFailCountPromise,
       ]);
 
       if (slErr || clErr || vdErr) {
@@ -419,10 +505,15 @@ async function handler(req, res) {
         });
       }
 
-      const leads = Array.isArray(socialLeads) ? socialLeads : [];
-      const captured = Array.isArray(capturedLeads) ? capturedLeads : [];
+      const leads = (Array.isArray(socialLeads) ? socialLeads : [])
+        .map(projectSocialLeadRow)
+        .filter((r) => (!filterLogicalVert || r.vertical === filterLogicalVert))
+        .filter((r) => (!filterLogicalPlatform || r.platform === filterLogicalPlatform));
+      const captured = (Array.isArray(capturedLeads) ? capturedLeads : []).map(projectCapturedLeadRow);
       const demand = Array.isArray(venueDemand) ? venueDemand : [];
       const rawVenues = !venuesRes?.error && Array.isArray(venuesRes?.data) ? venuesRes.data : [];
+      const rawCreatorCards =
+        !creatorCardsRes?.error && Array.isArray(creatorCardsRes?.data) ? creatorCardsRes.data : [];
 
       const byPlatform = {};
       const byVertical = {};
@@ -523,6 +614,79 @@ async function handler(req, res) {
       const viralKFactor = hostCount > 0 ? Number((qrViralCaptures / hostCount).toFixed(2)) : 0;
       const orphanedVenues = buildOrphanedVenues(rawVenues, demand);
       const webhookHealth = buildWebhookHealth(process.env);
+      const webhookDiagnostics = buildWebhookDiagnostics(process.env);
+      const roiLeaderboard = buildClosedLoopRoiLeaderboard(captured);
+
+      // Merge authenticated creator cards + unauthenticated creator funnel captures
+      const creatorByCode = new Map();
+      for (const card of rawCreatorCards) {
+        creatorByCode.set(card.dealer_code, {
+          id: card.id,
+          creator_code: card.dealer_code,
+          user_id: card.user_id,
+          lead_id: null,
+          display_name: card.display_name,
+          channel_handle: null,
+          channel_url: null,
+          primary_platform: 'youtube',
+          audience_size_bucket: null,
+          table_code: null,
+          referred_hosts_count: Number(card.referred_hosts_count || 0),
+          referred_players_count: Number(card.referred_players_count || 0),
+          referred_clubs_count: Number(card.referred_clubs_count || 0),
+          created_at: card.created_at,
+          updated_at: card.updated_at || card.created_at,
+        });
+      }
+      for (const c of captured) {
+        if (c.vertical !== 'creators' && !c.creator_referral_code) continue;
+        const code = c.creator_referral_code;
+        if (!code) continue;
+        const tc = c.tool_config && typeof c.tool_config === 'object' ? c.tool_config : {};
+        const existing = creatorByCode.get(code);
+        if (existing) {
+          existing.lead_id = existing.lead_id || c.id;
+          existing.table_code = existing.table_code || c.table_code;
+          existing.channel_handle = existing.channel_handle || tc.channelHandle || null;
+          existing.channel_url = existing.channel_url || tc.channelUrl || null;
+          existing.primary_platform = tc.primaryPlatform || existing.primary_platform;
+          existing.audience_size_bucket = existing.audience_size_bucket || tc.audienceSizeBucket || null;
+        } else if (c.vertical === 'creators') {
+          creatorByCode.set(code, {
+            id: c.id,
+            creator_code: code,
+            user_id: c.converted_user_id || null,
+            lead_id: c.id,
+            display_name: c.display_name || c.organization_name || 'Creator Partner',
+            channel_handle: tc.channelHandle || null,
+            channel_url: tc.channelUrl || null,
+            primary_platform: tc.primaryPlatform || 'youtube',
+            audience_size_bucket: tc.audienceSizeBucket || null,
+            table_code: c.table_code,
+            referred_hosts_count: 0,
+            referred_players_count: Number(c.invite_count || 0),
+            referred_clubs_count: 0,
+            created_at: c.created_at,
+            updated_at: c.created_at,
+          });
+        }
+      }
+      const creatorPartners = [...creatorByCode.values()].slice(0, 50);
+
+      const capturedLast24h = captured.filter((c) => c.created_at && c.created_at >= since24hIso).length;
+      const receiptsDeliveredLast24h = captured.filter(
+        (c) => c.receipt_sent_at && c.receipt_sent_at >= since24hIso
+      ).length;
+      const socialHarvestedLast24h = leads.filter((l) => l.created_at && l.created_at >= since24hIso).length;
+
+      const pipelineHealth = {
+        capturedLast24h,
+        receiptsDeliveredLast24h,
+        suppressionsTotal: Number(suppressionsCountRes?.count || 0),
+        socialHarvestedLast24h,
+        dmFailuresLast24h: Number(dmFailCountRes?.count || 0),
+        creatorPartnersTotal: creatorPartners.length,
+      };
 
       return res.status(200).json({
         ok: true,
@@ -531,6 +695,10 @@ async function handler(req, res) {
         venueDemand: demand,
         orphanedVenues,
         webhookHealth,
+        webhookDiagnostics,
+        roiLeaderboard,
+        pipelineHealth,
+        creatorPartners,
         cohortTelemetry: {
           socialFound: leads.length,
           socialMessaged,
@@ -557,9 +725,201 @@ async function handler(req, res) {
       });
     }
 
-    // ── POST: Batch Ingest From /poker-lead-finder CLI Or Admin UI ──
+    // ── POST: Diagnostics Simulator, Lead Triage, Or Batch Ingest ──
     if (req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+      if (body.action === 'simulate_comment_dm') {
+        const rawComment = String(body.commentText || body.keyword || '').trim().slice(0, 500);
+        if (!rawComment) {
+          return res.status(400).json({ error: 'Provide keyword Or commentText To Simulate.' });
+        }
+        const cleanPlatform = ['instagram', 'facebook', 'youtube', 'tiktok', 'x', 'linkedin'].includes(
+          String(body.platform || '').toLowerCase()
+        )
+          ? String(body.platform).toLowerCase()
+          : 'instagram';
+        const rawHandle = String(body.handle || 'poker_creator_demo').trim().slice(0, 80);
+        const normHandle = normalizeHandle(rawHandle);
+        const match = matchCommentKeyword(rawComment);
+        const resolvedVertical = match?.vertical || 'home_games';
+        const refCode = generateRefCode();
+        const drafted = draftLeadMessages({
+          vertical: resolvedVertical,
+          language: 'en',
+          quoteWish: [rawComment],
+          refCode,
+        });
+        const disclosureDraft = buildGovernanceSafeSocialDraft({
+          vertical: resolvedVertical,
+          platform: cleanPlatform,
+          author_handle: normHandle,
+          quote_wish: [rawComment],
+          ref_code: refCode,
+          prebuilt_asset_path: drafted.prebuiltAssetPath,
+        });
+        const webhookDiagnostics = buildWebhookDiagnostics(process.env);
+        const simCommentId = `sim_${crypto.randomBytes(6).toString('hex')}`;
+
+        return res.status(200).json({
+          ok: true,
+          simulated: true,
+          dryRun: true,
+          simulationId: simCommentId,
+          matched: Boolean(match),
+          keywordMatched: match?.keyword || null,
+          vertical: resolvedVertical,
+          platform: cleanPlatform,
+          handle: normHandle,
+          refCode,
+          prebuiltAssetPath: drafted.prebuiltAssetPath,
+          dmPreview: `Here is your Smarter.Poker setup link: https://smarter.poker${drafted.prebuiltAssetPath}`,
+          publicKeywordReply: drafted.publicKeywordReply,
+          disclosureDraft,
+          webhookDiagnostics,
+        });
+      }
+
+      if (body.action === 'triage_lead') {
+        const leadTable = body.leadTable === 'social' ? 'social' : 'captured';
+        const leadId = String(body.leadId || '').trim();
+        if (!UUID_RE.test(leadId)) {
+          return res.status(400).json({ error: 'Valid Lead UUID Is Required.' });
+        }
+        const rawStatus = String(body.triageStatus || '').trim().toLowerCase();
+        const allowedTriage = new Set([
+          'new',
+          'contacted',
+          'vip_starred',
+          'snoozed',
+          'snooze_7d',
+          'converted',
+          'suppressed',
+        ]);
+        if (!allowedTriage.has(rawStatus)) {
+          return res.status(400).json({ error: 'Invalid Triage Status.' });
+        }
+        const normalizedTriage = rawStatus === 'snooze_7d' ? 'snoozed' : rawStatus;
+        const nowIso = new Date().toISOString();
+        const snoozeUntilIso =
+          normalizedTriage === 'snoozed'
+            ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+            : null;
+
+        if (leadTable === 'captured') {
+          const { data: capRow, error: capReadErr } = await adm
+            .from('growth_captured_leads')
+            .select('id, email, phone_e164, tool_config')
+            .eq('id', leadId)
+            .maybeSingle();
+          if (capReadErr || !capRow) {
+            return res.status(404).json({ error: 'Captured Lead Not Found.' });
+          }
+          const existingTc =
+            capRow.tool_config && typeof capRow.tool_config === 'object' && !Array.isArray(capRow.tool_config)
+              ? capRow.tool_config
+              : {};
+          const nextTc = {
+            ...existingTc,
+            triageStatus: normalizedTriage,
+            triageSnoozedUntil: snoozeUntilIso,
+          };
+          const { data: updatedCap, error: updCapErr } = await adm
+            .from('growth_captured_leads')
+            .update({ tool_config: nextTc, updated_at: nowIso })
+            .eq('id', leadId)
+            .select('*')
+            .maybeSingle();
+          if (updCapErr || !updatedCap) {
+            return res.status(500).json({ error: 'Failed To Update Captured Lead Triage.' });
+          }
+          if (normalizedTriage === 'suppressed') {
+            const supRows = [];
+            if (capRow.email) {
+              supRows.push({
+                suppression_type: 'email',
+                normalized_value: capRow.email.trim().toLowerCase(),
+                reason: 'admin_triage_suppress',
+              });
+            }
+            if (capRow.phone_e164) {
+              supRows.push({
+                suppression_type: 'phone',
+                normalized_value: capRow.phone_e164.trim(),
+                reason: 'admin_triage_suppress',
+              });
+            }
+            if (supRows.length > 0) {
+              const { data: sData, error: sErr } = await adm
+                .from('growth_suppressions')
+                .upsert(supRows, { onConflict: 'suppression_type,normalized_value' })
+                .select('id');
+              if (sErr) void sData;
+            }
+          }
+          return res.status(200).json({
+            ok: true,
+            leadTable,
+            leadId,
+            triageStatus: normalizedTriage,
+            lead: projectCapturedLeadRow(updatedCap),
+          });
+        }
+
+        const { data: socRow, error: socReadErr } = await adm
+          .from('growth_social_leads')
+          .select('id, normalized_handle, status, admin_notes')
+          .eq('id', leadId)
+          .maybeSingle();
+        if (socReadErr || !socRow) {
+          return res.status(404).json({ error: 'Social Lead Not Found.' });
+        }
+        const nextNotes = serializeSocialLeadMeta(socRow.admin_notes, {
+          triageStatus: normalizedTriage,
+          triageSnoozedUntil: snoozeUntilIso,
+        });
+        const socPatch = { admin_notes: nextNotes, updated_at: nowIso };
+        if (normalizedTriage === 'contacted') {
+          socPatch.status = 'messaged';
+          socPatch.messaged_at = nowIso;
+        } else if (normalizedTriage === 'converted') {
+          socPatch.status = 'converted';
+          socPatch.converted_at = nowIso;
+        } else if (normalizedTriage === 'suppressed') {
+          socPatch.status = 'suppressed';
+        }
+        const { data: updatedSoc, error: updSocErr } = await adm
+          .from('growth_social_leads')
+          .update(socPatch)
+          .eq('id', leadId)
+          .select('*')
+          .maybeSingle();
+        if (updSocErr || !updatedSoc) {
+          return res.status(500).json({ error: 'Failed To Update Social Lead Triage.' });
+        }
+        if (normalizedTriage === 'suppressed' && socRow.normalized_handle) {
+          const { data: sData, error: sErr } = await adm
+            .from('growth_suppressions')
+            .upsert(
+              {
+                suppression_type: 'handle',
+                normalized_value: socRow.normalized_handle,
+                reason: 'admin_triage_suppress',
+              },
+              { onConflict: 'suppression_type,normalized_value' }
+            )
+            .select('id');
+          if (sErr) void sData;
+        }
+        return res.status(200).json({
+          ok: true,
+          leadTable,
+          leadId,
+          triageStatus: normalizedTriage,
+          lead: projectSocialLeadRow(updatedSoc),
+        });
+      }
+
       const incoming = Array.isArray(body.leads) ? body.leads.slice(0, 100) : [];
       if (incoming.length === 0) {
         return res.status(400).json({ error: 'Provide A Non-Empty `leads` Array (Max 100 Per Batch).' });
@@ -652,11 +1012,31 @@ async function handler(req, res) {
           refCode,
         });
 
-        toUpsert.push({
-          ref_code: refCode,
+        const dbVertical = toDbGrowthVertical(vertical);
+        const dbPlatform = toDbSocialPlatform(platform);
+        const approvalDraft = buildGovernanceSafeSocialDraft({
           vertical,
           language,
           platform,
+          quote_problem: quoteCheck.verified.problem,
+          quote_wish: quoteCheck.verified.wish,
+          city: city || matchedVenue?.city || '',
+          matched_venue_name: matchedVenue?.name || '',
+          matched_venue_slug: matchedVenue?.slug || '',
+          ref_code: refCode,
+          prebuilt_asset_path: drafted.prebuiltAssetPath,
+        });
+        const adminNotes = serializeSocialLeadMeta('', {
+          originalPlatform: platform !== dbPlatform ? platform : null,
+          verticalSubtype: vertical !== dbVertical ? vertical : null,
+          approvalDraftText: approvalDraft,
+        });
+
+        toUpsert.push({
+          ref_code: refCode,
+          vertical: dbVertical,
+          language,
+          platform: dbPlatform,
           source_kind: ['post', 'comment', 'group_post', 'listing', 'review', 'inbound_comment'].includes(item.sourceKind)
             ? item.sourceKind
             : 'post',
@@ -685,6 +1065,7 @@ async function handler(req, res) {
             ? item.outreachMessage.trim().slice(0, 1000)
             : drafted.outreachMessage,
           prebuilt_asset_path: drafted.prebuiltAssetPath,
+          admin_notes: adminNotes,
           updated_at: new Date().toISOString(),
         });
       }
@@ -769,7 +1150,15 @@ async function handler(req, res) {
       if (body.status === 'converted') patch.converted_at = new Date().toISOString();
     }
     if (body.adminNotes !== undefined) {
-      patch.admin_notes = String(body.adminNotes ?? '').slice(0, 2000);
+      const { data: currSoc, error: currErr } = await adm
+        .from('growth_social_leads')
+        .select('admin_notes')
+        .eq('id', leadId)
+        .maybeSingle();
+      patch.admin_notes = serializeSocialLeadMeta(
+        !currErr && currSoc ? currSoc.admin_notes : '',
+        { note: String(body.adminNotes ?? '').slice(0, 2000) }
+      );
     }
 
     const { data: updated, error: updErr } = await adm
@@ -786,7 +1175,7 @@ async function handler(req, res) {
       return res.status(404).json({ error: 'Lead Not Found.' });
     }
 
-    return res.status(200).json({ ok: true, lead: updated });
+    return res.status(200).json({ ok: true, lead: projectSocialLeadRow(updated) });
   } catch (err) {
     try { reportApiError(err, req); } catch { /* noop */ }
     if (!res.headersSent) {

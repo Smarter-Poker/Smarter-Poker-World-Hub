@@ -132,6 +132,8 @@ import {
   calculateCharityPlan,
 } from '../growth/pokerLeadEngine.mjs';
 import { CHARITY_COMPLIANCE_DISCLAIMER, STATE_CHARITY_GUIDES, getStateCharityGuide } from '../growth/stateCharityGuides.mjs';
+import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
+import { createClient as createSupabaseReadClient } from '@supabase/supabase-js';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -166,7 +168,7 @@ export const MCP_SERVER_INFO = {
 export const SERVER_INFO = MCP_SERVER_INFO;
 
 export const MCP_INSTRUCTIONS = [
-  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 83 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
+  'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 85 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
   '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
@@ -2990,6 +2992,39 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'search_public_charity_and_bar_poker_events',
+    description: 'Search public nonprofit charity poker fundraisers and free bar or pub poker league nights listed on Smarter.Poker by US state and event type, returning verified public RSVP event listings alongside state charitable gaming organizer guidance.',
+    annotations: {
+      title: 'Search Public Charity & Bar Poker Events Directory',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        state: {
+          type: 'string',
+          description: 'Optional 2-letter US state code or state slug (e.g. "TX", "MI", "texas", "california").',
+        },
+        event_type: {
+          type: 'string',
+          enum: ['all', 'charity', 'bar_league'],
+          description: 'Optional event category filter ("all", "charity", or "bar_league"; default: "all").',
+          default: 'all',
+        },
+        limit: {
+          type: 'integer',
+          description: 'Maximum number of public events to return (1-25, default: 10).',
+          minimum: 1,
+          maximum: 25,
+          default: 10,
+        },
+      },
+    },
+  },
 ];
 
 export const MCP_PROMPTS = [
@@ -4416,7 +4451,7 @@ async function ownApiFetch(base, path) {
   return fetch(`${base}${path}`, { headers });
 }
 
-export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venueStats = null } = {}) {
+export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venueStats = null, supabase = null } = {}) {
   const name = TOOL_NAME_ALIASES[rawName] || rawName;
   const base = origin || 'https://smarter.poker';
   // Read before any await: the room-count read this request carries.
@@ -9271,6 +9306,138 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       };
     }
 
+    case 'search_public_charity_and_bar_poker_events': {
+      const rawState = String(args?.state || '').trim();
+      const matchedGuide = rawState ? getStateCharityGuide(rawState) : null;
+      const cleanTwoLetter = !matchedGuide && rawState
+        ? rawState.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2)
+        : '';
+      const stateFilter = matchedGuide
+        ? matchedGuide.code
+        : (cleanTwoLetter.length === 2 ? cleanTwoLetter : null);
+
+      const rawEventType = String(args?.event_type ?? args?.eventType ?? 'all').trim().toLowerCase();
+      const eventType = rawEventType === 'charity' || rawEventType === 'bar_league' ? rawEventType : 'all';
+      const parsedLimit = Number(args?.limit);
+      const limit = Number.isFinite(parsedLimit)
+        ? Math.max(1, Math.min(25, Math.round(parsedLimit)))
+        : 10;
+
+      let events = [];
+      try {
+        let client = supabase && typeof supabase.from === 'function' ? supabase : null;
+        if (!client) {
+          const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+          const readKey =
+            serviceRoleKeyOrNull('src/lib/mcp/mcpServer') ||
+            String(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+          if (supabaseUrl && readKey) {
+            client = createSupabaseReadClient(supabaseUrl, readKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+            });
+          }
+        }
+
+        if (client) {
+          const fetchCap = eventType === 'all' ? limit : Math.min(100, limit * 4);
+          let query = client
+            .from('growth_charity_events')
+            .select(
+              'slug, table_code, organization_name, event_title, city, state, event_date, event_month, target_raise_dollars, suggested_buyin_dollars, table_sponsor_dollars, expected_players, duration_hours, cobrand_vendor_name, prize_mode, rsvp_player_count, sponsor_pledge_count, is_public'
+            )
+            .eq('is_public', true);
+
+          if (matchedGuide) {
+            // in-list: bounded 4 static state identifier variants from STATE_CHARITY_GUIDES
+            query = query.in('state', [
+              matchedGuide.code,
+              matchedGuide.code.toLowerCase(),
+              matchedGuide.name,
+              matchedGuide.slug,
+            ]);
+          } else if (stateFilter) {
+            query = query.eq('state', stateFilter);
+          }
+
+          const { data: rows, error: rowsErr } = await query
+            .order('event_date', { ascending: true })
+            .limit(fetchCap);
+
+          if (!rowsErr && Array.isArray(rows)) {
+            const mapped = rows
+              .filter((r) => r && r.is_public !== false && r.slug)
+              .map((r) => {
+                const tableCodeStr = String(r.table_code || '').toUpperCase();
+                const combinedTitle = `${r.event_title || ''} ${r.organization_name || ''}`;
+                const inferredType =
+                  tableCodeStr.startsWith('BL-') || /\b(bar|pub|tavern)\s+(poker|league)\b/i.test(combinedTitle)
+                    ? 'bar_league'
+                    : 'charity';
+                return {
+                  slug: r.slug,
+                  tableCode: r.table_code || null,
+                  organizationName: r.organization_name || null,
+                  eventTitle: r.event_title || null,
+                  city: r.city || null,
+                  state: r.state || null,
+                  eventDate: r.event_date || null,
+                  eventMonth: r.event_month ?? null,
+                  targetRaiseDollars: r.target_raise_dollars ?? null,
+                  suggestedBuyinDollars: r.suggested_buyin_dollars ?? null,
+                  tableSponsorDollars: r.table_sponsor_dollars ?? null,
+                  expectedPlayers: r.expected_players ?? null,
+                  durationHours: r.duration_hours ?? null,
+                  cobrandVendorName: r.cobrand_vendor_name || null,
+                  prizeMode: r.prize_mode || 'cash_split',
+                  rsvpPlayerCount: Number(r.rsvp_player_count || 0),
+                  sponsorPledgeCount: Number(r.sponsor_pledge_count || 0),
+                  eventType: inferredType,
+                  eventUrl: `${base}/charity/${encodeURIComponent(r.slug)}`,
+                };
+              });
+
+            events = (eventType === 'all'
+              ? mapped
+              : mapped.filter((ev) => ev.eventType === eventType)
+            ).slice(0, limit);
+          }
+        }
+      } catch {
+        events = [];
+      }
+
+      const stateGuidance = matchedGuide
+        ? {
+            code: matchedGuide.code,
+            slug: matchedGuide.slug,
+            name: matchedGuide.name,
+            agencyName: matchedGuide.agencyName,
+            agencyUrl: matchedGuide.agencyUrl,
+            recommendedPrizeMode: matchedGuide.recommendedPrizeMode,
+            summary: matchedGuide.summary,
+            organizerChecklist: matchedGuide.organizerChecklist,
+            guideUrl: `${base}/guides/charity-poker-by-state/${matchedGuide.slug}`,
+            plannerUrl: `${base}/start/charity-poker?state=${matchedGuide.code}`,
+            disclaimer: CHARITY_COMPLIANCE_DISCLAIMER,
+          }
+        : null;
+
+      const payload = {
+        totalFound: events.length,
+        stateFilter,
+        eventTypeFilter: eventType,
+        directoryUrl: `${base}/charity`,
+        hostCharityUrl: `${base}/start/charity-poker`,
+        hostBarLeagueUrl: `${base}/start/bar-league`,
+        creatorKitUrl: `${base}/start/creator`,
+        events,
+        stateGuidance,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
+
     default:
       throw new Error(`Unknown MCP tool: ${name}`);
   }
@@ -9279,7 +9446,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 /**
  * Handles incoming JSON-RPC 2.0 messages for Model Context Protocol.
  */
-export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN, venueStats = null } = {}) {
+export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN, venueStats = null, supabase = null } = {}) {
   const isArray = Array.isArray(requestBody);
   const requests = isArray ? requestBody : [requestBody];
   const responses = [];
@@ -9393,7 +9560,7 @@ export async function handleMcpRpc(requestBody, { origin = SITE_ORIGIN, venueSta
         const toolName = params?.name;
         const toolArgs = params?.arguments || {};
         try {
-          const toolResult = await executeMcpTool(toolName, toolArgs, { origin, venueStats });
+          const toolResult = await executeMcpTool(toolName, toolArgs, { origin, venueStats, supabase });
           responses.push({
             jsonrpc: '2.0',
             id,

@@ -11,9 +11,13 @@
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
-import { buildPoweredByOrganizerUrl } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import {
+  buildPoweredByOrganizerUrl,
+  buildTableVipVcard,
+} from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{2,80}$/;
+const TABLE_CODE_VCARD_RE = /^[A-Z0-9-]{4,24}$/i;
 const SITE_ORIGIN = 'https://smarter.poker';
 
 function scalarParam(val) {
@@ -134,7 +138,58 @@ export default async function handler(req, res) {
   if (!applyRateLimit(req, res, LIMITS.read)) return;
 
   try {
+    const rawFormat = scalarParam(req.query?.format).toLowerCase();
     const rawSlug = scalarParam(req.query?.slug).toLowerCase();
+
+    if (rawFormat === 'vcf') {
+      const rawCode = scalarParam(req.query?.code || req.query?.tableCode).toUpperCase();
+      let vcfCode = TABLE_CODE_VCARD_RE.test(rawCode) ? rawCode : '';
+      let vcfTitle = scalarParam(req.query?.title || req.query?.org);
+
+      if (rawSlug && SLUG_RE.test(rawSlug)) {
+        try {
+          const adm = getServiceSupabase();
+          if (adm) {
+            const { data, error } = await adm
+              .from('growth_charity_events')
+              .select('table_code, event_title, organization_name')
+              .eq('slug', rawSlug)
+              .eq('is_public', true)
+              .maybeSingle();
+            if (!error && data) {
+              if (!vcfCode && data.table_code) vcfCode = String(data.table_code).trim().toUpperCase();
+              if (!vcfTitle) vcfTitle = data.event_title || data.organization_name || '';
+            }
+          }
+        } catch {
+          /* fallback to query params */
+        }
+      }
+
+      const resolvedCode = vcfCode || 'HG-LIVE01';
+      const smsPhone = String(
+        process.env.TWILIO_FROM_NUMBER ||
+          process.env.NEXT_PUBLIC_GROWTH_SMS_NUMBER ||
+          process.env.TWILIO_PHONE_NUMBER ||
+          ''
+      ).trim();
+      const scanUrl = new URL(`/table-scan/${encodeURIComponent(resolvedCode)}`, SITE_ORIGIN).href;
+      const vcardPayload = buildTableVipVcard({
+        tableCode: resolvedCode,
+        eventTitle: vcfTitle || `Smarter.Poker Table ${resolvedCode}`,
+        smsPhone,
+        scanUrl,
+      });
+
+      res.setHeader('Content-Type', 'text/vcard; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="smarter-poker-table-${resolvedCode}.vcf"`
+      );
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+      return res.status(200).send(vcardPayload);
+    }
+
     const hasPreviewParams = Boolean(
       scalarParam(req.query?.title) ||
       scalarParam(req.query?.org) ||
