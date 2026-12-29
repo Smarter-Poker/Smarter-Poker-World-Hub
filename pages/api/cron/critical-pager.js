@@ -99,6 +99,16 @@ async function handler(req, res) {
             results.push({ id: p.id, rule: p.rule, destination: 'codex', emailed: false, messaged: false, errors: [] });
             continue;
         }
+        // Owner policy (2026-12-28): magazine refresh/writer alerts are non-money,
+        // non-outage notices and belong in the single Daily Digest email rather than
+        // standalone critical-pager emails. Mark delivered so they do not retry.
+        if (typeof p.rule === 'string' && p.rule.startsWith('magazine_')) {
+            if (p.need_email || p.need_sms) {
+                await sb.rpc('fn_sp_critical_mark', { p_id: p.id, p_emailed: true, p_sms: true, p_error: null });
+            }
+            results.push({ id: p.id, rule: p.rule, destination: 'daily_digest', emailed: false, messaged: false, errors: [] });
+            continue;
+        }
         let emailed = false;
         let messaged = false;
         const errors = [];
