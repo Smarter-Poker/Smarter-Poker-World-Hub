@@ -105,6 +105,16 @@ export function assertHomeGamesQaUser(user, role) {
   return user.id;
 }
 
+// Incoming requests are deliberately absent from Messenger's normal
+// inbox until accepted. Only consent for our exact private fixture pair.
+export function pendingWalkthroughRequest(thread, conversationId, playerId) {
+  assert.ok(thread && thread.id === conversationId && thread.is_group === false);
+  assert.ok(typeof thread.is_request === 'boolean');
+  if (!thread.is_request) return false;
+  assert.ok(playerId && thread.request_sender_id === playerId);
+  return true;
+}
+
 /** Throws unless the profile is an ordinary, non-horse, non-admin player. */
 export function assertHomeGamesQaProfile(profile, userId) {
   assert.ok(profile, 'the Home Games fixture has no profile');

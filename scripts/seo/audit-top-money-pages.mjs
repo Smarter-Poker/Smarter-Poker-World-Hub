@@ -42,9 +42,29 @@ export const TOP_25_MONEY_PAGES = [
   '/hub/home-games/host-guide',
 ];
 
+export const SESSION_CHAIN_REQUIRED_PATHS = new Set([
+  '/tools/poker-odds-calculator',
+  '/tools/icm-calculator',
+  '/tools/pot-odds-calculator',
+  '/tools/bankroll-calculator',
+  '/tools/home-game-director',
+  '/tools/home-game-kit',
+  '/club-commander/vs-blind-valet',
+  '/hub/home-games',
+  '/hub/home-games/host-guide',
+]);
+
+export const NOINDEX_QUERY_PROBES = [
+  '/tools/home-game-director?embed=1',
+  '/tools/poker-odds-calculator?embed=1',
+  '/tools/home-game-kit?print=1',
+];
+
 async function run() {
   if (process.argv.includes('--dry-run')) {
-    console.log(`[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages configured.`);
+    console.log(
+      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes configured.`
+    );
     return;
   }
 
@@ -63,19 +83,33 @@ async function run() {
 
     const titleLen = titleMatch ? titleMatch[1].trim().length : 0;
     const descLen = descMatch ? descMatch[1].trim().length : 0;
-    const ok = res.status === 200 && titleLen >= 20 && descLen >= 80 && canonCount === 1;
+    const needsChain = SESSION_CHAIN_REQUIRED_PATHS.has(rel);
+    const hasChain = !needsChain || html.includes('next-step-session-chain');
+    const ok =
+      res.status === 200 &&
+      titleLen >= 20 &&
+      titleLen <= 62 &&
+      descLen >= 80 &&
+      descLen <= 160 &&
+      canonCount === 1 &&
+      hasChain;
     if (!ok) failures += 1;
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (title=${titleLen}ch, desc=${descLen}ch, canon=${canonCount})`);
+    console.log(
+      `${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (title=${titleLen}ch, desc=${descLen}ch, canon=${canonCount}${needsChain ? `, chain=${hasChain}` : ''})`
+    );
   }
 
-  // Verify ?embed=1 emits X-Robots-Tag: noindex, follow for crawl-budget hygiene
-  const embedRes = await fetch(`${BASE}/tools/home-game-director?embed=1`);
-  const xRobots = String(embedRes.headers.get('x-robots-tag') || '').toLowerCase();
-  const embedOk = embedRes.status === 200 && xRobots.includes('noindex');
-  if (!embedOk) failures += 1;
-  console.log(`${embedOk ? 'PASS' : 'FAIL'} ${embedRes.status} /tools/home-game-director?embed=1 (x-robots-tag=${xRobots || 'MISSING'})`);
+  // Verify ?embed=1 and ?print=1 emit X-Robots-Tag: noindex, follow for crawl-budget hygiene
+  for (const probe of NOINDEX_QUERY_PROBES) {
+    const probeRes = await fetch(`${BASE}${probe}`);
+    const xRobots = String(probeRes.headers.get('x-robots-tag') || '').toLowerCase();
+    const probeOk = probeRes.status === 200 && xRobots.includes('noindex');
+    if (!probeOk) failures += 1;
+    console.log(`${probeOk ? 'PASS' : 'FAIL'} ${probeRes.status} ${probe} (x-robots-tag=${xRobots || 'MISSING'})`);
+  }
 
-  console.log(`[top-25-money-audit] Summary: ${TOP_25_MONEY_PAGES.length + 1 - failures}/${TOP_25_MONEY_PAGES.length + 1} passed.`);
+  const totalChecks = TOP_25_MONEY_PAGES.length + NOINDEX_QUERY_PROBES.length;
+  console.log(`[top-25-money-audit] Summary: ${totalChecks - failures}/${totalChecks} passed.`);
   if (failures > 0) process.exit(1);
 }
 

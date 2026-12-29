@@ -59,7 +59,7 @@ async function loadUserRgState(supabase, userId, venueId = null) {
       .from('commander_members')
       .select('venue_id, membership_status')
       .eq('user_id', userId)
-      .eq('membership_status', 'self_excluded')
+      .in('membership_status', ['self_excluded', 'banned', 'suspended'])
       .limit(50),
   ]);
 
@@ -122,14 +122,25 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
+      const rawVenueId = Array.isArray(req.query?.venue_id)
+        ? req.query.venue_id[0]
+        : req.query?.venue_id;
+      const filterVenueId = rawVenueId != null && String(rawVenueId).trim() !== ''
+        ? String(rawVenueId).trim()
+        : null;
+
+      let alertsQuery = supabase
+        .from('commander_game_start_alerts')
+        .select('id, user_id, venue_id, alert_kind, game_type, stakes, min_players, friend_user_id, is_active, created_at')
+        .eq('user_id', user.id);
+
+      if (filterVenueId) {
+        alertsQuery = alertsQuery.eq('venue_id', filterVenueId);
+      }
+
       const [rgState, alertsRes] = await Promise.all([
-        loadUserRgState(supabase, user.id, null),
-        supabase
-          .from('commander_game_start_alerts')
-          .select('id, user_id, venue_id, alert_kind, game_type, stakes, min_players, friend_user_id, is_active, created_at')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(50),
+        loadUserRgState(supabase, user.id, filterVenueId),
+        alertsQuery.order('created_at', { ascending: false }).limit(50),
       ]);
 
       if (alertsRes.error) {

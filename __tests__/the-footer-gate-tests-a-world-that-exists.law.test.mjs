@@ -244,6 +244,8 @@ test('data-dependent city tournament routes use the qualifying live sample', () 
     assert.match(spec, /'\/hub\/trivia\/quiz\/\[topic\]': '\/hub\/trivia\/quiz\/icm-bubble-basics'/);
     assert.match(spec, /tournamentIntentInventory\s*\(/);
     assert.match(spec, /CITY_WEEKEND_SOURCE_ROUTE\s*&&\s*cityWeekendSample\.path/);
+    assert.match(spec, /STATE_TOURNAMENT_SOURCE_ROUTE\s*&&\s*cityWeekendSample\.statePath/);
+    assert.match(spec, /The selected state tournament route must exist/);
     assert.match(spec, /without qualifying tournaments/);
     assert.match(spec, /expose unavailable schedule data as 503/);
 });

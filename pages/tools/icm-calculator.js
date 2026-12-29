@@ -14,6 +14,7 @@ import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAle
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
@@ -35,7 +36,7 @@ export async function getServerSideProps({ req, res, query }) {
         res.end();
         return { props: {} };
     }
-    setPublicSeoHtmlCache(res);
+    setPublicSeoHtmlCache(res, { req });
     return { props: {} };
 }
 
@@ -88,6 +89,15 @@ export default function ICMCalculatorLander() {
                         redirectPath="/tools/icm-calculator"
                         headline="Before You Go: Save Unlimited ICM Spots & Get 500 Free Diamonds"
                         subline="Sync Final-Table Bubble Calculations, 107 GTO Games & Play KINGS CLUB Free."
+                    />
+                    <NextStepSessionChain
+                        heading="Continue Studying Tournament Strategy On Smarter.Poker"
+                        steps={[
+                            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+                            { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+                            { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+                            { href: '/auth/signup?redirect=/tools/icm-calculator&src=session-chain', label: 'Free Account + 500 Diamonds' },
+                        ]}
                     />
                     <SmarterAccountUnlockGate
                         variant="calculator-pro"
