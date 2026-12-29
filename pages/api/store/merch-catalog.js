@@ -29,7 +29,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { approvedMerchById, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
+import { isStoreOption, approvedMerchById, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -184,7 +184,7 @@ export default async function handler(req, res) {
                     return res.status(503).json({ success: false, error: 'The Active Merchandise Variant Catalog Exceeds Its Verified Release Bound.' });
                 }
                 (variantRows || []).forEach(v => {
-                    if (!isApprovedMerch(v.item_id)) return;
+                    if (!isStoreOption(v.item_id, v.color)) return;
                     if (!variantsByItem[v.item_id]) variantsByItem[v.item_id] = [];
                     variantsByItem[v.item_id].push(v);
                 });
@@ -269,7 +269,7 @@ export default async function handler(req, res) {
             return {
                 id: item.id,
                 name: item.name,
-                description: item.description || null,
+                description: approvedMerchById(item.id).description || item.description || null,
                 category: item.category || null,
                 image_url: approvedMerchById(item.id).image,
                 right_sleeve_image_url: approvedMerchById(item.id).rightSleeveImage || null,

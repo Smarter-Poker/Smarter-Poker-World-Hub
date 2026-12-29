@@ -1,5 +1,5 @@
 import { hasUsedIntroCard, vipAcquisitionMetadata } from '../../../src/lib/store/vipCheckoutPreflight.mjs';
-import { approvedMerchById, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
+import { isStoreOption, approvedMerchById, isApprovedMerch } from '../../../src/data/signatureMerch.mjs';
 import { refundedIntroSession, releaseRefundedIntro } from '../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -1263,7 +1263,7 @@ async function prepareCheckout(type, items, { requireCurrentDiamondCatalog = fal
   if (selectedVariantIds.length > 0) {
     const { data: selectedVariants, error: variantError } = await getSupabase()
       .from('merchandise_item_variants')
-      .select('id, item_id, metadata')
+      .select('id, item_id, color, metadata')
       .in('id', selectedVariantIds)
       .eq('is_active', true);
     if (variantError) {
@@ -1292,7 +1292,7 @@ async function prepareCheckout(type, items, { requireCurrentDiamondCatalog = fal
           : resolvePrintfulMapping(itemMetadata, null)
         : null;
 
-    if (variantId && selectedVariant?.item_id !== item.id) {
+    if (variantId && (selectedVariant?.item_id !== item.id || !isStoreOption(item.id, selectedVariant.color))) {
       throw new CheckoutInputError(
         'ITEM_NOT_FOUND',
         'That merchandise option is no longer available'

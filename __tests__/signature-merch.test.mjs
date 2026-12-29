@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { alternateMerchPhoto, signatureMerch, spadeDecks, cuffedBeanies, teeChoice, teeColors } from '../src/data/signatureMerch.mjs';
+import { alternateMerchPhoto, merchArchive, signatureMerch, isStoreOption, spadeDecks, cuffedBeanies, teeChoice, teeColors } from '../src/data/signatureMerch.mjs';
 import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 225);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 225);
-  assert.equal(new Set(signatureMerch.map(i => i.backImage || i.image)).size, 225);
+  assert.equal(merchArchive.length, 225);
+  assert.equal(new Set(merchArchive.map(i => i.key)).size, 225);
+  assert.equal(new Set(merchArchive.map(i => i.backImage || i.image)).size, 225);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
-  for (const item of signatureMerch) {
+  for (const item of merchArchive) {
     assert.equal(item.preview, true);
     assert.equal(item.priceUsd, undefined);
     assert.equal(item.catalogId, undefined);
@@ -99,7 +99,7 @@ test('Hustle backpacks pair the three approved fronts with the $99 Accessories p
 });
 
 test('only the two king and six spade warmups carry the printed wrist wordmark at $79', () => {
-  const items = signatureMerch.filter(item => item.key.startsWith('warmup-'));
+  const items = merchArchive.filter(item => item.key.startsWith('warmup-'));
   const finishes = [
     'Black Silver King', 'Graphite Royal King', 'Black Sapphire Spade', 'White Onyx Spade',
     'Navy Platinum Spade', 'Smoke Sapphire Spade', 'Sand Onyx Spade', 'Cardinal Platinum Spade',
@@ -265,7 +265,7 @@ test('approved beanies retain their distinct artwork, price and one-line brand',
 });
 
 test('full-zip previews pair each approved fabric with its own $79 left chest design', () => {
-  const items = signatureMerch.filter(i => i.key.startsWith('zip-'));
+  const items = merchArchive.filter(i => i.key.startsWith('zip-'));
   assert.deepEqual(items.map(i => i.key), ['zip-sapphire-black', 'zip-platinum-navy', 'zip-sapphire-sandshell']);
   assert.deepEqual(items.map(i => i.name), ['Sapphire Black', 'Platinum Navy', 'Sapphire Sandshell'].map(
     finish => 'Smarter.Poker Full-Zip Hoodie · ' + finish
@@ -303,9 +303,9 @@ test('all premium polos show the approved one-line chest and sleeve designs at $
 });
 
 test('the embroidered low right sleeve wordmark applies only to all ten tees and all three polos', () => {
-  const tops = signatureMerch.filter(i => /^(signature-tee-|polo-)/.test(i.key));
+  const tops = merchArchive.filter(i => /^(signature-tee-|polo-)/.test(i.key));
   assert.equal(tops.length, 13);
-  for (const item of signatureMerch) {
+  for (const item of merchArchive) {
     assert.equal(item.description.includes('One-line Smarter.Poker embroidery low on the wearer’s right sleeve.'), tops.includes(item), item.key);
   }
 });
@@ -317,7 +317,7 @@ test('the printed Royal Circuit tee identifies the low right sleeve print', () =
 });
 
 test('six $49 long sleeve tees pair the approved front with a right forearm wordmark', () => {
-  const items = signatureMerch.filter(item => item.key.startsWith('long-sleeve-'));
+  const items = merchArchive.filter(item => item.key.startsWith('long-sleeve-'));
   assert.equal(items.length, 6);
   for (const [i, item] of items.entries()) {
     const fabric = ['Carbon Grey', 'Harbor Blue', 'Black'][i % 3];
@@ -333,10 +333,10 @@ test('six $49 long sleeve tees pair the approved front with a right forearm word
 });
 
 test('the 90 sleeve designs have two real, product-specific WebP views with truthful captions', () => {
-  const tops = signatureMerch.filter(i => /^(polo-|signature-tee-|long-sleeve-|graphic-tee-)/.test(i.key));
+  const tops = merchArchive.filter(i => /^(polo-|signature-tee-|long-sleeve-|graphic-tee-)/.test(i.key));
   assert.equal(tops.length, 90);
   const fronts = new Set();
-  for (const item of signatureMerch) {
+  for (const item of merchArchive) {
     if (!tops.includes(item)) {
       assert.equal(item.rightSleeveImage, undefined);
       continue;
@@ -359,7 +359,7 @@ test('the 90 sleeve designs have two real, product-specific WebP views with trut
 });
 
 test('71 graphic shirts and 50 fleece listings retain their prices and placement photos', () => {
-  const items = signatureMerch.filter(i => i.key.startsWith('graphic-'));
+  const items = merchArchive.filter(i => i.key.startsWith('graphic-'));
   const tees = items.filter(i => i.key.startsWith('graphic-tee-'));
   assert.equal(items.length, 121);
   assert.equal(tees.length, 71);
@@ -384,23 +384,23 @@ test('71 graphic shirts and 50 fleece listings retain their prices and placement
 
 test('featured order ranks all short-sleeve tees independently of provider order and keeps availability first', () => {
   const shirts = signatureMerch.filter(i => /^(graphic|signature)-tee-/.test(i.key));
-  assert.equal(shirts.length, 81);
+  assert.equal(shirts.length, 70);
   const ranked = sortMerch(signatureMerch, 'featured');
-  assert.deepEqual(ranked.slice(0, 81).map(i => i.key).sort(), shirts.map(i => i.key).sort());
+  assert.deepEqual(ranked.slice(0, 70).map(i => i.key).sort(), shirts.map(i => i.key).sort());
   assert.deepEqual(ranked.slice(0, 6).map(i => i.key), [
     'graphic-tee-a01', 'graphic-tee-k08', 'graphic-tee-q01', 'graphic-tee-a07',
     'graphic-tee-a06', 'graphic-tee-k01',
   ]);
-  assert.deepEqual(ranked.slice(81), signatureMerch.filter(i => !shirts.includes(i)));
+  assert.deepEqual(ranked.slice(70), signatureMerch.filter(i => !shirts.includes(i)));
   const published = [...shirts].reverse().map(i => ({ ...i, preview: false }));
-  assert.deepEqual(sortMerch(published, 'featured').map(i => i.key), ranked.slice(0, 81).map(i => i.key));
+  assert.deepEqual(sortMerch(published, 'featured').map(i => i.key), ranked.slice(0, 70).map(i => i.key));
   assert.equal(sortMerch([ranked[0], published[0]], 'featured')[0], published[0]);
   assert.deepEqual(sortMerch(shirts, 'name'), [...shirts].sort((a, b) => a.name.localeCompare(b.name)));
 });
 
 test('each short sleeve design can preview every garment swatch with contrasting ink', () => {
   const shirts = signatureMerch.filter(item => /^(graphic|signature)-tee-/.test(item.key));
-  assert.deepEqual(Object.values(teeColors).map(colors => Object.keys(colors).length), [84, 8, 10]);
+  assert.deepEqual(Object.values(teeColors).map(colors => Object.keys(colors).length), [6, 3, 5]);
   const art = new Set();
   for (const { key } of shirts) {
     for (const [fit, colors] of Object.entries(teeColors)) {
@@ -408,18 +408,26 @@ test('each short sleeve design can preview every garment swatch with contrasting
         const choice = teeChoice(key, fit, name);
         assert.equal(choice.hex, hex);
         assert.ok(choice.rgb.every(c => Number.isInteger(c) && c >= 0 && c <= 255));
-        assert.equal(choice.unavailable, name === 'Heather Prism Peach');
+        assert.ok(isStoreOption('graphic-tee-r01', fit + ' - ' + name));
         assert.equal(choice.catalogId, undefined);
         art.add(choice.art);
       }
     }
     assert.equal(teeChoice(key, 'Dry Fit', 'Black').light, false);
     assert.equal(teeChoice(key, 'Dry Fit', 'White').light, true);
-    assert.equal(teeChoice(key, 'Dry Fit', 'Safety Yellow').light, true);
+    assert.equal(teeChoice(key, 'Dry Fit', 'Safety Yellow'), null);
     assert.equal(teeChoice(key, 'Dry Fit', 'Cardinal'), null);
     assert.equal(teeChoice(key, 'Classic', '__proto__'), null);
   }
-  assert.deepEqual([...art].sort((a, b) => a - b), [...Array.from({ length: 38 }, (_, i) => i), ...Array.from({ length: 34 }, (_, i) => i + 40)]);
+  assert.equal(art.size, 63);
+  assert.equal(shirts.length, 70);
+  assert.equal(teeChoice('graphic-tee-f27', 'Classic', 'Black'), null);
+  assert.equal(isStoreOption('graphic-tee-r01', 'Classic - Burnt Orange'), false);
+  assert.equal(isStoreOption('graphic-tee-r01', 'Dry Fit - Safety Yellow'), false);
+  assert.equal(isStoreOption('graphic-tee-r01', 'Oversized - Faded Eucalyptus'), false);
+  assert.equal(isStoreOption('graphic-tee-r01', 'Classic - Black Heather'), false);
+  assert.equal(isStoreOption('graphic-tee-r01', 'Dry Fit - Red'), false);
+  assert.equal(isStoreOption('graphic-tee-r01', null), false);
   assert.equal(teeChoice('graphic-pullover-a07', 'Classic', 'Black'), null);
   const atlas = readFileSync(new URL('../public/images/merch/printful/tee-studio.webp', import.meta.url));
   assert.equal(atlas.toString('ascii', 8, 12), 'WEBP');
@@ -438,8 +446,8 @@ test('performance photos and published colors stay tied to the verified tee desi
     slots.add(choice.photo);
     assert.equal(teeChoice(item.key, 'Dry Fit', 'Royal').photo, null);
     const classic = Object.keys(teeColors.Classic).filter(color => teeChoice(item.key, 'Classic', color).published);
-    assert.equal(classic.length, 83);
-    assert.equal(classic.length + Object.keys(teeColors.Oversized).length + Object.keys(teeColors['Dry Fit']).length, 101);
+    assert.equal(classic.length, 6);
+    assert.equal(classic.length + Object.keys(teeColors.Oversized).length + Object.keys(teeColors['Dry Fit']).length, 14);
     assert.ok(classic.includes('White'));
     assert.ok(!classic.includes('Heather Prism Peach'));
     for (const fit of ['Oversized', 'Dry Fit']) {
