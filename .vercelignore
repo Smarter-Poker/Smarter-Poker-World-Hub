@@ -686,7 +686,7 @@ _legacy_sql/
 /scripts/test_video_creator_chapters.py
 /scripts/test_video_source_registry_ingest.py
 
-# Offline media tooling, maintenance utilities and Python tests outside the web build.
+# Offline media tooling, maintenance utilities outside the web build.
 /scripts/build_venue_logo_plates.py
 /scripts/design/generate-training-header-art.py
 /scripts/design/tool-header-scenes.py
@@ -696,11 +696,6 @@ _legacy_sql/
 /scripts/fix_title_case.py
 /scripts/mirror_venue_logos.py
 /scripts/organize-avatars.sh
-/scripts/preflop-deep/test_bounded_canary.py
-/scripts/preflop-deep/test_build_m1_bounded_canary.py
-/scripts/preflop-deep/test_build_release_bundle.py
-/scripts/preflop-deep/test_release_bundle.py
-/scripts/preflop-deep/test_transition_m1_bounded_canary.py
 /scripts/process-all-trivia-images.sh
 /scripts/process-trivia-onion.sh
 /scripts/process-trivia-smart-mask.sh
@@ -744,3 +739,12 @@ _legacy_sql/
 /scripts/enrich_series_events.py
 /scripts/enrich_series_from_evidence.py
 /scripts/enrich_tour_events.py
+/scripts/comprehensive_jsonld_scraper.py
+/scripts/hendon_weekly_sync.sh
+/scripts/pnm_link_health_audit.py
+/scripts/pnm_website_health_check.py
+/scripts/publish_tour_evidence.py
+/scripts/sync-urls-curl.sh
+/scripts/venue_data_enrichment.py
+/scripts/venue_source_discovery.py
+/scripts/venue_verified_corrections.py
