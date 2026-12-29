@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { load } from 'js-yaml';
 import { spawnSync } from 'node:child_process';
 
 const read = relativePath => readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -103,6 +104,23 @@ test('systemd gates startup on preflight and owns the entire subprocess group', 
   assert.match(service, /^TimeoutStopSec=30$/m);
   assert.match(service, /^KillMode=control-group$/m);
   assert.match(service, /^SendSIGKILL=yes$/m);
+});
+
+test('weekly patch groups respect the worker release pin without muting security updates', () => {
+  const npm = load(read('../.github/dependabot.yml')).updates.filter(row => row['package-ecosystem'] === 'npm');
+  for (const path of ['/', '/scripts/transcode-worker', '/scripts/yt-transcode-worker']) {
+    const matches = npm.filter(row => (row.directories ?? [row.directory]).includes(path));
+    assert.equal(matches.length, 1, path);
+    const [config] = matches;
+    const pin = config.ignore.filter(rule => rule['dependency-name'] === '@supabase/supabase-js');
+    assert.deepEqual(pin, path === '/scripts/yt-transcode-worker' ? [{
+      'dependency-name': '@supabase/supabase-js',
+      'update-types': ['version-update:semver-patch'],
+    }] : []);
+    assert.equal(config.groups['security-fixes']['applies-to'], 'security-updates');
+    assert.deepEqual(config.groups['security-fixes'].patterns, ['*']);
+    assert.deepEqual(config.groups['patch-releases']['update-types'], ['patch']);
+  }
 });
 
 test('the worker dependency graph is lockfile-pinned with registry integrity', () => {
