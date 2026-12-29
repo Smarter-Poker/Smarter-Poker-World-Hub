@@ -35,7 +35,7 @@ function ClubCommanderFeaturePage() {
       step: '4',
       title: 'Switch Over And Run Enterprise Floor Operations',
       description:
-        'Use The 10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer, 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk With Apple/Google Wallet Live Push & 250m Geofence Passes, 4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue, Signed 1920x1080 RFID OBS Stream Overlay With 15-Minute Security Embargo, And FinCEN CTR XML, IRS IRIS XML (W-2G & $600+ 1099-MISC), Form 8027 & IRS FIRE Pub. 1220 E-Filing With Confidential 30-Day SAR Vault & OFAC Gate.',
+        'Use The 10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer, 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk With Apple/Google Wallet Live Push & 250m Geofence Passes, 4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue, Signed 1920x1080 RFID OBS Stream Overlay With 15-Minute Security Embargo, And FinCEN CTR XML, IRS IRIS XML (W-2G & 1099-MISC), Form 8027 & IRS FIRE Pub. 1220 E-Filing With Confidential 30-Day SAR Vault & OFAC Gate.',
     },
   ];
 
