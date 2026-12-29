@@ -1,12 +1,12 @@
 /**
- * POST /api/internal/commander-evaluate-game-alerts (P6-26)
+ * GET / POST /api/internal/commander-evaluate-game-alerts (P6-26, P7-18)
  *
  * Internal evaluator for `commander_game_start_alerts` with strict Responsible Gaming
  * suppression and 6-hour per-alert cooldown enforcement.
  *
  * Security & Contract Invariants:
- *   - POST only (`Cache-Control: private, no-store`).
- *   - Guarded by constant-time `CRON_SECRET` Bearer (`validateCronAuth`) OR
+ *   - GET (Vercel Cron) and POST only (`Cache-Control: private, no-store`).
+ *   - Guarded by constant-time `CRON_SECRET` Bearer (`validateCronAuth`, 401 / 503) OR
  *     `x-probe-ticket` HMAC signed by `SUPABASE_JWT_SECRET` (`verifyProbeTicket`).
  *   - Rate-limited via `applyRateLimit(req, res, LIMITS.write)` with sizing entry in
  *     `docs/rate-limits/limit-sizing.json`.
@@ -43,21 +43,25 @@ function firstHeaderValue(raw) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function isAuthorizedInternalRequest(req) {
-  try {
-    if (validateCronAuth(req)) return true;
-  } catch {
-    // CRON_SECRET may be unset when authenticating via x-probe-ticket
-  }
-
+function verifyInternalAuth(req) {
   const probeTicket = firstHeaderValue(req?.headers?.['x-probe-ticket']);
   const jwtSecret = process.env.SUPABASE_JWT_SECRET;
   if (probeTicket && jwtSecret) {
     const verified = verifyProbeTicket(probeTicket, jwtSecret);
-    if (verified.ok) return true;
+    if (verified.ok) return { ok: true, status: 200 };
   }
 
-  return false;
+  if (!process.env.CRON_SECRET) {
+    return { ok: false, status: 503, error: 'Cron Authentication Not Configured' };
+  }
+
+  try {
+    if (validateCronAuth(req)) return { ok: true, status: 200 };
+  } catch {
+    return { ok: false, status: 503, error: 'Cron Authentication Not Configured' };
+  }
+
+  return { ok: false, status: 401, error: 'Unauthorized' };
 }
 
 function buildRgExclusionMaps(exclusions = [], restrictedMemberships = [], nowMs = Date.now()) {
@@ -119,13 +123,14 @@ export default async function handler(req, res) {
 
   if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
   }
 
-  if (!isAuthorizedInternalRequest(req)) {
-    return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  const authCheck = verifyInternalAuth(req);
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({ ok: false, error: authCheck.error });
   }
 
   try {

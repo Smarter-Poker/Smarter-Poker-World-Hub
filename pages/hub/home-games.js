@@ -10,6 +10,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
 import { HOME_GAMES_FAQS as HOME_GAMES_DISCOVERY_FAQS, HOME_GAMES_INTRO } from '../../src/content/seo/discoveryFeatureCopy.mjs';
@@ -1171,6 +1172,16 @@ export default function HomeGamesPage() {
                         </Link>
                     </div>
                 </section>
+
+                <NextStepSessionChain
+                    heading="Next Steps For Home Game Players & Hosts"
+                    steps={[
+                        { href: '/tools/home-game-director', label: 'Live Home Game Director' },
+                        { href: '/tools/home-game-kit', label: 'Home Game Kit & Seating' },
+                        { href: '/hub/home-games/host-guide', label: 'Host Guide & Zero-Rake Pledge' },
+                        { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Games' },
+                    ]}
+                />
 
                 <SmarterAccountUnlockGate
                     variant="live-venue-intel"
