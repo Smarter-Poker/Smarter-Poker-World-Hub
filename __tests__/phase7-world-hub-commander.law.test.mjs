@@ -28,19 +28,20 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const readSrc = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 // ---------------------------------------------------------------------------
-// LAW-RC81 (P7-18): Cron Schedule in vercel.json + GET/POST Fail-Closed Auth
+// LAW-RC81 (P7-18): 5-Min Cron Dispatch via critical-pager (Preserves 16-Cron Cap) + GET/POST Auth
 // ---------------------------------------------------------------------------
-test('LAW-RC81: vercel.json schedules /api/internal/commander-evaluate-game-alerts on valid 5-field cron without duplicates', () => {
+test('LAW-RC81: critical-pager runs every 5 minutes without exceeding 16 vercel.json crons and dispatches commander-evaluate-game-alerts', () => {
   const vercel = JSON.parse(readSrc('vercel.json'));
   const crons = Array.isArray(vercel.crons) ? vercel.crons : [];
-  const matches = crons.filter((c) => c.path === '/api/internal/commander-evaluate-game-alerts');
+  assert.equal(crons.length, 16, 'vercel.json must remain within the 16-cron cap');
 
-  assert.equal(matches.length, 1, 'Expected exactly one cron entry for /api/internal/commander-evaluate-game-alerts');
-  assert.equal(matches[0].schedule, '*/5 * * * *');
+  const pagerCron = crons.find((c) => c.path === '/api/cron/critical-pager');
+  assert.ok(pagerCron, 'Expected /api/cron/critical-pager in vercel.json crons');
+  assert.equal(pagerCron.schedule, '*/5 * * * *');
 
-  const fields = matches[0].schedule.trim().split(/\s+/);
-  assert.equal(fields.length, 5);
-  assert.ok(fields.every((f) => /^[0-9*,/-]+$/.test(f)));
+  const pagerSrc = readSrc('pages/api/cron/critical-pager.js');
+  assert.ok(pagerSrc.includes("commander-evaluate-game-alerts"), 'critical-pager.js must invoke commander-evaluate-game-alerts');
+  assert.ok(pagerSrc.includes('commanderGameAlerts'), 'critical-pager.js must report commanderGameAlerts outcome');
 });
 
 test('LAW-RC81: /api/internal/commander-evaluate-game-alerts accepts GET + POST and fails closed with CRON_SECRET', () => {
