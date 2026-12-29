@@ -429,9 +429,14 @@ function TeeStudio({ item }) {
   );
 }
 
+// Graphic zip-ups share the same chest mark. Lead with the artwork that distinguishes them.
+function leadWithBack(item) {
+  return Boolean(item?.backImage && item.key.startsWith('graphic-full-zip-'));
+}
+
 function PreviewTile({ item, open }) {
   const alternate = alternateMerchPhoto(item);
-  const [showAlternate, select] = useState(false);
+  const [showAlternate, select] = useState(() => leadWithBack(item));
   return (
     <div className={merchStyles.previewTile}>
       <button type="button" className={merchStyles.previewOpen}
@@ -503,8 +508,9 @@ function PreviewCollection({ items }) {
           {['Previous', 'Next'].map((label, direction) => (
             <button key={label} type="button" className={merchStyles.categoryControl}
               onClick={() => {
-                select(false);
-                setIndex((items.indexOf(current) + (direction ? 1 : -1) + items.length) % items.length);
+                const next = (items.indexOf(current) + (direction ? 1 : -1) + items.length) % items.length;
+                select(leadWithBack(items[next]));
+                setIndex(next);
               }}>
               {label}
             </button>

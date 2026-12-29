@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 202);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 202);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 202);
+  assert.equal(signatureMerch.length, 225);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 225);
+  assert.equal(new Set(signatureMerch.map(i => i.backImage || i.image)).size, 225);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -127,7 +127,7 @@ test('quarter-zips have approved Front and Back views without changing sleeve la
     .map(finish => 'Smarter.Poker Quarter-Zip · ' + finish));
   const artwork = new Set();
   for (const item of signatureMerch) {
-    if (['graphic-full-zip-k03', 'graphic-full-zip-k08'].includes(item.key)) {
+    if (item.key.startsWith('graphic-full-zip-')) {
       assert.equal(item.backImage, `/images/merch/printful/${item.key}-back.webp`);
       assert.equal(item.rightSleeveImage, undefined);
       assert.deepEqual(alternateMerchPhoto(item), { image: item.backImage, label: 'Back' });
@@ -358,12 +358,12 @@ test('the 90 sleeve designs have two real, product-specific WebP views with trut
   assert.equal(fronts.size, 90);
 });
 
-test('71 graphic shirts and 27 fleece listings retain their prices and placement photos', () => {
+test('71 graphic shirts and 50 fleece listings retain their prices and placement photos', () => {
   const items = signatureMerch.filter(i => i.key.startsWith('graphic-'));
   const tees = items.filter(i => i.key.startsWith('graphic-tee-'));
-  assert.equal(items.length, 98);
+  assert.equal(items.length, 121);
   assert.equal(tees.length, 71);
-  assert.equal(items.filter(i => i.backImage).length, 2);
+  assert.equal(items.filter(i => i.backImage).length, 25);
   for (const item of items) {
     assert.equal(item.category, 'apparel');
     assert.equal(item.launchUsd, tees.includes(item) ? 39 : 79);
@@ -448,4 +448,17 @@ test('performance photos and published colors stay tied to the verified tee desi
   for (const item of pullovers) {
     assert.match(item.description, /12-inch print area in width or height above the pocket without cropping/);
   }
+});
+
+test('each new full zip matches a pullover and has distinct Printful back artwork', () => {
+  const zips = signatureMerch.filter(i => i.key.startsWith('graphic-full-zip-r'));
+  assert.equal(zips.length, 23);
+  const backs = new Set();
+  for (const zip of zips) {
+    const hoodie = signatureMerch.find(i => i.key === zip.key.replace('full-zip', 'pullover'));
+    assert.equal(zip.name, hoodie.name.replace('Pullover', 'Full Zip'));
+    assert.equal(zip.image, '/images/merch/printful/graphic-full-zip-navy-front.webp');
+    backs.add(readFileSync(new URL('../public' + zip.backImage, import.meta.url)).toString('base64'));
+  }
+  assert.equal(backs.size, zips.length);
 });
