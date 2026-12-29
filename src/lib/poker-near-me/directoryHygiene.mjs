@@ -1,3 +1,6 @@
+import { reliableVenueHours } from './venueHours.mjs';
+import { toLeafletLatLng } from './mapPoint.mjs';
+
 /**
  * Pure Poker Near Me Directory Hygiene & Anomaly Analyzer.
  * Detects likely duplicate listings (coordinate collisions < 0.15 mi),
@@ -41,6 +44,8 @@ export function analyzeDirectoryHygiene(venues = [], { nowMs = Date.now(), stale
   const invalidWebsite = [];
   const staleRooms = [];
   const withCoords = [];
+  const review = [];
+  const gaps = {missing_logo: 0, missing_pin: 0, unknown_schedule: 0, regional_only: 0, read_errors: 0};
 
   const staleCutoffMs = nowMs - (staleDays * 86400000);
 
@@ -54,11 +59,7 @@ export function analyzeDirectoryHygiene(venues = [], { nowMs = Date.now(), stale
       state: v.state || '',
     };
 
-    const hasHours = Boolean(
-      (v.hours_weekday && String(v.hours_weekday).trim())
-      || (v.hours_weekend && String(v.hours_weekend).trim())
-      || (v.hours && String(v.hours).trim()),
-    );
+    const hasHours = Boolean(reliableVenueHours(v));
     if (!hasHours) missingHours.push(summary);
 
     if (!v.phone || !String(v.phone).trim()) missingPhone.push(summary);
@@ -77,23 +78,29 @@ export function analyzeDirectoryHygiene(venues = [], { nowMs = Date.now(), stale
       invalidWebsite.push({ ...summary, website: String(v.website).slice(0, 120) });
     }
 
-    const lastScraped = v.schedule_last_scraped_at || v.last_scraped || v.scrape_timestamp || null;
-    if (lastScraped) {
-      const ts = Date.parse(lastScraped);
-      if (Number.isFinite(ts) && ts < staleCutoffMs) {
-        staleRooms.push({
-          ...summary,
-          last_scraped: lastScraped,
-          days_stale: Math.floor((nowMs - ts) / 86400000),
-        });
-      }
+    // A generic venue update or regional search cannot confirm a room calendar.
+    const lastScraped = Object.hasOwn(v,'schedule_last_scraped_at')
+      ? v.schedule_last_scraped_at : v.last_scraped || v.scrape_timestamp;
+    const ts = Date.parse(lastScraped || '');
+    const point = toLeafletLatLng(v.latitude, v.longitude);
+    if (point) withCoords.push({ ...summary, lat:point[0], lng:point[1] });
+    const issues = [];
+    function flag(key, label) {
+      gaps[key] += 1;
+      issues.push(label);
     }
-
-    const lat = Number(v.latitude);
-    const lng = Number(v.longitude);
-    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
-      withCoords.push({ ...summary, lat, lng });
+    if (v.scrape_status === 'error') flag('read_errors','Read Error');
+    if (v.scrape_status === 'regional_checked') flag('regional_only','Regional Only');
+    if (!point) flag('missing_pin','Map Pin');
+    if (!String(v.logo_url || '').trim()) flag('missing_logo','Logo');
+    if (!hasHours) issues.push('Hours');
+    if (!Number.isFinite(ts) || ts > nowMs) {
+      flag('unknown_schedule','Unknown Schedule Date');
+    } else if (ts < staleCutoffMs) {
+      staleRooms.push({...summary, last_scraped:lastScraped, days_stale:Math.floor((nowMs-ts)/86400000)});
+      issues.push('Stale Schedule');
     }
+    if (issues.length) review.push({...summary, issues});
   }
 
   // Detect near-identical coordinate collisions (< 0.15 mi apart, potential duplicates)
@@ -119,7 +126,9 @@ export function analyzeDirectoryHygiene(venues = [], { nowMs = Date.now(), stale
 
   return {
     total_rooms: list.length,
+    review,
     counts: {
+      ...gaps,
       coordinate_collisions: coordinateCollisions.length,
       missing_hours: missingHours.length,
       missing_phone: missingPhone.length,
@@ -129,7 +138,7 @@ export function analyzeDirectoryHygiene(venues = [], { nowMs = Date.now(), stale
       stale_rooms: staleRooms.length,
     },
     coordinate_collisions: coordinateCollisions.slice(0, 40),
-    stale_rooms: staleRooms.slice(0, 40),
+    stale_rooms: staleRooms,
     invalid_website: invalidWebsite.slice(0, 40),
     missing_hours_sample: missingHours.slice(0, 30),
     missing_phone_sample: missingPhone.slice(0, 30),

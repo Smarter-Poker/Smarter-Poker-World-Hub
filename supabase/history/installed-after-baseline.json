@@ -3579,6 +3579,12 @@
       "installedName": "home_game_offer_guest_privacy"
     },
     {
+      "path": "supabase/migrations/20261229164700_pnm_room_schedule_evidence.sql",
+      "sha256": "616b076a0c2def1b0cfac7ebfc6d0c92562518ee45bef322038733d649c6a74f",
+      "installedVersion": "20261229164839",
+      "installedName": "pnm_room_schedule_evidence"
+    },
+    {
       "path": "supabase/migrations/20261229170446_poker_growth_lead_engine_phase6.sql",
       "sha256": "b38357b115277b795fc80a7b6bd63dd9a48fffef828f26eede94215bda0381c9",
       "installedVersion": "20261229170446",

@@ -290,3 +290,26 @@ test('Wave C1-C6: Admin Console, Trust Breakdown, Telemetry Gap Persistence, Emb
   assert.match(corridorPage, /\/api\/og\/corridor-card\?title=/);
   assert.match(corridorPage, /corridor\.shortTitle\} - Live Poker Travel Corridor/);
 });
+
+test('the admin queue uses the same public hour rules and never counts partial coordinates or generic updates as evidence', () => {
+  const nowMs = Date.parse('2026-12-29T12:00Z');
+  const row = {id:1, name:'Venue', schedule_last_scraped_at:null, last_scraped:'2026-12-29T11:00Z',
+    hours_weekday:'24/7', longitude:-87,latitude:null, logo_url:'  ',scrape_status:'regional_checked'};
+  const report = analyzeDirectoryHygiene([row, {...row,id:2,latitude:'',scrape_status:'error',
+    hours_weekday:'2pm - 2:59pm',schedule_last_scraped_at:'2027-01-01T00:00Z'}],{nowMs});
+  assert.equal(report.counts.coordinate_collisions,0);
+  for (const check of ['missing_hours','missing_pin','missing_logo','unknown_schedule']) assert.equal(report.counts[check],2);
+  assert.equal(report.counts.regional_only,1);
+  assert.equal(report.counts.read_errors,1);
+  assert.deepEqual(report.review.map(x=>x.id),[1,2]);
+  const full = analyzeDirectoryHygiene(Array.from({length:45},(_,id)=>({...row,id,latitude:42,
+    schedule_last_scraped_at:'2026-08-01T00:00Z'})),{nowMs});
+  assert.equal(full.stale_rooms.length,45);
+  assert.equal(full.review.length,45);
+  const ui = read('pages/admin/venue-reports.js');
+  assert.doesNotMatch(ui,/hygiene\.samples/);
+  assert.match(ui,/hygiene\.coordinate_collisions\.map/);
+  assert.match(ui,/hygiene\.stale_rooms\.map/);
+  assert.match(ui,/room\.issues\.includes/);
+  assert.match(read('pages/api/poker/scraper-health.js'),/!reliableVenueHours\(v\)/);
+});
