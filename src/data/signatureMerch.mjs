@@ -245,9 +245,90 @@ export function alternateMerchPhoto(item) {
   return null;
 }
 
+// Each graphic is a separate approved listing. The 5082 side profile shows only the shared sleeve. The 3001 angle also shows the front print.
+const graphicApparel = [
+  ['tee', 'K01', 'Original Steel', 'Faded Black'],
+  ['tee', 'K02', 'Old Gold', 'White'],
+  ['tee', 'K03', 'Sapphire Crown', 'Navy'],
+  ['tee', 'K04', 'Royal Ace', 'Cardinal'],
+  ['tee', 'K05', 'Crowned in Gold', 'Faded Black'],
+  ['tee', 'K06', 'Breakthrough', 'Athletic Heather'],
+  ['tee', 'K07', 'Liquid Chrome', 'True Royal'],
+  ['tee', 'K08', 'Pocket Kings', 'Faded Black'],
+  ['tee', 'F21', 'Past Tense', 'Faded Black'],
+  ['tee', 'F22', 'Called', 'True Royal'],
+  ['tee', 'F23', 'Almost Folded', 'Athletic Heather'],
+  ['tee', 'F24', 'The Math', 'Forest'],
+  ['tee', 'F25', 'Low Bankroll', 'Asphalt'],
+  ['tee', 'F26', 'No Refunds', 'Natural'],
+  ['tee', 'F27', 'Reading Tells', 'Team Purple'],
+  ['tee', 'F28', 'Panic', 'Faded Black'],
+  ['tee', 'E21', 'Heartbreaker', 'Faded Black'],
+  ['tee', 'E22', 'Race Condition', 'White'],
+  ['tee', 'E23', 'Deck Storm', 'Faded Black'],
+  ['tee', 'E24', 'Unzipped', 'Natural'],
+  ['tee', 'E25', 'Heart Read', 'Faded Black'],
+  ['tee', 'E26', 'King Break', 'Forest'],
+  ['tee', 'E27', 'Re-Raise', 'Red'],
+  ['tee', 'E28', 'Vegas After Dark', 'Faded Black'],
+  ['tee', 'A01', 'Folded the Winner', 'Faded Black'],
+  ['tee', 'A02', 'My Range', 'True Royal'],
+  ['tee', 'A03', 'The Plan', 'Athletic Heather'],
+  ['tee', 'A04', 'One Pair Receipt', 'Natural'],
+  ['tee', 'A05', 'Pot Odds', 'Military Green'],
+  ['tee', 'A06', 'I Know', 'Faded Black'],
+  ['tee', 'A07', 'Liquid Heart', 'Faded Black'],
+  ['tee', 'A08', 'Flight Risk', 'White'],
+  ['tee', 'A09', 'The Wave', 'Faded Black'],
+  ['tee', 'A10', 'Torn Open', 'Natural'],
+  ['tee', 'A11', 'Knight Cut', 'Forest'],
+  ['tee', 'A12', 'The Read', 'Faded Black'],
+  ['tee', 'A13', 'Chrome All In', 'True Royal'],
+  ['tee', 'E09', 'Burn Card', 'Faded Black'],
+  ['pullover', 'K01', 'Original Steel', 'Black'],
+  ['pullover', 'A07', 'Liquid Heart', 'Black'],
+  ['full-zip', 'K03', 'Sapphire Crown', 'Navy'],
+  ['full-zip', 'K08', 'Pocket Kings', 'Navy'],
+].map(([style, code, design, color]) => {
+  const key = 'graphic-' + style + '-' + code.toLowerCase();
+  const base = '/images/merch/printful/';
+  const brand = code.startsWith('K') ? 'KINGS CLUB' : 'Smarter.Poker';
+  const item = {
+    key,
+    category: 'apparel',
+    image: base + key + '-front.webp',
+    preview: true,
+    launchUsd: style === 'tee' ? 39 : 79,
+  };
+  if (style === 'tee') {
+    const faded = color === 'Faded Black';
+    const blank = faded ? 'AS Colour 5082 oversized tee, XS–3XL' : 'Bella + Canvas 3001 tee, S–2XL';
+    const sleeve = faded ? 'faded-black' : code.toLowerCase();
+    return {
+      ...item,
+      name: brand + ' ' + design + ' Tee',
+      rightSleeveImage: base + 'graphic-tee-' + sleeve + '-right.webp',
+      description: color + ' ' + blank + '. ' + design + ' printed on the front with Smarter.Poker on one line low on the wearer’s right sleeve. Printful mockups. Placement may vary.',
+    };
+  }
+  if (style === 'full-zip') {
+    return {
+      ...item,
+      name: brand + ' ' + design + ' Full Zip',
+      backImage: base + key + '-back.webp',
+      description: 'Navy Lane Seven LS14003 full zip, S–3XL. Smarter.Poker on the chest and ' + design + ' on the back. Printful mockups. Placement may vary.',
+    };
+  }
+  return {
+    ...item,
+    name: brand + ' ' + design + ' Pullover',
+    description: 'Black Cotton Heritage M2580 pullover hoodie, XS–4XL. ' + design + ' printed on the front above the pocket. Printful mockup. Placement may vary.',
+  };
+});
+
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...laptopSleeves, ...duffelBags, ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
+  ...graphicApparel, ...laptopSleeves, ...duffelBags, ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
   ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];

@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 104);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 104);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 104);
+  assert.equal(signatureMerch.length, 146);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 146);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 146);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -127,6 +127,12 @@ test('quarter-zips have approved Front and Back views without changing sleeve la
     .map(finish => 'Smarter.Poker Quarter-Zip · ' + finish));
   const artwork = new Set();
   for (const item of signatureMerch) {
+    if (['graphic-full-zip-k03', 'graphic-full-zip-k08'].includes(item.key)) {
+      assert.equal(item.backImage, `/images/merch/printful/${item.key}-back.webp`);
+      assert.equal(item.rightSleeveImage, undefined);
+      assert.deepEqual(alternateMerchPhoto(item), { image: item.backImage, label: 'Back' });
+      continue;
+    }
     if (!items.includes(item)) {
       assert.equal(item.backImage, undefined);
       assert.deepEqual(alternateMerchPhoto(item), item.rightSleeveImage
@@ -326,9 +332,9 @@ test('six $49 long sleeve tees pair the approved front with a right forearm word
   }
 });
 
-test('the 19 sleeve designs have two real, product-specific WebP views with truthful captions', () => {
-  const tops = signatureMerch.filter(i => /^(polo-|signature-tee-|long-sleeve-)/.test(i.key));
-  assert.equal(tops.length, 19);
+test('the 57 sleeve designs have two real, product-specific WebP views with truthful captions', () => {
+  const tops = signatureMerch.filter(i => /^(polo-|signature-tee-|long-sleeve-|graphic-tee-)/.test(i.key));
+  assert.equal(tops.length, 57);
   const fronts = new Set();
   for (const item of signatureMerch) {
     if (!tops.includes(item)) {
@@ -338,7 +344,9 @@ test('the 19 sleeve designs have two real, product-specific WebP views with trut
     assert.match(item.description, /Printful mockups/);
     assert.doesNotMatch(item.description, /concept rendering|illustrated preview/i);
     assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
-    assert.equal(item.rightSleeveImage, `/images/merch/printful/${item.key}-right.webp`);
+    const photoKey = item.key.startsWith('graphic-tee-') && item.description.includes('AS Colour 5082')
+      ? 'graphic-tee-faded-black' : item.key;
+    assert.equal(item.rightSleeveImage, `/images/merch/printful/${photoKey}-right.webp`);
     const [front, right] = [item.image, item.rightSleeveImage].map((src) => {
       const bytes = readFileSync(new URL('../public' + src, import.meta.url));
       assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
@@ -347,5 +355,29 @@ test('the 19 sleeve designs have two real, product-specific WebP views with trut
     assert.notEqual(front, right);
     fronts.add(front);
   }
-  assert.equal(fronts.size, 19);
+  assert.equal(fronts.size, 57);
+});
+
+test('38 graphic shirts and four fleece listings retain their prices and placement photos', () => {
+  const items = signatureMerch.filter(i => i.key.startsWith('graphic-'));
+  const tees = items.filter(i => i.key.startsWith('graphic-tee-'));
+  assert.equal(items.length, 42);
+  assert.equal(tees.length, 38);
+  assert.equal(items.filter(i => i.backImage).length, 2);
+  for (const item of items) {
+    assert.equal(item.category, 'apparel');
+    assert.equal(item.launchUsd, tees.includes(item) ? 39 : 79);
+    if (tees.includes(item)) {
+      assert.match(item.description, /Smarter\.Poker on one line low on the wearer’s right sleeve/);
+      assert.deepEqual(alternateMerchPhoto(item), {image: item.rightSleeveImage, label: 'Right Sleeve'});
+    } else {
+      if (item.key.startsWith('graphic-full-zip-')) {
+        assert.equal(item.backImage, '/images/merch/printful/' + item.key + '-back.webp');
+        assert.equal(alternateMerchPhoto(item).label, 'Back');
+      }
+      for (const file of [item.image, item.backImage].filter(Boolean)) {
+        assert.equal(readFileSync(new URL('../public' + file, import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+      }
+    }
+  }
 });
