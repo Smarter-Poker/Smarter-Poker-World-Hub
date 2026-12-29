@@ -4533,41 +4533,31 @@ def rotating_schedule(venue,session,batch_id,result=None):
 # an organizer's feed, retire any dates, or certify a week-only message.
 CASH_ROOM_LISTINGS = {
     2928: ("PrymeTyme Poker House", "Canton", "17445 FM 17",
-           "https://pokerlog.app/poker-rooms/texas/prymetyme-poker-house-poker-room",
-           "17445 FM 17, Canton, TX 75103", "cash games only (no tournaments)", "pokerlog"),
+           "17445 FM 17, Canton, TX 75103", "cash games only (no tournaments)"),
     2939: ("The Office Card House", "San Antonio", "23535 W I-10, Suite 3002",
-           "https://texangambler.com/clubs/the-office-card-house-san-antonio/",
-           "23535 I-10 West Suite 3002, San Antonio, TX 78257", "A cash-game-only card house", "texangambler"),
+           "23535 I-10 West Suite 3002, San Antonio, TX 78257", "A cash-game-only card house"),
 }
 
 
-def cash_room_listing(venue, session):
-    entry = CASH_ROOM_LISTINGS.get(venue.get("id"))
-    if not entry or venue.get("state") != "TX" or venue.get("venue_type") != "poker_club":
-        return None
-    name, city, street, url, address, statement, source = entry
-    if (any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox", "is_suppressed"))
+def cash_room_page(venue, session, url):
+    vid = venue["id"]
+    name, city, street, address, statement = CASH_ROOM_LISTINGS[vid]
+    if (venue.get("venue_type") != "poker_club"
+            or any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox", "is_suppressed"))
             or (venue.get("name"), venue.get("city"), venue.get("address")) != (name, city, street)):
-        return None
-    try:
-        html = session.fetch_page(url, timeout=12000, wait_until="domcontentloaded")
-        if not html or last_fetch_status(session) != 200 or session.last_fetch_final_url != url:
-            return None
-        copy = event_copy(html).replace("’", "'")
-        headings = re.findall(r"<h1\b[^>]*>(.*?)</h1>", html, re.I | re.S)
-        if len(headings) != 1 or not event_copy(headings[0]).startswith(name) or address not in copy:
-            return None
-        # Any other tournament reference invalidates this negative statement.
-        marker = statement if source == "pokerlog" else "There's no tournament schedule"
-        if statement not in copy or marker not in copy or re.search(
-                r"tournament|tourney|buy.in event|freeroll|permanently closed|formerly cash|no longer",
-                copy.replace(marker, "", 1), re.I):
-            return None
-        return {"source": source, "url": url, "html_hash": sha256h(html.encode()), "address": address}
-    except Exception as exc:
-        note_source_error(session, "cash_listing_exception")
-        log(f"      [Cash listing] {type(exc).__name__}")
-        return None
+        return ""
+    page = room_index_page(url) if vid == 2928 else exact_event_page(session, url)
+    copy = event_copy(page).replace("’", "'")
+    headings = re.findall(r"<h1\b[^>]*>(.*?)</h1>", page, re.I | re.S)
+    if len(headings) != 1 or event_copy(headings[0]) != name + (
+            " Poker Room" if vid == 2928 else ": San Antonio") or address not in copy:
+        return ""
+    marker = statement if vid == 2928 else "There's no tournament schedule"
+    if statement not in copy or marker not in copy or re.search(
+            r"tournament|tourney|buy.in event|freeroll|permanently closed|formerly cash|no longer",
+            copy.replace(marker, "", 1), re.I):
+        return ""
+    return page
 
 
 # ── Per-venue scraper (returns records, does NOT upsert) ─────────────────────
@@ -4689,20 +4679,18 @@ def schedule_window(venue, session, batch_id, result):
         if info.get("observation") != "no_tournaments_this_week" or info.get("url") != url:
             return
         page = None
-    elif vid == 2928:
-        page = room_index_page(url)
-        copy = event_copy(page)
-        if not all(s in copy for s in ("PrymeTyme Poker House", "17445 FM 17, Canton, TX", "cash games only (no tournaments)")):
+    elif vid in CASH_ROOM_LISTINGS:
+        if result.get("undated_only"):
             return
-    elif vid == 2939:
-        games = exact_event_page(session, OFFICE_GAMES)
-        copy = event_copy(games)
-        if "23535 I-10 West Suite 3002, San Antonio" not in copy or "tournament" in copy.lower():
+        page = cash_room_page(venue, session, url)
+        if not page:
             return
-        page = exact_event_page(session, url)
-        if not all(s in event_copy(page) for s in ("The Office Card House", "23535 I-10 West", "There's no tournament schedule")):
-            return
-        extra.update(games_url=OFFICE_GAMES, games_hash=sha256h(games.encode()))
+        if vid == 2939:
+            games = exact_event_page(session, OFFICE_GAMES)
+            copy = event_copy(games)
+            if "23535 I-10 West Suite 3002, San Antonio" not in copy or "tournament" in copy.lower():
+                return
+            extra.update(games_url=OFFICE_GAMES, games_hash=sha256h(games.encode()))
     elif vid == 2945:
         page = exact_event_page(session, url)
         if ("76500 I-20, Gordon, TX" not in event_copy(page)
@@ -5211,12 +5199,6 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         result["read_causes"] = venue_read_causes(session, causes_before, probes_before)
         return result
 
-    if not (result["found"] or result["records"] or result["valid_empty"] or result.get("undated_only")):
-        listing = cash_room_listing(venue, session)
-        if listing:
-            result["cash_listing"] = listing
-            mark_valid_empty(listing["source"], listing["url"])
-
     if result["found"] or result.get("undated_only"):
         result["valid_empty"] = False
     if vid in WINDOW_SOURCES and not result["found"] and not result["valid_empty"]:
@@ -5241,7 +5223,6 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         "primary_source":result["source"],"primary_url":result["primary_url"],
         "scope_check":result.get("scope_check"),
         "official_site":result.get("official_site"),
-        "cash_listing":result.get("cash_listing"),
         "records":result["records"],
         "timestamp":datetime.now(timezone.utc).isoformat(),
     })
@@ -5387,13 +5368,11 @@ def persist_confirmed_empty_schedules(chunk_results: list, batch_id: str) -> int
             "scrape_source": vr.get("source", "") or "",
             "scrape_status": "no_tournaments",
         }
-        if primary_url and not vr.get("cash_listing"):
+        if primary_url:
             patch["scrape_url"] = primary_url
             patch["schedule_scrape_url"] = primary_url
         if sb_patch_venue(vid, patch):
             stamped += 1
-            if vr.get("cash_listing"):
-                continue  # A directory cannot cancel another source’s events.
             # The source says there is nothing to list, so rows this run did
             # not re-confirm retire under the same 14-day grace as a populated
             # venue. Rows from a source that still lists them were re-confirmed
