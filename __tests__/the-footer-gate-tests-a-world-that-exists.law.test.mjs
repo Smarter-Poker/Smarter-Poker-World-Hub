@@ -237,16 +237,15 @@ test('the walk probes each world where its global footer actually lives', () => 
 test('data-dependent city tournament routes use the qualifying live sample', () => {
     const spec = read(FOOTER_SPEC);
     assert.match(spec, /import\s*\{\s*tournamentIntentInventory\s*\}\s*from\s*['"]\.\.\/src\/lib\/poker-near-me\/intentPages\.mjs['"]/);
-    assert.match(spec, /import\s*\{\s*budgetWindowDates,\s*weekendWindowDates\s*\}\s*from\s*['"]\.\.\/src\/lib\/poker-near-me\/intentPagesServer\.mjs['"]/);
+    assert.match(spec, /import\s*\{\s*weekendWindowDates\s*\}\s*from\s*['"]\.\.\/src\/lib\/poker-near-me\/intentPagesServer\.mjs['"]/);
     assert.match(spec, /const CITY_WEEKEND_SOURCE_ROUTE\s*=\s*['"]\/hub\/poker-near-me\/in\/\[state\]\/\[city\]\/this-weekend['"]/);
-    assert.match(spec, /STATE_BUDGET_SOURCE_ROUTE \? budgetRoute/);
-    assert.match(spec, /entry.intent === 'under-100' && !entry.city/);
-    assert.match(spec, /expect\(response.status\(\), budgetRoute\).toBe\(200\)/);
     assert.match(spec, /async function cityWeekendFooterSample\s*\(/);
     assert.match(spec, /'\/hub\/training\/academy\/\[phaseId\]\/\[courseId\]': '\/hub\/training\/academy\/phase-1\/course-1-1\?tab=lab'/);
     assert.match(spec, /'\/hub\/trivia\/quiz\/\[topic\]': '\/hub\/trivia\/quiz\/icm-bubble-basics'/);
     assert.match(spec, /tournamentIntentInventory\s*\(/);
     assert.match(spec, /CITY_WEEKEND_SOURCE_ROUTE\s*&&\s*cityWeekendSample\.path/);
+    assert.match(spec, /STATE_TOURNAMENT_SOURCE_ROUTE\s*&&\s*cityWeekendSample\.statePath/);
+    assert.match(spec, /The selected state tournament route must exist/);
     assert.match(spec, /without qualifying tournaments/);
     assert.match(spec, /expose unavailable schedule data as 503/);
 });

@@ -21,6 +21,7 @@ import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculator
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -100,7 +101,7 @@ export default function PotOddsCalculatorPage({
 
   const canonicalPath = '/tools/pot-odds-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
-  const pageTitle = 'Poker Pot Odds, Required Equity & MDF Calculator';
+  const pageTitle = 'Poker Pot Odds & MDF Calculator';
   const pageDesc =
     'Calculate exact poker pot odds, break-even calling equity, Minimum Defense Frequency (MDF), bluff-to-value ratios, and Rule of 4 and 2 outs instantly.';
 
@@ -404,6 +405,16 @@ export default function PotOddsCalculatorPage({
           </div>
         </section>
 
+        <NextStepSessionChain
+          heading="Continue Studying Poker Math On Smarter.Poker"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+            { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+            { href: '/auth/signup?redirect=/tools/pot-odds-calculator&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
+
         <SmarterConversionCta
           compact
           eyebrow="Free Smarter.Poker Account"
@@ -458,7 +469,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return {
     props: {
       initialPot: Number(query?.pot) || 100,

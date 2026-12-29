@@ -483,7 +483,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         <>
             <SEOHead
                 title={router.pathname === '/tools/poker-odds-calculator' ? "Poker Odds Calculator: Six Games" : "Multiway Equity Practice Across Six Poker Games"}
-                description={router.pathname === '/tools/poker-odds-calculator' ? "Free Poker Odds Calculator For Texas Hold'em, Omaha, PLO5, PLO6, Stud, And Razz. Calculate Real-Time Multiway Equity And Test Scenarios With Zero Account Setup." : "Compare Hands Across Six Poker Games. Change The Board And Dead Cards, Then Share The Setup With Your Study Group."}
+                description={router.pathname === '/tools/poker-odds-calculator' ? "Free Poker Odds Calculator For Hold'em, PLO4, PLO5, PLO6, Stud & Razz. Calculate Instant Multiway Hand Equity & Runouts With Zero Account Setup." : "Compare Hands Across Six Poker Games. Change The Board And Dead Cards, Then Share The Setup With Your Study Group."}
                 canonical={effectiveCanonical}
                 hreflangAlternates={hreflangPair(router.pathname)}
                 jsonLd={schema}

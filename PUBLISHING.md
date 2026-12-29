@@ -30,6 +30,8 @@ Merge queue (December 1, 2026): every workflow behind a required check also runs
 
 The protected main merge triggers the existing Vercel Git integration for **hub-vanguard**, project **prj_op66GkZyZcygXQKm76iyycfVFAQx**. Vercel builds from source and publishes production. Keep that integration enabled and use that existing project.
 
+For a trusted verification command that needs provider variables, run `bash /absolute/path/to/World-Hub/scripts/vercel-safe.sh env run -e production -- <command>` from an empty task directory. The helper targets the existing project by ID. Never run project setup or link the scratch directory. Keep credentials out of files and logs.
+
 Confirm the production deployment is **READY**, its Git commit is the intended protected revision, and **https://smarter.poker/api/health** reports the deployed commit. Verify the affected behavior as well as the version.
 
 Do not substitute a local/prebuilt deployment, deploy hook, separate Vercel project, old shared-clone push script or background push service. Club Arena client changes do not require a World Hub rebuild.

@@ -14,6 +14,7 @@ import SmarterShareableResultCard from '../../src/components/seo/SmarterShareabl
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import ProductVideo from '../../src/components/seo/ProductVideo';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import { useRouter } from 'next/router';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -41,7 +42,7 @@ export async function getServerSideProps({ req, res, query }) {
         res.end();
         return { props: {} };
     }
-    setPublicSeoHtmlCache(res);
+    setPublicSeoHtmlCache(res, { req });
     return { props: {} };
 }
 
@@ -89,6 +90,15 @@ export default function PokerOddsCalculatorLander() {
                         redirectPath="/tools/poker-odds-calculator"
                         headline="Before You Go: Save Your Poker Odds & Claim 500 Free Diamonds"
                         subline="Keep Hold'Em, PLO4, PLO5 & PLO6 Equity Spots Synced + Play KINGS CLUB Free."
+                    />
+                    <NextStepSessionChain
+                        heading="Continue Studying Poker Math On Smarter.Poker"
+                        steps={[
+                            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+                            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+                            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+                            { href: '/auth/signup?redirect=/tools/poker-odds-calculator&src=session-chain', label: 'Free Account + 500 Diamonds' },
+                        ]}
                     />
                     <SmarterAccountUnlockGate
                         variant="calculator-pro"

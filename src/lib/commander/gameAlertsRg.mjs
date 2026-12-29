@@ -54,7 +54,7 @@ export function evaluateRgSuppression({
   for (const mem of Array.isArray(restrictedMemberships) ? restrictedMemberships : []) {
     if (!mem) continue;
     const status = String(mem.membership_status || '').trim().toLowerCase();
-    if (status === 'self_excluded') {
+    if (status === 'self_excluded' || status === 'banned' || status === 'suspended') {
       if (mem.venue_id != null && String(mem.venue_id).trim() !== '') {
         excludedVenueIds.add(String(mem.venue_id).trim());
       } else {
