@@ -6,7 +6,6 @@ import { retryAfterMs } from '../retryAfter.mjs';
 // storage key. Export and send only public coordinates, never pending IDs.
 const guestKey = 'sp.training.lessonShelf.1';
 const keyFor = owner => owner ? guestKey + '.' + owner : guestKey;
-const endpoint = '/api/training/preferences?scope=lessons';
 const subscriptions = new Set();
 const inFlight = new Map();
 const retryAt = new Map();
@@ -32,7 +31,7 @@ function device(owner) {
 }
 
 export function readShelf(owner) {
-  try { return normalizedShelf(device(owner)); }
+  try { return parseShelf(window.localStorage.getItem(keyFor(owner))); }
   catch { return normalizedShelf(null); }
 }
 
@@ -93,7 +92,7 @@ function mergePending(remote, pending) {
 }
 
 async function remoteShelf(owner, fetch, body) {
-  const response = await fetch(endpoint, body ? {
+  const response = await fetch('/api/training/preferences?scope=lessons', body ? {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body), refusalRetry: 'unsent',
   } : { cache: 'no-store' });

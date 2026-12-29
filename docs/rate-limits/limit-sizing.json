@@ -1791,6 +1791,7 @@
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/training/diagnostic.js": {
+      "LIMITS.write": "Sized for one signed-in learner starting a three-question coaching round and submitting each calculation by hand. Four POSTs per round, seven full rounds within the generic 30 per minute. No timer or automatic submission.",
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/training/drill-pack.js": {
