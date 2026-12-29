@@ -23,13 +23,26 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        timeout-minutes: 3
+        id: source
+        continue-on-error: true
+        timeout-minutes: 2
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci
+          sparse-checkout: /scripts/ci/frozen-build-gives-way.mjs
+          sparse-checkout-cone-mode: false
+      # A stalled checkout can leave an unfinished index. Use a separate directory.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 3
+        with:
+          path: fresh
+          persist-credentials: false
+          sparse-checkout: /scripts/ci/frozen-build-gives-way.mjs
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: node scripts/ci/frozen-build-gives-way.mjs
+        working-directory: ${{ steps.source.outcome == 'success' && '.' || 'fresh' }}
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
