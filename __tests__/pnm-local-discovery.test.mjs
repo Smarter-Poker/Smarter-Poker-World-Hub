@@ -349,6 +349,54 @@ test('foreground travel follows movement, refreshes on return and rejects callba
   assert.deepEqual(errors,[]);
   controller.dispose();
 });
+test('travel survives an unavailable reading before a new position without allowing stale timers to stop it',()=>{
+  const {controller,calls,fixes,errors,timers,cleared,target}=gpsFixture();
+  target.navigator.geolocation.getCurrentPosition=ok=>ok(position(41));
+  controller.start();
+  const watch=calls[0];
+  watch.fail({code:2});
+  const [[deadline,delay]]=timers;
+  assert.equal(delay,5000);
+  watch.fail({code:3});
+  assert.deepEqual([...timers.keys()],[deadline]);
+  watch.ok(position(36));
+  deadline();
+  assert.equal(timers.size,0);
+  assert.equal(fixes[0].valid(),false);
+  assert.deepEqual(fixes.map(f=>[f.lat,f.explicit]),[[41,true],[36,false]]);
+  watch.fail({code:2});
+  watch.ok(position(36.00001));
+  assert.equal(timers.size,0);
+  assert.equal(fixes.length,2);
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(cleared,[]);
+  assert.equal(calls.length,1);
+  controller.dispose();
+});
+
+test('travel rejects persistent loss, revocation and invalid fixes; stop cancels recovery',()=>{
+  for (const reason of ['lost','denied','invalid','stop']) {
+    const {controller,calls,fixes,errors,timers,cleared}=gpsFixture();
+    controller.start();
+    calls[0].ok(position(41));
+    calls[0].fail({code:2});
+    const [deadline]=timers.keys();
+    if (reason==='denied') calls[0].fail({code:1});
+    if (reason==='invalid') calls[0].ok(position(91));
+    if (reason==='stop') controller.stop();
+    if (reason==='lost') calls[0].ok({...position(42),timestamp:Date.now()-120000});
+    assert.equal(timers.size,reason==='lost'?1:0);
+    deadline();
+    calls[0].ok(position(42));
+    assert.deepEqual(cleared,[0]);
+    assert.equal(fixes.length,1);
+    assert.equal(fixes[0].valid(),false);
+    assert.equal(errors.length,reason==='stop'?0:1);
+    if (errors.length) assert.equal(errors[0][1],reason==='denied');
+    controller.dispose();
+  }
+});
+
 test('missing API, denied permission, invalid reading and no callback all produce actionable GPS errors',()=>{
   for(const reason of ['missing','denied','throw','invalid','timeout']){
     const {controller,calls,errors,fixes,target,timers}=gpsFixture();
