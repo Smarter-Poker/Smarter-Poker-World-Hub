@@ -62,8 +62,8 @@ test('Phase 93: formatCashLedgerCsv and formatBenchmark2027Csv produce valid RFC
 });
 
 test('Phase 93: 84 MCP tools parity including draw_home_game_seats RPC and updated host kit', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 86);
-  assert.equal(MCP_TOOLS.length, 86);
+  assert.equal(MCP_TOOLS_COUNT, 87);
+  assert.equal(MCP_TOOLS.length, 87);
   assert.ok(MCP_TOOLS.some((t) => t.name === 'draw_home_game_seats'));
 
   const rpc = await handleMcpRpc({

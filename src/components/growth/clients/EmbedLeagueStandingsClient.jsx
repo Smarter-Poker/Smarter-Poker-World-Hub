@@ -28,7 +28,7 @@ function normalizeRows(rawRows) {
   list.forEach((r, idx) => {
     r.rank = idx + 1;
   });
-  return list.slice(0, 20);
+  return list.slice(0, 27);
 }
 
 export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }) {
@@ -36,6 +36,9 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
   const [activeCode, setActiveCode] = useState(initialCode || 'BL-SEASON');
   const [codeInput, setCodeInput] = useState(initialCode || 'BL-SEASON');
   const [leagueTitle, setLeagueTitle] = useState('Smarter.Poker Season League Standings');
+  const [circuitCode, setCircuitCode] = useState('');
+  const [qualifyingSpots, setQualifyingSpots] = useState(9);
+  const [rollupMode, setRollupMode] = useState('venue');
   const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [embedDrawerOpen, setEmbedDrawerOpen] = useState(false);
@@ -48,18 +51,37 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
       setActiveCode(qCode);
       setCodeInput(qCode);
     }
-  }, [router.isReady, router.query.code]);
+    if (router.query.rollup === 'circuit') {
+      setRollupMode('circuit');
+    }
+  }, [router.isReady, router.query.code, router.query.rollup]);
 
-  const loadStandings = useCallback(async (codeStr) => {
+  const loadStandings = useCallback(async (codeStr, scopeMode = 'venue') => {
     const clean = String(codeStr || '').trim().toUpperCase();
     if (!CODE_RE.test(clean)) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/growth/clock-sync?code=${encodeURIComponent(clean)}&include=league`);
+      const rollupQs = scopeMode === 'circuit' ? '&rollup=circuit' : '';
+      const res = await fetch(
+        `/api/growth/clock-sync?code=${encodeURIComponent(clean)}&include=league${rollupQs}`
+      );
       const body = await res.json().catch(() => ({}));
       if (res.ok && body?.ok) {
         if (body.eventTitle || body.clock?.event_title) {
           setLeagueTitle(String(body.eventTitle || body.clock?.event_title));
+        }
+        const meta = body.clock?.metadata || {};
+        const incomingCircuit = body.circuitCode || body.circuit_code || meta.circuit_code || '';
+        if (typeof incomingCircuit === 'string' && incomingCircuit.trim()) {
+          setCircuitCode(incomingCircuit.trim().toUpperCase());
+        } else if (scopeMode === 'venue') {
+          setCircuitCode('');
+        }
+        const incomingSpots = Number(
+          body.qualifyingSpots ?? body.qualifying_spots ?? meta.qualifying_spots
+        );
+        if (Number.isFinite(incomingSpots) && incomingSpots > 0) {
+          setQualifyingSpots(incomingSpots);
         }
         const rawRows =
           (Array.isArray(body.standings) && body.standings) ||
@@ -77,20 +99,30 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
   }, []);
 
   useEffect(() => {
-    void loadStandings(activeCode);
-  }, [activeCode, loadStandings]);
+    void loadStandings(activeCode, rollupMode);
+  }, [activeCode, rollupMode, loadStandings]);
 
   const handleApplyCode = (e) => {
     e.preventDefault();
     const clean = codeInput.trim().toUpperCase();
     if (!CODE_RE.test(clean)) return;
+    setRollupMode('venue');
     setActiveCode(clean);
   };
 
+  const safeCutline = Math.max(1, Number(qualifyingSpots) || 9);
+  const cutlinePoints = useMemo(() => {
+    if (standings.length === 0) return 0;
+    const idx = Math.min(standings.length - 1, safeCutline - 1);
+    return Number(standings[idx]?.seasonPoints || 0);
+  }, [standings, safeCutline]);
+
   const embedSnippet = useMemo(
     () =>
-      `<iframe src="https://smarter.poker/embed/league-standings?code=${encodeURIComponent(activeCode)}" title="Smarter.Poker Live League Standings" width="100%" height="580" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`,
-    [activeCode]
+      `<iframe src="https://smarter.poker/embed/league-standings?code=${encodeURIComponent(activeCode)}${
+        rollupMode === 'circuit' ? '&rollup=circuit' : ''
+      }" title="Smarter.Poker Live League Standings" width="100%" height="580" style="border:0;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`,
+    [activeCode, rollupMode]
   );
 
   const poweredByHref = useMemo(
@@ -116,7 +148,6 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
   };
 
   const leaderRow = standings[0] || null;
-  const sessionsRecorded = standings.reduce((m, r) => Math.max(m, r.gamesPlayed), 0);
 
   return (
     <div
@@ -130,6 +161,8 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
         display: 'grid',
         gap: '14px',
         alignContent: 'start',
+        maxWidth: '100%',
+        overflowX: 'hidden',
       }}
     >
       <header
@@ -143,9 +176,11 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
           borderBottom: '1px solid rgba(56, 189, 248, 0.28)',
         }}
       >
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-            {`Zero-Cookie Live Season Leaderboard · ${activeCode}`}
+            {`Zero-Cookie Live Season Leaderboard · ${
+              rollupMode === 'circuit' && circuitCode ? circuitCode : activeCode
+            }`}
           </div>
           <h1 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
             {leagueTitle}
@@ -170,6 +205,7 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
             style={{
               minHeight: '40px',
               width: '175px',
+              maxWidth: '100%',
               borderRadius: '10px',
               border: '1px solid rgba(148, 184, 224, 0.32)',
               background: '#081121',
@@ -198,10 +234,64 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
         </form>
       </header>
 
+      {/* VENUE STANDINGS VS REGIONAL CIRCUIT TOGGLE */}
+      {circuitCode ? (
+        <div
+          role="group"
+          aria-label="Venue Standings Versus Regional Circuit Toggle"
+          style={{
+            display: 'inline-flex',
+            flexWrap: 'wrap',
+            gap: '6px',
+            background: '#081121',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            borderRadius: '10px',
+            padding: '4px',
+            justifySelf: 'start',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setRollupMode('venue')}
+            style={{
+              minHeight: '36px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: 'none',
+              background: rollupMode === 'venue' ? '#1d4ed8' : 'transparent',
+              color: rollupMode === 'venue' ? '#f8fafc' : '#cbd5e1',
+              fontWeight: 800,
+              fontSize: '12.5px',
+              cursor: 'pointer',
+            }}
+          >
+            {`Venue Standings (${activeCode})`}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRollupMode('circuit')}
+            style={{
+              minHeight: '36px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: 'none',
+              background: rollupMode === 'circuit' ? '#10b981' : 'transparent',
+              color: rollupMode === 'circuit' ? '#060d1a' : '#38bdf8',
+              fontWeight: 900,
+              fontSize: '12.5px',
+              cursor: 'pointer',
+            }}
+          >
+            {`Regional Circuit (${circuitCode})`}
+          </button>
+        </div>
+      ) : null}
+
       <section
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))',
           gap: '10px',
         }}
       >
@@ -216,7 +306,7 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
             Points Leader
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+          <div style={{ fontSize: '17px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
             {leaderRow ? `${leaderRow.playerName} (${leaderRow.seasonPoints} Pts)` : 'Season Open'}
           </div>
         </div>
@@ -230,10 +320,10 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
           }}
         >
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-            Ranked Players
+            Playoff Cutline
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
-            {standings.length}
+          <div style={{ fontSize: '18px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+            {`Top ${safeCutline} (${cutlinePoints} Pts)`}
           </div>
         </div>
 
@@ -246,10 +336,10 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
           }}
         >
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
-            Sessions Recorded
+            Ranked Players
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
-            {sessionsRecorded}
+          <div style={{ fontSize: '18px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+            {standings.length}
           </div>
         </div>
       </section>
@@ -264,7 +354,7 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
       >
         {loading ? (
           <div style={{ padding: '24px', textAlign: 'center', color: '#38bdf8', fontWeight: 800, fontSize: '13.5px' }}>
-            Loading Top-20 League Standings...
+            Loading Official League Standings...
           </div>
         ) : standings.length === 0 ? (
           <div style={{ padding: '22px', textAlign: 'center', color: '#cbd5e1', fontSize: '13.5px', lineHeight: 1.5 }}>
@@ -284,33 +374,90 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
                 >
                   <th style={{ padding: '10px 12px' }}>Rank</th>
                   <th style={{ padding: '10px 12px' }}>Player</th>
+                  <th style={{ padding: '10px 12px' }}>Cutline</th>
                   <th style={{ padding: '10px 12px' }}>Points</th>
                   <th style={{ padding: '10px 12px' }}>Wins</th>
-                  <th style={{ padding: '10px 12px' }}>Podiums</th>
                   <th style={{ padding: '10px 12px' }}>Bounties</th>
                 </tr>
               </thead>
               <tbody>
-                {standings.map((row) => (
-                  <tr
-                    key={`${row.rank}-${row.playerName}`}
-                    style={{
-                      borderBottom: '1px solid rgba(148, 184, 224, 0.12)',
-                      background: row.rank === 1 ? 'rgba(16, 185, 129, 0.1)' : 'transparent',
-                    }}
-                  >
-                    <td style={{ padding: '9px 12px', fontWeight: 900, color: row.rank <= 3 ? '#10b981' : '#cbd5e1' }}>
-                      {`#${row.rank}`}
-                    </td>
-                    <td style={{ padding: '9px 12px', fontWeight: 800, color: '#f8fafc' }}>{row.playerName}</td>
-                    <td style={{ padding: '9px 12px', fontWeight: 900, color: '#38bdf8' }}>
-                      {row.seasonPoints.toLocaleString()}
-                    </td>
-                    <td style={{ padding: '9px 12px', color: '#f8fafc' }}>{row.wins}</td>
-                    <td style={{ padding: '9px 12px', color: '#f8fafc' }}>{row.podiums}</td>
-                    <td style={{ padding: '9px 12px', color: '#10b981', fontWeight: 700 }}>{row.bounties}</td>
-                  </tr>
-                ))}
+                {standings.map((row, idx) => {
+                  const isQualified = row.rank <= safeCutline;
+                  const ptsGap = Math.max(1, cutlinePoints - row.seasonPoints);
+                  const showCutlineAfter =
+                    row.rank === safeCutline ||
+                    (standings.length < safeCutline && idx === standings.length - 1);
+
+                  return (
+                    <React.Fragment key={`${row.rank}-${row.playerName}`}>
+                      <tr
+                        style={{
+                          borderBottom: '1px solid rgba(148, 184, 224, 0.12)',
+                          background: row.rank === 1 ? 'rgba(16, 185, 129, 0.1)' : 'transparent',
+                        }}
+                      >
+                        <td
+                          style={{
+                            padding: '9px 12px',
+                            fontWeight: 900,
+                            color: row.rank <= 3 ? '#10b981' : '#cbd5e1',
+                          }}
+                        >
+                          {`#${row.rank}`}
+                        </td>
+                        <td style={{ padding: '9px 12px', fontWeight: 800, color: '#f8fafc' }}>
+                          {row.playerName}
+                        </td>
+                        <td style={{ padding: '9px 12px' }}>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              fontSize: '11px',
+                              fontWeight: 800,
+                              background: isQualified
+                                ? 'rgba(16, 185, 129, 0.18)'
+                                : 'rgba(56, 189, 248, 0.14)',
+                              color: isQualified ? '#10b981' : '#38bdf8',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {isQualified ? 'Playoff Lock' : `+${ptsGap} Pts To Cutline`}
+                          </span>
+                        </td>
+                        <td style={{ padding: '9px 12px', fontWeight: 900, color: '#38bdf8' }}>
+                          {row.seasonPoints.toLocaleString()}
+                        </td>
+                        <td style={{ padding: '9px 12px', color: '#f8fafc' }}>{row.wins}</td>
+                        <td style={{ padding: '9px 12px', color: '#10b981', fontWeight: 700 }}>
+                          {row.bounties}
+                        </td>
+                      </tr>
+
+                      {showCutlineAfter ? (
+                        <tr data-testid="embed-playoff-cutline-divider">
+                          <td
+                            colSpan={6}
+                            style={{
+                              padding: '6px 12px',
+                              background: 'rgba(16, 185, 129, 0.16)',
+                              borderTop: '1.5px dashed #10b981',
+                              borderBottom: '1.5px dashed #10b981',
+                              color: '#10b981',
+                              fontWeight: 900,
+                              fontSize: '11.5px',
+                              textAlign: 'center',
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {`--- Top ${safeCutline} Qualify For Season Championship ---`}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -418,6 +565,27 @@ export default function EmbedLeagueStandingsClient({ initialCode = 'BL-SEASON' }
             }}
           >
             Open Full Standings
+          </a>
+
+          <a
+            href="https://smarter.poker/leagues"
+            target="_blank"
+            rel="noopener"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '38px',
+              padding: '0 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              background: '#081121',
+              color: '#10b981',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '12.5px',
+            }}
+          >
+            All Leagues
           </a>
         </div>
 

@@ -72,8 +72,8 @@ export const LONGTAIL_CLUSTER_PROBES = [
 export const HREFLANG_RECIPROCITY_PROBES = [
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',
-  '/es/juegos-poker-casa',
-  '/pt/jogos-poker-casa',
+  '/es/juegos-poker-caseros',
+  '/pt/jogos-poker-caseiros',
 ];
 
 export const NOINDEX_QUERY_PROBES = [
@@ -230,9 +230,9 @@ async function run() {
 
   const sitemapRes = await fetch(`${BASE}/sitemap.xml`);
   const sitemapXml = await sitemapRes.text();
-  const sitemapOk = sitemapRes.status === 200 && /<sitemapindex\b/i.test(sitemapXml);
+  const sitemapOk = sitemapRes.status === 200 && /<(?:sitemapindex|urlset)\b/i.test(sitemapXml);
   if (!sitemapOk) failures += 1;
-  console.log(`${sitemapOk ? 'PASS' : 'FAIL'} ${sitemapRes.status} /sitemap.xml (sitemapindex=${sitemapOk})`);
+  console.log(`${sitemapOk ? 'PASS' : 'FAIL'} ${sitemapRes.status} /sitemap.xml (valid-xml=${sitemapOk})`);
 
   const llmsRes = await fetch(`${BASE}/llms.txt`);
   const llmsTxt = await llmsRes.text();

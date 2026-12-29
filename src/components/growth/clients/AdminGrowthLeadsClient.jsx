@@ -48,7 +48,39 @@ const VIEW_TABS = [
   { key: 'attribution', label: 'ROI & Win-Rate Attribution' },
 ];
 
-const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR'];
+const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR', 'PARTNER', 'CAMPUS'];
+
+const CANONICAL_REEL_SPECS = [
+  { reelId: 'reel_01', keyword: 'CLOCK', vertical: 'home_games', label: 'Home Game TV Clock & Waitlist' },
+  { reelId: 'reel_02', keyword: 'CHARITY', vertical: 'charities', label: 'Charity Poker Night-In-A-Box' },
+  { reelId: 'reel_03', keyword: 'BAR', vertical: 'bar_leagues', label: 'No-Cost Bar & Pub Poker League' },
+  { reelId: 'reel_04', keyword: 'CLUB', vertical: 'poker_clubs', label: 'Card Room Demand & Commander' },
+  { reelId: 'reel_05', keyword: 'PLAY', vertical: 'online_players', label: '3-Hand EV Quiz & Freerolls' },
+  { reelId: 'reel_06', keyword: 'CREATOR', vertical: 'creators', label: 'Streamer Sub-Games & OBS HUD' },
+  { reelId: 'reel_07', keyword: 'PARTNER', vertical: 'casino_vendors', label: 'Casino Party Fleet & Rentals' },
+  { reelId: 'reel_08', keyword: 'CAMPUS', vertical: 'college_corporate', label: 'Campus & Corporate League Suite' },
+];
+
+function detectSocialLeadUrgency(lead) {
+  const direct = String(lead?.urgency_window || lead?.urgencyWindow || '').trim().toLowerCase();
+  const hayNotes = `${String(lead?.admin_notes || '')} ${String(lead?.why_fit || '')}`;
+  const hayRaw = String(lead?.raw_text || '');
+  if (
+    direct === 'urgent_tonight' ||
+    /\[URGENT-TONIGHT\]/i.test(hayNotes) ||
+    /\b(tonight|this evening|game tonight|playing tonight|esta noche|hoje a noite)\b/i.test(hayRaw)
+  ) {
+    return 'urgent_tonight';
+  }
+  if (
+    direct === 'this_weekend' ||
+    /\[THIS-WEEKEND\]/i.test(hayNotes) ||
+    /\b(this weekend|friday night|saturday night|sunday night|este fin de semana|fim de semana)\b/i.test(hayRaw)
+  ) {
+    return 'this_weekend';
+  }
+  return '';
+}
 
 const TRIAGE_PILLS = [
   { key: 'new', label: 'New' },
@@ -364,6 +396,7 @@ export default function AdminGrowthLeadsConsole() {
   const [webhookDiagnostics, setWebhookDiagnostics] = useState(null);
   const [pipelineHealth, setPipelineHealth] = useState(null);
   const [roiLeaderboard, setRoiLeaderboard] = useState([]);
+  const [reelKeywordVelocity, setReelKeywordVelocity] = useState([]);
   const [socialBioLinks, setSocialBioLinks] = useState([]);
   const [analytics, setAnalytics] = useState({
     totalSocialLeads: 0,
@@ -470,6 +503,7 @@ export default function AdminGrowthLeadsConsole() {
       );
       setPipelineHealth(json.pipelineHealth && typeof json.pipelineHealth === 'object' ? json.pipelineHealth : null);
       setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
+      setReelKeywordVelocity(Array.isArray(json.reelKeywordVelocity) ? json.reelKeywordVelocity : []);
       setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
       setGeneratedAt(json.generatedAt || new Date().toISOString());
       setLoading(false);
@@ -1114,6 +1148,65 @@ export default function AdminGrowthLeadsConsole() {
       .sort((a, b) => b.authUsers - a.authUsers || b.step1 - a.step1);
   }, [roiLeaderboard, capturedLeads]);
 
+  const resolvedReelVelocityRows = useMemo(() => {
+    const incomingMap = new Map();
+    for (const item of Array.isArray(reelKeywordVelocity) ? reelKeywordVelocity : []) {
+      if (!item || typeof item !== 'object') continue;
+      const rKey = String(item.reelId || item.reel_id || item.reel || '').trim().toLowerCase();
+      const kwKey = String(item.keyword || '').trim().toUpperCase();
+      if (rKey) incomingMap.set(rKey, item);
+      if (kwKey) incomingMap.set(kwKey, item);
+    }
+
+    return CANONICAL_REEL_SPECS.map((spec) => {
+      const apiItem = incomingMap.get(spec.reelId) || incomingMap.get(spec.keyword) || null;
+      if (apiItem) {
+        const captures = Number(
+          apiItem.captures ?? apiItem.step1Captures ?? apiItem.step1 ?? apiItem.totalCaptures ?? 0
+        ) || 0;
+        const step2Unlocks = Number(
+          apiItem.step2Unlocks ?? apiItem.step2Enriched ?? apiItem.step2 ?? 0
+        ) || 0;
+        const accountConversions = Number(
+          apiItem.accountConversions ?? apiItem.convertedUsers ?? apiItem.conversions ?? 0
+        ) || 0;
+        return {
+          ...spec,
+          label: apiItem.label || spec.label,
+          captures,
+          step2Unlocks,
+          accountConversions,
+          convRatePct: captures > 0 ? ((accountConversions / captures) * 100).toFixed(1) : '0.0',
+        };
+      }
+
+      let captures = 0;
+      let step2Unlocks = 0;
+      let accountConversions = 0;
+      for (const c of capturedLeads) {
+        const utmCamp = String(c.utm_campaign || c.first_touch_utm?.utmCampaign || '').toLowerCase();
+        const utmCont = String(c.utm_content || c.first_touch_utm?.utmContent || '').toLowerCase();
+        const matchesReel =
+          utmCamp.includes(spec.reelId) ||
+          utmCont.includes(spec.reelId) ||
+          utmCont === spec.keyword.toLowerCase() ||
+          (!utmCamp.includes('reel_') && c.vertical === spec.vertical && Boolean(c.source_ref_code));
+        if (!matchesReel) continue;
+        captures += 1;
+        if (Number(c.step_completed) >= 2) step2Unlocks += 1;
+        if (c.converted_user_id) accountConversions += 1;
+      }
+
+      return {
+        ...spec,
+        captures,
+        step2Unlocks,
+        accountConversions,
+        convRatePct: captures > 0 ? ((accountConversions / captures) * 100).toFixed(1) : '0.0',
+      };
+    });
+  }, [reelKeywordVelocity, capturedLeads]);
+
   const resolvedBioLinks = useMemo(() => {
     const basePath = VERTICAL_START_PATHS[bioTargetVertical] || '/start/hub';
     const campaignSlug = bioTargetVertical || 'all_verticals';
@@ -1561,7 +1654,7 @@ export default function AdminGrowthLeadsConsole() {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 10,
               }}
             >
@@ -1604,6 +1697,70 @@ export default function AdminGrowthLeadsConsole() {
             </div>
           </section>
         ) : null}
+
+        {/* 8-Reel & Trigger Keyword Conversion Velocity Matrix */}
+        <section
+          aria-label="8-Reel And Trigger Keyword Conversion Velocity Matrix"
+          data-testid="reel-keyword-velocity-matrix"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>
+              8-Reel &amp; Trigger Keyword Conversion Velocity Matrix
+            </span>
+            <span style={S.cohortSubHint}>
+              Comment-To-DM &amp; Reel UTM Captures -&gt; Step-2 Unlocks -&gt; Account Conversions
+            </span>
+          </div>
+          <div style={S.tableWrap}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.th}>Reel Slot</th>
+                  <th style={S.th}>Trigger Keyword</th>
+                  <th style={S.th}>Target Vertical</th>
+                  <th style={S.th}>Captures</th>
+                  <th style={S.th}>Step-2 Unlocks</th>
+                  <th style={S.th}>Account Conversions</th>
+                  <th style={S.th}>Auth Conversion %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resolvedReelVelocityRows.map((row) => (
+                  <tr key={row.reelId}>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>
+                      {row.reelId.toUpperCase()}
+                    </td>
+                    <td style={S.td}>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          padding: '2px 9px',
+                          background: '#1d4ed8',
+                          border: '1px solid #38bdf8',
+                          color: '#f8fafc',
+                          fontWeight: 900,
+                          fontSize: 11.5,
+                        }}
+                      >
+                        {row.keyword}
+                      </span>
+                    </td>
+                    <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>{row.label}</td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#f8fafc' }}>{row.captures}</td>
+                    <td style={{ ...S.td, fontWeight: 800, color: '#38bdf8' }}>
+                      {row.step2Unlocks}
+                    </td>
+                    <td style={{ ...S.td, fontWeight: 900, color: '#10b981' }}>
+                      {row.accountConversions}
+                    </td>
+                    <td style={S.td}>{`${row.convRatePct}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         {/* Real-Time Cohort & Viral K-Factor Telemetry Strip */}
         <section
@@ -1947,6 +2104,10 @@ export default function AdminGrowthLeadsConsole() {
                   const isBusy = Boolean(busyLeadIds[lead.id]);
                   const isExpanded = Boolean(expandedRaw[lead.id]);
                   const locationStr = [lead.city, lead.state].filter(Boolean).join(', ');
+                  const urgencyTag = detectSocialLeadUrgency(lead);
+                  const localMarketProofText = String(
+                    lead.localMarketProof || lead.local_market_proof || ''
+                  ).trim();
 
                   return (
                     <article key={lead.id} style={S.leadCard}>
@@ -1954,6 +2115,35 @@ export default function AdminGrowthLeadsConsole() {
                         <div style={S.badgeWrap}>
                           <span style={S.platformBadge}>{String(lead.platform || 'web').toUpperCase()}</span>
                           <span style={S.verticalBadge}>{formatVerticalLabel(lead.vertical)}</span>
+                          {urgencyTag === 'urgent_tonight' ? (
+                            <span
+                              data-testid="urgency-badge-tonight"
+                              style={{
+                                background: '#1d4ed8',
+                                border: '1px solid #38bdf8',
+                                color: '#f8fafc',
+                                padding: '3px 9px',
+                                fontSize: 11,
+                                fontWeight: 900,
+                              }}
+                            >
+                              URGENT TONIGHT
+                            </span>
+                          ) : urgencyTag === 'this_weekend' ? (
+                            <span
+                              data-testid="urgency-badge-weekend"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.2)',
+                                border: '1px solid #10b981',
+                                color: '#10b981',
+                                padding: '3px 9px',
+                                fontSize: 11,
+                                fontWeight: 900,
+                              }}
+                            >
+                              THIS WEEKEND
+                            </span>
+                          ) : null}
                           <span
                             style={{
                               ...S.whaleBadge,
@@ -1976,6 +2166,21 @@ export default function AdminGrowthLeadsConsole() {
                           {locationStr ? <span style={S.geoBadge}>{locationStr}</span> : null}
                           {lead.matched_venue_name ? (
                             <span style={S.venueBadge}>{`Local Room: ${lead.matched_venue_name}`}</span>
+                          ) : null}
+                          {localMarketProofText ? (
+                            <span
+                              data-testid="local-market-proof-pill"
+                              style={{
+                                background: '#0c192e',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                color: '#38bdf8',
+                                padding: '3px 9px',
+                                fontSize: 11.5,
+                                fontWeight: 800,
+                              }}
+                            >
+                              {localMarketProofText}
+                            </span>
                           ) : null}
                           {lead.next_anniversary_remind_at ? (
                             <span style={S.annivBadge}>
@@ -3294,7 +3499,7 @@ const S = {
   },
   draftsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
     gap: 12,
     marginBottom: 10,
   },

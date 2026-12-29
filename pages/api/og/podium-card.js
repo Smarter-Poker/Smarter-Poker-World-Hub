@@ -6,9 +6,18 @@
  * banned gold hexes, zero em/en dashes). Every JSX <div> MUST have display:'flex'
  * for Satori compatibility.
  */
+import React from 'react';
 import { ImageResponse } from '@vercel/og';
 
 export const config = { runtime: 'edge' };
+
+function box(style, ...children) {
+  return React.createElement(
+    'div',
+    { style: { display: 'flex', ...style } },
+    ...children
+  );
+}
 
 function cleanCardText(raw, fallback = '', maxLen = 64) {
   const cleaned = String(raw ?? '')
@@ -30,6 +39,14 @@ function cleanPlayersInt(raw, fallback = 9) {
   return Math.max(2, Math.min(10000, n));
 }
 
+function cleanBoundedInt(raw, fallback = 0, min = 0, max = 1000000) {
+  const s = String(raw ?? '').trim();
+  if (!/^\d+$/.test(s)) return fallback;
+  const n = Number.parseInt(s, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
 export function buildPodiumCardModel(searchParams) {
   const get = (k) => {
     if (!searchParams) return null;
@@ -38,7 +55,51 @@ export function buildPodiumCardModel(searchParams) {
     return Array.isArray(v) ? v[0] : (v ?? null);
   };
 
-  const isLeague = cleanCardText(get('mode'), '', 20).toLowerCase() === 'league';
+  const rawMode = cleanCardText(get('mode'), '', 24).toLowerCase();
+  if (rawMode === 'player_rank') {
+    const code = cleanCardText(get('code'), 'BL-SEASON', 24).toUpperCase();
+    const title = cleanCardText(get('title'), 'Smarter.Poker Season League', 64);
+    const player = cleanCardText(get('player') || get('name'), 'League Contender', 44);
+    const rank = cleanBoundedInt(get('rank'), 1, 1, 10000);
+    const total = Math.max(rank, cleanBoundedInt(get('total') || get('players'), Math.max(rank, 28), 1, 10000));
+    const points = cleanBoundedInt(get('points'), 0, 0, 1000000);
+    const wins = cleanBoundedInt(get('wins'), 0, 0, 10000);
+    const bounties = cleanBoundedInt(get('bounties'), 0, 0, 10000);
+    const cutline = cleanBoundedInt(get('cutline'), 9, 1, 500);
+    const rawCircuit = cleanCardText(get('circuit'), '', 24).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const circuit = rawCircuit.length >= 4 ? rawCircuit : '';
+    const inPlayoffPosition = rank <= cutline;
+    const playoffBadgeLabel = inPlayoffPosition
+      ? `IN PLAYOFF POSITION (TOP ${cutline})`
+      : `CHASING TOP ${cutline} CHAMPIONSHIP CUTLINE`;
+
+    return {
+      mode: 'player_rank',
+      isPlayerRank: true,
+      isLeague: false,
+      width: 1200,
+      height: 630,
+      code,
+      title,
+      player,
+      rank,
+      total,
+      points,
+      wins,
+      bounties,
+      cutline,
+      circuit,
+      inPlayoffPosition,
+      badgeLabel: circuit ? `CIRCUIT ${circuit}` : 'SEASON RANK CARD',
+      playoffBadgeLabel,
+      rankHeadline: `#${rank} OF ${total}`,
+      pointsHeadline: `${points} PTS`,
+      winsBountiesHeadline: `${wins} WINS / ${bounties} KOS`,
+      hostedLine: `Smarter.Poker/League/${code} | Check-In Code: ${code}`,
+    };
+  }
+
+  const isLeague = rawMode === 'league';
   const mode = isLeague ? 'league' : 'podium';
   const title = cleanCardText(
     get('title'),
@@ -54,7 +115,10 @@ export function buildPodiumCardModel(searchParams) {
 
   return {
     mode,
+    isPlayerRank: false,
     isLeague,
+    width: 1080,
+    height: 1920,
     title,
     first,
     second,
@@ -81,286 +145,421 @@ export default async function handler(req) {
     const { searchParams } = new URL(req.url);
     const model = buildPodiumCardModel(searchParams);
 
-    return new ImageResponse(
-      (
-        <div
-          style={{
+    if (model.isPlayerRank) {
+      const accentColor = model.inPlayoffPosition ? '#10b981' : '#38bdf8';
+      const accentBg = model.inPlayoffPosition
+        ? 'rgba(16,185,129,0.16)'
+        : 'rgba(56,189,248,0.16)';
+
+      return new ImageResponse(
+        box(
+          {
             width: '100%',
             height: '100%',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            background: 'linear-gradient(165deg, #050b16 0%, #0b1830 50%, #040914 100%)',
+            background: 'linear-gradient(155deg, #060d1a 0%, #0c192e 55%, #060d1a 100%)',
             fontFamily: 'sans-serif',
-            padding: '88px 76px',
+            padding: '46px 56px',
             position: 'relative',
-            border: '3px solid #2b4663',
-          }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: 10,
-              background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 52%, #34d399 100%)',
+            border: '3px solid #1d4ed8',
+          },
+          box({
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: 8,
+            background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #10b981 100%)',
+            display: 'flex',
+          }),
+          box(
+            {
               display: 'flex',
-            }}
-          />
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+            },
+            box(
+              { display: 'flex', flexDirection: 'column' },
+              box(
+                {
+                  display: 'flex',
+                  fontSize: 24,
+                  fontWeight: 900,
+                  color: '#38bdf8',
+                  letterSpacing: 2.5,
+                },
+                'SMARTER.POKER'
+              ),
+              box(
+                {
+                  display: 'flex',
+                  fontSize: 30,
+                  fontWeight: 800,
+                  color: '#f8fafc',
+                  marginTop: 6,
+                },
+                model.title
+              )
+            ),
+            box(
+              {
+                display: 'flex',
+                padding: '10px 18px',
+                borderRadius: 0,
+                background: accentBg,
+                border: `2px solid ${accentColor}`,
+                color: accentColor,
+                fontSize: 18,
+                fontWeight: 900,
+                letterSpacing: 1.4,
+                textTransform: 'uppercase',
+              },
+              model.playoffBadgeLabel
+            )
+          ),
+          box(
+            {
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              padding: '32px 40px',
+              background: '#0c192e',
+              border: `2px solid ${accentColor}`,
+              borderRadius: 0,
+            },
+            box(
+              { display: 'flex', flexDirection: 'column', maxWidth: '62%' },
+              box(
+                {
+                  display: 'flex',
+                  fontSize: 18,
+                  fontWeight: 800,
+                  color: '#38bdf8',
+                  letterSpacing: 2,
+                  textTransform: 'uppercase',
+                },
+                model.badgeLabel
+              ),
+              box(
+                {
+                  display: 'flex',
+                  fontSize: model.player.length > 22 ? 46 : 56,
+                  fontWeight: 900,
+                  color: '#f8fafc',
+                  marginTop: 8,
+                  lineHeight: 1.1,
+                },
+                model.player
+              ),
+              box(
+                {
+                  display: 'flex',
+                  fontSize: 24,
+                  fontWeight: 800,
+                  color: '#10b981',
+                  marginTop: 14,
+                  letterSpacing: 1.2,
+                },
+                model.winsBountiesHeadline
+              )
+            ),
+            box(
+              {
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-end',
+                padding: '20px 28px',
+                background: '#060d1a',
+                border: '2px solid #1d4ed8',
+                borderRadius: 0,
+              },
+              box(
+                {
+                  display: 'flex',
+                  fontSize: 42,
+                  fontWeight: 900,
+                  color: accentColor,
+                  letterSpacing: 1,
+                },
+                model.rankHeadline
+              ),
+              box(
+                {
+                  display: 'flex',
+                  fontSize: 34,
+                  fontWeight: 900,
+                  color: '#f8fafc',
+                  marginTop: 8,
+                },
+                model.pointsHeadline
+              )
+            )
+          ),
+          box(
+            {
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              paddingTop: 16,
+              borderTop: '2px solid #1d4ed8',
+            },
+            box(
+              { display: 'flex', fontSize: 20, fontWeight: 800, color: '#f8fafc' },
+              model.hostedLine
+            ),
+            box(
+              { display: 'flex', fontSize: 18, fontWeight: 700, color: '#38bdf8' },
+              'No-Cost League Clocks & Standings At Smarter.Poker'
+            )
+          )
+        ),
+        {
+          width: 1200,
+          height: 630,
+          headers: {
+            'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+          },
+        }
+      );
+    }
 
-          {/* Top Brand Header */}
-          <div
-            style={{
+    return new ImageResponse(
+      box(
+        {
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          background: 'linear-gradient(165deg, #050b16 0%, #0b1830 50%, #040914 100%)',
+          fontFamily: 'sans-serif',
+          padding: '88px 76px',
+          position: 'relative',
+          border: '3px solid #2b4663',
+        },
+        box({
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: 10,
+          background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 52%, #34d399 100%)',
+          display: 'flex',
+        }),
+        box(
+          { display: 'flex', flexDirection: 'column', width: '100%' },
+          box(
+            {
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+            },
+            box(
+              {
+                display: 'flex',
+                fontSize: 38,
+                fontWeight: 900,
+                color: '#F2F7FF',
+                letterSpacing: 3,
+              },
+              'SMARTER.POKER'
+            ),
+            box(
+              {
+                display: 'flex',
+                padding: '10px 20px',
+                borderRadius: 0,
+                background: 'rgba(16,185,129,0.16)',
+                border: '2px solid #10b981',
+                color: '#10b981',
+                fontSize: 20,
+                fontWeight: 800,
+                letterSpacing: 1.5,
+                textTransform: 'uppercase',
+              },
+              model.badgeLabel
+            )
+          ),
+          box(
+            {
+              display: 'flex',
+              fontSize: model.title.length > 36 ? 58 : 68,
+              fontWeight: 900,
+              color: '#F2F7FF',
+              lineHeight: 1.12,
+              marginTop: 52,
+            },
+            model.title
+          ),
+          box(
+            {
+              display: 'flex',
+              fontSize: 28,
+              fontWeight: 700,
+              color: '#38bdf8',
+              marginTop: 18,
+              letterSpacing: 1,
+              textTransform: 'uppercase',
+            },
+            model.subHeadline
+          )
+        ),
+        box(
+          {
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            marginTop: 32,
+            marginBottom: 32,
+          },
+          box(
+            {
               display: 'flex',
               flexDirection: 'column',
               width: '100%',
-            }}
-          >
-            <div
-              style={{
+              padding: '44px 48px',
+              background: 'linear-gradient(135deg, #0f2642 0%, #0b1a2e 100%)',
+              border: '3px solid #10b981',
+              borderRadius: 0,
+              marginBottom: 28,
+            },
+            box(
+              {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',
-              }}
-            >
-              <div
-                style={{
+              },
+              box(
+                {
                   display: 'flex',
-                  fontSize: 38,
+                  fontSize: 22,
                   fontWeight: 900,
-                  color: '#F2F7FF',
-                  letterSpacing: 3,
-                }}
-              >
-                SMARTER.POKER
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  padding: '10px 20px',
-                  borderRadius: 0,
-                  background: 'rgba(16,185,129,0.16)',
-                  border: '2px solid #10b981',
                   color: '#10b981',
-                  fontSize: 20,
-                  fontWeight: 800,
-                  letterSpacing: 1.5,
+                  letterSpacing: 2,
                   textTransform: 'uppercase',
-                }}
-              >
-                {model.badgeLabel}
-              </div>
-            </div>
-
-            <div
-              style={{
+                },
+                model.firstLabel
+              ),
+              box(
+                {
+                  display: 'flex',
+                  padding: '6px 16px',
+                  background: 'rgba(16,185,129,0.16)',
+                  border: '1px solid #10b981',
+                  color: '#10b981',
+                  fontSize: 18,
+                  fontWeight: 800,
+                },
+                model.firstPill
+              )
+            ),
+            box(
+              {
                 display: 'flex',
-                fontSize: model.title.length > 36 ? 58 : 68,
+                fontSize: 64,
                 fontWeight: 900,
-                color: '#F2F7FF',
-                lineHeight: 1.12,
-                marginTop: 52,
-              }}
-            >
-              {model.title}
-            </div>
-
-            <div
-              style={{
+                color: '#FFFFFF',
+                marginTop: 14,
+              },
+              model.first
+            )
+          ),
+          box(
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              width: '100%',
+              padding: '36px 44px',
+              background: '#0d192b',
+              border: '2px solid #38bdf8',
+              borderRadius: 0,
+              marginBottom: 24,
+            },
+            box(
+              {
                 display: 'flex',
-                fontSize: 28,
-                fontWeight: 700,
+                fontSize: 20,
+                fontWeight: 800,
                 color: '#38bdf8',
-                marginTop: 18,
-                letterSpacing: 1,
+                letterSpacing: 1.8,
                 textTransform: 'uppercase',
-              }}
-            >
-              {model.subHeadline}
-            </div>
-          </div>
-
-          {/* Center Podium Stack */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              width: '100%',
-              marginTop: 32,
-              marginBottom: 32,
-            }}
-          >
-            {/* 1st Place */}
-            <div
-              style={{
+              },
+              model.secondLabel
+            ),
+            box(
+              {
                 display: 'flex',
-                flexDirection: 'column',
-                width: '100%',
-                padding: '44px 48px',
-                background: 'linear-gradient(135deg, #0f2642 0%, #0b1a2e 100%)',
-                border: '3px solid #10b981',
-                borderRadius: 0,
-                marginBottom: 28,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  width: '100%',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: 22,
-                    fontWeight: 900,
-                    color: '#10b981',
-                    letterSpacing: 2,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {model.firstLabel}
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    padding: '6px 16px',
-                    background: 'rgba(16,185,129,0.16)',
-                    border: '1px solid #10b981',
-                    color: '#10b981',
-                    fontSize: 18,
-                    fontWeight: 800,
-                  }}
-                >
-                  {model.firstPill}
-                </div>
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: 64,
-                  fontWeight: 900,
-                  color: '#FFFFFF',
-                  marginTop: 14,
-                }}
-              >
-                {model.first}
-              </div>
-            </div>
-
-            {/* 2nd Place */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                width: '100%',
-                padding: '36px 44px',
-                background: '#0d192b',
-                border: '2px solid #38bdf8',
-                borderRadius: 0,
-                marginBottom: 24,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: 20,
-                  fontWeight: 800,
-                  color: '#38bdf8',
-                  letterSpacing: 1.8,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {model.secondLabel}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: 48,
-                  fontWeight: 800,
-                  color: '#F2F7FF',
-                  marginTop: 10,
-                }}
-              >
-                {model.second}
-              </div>
-            </div>
-
-            {/* 3rd Place */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                width: '100%',
-                padding: '34px 44px',
-                background: '#0a1424',
-                border: '2px solid #1d4ed8',
-                borderRadius: 0,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: 20,
-                  fontWeight: 800,
-                  color: '#38bdf8',
-                  letterSpacing: 1.8,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {model.thirdLabel}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: 44,
-                  fontWeight: 800,
-                  color: '#cbd5e1',
-                  marginTop: 10,
-                }}
-              >
-                {model.third}
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Attribution Footer */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              width: '100%',
-              paddingTop: 36,
-              borderTop: '2px solid #2b4663',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                fontSize: 28,
+                fontSize: 48,
                 fontWeight: 800,
                 color: '#F2F7FF',
-              }}
-            >
-              {model.hostedLine}
-            </div>
-            <div
-              style={{
+                marginTop: 10,
+              },
+              model.second
+            )
+          ),
+          box(
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              width: '100%',
+              padding: '34px 44px',
+              background: '#0a1424',
+              border: '2px solid #1d4ed8',
+              borderRadius: 0,
+            },
+            box(
+              {
                 display: 'flex',
-                fontSize: 22,
-                fontWeight: 600,
-                color: '#86DAFF',
-                marginTop: 12,
-              }}
-            >
-              Run Free TV Blind Clocks, QR Seat Check-Ins & Charity Nights At Smarter.Poker/Start
-            </div>
-          </div>
-        </div>
+                fontSize: 20,
+                fontWeight: 800,
+                color: '#38bdf8',
+                letterSpacing: 1.8,
+                textTransform: 'uppercase',
+              },
+              model.thirdLabel
+            ),
+            box(
+              {
+                display: 'flex',
+                fontSize: 44,
+                fontWeight: 800,
+                color: '#cbd5e1',
+                marginTop: 10,
+              },
+              model.third
+            )
+          )
+        ),
+        box(
+          {
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            paddingTop: 36,
+            borderTop: '2px solid #2b4663',
+          },
+          box(
+            { display: 'flex', fontSize: 28, fontWeight: 800, color: '#F2F7FF' },
+            model.hostedLine
+          ),
+          box(
+            {
+              display: 'flex',
+              fontSize: 22,
+              fontWeight: 600,
+              color: '#86DAFF',
+              marginTop: 12,
+            },
+            'Run Free TV Blind Clocks, QR Seat Check-Ins & Charity Nights At Smarter.Poker/Start'
+          )
+        )
       ),
       {
         width: 1080,
