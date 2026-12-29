@@ -3547,6 +3547,12 @@
       "sha256": "4eab09084dc74a11095898e3e22e30b557c9d690849c91826cd4b28ff79a87cd",
       "installedVersion": "20261229082644",
       "installedName": "pnm_local_poker_desk_hours"
+    },
+    {
+      "path": "supabase/migrations/20261229083910_approved_graphic_apparel_catalog.sql",
+      "sha256": "cb5c783a8953404f9bb2ed55256219112b86112cd8244b680b07168805b3dd6a",
+      "installedVersion": "20261229083910",
+      "installedName": "approved_graphic_apparel_catalog"
     }
   ]
 }
