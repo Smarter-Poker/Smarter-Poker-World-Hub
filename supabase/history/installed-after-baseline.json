@@ -3541,6 +3541,12 @@
       "sha256": "50aa25cfdf9e718ddf2400d2b5624780d6ad01099a54df9bff0771c299ea5399",
       "installedVersion": "20261229070915",
       "installedName": "pnm_texas_contact_evidence"
+    },
+    {
+      "path": "supabase/migrations/20261229082605_pnm_local_poker_desk_hours.sql",
+      "sha256": "4eab09084dc74a11095898e3e22e30b557c9d690849c91826cd4b28ff79a87cd",
+      "installedVersion": "20261229082644",
+      "installedName": "pnm_local_poker_desk_hours"
     }
   ]
 }
