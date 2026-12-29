@@ -252,7 +252,7 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
         runHourlyPublicLeadHarvesterAndDigest: async (_db, options) => { runs.push(`harvester:${Boolean(options?.dry)}`); return { ok: true, digestSent: false, reason: 'zero_new_leads' }; },
         runMorningLeadOutreachPlaybook: async (_db, options) => { runs.push(`playbook:${Boolean(options?.dry)}`); return { ok: true, playbookSent: false }; },
       },
-    }, real: ['../../../src/lib/operationalAlerts.mjs'] });
+    }, real: ['../../../src/lib/operationalAlerts.mjs', '../../../src/lib/growth/pokerLeadEngine.mjs'] });
     const ask = async (query, authorization) => { const res = fakeRes(); await route.default(fakeReq({ query, headers: authorization ? { authorization } : {} }), res); return res.statusCode; };
     assert.equal(await ask({ mode: 'micro-tasks' }), 401);
     assert.equal(await ask({ mode: 'micro-tasks', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
@@ -262,6 +262,7 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
     assert.equal(await ask({ mode: 'growth-harvester', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
     assert.equal(await ask({ mode: 'growth-morning-playbook' }), 401);
     assert.equal(await ask({ mode: 'growth-morning-playbook', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
+    assert.equal(await ask({ mode: 'growth-ingest' }), 401);
     assert.equal(await ask({}, `Bearer ${CRON_SECRET}`), 500, 'without the mode it is the job it always was');
   });
   assert.deepEqual(runs, [
@@ -269,6 +270,7 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
     'growth-event-reminders', 'growth-event-reminders', 'growth:true',
     'growth-lead-harvester', 'growth-lead-harvester', 'harvester:true',
     'growth-morning-playbook', 'growth-morning-playbook', 'playbook:true',
+    'growth-lead-ingest',
     'live-reminders',
   ]);
   const dispatcherSrc = read('scripts/openclaw-cron-dispatcher.py');

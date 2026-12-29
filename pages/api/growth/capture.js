@@ -42,6 +42,7 @@ import {
   evaluateCaptureBotSignals,
   generateCreatorCode,
   generateTableCode,
+  normalizeCircuitCode,
   normalizeGrowthLang,
   parseOptedInRosterText,
   rankB2BDomainTier,
@@ -112,6 +113,14 @@ const PROTECTED_STEP1_TOOL_KEYS = [
   'mergedTableCodes',
   'clockMetadata',
   'hostPin',
+  'hostPinHash',
+  'assistantPinHash',
+  'circuitCode',
+  'isPublicLeague',
+  'leagueCity',
+  'leagueState',
+  'qualifyingSpots',
+  'championshipDate',
 ];
 
 function cleanStr(val, max = 160) {
@@ -1124,11 +1133,73 @@ export default async function handler(req, res) {
       if (body.channelUrl) mergedConfig.channelUrl = cleanStr(body.channelUrl, 240);
       if (body.primaryPlatform) mergedConfig.primaryPlatform = cleanStr(body.primaryPlatform, 40);
       if (body.audienceSizeBucket) mergedConfig.audienceSizeBucket = cleanStr(body.audienceSizeBucket, 40);
+
+      const rawStep2Circuit = body.circuitCode !== undefined ? body.circuitCode : incomingTc.circuitCode;
+      if (rawStep2Circuit !== undefined) {
+        mergedConfig.circuitCode =
+          rawStep2Circuit === '' || rawStep2Circuit === null
+            ? null
+            : (normalizeCircuitCode(rawStep2Circuit) || existingTc.circuitCode || null);
+      } else if (existingTc.circuitCode) {
+        mergedConfig.circuitCode = normalizeCircuitCode(existingTc.circuitCode);
+      }
+
+      const rawStep2PublicLeague =
+        typeof body.isPublicLeague === 'boolean'
+          ? body.isPublicLeague
+          : typeof incomingTc.isPublicLeague === 'boolean'
+            ? incomingTc.isPublicLeague
+            : undefined;
+      if (rawStep2PublicLeague !== undefined) {
+        mergedConfig.isPublicLeague = rawStep2PublicLeague;
+      } else if (typeof existingTc.isPublicLeague === 'boolean') {
+        mergedConfig.isPublicLeague = existingTc.isPublicLeague;
+      } else if (logicalVertical === 'bar_leagues') {
+        mergedConfig.isPublicLeague = true;
+      }
+
+      const resolvedLeagueCity2 =
+        cleanStr(body.leagueCity ?? incomingTc.leagueCity, 80) ||
+        (mergedConfig.isPublicLeague && city ? city : null) ||
+        existingTc.leagueCity ||
+        null;
+      if (resolvedLeagueCity2) mergedConfig.leagueCity = resolvedLeagueCity2;
+
+      const rawLeagueState2 = cleanStr(body.leagueState ?? incomingTc.leagueState, 32);
+      const resolvedLeagueState2 =
+        (rawLeagueState2 ? rawLeagueState2.toUpperCase() : null) ||
+        (mergedConfig.isPublicLeague && state ? state.toUpperCase() : null) ||
+        existingTc.leagueState ||
+        null;
+      if (resolvedLeagueState2) mergedConfig.leagueState = resolvedLeagueState2;
+
+      const resolvedSpots2 =
+        cleanInt(body.qualifyingSpots ?? incomingTc.qualifyingSpots, 1, 500) ??
+        (Number.isFinite(Number(existingTc.qualifyingSpots))
+          ? Math.max(1, Math.min(500, Math.round(Number(existingTc.qualifyingSpots))))
+          : null);
+      if (resolvedSpots2 !== null) mergedConfig.qualifyingSpots = resolvedSpots2;
+
+      const rawChampDate2 = body.championshipDate ?? incomingTc.championshipDate;
+      if (typeof rawChampDate2 === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawChampDate2.trim())) {
+        mergedConfig.championshipDate = rawChampDate2.trim();
+      } else if (existingTc.championshipDate) {
+        mergedConfig.championshipDate = existingTc.championshipDate;
+      }
+
       if (!mergedConfig.triageStatus) {
         mergedConfig.triageStatus = authedUser?.id || lead.converted_user_id ? 'converted' : 'new';
       }
 
       const nowIso = new Date().toISOString();
+      const step2DbTriage =
+        mergedConfig.triageStatus === 'snoozed'
+          ? 'snooze_7d'
+          : mergedConfig.triageStatus === 'converted'
+            ? 'contacted'
+            : ['new', 'contacted', 'vip_starred', 'snooze_7d', 'suppressed'].includes(mergedConfig.triageStatus)
+              ? mergedConfig.triageStatus
+              : 'new';
       const patch = {
         step_completed: 2,
         display_name: cleanStr(body.displayName, 120) ?? undefined,
@@ -1141,6 +1212,8 @@ export default async function handler(req, res) {
         event_date: eventDate ?? undefined,
         event_month: derivedMonth ?? undefined,
         preferred_game: cleanStr(body.preferredGame, 60) ?? undefined,
+        whale_score: Math.max(0, Math.min(100, Math.round(Number(finalWhaleScore) || 40))),
+        triage_status: step2DbTriage,
         tool_config: mergedConfig,
         updated_at: nowIso,
       };
@@ -1308,6 +1381,12 @@ export default async function handler(req, res) {
         matchedVenueId: mergedConfig.matchedVenueId || null,
         matchedVenueName: matchedVenue?.name || mergedConfig.matchedVenueName || null,
         creatorCode: resolvedCreatorRef || null,
+        circuitCode: mergedConfig.circuitCode || null,
+        isPublicLeague: Boolean(mergedConfig.isPublicLeague),
+        leagueCity: mergedConfig.leagueCity || null,
+        leagueState: mergedConfig.leagueState || null,
+        qualifyingSpots: mergedConfig.qualifyingSpots || 9,
+        championshipDate: mergedConfig.championshipDate || null,
         fastUnlocked: Boolean(updated.converted_user_id),
         tableTentUrl: `/table-tent/${updated.table_code}`,
         tableScanUrl: `/table-scan/${updated.table_code}`,
@@ -1518,6 +1597,55 @@ export default async function handler(req, res) {
     if (body.channelUrl) toolConfig.channelUrl = cleanStr(body.channelUrl, 240);
     if (body.primaryPlatform) toolConfig.primaryPlatform = cleanStr(body.primaryPlatform, 40);
     if (body.audienceSizeBucket) toolConfig.audienceSizeBucket = cleanStr(body.audienceSizeBucket, 40);
+
+    const incomingStep1Tc =
+      body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
+        ? body.toolConfig
+        : {};
+    const step1Circuit = normalizeCircuitCode(body.circuitCode ?? incomingStep1Tc.circuitCode ?? existingTc.circuitCode);
+    if (step1Circuit) toolConfig.circuitCode = step1Circuit;
+
+    const step1PublicLeague =
+      typeof body.isPublicLeague === 'boolean'
+        ? body.isPublicLeague
+        : typeof incomingStep1Tc.isPublicLeague === 'boolean'
+          ? incomingStep1Tc.isPublicLeague
+          : typeof existingTc.isPublicLeague === 'boolean'
+            ? existingTc.isPublicLeague
+            : logicalVertical === 'bar_leagues'
+              ? true
+              : undefined;
+    if (step1PublicLeague !== undefined) toolConfig.isPublicLeague = step1PublicLeague;
+
+    const step1LeagueCity =
+      cleanStr(body.leagueCity ?? incomingStep1Tc.leagueCity, 80) ||
+      (toolConfig.isPublicLeague && city ? city : null) ||
+      existingTc.leagueCity ||
+      null;
+    if (step1LeagueCity) toolConfig.leagueCity = step1LeagueCity;
+
+    const rawStep1LeagueState = cleanStr(body.leagueState ?? incomingStep1Tc.leagueState, 32);
+    const step1LeagueState =
+      (rawStep1LeagueState ? rawStep1LeagueState.toUpperCase() : null) ||
+      (toolConfig.isPublicLeague && state ? state.toUpperCase() : null) ||
+      existingTc.leagueState ||
+      null;
+    if (step1LeagueState) toolConfig.leagueState = step1LeagueState;
+
+    const step1Spots =
+      cleanInt(body.qualifyingSpots ?? incomingStep1Tc.qualifyingSpots, 1, 500) ??
+      (Number.isFinite(Number(existingTc.qualifyingSpots))
+        ? Math.max(1, Math.min(500, Math.round(Number(existingTc.qualifyingSpots))))
+        : null);
+    if (step1Spots !== null) toolConfig.qualifyingSpots = step1Spots;
+
+    const rawStep1ChampDate = body.championshipDate ?? incomingStep1Tc.championshipDate;
+    if (typeof rawStep1ChampDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawStep1ChampDate.trim())) {
+      toolConfig.championshipDate = rawStep1ChampDate.trim();
+    } else if (existingTc.championshipDate) {
+      toolConfig.championshipDate = existingTc.championshipDate;
+    }
+
     if (!toolConfig.triageStatus) {
       toolConfig.triageStatus = authedUser?.id || existingLead?.converted_user_id ? 'converted' : 'new';
     }
@@ -1525,6 +1653,14 @@ export default async function handler(req, res) {
     const nowIso = new Date().toISOString();
     const convertedUserId = existingLead?.converted_user_id || authedUser?.id || null;
     const convertedAt = existingLead?.converted_at || (authedUser?.id ? nowIso : null);
+    const step1DbTriage =
+      toolConfig.triageStatus === 'snoozed'
+        ? 'snooze_7d'
+        : toolConfig.triageStatus === 'converted'
+          ? 'contacted'
+          : ['new', 'contacted', 'vip_starred', 'snooze_7d', 'suppressed'].includes(toolConfig.triageStatus)
+            ? toolConfig.triageStatus
+            : 'new';
 
     const rowPayload = {
       capture_token_hash: tokenHash,
@@ -1543,6 +1679,8 @@ export default async function handler(req, res) {
       ...(expectedPlayersVal !== null ? { expected_players: expectedPlayersVal } : {}),
       ...(tableCountVal !== null ? { table_count: tableCountVal } : {}),
       preferred_game: cleanStr(body.preferredGame, 60),
+      whale_score: Math.max(0, Math.min(100, Math.round(Number(b2bScore.whaleScore) || 40))),
+      triage_status: step1DbTriage,
       tool_config: toolConfig,
       sms_opt_in: Boolean(body.smsOptIn),
       online_opt_in: Boolean(body.onlineOptIn),
@@ -1667,6 +1805,12 @@ export default async function handler(req, res) {
       matchedVenueId: matchedVenue?.id != null ? String(matchedVenue.id) : null,
       matchedVenueName: matchedVenue?.name || null,
       creatorCode: creatorCode || null,
+      circuitCode: toolConfig.circuitCode || null,
+      isPublicLeague: Boolean(toolConfig.isPublicLeague),
+      leagueCity: toolConfig.leagueCity || null,
+      leagueState: toolConfig.leagueState || null,
+      qualifyingSpots: toolConfig.qualifyingSpots || 9,
+      championshipDate: toolConfig.championshipDate || null,
       fastUnlocked: Boolean(savedLead.converted_user_id),
       convertedUserId: savedLead.converted_user_id || null,
       tableTentUrl: `/table-tent/${savedLead.table_code}`,

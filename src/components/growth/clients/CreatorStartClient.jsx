@@ -98,6 +98,9 @@ export default function CreatorStartClient() {
   const [displayName, setDisplayName] = useState('');
   const [city, setCity] = useState('');
   const [stateCode, setStateCode] = useState('');
+  const [isPublicLeague, setIsPublicLeague] = useState(false);
+  const [circuitCode, setCircuitCode] = useState('');
+  const [qualifyingSpots, setQualifyingSpots] = useState(9);
   const [step2Loading, setStep2Loading] = useState(false);
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
@@ -337,6 +340,13 @@ export default function CreatorStartClient() {
     setStep2Loading(true);
     setStep2Error('');
     try {
+      const cleanCircuit = circuitCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      const normalizedCircuit = cleanCircuit
+        ? cleanCircuit.startsWith('CIRCUIT-')
+          ? cleanCircuit
+          : `CIRCUIT-${cleanCircuit}`
+        : '';
+      const safeCutline = [9, 18, 27].includes(Number(qualifyingSpots)) ? Number(qualifyingSpots) : 9;
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -348,6 +358,11 @@ export default function CreatorStartClient() {
           organizationName: channelHandle.trim() || 'Poker Stream Partner',
           city,
           state: stateCode,
+          isPublicLeague,
+          circuitCode: normalizedCircuit || undefined,
+          leagueCity: city || undefined,
+          leagueState: stateCode || undefined,
+          qualifyingSpots: safeCutline,
           tableCount: viewerCalc.safeTables,
           expectedPlayers: viewerCalc.maxSeatedPlayers,
           preferredGame: gameFormat,
@@ -359,6 +374,11 @@ export default function CreatorStartClient() {
             creatorReferralCode: resolvedCreatorCode,
             concurrentViewers: viewerCalc.safeViewers,
             blindLevels: viewerCalc.blindLevels,
+            isPublicLeague,
+            circuitCode: normalizedCircuit || null,
+            leagueCity: city || null,
+            leagueState: stateCode || null,
+            qualifyingSpots: safeCutline,
           },
         }),
       });
@@ -373,6 +393,24 @@ export default function CreatorStartClient() {
             )
         );
         return;
+      }
+      if (activeCode) {
+        fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            captureToken,
+            tableCode: activeCode,
+            eventTitle: channelHandle.trim()
+              ? `${channelHandle.trim()} Viewer Poker League`
+              : 'Creator Viewer Poker League',
+            isPublicLeague,
+            circuitCode: normalizedCircuit || null,
+            leagueCity: city || null,
+            leagueState: stateCode || null,
+            qualifyingSpots: safeCutline,
+          }),
+        }).catch(() => {});
       }
       setStep2Saved(true);
     } catch {
@@ -437,9 +475,30 @@ export default function CreatorStartClient() {
             {tr('<- All 8 Poker Organizer Suites', '<- Todas Las Herramientas', '<- Todas As Suites')}
           </Link>
 
-          <div
-            role="group"
-            aria-label="Select Language"
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <Link
+              href="/leagues"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '42px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(16, 185, 129, 0.42)',
+                background: 'rgba(16, 185, 129, 0.12)',
+                color: '#10b981',
+                textDecoration: 'none',
+                fontSize: '13px',
+                fontWeight: 800,
+              }}
+            >
+              Public Leagues Directory
+            </Link>
+
+            <div
+              role="group"
+              aria-label="Select Language"
             style={{
               display: 'inline-flex',
               borderRadius: '12px',
@@ -471,7 +530,8 @@ export default function CreatorStartClient() {
                   {opt.label}
                 </button>
               );
-            })}
+              })}
+            </div>
           </div>
         </header>
 
@@ -517,7 +577,7 @@ export default function CreatorStartClient() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 285px), 1fr))',
             gap: '22px',
             alignItems: 'start',
           }}
@@ -1316,6 +1376,27 @@ export default function CreatorStartClient() {
                       </Link>
 
                       <Link
+                        href={`/tv/${encodeURIComponent(activeCode)}?obs=1`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minHeight: '44px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(16, 185, 129, 0.45)',
+                          background: '#081121',
+                          color: '#10b981',
+                          textDecoration: 'none',
+                          fontWeight: 900,
+                          fontSize: '13px',
+                          padding: '0 12px',
+                          textAlign: 'center',
+                        }}
+                      >
+                        {`Launch Transparent OBS HUD (/tv/${activeCode}?obs=1)`}
+                      </Link>
+
+                      <Link
                         href={`/table-tent/${encodeURIComponent(activeCode)}`}
                         style={{
                           display: 'flex',
@@ -1422,7 +1503,7 @@ export default function CreatorStartClient() {
                     }}
                   />
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: '8px' }}>
                     <input
                       type="text"
                       value={platformName}
@@ -1462,7 +1543,7 @@ export default function CreatorStartClient() {
                     <input
                       type="text"
                       value={stateCode}
-                      onChange={(e) => setStateCode(e.target.value)}
+                      onChange={(e) => setStateCode(e.target.value.toUpperCase())}
                       placeholder="State"
                       aria-label="State"
                       style={{
@@ -1478,6 +1559,72 @@ export default function CreatorStartClient() {
                       }}
                     />
                   </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '8px' }}>
+                    <input
+                      type="text"
+                      value={circuitCode}
+                      onChange={(e) => setCircuitCode(e.target.value.toUpperCase())}
+                      placeholder="Creator Circuit (CIRCUIT-STRM1)"
+                      aria-label="Regional Or Creator Circuit Code"
+                      style={{
+                        width: '100%',
+                        minHeight: '46px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        background: '#060d1a',
+                        color: '#f8fafc',
+                        padding: '0 12px',
+                        fontSize: '16px',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+
+                    <select
+                      value={qualifyingSpots}
+                      onChange={(e) => setQualifyingSpots(Number(e.target.value) || 9)}
+                      aria-label="Viewer Season Playoff Cutline"
+                      style={{
+                        width: '100%',
+                        minHeight: '46px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(16, 185, 129, 0.4)',
+                        background: '#060d1a',
+                        color: '#f8fafc',
+                        padding: '0 10px',
+                        fontSize: '16px',
+                        fontWeight: 700,
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      <option value={9}>Cutline: Top 9</option>
+                      <option value={18}>Cutline: Top 18</option>
+                      <option value={27}>Cutline: Top 27</option>
+                    </select>
+                  </div>
+
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      background: '#060d1a',
+                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      fontSize: '12.5px',
+                      color: '#cbd5e1',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isPublicLeague}
+                      onChange={(e) => setIsPublicLeague(e.target.checked)}
+                      style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                    />
+                    <span>List Viewer League In Public Leagues Directory</span>
+                  </label>
 
                   <button
                     type="submit"

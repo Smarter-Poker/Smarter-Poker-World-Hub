@@ -154,6 +154,17 @@ export function hashHostPin(rawPin) {
   return crypto.createHash('sha256').update(clean, 'utf8').digest('hex');
 }
 
+export function isValidAssistantPin(rawPin) {
+  const clean = typeof rawPin === 'string' ? rawPin.trim() : '';
+  return /^[A-Za-z0-9]{4,12}$/.test(clean);
+}
+
+export function hashAssistantPin(rawPin) {
+  const clean = typeof rawPin === 'string' ? rawPin.trim() : '';
+  if (!isValidAssistantPin(clean)) return null;
+  return hashHostPin(clean);
+}
+
 export function verifyHostPin(candidatePin, expectedSha256Hex) {
   const candDigest = hashHostPin(candidatePin);
   if (!candDigest || typeof expectedSha256Hex !== 'string' || !expectedSha256Hex) return false;

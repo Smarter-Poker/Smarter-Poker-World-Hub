@@ -17,10 +17,13 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  ALLOWED_QR_SCAN_SURFACES,
   VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
   calculateLeaguePoints,
+  computeLeaguePlayoffCutline,
   inferVerticalFromTableCode,
+  normalizeCircuitCode,
   normalizeTableCode,
   toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
@@ -28,6 +31,7 @@ import {
   generateSeatRequestId,
   hashHostPin,
   hashProgressiveCaptureToken,
+  isValidAssistantPin,
   verifyHostPin,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import {
@@ -86,6 +90,48 @@ function capSeatRequestsQueue(list) {
   return [...resolved, ...pending].slice(-40);
 }
 
+function normalizeQrScansBySurface(rawMap) {
+  const src = rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap) ? rawMap : {};
+  const out = {};
+  for (const key of ALLOWED_QR_SCAN_SURFACES) {
+    out[key] = Math.max(0, Math.round(Number(src[key]) || 0));
+  }
+  return out;
+}
+
+function normalizeActiveBreak(rawBreak) {
+  if (!rawBreak || typeof rawBreak !== 'object' || Array.isArray(rawBreak)) return null;
+  const label = stripControlChars(String(rawBreak.label || ''), 100);
+  const durationSeconds = Math.max(60, Math.min(5400, Math.round(Number(rawBreak.durationSeconds) || 0)));
+  const startedAt = typeof rawBreak.startedAt === 'string' && !Number.isNaN(Date.parse(rawBreak.startedAt))
+    ? new Date(Date.parse(rawBreak.startedAt)).toISOString()
+    : null;
+  const endsAt = typeof rawBreak.endsAt === 'string' && !Number.isNaN(Date.parse(rawBreak.endsAt))
+    ? new Date(Date.parse(rawBreak.endsAt)).toISOString()
+    : null;
+  if (!label || !startedAt || !endsAt) return null;
+  return { label, durationSeconds, startedAt, endsAt };
+}
+
+function normalizeSessionHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return [];
+  return rawHistory
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry) => ({
+      sessionNumber: Math.max(1, Math.round(Number(entry.sessionNumber) || 1)),
+      archivedAt: typeof entry.archivedAt === 'string' ? entry.archivedAt : new Date().toISOString(),
+      totalEntrants: Math.max(0, Math.round(Number(entry.totalEntrants) || 0)),
+      rebuyCount: Math.max(0, Math.round(Number(entry.rebuyCount) || 0)),
+      addonCount: Math.max(0, Math.round(Number(entry.addonCount) || 0)),
+    }))
+    .slice(-12);
+}
+
+function cleanIsoDateOrNull(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+}
+
 function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
   const cleanPayouts = [];
   let embeddedMeta = null;
@@ -135,10 +181,64 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     if (cleanName && num > 0) playerBounties[cleanName] = num;
   }
 
+  const qrScansBySurface = normalizeQrScansBySurface(sourceMeta.qr_scans_by_surface);
+  const surfaceSum = Object.values(qrScansBySurface).reduce((acc, n) => acc + n, 0);
+  const qrScansTotal = Math.max(
+    surfaceSum,
+    Math.max(0, Math.round(Number(sourceMeta.qr_scans_total) || 0))
+  );
+
+  const circuitCode =
+    normalizeCircuitCode(
+      sourceMeta.circuit_code ?? sourceMeta.circuitCode ?? hostTc?.circuitCode
+    ) || null;
+  const isPublicLeague =
+    typeof sourceMeta.is_public_league === 'boolean'
+      ? sourceMeta.is_public_league
+      : typeof sourceMeta.isPublicLeague === 'boolean'
+        ? sourceMeta.isPublicLeague
+        : typeof hostTc?.isPublicLeague === 'boolean'
+          ? hostTc.isPublicLeague
+          : Boolean(clockRow?.vertical === 'bar_leagues' || hostRow?.vertical === 'bar_leagues');
+  const leagueCity =
+    stripControlChars(
+      String(sourceMeta.league_city ?? sourceMeta.leagueCity ?? hostTc?.leagueCity ?? ''),
+      80
+    ) || null;
+  const rawLeagueState = stripControlChars(
+    String(sourceMeta.league_state ?? sourceMeta.leagueState ?? hostTc?.leagueState ?? ''),
+    32
+  );
+  const leagueState = rawLeagueState ? rawLeagueState.toUpperCase() : null;
+  const rawQualifyingSpots = Number(
+    sourceMeta.qualifying_spots ?? sourceMeta.qualifyingSpots ?? hostTc?.qualifyingSpots
+  );
+  const qualifyingSpots =
+    Number.isFinite(rawQualifyingSpots) && rawQualifyingSpots >= 1
+      ? Math.max(1, Math.min(500, Math.round(rawQualifyingSpots)))
+      : 9;
+  const championshipDate =
+    cleanIsoDateOrNull(
+      sourceMeta.championship_date ?? sourceMeta.championshipDate ?? hostTc?.championshipDate
+    ) || null;
+  const activeBreak = normalizeActiveBreak(sourceMeta.active_break ?? sourceMeta.activeBreak);
+  const sessionNumber = Math.max(
+    1,
+    Math.round(Number(sourceMeta.session_number ?? sourceMeta.sessionNumber) || 1)
+  );
+  const sessionHistory = normalizeSessionHistory(sourceMeta.session_history ?? sourceMeta.sessionHistory);
+
   const hostPinHash =
     (typeof sourceMeta.host_pin_hash === 'string' && sourceMeta.host_pin_hash) ||
     (typeof hostTc?.hostPinHash === 'string' && hostTc.hostPinHash) ||
     hashHostPin(hostTc?.hostPin);
+
+  const assistantPinHash =
+    sourceMeta.assistant_pin_hash === null
+      ? null
+      : (typeof sourceMeta.assistant_pin_hash === 'string' && sourceMeta.assistant_pin_hash) ||
+        (typeof hostTc?.assistantPinHash === 'string' && hostTc.assistantPinHash) ||
+        null;
 
   const meta = {
     seat_requests: seatRequests,
@@ -146,7 +246,19 @@ function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
     addon_count: addonCount,
     bounty_claims_approved: bountyClaimsApproved,
     player_bounties: playerBounties,
+    qr_scans_total: qrScansTotal,
+    qr_scans_by_surface: qrScansBySurface,
+    circuit_code: circuitCode,
+    is_public_league: isPublicLeague,
+    league_city: leagueCity,
+    league_state: leagueState,
+    qualifying_spots: qualifyingSpots,
+    championship_date: championshipDate,
+    active_break: activeBreak,
+    session_number: sessionNumber,
+    session_history: sessionHistory,
     ...(hostPinHash ? { host_pin_hash: hostPinHash } : {}),
+    ...(assistantPinHash ? { assistant_pin_hash: assistantPinHash } : {}),
   };
 
   return { cleanPayouts, meta };
@@ -156,15 +268,44 @@ function packPayoutWithMeta(cleanPayouts, meta) {
   const base = Array.isArray(cleanPayouts)
     ? cleanPayouts.filter((p) => p && typeof p === 'object' && !p.__clockMeta)
     : [];
+  const qrScansBySurface = normalizeQrScansBySurface(meta?.qr_scans_by_surface);
+  const surfaceSum = Object.values(qrScansBySurface).reduce((acc, n) => acc + n, 0);
+  const qrScansTotal = Math.max(
+    surfaceSum,
+    Math.max(0, Math.round(Number(meta?.qr_scans_total) || 0))
+  );
+  const sessionNumber = Math.max(1, Math.round(Number(meta?.session_number) || 1));
+  const sessionHistory = normalizeSessionHistory(meta?.session_history);
+  const activeBreak = normalizeActiveBreak(meta?.active_break);
+  const circuitCode = normalizeCircuitCode(meta?.circuit_code) || null;
+  const qualifyingSpots =
+    Number.isFinite(Number(meta?.qualifying_spots)) && Number(meta?.qualifying_spots) >= 1
+      ? Math.max(1, Math.min(500, Math.round(Number(meta.qualifying_spots))))
+      : 9;
+  const championshipDate = cleanIsoDateOrNull(meta?.championship_date);
+
   const hasMetaState =
     (Array.isArray(meta?.seat_requests) && meta.seat_requests.length > 0) ||
     Number(meta?.addon_count || 0) > 0 ||
     Number(meta?.bounty_claims_approved || 0) > 0 ||
     (meta?.player_bounties && Object.keys(meta.player_bounties).length > 0) ||
-    Boolean(meta?.host_pin_hash);
+    qrScansTotal > 0 ||
+    Boolean(circuitCode) ||
+    Boolean(meta?.is_public_league) ||
+    Boolean(meta?.league_city) ||
+    Boolean(meta?.league_state) ||
+    qualifyingSpots !== 9 ||
+    Boolean(championshipDate) ||
+    Boolean(activeBreak) ||
+    sessionNumber > 1 ||
+    sessionHistory.length > 0 ||
+    Boolean(meta?.host_pin_hash) ||
+    Boolean(meta?.assistant_pin_hash);
+
   if (!hasMetaState && Number(meta?.rebuy_count || 0) === 0) {
     return base;
   }
+
   return [
     ...base,
     {
@@ -174,9 +315,26 @@ function packPayoutWithMeta(cleanPayouts, meta) {
       addon_count: Math.max(0, Math.round(Number(meta.addon_count) || 0)),
       bounty_claims_approved: Math.max(0, Math.round(Number(meta.bounty_claims_approved) || 0)),
       player_bounties: meta.player_bounties || {},
+      qr_scans_total: qrScansTotal,
+      qr_scans_by_surface: qrScansBySurface,
+      circuit_code: circuitCode,
+      is_public_league: Boolean(meta?.is_public_league),
+      league_city: meta?.league_city || null,
+      league_state: meta?.league_state || null,
+      qualifying_spots: qualifyingSpots,
+      championship_date: championshipDate,
+      active_break: activeBreak,
+      session_number: sessionNumber,
+      session_history: sessionHistory,
       ...(meta.host_pin_hash ? { host_pin_hash: meta.host_pin_hash } : {}),
+      ...(meta.assistant_pin_hash ? { assistant_pin_hash: meta.assistant_pin_hash } : {}),
     },
   ];
+}
+
+function buildSanitizedClockMetaForStorage(meta) {
+  const copy = { ...(meta || {}) };
+  return copy;
 }
 
 function formatClockForResponse(clockRow, hostRow = null) {
@@ -188,6 +346,19 @@ function formatClockForResponse(clockRow, hostRow = null) {
     addon_count: meta.addon_count,
     bounty_claims_approved: meta.bounty_claims_approved,
     player_bounties: meta.player_bounties,
+    qr_scans_total: meta.qr_scans_total,
+    qr_scans_by_surface: meta.qr_scans_by_surface,
+    circuit_code: meta.circuit_code,
+    is_public_league: meta.is_public_league,
+    league_city: meta.league_city,
+    league_state: meta.league_state,
+    qualifying_spots: meta.qualifying_spots,
+    championship_date: meta.championship_date,
+    active_break: meta.active_break,
+    session_number: meta.session_number,
+    session_history: meta.session_history,
+    has_host_pin: Boolean(meta.host_pin_hash),
+    has_assistant_pin: Boolean(meta.assistant_pin_hash),
   };
   return {
     ...clockRow,
@@ -405,6 +576,220 @@ async function loadConfirmedRosterAssignments(adm, tableCode, maxPerTable = 9) {
   return { rows, assignments: running };
 }
 
+const ASSISTANT_FORBIDDEN_ERROR = 'Primary Host PIN Or Token Required For This Action.';
+
+async function authorizeClockOperator(adm, body) {
+  const requestedCode = normalizeTableCode(body.code || body.tableCode);
+  const rawToken = body.captureToken || body.leadToken || body.hostToken || '';
+  const tokenHash = rawToken ? hashProgressiveCaptureToken(rawToken) : null;
+  const rawHostPin = typeof body.hostPin === 'string' ? body.hostPin.trim() : '';
+  const rawAssistantPin = typeof body.assistantPin === 'string' ? body.assistantPin.trim() : '';
+
+  if (tokenHash) {
+    const { data: tokenHost, error: tokErr } = await adm
+      .from('growth_captured_leads')
+      .select(
+        'id, table_code, vertical, organization_name, display_name, max_seats, converted_user_id, created_at, tool_config'
+      )
+      .eq('capture_token_hash', tokenHash)
+      .maybeSingle();
+
+    if (!tokErr && tokenHost) {
+      const hostCode = String(tokenHost.table_code || '').toUpperCase();
+      if (requestedCode && hostCode && hostCode !== requestedCode) {
+        return { ok: false, status: 403, error: 'Host Token Does Not Match This Table Code.' };
+      }
+      const targetCode = requestedCode || hostCode;
+      const { data: existingClock, error: exErr } = await adm
+        .from('growth_live_clocks')
+        .select(PUBLIC_CLOCK_COLUMNS)
+        .eq('table_code', targetCode)
+        .maybeSingle();
+      if (exErr) {
+        return { ok: false, status: 500, error: 'Failed To Load Live Clock State.' };
+      }
+      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock, tokenHost);
+      return {
+        ok: true,
+        role: 'host',
+        authVia: 'token',
+        targetCode,
+        hostRow: tokenHost,
+        existingClock,
+        cleanPayouts,
+        meta,
+      };
+    }
+
+    if (!rawHostPin && !rawAssistantPin) {
+      return { ok: false, status: 404, error: 'Host Session Not Found.' };
+    }
+  }
+
+  if (!rawHostPin && !rawAssistantPin) {
+    return { ok: false, status: 403, error: 'Host Or Assistant Authorization Is Required.' };
+  }
+
+  if (!requestedCode) {
+    return { ok: false, status: 403, error: 'Valid Table Code And PIN Are Required.' };
+  }
+
+  const [
+    { data: existingClock, error: exClockErr },
+    { data: hostRow, error: hostErr },
+  ] = await Promise.all([
+    adm
+      .from('growth_live_clocks')
+      .select(PUBLIC_CLOCK_COLUMNS)
+      .eq('table_code', requestedCode)
+      .maybeSingle(),
+    adm
+      .from('growth_captured_leads')
+      .select(
+        'id, table_code, vertical, organization_name, display_name, max_seats, converted_user_id, created_at, tool_config'
+      )
+      .eq('table_code', requestedCode)
+      .maybeSingle(),
+  ]);
+
+  if (exClockErr) {
+    return { ok: false, status: 500, error: 'Failed To Load Live Clock State.' };
+  }
+  if (!existingClock && (hostErr || !hostRow)) {
+    return { ok: false, status: 404, error: 'Live Table Not Found.' };
+  }
+
+  const resolvedHost = !hostErr ? hostRow : null;
+  const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock, resolvedHost);
+
+  if (rawHostPin && verifyHostPin(rawHostPin, meta.host_pin_hash)) {
+    return {
+      ok: true,
+      role: 'host',
+      authVia: 'host_pin',
+      targetCode: requestedCode,
+      hostRow: resolvedHost,
+      existingClock,
+      cleanPayouts,
+      meta,
+    };
+  }
+
+  if (rawAssistantPin && verifyHostPin(rawAssistantPin, meta.assistant_pin_hash)) {
+    return {
+      ok: true,
+      role: 'assistant',
+      authVia: 'assistant_pin',
+      targetCode: requestedCode,
+      hostRow: resolvedHost,
+      existingClock,
+      cleanPayouts,
+      meta,
+    };
+  }
+
+  if (!rawAssistantPin && rawHostPin && verifyHostPin(rawHostPin, meta.assistant_pin_hash)) {
+    return {
+      ok: true,
+      role: 'assistant',
+      authVia: 'assistant_pin_in_host_field',
+      targetCode: requestedCode,
+      hostRow: resolvedHost,
+      existingClock,
+      cleanPayouts,
+      meta,
+    };
+  }
+
+  return { ok: false, status: 403, error: 'Invalid Host Or Assistant PIN.' };
+}
+
+async function mirrorClockMetaToHostRowBestEffort(adm, hostRow, nextMeta, nowIso) {
+  if (!adm || !hostRow?.id) return;
+  const existingHostTc =
+    hostRow.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
+      ? hostRow.tool_config
+      : {};
+  const nextTc = {
+    ...existingHostTc,
+    clockMetadata: buildSanitizedClockMetaForStorage(nextMeta),
+    circuitCode: nextMeta.circuit_code || null,
+    isPublicLeague: Boolean(nextMeta.is_public_league),
+    leagueCity: nextMeta.league_city || null,
+    leagueState: nextMeta.league_state || null,
+    qualifyingSpots: nextMeta.qualifying_spots || 9,
+    championshipDate: nextMeta.championship_date || null,
+    ...(nextMeta.host_pin_hash ? { hostPinHash: nextMeta.host_pin_hash } : {}),
+    assistantPinHash: nextMeta.assistant_pin_hash || null,
+  };
+  delete nextTc.hostPin;
+  delete nextTc.assistantPin;
+  const { data: hostUpd, error: hostUpdErr } = await adm
+    .from('growth_captured_leads')
+    .update({ tool_config: nextTc, updated_at: nowIso })
+    .eq('id', hostRow.id)
+    .select('id');
+  if (hostUpdErr) void hostUpd;
+}
+
+function aggregateCircuitStandings(rawRows = [], qualifyingSpots = 9) {
+  const byPlayer = new Map();
+  for (const r of Array.isArray(rawRows) ? rawRows : []) {
+    if (!r || typeof r !== 'object') continue;
+    const playerKey = String(r.player_key || r.display_name || '')
+      .trim()
+      .toLowerCase();
+    if (!playerKey) continue;
+    if (!byPlayer.has(playerKey)) {
+      byPlayer.set(playerKey, {
+        player_key: playerKey,
+        display_name: r.display_name || playerKey,
+        season_label: r.season_label || '2027 Season 1',
+        games_played: 0,
+        wins_count: 0,
+        podiums_count: 0,
+        bounties_won: 0,
+        season_points: 0,
+        last_finish_place: r.last_finish_place ?? null,
+        last_played_at: r.last_played_at ?? null,
+        _venueSet: new Set(),
+      });
+    }
+    const bucket = byPlayer.get(playerKey);
+    bucket.games_played += Math.max(0, Math.round(Number(r.games_played) || 0));
+    bucket.wins_count += Math.max(0, Math.round(Number(r.wins_count) || 0));
+    bucket.podiums_count += Math.max(0, Math.round(Number(r.podiums_count) || 0));
+    bucket.bounties_won += Math.max(0, Math.round(Number(r.bounties_won) || 0));
+    bucket.season_points += Math.max(0, Math.round(Number(r.season_points) || 0));
+    if (r.league_code) bucket._venueSet.add(String(r.league_code).toUpperCase());
+    if (r.last_played_at && (!bucket.last_played_at || String(r.last_played_at) > String(bucket.last_played_at))) {
+      bucket.last_played_at = r.last_played_at;
+      bucket.last_finish_place = r.last_finish_place ?? bucket.last_finish_place;
+      if (r.display_name) bucket.display_name = r.display_name;
+    }
+  }
+
+  const aggregated = [...byPlayer.values()].map((b) => {
+    const memberLeaguesPlayed = [...b._venueSet];
+    return {
+      player_key: b.player_key,
+      display_name: b.display_name,
+      season_label: b.season_label,
+      games_played: b.games_played,
+      wins_count: b.wins_count,
+      podiums_count: b.podiums_count,
+      bounties_won: b.bounties_won,
+      season_points: b.season_points,
+      last_finish_place: b.last_finish_place,
+      last_played_at: b.last_played_at,
+      venuesPlayedCount: Math.max(1, memberLeaguesPlayed.length),
+      memberLeaguesPlayed,
+    };
+  });
+
+  return computeLeaguePlayoffCutline(aggregated, qualifyingSpots);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
@@ -421,11 +806,122 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
+      // ── Public Leagues & Regional Circuits Directory Feed (`?public_leagues=1`) ──
+      if (req.query.public_leagues === '1' || req.query.publicLeagues === '1') {
+        const stateFilter =
+          typeof req.query.state === 'string' && req.query.state.trim()
+            ? req.query.state.trim().toUpperCase()
+            : '';
+        const { data: recentClocks, error: pubErr } = await adm
+          .from('growth_live_clocks')
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .order('updated_at', { ascending: false })
+          .limit(120);
+
+        if (pubErr) {
+          return res.status(500).json({ error: 'Failed To Load Public Leagues Directory.' });
+        }
+
+        const leagues = [];
+        for (const row of Array.isArray(recentClocks) ? recentClocks : []) {
+          if (!row?.table_code) continue;
+          const { meta } = unpackClockPayoutAndMeta(row);
+          if (meta.is_public_league !== true && row.vertical !== 'bar_leagues') continue;
+          if (stateFilter && String(meta.league_state || '').toUpperCase() !== stateFilter) {
+            continue;
+          }
+          leagues.push({
+            tableCode: row.table_code,
+            eventTitle: row.event_title || 'Public Poker League',
+            vertical: row.vertical || 'bar_leagues',
+            vendorName: row.cobrand_vendor_name || null,
+            circuitCode: meta.circuit_code || null,
+            leagueCity: meta.league_city || null,
+            leagueState: meta.league_state || null,
+            qualifyingSpots: meta.qualifying_spots || 9,
+            championshipDate: meta.championship_date || null,
+            maxSeats: Number(row.max_seats || 9),
+            gameMode: row.game_mode || 'tournament',
+            qrScansTotal: Number(meta.qr_scans_total || 0),
+            updatedAt: row.updated_at || null,
+          });
+        }
+
+        return res.status(200).json({ ok: true, leagues });
+      }
+
+      const explicitCircuitParam = normalizeCircuitCode(req.query.circuit);
       const code = normalizeTableCode(req.query.code);
+
+      // Direct circuit standings lookup (`?circuit=CIRCUIT-XXXX` without table code)
+      if (!code && explicitCircuitParam) {
+        const { data: allClocks, error: cirClocksErr } = await adm
+          .from('growth_live_clocks')
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .order('updated_at', { ascending: false })
+          .limit(200);
+
+        if (cirClocksErr) {
+          return res.status(500).json({ error: 'Failed To Load Regional Circuit.' });
+        }
+
+        const memberCodes = [];
+        const seenCodes = new Set();
+        let qualifyingSpots = 9;
+        let championshipDate = null;
+        let eventTitle = `${explicitCircuitParam} Regional Circuit`;
+
+        for (const cRow of Array.isArray(allClocks) ? allClocks : []) {
+          if (!cRow?.table_code) continue;
+          const { meta: cMeta } = unpackClockPayoutAndMeta(cRow);
+          if (cMeta.circuit_code === explicitCircuitParam && !seenCodes.has(cRow.table_code)) {
+            seenCodes.add(cRow.table_code);
+            if (memberCodes.length === 0) {
+              qualifyingSpots = cMeta.qualifying_spots || 9;
+              championshipDate = cMeta.championship_date || null;
+              if (cRow.cobrand_vendor_name) {
+                eventTitle = `${cRow.cobrand_vendor_name} (${explicitCircuitParam})`;
+              }
+            }
+            if (memberCodes.length < 40) memberCodes.push(cRow.table_code);
+          }
+        }
+
+        let rawStandings = [];
+        if (memberCodes.length > 0) {
+          const { data: stRows, error: stErr } = await adm
+            .from('growth_league_standings')
+            .select(
+              'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
+            )
+            // in-list: bounded max 40 member league codes in a regional circuit
+            .in('league_code', memberCodes.slice(0, 40))
+            .limit(1000);
+          if (!stErr && Array.isArray(stRows)) rawStandings = stRows;
+        }
+
+        const standings = aggregateCircuitStandings(rawStandings, qualifyingSpots);
+        return res.status(200).json({
+          ok: true,
+          rollupMode: 'circuit',
+          circuitCode: explicitCircuitParam,
+          memberLeagueCodes: memberCodes,
+          qualifyingSpots,
+          cutlinePoints: standings.cutlinePoints ?? 0,
+          championshipDate,
+          eventTitle,
+          seasonLabel: standings[0]?.season_label || '2027 Season 1',
+          standings,
+        });
+      }
+
       if (!code) {
         return res.status(400).json({ error: 'Invalid Table Code.' });
       }
-      const includeLeague = req.query.include === 'league' || req.query.league === '1';
+      const wantCircuitRollup =
+        String(req.query.rollup || '').toLowerCase() === 'circuit' || Boolean(explicitCircuitParam);
+      const includeLeague =
+        req.query.include === 'league' || req.query.league === '1' || wantCircuitRollup;
 
       const [
         { data: clock, error: clockErr },
@@ -485,6 +981,10 @@ export default async function handler(req, res) {
         ? formattedClock.rebuy_count
         : extractedMeta.rebuy_count;
 
+      const qualifyingSpots = extractedMeta.qualifying_spots || 9;
+      const championshipDate = extractedMeta.championship_date || null;
+      const circuitCode = extractedMeta.circuit_code || null;
+
       const responseBody = {
         ok: true,
         clock: formattedClock,
@@ -495,12 +995,19 @@ export default async function handler(req, res) {
         rebuyCount: Number(effectiveRebuyCount || 0),
         addonCount: Number(extractedMeta.addon_count || 0),
         playerBounties: extractedMeta.player_bounties || {},
+        qrScansTotal: Number(extractedMeta.qr_scans_total || 0),
+        qrScansBySurface: extractedMeta.qr_scans_by_surface,
+        activeBreak: extractedMeta.active_break || null,
+        sessionNumber: Number(extractedMeta.session_number || 1),
+        circuitCode,
+        isPublicLeague: Boolean(extractedMeta.is_public_league),
+        leagueCity: extractedMeta.league_city || null,
+        leagueState: extractedMeta.league_state || null,
+        qualifyingSpots,
+        championshipDate,
       };
 
       if (includeLeague) {
-        const standings = !leagueQueryRes?.error && Array.isArray(leagueQueryRes?.data)
-          ? leagueQueryRes.data
-          : [];
         const eventTitle =
           formattedClock?.event_title ||
           hostData?.organization_name ||
@@ -513,11 +1020,63 @@ export default async function handler(req, res) {
           formattedClock?.cobrand_vendor_name ||
           hostData?.tool_config?.cobrandVendorName ||
           null;
-        responseBody.standings = standings;
-        responseBody.eventTitle = eventTitle;
-        responseBody.vertical = vertical;
-        responseBody.cobrandVendorName = cobrandVendorName;
-        responseBody.seasonLabel = standings[0]?.season_label || '2027 Season 1';
+
+        const targetCircuit = explicitCircuitParam || (wantCircuitRollup ? circuitCode : null);
+        if (wantCircuitRollup && targetCircuit) {
+          const { data: allClocks, error: cirErr } = await adm
+            .from('growth_live_clocks')
+            .select(PUBLIC_CLOCK_COLUMNS)
+            .order('updated_at', { ascending: false })
+            .limit(200);
+
+          const memberSet = new Set();
+          if (circuitCode === targetCircuit) memberSet.add(code);
+          if (!cirErr && Array.isArray(allClocks)) {
+            for (const cRow of allClocks) {
+              if (!cRow?.table_code || memberSet.size >= 40) continue;
+              const { meta: cMeta } = unpackClockPayoutAndMeta(cRow);
+              if (cMeta.circuit_code === targetCircuit) {
+                memberSet.add(cRow.table_code);
+              }
+            }
+          }
+          const memberCodes = [...memberSet].slice(0, 40);
+          let circuitRows = [];
+          if (memberCodes.length > 0) {
+            const { data: cirStRows, error: cirStErr } = await adm
+              .from('growth_league_standings')
+              .select(
+                'id, league_code, season_label, player_key, display_name, games_played, wins_count, podiums_count, bounties_won, season_points, last_finish_place, last_played_at'
+              )
+              // in-list: bounded max 40 member league codes in a regional circuit
+              .in('league_code', memberCodes.slice(0, 40))
+              .limit(1000);
+            if (!cirStErr && Array.isArray(cirStRows)) circuitRows = cirStRows;
+          }
+          const circuitStandings = aggregateCircuitStandings(circuitRows, qualifyingSpots);
+          responseBody.rollupMode = 'circuit';
+          responseBody.circuitCode = targetCircuit;
+          responseBody.memberLeagueCodes = memberCodes;
+          responseBody.standings = circuitStandings;
+          responseBody.cutlinePoints = circuitStandings.cutlinePoints ?? 0;
+          responseBody.eventTitle = eventTitle;
+          responseBody.vertical = vertical;
+          responseBody.cobrandVendorName = cobrandVendorName;
+          responseBody.seasonLabel = circuitStandings[0]?.season_label || '2027 Season 1';
+        } else {
+          const rawStandings =
+            !leagueQueryRes?.error && Array.isArray(leagueQueryRes?.data)
+              ? leagueQueryRes.data
+              : [];
+          const standings = computeLeaguePlayoffCutline(rawStandings, qualifyingSpots);
+          responseBody.rollupMode = 'venue';
+          responseBody.standings = standings;
+          responseBody.cutlinePoints = standings.cutlinePoints ?? 0;
+          responseBody.eventTitle = eventTitle;
+          responseBody.vertical = vertical;
+          responseBody.cobrandVendorName = cobrandVendorName;
+          responseBody.seasonLabel = standings[0]?.season_label || '2027 Season 1';
+        }
       }
 
       return res.status(200).json(responseBody);
@@ -679,9 +1238,8 @@ export default async function handler(req, res) {
       });
     }
 
-    // ── Host 1-Tap Approval Queue Resolution (/tv/[code] or Host Remote) ──
+    // ── Host Or Floor Assistant 1-Tap Approval Queue Resolution (/tv/[code] or Host Remote) ──
     if (action === 'resolve_seat_action') {
-      const cleanCode = normalizeTableCode(body.code || body.tableCode);
       const requestId = stripControlChars(body.requestId || '', 64);
       const rawResolution = String(body.resolution || '').trim().toLowerCase();
       const resolution =
@@ -697,65 +1255,12 @@ export default async function handler(req, res) {
         });
       }
 
-      const rawToken = body.captureToken || body.leadToken || body.hostToken || '';
-      const tokenHash = rawToken ? hashProgressiveCaptureToken(rawToken) : null;
-      const rawHostPin = typeof body.hostPin === 'string' ? body.hostPin.trim() : '';
-
-      if (!tokenHash && !rawHostPin) {
-        return res.status(403).json({ error: 'Host Authorization Is Required.' });
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status).json({ error: authRes.error });
       }
 
-      let authedHost = null;
-      if (tokenHash) {
-        const { data: tokenHost, error: tokErr } = await adm
-          .from('growth_captured_leads')
-          .select('id, table_code, vertical, organization_name, max_seats, converted_user_id, created_at, tool_config')
-          .eq('capture_token_hash', tokenHash)
-          .maybeSingle();
-        if (!tokErr && tokenHost) {
-          if (cleanCode && String(tokenHost.table_code || '').toUpperCase() !== cleanCode) {
-            return res.status(403).json({ error: 'Host Token Does Not Match This Table Code.' });
-          }
-          authedHost = tokenHost;
-        }
-      }
-
-      const targetCode = cleanCode || (authedHost?.table_code ? String(authedHost.table_code).toUpperCase() : null);
-      if (!targetCode) {
-        return res.status(403).json({ error: 'Unauthorized Host Seat Resolution.' });
-      }
-
-      const [
-        { data: existingClock, error: exClockErr },
-        hostByCodeRes,
-      ] = await Promise.all([
-        adm
-          .from('growth_live_clocks')
-          .select(PUBLIC_CLOCK_COLUMNS)
-          .eq('table_code', targetCode)
-          .maybeSingle(),
-        authedHost
-          ? Promise.resolve({ data: authedHost, error: null })
-          : adm
-              .from('growth_captured_leads')
-              .select('id, table_code, vertical, organization_name, max_seats, converted_user_id, created_at, tool_config')
-              .eq('table_code', targetCode)
-              .maybeSingle(),
-      ]);
-
-      if (exClockErr) {
-        return res.status(500).json({ error: 'Failed To Load Live Clock State.' });
-      }
-
-      const hostRow = !hostByCodeRes?.error ? hostByCodeRes?.data : null;
-      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock, hostRow);
-
-      if (!authedHost) {
-        if (!rawHostPin || !verifyHostPin(rawHostPin, meta.host_pin_hash)) {
-          return res.status(403).json({ error: 'Invalid Host PIN Or Capture Token.' });
-        }
-        authedHost = hostRow;
-      }
+      const { role, targetCode, hostRow, existingClock, cleanPayouts, meta } = authRes;
 
       const targetIdx = meta.seat_requests.findIndex((r) => r.id === requestId);
       if (targetIdx === -1) {
@@ -767,6 +1272,7 @@ export default async function handler(req, res) {
         const pendingCount = meta.seat_requests.filter((r) => r.status === 'pending').length;
         return res.status(200).json({
           ok: true,
+          role,
           idempotent: true,
           resolvedRequest: targetReq,
           seatRequests: meta.seat_requests,
@@ -852,25 +1358,12 @@ export default async function handler(req, res) {
         }
       }
 
-      if (hostRow?.id) {
-        const existingHostTc =
-          hostRow.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
-            ? hostRow.tool_config
-            : {};
-        const { data: hostUpd, error: hostUpdErr } = await adm
-          .from('growth_captured_leads')
-          .update({
-            tool_config: { ...existingHostTc, clockMetadata: nextMeta },
-            updated_at: nowIso,
-          })
-          .eq('id', hostRow.id)
-          .select('id');
-        if (hostUpdErr) void hostUpd;
-      }
+      await mirrorClockMetaToHostRowBestEffort(adm, hostRow, nextMeta, nowIso);
 
       const pendingCount = nextMeta.seat_requests.filter((r) => r.status === 'pending').length;
       return res.status(200).json({
         ok: true,
+        role,
         resolvedRequest,
         seatRequests: nextMeta.seat_requests,
         pendingCount,
@@ -880,42 +1373,298 @@ export default async function handler(req, res) {
       });
     }
 
-    const tokenHash = hashProgressiveCaptureToken(
-      body.captureToken || body.leadToken || body.hostToken
-    );
-    if (!tokenHash) {
-      return res.status(400).json({ error: 'Valid Host Capture Token Is Required.' });
+    // ── Break / Color-Up Countdown (`start_break` / `end_break` - Host or Assistant) ──
+    if (action === 'start_break' || action === 'end_break') {
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+      }
+      const { role, targetCode, hostRow, existingClock, cleanPayouts, meta } = authRes;
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+
+      let nextActiveBreak = null;
+      let breakMins = 0;
+      if (action === 'start_break') {
+        breakMins = cleanInt(body.durationMinutes, 1, 90) ?? 15;
+        const defaultBreakLabel =
+          body.durationMinutes !== undefined
+            ? `${breakMins}-Minute Color-Up Break`
+            : '15-Minute Color-Up Break';
+        const cleanLabel =
+          stripControlChars(
+            typeof body.label === 'string' && body.label.trim() ? body.label : defaultBreakLabel,
+            100
+          ) || defaultBreakLabel;
+        nextActiveBreak = {
+          label: cleanLabel,
+          durationSeconds: breakMins * 60,
+          startedAt: nowIso,
+          endsAt: new Date(nowMs + breakMins * 60000).toISOString(),
+        };
+      }
+
+      const nextMeta = {
+        ...meta,
+        active_break: nextActiveBreak,
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
+
+      let savedBreakClock = null;
+      if (existingClock) {
+        const updatePayload =
+          action === 'start_break'
+            ? {
+                payout_structure: packedPayouts,
+                is_paused: true,
+                level_started_at: null,
+                updated_at: nowIso,
+              }
+            : {
+                payout_structure: packedPayouts,
+                ...(typeof body.isPaused === 'boolean'
+                  ? {
+                      is_paused: body.isPaused,
+                      level_started_at: body.isPaused ? null : nowIso,
+                    }
+                  : {}),
+                updated_at: nowIso,
+              };
+        const { data: updClock, error: updErr } = await adm
+          .from('growth_live_clocks')
+          .update(updatePayload)
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (updErr || !updClock) {
+          return res.status(500).json({ error: 'Failed To Update Break State.' });
+        }
+        savedBreakClock = updClock;
+      } else if (hostRow) {
+        const { data: insClock, error: insErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              host_lead_id: hostRow.id,
+              vertical: toDbGrowthVertical(
+                hostRow.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow.organization_name || 'Poker Night',
+              max_seats: hostRow.max_seats || 9,
+              is_paused: true,
+              level_started_at: null,
+              payout_structure: packedPayouts,
+              rebuy_count: nextMeta.rebuy_count,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (insErr || !insClock) {
+          return res.status(500).json({ error: 'Failed To Initialize Break Clock.' });
+        }
+        savedBreakClock = insClock;
+      } else {
+        return res.status(404).json({ error: 'Live Clock Not Found.' });
+      }
+
+      await mirrorClockMetaToHostRowBestEffort(adm, hostRow, nextMeta, nowIso);
+
+      if (action === 'start_break' && nextActiveBreak) {
+        await broadcastTableWebPush(adm, targetCode, {
+          title: `${savedBreakClock.event_title || 'Poker Night'} - ${nextActiveBreak.label}`,
+          body: `${breakMins}-Minute Break In Progress. Main Blind Clock Is Paused.`,
+          url: `/table-scan/${encodeURIComponent(targetCode)}`,
+          tag: `clock-break-${targetCode}`,
+          data: { activeBreak: nextActiveBreak },
+        }).catch(() => null);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        role,
+        activeBreak: nextActiveBreak,
+        clock: formatClockForResponse(savedBreakClock, hostRow),
+      });
     }
 
-    const { data: host, error: hostErr } = await adm
-      .from('growth_captured_leads')
-      .select(
-        'id, table_code, vertical, organization_name, max_seats, converted_user_id, created_at, tool_config'
-      )
-      .eq('capture_token_hash', tokenHash)
-      .maybeSingle();
+    // ── 1-Tap Weekly Session Rollover (`start_new_session_night` - STRICTLY Primary Host) ──
+    if (action === 'start_new_session_night') {
+      const authRes = await authorizeClockOperator(adm, body);
+      if (!authRes.ok) {
+        return res.status(authRes.status === 404 ? 403 : authRes.status).json({ error: authRes.error });
+      }
+      if (authRes.role !== 'host') {
+        return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+      }
 
-    if (hostErr || !host) {
-      return res.status(404).json({ error: 'Host Session Not Found.' });
+      const { targetCode, hostRow, existingClock, cleanPayouts, meta } = authRes;
+      const nowIso = new Date().toISOString();
+      const prevSession = Math.max(1, Math.round(Number(meta.session_number) || 1));
+      const nextSession = prevSession + 1;
+
+      const archiveEntry = {
+        sessionNumber: prevSession,
+        archivedAt: nowIso,
+        totalEntrants: Math.max(0, Math.round(Number(existingClock?.total_entrants) || 0)),
+        rebuyCount: Math.max(0, Math.round(Number(meta.rebuy_count ?? existingClock?.rebuy_count) || 0)),
+        addonCount: Math.max(0, Math.round(Number(meta.addon_count) || 0)),
+      };
+      const nextHistory = normalizeSessionHistory([...(meta.session_history || []), archiveEntry]);
+
+      const existingBlinds =
+        Array.isArray(existingClock?.blind_structure) && existingClock.blind_structure.length > 0
+          ? existingClock.blind_structure
+          : Array.isArray(hostRow?.tool_config?.blindLevels)
+            ? sanitizeBlindLevels(hostRow.tool_config.blindLevels)
+            : [];
+      const firstLvlMins = Number(existingBlinds?.[0]?.minutes);
+      const resetRemainingSeconds =
+        Number.isFinite(firstLvlMins) && firstLvlMins >= 1 ? Math.round(firstLvlMins * 60) : 1200;
+
+      const rolledMeta = {
+        ...meta,
+        session_number: nextSession,
+        session_history: nextHistory,
+        rebuy_count: 0,
+        addon_count: 0,
+        bounty_claims_approved: 0,
+        player_bounties: {},
+        active_break: null,
+        seat_requests: [],
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, rolledMeta);
+
+      let savedRolledClock = null;
+      if (existingClock) {
+        const { data: updClock, error: updErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            current_level: 1,
+            remaining_seconds: resetRemainingSeconds,
+            is_paused: true,
+            level_started_at: null,
+            rebuy_count: 0,
+            podium_winners: [],
+            payout_structure: packedPayouts,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (updErr || !updClock) {
+          return res.status(500).json({ error: 'Failed To Roll Over Session Night.' });
+        }
+        savedRolledClock = updClock;
+      } else if (hostRow) {
+        const { data: insClock, error: insErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              host_lead_id: hostRow.id,
+              vertical: toDbGrowthVertical(
+                hostRow.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow.organization_name || 'Poker Night',
+              max_seats: hostRow.max_seats || 9,
+              current_level: 1,
+              remaining_seconds: resetRemainingSeconds,
+              is_paused: true,
+              level_started_at: null,
+              rebuy_count: 0,
+              blind_structure: existingBlinds,
+              payout_structure: packedPayouts,
+              podium_winners: [],
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (insErr || !insClock) {
+          return res.status(500).json({ error: 'Failed To Initialize Rolled Session Night.' });
+        }
+        savedRolledClock = insClock;
+      } else {
+        return res.status(404).json({ error: 'Live Clock Not Found.' });
+      }
+
+      await mirrorClockMetaToHostRowBestEffort(adm, hostRow, rolledMeta, nowIso);
+
+      return res.status(200).json({
+        ok: true,
+        role: 'host',
+        sessionNumber: nextSession,
+        sessionHistory: nextHistory,
+        archivedSession: archiveEntry,
+        clock: formatClockForResponse(savedRolledClock, hostRow),
+      });
     }
 
-    await recordHostHotReturnBestEffort(adm, host);
+    // ── Clock Timer / Level Sync, Bounties, Rebalance & League Night Finalization ──
+    const authRes = await authorizeClockOperator(adm, body);
+    if (!authRes.ok) {
+      return res.status(authRes.status).json({ error: authRes.error });
+    }
 
-    const { data: existingClock, error: exErr } = await adm
-      .from('growth_live_clocks')
-      .select(PUBLIC_CLOCK_COLUMNS)
-      .eq('table_code', host.table_code)
-      .maybeSingle();
+    const {
+      role: operatorRole,
+      authVia,
+      targetCode: authedTableCode,
+      hostRow: authedHostRow,
+      existingClock,
+      cleanPayouts: existingCleanPayouts,
+      meta: existingMeta,
+    } = authRes;
 
-    if (exErr) {
-      return res.status(500).json({ error: 'Failed To Read Existing Clock State.' });
+    // Enforce scoped assistant permissions (HTTP 403 on host-only operations/fields)
+    if (operatorRole === 'assistant') {
+      const triedHostOnlyAction =
+        action === 'finalize_league_night' ||
+        action === 'set_assistant_pin' ||
+        body.recordLeaguePoints === true;
+      const triedModifyHostPin =
+        body.newHostPin !== undefined ||
+        (authVia === 'assistant_pin' && body.hostPin !== undefined);
+      const triedModifyAssistantPin =
+        body.newAssistantPin !== undefined ||
+        body.setAssistantPin !== undefined ||
+        body.assistantPinToSet !== undefined ||
+        body.clearAssistantPin === true ||
+        (authVia === 'assistant_pin_in_host_field' && body.assistantPin !== undefined);
+      const triedModifyLeagueConfig =
+        body.isPublicLeague !== undefined ||
+        body.circuitCode !== undefined ||
+        body.qualifyingSpots !== undefined ||
+        body.championshipDate !== undefined;
+
+      if (
+        triedHostOnlyAction ||
+        triedModifyHostPin ||
+        triedModifyAssistantPin ||
+        triedModifyLeagueConfig
+      ) {
+        return res.status(403).json({ error: ASSISTANT_FORBIDDEN_ERROR });
+      }
+    }
+
+    const host = authedHostRow || {
+      id: existingClock?.host_lead_id || null,
+      table_code: authedTableCode,
+      vertical: existingClock?.vertical || inferVerticalFromTableCode(authedTableCode, 'home_games'),
+      organization_name: existingClock?.event_title || 'Poker Night',
+      max_seats: existingClock?.max_seats || 9,
+      tool_config: {},
+    };
+
+    if (authedHostRow) {
+      await recordHostHotReturnBestEffort(adm, authedHostRow);
     }
 
     const nowIso = new Date().toISOString();
-    const { cleanPayouts: existingCleanPayouts, meta: existingMeta } = unpackClockPayoutAndMeta(
-      existingClock,
-      host
-    );
 
     // Optional action: Record Bounty Knockout Delta on matching player lead
     let bountyRecord = null;
@@ -1030,12 +1779,19 @@ export default async function handler(req, res) {
       existingClock?.remaining_seconds ??
       1200;
 
+    const prevLevel = Number(existingClock?.current_level ?? 1);
+    const nextLevel = cleanInt(body.currentLevel, 1, 100) ?? prevLevel;
+
     let levelStartedAt = existingClock?.level_started_at || null;
+    const timerExplicitlyMutated =
+      body.remainingSeconds !== undefined ||
+      (body.currentLevel !== undefined && nextLevel !== prevLevel) ||
+      (typeof body.isPaused === 'boolean' && Boolean(existingClock?.is_paused ?? true) !== isPaused);
     if (isPaused) {
       levelStartedAt = null;
     } else if (typeof body.levelStartedAt === 'string' && !Number.isNaN(Date.parse(body.levelStartedAt))) {
       levelStartedAt = new Date(Date.parse(body.levelStartedAt)).toISOString();
-    } else {
+    } else if (timerExplicitlyMutated || !existingClock?.level_started_at) {
       levelStartedAt = nowIso;
     }
 
@@ -1055,9 +1811,6 @@ export default async function handler(req, res) {
       body.clubArenaRescueUrl !== undefined
         ? sanitizeRescueUrl(body.clubArenaRescueUrl)
         : (existingClock?.club_arena_rescue_url || null);
-
-    const prevLevel = Number(existingClock?.current_level ?? 1);
-    const nextLevel = cleanInt(body.currentLevel, 1, 100) ?? prevLevel;
 
     const gameMode =
       body.gameMode === 'cash'
@@ -1091,13 +1844,99 @@ export default async function handler(req, res) {
       nextRebuyCount = Math.max(0, nextRebuyCount + rebuyDelta);
     }
 
-    const nextHostPinHash = hashHostPin(body.hostPin) || existingMeta.host_pin_hash;
+    let nextHostPinHash = existingMeta.host_pin_hash || null;
+    let nextAssistantPinHash = existingMeta.assistant_pin_hash || null;
+    let nextCircuitCode = existingMeta.circuit_code || null;
+    let nextIsPublicLeague = Boolean(existingMeta.is_public_league);
+    let nextLeagueCity = existingMeta.league_city || null;
+    let nextLeagueState = existingMeta.league_state || null;
+    let nextQualifyingSpots = existingMeta.qualifying_spots || 9;
+    let nextChampionshipDate = existingMeta.championship_date || null;
+
+    if (operatorRole === 'host') {
+      const candidateHostPin =
+        body.newHostPin !== undefined
+          ? body.newHostPin
+          : authVia === 'token'
+            ? body.hostPin
+            : undefined;
+      if (candidateHostPin !== undefined) {
+        if (candidateHostPin === '' || candidateHostPin === null) {
+          nextHostPinHash = null;
+        } else {
+          const hashed = hashHostPin(candidateHostPin);
+          if (!hashed) {
+            return res.status(400).json({ error: 'Host PIN Must Be 4-32 Characters.' });
+          }
+          nextHostPinHash = hashed;
+        }
+      }
+
+      const candidateAssistantPin =
+        body.setAssistantPin !== undefined
+          ? body.setAssistantPin
+          : body.newAssistantPin !== undefined
+            ? body.newAssistantPin
+            : body.assistantPinToSet !== undefined
+              ? body.assistantPinToSet
+              : action === 'set_assistant_pin'
+                ? body.assistantPin
+                : undefined;
+      if (body.clearAssistantPin === true) {
+        nextAssistantPinHash = null;
+      } else if (candidateAssistantPin !== undefined) {
+        if (candidateAssistantPin === '' || candidateAssistantPin === null) {
+          nextAssistantPinHash = null;
+        } else {
+          const trimmedAssistant = String(candidateAssistantPin).trim();
+          if (!isValidAssistantPin(trimmedAssistant)) {
+            return res.status(400).json({
+              error: 'Assistant PIN Must Be 4-12 Alphanumeric Characters (Or Empty String To Clear).',
+            });
+          }
+          nextAssistantPinHash = hashHostPin(trimmedAssistant);
+        }
+      }
+
+      if (body.circuitCode !== undefined) {
+        nextCircuitCode =
+          body.circuitCode === '' || body.circuitCode === null
+            ? null
+            : normalizeCircuitCode(body.circuitCode);
+      }
+      if (typeof body.isPublicLeague === 'boolean') {
+        nextIsPublicLeague = body.isPublicLeague;
+      }
+      if (body.leagueCity !== undefined) {
+        nextLeagueCity = cleanStr(body.leagueCity, 80);
+      }
+      if (body.leagueState !== undefined) {
+        const st = cleanStr(body.leagueState, 32);
+        nextLeagueState = st ? st.toUpperCase() : null;
+      }
+      if (body.qualifyingSpots !== undefined) {
+        nextQualifyingSpots = cleanInt(body.qualifyingSpots, 1, 500) ?? nextQualifyingSpots;
+      }
+      if (body.championshipDate !== undefined) {
+        nextChampionshipDate = cleanIsoDateOrNull(body.championshipDate);
+      }
+    }
 
     const syncedMeta = {
       ...existingMeta,
       rebuy_count: nextRebuyCount,
-      ...(nextHostPinHash ? { host_pin_hash: nextHostPinHash } : {}),
+      circuit_code: nextCircuitCode,
+      is_public_league: nextIsPublicLeague,
+      league_city: nextLeagueCity,
+      league_state: nextLeagueState,
+      qualifying_spots: nextQualifyingSpots,
+      championship_date: nextChampionshipDate,
     };
+    if (nextHostPinHash) syncedMeta.host_pin_hash = nextHostPinHash;
+    else delete syncedMeta.host_pin_hash;
+    if (nextAssistantPinHash) syncedMeta.assistant_pin_hash = nextAssistantPinHash;
+    else delete syncedMeta.assistant_pin_hash;
+
     const payoutStructure = packPayoutWithMeta(cleanPayoutStructure, syncedMeta);
 
     let nextPlayersRemaining =
@@ -1121,7 +1960,7 @@ export default async function handler(req, res) {
 
     const payload = {
       table_code: host.table_code,
-      host_lead_id: host.id,
+      ...(host.id ? { host_lead_id: host.id } : {}),
       vertical,
       event_title:
         cleanStr(body.eventTitle, 160) ||
@@ -1155,6 +1994,13 @@ export default async function handler(req, res) {
       seat_assignments: nextSeatAssignments,
       cash_ledger: nextCashLedger,
       sponsor_banners: sponsorBanners,
+      circuit_code: nextCircuitCode,
+      is_public_league: nextIsPublicLeague,
+      league_city: nextLeagueCity,
+      league_state: nextLeagueState,
+      qualifying_spots: nextQualifyingSpots,
+      championship_date: nextChampionshipDate,
+      qr_scans_count: Math.max(0, Number(syncedMeta.qr_scans_total || 0)),
       updated_at: nowIso,
     };
 
@@ -1167,6 +2013,8 @@ export default async function handler(req, res) {
     if (saveErr || !savedClock) {
       return res.status(500).json({ error: 'Failed To Sync Live Clock.' });
     }
+
+    await mirrorClockMetaToHostRowBestEffort(adm, authedHostRow, syncedMeta, nowIso);
 
     // Finalize season league night standings when requested
     let standings = undefined;
@@ -1211,6 +2059,15 @@ export default async function handler(req, res) {
         });
       }
 
+      if (syncedMeta.circuit_code !== undefined) {
+        const { data: cirUpd, error: cirErr } = await adm
+          .from('growth_league_standings')
+          .update({ circuit_code: syncedMeta.circuit_code || null, updated_at: nowIso })
+          .eq('league_code', host.table_code)
+          .select('id');
+        if (cirErr) void cirUpd;
+      }
+
       const { data: updatedStandings, error: stErr } = await adm
         .from('growth_league_standings')
         .select(
@@ -1221,7 +2078,8 @@ export default async function handler(req, res) {
         .order('wins_count', { ascending: false })
         .order('podiums_count', { ascending: false })
         .limit(200);
-      standings = !stErr && Array.isArray(updatedStandings) ? updatedStandings : [];
+      const rawUpdatedStandings = !stErr && Array.isArray(updatedStandings) ? updatedStandings : [];
+      standings = computeLeaguePlayoffCutline(rawUpdatedStandings, syncedMeta.qualifying_spots || 9);
     }
 
     // Best-effort VAPID Web Push alert to enrolled table guests when blind level advances
@@ -1247,16 +2105,25 @@ export default async function handler(req, res) {
         ? settleHomeGameCashLedger({ players: savedClock.cash_ledger })
         : undefined;
 
-    const formattedSavedClock = formatClockForResponse(savedClock, host);
+    const formattedSavedClock = formatClockForResponse(savedClock, authedHostRow || host);
 
     return res.status(200).json({
       ok: true,
+      role: operatorRole,
       clock: formattedSavedClock,
       seatRequests: syncedMeta.seat_requests,
       pendingSeatRequestsCount: syncedMeta.seat_requests.filter((r) => r.status === 'pending').length,
       rebuyCount: nextRebuyCount,
       addonCount: syncedMeta.addon_count,
       playerBounties: syncedMeta.player_bounties,
+      qrScansTotal: syncedMeta.qr_scans_total,
+      qrScansBySurface: syncedMeta.qr_scans_by_surface,
+      activeBreak: syncedMeta.active_break || null,
+      sessionNumber: syncedMeta.session_number || 1,
+      circuitCode: syncedMeta.circuit_code || null,
+      isPublicLeague: Boolean(syncedMeta.is_public_league),
+      qualifyingSpots: syncedMeta.qualifying_spots || 9,
+      championshipDate: syncedMeta.championship_date || null,
       ...(cashSettlement ? { cashSettlement } : {}),
       ...(seatRebalance ? { seatRebalance } : {}),
       ...(bountyRecord ? { bountyRecord } : {}),

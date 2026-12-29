@@ -75,6 +75,13 @@ export default function TableScanCheckInPage({
   const router = useRouter();
   const mountedAtRef = useRef(Date.now());
   const realtimeChannelRef = useRef(null);
+  const trackedScanCodeRef = useRef('');
+  const wakeLockWantedRef = useRef(false);
+  const wakeLockSentinelRef = useRef(null);
+  const [wakeLockSupported, setWakeLockSupported] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [passingSeat, setPassingSeat] = useState(false);
+  const [passSeatNotice, setPassSeatNotice] = useState('');
   const [lang, setLang] = useState('en');
   const [honeypot, setHoneypot] = useState('');
 
@@ -313,12 +320,38 @@ export default function TableScanCheckInPage({
   }, []);
 
   const loadTable = useCallback(
-    async (codeStr) => {
+    async (codeStr, rawSrcParam = '') => {
       if (!codeStr) return;
+      const cleanCode = String(codeStr).trim().toUpperCase();
+      let shouldTrackScan = false;
+      if (trackedScanCodeRef.current !== cleanCode) {
+        shouldTrackScan = true;
+        if (typeof window !== 'undefined') {
+          try {
+            const storageKey = `sp_qr_scan_tracked_${cleanCode}`;
+            if (window.sessionStorage.getItem(storageKey) === '1') {
+              shouldTrackScan = false;
+            } else {
+              window.sessionStorage.setItem(storageKey, '1');
+            }
+          } catch {
+            /* ignore restricted sessionStorage */
+          }
+        }
+        trackedScanCodeRef.current = cleanCode;
+      }
+      const cleanSrc =
+        typeof rawSrcParam === 'string' && rawSrcParam.trim()
+          ? rawSrcParam.trim().slice(0, 40)
+          : 'direct';
+      const scanQueryUrl = shouldTrackScan
+        ? `/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}&track=1&src=${encodeURIComponent(cleanSrc)}`
+        : `/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`;
+
       try {
         const [res, syncRes] = await Promise.all([
-          fetch(`/api/growth/table-scan?code=${encodeURIComponent(codeStr)}`),
-          fetch(`/api/growth/clock-sync?code=${encodeURIComponent(codeStr)}`),
+          fetch(scanQueryUrl),
+          fetch(`/api/growth/clock-sync?code=${encodeURIComponent(cleanCode)}`),
         ]);
         const body = await res.json().catch(() => ({}));
         const syncBody = await syncRes.json().catch(() => ({}));
@@ -447,11 +480,75 @@ export default function TableScanCheckInPage({
       if (qRsvp === 'IN' || qRsvp === 'OUT') setRsvpState(qRsvp);
     }
     if (rawCode) {
-      void loadTable(rawCode);
+      const qSrc = typeof router.query.src === 'string' ? router.query.src : 'direct';
+      void loadTable(rawCode, qSrc);
     } else {
       setLoading(false);
     }
-  }, [router.isReady, router.query.lang, router.query.rsvp, rawCode, loadTable]);
+  }, [router.isReady, router.query.lang, router.query.rsvp, router.query.src, rawCode, loadTable]);
+
+  // Pocket Clock Screen Wake Lock API (optional user-activated Keep Screen Awake toggle)
+  const acquirePocketWakeLock = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+      return false;
+    }
+    try {
+      if (wakeLockSentinelRef.current && !wakeLockSentinelRef.current.released) {
+        setWakeLockActive(true);
+        return true;
+      }
+      const sentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinelRef.current = sentinel;
+      setWakeLockActive(true);
+      if (typeof sentinel.addEventListener === 'function') {
+        sentinel.addEventListener('release', () => {
+          if (wakeLockSentinelRef.current === sentinel) setWakeLockActive(false);
+        });
+      }
+      return true;
+    } catch {
+      setWakeLockActive(false);
+      return false;
+    }
+  }, []);
+
+  const releasePocketWakeLock = useCallback(async () => {
+    const sentinel = wakeLockSentinelRef.current;
+    wakeLockSentinelRef.current = null;
+    setWakeLockActive(false);
+    if (sentinel && typeof sentinel.release === 'function') {
+      try {
+        await sentinel.release();
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || typeof document === 'undefined') return undefined;
+    setWakeLockSupported(Boolean(navigator.wakeLock && typeof navigator.wakeLock.request === 'function'));
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && wakeLockWantedRef.current) {
+        void acquirePocketWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      void releasePocketWakeLock();
+    };
+  }, [acquirePocketWakeLock, releasePocketWakeLock]);
+
+  const handleTogglePocketWakeLock = async () => {
+    if (wakeLockActive) {
+      wakeLockWantedRef.current = false;
+      await releasePocketWakeLock();
+    } else {
+      wakeLockWantedRef.current = true;
+      await acquirePocketWakeLock();
+    }
+  };
 
   // Subscribe to Supabase Realtime broadcast channel `growth-clock:${activeCode}`
   useEffect(() => {
@@ -831,6 +928,61 @@ export default function TableScanCheckInPage({
       /* keep local optimistic toggle */
     } finally {
       setRsvpUpdating(false);
+    }
+  };
+
+  // 1-Tap Waitlist "Can't Make It? Pass My Seat To Next Waitlisted Player"
+  const handlePassMySeat = async () => {
+    if (!activeCode || passingSeat) return;
+    setPassingSeat(true);
+    setPassSeatNotice('');
+    const resolvedDisplayName = (
+      displayName.trim() ||
+      actionPlayerName.trim() ||
+      String(checkInDone?.displayName || checkInDone?.display_name || '').trim()
+    ).slice(0, 80);
+    try {
+      const res = await fetch('/api/growth/table-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'pass_seat',
+          code: activeCode,
+          tableCode: activeCode,
+          leadId: checkInDone?.leadId || undefined,
+          captureToken: checkInDone?.captureToken || undefined,
+          playerPassCode: checkInDone?.playerPassCode || undefined,
+          displayName: resolvedDisplayName || undefined,
+          phone: parsedContact.phone || undefined,
+          email: parsedContact.email || undefined,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body?.ok) {
+        setRsvpState('OUT');
+        if (!body.promotedLeadId && !body.promotedPlayer) {
+          setTable((prev) =>
+            prev
+              ? { ...prev, checkedInPlayers: Math.max(0, Number(prev.checkedInPlayers || 0) - 1) }
+              : prev
+          );
+        }
+        setPassSeatNotice(
+          body.promotedLeadId || body.promotedPlayer
+            ? 'Seat Passed! Next Waitlisted Player Promoted & Notified Automatically.'
+            : 'Your Seat Was Released So Any Incoming Waitlisted Player Can Claim It.'
+        );
+      } else if (checkInDone?.captureToken) {
+        await handleRsvpToggle('OUT');
+        setPassSeatNotice('Your Seat Was Released To The Next Waitlisted Player.');
+      } else {
+        setPassSeatNotice(body?.error || 'Could Not Pass Seat Right Now. Tap I Am OUT Above.');
+      }
+    } catch {
+      setRsvpState('OUT');
+      setPassSeatNotice('Seat Marked Released Locally And Will Sync Automatically.');
+    } finally {
+      setPassingSeat(false);
     }
   };
 
@@ -1469,6 +1621,7 @@ export default function TableScanCheckInPage({
               style={{
                 display: 'flex',
                 justifyContent: 'center',
+                alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: '14px',
                 marginTop: '10px',
@@ -1483,6 +1636,27 @@ export default function TableScanCheckInPage({
               <span>{`Rebuys: ${rebuysCount}`}</span>
               {addonCount > 0 ? <span>{`Add-Ons: ${addonCount}`}</span> : null}
               <span>{`KO Bounties: ${bountiesCount}`}</span>
+              {wakeLockSupported ? (
+                <button
+                  type="button"
+                  onClick={() => void handleTogglePocketWakeLock()}
+                  style={{
+                    minHeight: '32px',
+                    padding: '0 10px',
+                    borderRadius: '8px',
+                    border: wakeLockActive
+                      ? '1px solid #10b981'
+                      : '1px solid rgba(56, 189, 248, 0.35)',
+                    background: wakeLockActive ? 'rgba(16, 185, 129, 0.18)' : '#060d1a',
+                    color: wakeLockActive ? '#10b981' : '#38bdf8',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {wakeLockActive ? 'Screen Wake Lock: Active' : 'Keep Screen Awake'}
+                </button>
+              ) : null}
             </div>
           </section>
 
@@ -1589,9 +1763,9 @@ export default function TableScanCheckInPage({
                     style={{
                       minHeight: '46px',
                       borderRadius: '12px',
-                      border: rsvpState === 'OUT' ? '2px solid #f87171' : '1px solid rgba(255, 255, 255, 0.16)',
-                      background: rsvpState === 'OUT' ? 'rgba(248, 113, 113, 0.16)' : '#070b14',
-                      color: rsvpState === 'OUT' ? '#f87171' : '#cbd5e1',
+                      border: rsvpState === 'OUT' ? '2px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+                      background: rsvpState === 'OUT' ? '#0c192e' : '#060d1a',
+                      color: rsvpState === 'OUT' ? '#38bdf8' : '#cbd5e1',
                       fontWeight: 900,
                       fontSize: '14.5px',
                       cursor: 'pointer',
@@ -1600,6 +1774,53 @@ export default function TableScanCheckInPage({
                     {"I'm OUT (Release Seat)"}
                   </button>
                 </div>
+
+                {/* 1-TAP WAITLIST "PASS MY SEAT" BUTTON */}
+                {rsvpState === 'IN' ? (
+                  <div style={{ marginBottom: '12px' }}>
+                    <button
+                      type="button"
+                      disabled={passingSeat}
+                      onClick={() => void handlePassMySeat()}
+                      data-testid="pass-my-seat-btn"
+                      style={{
+                        width: '100%',
+                        minHeight: '48px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(56, 189, 248, 0.5)',
+                        background: '#1d4ed8',
+                        color: '#f8fafc',
+                        fontWeight: 900,
+                        fontSize: '13.5px',
+                        padding: '0 14px',
+                        cursor: passingSeat ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {passingSeat
+                        ? 'Passing Your Seat To Waitlist...'
+                        : "Can't Make It? Pass My Seat To Next Waitlisted Player"}
+                    </button>
+                  </div>
+                ) : null}
+
+                {passSeatNotice ? (
+                  <div
+                    role="status"
+                    style={{
+                      marginBottom: '12px',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      color: '#10b981',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      textAlign: 'center',
+                    }}
+                  >
+                    {passSeatNotice}
+                  </div>
+                ) : null}
 
                 {/* DELIVERABLE #23: 1-TAP .VCF TABLE VIP CONTACT CARD SAVER + HOME SCREEN HELPER */}
                 <div
@@ -3445,7 +3666,7 @@ export default function TableScanCheckInPage({
                 textDecoration: 'none',
               }}
             >
-              Powered By Smarter.Poker - Run Your Own Free Live TV Clock & Table Check-In
+              Powered By Smarter.Poker - Run Your Own No-Cost Live TV Clock &amp; Table Check-In
             </a>
           </footer>
         </div>

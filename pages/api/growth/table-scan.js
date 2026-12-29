@@ -17,13 +17,17 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  ALLOWED_QR_SCAN_SURFACES,
   VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
   calculateHomeGamePlan,
   evaluateCaptureBotSignals,
   generateTableCode,
   inferVerticalFromTableCode,
+  normalizeCircuitCode,
   normalizeGrowthLang,
+  normalizePhoneE164,
+  normalizeQrScanSurface,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
@@ -42,7 +46,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const HOT_RETURN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const REENGAGE_BUMP_COOLDOWN_MS = 10 * 60 * 1000;
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, circuit_code, is_public_league, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at';
 
 async function recordHostHotReturnBestEffort(adm, hostRow) {
   if (!adm || !hostRow?.id || hostRow.converted_user_id) return;
@@ -87,11 +91,21 @@ async function recordHostHotReturnBestEffort(adm, hostRow) {
   }
 }
 
-function sanitizePublicLiveClock(clockRow) {
-  if (!clockRow || typeof clockRow !== 'object') return null;
+const TRACKED_NON_DIRECT_SURFACES = new Set(['qr_tent', 'tv_bug', 'obs_overlay', 'brag_card']);
+
+function normalizeScanSurfaceMap(rawMap) {
+  const src = rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap) ? rawMap : {};
+  const out = {};
+  for (const key of ALLOWED_QR_SCAN_SURFACES) {
+    out[key] = Math.max(0, Math.round(Number(src[key]) || 0));
+  }
+  return out;
+}
+
+function unpackClockRowForTableScan(clockRow) {
   const cleanPayouts = [];
   let embeddedMeta = null;
-  if (Array.isArray(clockRow.payout_structure)) {
+  if (Array.isArray(clockRow?.payout_structure)) {
     for (const item of clockRow.payout_structure) {
       if (item && typeof item === 'object' && item.__clockMeta === true) {
         embeddedMeta = item;
@@ -101,11 +115,102 @@ function sanitizePublicLiveClock(clockRow) {
     }
   }
   const sourceMeta =
-    (clockRow.metadata && typeof clockRow.metadata === 'object' && !Array.isArray(clockRow.metadata)
+    (clockRow?.metadata && typeof clockRow.metadata === 'object' && !Array.isArray(clockRow.metadata)
       ? clockRow.metadata
       : null) ||
     embeddedMeta ||
     {};
+  return { cleanPayouts, embeddedMeta, sourceMeta };
+}
+
+function incrementPackedClockScanMeta(clockRow, cleanSrc) {
+  const { cleanPayouts, embeddedMeta, sourceMeta } = unpackClockRowForTableScan(clockRow);
+  const bySurface = normalizeScanSurfaceMap(sourceMeta.qr_scans_by_surface);
+  bySurface[cleanSrc] = (bySurface[cleanSrc] || 0) + 1;
+  const surfaceSum = Object.values(bySurface).reduce((acc, n) => acc + n, 0);
+  const prevTotal = Math.max(0, Math.round(Number(sourceMeta.qr_scans_total) || 0));
+  const nextTotal = Math.max(surfaceSum, prevTotal + 1);
+
+  const preservedMeta = {
+    ...(embeddedMeta || sourceMeta),
+    __clockMeta: true,
+    seat_requests: Array.isArray(sourceMeta.seat_requests) ? sourceMeta.seat_requests : [],
+    rebuy_count: Math.max(Number(clockRow?.rebuy_count || 0), Number(sourceMeta.rebuy_count || 0)),
+    addon_count: Math.max(0, Number(sourceMeta.addon_count || 0)),
+    bounty_claims_approved: Math.max(0, Number(sourceMeta.bounty_claims_approved || 0)),
+    player_bounties:
+      sourceMeta.player_bounties &&
+      typeof sourceMeta.player_bounties === 'object' &&
+      !Array.isArray(sourceMeta.player_bounties)
+        ? sourceMeta.player_bounties
+        : {},
+    qr_scans_total: nextTotal,
+    qr_scans_by_surface: bySurface,
+  };
+
+  return [...cleanPayouts, preservedMeta];
+}
+
+function sanitizePublicLiveClock(clockRow, hostLead = null) {
+  if (!clockRow || typeof clockRow !== 'object') return null;
+  const { cleanPayouts, sourceMeta } = unpackClockRowForTableScan(clockRow);
+  const hostTc =
+    hostLead?.tool_config && typeof hostLead.tool_config === 'object' && !Array.isArray(hostLead.tool_config)
+      ? hostLead.tool_config
+      : null;
+
+  const bySurface = normalizeScanSurfaceMap(sourceMeta.qr_scans_by_surface);
+  const surfaceSum = Object.values(bySurface).reduce((acc, n) => acc + n, 0);
+  const qrScansTotal = Math.max(
+    surfaceSum,
+    Math.max(0, Math.round(Number(sourceMeta.qr_scans_total) || 0))
+  );
+
+  const circuitCode =
+    normalizeCircuitCode(
+      sourceMeta.circuit_code ?? sourceMeta.circuitCode ?? hostTc?.circuitCode
+    ) || null;
+  const isPublicLeague =
+    typeof sourceMeta.is_public_league === 'boolean'
+      ? sourceMeta.is_public_league
+      : typeof sourceMeta.isPublicLeague === 'boolean'
+        ? sourceMeta.isPublicLeague
+        : typeof hostTc?.isPublicLeague === 'boolean'
+          ? hostTc.isPublicLeague
+          : Boolean(clockRow.vertical === 'bar_leagues' || hostLead?.vertical === 'bar_leagues');
+  const leagueCity =
+    typeof (sourceMeta.league_city ?? sourceMeta.leagueCity ?? hostTc?.leagueCity) === 'string' &&
+    String(sourceMeta.league_city ?? sourceMeta.leagueCity ?? hostTc?.leagueCity).trim()
+      ? String(sourceMeta.league_city ?? sourceMeta.leagueCity ?? hostTc?.leagueCity).trim().slice(0, 80)
+      : null;
+  const leagueState =
+    typeof (sourceMeta.league_state ?? sourceMeta.leagueState ?? hostTc?.leagueState) === 'string' &&
+    String(sourceMeta.league_state ?? sourceMeta.leagueState ?? hostTc?.leagueState).trim()
+      ? String(sourceMeta.league_state ?? sourceMeta.leagueState ?? hostTc?.leagueState)
+          .trim()
+          .toUpperCase()
+          .slice(0, 32)
+      : null;
+  const rawSpots = Number(
+    sourceMeta.qualifying_spots ?? sourceMeta.qualifyingSpots ?? hostTc?.qualifyingSpots
+  );
+  const qualifyingSpots =
+    Number.isFinite(rawSpots) && rawSpots >= 1
+      ? Math.max(1, Math.min(500, Math.round(rawSpots)))
+      : 9;
+  const rawChampDate = String(
+    sourceMeta.championship_date ?? sourceMeta.championshipDate ?? hostTc?.championshipDate ?? ''
+  ).trim();
+  const championshipDate = /^\d{4}-\d{2}-\d{2}$/.test(rawChampDate) ? rawChampDate : null;
+  const activeBreak =
+    sourceMeta.active_break &&
+    typeof sourceMeta.active_break === 'object' &&
+    !Array.isArray(sourceMeta.active_break)
+      ? sourceMeta.active_break
+      : null;
+  const sessionNumber = Math.max(1, Math.round(Number(sourceMeta.session_number) || 1));
+
+  // Strictly construct publicMeta WITHOUT host_pin_hash or assistant_pin_hash
   const publicMeta = {
     seat_requests: Array.isArray(sourceMeta.seat_requests) ? sourceMeta.seat_requests : [],
     rebuy_count: Math.max(Number(clockRow.rebuy_count || 0), Number(sourceMeta.rebuy_count || 0)),
@@ -117,9 +222,24 @@ function sanitizePublicLiveClock(clockRow) {
       !Array.isArray(sourceMeta.player_bounties)
         ? sourceMeta.player_bounties
         : {},
+    qr_scans_total: qrScansTotal,
+    qr_scans_by_surface: bySurface,
+    circuit_code: circuitCode,
+    is_public_league: isPublicLeague,
+    league_city: leagueCity,
+    league_state: leagueState,
+    qualifying_spots: qualifyingSpots,
+    championship_date: championshipDate,
+    active_break: activeBreak,
+    session_number: sessionNumber,
   };
+
+  const clonedRow = { ...clockRow };
+  delete clonedRow.host_pin_hash;
+  delete clonedRow.assistant_pin_hash;
+
   return {
-    ...clockRow,
+    ...clonedRow,
     rebuy_count: publicMeta.rebuy_count,
     payout_structure: cleanPayouts,
     metadata: publicMeta,
@@ -200,7 +320,47 @@ export default async function handler(req, res) {
           .eq('seat_status', 'waitlist'),
       ]);
 
-      const safeClock = !clockErr && liveClock ? sanitizePublicLiveClock(liveClock) : null;
+      let effectiveLiveClock = !clockErr && liveClock ? liveClock : null;
+      const rawSrcParam = typeof req.query.src === 'string' ? req.query.src.trim().toLowerCase() : '';
+      const shouldTrackScan =
+        req.query.track === '1' || TRACKED_NON_DIRECT_SURFACES.has(rawSrcParam);
+
+      if (shouldTrackScan && effectiveLiveClock) {
+        const cleanSrc = normalizeQrScanSurface(rawSrcParam);
+        const nextPacked = incrementPackedClockScanMeta(effectiveLiveClock, cleanSrc);
+        const packedMeta = Array.isArray(nextPacked)
+          ? nextPacked.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+          : null;
+        const nextQrScansTotal = Math.max(
+          0,
+          Math.round(Number(packedMeta?.qr_scans_total ?? effectiveLiveClock.qr_scans_count) || 0)
+        );
+        const nowIso = new Date().toISOString();
+        effectiveLiveClock = {
+          ...effectiveLiveClock,
+          payout_structure: nextPacked,
+          qr_scans_count: nextQrScansTotal,
+          updated_at: nowIso,
+        };
+        try {
+          const { data: scanUpd, error: scanUpdErr } = await adm
+            .from('growth_live_clocks')
+            .update({
+              payout_structure: nextPacked,
+              qr_scans_count: nextQrScansTotal,
+              updated_at: nowIso,
+            })
+            .eq('table_code', code)
+            .select('table_code');
+          if (scanUpdErr) void scanUpd;
+        } catch {
+          /* best-effort non-fatal QR scan telemetry write */
+        }
+      }
+
+      const safeClock = effectiveLiveClock
+        ? sanitizePublicLiveClock(effectiveLiveClock, !hostErr ? hostLead : null)
+        : null;
       const safeConfirmed = confErr ? 0 : Number(confirmedCount || 0);
       const safeWaitlist = waitErr ? 0 : Number(waitlistCount || 0);
       const inboundSmsNumber = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
@@ -435,6 +595,168 @@ export default async function handler(req, res) {
         subscribed: false,
         deactivatedCount: Array.isArray(deactRows) ? deactRows.length : 0,
         tableCode: code,
+      });
+    }
+
+    if (action === 'pass_seat') {
+      const cleanCode = String(body.code || body.tableCode || '').trim().toUpperCase();
+      if (!CODE_RE.test(cleanCode)) {
+        return res.status(400).json({ error: 'Invalid Table Code.' });
+      }
+
+      const rawLeadId = String(body.leadId || '').trim();
+      const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
+      const rawToken = body.captureToken || body.leadToken || '';
+      const tokenHash = rawToken ? hashProgressiveCaptureToken(rawToken) : null;
+      const cleanEmail =
+        typeof body.email === 'string' && body.email.trim().includes('@')
+          ? body.email.trim().toLowerCase()
+          : null;
+      const cleanPhone =
+        typeof body.phone === 'string' && body.phone.trim()
+          ? normalizePhoneE164(body.phone)
+          : null;
+      const cleanDisplayName =
+        typeof body.displayName === 'string' && body.displayName.trim()
+          ? body.displayName.trim().toLowerCase()
+          : typeof body.playerName === 'string' && body.playerName.trim()
+            ? body.playerName.trim().toLowerCase()
+            : null;
+
+      if (!validLeadId && !tokenHash && !cleanEmail && !cleanPhone && !cleanDisplayName) {
+        return res.status(400).json({
+          error: 'Provide leadId, email, phone, Or displayName To Pass Your Seat.',
+        });
+      }
+
+      let targetRow = null;
+
+      if (validLeadId) {
+        const { data: byIdRow, error: byIdErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, parent_table_code, email, phone_e164, display_name, seat_status')
+          .eq('parent_table_code', cleanCode)
+          .eq('id', validLeadId)
+          .maybeSingle();
+        if (!byIdErr && byIdRow?.id && ['confirmed', 'waitlist'].includes(byIdRow.seat_status)) {
+          targetRow = byIdRow;
+        }
+      }
+
+      if (!targetRow) {
+        const { data: guestRows, error: guestErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, parent_table_code, email, phone_e164, contact_key, capture_token_hash, display_name, seat_status')
+          .eq('parent_table_code', cleanCode)
+          // in-list: bounded 2 active seat statuses
+          .in('seat_status', ['confirmed', 'waitlist'])
+          .order('created_at', { ascending: true })
+          .limit(500);
+
+        if (guestErr) {
+          return res.status(500).json({ error: 'Failed To Locate Active Seat.' });
+        }
+
+        const candidates = (Array.isArray(guestRows) ? guestRows : []).filter((r) => {
+          if (!r?.id) return false;
+          if (validLeadId && r.id === validLeadId) return true;
+          if (tokenHash && r.capture_token_hash === tokenHash) return true;
+          if (cleanEmail && String(r.email || '').trim().toLowerCase() === cleanEmail) return true;
+          if (cleanPhone && String(r.phone_e164 || '').trim() === cleanPhone) return true;
+          if (
+            cleanDisplayName &&
+            String(r.display_name || '').trim().toLowerCase() === cleanDisplayName
+          ) {
+            return true;
+          }
+          return false;
+        });
+
+        targetRow =
+          candidates.find((c) => c.seat_status === 'confirmed') || candidates[0] || null;
+      }
+
+      if (!targetRow?.id) {
+        return res.status(404).json({ error: 'Checked-In Seat Not Found For This Player.' });
+      }
+
+      const wasConfirmed = targetRow.seat_status === 'confirmed';
+      const nowIso = new Date().toISOString();
+
+      const { data: declinedRows, error: decErr } = await adm
+        .from('growth_captured_leads')
+        .update({
+          seat_status: 'declined',
+          assigned_table_number: null,
+          assigned_seat_number: null,
+          updated_at: nowIso,
+        })
+        .eq('id', targetRow.id)
+        .select('id, seat_status');
+
+      if (decErr || !declinedRows || (Array.isArray(declinedRows) && declinedRows.length === 0)) {
+        return res.status(500).json({ error: 'Failed To Release Seat.' });
+      }
+
+      let promoted = null;
+      if (wasConfirmed) {
+        const { data: nextWait, error: waitErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, display_name')
+          .eq('parent_table_code', cleanCode)
+          .eq('seat_status', 'waitlist')
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (!waitErr && nextWait?.id) {
+          const { data: promRows, error: promErr } = await adm
+            .from('growth_captured_leads')
+            .update({ seat_status: 'confirmed', updated_at: nowIso })
+            .eq('id', nextWait.id)
+            .eq('seat_status', 'waitlist')
+            .select('id, display_name');
+
+          const promRow = Array.isArray(promRows) ? promRows[0] : promRows;
+          if (!promErr && promRow?.id) {
+            promoted = promRow;
+            await broadcastTableWebPush(adm, cleanCode, {
+              title: `Seat Open At Table ${cleanCode}`,
+              body: `${promoted.display_name || 'Waitlisted Player'} Promoted To Confirmed Seat.`,
+              url: `/table-scan/${encodeURIComponent(cleanCode)}`,
+              tag: `waitlist-promoted-${cleanCode}`,
+              data: { promotedLeadId: promoted.id },
+            }).catch(() => null);
+          }
+        }
+
+        if (!promoted && typeof adm.rpc === 'function') {
+          try {
+            const { data: cntData, error: cntRpcErr } = await adm.rpc(
+              'fn_growth_increment_event_counters',
+              {
+                p_table_code: cleanCode,
+                p_invite_delta: 0,
+                p_rsvp_delta: -1,
+                p_sponsor_delta: 0,
+                p_sponsor_slot: null,
+              }
+            );
+            if (cntRpcErr) void cntData;
+          } catch {
+            /* best-effort event counter adjustment */
+          }
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        passed: true,
+        tableCode: cleanCode,
+        leadId: targetRow.id,
+        seatStatus: 'declined',
+        promotedLeadId: promoted?.id || null,
+        promotedPlayerName: promoted?.display_name || null,
       });
     }
 

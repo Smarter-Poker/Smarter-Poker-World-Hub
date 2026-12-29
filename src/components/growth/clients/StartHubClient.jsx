@@ -124,7 +124,7 @@ const S = {
   hdr: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', paddingBottom: '18px', borderBottom: '1px solid rgba(148, 184, 224, 0.22)' },
   brand: { display: 'inline-flex', alignItems: 'center', gap: '10px', minHeight: '46px', textDecoration: 'none', color: '#f8fafc', fontWeight: 800, fontSize: '18px' },
   logo: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '36px', height: '36px', borderRadius: '10px', background: '#1d4ed8', color: '#f8fafc', fontWeight: 900, fontSize: '15px' },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '18px', marginTop: '14px' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 285px), 1fr))', gap: '18px', marginTop: '14px' },
   card: { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: '#081121', border: '1px solid rgba(148, 184, 224, 0.28)', borderRadius: '16px', padding: '22px 20px', textDecoration: 'none', color: '#f8fafc' },
   banner: { marginTop: '24px', background: '#0c192e', border: '1px solid rgba(56, 189, 248, 0.34)', borderRadius: '16px', padding: '20px 22px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' },
   btnCobalt: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '46px', padding: '0 18px', borderRadius: '12px', background: '#1d4ed8', color: '#f8fafc', textDecoration: 'none', fontSize: '14px', fontWeight: 900 },
@@ -176,6 +176,7 @@ export default function StartHubClient({ initialLang = 'en' }) {
           <span>Smarter.Poker</span>
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <Link href="/leagues" style={S.btnSteel}>Public Poker Leagues</Link>
           <Link href="/charity" style={S.btnSteel}>Public Charity &amp; Bar Events</Link>
           <Link href="/freerolls" style={S.btnSteel}>Daily Freerolls</Link>
           <div
@@ -244,7 +245,10 @@ export default function StartHubClient({ initialLang = 'en' }) {
             Explore Public Nonprofit Fundraisers, Sponsor An Official Charity Table, Or Find No-Cost Weeknight Pub Poker Leagues By State.
           </p>
         </div>
-        <Link href={buildHref('/charity')} style={S.btnCobalt}>Browse Charity &amp; Bar Directory</Link>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <Link href={buildHref('/leagues')} style={S.btnCobalt}>Browse Public Leagues Directory</Link>
+          <Link href={buildHref('/charity')} style={S.btnSteel}>Browse Charity &amp; Bar Events</Link>
+        </div>
       </section>
 
       <section style={S.grid}>
