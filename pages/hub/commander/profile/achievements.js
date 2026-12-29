@@ -12,10 +12,13 @@ import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
 export default function AchievementsPage() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
+  const { t } = usePlayerLocale();
 
   const { checking: authChecking } = useRequireAuth('/hub/commander/profile/achievements');
   useTrainingBus('achievements');
@@ -59,17 +62,21 @@ export default function AchievementsPage() {
         <header className="cmd-header-bar">
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-4">
             <div>
-              <h1 className="text-lg font-bold text-white">Achievements</h1>
-              <p className="text-xs text-[#9FB3C8]">{unlocked.length}/{achievements.length} Unlocked</p>
+              <h1 className="text-lg font-bold text-white">{t('ach_title')}</h1>
+              <p className="text-xs text-[#9FB3C8]">{t('ach_unlocked_count', { unlocked: unlocked.length, total: achievements.length })}</p>
             </div>
           </div>
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Progress Bar */}
           <div className="cmd-panel p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-[#9FB3C8]">Progress</span>
+              <span className="text-sm text-[#9FB3C8]">{t('ach_progress')}</span>
               <span className="text-sm font-medium text-[#22D3EE]">
                 {achievements.length > 0 ? Math.round((unlocked.length / achievements.length) * 100) : 0}%
               </span>
@@ -83,11 +90,11 @@ export default function AchievementsPage() {
           </div>
 
           {/* Filter */}
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {[
-              { key: 'all', label: `All (${achievements.length})` },
-              { key: 'unlocked', label: `Unlocked (${unlocked.length})` },
-              { key: 'locked', label: `Locked (${locked.length})` }
+              { key: 'all', label: t('ach_filter_all', { count: achievements.length }) },
+              { key: 'unlocked', label: t('ach_filter_unlocked', { count: unlocked.length }) },
+              { key: 'locked', label: t('ach_filter_locked', { count: locked.length }) }
             ].map(f => (
               <button
                 key={f.key}
@@ -156,7 +163,7 @@ export default function AchievementsPage() {
             {filtered.length === 0 && (
               <div className="cmd-panel p-8 text-center">
                 <Award size={40} className="mx-auto text-[#8FA6BE] mb-2" />
-                <p className="text-[#9FB3C8]">No Achievements Found</p>
+                <p className="text-[#9FB3C8]">{t('ach_empty')}</p>
               </div>
             )}
           </div>

@@ -14,12 +14,14 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../../src/comp
 import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
 import { extractClockMessageText, resolveTournamentVenue } from '../../../../../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
 import TournamentLiveMediaCard from '../../../../../src/components/commander/player/TournamentLiveMediaCard';
+import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
 
 const TABS = [
-  { id: 'clock', label: 'Clock' },
-  { id: 'structure', label: 'Structure' },
-  { id: 'chips', label: 'Chips' },
-  { id: 'payouts', label: 'Payouts' }
+  { id: 'clock', label: 'Clock', labelKey: 'trn_clock_tab_clock' },
+  { id: 'structure', label: 'Structure', labelKey: 'trn_clock_tab_structure' },
+  { id: 'chips', label: 'Chips', labelKey: 'trn_clock_tab_chips' },
+  { id: 'payouts', label: 'Payouts', labelKey: 'trn_clock_tab_payouts' }
 ];
 
 // Format seconds as MM:SS
@@ -56,6 +58,7 @@ function relativeTime(iso) {
 export default function TournamentLivePage() {
   const router = useRouter();
   const { id } = router.query;
+  const { t } = usePlayerLocale();
 
   const [tournament, setTournament] = useState(null);
   const [clock, setClock] = useState(null);
@@ -283,9 +286,9 @@ export default function TournamentLivePage() {
             noindex={true}
           />
           <main className="min-h-screen bg-[#0B1426] flex flex-col items-center justify-center gap-4 px-4 text-center">
-            <p className="text-white text-xl font-semibold">Tournament Not Found</p>
+            <p className="text-white text-xl font-semibold">{t('trn_clock_not_found')}</p>
             <Link href="/hub/daily-tournaments" className="min-h-[44px] inline-flex items-center px-4 py-2.5 rounded-lg bg-[#0369A1] text-white text-sm font-semibold hover:opacity-90">
-              Browse Daily Tournaments
+              {t('trn_clock_browse_daily')}
             </Link>
           </main>
         </>
@@ -365,16 +368,20 @@ export default function TournamentLivePage() {
           </div>
           {isClockPaused && (
             <span className="inline-block mt-2 px-3 py-1 bg-[#EF4444] text-white text-sm font-semibold rounded-lg animate-pulse">
-              PAUSED
+              {t('trn_clock_paused')}
             </span>
           )}
         </header>
 
         <main className="flex-1 flex flex-col">
+          <div className="max-w-4xl w-full mx-auto px-4 pb-2 flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
+
           {/* Offline Stale-While-Offline Banner */}
           {isOfflineCached && (
             <div role="status" className="mx-4 mb-3 px-4 py-2 rounded-lg bg-[#1E293B] border border-[#445E77] text-[#9FB3C8] text-center text-xs font-semibold">
-              Offline: Showing Last Synced Level
+              {t('trn_clock_offline_banner') || 'Offline: Showing Last Synced Level'}
             </div>
           )}
 
@@ -402,7 +409,7 @@ export default function TournamentLivePage() {
                         : 'cmd-tab'
                     }`}
                   >
-                    {tab.label}
+                    {t(tab.labelKey) || tab.label}
                   </button>
                 ))}
               </div>
@@ -420,16 +427,17 @@ export default function TournamentLivePage() {
                 currentEntries={currentEntries}
                 avgStack={avgStack}
                 prizePool={prizePool}
+                t={t}
               />
             )}
             {activeTab === 'structure' && (
-              <StructureTab blindStructure={blindStructure} />
+              <StructureTab blindStructure={blindStructure} t={t} />
             )}
             {activeTab === 'chips' && (
-              <ChipsTab chips={chips} />
+              <ChipsTab chips={chips} t={t} />
             )}
             {activeTab === 'payouts' && (
-              <PayoutsTab payouts={payouts} fallbackPrizePool={prizePool} />
+              <PayoutsTab payouts={payouts} fallbackPrizePool={prizePool} t={t} />
             )}
           </div>
 
@@ -443,7 +451,7 @@ export default function TournamentLivePage() {
   );
 }
 
-function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, currentEntries, avgStack, prizePool }) {
+function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, currentEntries, avgStack, prizePool, t = (k) => k }) {
   return (
     <div className="flex flex-col items-center">
       {clockState.isOnBreak ? (
@@ -478,7 +486,7 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
                 {(currentBlind.smallBlind ?? 0).toLocaleString()} / {(currentBlind.bigBlind ?? 0).toLocaleString()}
                 {currentBlind.ante > 0 && ` / ${currentBlind.ante.toLocaleString()}`}
               </p>
-              <p className="text-lg sm:text-2xl text-[#9FB3C8] mt-2">BLINDS</p>
+              <p className="text-lg sm:text-2xl text-[#9FB3C8] mt-2">{t('trn_clock_blinds')}</p>
             </div>
           )}
         </div>
@@ -486,7 +494,7 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
 
       {/* Next Level Preview */}
       <div className="w-full max-w-md mx-auto mt-2 mb-6 px-4 py-3 rounded-lg bg-[#132240] border-2 border-[#445E77] text-center">
-        <p className="text-xs text-[#9FB3C8] uppercase tracking-wide font-bold mb-1">Next Level</p>
+        <p className="text-xs text-[#9FB3C8] uppercase tracking-wide font-bold mb-1">{t('trn_clock_next_level')}</p>
         {nextBlind ? (
           nextBlind.isBreak ? (
             <p className="text-lg font-bold text-[#22D3EE]">{nextBlind.label || 'Break'}</p>
@@ -497,7 +505,7 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
             </p>
           )
         ) : (
-          <p className="text-lg font-bold text-white">Final Level</p>
+          <p className="text-lg font-bold text-white">{t('trn_clock_final_level')}</p>
         )}
       </div>
 
@@ -505,22 +513,22 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-8 w-full max-w-3xl mx-auto">
         <StatCard
           icon={Users}
-          label="Players"
+          label={t('trn_clock_players')}
           value={`${playersRemaining} / ${currentEntries}`}
         />
         <StatCard
           icon={DollarSign}
-          label="Prize Pool"
+          label={t('trn_clock_prize_pool')}
           value={`$${(prizePool || 0).toLocaleString()}`}
         />
         <StatCard
           icon={Trophy}
-          label="Avg Stack"
+          label={t('trn_clock_avg_stack')}
           value={(avgStack || 0).toLocaleString()}
         />
         <StatCard
           icon={Clock}
-          label="Entries"
+          label={t('trn_clock_entries')}
           value={(currentEntries || 0).toLocaleString()}
         />
       </div>
@@ -528,11 +536,11 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
   );
 }
 
-function StructureTab({ blindStructure }) {
+function StructureTab({ blindStructure, t = (k) => k }) {
   if (!Array.isArray(blindStructure) || blindStructure.length === 0) {
     return (
       <div className="text-center py-12 text-[#9FB3C8]">
-        Blind Structure Is Not Available Yet
+        {t('trn_clock_empty_structure')}
       </div>
     );
   }
@@ -593,7 +601,7 @@ function StructureTab({ blindStructure }) {
   );
 }
 
-function ChipsTab({ chips }) {
+function ChipsTab({ chips, t = (k) => k }) {
   const players = Array.isArray(chips?.players) ? chips.players : [];
   const updated = relativeTime(chips?.updated_at);
 
@@ -601,7 +609,7 @@ function ChipsTab({ chips }) {
     return (
       <div className="text-center py-12">
         <Trophy className="w-10 h-10 text-[#9FB3C8] mx-auto mb-3" />
-        <p className="text-[#9FB3C8]">Chip Counts Will Appear Once Players Are Seated</p>
+        <p className="text-[#9FB3C8]">{t('trn_clock_empty_chips')}</p>
       </div>
     );
   }
@@ -643,7 +651,7 @@ function ChipsTab({ chips }) {
   );
 }
 
-function PayoutsTab({ payouts, fallbackPrizePool }) {
+function PayoutsTab({ payouts, fallbackPrizePool, t = (k) => k }) {
   const places = Array.isArray(payouts?.places) ? payouts.places : [];
   // Numeric JSONB columns can arrive as strings, and toLocaleString on a string
   // silently drops the thousands separators.
@@ -657,7 +665,7 @@ function PayoutsTab({ payouts, fallbackPrizePool }) {
     <div>
       {/* Prize Pool Headline */}
       <div className="text-center mb-6">
-        <p className="text-xs text-[#9FB3C8] uppercase tracking-wide font-bold mb-1">Prize Pool</p>
+        <p className="text-xs text-[#9FB3C8] uppercase tracking-wide font-bold mb-1">{t('trn_clock_prize_pool')}</p>
         <p className="text-4xl sm:text-5xl font-bold text-[#10B981]">
           ${prizePool.toLocaleString()}
         </p>
@@ -682,7 +690,7 @@ function PayoutsTab({ payouts, fallbackPrizePool }) {
       {places.length === 0 ? (
         <div className="text-center py-8">
           <DollarSign className="w-10 h-10 text-[#9FB3C8] mx-auto mb-3" />
-          <p className="text-[#9FB3C8]">Payouts Will Be Posted Once The Prize Pool Is Set</p>
+          <p className="text-[#9FB3C8]">{t('trn_clock_empty_payouts')}</p>
         </div>
       ) : (
         <div className="rounded-xl border-2 border-[#445E77] overflow-hidden max-w-md mx-auto">

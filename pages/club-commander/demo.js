@@ -72,6 +72,7 @@ export default function ClubCommanderDemoPage() {
   useEffect(() => {
     if (!clockRunning) return undefined;
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 1200));
     }, 1000);
     return () => clearInterval(id);

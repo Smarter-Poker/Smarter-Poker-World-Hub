@@ -15,6 +15,9 @@ import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../../.
 import { toast } from '../../../../src/stores/toastStore';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
@@ -178,6 +181,9 @@ function MemberCard({ member, isHost, onMessage }) {
 export default function HomeGameDetailPage() {
   const router = useRouter();
   const { id } = router.query;
+  const localeApi = usePlayerLocale({});
+  const tx = (key, fallback, vars = null) =>
+    typeof localeApi?.t === 'function' ? localeApi.t(key, vars) : fallback;
 
   const [group, setGroup] = useState(null);
   const [events, setEvents] = useState([]);
@@ -723,7 +729,7 @@ export default function HomeGameDetailPage() {
     return (
       <div className="cmd-page flex items-center justify-center" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         <main className="text-center">
-          <h1 className="text-xl font-semibold text-white mb-2">Loading Home Game</h1>
+          <h1 className="text-xl font-semibold text-white mb-2">{tx('hg_detail_loading', 'Loading Home Game')}</h1>
           <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE] mx-auto" aria-hidden="true" />
         </main>
       </div>
@@ -735,17 +741,17 @@ export default function HomeGameDetailPage() {
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         <header className="cmd-header-bar">
           <div className="max-w-lg mx-auto px-4 py-3">
-            <h1 className="text-lg font-bold text-white">Home Game Details</h1>
+            <h1 className="text-lg font-bold text-white">{tx('hg_detail_title', 'Home Game Details')}</h1>
           </div>
         </header>
         <main className="max-w-lg mx-auto px-4 py-12 text-center">
           <Home className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" aria-hidden="true" />
           <div role="alert">
-            <h2 className="text-xl font-semibold text-white mb-2">Could Not Load This Home Game</h2>
+            <h2 className="text-xl font-semibold text-white mb-2">{tx('hg_detail_load_failed', 'Could Not Load This Home Game')}</h2>
             <p className="text-[#9FB3C8]">Check Your Connection And Try Again.</p>
           </div>
           <button type="button" onClick={() => { setLoading(true); fetchGroup(); }} className="mt-4 cmd-btn cmd-btn-primary">
-            Try Again
+            {tx('hg_join_try_again', 'Try Again')}
           </button>
         </main>
       </div>
@@ -757,19 +763,19 @@ export default function HomeGameDetailPage() {
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         <header className="cmd-header-bar">
           <div className="max-w-lg mx-auto px-4 py-3">
-            <h1 className="text-lg font-bold text-white">Home Game Details</h1>
+            <h1 className="text-lg font-bold text-white">{tx('hg_detail_title', 'Home Game Details')}</h1>
           </div>
         </header>
         <main className="max-w-lg mx-auto px-4 py-12 text-center">
           <Home className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" aria-hidden="true" />
-          <h2 className="text-xl font-semibold text-white mb-2">Group Not Found</h2>
+          <h2 className="text-xl font-semibold text-white mb-2">{tx('hg_detail_not_found', 'Group Not Found')}</h2>
           <p className="text-[#9FB3C8]">This Home Game Is No Longer Available, Or You Do Not Have Access To It.</p>
           <button
             type="button"
             onClick={() => router.push('/hub/commander/home-games')}
             className="mt-4 cmd-btn cmd-btn-primary"
           >
-            Back To Home Games
+            {tx('hg_detail_back_to_games', 'Back To Home Games')}
           </button>
         </main>
       </div>
@@ -792,23 +798,45 @@ export default function HomeGameDetailPage() {
   // A co-host is an approved admin and runs the same desk as the owner.
   const isStaff = isHost || (isMember && ['admin','co_host','owner'].includes(userMembership?.role));
 
+  const homeGameSeoTitle = group?.name ? `${group.name} - Commander Home Game` : 'Home Game Details';
+  const homeGameSeoDescription = (() => {
+    const place = [group?.city, group?.state].filter(Boolean).join(', ');
+    const stakes = group?.default_stakes ? ` ${group.default_stakes}` : '';
+    const gameType = group?.default_game_type ? ` ${String(group.default_game_type).toUpperCase()}` : '';
+    const nextEv = upcoming[0];
+    const seatsTxt = nextEv?.max_players
+      ? ` Next Game: ${nextEv.rsvp_seats ?? nextEv.rsvp_yes ?? 0}/${nextEv.max_players} Seats.`
+      : '';
+    return `${group?.name || 'Poker Home Game'}${place ? ` In ${place}` : ''}.${gameType}${stakes}.${seatsTxt} Contact The Host Directly For The Address.`.slice(0, 300);
+  })();
+  const homeGameCanonical = id ? `/hub/commander/home-games/${encodeURIComponent(String(id))}` : undefined;
+  const homeGameOgImage = group?.cover_photo_url || group?.profile_photo_url || undefined;
+
   return (
     <CommanderPageShell>
     <>
       <SEOHead
-        title={group?.name ? `${group.name} - Commander Home Game` : 'Home Game Details'}
-        description={(() => {
-          const place = [group?.city, group?.state].filter(Boolean).join(', ');
-          const stakes = group?.default_stakes ? ` ${group.default_stakes}` : '';
-          const gameType = group?.default_game_type ? ` ${String(group.default_game_type).toUpperCase()}` : '';
-          const nextEv = upcoming[0];
-          const seatsTxt = nextEv?.max_players
-            ? ` Next Game: ${nextEv.rsvp_seats ?? nextEv.rsvp_yes ?? 0}/${nextEv.max_players} Seats.`
-            : '';
-          return `${group?.name || 'Poker Home Game'}${place ? ` In ${place}` : ''}.${gameType}${stakes}.${seatsTxt} Contact The Host Directly For The Address.`.slice(0, 300);
-        })()}
-        ogImage={group?.cover_photo_url || group?.profile_photo_url || undefined}
-        canonical={id ? `/hub/commander/home-games/${encodeURIComponent(String(id))}` : undefined}
+        title={homeGameSeoTitle}
+        description={homeGameSeoDescription}
+        ogImage={homeGameOgImage}
+        canonical={homeGameCanonical}
+        noindex={Boolean(group?.is_private)}
+      />
+      <CommanderDiscoverySeoHead
+        omitTitle={true}
+        schemaType="home_game"
+        entity={{
+          name: group?.name || 'Poker Home Game',
+          city: group?.city || '',
+          state: group?.state || '',
+          next_game_date: upcoming[0]?.scheduled_date || null,
+          status: upcoming[0]?.status || 'scheduled',
+        }}
+        title={homeGameSeoTitle}
+        description={homeGameSeoDescription}
+        ogImage={homeGameOgImage}
+        canonical={homeGameCanonical}
+        fallbackPath="/hub/commander/home-games"
         noindex={Boolean(group?.is_private)}
       />
 
@@ -870,6 +898,9 @@ export default function HomeGameDetailPage() {
 
         {/* Main Content */}
         <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
           {stale && <p role="status" className="cmd-panel p-3 text-sm text-[#9FB3C8]">{MAY_HAVE_CHANGED}</p>}
           {/* Group Info */}
           <div className="cmd-panel p-6">
@@ -892,7 +923,7 @@ export default function HomeGameDetailPage() {
               </div>
               <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <DollarSign className="w-4 h-4" />
-                <span>{group.default_stakes || 'Stakes Vary'}</span>
+                <span>{group.default_stakes || tx('hg_detail_stakes_vary', 'Stakes Vary')}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <Users className="w-4 h-4" />
