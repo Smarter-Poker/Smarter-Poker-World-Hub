@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import {
+import * as pokerLeadEngine from '../../../lib/growth/pokerLeadEngine.mjs';
+
+const {
   BAR_LEAGUE_POINTS_SCALE,
   buildPoweredByOrganizerUrl,
   calculateLeaguePoints,
-} from '../../../lib/growth/pokerLeadEngine.mjs';
+} = pokerLeadEngine;
 
 function normalizeStandingsRows(rawRows) {
   if (!Array.isArray(rawRows)) return [];
@@ -41,30 +43,106 @@ function normalizeStandingsRows(rawRows) {
   return mapped;
 }
 
+function escapeCsvCell(raw) {
+  const str = String(raw ?? '').replace(/\r?\n/g, ' ').trim();
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+function buildFallbackSocialPost({
+  leagueCode,
+  leagueTitle,
+  seasonLabel,
+  standings,
+  qualifyingSpots,
+  circuitCode,
+}) {
+  const scopeTag = circuitCode ? `${leagueTitle} (${circuitCode})` : `${leagueTitle} (${leagueCode})`;
+  const topRows = standings.slice(0, 10);
+  const lines = [
+    `**${scopeTag} - ${seasonLabel} Top-10 Standings**`,
+    `Playoff Cutline: Top ${qualifyingSpots} Qualify For Season Championship`,
+    '',
+    ...topRows.map(
+      (r) =>
+        `#${r.rank} ${r.playerName} - ${r.seasonPoints} Pts (${r.wins}W / ${r.podiums} Pod / ${r.bounties} KO)`
+    ),
+    '',
+    `Full Live Standings & Door Check-In: https://smarter.poker/league/${encodeURIComponent(leagueCode)}`,
+  ];
+  return lines.join('\n');
+}
+
+function buildFallbackStandingsCsv(standings, qualifyingSpots, cutlinePoints) {
+  const header =
+    'Rank,Player,Season Points,Wins,Podiums,Knockout Bounties,Games Played,Playoff Status';
+  const rows = standings.map((r) => {
+    const status =
+      r.rank <= qualifyingSpots
+        ? 'Playoff Lock'
+        : `+${Math.max(1, cutlinePoints - r.seasonPoints)} Pts To Cutline`;
+    return [
+      r.rank,
+      r.playerName,
+      r.seasonPoints,
+      r.wins,
+      r.podiums,
+      r.bounties,
+      r.gamesPlayed,
+      status,
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+  return `${[header, ...rows].join('\r\n')}\r\n`;
+}
+
 export default function LeagueStandingsClient({
   initialCode = 'BL-SEASON',
   initialLeagueTitle = 'Poker Season Points & Standings',
   initialSeasonLabel = '2027 Season 1',
+  initialCircuitCode = '',
+  initialQualifyingSpots = 9,
   initialStandings = [],
 }) {
   const router = useRouter();
   const [standings, setStandings] = useState(() => normalizeStandingsRows(initialStandings));
-  const [loading, setLoading] = useState(() => !Array.isArray(initialStandings) || initialStandings.length === 0);
-  const [leagueTitle, setLeagueTitle] = useState(initialLeagueTitle || 'Poker Season Points & Standings');
+  const [loading, setLoading] = useState(
+    () => !Array.isArray(initialStandings) || initialStandings.length === 0
+  );
+  const [leagueTitle, setLeagueTitle] = useState(
+    initialLeagueTitle || 'Poker Season Points & Standings'
+  );
   const [seasonLabel, setSeasonLabel] = useState(initialSeasonLabel || '2027 Season 1');
+  const [circuitCode, setCircuitCode] = useState(initialCircuitCode || '');
+  const [qualifyingSpots, setQualifyingSpots] = useState(
+    Number(initialQualifyingSpots) > 0 ? Number(initialQualifyingSpots) : 9
+  );
+  const [championshipDate, setChampionshipDate] = useState('');
+  const [rollupMode, setRollupMode] = useState('venue');
+
   const [previewEntrants, setPreviewEntrants] = useState(24);
   const [previewFinish, setPreviewFinish] = useState(1);
   const [previewBounties, setPreviewBounties] = useState(2);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const [copiedSocialPost, setCopiedSocialPost] = useState(false);
+  const [copiedRankRowKey, setCopiedRankRowKey] = useState('');
 
-  const rawQueryCode = typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
+  const rawQueryCode =
+    typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
   const activeCode = rawQueryCode || initialCode || 'BL-SEASON';
 
-  const loadLeaderboard = useCallback(async (codeStr) => {
+  const loadLeaderboard = useCallback(async (codeStr, scopeMode = 'venue') => {
     if (!codeStr) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/growth/clock-sync?code=${encodeURIComponent(codeStr)}&include=league`);
+      const rollupQs = scopeMode === 'circuit' ? '&rollup=circuit' : '';
+      const res = await fetch(
+        `/api/growth/clock-sync?code=${encodeURIComponent(codeStr)}&include=league${rollupQs}`
+      );
       const body = await res.json().catch(() => ({}));
       if (res.ok && body?.ok) {
         if (body.eventTitle || body.clock?.event_title || body.league?.title) {
@@ -72,6 +150,23 @@ export default function LeagueStandingsClient({
         }
         if (body.seasonLabel) {
           setSeasonLabel(String(body.seasonLabel));
+        }
+        const meta = body.clock?.metadata || {};
+        const incomingCircuit =
+          body.circuitCode || body.circuit_code || meta.circuit_code || '';
+        if (typeof incomingCircuit === 'string' && incomingCircuit.trim()) {
+          setCircuitCode(incomingCircuit.trim().toUpperCase());
+        }
+        const incomingSpots = Number(
+          body.qualifyingSpots ?? body.qualifying_spots ?? meta.qualifying_spots
+        );
+        if (Number.isFinite(incomingSpots) && incomingSpots > 0) {
+          setQualifyingSpots(incomingSpots);
+        }
+        const incomingChampDate =
+          body.championshipDate || body.championship_date || meta.championship_date || '';
+        if (typeof incomingChampDate === 'string' && incomingChampDate.trim()) {
+          setChampionshipDate(incomingChampDate.trim());
         }
         const rawRows =
           (Array.isArray(body.standings) && body.standings) ||
@@ -89,8 +184,15 @@ export default function LeagueStandingsClient({
   }, []);
 
   useEffect(() => {
-    void loadLeaderboard(activeCode);
-  }, [activeCode, loadLeaderboard]);
+    void loadLeaderboard(activeCode, rollupMode);
+  }, [activeCode, rollupMode, loadLeaderboard]);
+
+  const safeCutline = Math.max(1, Number(qualifyingSpots) || 9);
+  const cutlinePoints = useMemo(() => {
+    if (standings.length === 0) return 0;
+    const idx = Math.min(standings.length - 1, safeCutline - 1);
+    return Number(standings[idx]?.seasonPoints || 0);
+  }, [standings, safeCutline]);
 
   const simPoints = useMemo(
     () =>
@@ -130,11 +232,120 @@ export default function LeagueStandingsClient({
     }
   };
 
+  const buildPlayerRankBragPath = useCallback(
+    (row) =>
+      `/api/og/podium-card?mode=player_rank&code=${encodeURIComponent(activeCode)}&title=${encodeURIComponent(
+        leagueTitle
+      )}&player=${encodeURIComponent(row.playerName)}&rank=${row.rank}&total=${
+        standings.length
+      }&points=${row.seasonPoints}&wins=${row.wins}&bounties=${row.bounties}&cutline=${safeCutline}`,
+    [activeCode, leagueTitle, standings.length, safeCutline]
+  );
+
+  const handleSharePlayerRank = async (row) => {
+    const bragPath = buildPlayerRankBragPath(row);
+    const fullUrl = `https://smarter.poker${bragPath}`;
+    const rowKey = `${row.rank}-${row.playerName}`;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: `${row.playerName} - Rank #${row.rank} In ${leagueTitle}`,
+          text: `${row.playerName} Is Ranked #${row.rank} (${row.seasonPoints} Pts) In ${leagueTitle} On Smarter.Poker!`,
+          url: fullUrl,
+        });
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl);
+      }
+      setCopiedRankRowKey(rowKey);
+      window.setTimeout(() => {
+        setCopiedRankRowKey((prev) => (prev === rowKey ? '' : prev));
+      }, 2600);
+    } catch {
+      /* user dismissed native share or clipboard restricted */
+    }
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(bragPath, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleCopyWeeklySocialPost = async () => {
+    let text = '';
+    if (typeof pokerLeadEngine.formatWeeklyLeagueSocialPost === 'function') {
+      try {
+        text = pokerLeadEngine.formatWeeklyLeagueSocialPost({
+          leagueCode: activeCode,
+          code: activeCode,
+          leagueTitle,
+          title: leagueTitle,
+          seasonLabel,
+          standings,
+          qualifyingSpots: safeCutline,
+          cutline: safeCutline,
+          circuitCode: rollupMode === 'circuit' ? circuitCode : '',
+        });
+      } catch {
+        text = '';
+      }
+    }
+    if (!text) {
+      text = buildFallbackSocialPost({
+        leagueCode: activeCode,
+        leagueTitle,
+        seasonLabel,
+        standings,
+        qualifyingSpots: safeCutline,
+        circuitCode: rollupMode === 'circuit' ? circuitCode : '',
+      });
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedSocialPost(true);
+        window.setTimeout(() => setCopiedSocialPost(false), 2600);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleDownloadStandingsCsv = () => {
+    let csvText = '';
+    if (typeof pokerLeadEngine.formatLeagueStandingsCsv === 'function') {
+      try {
+        csvText = pokerLeadEngine.formatLeagueStandingsCsv(standings, {
+          leagueCode: activeCode,
+          leagueTitle,
+          seasonLabel,
+          qualifyingSpots: safeCutline,
+        });
+      } catch {
+        csvText = '';
+      }
+    }
+    if (!csvText || typeof csvText !== 'string') {
+      csvText = buildFallbackStandingsCsv(standings, safeCutline, cutlinePoints);
+    }
+    if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute(
+        'download',
+        `${activeCode.toLowerCase()}-${rollupMode === 'circuit' ? 'circuit' : 'season'}-standings.csv`
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    }
+  };
+
   const leaderRow = standings[0] || null;
   const maxGamesLogged = standings.reduce((m, r) => Math.max(m, r.gamesPlayed), 0);
 
   return (
-    <div>
+    <div style={{ minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}>
       <header
         style={{
           display: 'flex',
@@ -146,20 +357,41 @@ export default function LeagueStandingsClient({
           borderBottom: '1px solid rgba(148, 184, 224, 0.22)',
         }}
       >
-        <Link
-          href="/start/bar-league"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            minHeight: '46px',
-            color: '#10b981',
-            textDecoration: 'none',
-            fontWeight: 800,
-            fontSize: '14.5px',
-          }}
-        >
-          <span>{'<- Bar & Season League Suite'}</span>
-        </Link>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px' }}>
+          <Link
+            href="/leagues"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '46px',
+              color: '#10b981',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '14.5px',
+            }}
+          >
+            <span>{'<- All Public Poker Leagues'}</span>
+          </Link>
+
+          <Link
+            href="/start/bar-league"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '42px',
+              padding: '0 12px',
+              borderRadius: '10px',
+              border: '1px solid rgba(148, 184, 224, 0.28)',
+              background: '#081121',
+              color: '#cbd5e1',
+              textDecoration: 'none',
+              fontWeight: 800,
+              fontSize: '13px',
+            }}
+          >
+            League Director Suite
+          </Link>
+        </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           <Link
@@ -234,21 +466,103 @@ export default function LeagueStandingsClient({
               {seasonLabel}
             </span>
           ) : null}
+          {circuitCode ? (
+            <span
+              style={{
+                padding: '5px 12px',
+                borderRadius: '999px',
+                background: '#0c192e',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#f8fafc',
+                fontSize: '12px',
+                fontWeight: 900,
+              }}
+            >
+              {`CIRCUIT: ${circuitCode}`}
+            </span>
+          ) : null}
+          <span
+            style={{
+              padding: '5px 12px',
+              borderRadius: '999px',
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(16, 185, 129, 0.38)',
+              color: '#10b981',
+              fontSize: '12px',
+              fontWeight: 900,
+            }}
+          >
+            {`Playoff Cutline: Top ${safeCutline}${championshipDate ? ` · Finale ${championshipDate}` : ''}`}
+          </span>
         </div>
 
         <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4.6vw, 40px)', fontWeight: 900 }}>
           {leagueTitle}
         </h1>
 
-        <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '800px' }}>
-          Official Cumulative Season Standings Tracking Participation Points, Top-10 Final Table Finishes, And Knockout Bounties Across Every Scheduled Session.
+        <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '820px' }}>
+          Official Cumulative Season Standings Tracking Participation Points, Top-10 Final Table Finishes, Knockout Bounties, And Season Championship Playoff Cutlines.
         </p>
+
+        {/* VENUE STANDINGS VS REGIONAL CIRCUIT TOGGLE */}
+        {circuitCode ? (
+          <div
+            role="group"
+            aria-label="Venue Standings Versus Regional Circuit Toggle"
+            style={{
+              marginTop: '16px',
+              display: 'inline-flex',
+              flexWrap: 'wrap',
+              gap: '6px',
+              background: '#081121',
+              border: '1px solid rgba(56, 189, 248, 0.38)',
+              borderRadius: '12px',
+              padding: '4px',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setRollupMode('venue')}
+              style={{
+                minHeight: '42px',
+                padding: '0 16px',
+                borderRadius: '9px',
+                border: 'none',
+                background: rollupMode === 'venue' ? '#1d4ed8' : 'transparent',
+                color: rollupMode === 'venue' ? '#f8fafc' : '#cbd5e1',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                cursor: 'pointer',
+              }}
+            >
+              {`Venue Standings (${activeCode})`}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRollupMode('circuit')}
+              style={{
+                minHeight: '42px',
+                padding: '0 16px',
+                borderRadius: '9px',
+                border: 'none',
+                background: rollupMode === 'circuit' ? '#10b981' : 'transparent',
+                color: rollupMode === 'circuit' ? '#060d1a' : '#38bdf8',
+                fontWeight: 900,
+                fontSize: '13.5px',
+                cursor: 'pointer',
+              }}
+            >
+              {`Regional Circuit (${circuitCode})`}
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
           gap: '14px',
           marginBottom: '22px',
         }}
@@ -264,7 +578,7 @@ export default function LeagueStandingsClient({
           <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
             Current Points Leader
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+          <div style={{ fontSize: '22px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
             {leaderRow ? `${leaderRow.playerName} (${leaderRow.seasonPoints} Pts)` : 'Season Open'}
           </div>
         </div>
@@ -278,10 +592,10 @@ export default function LeagueStandingsClient({
           }}
         >
           <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-            Ranked League Players
+            Playoff Cutline Threshold
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
-            {standings.length}
+          <div style={{ fontSize: '24px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+            {`Top ${safeCutline} (${cutlinePoints} Pts)`}
           </div>
         </div>
 
@@ -294,10 +608,10 @@ export default function LeagueStandingsClient({
           }}
         >
           <div style={{ fontSize: '12px', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase' }}>
-            Sessions Recorded
+            Ranked Players &amp; Sessions
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
-            {maxGamesLogged}
+          <div style={{ fontSize: '24px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+            {`${standings.length} Players · ${maxGamesLogged} Sessions`}
           </div>
         </div>
       </section>
@@ -322,26 +636,68 @@ export default function LeagueStandingsClient({
           }}
         >
           <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 900 }}>
-            Official Season Standings Table
+            {rollupMode === 'circuit' && circuitCode
+              ? `Regional Circuit Standings (${circuitCode})`
+              : 'Official Season Standings Table'}
           </h2>
 
-          <button
-            type="button"
-            onClick={() => void loadLeaderboard(activeCode)}
-            style={{
-              minHeight: '42px',
-              padding: '0 14px',
-              borderRadius: '10px',
-              border: '1px solid rgba(148, 184, 224, 0.28)',
-              background: '#060d1a',
-              color: '#38bdf8',
-              fontWeight: 800,
-              fontSize: '13px',
-              cursor: 'pointer',
-            }}
-          >
-            {loading ? 'Refreshing...' : 'Refresh Standings'}
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <button
+              type="button"
+              disabled={standings.length === 0}
+              onClick={() => void handleCopyWeeklySocialPost()}
+              style={{
+                minHeight: '42px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: '#1d4ed8',
+                color: '#f8fafc',
+                fontWeight: 900,
+                fontSize: '13px',
+                cursor: standings.length === 0 ? 'default' : 'pointer',
+              }}
+            >
+              {copiedSocialPost ? 'Copied Top-10 Post!' : 'Copy Facebook / Discord Top-10 Post'}
+            </button>
+
+            <button
+              type="button"
+              disabled={standings.length === 0}
+              onClick={handleDownloadStandingsCsv}
+              style={{
+                minHeight: '42px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: 'none',
+                background: '#10b981',
+                color: '#060d1a',
+                fontWeight: 900,
+                fontSize: '13px',
+                cursor: standings.length === 0 ? 'default' : 'pointer',
+              }}
+            >
+              Download Standings CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void loadLeaderboard(activeCode, rollupMode)}
+              style={{
+                minHeight: '42px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 184, 224, 0.28)',
+                background: '#060d1a',
+                color: '#38bdf8',
+                fontWeight: 800,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              {loading ? 'Refreshing...' : 'Refresh Standings'}
+            </button>
+          </div>
         </div>
 
         {loading && standings.length === 0 ? (
@@ -361,8 +717,16 @@ export default function LeagueStandingsClient({
             <div style={{ fontSize: '17px', fontWeight: 900, color: '#f8fafc', marginBottom: '6px' }}>
               No Completed League Sessions Recorded Yet For {activeCode}
             </div>
-            <p style={{ margin: '0 auto 16px', maxWidth: '620px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.55 }}>
-              As Soon As Your Host Saves Tonight Final Table Podium From The Mobile Host Remote Control, Player Points, Wins, Podiums, And Knockout Bounties Appear Here Automatically.
+            <p
+              style={{
+                margin: '0 auto 16px',
+                maxWidth: '620px',
+                fontSize: '14px',
+                color: '#cbd5e1',
+                lineHeight: 1.55,
+              }}
+            >
+              As Soon As Your Host Saves Tonight Final Table Podium From The Mobile Host Remote Control, Player Points, Wins, Podiums, Knockout Bounties, And Playoff Cutlines Appear Here Automatically.
             </p>
             <Link
               href={`/table-scan/${encodeURIComponent(activeCode)}`}
@@ -384,7 +748,13 @@ export default function LeagueStandingsClient({
             </Link>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto', borderRadius: '14px', border: '1px solid rgba(148, 184, 224, 0.22)' }}>
+          <div
+            style={{
+              overflowX: 'auto',
+              borderRadius: '14px',
+              border: '1px solid rgba(148, 184, 224, 0.22)',
+            }}
+          >
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
               <thead>
                 <tr
@@ -397,44 +767,136 @@ export default function LeagueStandingsClient({
                 >
                   <th style={{ padding: '12px 14px' }}>Rank</th>
                   <th style={{ padding: '12px 14px' }}>Player</th>
+                  <th style={{ padding: '12px 14px' }}>Playoff Status</th>
                   <th style={{ padding: '12px 14px' }}>Season Points</th>
                   <th style={{ padding: '12px 14px' }}>Wins</th>
                   <th style={{ padding: '12px 14px' }}>Podiums</th>
-                  <th style={{ padding: '12px 14px' }}>Knockout Bounties</th>
-                  <th style={{ padding: '12px 14px' }}>Games Played</th>
+                  <th style={{ padding: '12px 14px' }}>KO Bounties</th>
+                  <th style={{ padding: '12px 14px' }}>Games</th>
+                  <th style={{ padding: '12px 14px' }}>Brag Card</th>
                 </tr>
               </thead>
               <tbody>
-                {standings.map((row) => {
+                {standings.map((row, idx) => {
                   const isTop3 = row.rank <= 3;
+                  const isQualified = row.rank <= safeCutline;
+                  const ptsGap = Math.max(1, cutlinePoints - row.seasonPoints);
+                  const rowKey = `${row.rank}-${row.playerName}`;
+                  const showCutlineAfter =
+                    row.rank === safeCutline ||
+                    (standings.length < safeCutline && idx === standings.length - 1);
+
                   return (
-                    <tr
-                      key={`${row.rank}-${row.playerName}`}
-                      style={{
-                        borderBottom: '1px solid rgba(148, 184, 224, 0.12)',
-                        background: row.rank === 1 ? 'rgba(16, 185, 129, 0.1)' : 'transparent',
-                      }}
-                    >
-                      <td
+                    <React.Fragment key={rowKey}>
+                      <tr
                         style={{
-                          padding: '12px 14px',
-                          fontWeight: 900,
-                          color: isTop3 ? '#10b981' : '#cbd5e1',
+                          borderBottom: '1px solid rgba(148, 184, 224, 0.12)',
+                          background: row.rank === 1 ? 'rgba(16, 185, 129, 0.1)' : 'transparent',
                         }}
                       >
-                        {`#${row.rank}`}
-                      </td>
-                      <td style={{ padding: '12px 14px', fontWeight: 800, color: '#f8fafc' }}>
-                        {row.playerName}
-                      </td>
-                      <td style={{ padding: '12px 14px', fontWeight: 900, color: '#38bdf8', fontSize: '15px' }}>
-                        {`${row.seasonPoints.toLocaleString()} Pts`}
-                      </td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.wins}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.podiums}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#10b981' }}>{row.bounties}</td>
-                      <td style={{ padding: '12px 14px', color: '#cbd5e1' }}>{row.gamesPlayed}</td>
-                    </tr>
+                        <td
+                          style={{
+                            padding: '12px 14px',
+                            fontWeight: 900,
+                            color: isTop3 ? '#10b981' : '#cbd5e1',
+                          }}
+                        >
+                          {`#${row.rank}`}
+                        </td>
+                        <td style={{ padding: '12px 14px', fontWeight: 800, color: '#f8fafc' }}>
+                          {row.playerName}
+                        </td>
+                        <td style={{ padding: '12px 14px' }}>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              fontSize: '11.5px',
+                              fontWeight: 900,
+                              background: isQualified
+                                ? 'rgba(16, 185, 129, 0.18)'
+                                : 'rgba(56, 189, 248, 0.14)',
+                              border: isQualified
+                                ? '1px solid rgba(16, 185, 129, 0.45)'
+                                : '1px solid rgba(56, 189, 248, 0.35)',
+                              color: isQualified ? '#10b981' : '#38bdf8',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {isQualified ? 'Playoff Lock' : `+${ptsGap} Pts To Cutline`}
+                          </span>
+                        </td>
+                        <td
+                          style={{
+                            padding: '12px 14px',
+                            fontWeight: 900,
+                            color: '#38bdf8',
+                            fontSize: '15px',
+                          }}
+                        >
+                          {`${row.seasonPoints.toLocaleString()} Pts`}
+                        </td>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#f8fafc' }}>
+                          {row.wins}
+                        </td>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#f8fafc' }}>
+                          {row.podiums}
+                        </td>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#10b981' }}>
+                          {row.bounties}
+                        </td>
+                        <td style={{ padding: '12px 14px', color: '#cbd5e1' }}>
+                          {row.gamesPlayed}
+                        </td>
+                        <td style={{ padding: '12px 14px' }}>
+                          <button
+                            type="button"
+                            onClick={() => void handleSharePlayerRank(row)}
+                            style={{
+                              minHeight: '34px',
+                              padding: '0 12px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              background:
+                                copiedRankRowKey === rowKey ? '#10b981' : '#1d4ed8',
+                              color:
+                                copiedRankRowKey === rowKey ? '#060d1a' : '#f8fafc',
+                              fontWeight: 800,
+                              fontSize: '12px',
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {copiedRankRowKey === rowKey ? 'Rank Card Copied' : 'Share Rank'}
+                          </button>
+                        </td>
+                      </tr>
+
+                      {showCutlineAfter ? (
+                        <tr data-testid="playoff-cutline-divider">
+                          <td
+                            colSpan={9}
+                            style={{
+                              padding: '8px 14px',
+                              background: 'rgba(16, 185, 129, 0.16)',
+                              borderTop: '2px dashed #10b981',
+                              borderBottom: '2px dashed #10b981',
+                              color: '#10b981',
+                              fontWeight: 900,
+                              fontSize: '12.5px',
+                              textAlign: 'center',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.6px',
+                            }}
+                          >
+                            {`--- Top ${safeCutline} Qualify For Season Championship${
+                              championshipDate ? ` (${championshipDate})` : ''
+                            } ---`}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
@@ -451,7 +913,7 @@ export default function LeagueStandingsClient({
           padding: '22px',
           marginBottom: '26px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
           gap: '20px',
         }}
       >
@@ -462,7 +924,14 @@ export default function LeagueStandingsClient({
           <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.55 }}>
             Smarter.Poker League Standings Combine Consistent Attendance With Deep Final Table Runs And Knockout Action:
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '12px' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+              gap: '8px',
+              marginBottom: '12px',
+            }}
+          >
             {BAR_LEAGUE_POINTS_SCALE.map((pts, idx) => (
               <div
                 key={idx}
@@ -474,8 +943,12 @@ export default function LeagueStandingsClient({
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: 700 }}>{`#${idx + 1}`}</div>
-                <div style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 900 }}>{`+${pts}`}</div>
+                <div style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: 700 }}>
+                  {`#${idx + 1}`}
+                </div>
+                <div style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 900 }}>
+                  {`+${pts}`}
+                </div>
               </div>
             ))}
           </div>
@@ -498,9 +971,24 @@ export default function LeagueStandingsClient({
             Check Nightly Points Earned
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)',
+              gap: '10px',
+            }}
+          >
             <div>
-              <label htmlFor="lg-place" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+              <label
+                htmlFor="lg-place"
+                style={{
+                  display: 'block',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#cbd5e1',
+                  marginBottom: '4px',
+                }}
+              >
                 Finish Place
               </label>
               <input
@@ -525,7 +1013,16 @@ export default function LeagueStandingsClient({
             </div>
 
             <div>
-              <label htmlFor="lg-entrants" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+              <label
+                htmlFor="lg-entrants"
+                style={{
+                  display: 'block',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#cbd5e1',
+                  marginBottom: '4px',
+                }}
+              >
                 Total Entrants
               </label>
               <input
@@ -550,7 +1047,16 @@ export default function LeagueStandingsClient({
             </div>
 
             <div>
-              <label htmlFor="lg-kos" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+              <label
+                htmlFor="lg-kos"
+                style={{
+                  display: 'block',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#cbd5e1',
+                  marginBottom: '4px',
+                }}
+              >
                 KO Bounties
               </label>
               <input
@@ -580,6 +1086,8 @@ export default function LeagueStandingsClient({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px',
               paddingTop: '10px',
               borderTop: '1px solid rgba(148, 184, 224, 0.16)',
             }}
@@ -606,7 +1114,15 @@ export default function LeagueStandingsClient({
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
           <div>
             <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
               Zero-Cookie Website &amp; Tavern Embed Widget

@@ -6360,12 +6360,14 @@
         "table_code",
         "table_count",
         "tool_config",
+        "triage_status",
         "updated_at",
         "utm_campaign",
         "utm_content",
         "utm_medium",
         "utm_source",
-        "vertical"
+        "vertical",
+        "whale_score"
       ]
     },
     "growth_charity_events": {
@@ -6442,6 +6444,7 @@
       "source": "live-supabase-gen-types",
       "columns": [
         "bounties_won",
+        "circuit_code",
         "created_at",
         "display_name",
         "games_played",
@@ -6466,6 +6469,8 @@
         "bounty_amount_dollars",
         "cash_ledger",
         "cash_stakes_label",
+        "championship_date",
+        "circuit_code",
         "club_arena_rescue_url",
         "cobrand_vendor_name",
         "created_at",
@@ -6474,11 +6479,16 @@
         "game_mode",
         "host_lead_id",
         "is_paused",
+        "is_public_league",
+        "league_city",
+        "league_state",
         "level_started_at",
         "max_seats",
         "payout_structure",
         "players_remaining",
         "podium_winners",
+        "qr_scans_count",
+        "qualifying_spots",
         "rebuy_count",
         "remaining_seconds",
         "seat_assignments",
@@ -6539,6 +6549,7 @@
         "state",
         "status",
         "updated_at",
+        "urgency_tier",
         "vertical",
         "whale_score",
         "why_fit"
