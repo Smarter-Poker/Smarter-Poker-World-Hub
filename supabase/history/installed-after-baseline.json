@@ -3511,6 +3511,36 @@
       "sha256": "b6a3ac8109790876e8210a0bc6f645ceb2853dd04f589d3630061e4b0921c45f",
       "installedVersion": "20261229054038",
       "installedName": "pnm_digest_delivery_options"
+    },
+    {
+      "path": "supabase/migrations/20261229070410_pnm_tour_schedule_identity.sql",
+      "sha256": "975081fd38b44eee23651931a4bbd96b02890be76418028d3a410e5436d4aedd",
+      "installedVersion": "20261229070509",
+      "installedName": "pnm_tour_schedule_identity"
+    },
+    {
+      "path": "supabase/migrations/20261229070515_pnm_first_party_poker_hours.sql",
+      "sha256": "a4b6f986e00e1d961dd262ef5c562e7438084effbcf695fcdba2aea2ada1f9aa",
+      "installedVersion": "20261229070511",
+      "installedName": "pnm_first_party_poker_hours"
+    },
+    {
+      "path": "supabase/migrations/20261229071015_pnm_confirmed_directory_art.sql",
+      "sha256": "2ba08c05a0ad0a38f3a9ff1e3ebcf8e3e363956e4214528b8db4f81dc621e554",
+      "installedVersion": "20261229070527",
+      "installedName": "pnm_confirmed_directory_art"
+    },
+    {
+      "path": "supabase/migrations/20261229070630_pnm_rotating_schedule_review.sql",
+      "sha256": "4866e873ce35f024d682e272c0bba6d9107ce49dda9665a5c172b1a95d642617",
+      "installedVersion": "20261229070537",
+      "installedName": "pnm_rotating_schedule_review"
+    },
+    {
+      "path": "supabase/migrations/20261229070835_pnm_texas_contact_evidence.sql",
+      "sha256": "50aa25cfdf9e718ddf2400d2b5624780d6ad01099a54df9bff0771c299ea5399",
+      "installedVersion": "20261229070915",
+      "installedName": "pnm_texas_contact_evidence"
     }
   ]
 }
