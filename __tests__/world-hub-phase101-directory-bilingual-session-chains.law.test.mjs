@@ -54,10 +54,17 @@ test('Phase 101 Law 2: all 8 SSR directory index pages pass req to setPublicSeoH
   }
 });
 
-test('Phase 101 Law 3: 60-check live audit gate covers 6 directory index probes and bilingual session chaining', () => {
+test('Phase 101 Law 3: 60-check live audit gate covers 6 directory index probes, bilingual session chaining, and /charity single-canonical deduplication', () => {
   assert.equal(DIRECTORY_INDEX_PROBES.length, 6);
   assert.equal(HREFLANG_RECIPROCITY_PROBES.length, 4);
   const auditSrc = fs.readFileSync(path.join(ROOT, 'scripts/seo/audit-top-money-pages.mjs'), 'utf8');
   assert.match(auditSrc, /DIRECTORY_INDEX_PROBES/);
   assert.match(auditSrc, /hasEn && hasEs && hasPt && hasChain/);
+
+  const charitySrc = fs.readFileSync(path.join(ROOT, 'pages/charity/index.js'), 'utf8');
+  assert.match(
+    charitySrc,
+    /<link\s+key="canonical"\s+rel="canonical"\s+href=\{CANONICAL_URL\}\s*\/>/,
+    'pages/charity/index.js must set key="canonical" so Next.js Head deduplicates _app.js defaultCanonical'
+  );
 });
