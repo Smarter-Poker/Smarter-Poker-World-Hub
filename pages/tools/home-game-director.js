@@ -980,7 +980,7 @@ export default function HomeGameDirectorPage({
         )}
 
         <p data-testid="print-attribution-footer" className="sd-tool-note">
-          Live Blind Clock, Chip Setup &amp; Free Local Home Games: smarter.poker/hub/home-games
+          Live Blind Clock, Chip Setup &amp; Free Local Home Games On Smarter.Poker
         </p>
 
         <style jsx global>{`
