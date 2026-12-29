@@ -107,3 +107,13 @@ test('Phase 36: public/venue/[id], embed/daily-tournaments, commander/venues/[id
   assert.match(dailyApi, /const scheduledMs = ct\.scheduled_start \? Date\.parse\(ct\.scheduled_start\) : NaN/);
   assert.match(dailyApi, /Math\.round\(\(scheduledMs - now\.getTime\(\)\) \/ 60000\)/);
 });
+
+test('both Commander venue paths exclude expired registrations before the limit and retain live games', () => {
+  const queries = read('pages/api/public/venue/[id].js').split(".from('commander_tournaments')").slice(1);
+  assert.equal(queries.length, 2);
+  for (const query of queries) {
+    const filters = query.split(".order('scheduled_start'")[0];
+    assert.ok(filters.includes("broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true"));
+    assert.ok(filters.includes('status.in.(running,paused,break,hand_for_hand,final_table),scheduled_start.gte.${new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()}'));
+  }
+});
