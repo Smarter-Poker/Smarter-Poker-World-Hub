@@ -172,8 +172,12 @@ async function readGarmentOptions(item, group, env = process.env, fetchImpl = gl
   const info = item.metadata || {};
   const product = info.printful_product_ids?.[group];
   const token = clean(env.PRINTFUL_API_TOKEN);
-  if (!token || String(info.printful_store_id) !== '18845008' ||
-      (env.PRINTFUL_STORE_ID && String(env.PRINTFUL_STORE_ID) !== '18845008') ||
+  // Use the same whitespace normalization as the fulfillment client.
+  if (!token) throw new Error('Printful access missing');
+  if (env.PRINTFUL_STORE_ID && clean(env.PRINTFUL_STORE_ID, 64) !== '18845008') {
+    throw new Error('Unverified Printful store configuration');
+  }
+  if (String(info.printful_store_id) !== '18845008' ||
       !Number.isSafeInteger(product) || product <= 0 || info.fulfillment_provider !== 'printful' ||
       !/^graphic-(tee|pullover|full-zip)-[a-z]\d{2}$/.test(item.id) || !item.has_variants) {
     throw new Error('Unverified Printful product reference');
@@ -193,8 +197,10 @@ async function readGarmentOptions(item, group, env = process.env, fetchImpl = gl
   const sizes = new Set();
   return options.map(option => {
     const parts = String(option.name || '').split(' / ');
-    const size = String(option.size || parts.at(-1) || '').trim();
-    const color = String(option.color || parts.at(-2) || '').trim();
+    // A custom title can omit the size. The underlying catalog garment carries it.
+    const catalog = String(option.product?.name || '').match(/\(([^()]+) \/ ([^()]+)\)$/);
+    const size = String(option.size || (parts.length > 1 ? parts.at(-1) : catalog?.[2]) || '').trim();
+    const color = String(option.color || parts.at(-2) || catalog?.[1] || '').trim();
     const external = String(option.external_id || '');
     const key = color + '/' + size;
     if (Number(option.sync_product_id) !== product || option.synced !== true ||
