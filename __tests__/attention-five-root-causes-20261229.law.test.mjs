@@ -382,7 +382,6 @@ test('Law WH-4: AvatarContext synchronous cross-tab ensure-profile lease + 60s f
     AVATAR_IMAGE_MODEL_WINDOW_MS,
     claimAvatarImageModelSlot,
     noteAvatarImageModelRateLimited,
-    resetAvatarImageModelBudgetForTests,
   } = avatarBudgetMod;
 
   const prevLS = globalThis.localStorage;
@@ -393,11 +392,9 @@ test('Law WH-4: AvatarContext synchronous cross-tab ensure-profile lease + 60s f
     removeItem: (k) => map.delete(k),
   };
   t.after(() => {
-    resetAvatarImageModelBudgetForTests();
     globalThis.localStorage = prevLS;
   });
 
-  resetAvatarImageModelBudgetForTests();
   assert.equal(AVATAR_IMAGE_MODEL_MAX_PER_MIN, 3);
   assert.equal(AVATAR_IMAGE_MODEL_WINDOW_MS, 60_000);
 

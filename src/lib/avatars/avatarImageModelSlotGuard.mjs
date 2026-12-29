@@ -152,8 +152,3 @@ export function noteAvatarImageModelRateLimited(
   const slots = Array.from({ length: AVATAR_IMAGE_MODEL_MAX_PER_MIN }, (_, i) => syntheticTs + i);
   writeAvatarModelSlots(owner, slots);
 }
-
-export function resetAvatarImageModelBudgetForTests() {
-  _avatarModelMemSlots.clear();
-  _avatarModelInFlight.clear();
-}
