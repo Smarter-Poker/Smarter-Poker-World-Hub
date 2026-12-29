@@ -15,6 +15,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
 import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
@@ -589,6 +590,15 @@ function PokerMarketCityGuidePage({ guide }) {
             redirectPath={canonicalPath}
             headline={`Before You Go: Save ${guide.regionName} Rooms & 500 Free Diamonds`}
             subline={`Create Your Free Account To Save ${guide.regionName} Cardrooms, Track Live Schedules & Join KINGS CLUB.`}
+          />
+          <NextStepSessionChain
+            heading="Plan Your Next Live Poker Trip On Smarter.Poker"
+            steps={[
+              { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/poker-rooms', label: 'All Live U.S. Poker Rooms' },
+              { href: '/auth/signup?redirect=/poker-rooms&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

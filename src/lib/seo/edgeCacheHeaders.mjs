@@ -15,10 +15,13 @@ export function setPublicSeoHtmlCache(
   { sMaxAge = 3600, staleWhileRevalidate = 86400, varyAccept = true, req = null } = {}
 ) {
   if (!res || typeof res.setHeader !== 'function') return;
+  const cdnPolicy = `public, s-maxage=${sMaxAge}, stale-while-revalidate=${staleWhileRevalidate}`;
   res.setHeader(
     'Cache-Control',
     `public, max-age=0, s-maxage=${sMaxAge}, stale-while-revalidate=${staleWhileRevalidate}`
   );
+  res.setHeader('CDN-Cache-Control', cdnPolicy);
+  res.setHeader('Vercel-CDN-Cache-Control', cdnPolicy);
   const rawUrl = String(req?.url || res?.req?.url || '');
   if (/[?&](?:embed|print|preview|widget)=(?:1|true)(?:&|$)/i.test(rawUrl)) {
     res.setHeader('X-Robots-Tag', 'noindex, follow');

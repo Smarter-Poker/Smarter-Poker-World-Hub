@@ -11,6 +11,7 @@ import Link from 'next/link';
 import QuestionShow, { useQuestionRace } from '../../../../src/components/trivia/QuestionShow';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import NextStepSessionChain from '../../../../src/components/seo/NextStepSessionChain';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import TriviaFormulaPill from '../../../../src/components/trivia/TriviaFormulaPill';
 import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
@@ -50,7 +51,7 @@ export async function getServerSideProps({ params, query, req, res }) {
         return { props: {} };
     }
 
-    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true, req });
     const allTopics = listPublicQuizTopics();
     const currentIdx = allTopics.findIndex((entry) => entry.slug === topic.slug);
     const orderedOthers = [
@@ -784,6 +785,15 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                             </div>
                         </section>
                     ) : null}
+                    <NextStepSessionChain
+                        heading="Keep Testing Your Poker IQ On Smarter.Poker"
+                        steps={[
+                            { href: '/hub/trivia/quiz', label: 'All Free Poker Quizzes' },
+                            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+                            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+                            { href: '/auth/signup?redirect=/hub/trivia/quiz&src=session-chain', label: 'Free Account + 500 Diamonds' },
+                        ]}
+                    />
                 </div>
             </main>
         </>
