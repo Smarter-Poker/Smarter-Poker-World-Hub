@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
+import * as wizard from '../src/lib/training/trainingGameWizard.mjs';
 import * as lobbyFilters from '../src/lib/training/trainingLobbyFilter.mjs';
 import * as gameAnswerSource from '../src/lib/training/gameAnswerSource.mjs';
 import * as trainingPresets from '../src/lib/training/trainingPresets.mjs';
@@ -47,6 +48,7 @@ function loadComponent(name) {
     // The lobby's header help is the shared #SMARTERDESIGN chrome "?" icon.
     if (specifier === '../../smarterdesign/headerHelp') return { SD_HEADER_HELP_ICON: '/images/smarterdesign/header-help.webp' };
     if (specifier.endsWith('/pioV31GameIds.mjs')) return require('../src/lib/training/pioV31GameIds.mjs');
+    if (specifier.endsWith('/trainingGameWizard.mjs')) return wizard;
     if (specifier.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
     if (specifier.endsWith('/gameAnswerSource.mjs')) return gameAnswerSource;
     if (specifier.endsWith('/trainingPresets.mjs')) return trainingPresets;
@@ -684,4 +686,71 @@ test('offline cards escape text and include only public question and answer fiel
   assert.match(html, /<summary>Ver respuesta<\/summary><strong>B<\/strong>/);
   assert.match(html, /&lt;img src=x&gt;/);
   assert.doesNotMatch(html, /private|<script|<img|https?:/);
+});
+
+test('Portuguese titles, search and sorting use the same 107 canonical game objects', () => {
+  const filters = { sortKey: 'name', sortDir: 'asc' };
+  const catalog = filterAndSortTrainingGames(TRAINING_LIBRARY, filters, { pt: true });
+  assert.equal(catalog.length, 107);
+  let previous;
+  for (const { game } of catalog) {
+    const name = lobbyFilters.lobbyName(game);
+    const focus = lobbyFilters.lobbyFocus(game);
+    assert.ok(name && focus && focus !== game.focus, game.id);
+    assert.doesNotMatch(focus, /undefined/);
+    if (previous) assert.ok(previous.localeCompare(name, 'pt-BR') <= 0);
+    previous = name;
+    const query = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    assert.ok(filterAndSortTrainingGames([game], { query }, { pt: true }).some(row => row.game === game), game.id);
+  }
+});
+
+test('Portuguese finder, results, filters and preview retain the selected drill', (t) => {
+  const game = TRAINING_LIBRARY.find(game => game.id === 'mtt-003');
+  const title = lobbyFilters.lobbyName(game);
+  let selected;
+  const launch = value => { selected = value; };
+  const home = render(t, Home, { pt: true, games: TRAINING_LIBRARY, onGame: launch });
+  act(() => home.root.findByType('input').props.onChange({ target: { value: 'pressao na bolha' } }));
+  const tile = home.root.findByProps({ 'data-finder-game': game.id });
+  assert.equal(tile.props['aria-label'], 'Abrir ' + title);
+  act(() => tile.props.onClick());
+  assert.equal(selected, game);
+  const props = resultsProps(DEFAULT_LOBBY_FILTERS, { pt: true, allowShelves: false, onStart: launch }, { pt: true }, [game]);
+  const results = render(t, Results, props);
+  assert.equal(text(results.root.findByType('h3').props.children), title);
+  selected = null;
+  act(() => button(results, 'Jogar').props.onClick());
+  assert.equal(selected, game);
+  const item = props.sections[0].items[0];
+  const preview = render(t, Preview, { pt: true, item, onClose() {}, onLaunch: launch });
+  assert.equal(text(preview.root.findByType('h2').props.children), title);
+  selected = null;
+  act(() => button(preview, 'Jogar').props.onClick());
+  assert.equal(selected, game);
+  let filter;
+  const controls = render(t, Controls, { pt: true, filters: DEFAULT_LOBBY_FILTERS, onUpdateFilters: value => { filter = value; } });
+  assert.equal(controls.root.findByProps({ 'aria-label': 'Categorias de jogos' }).props.role, 'group');
+  act(() => button(controls, 'Torneios').props.onClick());
+  assert.equal(filter.category, 'MTT');
+  const sheet = render(t, loadComponent('TrainingFiltersSheet').default, {
+    isOpen: true, pt: true, filters: DEFAULT_LOBBY_FILTERS, onUpdateFilters: value => { filter = value; },
+  });
+  act(() => button(sheet, 'Mais fáceis').props.onClick());
+  assert.deepEqual(filter, { sortKey: 'difficulty', sortDir: 'asc' });
+});
+
+test('guided choices in Portuguese still rank and launch the original games', (t) => {
+  let selected;
+  const modal = render(t, loadComponent('TrainingGameWizardModal').default, {
+    pt: true, isOpen: true, library: TRAINING_LIBRARY, onPlayGame: game => { selected = game; },
+  });
+  for (const key of ['format:cash', 'goal:preflop', 'stack:deep', 'level:foundation']) {
+    const choice = modal.root.findByProps({ 'data-wizard-option': key });
+    act(() => choice.props.onClick());
+  }
+  const play = modal.root.findAll(node => node.props['data-wizard-play-game'])[0];
+  assert.equal(text(play.props.children), 'Jogar');
+  act(() => play.props.onClick());
+  assert.equal(selected, TRAINING_LIBRARY.find(game => game.id === play.props['data-wizard-play-game']));
 });

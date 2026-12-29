@@ -1177,3 +1177,37 @@ test('a translated psychology scenario keeps the original option mapping and wai
     feedbackResult: submitted[0] === raw.correctAnswer ? 'correct' : 'incorrect', question: revealed })));
   assert.equal(view.root.findByProps({ 'data-training-feedback': 'explanation' }).children[0], revealed.ptReview);
 });
+
+test('Portuguese mistake replay uses released labels and preserves English IDs and EV evidence', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const deps = {
+    react: React,
+    '../../../lib/training/flopPortuguese.mjs': await import('../src/lib/training/flopPortuguese.mjs'),
+    '../../../lib/format/countLabel.mjs': await import('../src/lib/format/countLabel.mjs'),
+  };
+  const module = { exports: {} };
+  const code = require('esbuild').transformSync(read('src/components/training/games/ArenaMistakeReviewModal.jsx'),
+    { loader: 'jsx', format: 'cjs' }).code;
+  Function('require', 'module', 'exports', code)(key => deps[key], module, module.exports);
+  const hand = Object.freeze({ selectedAnswer: 'x', correctAnswer: 'b', selectedLabel: 'Check',
+    correctLabel: 'Bet 2.5 BB (50% Pot)', evLossMeasured: false, evLoss: 9 });
+  const render = (pt, currentIndex) => renderToStaticMarkup(React.createElement(module.exports.default,
+    { open: true, pt, currentIndex, mistakes: [hand, { ...hand, evLossMeasured: true }] }));
+  const first = render(true, 0);
+  assert.match(first, /Revisão de erros · 1 \/ 2/);
+  assert.match(first, /Sua ação: Dar check/);
+  assert.match(first, /Resposta revisada: Apostar 2,5 BB \(50% do pote\)/);
+  assert.match(first, /EV não medido/);
+  assert.doesNotMatch(first, /9\.00 BB/);
+  assert.match(first, /Anterior.*Próxima.*Fechar/);
+  assert.match(render(true, 1), /-9\.00 BB/);
+  assert.match(render(false, 0), /Your Action: x.*Correct Action: b.*EV Unmeasured/);
+  const table = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(table, /<ArenaMistakeReviewModal\s+open=\{showMistakeReview\}\s+pt=\{lessonLanguage === 'pt'\}/);
+  const arena = read('src/components/training/GodModeArena.jsx');
+  assert.match(arena, /Acertos: \{correctCount\} de \{effectiveTotalGraded\}/);
+  assert.match(arena, /onClick=\{handleRestartLevel\}[\s\S]*?pt \? 'Jogar de novo' : 'Play Again'/);
+});

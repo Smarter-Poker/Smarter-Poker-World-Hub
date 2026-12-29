@@ -118,6 +118,15 @@ import { normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs'
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 
+const workspacePt = {
+  arena: ['Arena', 'Jogos de treino'],
+  'spot-lab': ['Laboratório', 'Solver e distribuição de equidade'],
+  'ranges-preflop': ['Pré-flop', 'Tabelas e seleção de mãos'],
+  'icm-mtt': ['ICM e torneios', 'Pressão na mesa final'],
+  'analytics-leaks': ['Análise e erros', 'Diagnóstico em BB/100'],
+  'pvp-groups': ['Duelos e grupos', 'Elo e salas de estudo'],
+  'academy-guides': ['Academia e guias', 'Curso de 30 dias'],
+};
 const TRAINING_WORKSPACES = Object.freeze([
   { id: 'arena', label: 'Arena', subtitle: 'Browse Training Games', href: '/hub/training?tab=games' },
   { id: 'spot-lab', label: 'Spot Lab', subtitle: 'Solver Diffs & Equity CDF', href: '/hub/training/spot-lab' },
@@ -130,6 +139,7 @@ const TRAINING_WORKSPACES = Object.freeze([
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { mobileWarmup } from '../../src/lib/training/mobileWarmup.mjs';
+import { trainingPortugueseTitle } from '../../src/lib/training/trainingPortugueseTitles.mjs';
 import { watchLanguage } from '../../src/lib/training/lessonLanguage.mjs';
 import TrainingSkillReview from '../../src/components/training/lobby/TrainingSkillReview';
 import TrainingLessonDialog from '../../src/components/training/lobby/TrainingLessonDialog';
@@ -337,6 +347,7 @@ export default function TrainingPage() {
 
   const filtered = useMemo(() => (
     filterAndSortTrainingGames(TRAINING_LIBRARY, filters, {
+      pt,
       metaMap,
       favoriteIds,
       recommendedGameId: jarvisPick?.id || null,
@@ -344,7 +355,7 @@ export default function TrainingPage() {
       getProgress: (gameId) => progressById[gameId] ?? 0,
       getAnswerSource: (gameId) => getGameAnswerSource(gameId).id,
     })
-  ), [filters, metaMap, favoriteIds, jarvisPick?.id, biggestLeak?.recommendedGame?.id, progressById]);
+  ), [pt, filters, metaMap, favoriteIds, jarvisPick?.id, biggestLeak?.recommendedGame?.id, progressById]);
 
   const sections = useMemo(() => buildLobbySections(filtered, filters), [filtered, filters]);
 
@@ -761,7 +772,7 @@ export default function TrainingPage() {
       <GlobalStyle />
 
         <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
-          <a href="#main" className="sp-skip">Skip To Main Content</a>
+          <a href="#main" className="sp-skip">{pt ? 'Ir para o conteúdo' : 'Skip To Main Content'}</a>
 
           {/* Pull down at the top to re-read the dashboard. Off while a filter
               or preview sheet is open so a drag inside it cannot fire a reload. */}
@@ -805,43 +816,43 @@ export default function TrainingPage() {
                 className="sd-panel sp-training-section"
                 style={{ display: 'grid', gap: 12, padding: '14px 16px' }}
               >
-                <h2 id="daily-warmup-rituals-h" className="sp-section-title">Daily Practice</h2>
+                <h2 id="daily-warmup-rituals-h" className="sp-section-title">{pt ? 'Treino diário' : 'Daily Practice'}</h2>
                 {fiveMinuteLeakFix && <>
-                  <p style={{ margin: 0 }}>{fiveMinuteLeakFix.subtitle}</p>
+                  <p style={{ margin: 0 }}>{pt ? 'Pratique com dez perguntas.' : fiveMinuteLeakFix.subtitle}</p>
                   <button type="button" className="sd-button sd-primary"
                     onClick={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}>
-                    {fiveMinuteLeakFix.game.name} · 10 Questions
+                    {pt ? `${trainingPortugueseTitle(fiveMinuteLeakFix.game.id)} · 10 perguntas` : <>{fiveMinuteLeakFix.game.name} · 10 Questions</>}
                   </button>
                 </>}
 
                 {/* Weekly EV-Saved Digest & Earned Streak Shield + Collapsible Push Alerts */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                   <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>Weekly EV-Saved Digest</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>{pt ? 'EV poupado na semana' : 'Weekly EV-Saved Digest'}</span>
                     <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
                       {weeklyDigest.sessionCount > 0
-                        ? `${countLabel(weeklyDigest.sessionCount, 'Session')} · ${countLabel(weeklyDigest.handsThisWeek, 'Hand')}`
-                        : '0 Verified Sessions This Week'}
+                        ? pt ? `Sessões: ${weeklyDigest.sessionCount} · Mãos: ${weeklyDigest.handsThisWeek}` : `${countLabel(weeklyDigest.sessionCount, 'Session')} · ${countLabel(weeklyDigest.handsThisWeek, 'Hand')}`
+                        : (pt ? 'Nenhuma sessão verificada nesta semana' : '0 Verified Sessions This Week')}
                     </strong>
                     <span style={{ fontSize: 12, color: '#94A3B8' }}>
                       {weeklyDigest.sessionCount > 0 && weeklyDigest.measuredEvSaved !== null
-                        ? `Measured EV Saved: ${weeklyDigest.measuredEvSaved >= 0 ? `+${weeklyDigest.measuredEvSaved}` : weeklyDigest.measuredEvSaved} BB`
-                        : 'Finish A Verified Drill To Record Measured Weekly EV Saved.'}
+                        ? pt ? `EV poupado: ${weeklyDigest.measuredEvSaved} BB` : `Measured EV Saved: ${weeklyDigest.measuredEvSaved >= 0 ? `+${weeklyDigest.measuredEvSaved}` : weeklyDigest.measuredEvSaved} BB`
+                        : (pt ? 'Conclua um treino verificado para registrar o EV poupado.' : 'Finish A Verified Drill To Record Measured Weekly EV Saved.')}
                     </span>
                   </div>
                   <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: weeklyDigest.shieldUnlocked ? '1px solid #22C55E' : '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: weeklyDigest.shieldUnlocked ? '#22C55E' : '#38BDF8' }}>
-                      Earned Streak Shield
+                      {pt ? 'Proteção de sequência' : 'Earned Streak Shield'}
                     </span>
                     <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
                       {weeklyDigest.shieldUnlocked
-                        ? 'Streak Shield Unlocked (7+ Day Run)'
-                        : `${Math.min(7, weeklyDigest.streakDays)} Of 7 Days To Unlock Shield`}
+                        ? (pt ? 'Proteção disponível' : 'Streak Shield Unlocked (7+ Day Run)')
+                        : pt ? `${Math.min(7, weeklyDigest.streakDays)} de 7 dias para proteger a sequência` : `${Math.min(7, weeklyDigest.streakDays)} Of 7 Days To Unlock Shield`}
                     </strong>
                     <span style={{ fontSize: 12, color: '#94A3B8' }}>
                       {weeklyDigest.shieldUnlocked
-                        ? 'Protects One Missed Training Day Automatically.'
-                        : 'Maintain A Verified 7-Day Training Streak To Earn Automatic Protection.'}
+                        ? (pt ? 'Protege automaticamente um dia perdido.' : 'Protects One Missed Training Day Automatically.')
+                        : (pt ? 'Treine por 7 dias seguidos para ter proteção.' : 'Maintain A Verified 7-Day Training Streak To Earn Automatic Protection.')}
                     </span>
                   </div>
                 </div>
@@ -855,22 +866,22 @@ export default function TrainingPage() {
                     onClick={() => setPushAlertsOpen((v) => !v)}
                     style={{ fontSize: 12 }}
                   >
-                    {pushAlertsOpen ? 'Hide Training Push Alerts' : 'Training Push Alerts'}
+                    {pushAlertsOpen ? (pt ? 'Ocultar alertas' : 'Hide Training Push Alerts') : (pt ? 'Alertas de treino' : 'Training Push Alerts')}
                   </button>
                   {pushAlertsOpen && (
                     <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
                       {!authUser?.id ? (
                         <p style={{ margin: 0, fontSize: 12, color: '#94A3B8' }}>
-                          Sign In To Customize And Sync Training Push Alert Preferences Across Your Devices.
+                          {pt ? 'Entre para sincronizar seus alertas.' : 'Sign In To Customize And Sync Training Push Alert Preferences Across Your Devices.'}
                         </p>
                       ) : (
                         <>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
                             {[
-                              { key: 'streakAtRisk', label: 'Streak At Risk Alert' },
-                              { key: 'customSolveReady', label: 'Custom Solve Ready' },
-                              { key: 'pvpInvite', label: 'PvP Match Invites' },
-                              { key: 'coachHomework', label: 'Coach Homework Alerts' },
+                              { key: 'streakAtRisk', label: (pt ? 'Sequência em risco' : 'Streak At Risk Alert') },
+                              { key: 'customSolveReady', label: (pt ? 'Análise pronta' : 'Custom Solve Ready') },
+                              { key: 'pvpInvite', label: (pt ? 'Convites para duelos' : 'PvP Match Invites') },
+                              { key: 'coachHomework', label: (pt ? 'Tarefas do treinador' : 'Coach Homework Alerts') },
                             ].map((item) => (
                               <label
                                 key={item.key}
@@ -935,7 +946,7 @@ export default function TrainingPage() {
                   gap: 10,
                 }}
               >
-                <span>New To Poker? Start Zero-To-Hero Day 1 -&gt;</span>
+                <span>{pt ? 'Iniciante? Comece pelo dia 1' : 'New To Poker? Start Zero-To-Hero Day 1 ->'}</span>
                 <span
                   style={{
                     padding: '3px 9px',
@@ -947,7 +958,7 @@ export default function TrainingPage() {
                     fontWeight: 800,
                   }}
                 >
-                  Free 30-Day Beginner Course
+                  {pt ? 'Curso gratuito de 30 dias' : 'Free 30-Day Beginner Course'}
                 </span>
               </Link>
             </div>
@@ -955,13 +966,13 @@ export default function TrainingPage() {
             {/* Consolidated 7-Workspace Navigation Dock */}
             <nav
               data-training-workspace-dock="true"
-              aria-label="Training Workspaces"
+              aria-label={pt ? 'Áreas de treino' : 'Training Workspaces'}
               className="sd-panel sp-training-section"
               style={{ display: 'grid', gap: 10, padding: '14px 16px' }}
             >
               <div className="sp-section-head" style={{ marginBottom: 0 }}>
-                <h2 className="sp-section-title" style={{ margin: 0 }}>Training Workspaces</h2>
-                <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>7 Flagship Modules</span>
+                <h2 className="sp-section-title" style={{ margin: 0 }}>{pt ? 'Áreas de treino' : 'Training Workspaces'}</h2>
+                <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{pt ? '7 módulos' : '7 Flagship Modules'}</span>
               </div>
               <div
                 style={{
@@ -986,8 +997,8 @@ export default function TrainingPage() {
                       minHeight: 44,
                     }}
                   >
-                    <strong style={{ fontSize: 13, color: '#f8fafc', lineHeight: 1.25 }}>{ws.label}</strong>
-                    <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500, lineHeight: 1.25 }}>{ws.subtitle}</span>
+                    <strong style={{ fontSize: 13, color: '#f8fafc', lineHeight: 1.25 }}>{pt ? workspacePt[ws.id][0] : ws.label}</strong>
+                    <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500, lineHeight: 1.25 }}>{pt ? workspacePt[ws.id][1] : ws.subtitle}</span>
                   </Link>
                 ))}
               </div>
@@ -1006,18 +1017,18 @@ export default function TrainingPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div style={{ display: 'grid', gap: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                    Reviewed Training
+                    {pt ? 'Treino revisado' : 'Reviewed Training'}
                   </span>
                   <h2 id="autopilot-curriculum-h" className="sp-section-title" style={{ margin: 0 }}>
-                    My Study Plan
+                    {pt ? 'Meu plano' : 'My Study Plan'}
                   </h2>
                   <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
-                    {studyChoices.length === 0 ? 'No Reviewed Drills Available'
-                      : progressLoading ? 'Loading Recent Results'
-                      : progressError ? 'Recent Results Unavailable. Choose Any Reviewed Drill.'
+                    {studyChoices.length === 0 ? (pt ? 'Nenhum treino revisado disponível' : 'No Reviewed Drills Available')
+                      : progressLoading ? (pt ? 'Carregando resultados' : 'Loading Recent Results')
+                      : progressError ? (pt ? 'Resultados indisponíveis. Escolha um treino.' : 'Recent Results Unavailable. Choose Any Reviewed Drill.')
                       : studyChoices.some(choice => choice.score)
-                        ? 'Lowest Accuracy First Across Your Last 10 Sessions'
-                        : 'Choose A Drill To Start Building Your History'}
+                        ? (pt ? 'Menos acertos nas últimas 10 sessões primeiro' : 'Lowest Accuracy First Across Your Last 10 Sessions')
+                        : (pt ? 'Escolha um treino para iniciar seu histórico' : 'Choose A Drill To Start Building Your History')}
                   </p>
                 </div>
                 <button
@@ -1028,20 +1039,20 @@ export default function TrainingPage() {
                   onClick={() => setPlacementModalOpen(true)}
                   style={{ minHeight: 44, fontSize: 13, fontWeight: 700 }}
                 >
-                  Choose A Drill
+                  {pt ? 'Escolher treino' : 'Choose A Drill'}
                 </button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {studyChoices.slice(0, 3).map(({ game, score }) => (
                   <article key={game.id} style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 12,
                     border: '1px solid #496981', background: '#061723' }}>
-                    <strong style={{ color: '#f8fafc' }}>{game.name}</strong>
+                    <strong style={{ color: '#f8fafc' }}>{pt ? trainingPortugueseTitle(game.id) : game.name}</strong>
                     <span style={{ color: '#cbd5e1' }}>{game.focus}</span>
                     <span style={{ color: '#b0ddff' }}>
-                      {score ? countLabel(score.correct, 'Correct Answer') + ' / ' + countLabel(score.total, 'Question') : progressError || progressLoading ? 'Reviewed Drill' : 'No Recent Score'}
+                      {pt && score ? `Acertos: ${score.correct}/${score.total}` : score ? countLabel(score.correct, 'Correct Answer') + ' / ' + countLabel(score.total, 'Question') : progressError || progressLoading ? (pt ? 'Treino revisado' : 'Reviewed Drill') : (pt ? 'Sem resultado recente' : 'No Recent Score')}
                     </span>
                     <button type="button" className="sd-button sd-primary" data-study-start={game.id}
-                      aria-label={'Start ' + game.name} onClick={() => launchStudyGame(game)}>Start Drill</button>
+                      aria-label={pt ? 'Começar ' + trainingPortugueseTitle(game.id) : 'Start ' + game.name} onClick={() => launchStudyGame(game)}>{pt ? 'Começar' : 'Start Drill'}</button>
                   </article>
                 ))}
               </div>
@@ -1075,7 +1086,7 @@ export default function TrainingPage() {
             {tab === 'plan' && !starterTrackDismissed && (
               <section
                 data-lobby-starter-track="true"
-                aria-label="Pick Your Starter Training Track"
+                aria-label={pt ? 'Escolha seu treino inicial' : 'Pick Your Starter Training Track'}
                 style={{
                   marginBottom: 14,
                   padding: '12px 14px',
@@ -1090,16 +1101,16 @@ export default function TrainingPage() {
                 }}
               >
                 <div style={{ display: 'grid', gap: 2 }}>
-                  <strong style={{ fontSize: 14, color: '#f8fafc' }}>Pick Your Track</strong>
+                  <strong style={{ fontSize: 14, color: '#f8fafc' }}>{pt ? 'Escolha seu caminho' : 'Pick Your Track'}</strong>
                   <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                    Start With A Guided Lesson.
+                    {pt ? 'Comece com uma aula guiada.' : 'Start With A Guided Lesson.'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                  <Link className="sd-button" href={FIRST_LESSON_HREF}>New To Poker</Link>
+                  <Link className="sd-button" href={FIRST_LESSON_HREF}>{pt ? 'Sou iniciante' : 'New To Poker'}</Link>
                   {[
-                    { id: 'cash-002', label: 'Cash Game Grinder' },
-                    { id: 'mtt-001', label: 'Tournament Player' },
+                    { id: 'cash-002', label: (pt ? 'Jogos a dinheiro' : 'Cash Game Grinder') },
+                    { id: 'mtt-001', label: (pt ? 'Torneios' : 'Tournament Player') },
                   ].map((track) => {
                     const targetGame = TRAINING_LIBRARY.find((g) => g.id === track.id);
                     if (!targetGame) return null;
@@ -1125,7 +1136,7 @@ export default function TrainingPage() {
                   })}
                   <button
                     type="button"
-                    aria-label="Dismiss Starter Track"
+                    aria-label={pt ? 'Fechar' : 'Dismiss Starter Track'}
                     onClick={dismissStarterTrack}
                     style={{
                       padding: '6px 10px',
@@ -1162,9 +1173,10 @@ export default function TrainingPage() {
                   border: 0,
                 }}
               >
-                {`Showing ${filtered.length} Of ${TRAINING_LIBRARY.length} Training Games`}
+                {pt ? `${filtered.length} de ${TRAINING_LIBRARY.length} jogos` : `Showing ${filtered.length} Of ${TRAINING_LIBRARY.length} Training Games`}
               </span>
               <TrainingLobbyControls
+                pt={pt}
                 filters={filters}
                 onUpdateFilters={updateFilters}
                 onResetFilters={browseTrainingLibrary}
@@ -1179,8 +1191,9 @@ export default function TrainingPage() {
               />
 
               <details className={lobbyStyles.moreOptions}>
-              <summary>Sort And Practice Options{filters.truthClassification && filters.truthClassification !== 'ALL' ? ' · Source Filtered' : ''}</summary>
+              <summary>{pt ? 'Ordenar e treinar' : 'Sort And Practice Options'}{filters.truthClassification && filters.truthClassification !== 'ALL' ? (pt ? ' · Fonte filtrada' : ' · Source Filtered') : ''}</summary>
               <TrainingSortBar
+                pt={pt}
                 filters={filters}
                 filteredCount={filters.favoritesOnly && favoritesUnavailable ? null : filtered.length}
                 totalCount={TRAINING_LIBRARY.length}
@@ -1200,7 +1213,7 @@ export default function TrainingPage() {
               <div
                 data-lobby-source-filter="true"
                 role="group"
-                aria-label="Filter Games By Content Source"
+                aria-label={pt ? 'Filtrar por fonte' : 'Filter Games By Content Source'}
                 style={{
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -1210,11 +1223,11 @@ export default function TrainingPage() {
                 }}
               >
                 {[
-                  { code: 'ALL', label: 'All Sources' },
-                  { code: 'SOLVER_VERIFIED', label: 'Solver Verified' },
-                  { code: 'SOLVER_COMPARISON', label: 'Solver Comparison' },
-                  { code: 'MATHEMATICALLY_EXACT', label: 'Exact Math' },
-                  { code: 'EDUCATIONAL_CONCEPT', label: 'Mental Game' },
+                  { code: 'ALL', label: (pt ? 'Todas as fontes' : 'All Sources') },
+                  { code: 'SOLVER_VERIFIED', label: (pt ? 'Verificado pelo solver' : 'Solver Verified') },
+                  { code: 'SOLVER_COMPARISON', label: (pt ? 'Comparação com solver' : 'Solver Comparison') },
+                  { code: 'MATHEMATICALLY_EXACT', label: (pt ? 'Matemática exata' : 'Exact Math') },
+                  { code: 'EDUCATIONAL_CONCEPT', label: (pt ? 'Jogo mental' : 'Mental Game') },
                 ].map((opt) => {
                   const active = (filters.truthClassification || 'ALL') === opt.code;
                   return (
@@ -1242,6 +1255,7 @@ export default function TrainingPage() {
 
               </details>
               <TrainingFavoritesNotice
+                pt={pt}
                 loading={filters.favoritesOnly && favoritesLoading}
                 error={favoritesError}
                 onRetry={retryFavorites}
@@ -1249,6 +1263,7 @@ export default function TrainingPage() {
               {filters.favoritesOnly && favoritesUnavailable ? null : filtered.length > 0 ? (
                 <TrainingLobbyResults
                   key={JSON.stringify(filters)}
+                  pt={pt}
                   allowShelves={false}
                   sections={sections}
                   filters={filters}
@@ -1264,15 +1279,15 @@ export default function TrainingPage() {
                 <div id="training-results" tabIndex={-1} className="sp-arena-empty" role="status">
                   <p>
                     {filters.favoritesOnly && favoriteCount === 0
-                      ? 'No Favorite Games Yet. Tap The Star On Any Game To Pin It Here.'
-                      : 'No Training Games Match Those Filters.'}
+                      ? (pt ? 'Toque na estrela para adicionar um favorito.' : 'No Favorite Games Yet. Tap The Star On Any Game To Pin It Here.')
+                      : (pt ? 'Nenhum jogo encontrado.' : 'No Training Games Match Those Filters.')}
                   </p>
                   <button
                     type="button"
                     className="sp-cta sp-cta-secondary sp-empty-reset sd-button"
                     onClick={browseTrainingLibrary}
                   >
-                    Reset All Filters
+                    {pt ? 'Limpar filtros' : 'Reset All Filters'}
                   </button>
                 </div>
               )}
@@ -1281,6 +1296,7 @@ export default function TrainingPage() {
             )}
 
             <TrainingFiltersSheet
+              pt={pt}
               isOpen={filtersSheetOpen}
               onClose={() => setFiltersSheetOpen(false)}
               filters={filters}
@@ -1290,6 +1306,7 @@ export default function TrainingPage() {
             />
 
             <TrainingGameWizardModal
+              pt={pt}
               isOpen={wizardOpen}
               onClose={() => setWizardOpen(false)}
               library={TRAINING_LIBRARY}
@@ -1302,6 +1319,7 @@ export default function TrainingPage() {
 
             <TrainingLessonDialog ownerId={authUser?.id} shelfMounted={tab === 'learn'} game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
             <TrainingGamePreviewSheet
+              pt={pt}
               onLearn={game => { setPreviewItem(null); setLessonGame(game); }}
               item={previewItem}
               isFavorite={favoriteIds.has(previewItem?.game.id)}
@@ -1324,24 +1342,24 @@ export default function TrainingPage() {
             {tab === 'progress' && <>
             <div className="sp-finder-progress-actions">
               <Link href="/hub/personal-assistant/leaks?source=training-home" className="sd-button sd-primary">
-                Fix My Leaks
+                {pt ? 'Corrigir meus erros' : 'Fix My Leaks'}
               </Link>
               <button type="button" className="sd-button" disabled={!continueTarget?.game && !heroGame} onClick={() => playGame(continueTarget?.game || heroGame, trainingLobbyReplayFocus(continueTarget))}>
-                {continueTarget?.game ? 'Play Again' : heroGame ? 'Quick Play' : 'Under Review'}
+                {pt ? (continueTarget?.game ? 'Jogar de novo' : heroGame ? 'Jogo rápido' : 'Em revisão') : continueTarget?.game ? 'Play Again' : heroGame ? 'Quick Play' : 'Under Review'}
               </button>
             </div>
             {biggestLeak && (
               <section aria-labelledby="leak-h" className="sp-leak" data-tutorial="leak">
                 <div>
-                  <span className="sp-leak-eyebrow"><AlertTriangle size={12} aria-hidden /> Priority Leak Detected</span>
+                  <span className="sp-leak-eyebrow"><AlertTriangle size={12} aria-hidden /> {pt ? 'Erro prioritário' : 'Priority Leak Detected'}</span>
                   <h2 id="leak-h" className="sp-leak-title">
-                    {biggestLeak.name}
+                    {pt && biggestLeak.name === 'Training Pattern' ? 'Padrão de treino' : biggestLeak.name}
                   </h2>
                   <p className="sp-leak-body">
                     {biggestLeak.spotLabel ? <><b>{biggestLeak.spotLabel}.</b>{' '}</> : null}
-                    {biggestLeak.explanation || 'Review this measured pattern and train the matching decisions.'}
-                    {biggestLeak.sampleCount != null ? <> Evidence: <b>{biggestLeak.sampleCount} Observations</b>.</> : null}
-                    {biggestLeak.errorRatePct != null ? <> Error Rate: <b>{biggestLeak.errorRatePct}%</b>.</> : null}
+                    {biggestLeak.explanation || (pt ? 'Revise esse padrão e treine as decisões correspondentes.' : 'Review this measured pattern and train the matching decisions.')}
+                    {biggestLeak.sampleCount != null ? <> {pt ? 'Observações:' : 'Evidence:'} <b>{biggestLeak.sampleCount}{!pt && ' Observations'}</b>.</> : null}
+                    {biggestLeak.errorRatePct != null ? <> {pt ? 'Erros:' : 'Error Rate:'} <b>{biggestLeak.errorRatePct}%</b>.</> : null}
                   </p>
                 </div>
                 {canStartTrainingGame(biggestLeak.recommendedGame) ? (
@@ -1349,11 +1367,11 @@ export default function TrainingPage() {
                     className="sp-cta sp-cta-secondary sp-cta-warn"
                     onClick={() => playGame(biggestLeak.recommendedGame)}
                   >
-                    <Wrench size={18} aria-hidden /> Train This Spot
+                    <Wrench size={18} aria-hidden /> {pt ? 'Treinar esta situação' : 'Train This Spot'}
                   </button>
                 ) : (
                   <a className="sp-cta sp-cta-secondary sp-cta-warn" href="/hub/training/weakness-scanner">
-                    <Wrench size={18} aria-hidden /> Open Leak Scanner
+                    <Wrench size={18} aria-hidden /> {pt ? 'Analisar erros' : 'Open Leak Scanner'}
                   </a>
                 )}
               </section>
@@ -1361,33 +1379,33 @@ export default function TrainingPage() {
 
             <section className="sd-panel sp-training-section" aria-labelledby="stats-h" data-tutorial="stats">
               <div className="sp-section-head">
-                <h2 id="stats-h" className="sp-section-title">This Week</h2>
-                <a className="sp-section-link" href="/hub/session-history">See History <ArrowRight size={14} aria-hidden /></a>
+                <h2 id="stats-h" className="sp-section-title">{pt ? 'Esta semana' : 'This Week'}</h2>
+                <a className="sp-section-link" href="/hub/session-history">{pt ? 'Ver histórico' : 'See History'} <ArrowRight size={14} aria-hidden /></a>
               </div>
               {!authUser?.id ? (
-                <DataUnavailable
-                  title="Sign In To View Weekly Stats"
-                  message="Weekly Hands, Accuracy, Measured EV, And Streaks Appear After An Authenticated Read."
+                <DataUnavailable pt={pt}
+                  title={pt ? 'Entre para ver suas estatísticas' : 'Sign In To View Weekly Stats'}
+                  message={pt ? 'Veja mãos, acertos, EV e sequências ao entrar.' : 'Weekly Hands, Accuracy, Measured EV, And Streaks Appear After An Authenticated Read.'}
                   alert={false}
                 />
               ) : statsError ? (
-                <DataUnavailable
-                  title="Weekly Stats Are Temporarily Unavailable"
-                  message="We Could Not Verify Your Current Training Statistics. No Placeholder Values Are Shown."
+                <DataUnavailable pt={pt}
+                  title={pt ? 'Estatísticas indisponíveis' : 'Weekly Stats Are Temporarily Unavailable'}
+                  message={pt ? 'Não foi possível verificar suas estatísticas.' : 'We Could Not Verify Your Current Training Statistics. No Placeholder Values Are Shown.'}
                   onRetry={retryStats}
                 />
               ) : (
                 <div className="sp-stats">
                   <Stat
                     icon={Layers}
-                    label="Hands"
+                    label={pt ? 'Mãos' : 'Hands'}
                     loading={statsBusy || !stats}
                     value={stats?.hands_this_week}
                     trend={fmtTrend(stats?.hands_this_week, stats?.hands_last_week)}
                   />
                   <Stat
                     icon={Target}
-                    label="Accuracy"
+                    label={pt ? 'Acertos' : 'Accuracy'}
                     loading={statsBusy || !stats}
                     value={stats?.accuracy_this_week_pct}
                     unit="%"
@@ -1395,7 +1413,7 @@ export default function TrainingPage() {
                   />
                   <Stat
                     icon={TrendingUp}
-                    label="EV Saved"
+                    label={pt ? 'EV poupado' : 'EV Saved'}
                     loading={statsBusy || !stats}
                     value={formatSignedValue(stats?.ev_saved_this_week_bb)}
                     unit="bb"
@@ -1403,7 +1421,7 @@ export default function TrainingPage() {
                   />
                   <Stat
                     icon={Flame}
-                    label="Streak"
+                    label={pt ? 'Sequência' : 'Streak'}
                     loading={statsBusy || !stats}
                     value={stats?.current_streak_days}
                     unit="days"
@@ -1417,8 +1435,8 @@ export default function TrainingPage() {
 
             <section className="sd-panel sp-training-section" aria-labelledby="prog-h" data-tutorial="progress">
               <div className="sp-section-head">
-                <h2 id="prog-h" className="sp-section-title">Progress</h2>
-                <Link className="sp-section-link" href="/hub/training/progress">View Progress <ArrowRight size={14} aria-hidden /></Link>
+                <h2 id="prog-h" className="sp-section-title">{pt ? 'Progresso' : 'Progress'}</h2>
+                <Link className="sp-section-link" href="/hub/training/progress">{pt ? 'Ver progresso' : 'View Progress'} <ArrowRight size={14} aria-hidden /></Link>
               </div>
               {fiveMinuteLeakFix && (
                 <div
@@ -1429,9 +1447,9 @@ export default function TrainingPage() {
                   <div className="sp-arena-quickbar__copy">
                     <span className="sp-arena-quickbar__tag">
                       <Zap size={12} aria-hidden="true" />
-                      {fiveMinuteLeakFix.basis === 'daily-warmup' ? 'Daily Warmup' : 'Practice Again'}
+                      {fiveMinuteLeakFix.basis === 'daily-warmup' ? (pt ? 'Aquecimento diário' : 'Daily Warmup') : (pt ? 'Treinar novamente' : 'Practice Again')}
                     </span>
-                    <span className="sp-arena-quickbar__text">{fiveMinuteLeakFix.title}</span>
+                    <span className="sp-arena-quickbar__text">{pt ? trainingPortugueseTitle(fiveMinuteLeakFix.game.id) : fiveMinuteLeakFix.title}</span>
                   </div>
                   <button
                     type="button"
@@ -1445,21 +1463,21 @@ export default function TrainingPage() {
                     }}
                     onClick={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
                   >
-                    {fiveMinuteLeakFix.basis === 'daily-warmup' ? '10-Question Warmup' : '10-Question Review'}
+                    {fiveMinuteLeakFix.basis === 'daily-warmup' ? (pt ? 'Aquecimento de 10 perguntas' : '10-Question Warmup') : (pt ? 'Revisão de 10 perguntas' : '10-Question Review')}
                   </button>
                 </div>
               )}
               {authUser?.id && !progressLoading && !progressError && (
                 <TrainingSkillReview lang={trainingLang} key={authUser.id} sessions={lifetimeSessions} onLearn={setLessonGame} onPlay={playGame} />
               )}
-              <GradeCard
+              <GradeCard pt={pt}
                 stats={stats}
                 loading={statsBusy}
                 error={statsError}
                 onRetry={retryStats}
                 signedIn={Boolean(authUser?.id)}
               />
-              <ProgressBlock
+              <ProgressBlock pt={pt}
                 sessions={lifetimeSessions}
                 positionAccuracy={positionAccuracy}
                 loading={progressBusy}
@@ -1474,7 +1492,7 @@ export default function TrainingPage() {
             {tab === 'tools' && (
             <section className="sd-panel sp-training-section" aria-labelledby="pro-labs-h" data-pro-labs-discovery="true">
               <div className="sp-section-head">
-                <h2 id="pro-labs-h" className="sp-section-title">Pro Solver Labs &amp; Diagnostic</h2>
+                <h2 id="pro-labs-h" className="sp-section-title">{pt ? 'Solver e diagnóstico' : 'Pro Solver Labs & Diagnostic'}</h2>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                 <Link
@@ -1482,16 +1500,16 @@ export default function TrainingPage() {
                   className="sp-cta sp-cta-secondary"
                   style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textDecoration: 'none', padding: '12px 14px' }}
                 >
-                  <strong>Pro Spot &amp; Range Lab</strong>
-                  <span style={{ fontSize: 12, opacity: 0.85 }}>Node-Lock Diffs, Texture Aggregates &amp; 52-Card Runout Matrix</span>
+                  <strong>{pt ? 'Situações e mãos' : 'Pro Spot & Range Lab'}</strong>
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>{pt ? 'Compare estratégias, texturas e próximas cartas' : 'Node-Lock Diffs, Texture Aggregates & 52-Card Runout Matrix'}</span>
                 </Link>
                 <Link
                   href="/hub/training/diagnostic"
                   className="sp-cta sp-cta-secondary"
                   style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textDecoration: 'none', padding: '12px 14px' }}
                 >
-                  <strong>5-Minute GTO Diagnostic</strong>
-                  <span style={{ fontSize: 12, opacity: 0.85 }}>Measure BB/100 Leak Index &amp; Launch Your 14-Day Study Plan</span>
+                  <strong>{pt ? 'Diagnóstico GTO em 5 minutos' : '5-Minute GTO Diagnostic'}</strong>
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>{pt ? 'Meça erros em BB/100 e comece seu plano de 14 dias' : 'Measure BB/100 Leak Index & Launch Your 14-Day Study Plan'}</span>
                 </Link>
               </div>
             </section>
@@ -1500,7 +1518,7 @@ export default function TrainingPage() {
 
             {tab === 'home' && (
               <details className="sp-finder-directory">
-                <summary>Training Guide And Tools Directory</summary>
+                <summary>{pt ? 'Guia e ferramentas' : 'Training Guide And Tools Directory'}</summary>
                 <HubPageSummary page="training" />
               </details>
             )}
@@ -1514,7 +1532,7 @@ export default function TrainingPage() {
   );
 }
 
-function DataUnavailable({ title, message, onRetry, alert = true, compact = false }) {
+function DataUnavailable({ pt, title, message, onRetry, alert = true, compact = false }) {
   return (
     <div className={`sp-data-unavailable${compact ? ' sp-data-unavailable-compact' : ''}`} role={alert ? 'alert' : 'status'}>
       <AlertTriangle size={18} aria-hidden />
@@ -1524,20 +1542,20 @@ function DataUnavailable({ title, message, onRetry, alert = true, compact = fals
       </div>
       {onRetry && (
         <button type="button" className="sp-data-retry" onClick={onRetry}>
-          Retry
+          {pt ? 'Tentar de novo' : 'Retry'}
         </button>
       )}
     </div>
   );
 }
 
-function GradeCard({ stats, loading, error, onRetry, signedIn }) {
+function GradeCard({ pt, stats, loading, error, onRetry, signedIn }) {
   if (!signedIn) {
     return (
-      <div className="sp-grade-card" aria-label="Training grade requires sign in">
+      <div className="sp-grade-card" aria-label={pt ? 'Entre para ver sua nota' : 'Training grade requires sign in'}>
         <div className="sp-grade-text">
-          <p className="sp-grade-label">Training Grade Requires Sign In</p>
-          <p className="sp-grade-value">Sign In And Finish A Verified Drill To Build Your Grade.</p>
+          <p className="sp-grade-label">{pt ? 'Entre para ver sua nota' : 'Training Grade Requires Sign In'}</p>
+          <p className="sp-grade-value">{pt ? 'Entre e faça um treino verificado para obter sua nota.' : 'Sign In And Finish A Verified Drill To Build Your Grade.'}</p>
         </div>
       </div>
     );
@@ -1545,11 +1563,11 @@ function GradeCard({ stats, loading, error, onRetry, signedIn }) {
 
   if (loading || (!stats && !error)) {
     return (
-      <div className="sp-grade-card" aria-label="Loading current GTO grade" aria-busy="true">
+      <div className="sp-grade-card" aria-label={pt ? 'Carregando nota GTO' : 'Loading current GTO grade'} aria-busy="true">
         <div className="sp-grade-row">
           <div className="sp-grade-letter sp-num sp-skel-text">·</div>
           <div className="sp-grade-text">
-            <p className="sp-grade-label">Current GTO Grade</p>
+            <p className="sp-grade-label">{pt ? 'Nota GTO atual' : 'Current GTO Grade'}</p>
             <p className="sp-grade-value sp-skel-line" />
             <div className="sp-progress sp-skel-block" />
           </div>
@@ -1560,10 +1578,10 @@ function GradeCard({ stats, loading, error, onRetry, signedIn }) {
 
   if (error || !stats) {
     return (
-      <div className="sp-grade-card" aria-label="Training grade temporarily unavailable">
-        <DataUnavailable
-          title="Training Grade Is Temporarily Unavailable"
-          message="Your Verified Grade Could Not Be Loaded."
+      <div className="sp-grade-card" aria-label={pt ? 'Nota indisponível' : 'Training Grade Temporarily Unavailable'}>
+        <DataUnavailable pt={pt}
+          title={pt ? 'Nota indisponível' : 'Training Grade Is Temporarily Unavailable'}
+          message={pt ? 'Não foi possível carregar sua nota.' : 'Your Verified Grade Could Not Be Loaded.'}
           onRetry={onRetry}
           compact
         />
@@ -1583,23 +1601,29 @@ function GradeCard({ stats, loading, error, onRetry, signedIn }) {
   const pct      = hasData ? Math.max(0, Math.min(100, Number(accuracy) || 0)) : 0;
 
   return (
-    <div className="sp-grade-card" aria-label="Current GTO grade">
+    <div className="sp-grade-card" aria-label={pt ? 'Nota GTO atual' : 'Current GTO grade'}>
       <div className="sp-grade-row">
         <div className="sp-grade-letter sp-num">{grade}</div>
         <div className="sp-grade-text">
-          <p className="sp-grade-label">{hasData ? 'Current GTO grade' : 'No graded sessions yet'}</p>
+          <p className="sp-grade-label">{hasData ? (pt ? 'Nota GTO atual' : 'Current GTO grade') : (pt ? 'Nenhuma sessão avaliada' : 'No graded sessions yet')}</p>
           <p className="sp-grade-value">
             {hasData
-              ? `${accuracy}% accuracy · ${hands.toLocaleString()} hands (30d)`
-              : 'Finish a drill to start your grade.'}
+              ? pt ? `${accuracy}% de acertos · ${hands.toLocaleString("pt-BR")} mãos (30 dias)` : `${accuracy}% accuracy · ${hands.toLocaleString()} hands (30d)`
+              : (pt ? 'Conclua um treino para obter sua nota.' : 'Finish a drill to start your grade.')}
           </p>
+          {pt ? (
+          <div className="sp-progress" role="progressbar" aria-label={'Acertos em 30 dias'} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="sp-progress-fill" style={{ width: `${pct}%` }} />
+          </div>
+          ) : (
           <div className="sp-progress" role="progressbar" aria-label="Thirty Day GTO Accuracy" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
             <div className="sp-progress-fill" style={{ width: `${pct}%` }} />
           </div>
+          )}
           {hasData && next && delta && (
             <div className="sp-grade-meta">
               <span>{grade}</span>
-              <span>{delta} {delta === 1 ? 'correct hand' : 'correct hands'} To {next}</span>
+              {pt ? <span>{`Acertos até ${next}: ${delta}`}</span> : <span>{delta} {delta === 1 ? 'correct hand' : 'correct hands'} To {next}</span>}
               <span>{next}</span>
             </div>
           )}
@@ -1732,22 +1756,22 @@ function GameCardNew({ game, isFirstCard = false, variantOverride = null, progre
  * /api/training/get-sessions and /api/training/analytics; scores are
  * score_scale-normalized server-side (gtow_score_signed, -100..+100).
  */
-function ProgressBlock({ sessions, positionAccuracy, loading, signedIn, error, onRetry }) {
+function ProgressBlock({ pt, sessions, positionAccuracy, loading, signedIn, error, onRetry }) {
   if (!signedIn) {
     return (
       <div className="sp-progress sp-progress-blank">
-        <span className="sp-progress-note">Sign In And Finish A Drill To Start Building Your Progress History.</span>
+        <span className="sp-progress-note">{pt ? 'Entre e conclua um treino para iniciar seu histórico.' : 'Sign In And Finish A Drill To Start Building Your Progress History.'}</span>
       </div>
     );
   }
   if (loading || (!error && (sessions === null || positionAccuracy === null))) {
-    return <div className="sp-progress" aria-busy="true"><span className="sp-progress-note">Loading Progress…</span></div>;
+    return <div className="sp-progress" aria-busy="true"><span className="sp-progress-note">{pt ? 'Carregando progresso…' : 'Loading Progress…'}</span></div>;
   }
   if (error || !Array.isArray(sessions) || !isRecord(positionAccuracy)) {
     return (
-      <DataUnavailable
-        title="Progress History Is Temporarily Unavailable"
-        message="We Could Not Verify Your Sessions And Position Analytics. No Empty-History Result Is Assumed."
+      <DataUnavailable pt={pt}
+        title={pt ? 'Histórico indisponível' : 'Progress History Is Temporarily Unavailable'}
+        message={pt ? 'Não foi possível verificar suas sessões e posições.' : 'We Could Not Verify Your Sessions And Position Analytics. No Empty-History Result Is Assumed.'}
         onRetry={onRetry}
       />
     );
@@ -1756,7 +1780,7 @@ function ProgressBlock({ sessions, positionAccuracy, loading, signedIn, error, o
   if (rows.length === 0) {
     return (
       <div className="sp-progress sp-progress-blank">
-        <span className="sp-progress-note">No Sessions Yet - Finish A Drill And Your Score Trend, Position Accuracy And History Will Build Here.</span>
+        <span className="sp-progress-note">{pt ? 'Conclua um treino para ver seus resultados e acertos por posição.' : 'No Sessions Yet - Finish A Drill And Your Score Trend, Position Accuracy And History Will Build Here.'}</span>
       </div>
     );
   }
@@ -1792,17 +1816,17 @@ function ProgressBlock({ sessions, positionAccuracy, loading, signedIn, error, o
     <div className="sp-progress">
       <div className="sp-progress-grid">
         <div>
-          <div className="sp-progress-label">Verified Signed Score · Last {chrono.length} Sessions</div>
-          {sparkData.length > 0 ? <Sparkline data={sparkData} /> : <div className="sp-progress-note">No Verified Signed Scores Recorded Yet.</div>}
+          <div className="sp-progress-label">{pt ? `Resultado verificado · Últimas sessões: ${chrono.length}` : <>Verified Signed Score · Last {chrono.length} Sessions</>}</div>
+          {sparkData.length > 0 ? <Sparkline data={sparkData} /> : <div className="sp-progress-note">{pt ? 'Ainda não há resultados verificados.' : 'No Verified Signed Scores Recorded Yet.'}</div>}
           <div className="sp-progress-meta">
             Latest <b className="sp-num">{scoreRows.length > 0 ? fmtScore(signedScore(scoreRows[0])) : '-'}</b>
             {scoreRows[0]?.created_at ? ` · ${new Date(scoreRows[0].created_at).toLocaleDateString()}` : ''}
           </div>
         </div>
         <div>
-          <div className="sp-progress-label">Accuracy By Position · Lifetime</div>
+          <div className="sp-progress-label">{pt ? 'Acertos por posição' : 'Accuracy By Position · Lifetime'}</div>
           {posRows.length === 0 ? (
-            <div className="sp-progress-note">No Per-Position Data Recorded Yet.</div>
+            <div className="sp-progress-note">{pt ? 'Ainda não há dados por posição.' : 'No Per-Position Data Recorded Yet.'}</div>
           ) : posRows.map(r => {
             const acc = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
             return (
@@ -1817,7 +1841,7 @@ function ProgressBlock({ sessions, positionAccuracy, loading, signedIn, error, o
         </div>
       </div>
 
-      <div className="sp-progress-label" style={{ marginTop: 14 }}>Recent Sessions</div>
+      <div className="sp-progress-label" style={{ marginTop: 14 }}>{pt ? 'Sessões recentes' : 'Recent Sessions'}</div>
       <ul className="sp-plist">
         {rows.slice(0, 6).map((r, i) => {
           const score = signedScore(r);
@@ -1830,7 +1854,7 @@ function ProgressBlock({ sessions, positionAccuracy, loading, signedIn, error, o
           return (
           <li key={r.id || i} className="sp-plist-row">
             <span className="sp-plist-date">{r.created_at ? new Date(r.created_at).toLocaleDateString() : '-'}</span>
-            <span className="sp-plist-game">{r.game_name || r.game_id || 'Training'}</span>
+            <span className="sp-plist-game">{(pt && trainingPortugueseTitle(r.game_id)) || r.game_name || r.game_id || 'Training'}</span>
             <span className="sp-plist-score sp-num" style={{ color: score === null ? 'var(--sp-fg-faint)' : score >= 50 ? 'var(--sp-good)' : score >= 0 ? '#86daff' : 'var(--sp-bad)' }}>
               {fmtScore(score)}
             </span>

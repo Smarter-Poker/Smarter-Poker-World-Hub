@@ -2001,7 +2001,7 @@ function TrainingResultPopupModal({
                         type="button"
                         data-training-raw-control="true"
                         data-result-peek-table="true"
-                        aria-label="Close Result And View Table"
+                        aria-label={portugueseFlop ? 'Fechar resultado e ver a mesa' : 'Close Result And View Table'}
                         onClick={() => onTogglePeekTable?.(true)}
                         style={{
                             minHeight: 44,
@@ -2021,7 +2021,7 @@ function TrainingResultPopupModal({
                         }}
                     >
                         <Eye size={15} aria-hidden="true" />
-                        <span>Table</span>
+                        <span>{portugueseFlop ? 'Mesa' : 'Table'}</span>
                     </button>
                 </div>
 
@@ -2826,7 +2826,7 @@ function TrainingResultPopupModal({
                                             whiteSpace: 'nowrap',
                                         }}
                                     >
-                                        Play Through This Hand
+                                        {portugueseFlop ? 'Rever a mão' : 'Play Through This Hand'}
                                     </button>
                                 </div>
                             )}
@@ -2857,7 +2857,7 @@ function TrainingResultPopupModal({
                                         }}
                                     >
                                         <RotateCcw size={16} aria-hidden="true" />
-                                        <span>Retry</span>
+                                        <span>{portugueseFlop ? 'Repetir' : 'Retry'}</span>
                                     </button>
                                 )}
                                 <button
@@ -2889,7 +2889,9 @@ function TrainingResultPopupModal({
                                         boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 18px rgba(6, 72, 184, 0.42)',
                                     }}
                                 >
-                                    <span>{isMultiStreetActive ? 'Continue Hand' : questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}</span>
+                                    <span>{portugueseFlop
+                                        ? (isMultiStreetActive ? 'Continuar' : questionNumber >= totalQuestions ? 'Ver resultados' : 'Próxima')
+                                        : isMultiStreetActive ? 'Continue Hand' : questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}</span>
                                     <ArrowRight size={19} aria-hidden="true" />
                                 </button>
                             </div>
@@ -4122,6 +4124,8 @@ function UniversalDynamicTable({
                         heroPosition,
                         selectedAnswer,
                         correctAnswer: question?.correctAnswer,
+                        selectedLabel: question?.options?.find(option => option?.id === selectedAnswer)?.text,
+                        correctLabel: question?.options?.find(option => option?.id === question?.correctAnswer)?.text,
                         classification: moveClassification,
                         evLoss,
                         evLossMeasured,
@@ -10604,7 +10608,12 @@ function UniversalDynamicTable({
                             whiteSpace: 'nowrap', zIndex: 5,
                         }}
                     >
-                        {answerSaveState === 'saving' ? 'Grading Your Answer…'
+                        {lessonLanguage === 'pt'
+                          ? (answerSaveState === 'saving' ? 'Avaliando…'
+                            : answerSaveState === 'loading-hand' ? 'Carregando mão…'
+                            : answerSaveState === 'error' ? 'Resposta pendente'
+                            : foldProtectionPendingOptionId ? 'Confirme a desistência' : 'Sua vez')
+                          : answerSaveState === 'saving' ? 'Grading Your Answer…'
                           : answerSaveState === 'loading-hand' ? 'Loading Fresh Hand…'
                           : answerSaveState === 'error' ? 'Answer Awaiting Recovery'
                           : foldProtectionPendingOptionId ? 'TAP FOLD AGAIN TO CONFIRM' : 'YOUR ACTION'}
@@ -11195,7 +11204,9 @@ function UniversalDynamicTable({
                                             cursor: 'pointer', letterSpacing: 0.5, marginTop: 4,
                                         }}
                                     >
-                                        Review {sessionMistakesListRef.current.length} Mistake{sessionMistakesListRef.current.length > 1 ? 's' : ''}
+                                        {lessonLanguage === 'pt'
+                                            ? 'Revisar erros (' + sessionMistakesListRef.current.length + ')'
+                                            : <>Review {sessionMistakesListRef.current.length} Mistake{sessionMistakesListRef.current.length > 1 ? 's' : ''}</>}
                                     </motion.button>
                                 )}
                                 <button
@@ -11414,6 +11425,7 @@ function UniversalDynamicTable({
             {showMistakeReview && (
                 <ArenaMistakeReviewModal
                     open={showMistakeReview}
+                    pt={lessonLanguage === 'pt'}
                     mistakes={sessionMistakesListRef.current || []}
                     currentIndex={mistakeReviewIndex}
                     onChangeIndex={setMistakeReviewIndex}

@@ -1,4 +1,4 @@
-import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
+import { lobbyLabel, lobbyName, canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import Link from 'next/link';
 import { ChevronDown, Grid2X2, List, Timer, History, Wand2 } from 'lucide-react';
 import styles from './TrainingLobby.module.css';
@@ -16,6 +16,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function TrainingSortBar({
+  pt,
   filters,
   onSortChange,
   filteredCount,
@@ -34,10 +35,10 @@ export default function TrainingSortBar({
     <div className={styles.resultTools}>
       <div className={styles.sortBar}>
         <span className={styles.resultCount} role="status" aria-live="polite">
-          {count == null ? 'Favorites' : `${count} ${count === 1 ? 'Game' : 'Games'}`}
+          {pt ? (count == null ? 'Favoritos' : `${count} ${count === 1 ? 'jogo' : 'jogos'}`) : count == null ? 'Favorites' : `${count} ${count === 1 ? 'Game' : 'Games'}`}
         </span>
         <label className={styles.sortSelect}>
-          <span className={styles.srOnly}>Sort Training Games</span>
+          <span className={styles.srOnly}>{pt ? 'Ordenar jogos' : 'Sort Training Games'}</span>
           <select
             value={`${filters.sortKey}:${filters.sortDir}`}
             onChange={(event) => {
@@ -45,7 +46,7 @@ export default function TrainingSortBar({
               onSortChange(key, direction);
             }}
           >
-            {SORT_OPTIONS.map((option) => <option key={`${option.key}:${option.dir}`} value={`${option.key}:${option.dir}`}>{option.label}</option>)}
+            {SORT_OPTIONS.map((option) => <option key={`${option.key}:${option.dir}`} value={`${option.key}:${option.dir}`}>{pt ? lobbyLabel(option.label) : option.label}</option>)}
           </select>
           <ChevronDown size={20} aria-hidden="true" />
         </label>
@@ -55,11 +56,11 @@ export default function TrainingSortBar({
           data-training-game-wizard-trigger="true"
           onClick={() => onOpenGameWizard?.()}
         >
-          <Wand2 size={18} aria-hidden="true" /><span>Game Wizard</span>
+          <Wand2 size={18} aria-hidden="true" /><span>{pt ? 'Escolha guiada' : 'Game Wizard'}</span>
         </button>}
-        <div className={styles.viewSwitch} role="group" aria-label="Game Layout">
-          <button type="button" className={`${styles.chromeButton} ${styles.iconButton}`} aria-label="Grid View" aria-pressed={viewMode === 'grid'} data-training-view="grid" onClick={() => onViewModeChange?.('grid')}><Grid2X2 size={22} aria-hidden="true" /></button>
-          <button type="button" className={`${styles.chromeButton} ${styles.iconButton}`} aria-label="List View" aria-pressed={viewMode === 'list'} data-training-view="list" onClick={() => onViewModeChange?.('list')}><List size={24} aria-hidden="true" /></button>
+        <div className={styles.viewSwitch} role="group" aria-label={pt ? 'Visualização' : 'Game Layout'}>
+          <button type="button" className={`${styles.chromeButton} ${styles.iconButton}`} aria-label={pt ? 'Grade' : 'Grid View'} aria-pressed={viewMode === 'grid'} data-training-view="grid" onClick={() => onViewModeChange?.('grid')}><Grid2X2 size={22} aria-hidden="true" /></button>
+          <button type="button" className={`${styles.chromeButton} ${styles.iconButton}`} aria-label={pt ? 'Lista' : 'List View'} aria-pressed={viewMode === 'list'} data-training-view="list" onClick={() => onViewModeChange?.('list')}><List size={24} aria-hidden="true" /></button>
         </div>
       </div>
       <div className={styles.utilityRow}>
@@ -70,12 +71,12 @@ export default function TrainingSortBar({
           data-training-warmup="true"
           data-top-detected-leak-cta={detected ? 'true' : undefined}
           data-leak-basis={fiveMinuteLeakFix?.basis}
-          title={fiveMinuteLeakFix?.title}
+          title={pt ? lobbyName(warmupGame) : fiveMinuteLeakFix?.title}
           onClick={() => warmupGame && onPlayGame?.(warmupGame, fiveMinuteLeakFix?.overrides)}
         >
-          <Timer size={23} aria-hidden="true" /><span>{!warmupGame ? 'Under Review' : detected ? '10-Question Review' : '10-Question Warmup'}</span>
+          <Timer size={23} aria-hidden="true" /><span>{pt ? (!warmupGame ? 'Em revisão' : detected ? 'Revisão de 10 questões' : 'Aquecimento de 10 questões') : !warmupGame ? 'Under Review' : detected ? '10-Question Review' : '10-Question Warmup'}</span>
         </button>
-        <Link href="/hub/session-history" className={styles.chromeButton}><History size={24} aria-hidden="true" /><span>History</span></Link>
+        <Link href="/hub/session-history" className={styles.chromeButton}><History size={24} aria-hidden="true" /><span>{pt ? 'Histórico' : 'History'}</span></Link>
       </div>
     </div>
   );

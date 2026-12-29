@@ -13,7 +13,8 @@ function formatMoreAnswers(n) {
   return `${count.toLocaleString()} More ${unit}`;
 }
 
-export default function TrainingLeaderboardProgress({ initialEntry = undefined }) {
+export default function TrainingLeaderboardProgress({
+  pt, initialEntry = undefined }) {
   const [entry, setEntry] = useState(initialEntry ?? null);
 
   useEffect(() => {
@@ -71,20 +72,20 @@ export default function TrainingLeaderboardProgress({ initialEntry = undefined }
       <div className={styles.leaderboardProgressHead}>
         <div>
           <h3 id="lobby-leaderboard-qual-title" className={styles.leaderboardProgressTitle}>
-            Leaderboard Qualification
+            {pt ? 'Como entrar no ranking' : 'Leaderboard Qualification'}
           </h3>
           <p className={styles.leaderboardProgressSub}>
-            {answered.toLocaleString()} / {minQuestions.toLocaleString()} Verified · {formatMoreAnswers(remaining)} To Rank
+            {pt ? `${answered} / ${minQuestions} verificadas · Restam ${remaining}` : <>{answered.toLocaleString()} / {minQuestions.toLocaleString()} Verified · {formatMoreAnswers(remaining)} To Rank</>}
           </p>
         </div>
         <Link href="/hub/training/leaderboard" className={`${styles.chromeButton} ${styles.leaderboardProgressLink}`}>
-          View Leaderboard
+          {pt ? 'Ver ranking' : 'View Leaderboard'}
         </Link>
       </div>
       <div
         className={styles.leaderboardProgressTrack}
         role="progressbar"
-        aria-label="Leaderboard Qualification Progress"
+        aria-label={pt ? 'Progresso para entrar no ranking' : 'Leaderboard Qualification Progress'}
         aria-valuenow={answered}
         aria-valuemin={0}
         aria-valuemax={minQuestions}
