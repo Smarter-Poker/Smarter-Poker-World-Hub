@@ -3571,6 +3571,12 @@
       "sha256": "b2498f1f5082ed457958cfc886faba215318c171d5d9ff8fc918cac6661b290c",
       "installedVersion": "20261229130817",
       "installedName": "pnm_operator_door_times"
+    },
+    {
+      "path": "supabase/migrations/20261229134100_home_game_offer_guest_privacy.sql",
+      "sha256": "7b0e68f87ebde7090f527679e44d86c0c24fbc1ce044b03519a047a31cb858dc",
+      "installedVersion": "20261229134623",
+      "installedName": "home_game_offer_guest_privacy"
     }
   ]
 }
