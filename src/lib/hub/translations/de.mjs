@@ -181,8 +181,8 @@ cutTitle|Meine Kurzwege anpassen
 cutBoxes|Blaue Felder
 cutLeft|Linkes Feld
 cutRight|Rechtes Feld
-cutAutoLeft|Automatisch: der Club, in dem du zuletzt gespielt hast
-cutAutoRight|Automatisch: dein Turnier oder der nächste Free Buy
+cutAutoLeft|Automatisch: KINGS CLUB bei Mitgliedschaft
+cutAutoRight|Automatisch: dein Turnier oder das nächste Event
 cutNone|Nichts
 cutSeat|Das linke Feld führt dich zu deinem Tisch, solange du einen Platz hast, und kurz vor dem Start zu deinem Turnier.
 cutRow|Untere Reihe ({0} von {1} angeheftet)
@@ -224,17 +224,10 @@ toolCarousel|Karussellansicht
 toolGrid|Rasteransicht
 toolCards|Alle Hub-Karten
 toolExplore|Alle Funktionen ansehen
-gTables1|{0} Tisch
-gTables|{0} Tische
-gUnion1|{0} Union-Tisch
-gUnion|{0} Union-Tische
-gUnionShort|{0} Union
-gSeats1|{0} freier Platz
-gSeats|{0} freie Plätze
-gOpen1|{0} frei
-gOpen|{0} frei
-gWait|Warteliste offen
-gWaitShort|Warteliste
+gCash1|{0} Cash Game
+gCash|{0} Cash Games
+gPlayers1|{0} Spieler
+gPlayers|{0} Spieler
 gLobby|Öffne deine Club-Lobby
 gMinutes1|In {0} Minute
 gMinutes|In {0} Minuten
@@ -254,7 +247,7 @@ gFirstHint|Du hast {0} Chips · {1}
 gMyClub|Mein Club
 gJoin|Tritt deinem ersten Club bei
 gJoinHint|Clubcode? Hier starten
-gFree|Nächster Free Buy
+gEvent|Nächstes Event
 gPage|Seite öffnen
 gRoom|Raum öffnen
 gProfile|Profil öffnen

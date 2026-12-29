@@ -5,7 +5,11 @@ import { GAMES_STALE } from '../lib/hub/shortcuts.mjs';
 const FRESH_MS = 60000;
 
 /** Live games for one signed-in player. A failed read shows nothing, never an old seat count. */
-export function useHubGames(userId) {
+export function useHubGames(userId, { left = '', right = '' } = {}) {
+    const params = new URLSearchParams();
+    if (left.startsWith('club:')) params.set('left', left.slice(5));
+    if (right.startsWith('club:')) params.set('right', right.slice(5));
+    const url = '/api/hub/my-games' + (params.toString() ? '?' + params : '');
     const [state, setState] = useState(/** @type {any} */ (null));
     useEffect(() => {
         if (!userId) { setState(null); return undefined; }
@@ -18,7 +22,7 @@ export function useHubGames(userId) {
             try {
                 const token = getAccessToken();
                 if (!token) return;
-                const response = await fetch('/api/hub/my-games', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+                const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
                 if (response.ok) games = await response.json();
             } catch { /* Offline: the strip steps aside. */ }
             if (live && turn === asked && getAuthUserId() === userId) setState(games && { userId, games });
@@ -31,6 +35,6 @@ export function useHubGames(userId) {
         const again = () => { asked = 0; read(); };
         window.addEventListener(GAMES_STALE, again);
         return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', read); window.removeEventListener(GAMES_STALE, again); };
-    }, [userId]);
+    }, [userId, url]);
     return state && state.userId === userId ? state.games : null;
 }

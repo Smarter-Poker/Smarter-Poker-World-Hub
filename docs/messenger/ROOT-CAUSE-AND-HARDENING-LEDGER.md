@@ -622,3 +622,11 @@ existing conversation through its authorized resolver. Reply choices only
 fill an empty draft. Existing pins and read receipts remain authoritative.
 The Messenger deposit threads and typed text tests guard these boundaries,
 including spoofed metadata, blocked peers, duplicate requests and contrast.
+
+## 2026-12-29 Critical alerts
+
+Official messages disable the ordinary action menu. Only structured incidents
+and routed reports had their own Delete button. MessageBubble now gives
+received critical_page and chip_dump_review alerts from the verified sender
+the same account-only Delete. messenger-reliability-incident-controls.test.mjs
+renders both kinds and rejects spoofed, temporary and deleted messages.

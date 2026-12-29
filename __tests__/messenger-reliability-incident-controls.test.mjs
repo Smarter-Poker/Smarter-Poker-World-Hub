@@ -159,6 +159,19 @@ test('the heading shows the sent time, actions precede the body, and Delete foll
     assert.deepEqual(deletes, []); // rendering never deletes
 });
 
+test('received critical pages and chip reviews have just one account-only Delete, without incident actions', () => {
+    for (const kind of ['critical_page', 'chip_dump_review']) {
+        const alert = message({ media_metadata: { kind }, content: kind === 'critical_page' ? 'CRITICAL ALERT\nRefresh' : 'CRITICAL: Possible Chip Dump' });
+        const render = (change = {}) => bubble({ ...alert, ...change }, false, { onDelete: () => assert.fail('render must never delete') });
+        const html = render();
+        assert.equal(html.match(/data-testid="delete-reliability-message"/g)?.length, 1);
+        assert.doesNotMatch(html, /open-incident|copy-agent-handoff/);
+        for (const change of [{ sender_id: OTHER }, { is_deleted: true }, { id: 'temp-1' }, { media_metadata: null }]) {
+            assert.doesNotMatch(render(change), /delete-reliability-message/);
+        }
+    }
+});
+
 test('Delete hides the message for this account only, through the acknowledged route', () => {
     const bubbleSource = source('../src/components/messenger/MessageBubble.js');
     assert.match(bubbleSource, /onDelete=\{typeof onDelete === 'function' && !String\(message\.id\)\.startsWith\('temp-'\)\s*\? \(\) => onDelete\(message\.id, 'for_me'\) : null\}/);
@@ -414,7 +427,7 @@ test('the page reads with the browser session only and names itself before anyth
     assert.equal(fs.existsSync(new URL('../pages/api/reliability', import.meta.url)), false);
 
     const bubbleSource = source('../src/components/messenger/MessageBubble.js');
-    assert.match(bubbleSource, /const controls = reliabilityIncidentControls\(message\);\s*if \(!controls\) return null;/);
+    assert.match(bubbleSource, /const controls = reliabilityIncidentControls\(message\);\s*if \(!controls && !critical\) return null;/);
     assert.equal(bubbleSource.match(/<ReliabilityIncidentControls/g).length, 1);
 
     // Product copy in the new surfaces carries no em dash.

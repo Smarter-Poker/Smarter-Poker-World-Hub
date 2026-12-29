@@ -12,20 +12,20 @@ const club = { id: 'c1', name: 'KINGS CLUB' };
 const at = (...time) => new Date(...time).toISOString();
 
 test('a held seat comes before everything, then the club, then a first club', () => {
-  assert.deepEqual(gamesStrip({ club, tables: 4, seats: 9, seat: { id: 't 1', name: 'NLH 1/2' } }, now),
+  assert.deepEqual(gamesStrip({ club, cashGames: 4, players: 9, seat: { id: 't 1', name: 'NLH 1/2' } }, now),
     { kind: 'seat', main: { href: '/hub/club-arena/table/t%201', title: 'Back To Your Table', detail: 'NLH 1/2' } });
-  const strip = gamesStrip({ club, tables: 4, seats: 1, freeBuy: { id: 'f1', startsAt: at(2026, 11, 22, 13, 30) } }, now);
-  assert.deepEqual(strip.main, { href: '/hub/club-arena/clubs/c1', title: 'KINGS CLUB', detail: '4 Tables · 1 Open Seat', brief: '4 Tables · 1 Open' });
-  assert.deepEqual(strip.side, { href: '/hub/club-arena/tournaments/f1', title: 'Next Free Buy', detail: '1:30 PM' });
-  assert.equal(gamesStrip({ club: null, tables: 0, seats: 0 }, now).kind, 'join');
+  const strip = gamesStrip({ club, cashGames: 4, players: 1, nextEvent: { id: 'f1', startsAt: at(2026, 11, 22, 13, 30) } }, now);
+  assert.deepEqual(strip.main, { href: '/hub/club-arena/clubs/c1', title: 'KINGS CLUB', detail: '4 Cash Games · 1 Player', counts: true });
+  assert.deepEqual(strip.side, { href: '/hub/club-arena/tournaments/f1', title: 'Next Event', detail: '1:30 PM' });
+  assert.equal(gamesStrip({ club: null, cashGames: 0, players: 0 }, now).kind, 'join');
 });
 
 test('it never invents games: full, empty, late and unreadable answers all say something true', () => {
-  assert.equal(gamesStrip({ club, tables: 1, seats: 0 }, now).main.detail, '1 Table · Waiting List Open');
-  assert.equal(gamesStrip({ club, tables: 0, seats: 0 }, now).main.detail, 'Open Your Club Lobby');
-  assert.equal(gamesStrip({ club, tables: 'x', seats: -3 }, now).main.detail, 'Open Your Club Lobby');
-  assert.equal(gamesStrip({ club, freeBuy: { id: 'f', startsAt: at(2026, 11, 22, 8) } }, now).side, undefined);
-  assert.equal(gamesStrip({ club, freeBuy: { id: 'f', startsAt: 'soon' } }, now).side, undefined);
+  assert.equal(gamesStrip({ club, cashGames: 1, players: 0 }, now).main.detail, '1 Cash Game · 0 Players');
+  assert.equal(gamesStrip({ club, cashGames: 0, players: 0 }, now).main.detail, '0 Cash Games · 0 Players');
+  assert.equal(gamesStrip({ club, cashGames: 'x', players: -3 }, now).main.detail, 'Open Your Club Lobby');
+  assert.equal(gamesStrip({ club, nextEvent: { id: 'f', startsAt: at(2026, 11, 22, 8) } }, now).side, undefined);
+  assert.equal(gamesStrip({ club, nextEvent: { id: 'f', startsAt: 'soon' } }, now).side, undefined);
   for (const nothing of [null, undefined, 'x']) assert.equal(gamesStrip(nothing, now).kind, 'arena');
   assert.equal(startsIn(at(2026, 11, 22, 9, 12), now), 'In 12 Minutes');
   assert.equal(startsIn(at(2026, 11, 22, 9, 1), now), 'In 1 Minute');
@@ -33,7 +33,7 @@ test('it never invents games: full, empty, late and unreadable answers all say s
 });
 
 test('every word the strip shows starts with a capital', () => {
-  for (const games of [null, { club: null }, { club, tables: 2, seats: 0 }, { club }, { seat: { id: 'x' } }, { club, tables: 1, seats: 2, freeBuy: { id: 'f', startsAt: at(2026, 11, 22, 9, 5) } }]) {
+  for (const games of [null, { club: null }, { club, cashGames: 2, players: 0 }, { club }, { seat: { id: 'x' } }, { club, cashGames: 1, players: 2, nextEvent: { id: 'f', startsAt: at(2026, 11, 22, 9, 5) } }]) {
     const { main, side } = gamesStrip(games, now);
     for (const text of [main.title, main.detail, side?.title, side?.detail].filter(Boolean)) {
       for (const word of text.split(/[\s-]+/)) assert.match(word, /^[A-Z0-9·?]/, text);
@@ -70,6 +70,47 @@ test('games are read for the verified session only', async () => {
   assert.equal(asked.length, 1);
   const down = { rpc: async () => ({ error: {} }) };
   assert.equal((await call('pages/api/hub/my-games.js', { session: { user }, db: down })).statusCode, 503);
+});
+
+test('KINGS defaults ahead of recent play and a selected club supplies both its counts and event', async () => {
+  const kings = { id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', name: 'KINGS CLUB' };
+  const other = { id: randomUUID(), name: 'Second' };
+  const session = { user: { id: randomUUID(), role: 'authenticated' } };
+  const filters = [];
+  const db = {
+    rpc: async name => ({ data: name === 'hub_my_games' ? { club: other, clubs: [other, kings], freeBuy: { id: 'wrong' } } : null }),
+    from(table) {
+      let scope = '';
+      const query = {
+        select() { return this; }, not() { return this; }, eq() { return this; }, is() { return this; }, in() { return this; },
+        order() { return this; }, limit() { return this; }, gt() { return this; },
+        or(value) { filters.push(value); if (value.startsWith('club_id.')) scope = value; return this; },
+        then(done) {
+          const second = scope.includes(other.id);
+          const seats = { table_seats: [{ user_id: 'p' }, { user_id: 'q' }] };
+          done({ data: table === 'union_clubs' ? [{ union_id: 'shared' }]
+            : table === 'cash_games' ? second ? [{ tables: [seats, seats] }, { tables: [{ lifecycle: 'closed', table_seats: [{ user_id: 'old' }] }] }] : []
+            : [{ id: second ? 'paid' : 'free', start_time: at(2026, 11, 22, 9, 10) }] });
+        },
+      };
+      return query;
+    },
+  };
+  const { body } = await call('pages/api/hub/my-games.js', { session, db, req: { query: { left: other.id, right: 'foreign' } } });
+  assert.equal(body.club.id, kings.id);
+  assert.equal(body.clubs[0].id, kings.id);
+  assert.equal(gamesStrip(body, now).main.detail, '0 Cash Games · 0 Players');
+  assert.equal(body.live.foreign, undefined);
+  assert.ok(filters.includes('club_id.eq.' + other.id + ',union_id.eq.shared'));
+  assert.ok(filters.every(f => !f.includes('foreign')));
+  const left = { kind: 'club', id: 'club:' + other.id, label: other.name, href: '/second' };
+  const { main, side } = gamesStrip(body, now, { left });
+  assert.equal(main.detail, '1 Cash Game · 2 Players');
+  assert.equal(side.title, 'Next Event');
+  assert.equal(side.href, '/hub/club-arena/tournaments/paid');
+  assert.ok(!JSON.stringify(body).includes('user_id'));
+  delete body.live[other.id].nextEvent;
+  assert.equal(gamesStrip(body, now, { left }).side, undefined);
 });
 
 test('a switch turns one known feature off, and an unreadable list leaves the Hub whole', async () => {

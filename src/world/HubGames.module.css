@@ -39,11 +39,12 @@
     .strip a { padding: 0 6px; }
 }
 
-/* Phones: '14 Tables · 38 Open' reads whole; a clipped word does not. */
-.strip .brief { display: none; }
-@media (max-width: 430px) {
-    .strip .full { display: none; }
-    .strip .brief { display: block; }
+/* Let both totals fit even when two clubs share the strip. */
+.strip .counts {
+    white-space: normal;
+    text-wrap: balance;
+    font-size: clamp(11px, 3.25vw, 14px);
+    line-height: 1.05;
 }
 
 /* The rail hides its reserved slot on short landscape screens. */
