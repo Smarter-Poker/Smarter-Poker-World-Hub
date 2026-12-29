@@ -735,17 +735,18 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   const statePayload = JSON.parse(stateRpc.result.content[0].text);
   assert.equal(statePayload.canonical_url, 'https://smarter.poker/guides/charity-poker-by-state/michigan');
 
-  // 2. /start/bar-league bypasses redditStart edge middleware & all 7 /start/* pages use firstTouchMetadata fallback
+  // 2. /start/bar-league bypasses redditStart edge middleware & all 7 /start/* funnels use firstTouchMetadata fallback
   const { isStartDocumentPath } = await import('../src/lib/redditStart/paths.mjs');
   assert.equal(isStartDocumentPath('/start/bar-league'), false);
+  assert.equal(existsSync(join(REPO_ROOT, 'pages/start/index.js')), false, 'dead shadowed pages/start/index.js must remain removed');
   const startVerticalFiles = [
-    'pages/start/home-game.js',
+    'src/components/growth/clients/HomeGameStartClient.jsx',
     'pages/start/poker-club.js',
-    'pages/start/charity-poker.js',
-    'pages/start/play-online.js',
-    'pages/start/casino-vendor.js',
-    'pages/start/campus-league.js',
-    'pages/start/bar-league.js',
+    'src/components/growth/clients/CharityPokerStartClient.jsx',
+    'src/components/growth/clients/PlayOnlineStartClient.jsx',
+    'src/components/growth/clients/CasinoVendorStartClient.jsx',
+    'src/components/growth/clients/CampusLeagueStartClient.jsx',
+    'src/components/growth/clients/BarLeagueStartClient.jsx',
   ];
   assert.equal(startVerticalFiles.length, 7);
   for (const rel of startVerticalFiles) {
@@ -754,15 +755,37 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
     assert.ok(src.includes('resolveGrowthAttributionUtms'), `${rel} must resolve UTMs via resolveGrowthAttributionUtms`);
   }
 
+  // 2b. Server webpack V8 heap guard: heavy interactive growth pages stay thin SSR shells with ssr: false client chunks
+  const ssrShellPages = [
+    'pages/admin/growth-leads.js',
+    'pages/tv/[code].js',
+    'pages/table-tent/[code].js',
+    'pages/table-scan/[code].js',
+    'pages/charity/[slug].js',
+    'pages/start/home-game.js',
+    'pages/start/charity-poker.js',
+    'pages/start/play-online.js',
+    'pages/start/bar-league.js',
+    'pages/start/casino-vendor.js',
+    'pages/start/campus-league.js',
+  ];
+  assert.equal(ssrShellPages.length, 11);
+  for (const rel of ssrShellPages) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.includes('ssr: false'), `${rel} must isolate heavy interactive UI behind next/dynamic ssr: false`);
+    assert.ok(src.split('\n').length <= 320, `${rel} SSR shell must stay <= 320 lines to protect the 4,096 MB server webpack V8 heap`);
+  }
+
   // 3. True SSR unfurling (getServerSideProps) on /charity/[slug] & /table-scan/[code], plus new /tv/[code] and /league/[code]
   const charitySsrSrc = readFileSync(join(REPO_ROOT, 'pages/charity/[slug].js'), 'utf8');
   assert.ok(charitySsrSrc.includes('export async function getServerSideProps'), 'pages/charity/[slug].js must export getServerSideProps');
   assert.ok(charitySsrSrc.includes('notFound: true'), 'pages/charity/[slug].js must return true HTTP 404 for unknown slugs');
 
   const scanSsrSrc = readFileSync(join(REPO_ROOT, 'pages/table-scan/[code].js'), 'utf8');
+  const scanClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TableScanClient.jsx'), 'utf8');
   assert.ok(scanSsrSrc.includes('export async function getServerSideProps'), 'pages/table-scan/[code].js must export getServerSideProps');
   assert.ok(scanSsrSrc.includes('/api/og/table-invite'), 'pages/table-scan/[code].js must emit dynamic table-invite OG image');
-  assert.ok(scanSsrSrc.includes('solveChop'), 'pages/table-scan/[code].js must wire Final-Table ICM/Chip-Chop drawer');
+  assert.ok(scanClientSrc.includes('solveChop'), 'TableScanClient.jsx must wire Final-Table ICM/Chip-Chop drawer');
 
   assert.equal(existsSync(join(REPO_ROOT, 'pages/tv/[code].js')), true);
   assert.equal(existsSync(join(REPO_ROOT, 'pages/league/[code].js')), true);
