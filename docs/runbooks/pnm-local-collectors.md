@@ -485,3 +485,22 @@ backed by SSD2 Archives. Verified infrastructure constraints:
    provisioned Playwright/Chromium runtime and verified egress (or a licensed
    data API); until then, keep all four runtimes on SSD2 Archives with the
    `ExitTimeOut = 30`, supervisor-watch, and 90-second lock handover guards.
+
+## Daily tournament dates and venue websites (2026-12-29)
+
+The collector skipped calendar entries that matched a weekly schedule and
+generated four dates from each weekday. Bally's Lincoln therefore showed
+eight future events from two weekly rows. The daily collector now reads
+the actual calendar cells for regular events and exceptions alike. Only a
+dated record can reach the writer. A partial page cannot establish cancellation.
+After a full pass the existing sweep retires unverified generated rows, checking
+their flags again at write time. The accuracy check compares dates, times and
+buy-ins and returns a nonzero status for unread rooms.
+
+Each daily cycle includes eligible rooms with websites even if they have
+never returned tournaments. Read the configured property path first, then
+same-site schedule links and any linked PDFs. The venue evidence field
+`official_site` distinguishes a response from a matched property. A blocked
+site or a weekly announcement alone cannot confirm individual dates.
+Check `scripts/test_tournament_schedule_daemon.py` before installation.
+Verify a new batch against the source calendar and the public venue schedule.
