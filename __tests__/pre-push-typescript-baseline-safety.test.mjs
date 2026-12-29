@@ -85,3 +85,28 @@ test('deleted source still enters candidate verification instead of an empty-cha
   assert.equal(result.status, 1);
   assert.match(result.stdout, /PUSH BLOCKED:.*@babel\/parser is unavailable/);
 });
+
+test('auth routes are checked in the pushed revision even in a sparse checkout', async (t) => {
+  const f = candidateFixture(t);
+  const hook = await readFile(hookUrl, 'utf8');
+  const guard = hook.slice(hook.indexOf('AUTH_CRITICAL_FILES='), hook.indexOf('# 6b'));
+  assert.match(guard, /pages\/auth\/signup.js/);
+  const paths = guard.match(/^pages\/.*\.js$/gm);
+  for (const file of paths) {
+    mkdirSync(join(f.cwd, file, '..'), { recursive: true });
+    writeFileSync(join(f.cwd, file), 'export default function Page() {}');
+  }
+  f.git('add', 'pages');
+  f.git('commit', '-m', 'auth routes');
+  const good = f.git('rev-parse', 'HEAD');
+  f.git('rm', 'pages/auth/signup.js');
+  f.git('commit', '-m', 'missing signup');
+  f.git('sparse-checkout', 'set', '--cone', 'docs');
+  const check = (sha) => spawnSync('bash', ['-c', 'ERRORS=0\n' + guard + '\nexit "$ERRORS"'], {
+    cwd: f.cwd, env: { ...fixtureEnv, CANDIDATE: sha }, encoding: 'utf8',
+  });
+  assert.equal(check(good).status, 0);
+  const broken = check(f.git('rev-parse', 'HEAD'));
+  assert.equal(broken.status, 1);
+  assert.match(broken.stdout, /signup.js/);
+});

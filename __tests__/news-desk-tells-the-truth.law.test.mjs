@@ -244,6 +244,20 @@ test('a new topic, search or source never keeps the last one\'s stories', () => 
   assert.match(verdict({ pictures: [], stories: [], emptyPages: [], strays: ['Other'] }).join(), /outside the topic, such as "Other"/);
 });
 
+test('the MSPT fallback and its original publisher have separate card identities', () => {
+  // Both slots can carry the same report. React must unmount both when filtering.
+  const grid = PAGE.slice(PAGE.indexOf('topArticles.map((article, index)'), PAGE.indexOf('/* Infinite Scroll More Stories'));
+  const expression = grid.match(/key=\{([^}]+)\}/)?.[1];
+  assert.ok(expression);
+  const key = new Function('article', 'return ' + expression);
+  const report = { id: 'shared-story' };
+  const mspt = key({ ...report, _boxNumber: 2 });
+  const publisher = key({ ...report, _boxNumber: 3 });
+  assert.notEqual(mspt, publisher);
+  assert.notEqual(mspt, key(report));
+  assert.notEqual(key(report), key({ id: 'another-story' }));
+});
+
 test('a topic filter always shows its own button', () => {
   assert.match(PAGE, /const \[activeTab, setActiveTabState\] = useState\('all'\)/);
   assert.match(PAGE, /<StoryFilterRow topic=\{activeTab\}/);
