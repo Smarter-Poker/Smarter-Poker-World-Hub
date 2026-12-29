@@ -91,7 +91,7 @@ test('bankroll fit, venue amenities, ride-share links, and travel hub presets wo
   const amenities = extractVenueAmenities({
     venue_type: 'poker_club',
     state: 'TX',
-    hours_weekday: 'Open 24/7',
+    hours: 'Open 24/7',
     poker_tables: 30,
     commander_venue_id: 'cmd-1',
     has_tournaments: true,

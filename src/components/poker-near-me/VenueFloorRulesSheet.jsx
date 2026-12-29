@@ -1,3 +1,4 @@
+import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import React, { useState } from 'react';
 import { describeVenueVisitorRules } from '../../lib/poker-near-me/tournamentValue.mjs';
 
@@ -30,7 +31,7 @@ export default function VenueFloorRulesSheet({ venue }) {
     { label: 'Age & Entry', value: rules?.badge || (st === 'CA' || st === 'NY' || st === 'OK' ? 'Check Room 18+ / 21+ Policy' : '21+ With Valid Photo ID') },
     { label: 'Fee / Rake Model', value: rakeModel },
     { label: 'Waitlist & Call-In', value: waitlistLine },
-    { label: 'Published Hours', value: venue.hours || venue.hours_weekday || 'Verify Hours With Poker Floor' },
+    { label: 'Published Hours', value: formatVenueHours(venue) || 'Verify Hours With Poker Floor' },
     {
       label: 'Games Spread',
       value:

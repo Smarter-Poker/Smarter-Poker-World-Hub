@@ -71,3 +71,26 @@ export function reliableVenueHours(venue) {
   }
   return rows.length ? { rows } : null;
 }
+
+/** Only advertise nonstop play when every part of the week is covered.
+ * A single weekday or weekend field never establishes a seven-day schedule.
+ */
+export function hasContinuousHours(venue) {
+  const rows = reliableVenueHours(venue)?.rows;
+  if (!rows) return false;
+  const allDay = /^(?:(?:open\s+)?24\s*(?:\/\s*7|hours?(?:\s+a\s+day)?)|mo-su 00:00-24:00)$/i;
+  const supplied = [venue.hours, venue.hours_weekday, venue.hours_weekend]
+    .filter(value => String(value ?? '').trim());
+  if (!supplied.every(value => allDay.test(clean(value)))) return false;
+  return rows.some(row => row.label === 'Hours') ||
+    (rows.some(row => row.label === 'Weekdays') && rows.some(row => row.label === 'Weekends'));
+}
+
+export function formatVenueHours(venue) {
+  const rows = reliableVenueHours(venue)?.rows;
+  if (!rows) return '';
+  if (hasContinuousHours(venue)) return 'Listed As Open 24 Hours';
+  return rows.map(({ label, value }) =>
+    label === 'Hours' ? value : (label === 'Listed Hours' ? 'Weekdays' : label) + ' ' + value
+  ).join(', ');
+}

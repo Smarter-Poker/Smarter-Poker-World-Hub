@@ -1,3 +1,4 @@
+import { formatVenueHours } from './venueHours.mjs';
 /**
  * What the directory has on file about one poker room, in words, or nothing.
  *
@@ -29,15 +30,7 @@ export function roomStakes(venue, limit = 3) {
   return [...seen].slice(0, limit);
 }
 
-const ALL_DAY = /^(?:24\s*\/\s*7|24 hours|mo-su 00:00-24:00)$/i;
-export function roomHours(venue) {
-  const clean = (value) => String(value ?? '').trim().slice(0, 60);
-  const weekday = clean(venue?.hours_weekday);
-  const weekend = clean(venue?.hours_weekend);
-  if (!weekday) return '';
-  if (ALL_DAY.test(weekday) && (!weekend || ALL_DAY.test(weekend))) return 'Listed As Open 24 Hours';
-  return !weekend || weekend === weekday ? `Hours ${weekday}` : `Weekdays ${weekday}, Weekends ${weekend}`;
-}
+export const roomHours = formatVenueHours;
 
 /** Short lines for a card, in the order a player reads them. */
 export function roomFactLines(venue) {

@@ -34,6 +34,7 @@
  * and tests share it. __tests__/pnm-event-and-room-schema.law.test.mjs holds
  * these rules in place.
  */
+import { hasContinuousHours } from './venueHours.mjs';
 import { DEFAULT_EVENT_IMAGE, deriveEventEndDate, deriveOfferValidFrom } from '../seo/eventSchemaHelpers.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
@@ -211,12 +212,7 @@ export function officialWebsiteUrl(value) {
  * the page and left out of the markup rather than guessed at.
  */
 export function openingHoursSpecification(venue) {
-  const values = [venue?.hours, venue?.hours_weekday, venue?.hours_weekend]
-    .map((value) => String(value || '').trim())
-    .filter(Boolean);
-  if (values.length === 0) return undefined;
-  const allDay = values.every((value) => /^(24\s*\/\s*7|24\s*hours?(\s*a\s*day)?|open\s*24\s*hours?)$/i.test(value));
-  if (!allDay) return undefined;
+  if (!hasContinuousHours(venue)) return undefined;
   return [{
     '@type': 'OpeningHoursSpecification',
     dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
