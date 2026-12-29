@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import {
   assertHomeGamesQaUser, HOME_GAMES_QA_GROUP_NAME, SITE_ORIGIN, isWalkthrough,
@@ -58,6 +59,53 @@ try {
         await capacity.waitFor();
       });
     } else {
+      // Only an explicit private walkthrough can write a message. Obtain
+      // the thread from the actual room button. Never accept a recipient
+      // from a workflow parameter or follow a redirect with a bearer token.
+      let conversationId;
+      await check('open host conversation',async()=>{
+        const pending=page.waitForResponse(r=>r.url()===SITE_ORIGIN+'/api/messenger/start-conversation' &&
+          r.request().method()==='POST');
+        await control.first().click();
+        const response=await pending;
+        assert.equal(response.request().postDataJSON().otherUserId,sessions.host.user.id);
+        assert.equal(response.status(),200);
+        const result=await response.json();
+        assert.equal(result.success,true);
+        conversationId=result.conversationId;
+        assert.match(conversationId,/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i);
+        await page.waitForURL(url=>url.pathname==='/hub/messenger' && url.searchParams.get('conversation')===conversationId);
+      });
+      const messages=async (session,operation,body={})=>{
+        const res=await fetch(SITE_ORIGIN+'/api/messenger/'+operation,{
+          method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+          headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+          body:JSON.stringify({conversationId,...body}),
+        });
+        if(!res.ok) { stage+=' HTTP '+res.status; throw Error(); }
+        const result=await res.json();
+        assert.equal(result.success,true);
+        return result;
+      };
+      const requestId=randomUUID();
+      const content='Home Games QA delivery check '+requestId.slice(0,12);
+      let receipt;
+      await check('both private accounts can read the thread',async()=>{
+        for(const session of [sessions.host,sessions.player]){
+          const read=await messages(session,'get-messages');
+          assert.ok(Array.isArray(read.messages));
+        }
+      });
+      await check('send one private message',async()=>{
+        receipt=await messages(sessions.player,'send-message',{requestId,content,message_type:'text'});
+        assert.ok(receipt.msgId);
+      });
+      await check('host reads the matching player message',async()=>{
+        const read=await messages(sessions.host,'get-messages');
+        const matches=read.messages.filter(m=>m.text===content && m.sender_id===sessions.player.user.id);
+        assert.equal(matches.length,1);
+        assert.equal(matches[0].id,receipt.msgId);
+      });
       await check('management refused',async()=>{
         assert.equal(await page.locator('[aria-label="Manage Home Game"]').count(),0);
         await page.goto(room+'/manage?tab=settings',{waitUntil:'domcontentloaded'});

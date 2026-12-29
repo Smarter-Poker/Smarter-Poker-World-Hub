@@ -678,3 +678,27 @@ test('a delayed hosting decision cannot navigate another account', async () => {
   assert.equal(env.window.location.href, '');
   await view.close();
 });
+
+test('approved players contact the host through personal Messenger, once per tap burst', async () => {
+  const conversationId = '199917a9-7f88-4000-a87a-93cb137ad761';
+  const {env,view}=await openRoom({write:()=>({status:200,body:{success:true,conversationId}})});
+  const button=view.root.findByProps({'aria-label':'Message Host'});
+  await view.do(()=>Promise.all([button.props.onClick(),button.props.onClick()]));
+  const writes=env.requests.filter(r=>r.method==='POST' && r.url);
+  assert.deepEqual(writes.map(r=>r.url),['/api/messenger/start-conversation']);
+  assert.deepEqual(writes[0].body,{otherUserId:'host'});
+  assert.deepEqual(env.pushed,['/hub/messenger?conversation='+conversationId]);
+  await view.close();
+});
+
+test('a refusal or malformed conversation cannot redirect or fall back to the staff endpoint',async()=>{
+  for(const response of [{status:403,body:{success:false}},{status:200,body:{success:true,conversationId:'bad&draft=wrong'}}]){
+    const {env,view}=await openRoom({write:()=>response});
+    const button=view.root.findByProps({'aria-label':'Message Host'});
+    await view.do(()=>button.props.onClick());
+    assert.equal(env.pushed.length,0);
+    assert.ok(!env.requests.some(r=>r.url?.endsWith('/dm-player')));
+    assert.equal(button.props.disabled,false);
+    await view.close();
+  }
+});
