@@ -1907,6 +1907,30 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
                          {"https://example.test/lincoln/calendar.htm", "https://example.test/lincoln/poker",
                           "https://example.test/poker3"})
 
+    def test_rank_schedule_above_poker_hostname_and_preserve_order_during_fetch(self):
+        root = "https://pokerattheoffice.com/"
+        unrelated = ('<a href="https://pokerattheoffice.com/about/">About</a>'
+                     '<a href="https://pokerattheoffice.com/memberships-and-rules/">Rules</a>'
+                     '<a href="/jobs?ref=tournaments">Jobs</a>'
+                     '<a href="/rules#poker">FAQ</a>'
+                     '<a href="https://other.example/tournaments">Poker</a>'
+                     '<a href="https://[broken/tournaments">Poker</a>')
+        self.assertEqual(DAEMON.official_schedule_links(unrelated, root), [])
+        html = unrelated + ('<a href="/poker">Poker</a><a href="/poker-room">Room</a>'
+                            '<a href="/games/">Games</a><a href="/tournaments">Tournaments</a>'
+                            '<a href="/lineup/">Game&nbsp;<b>Schedule</b></a>'
+                            '<a href="/lineup/#today">Game Schedule</a>')
+        expected = [root+"tournaments", root+"lineup/", root+"games/"]
+        self.assertEqual(DAEMON.official_schedule_links(html, root), expected)
+        venue = {"id":2939, "name":"The Office Card House", "city":"San Antonio",
+                 "state":"TX", "website":root}
+        session = self.Session({root:html})
+        with mock.patch.object(DAEMON, "official_website_page_identity", return_value=(True, "ok")):
+            self._scrape(venue, session)
+        fetched = [url for url in session.fetched if url.startswith(root)]
+        self.assertEqual(fetched[:4], [root]+expected)
+        self.assertEqual(fetched.count(root+"tournaments"), 1)
+
     def test_property_path_precedes_guesses_on_shared_brand_domains(self):
         website = "https://example.test/lincoln/"
         venue = {"id": 11, "name": "Quiet Casino", "city": "Lincoln", "state": "RI",
@@ -3009,6 +3033,38 @@ class PokerRoomHoursTests(unittest.TestCase):
                     self.assertEqual(result["room_hours"]["source_url"], LODGE_URL)
             write.assert_not_called()
 
+    def test_recheck_requires_own_last_write_same_room_and_unchanged_fields(self):
+        proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))
+        proof.update(slug="example", source_url="https://www.pokeratlas.com/poker-room/example/tournaments",
+                     html_hash="a"*64)
+        old = {"hours":"24/7","hours_weekday":None,"hours_weekend":None}
+        row = {"vid":42,"room_hours":proof,"original_room_hours":old}
+        prior = {"record_id":"poker_venues:42","created_at":"2026-12-29T12:15:00Z",
+                 "new_data":{"hours":"24/7"},"agent_id":"DAILY VENUE TOURNAMENT SCRAPER",
+                 "scrape_proof":dict(proof, hours="24/7",html_hash="b"*64)}
+        for receipts in (None, [], [dict(prior,agent_id="VENUE")], [prior,prior.copy()],
+                         [dict(prior,new_data={"hours":"Closed"})],
+                         [dict(prior,scrape_proof=dict(proof,room_key="123",hours="24/7"))],
+                         [dict(prior,scrape_proof=dict(proof,slug="other",hours="24/7"))]):
+            with mock.patch.object(DAEMON,"_hours_publishers",None), mock.patch.object(
+                    DAEMON,"_sb_get_all_checked",return_value=receipts):
+                self.assertFalse(DAEMON.same_hours_publisher(42,old,proof))
+        with (mock.patch.object(DAEMON,"_hours_publishers",None),
+              mock.patch.object(DAEMON,"_sb_get_all_checked",return_value=[prior]) as history,
+              mock.patch.object(DAEMON.urllib.request,"urlopen") as request,
+              mock.patch.object(DAEMON,"sb_insert_audit_rows",return_value=True) as audit):
+            response = request.return_value.__enter__.return_value
+            response.status=200
+            response.read.return_value=b"[]"
+            DAEMON.persist_verified_room_hours([row],"batch")
+            audit.assert_not_called()
+            self.assertIn("hours=eq.24%2F7",request.call_args.args[0].full_url)
+            response.read.return_value=json.dumps([{"id":42,"hours":proof["hours"]}]).encode()
+            DAEMON.persist_verified_room_hours([row],"batch")
+            history.assert_called_once()
+            self.assertEqual(audit.call_args.args[0][0]["old_data"],old)
+            self.assertEqual(audit.call_args.args[0][0]["new_data"],{"hours":proof["hours"]})
+
     def test_only_exact_bulk_pairs_are_replaced_with_prior_proof_and_atomic_guards(self):
         for weekday, weekend in [("24/7", None), ("10:00am - 2:00am", "10:00am - 4:00am")]:
             old = {"hours":None, "hours_weekday":weekday, "hours_weekend":weekend}
@@ -3145,6 +3201,28 @@ class AlternateTournamentSourceTests(unittest.TestCase):
                       body.replace("EventScheduled","EventCancelled"),body.replace("TOURNAMENT","CASH")]:
             self.assertFalse(DAEMON.ccg_event_rows(self.ccg,self.batch,wrong,link,self.today))
 
+    def test_windy_calendar_waits_once_then_examines_available_links(self):
+        import asyncio
+        for failure in (None, TimeoutError()):
+            page = mock.Mock(wait_for_selector=mock.AsyncMock(side_effect=failure))
+            self.assertIs(asyncio.run(DAEMON.windy_calendar_page_action(page)), page)
+            page.wait_for_selector.assert_awaited_once_with(
+                'a[href*="/calendar/g-28-"]', state="attached", timeout=3500)
+        with mock.patch.object(DAEMON, "exact_event_page", return_value="<div></div>") as fetch:
+            result = self.scrape(self.windy, {})
+            self.assertIs(fetch.call_args_list[0].kwargs["page_action"], DAEMON.windy_calendar_page_action)
+            self.assertEqual(result["read_causes"]["windy_official_no_links"], 1)
+            self.assertFalse(result["valid_empty"])
+
+    def test_windy_rejections_are_bounded_and_do_not_record_external_content(self):
+        links = [DAEMON.WINDY_CALENDAR + f"/g-28-{n}_202611291800" for n in range(20)]
+        pages = {DAEMON.WINDY_CALENDAR: "".join(f'<a href="{link}">Game</a>' for link in links)}
+        pages.update({link: "Unknown markup never part of the diagnostic" for link in links})
+        result = self.scrape(self.windy, pages)
+        self.assertEqual(result["read_causes"]["windy_official_missing_fields"], 12)
+        self.assertNotIn("Unknown markup", str(result["read_causes"]))
+        self.assertTrue(DAEMON.venue_read_failed(result))
+
     def test_windy_city_calendar_uses_explicit_buyin_and_exact_venue(self):
         link = DAEMON.WINDY_CALENDAR+"/g-28-29b3nasdp03rs03osv0kd60cnr_202611291800"
         page = ("Pot Limit Omaha Bounty Windy City Poker Championship Date 11.29.2026 12:00 pm - 6:00 pm "
@@ -3169,9 +3247,18 @@ class AlternateTournamentSourceTests(unittest.TestCase):
         self.today=DAEMON.date(2026,12,15)
         result=self.scrape(self.windy,{url:page,detail:body})
         self.assertEqual([r["source_url"] for r in result["records"]],[detail])
-        for wrong in [body.replace("19th","18th"),body.replace("4201","1450"),
-                      body.replace("6:00pm","7:00pm"),body.replace("$85","$100")]:
-            self.assertFalse(self.scrape(self.windy,{url:page,detail:wrong})["records"])
+        for wrong, reason in [
+            (body.replace("19th","18th"), "slot_mismatch"),
+            (body.replace("4201","1450"), "address_mismatch"),
+            (body.replace("6:00pm","7:00pm"), "slot_mismatch"),
+            (body.replace("$85","$100"), "slot_mismatch"),
+            (body.replace("No Limit Holdem","Pot Limit Omaha"), "game_mismatch"),
+            (body + " Cancelled", "cancelled"),
+        ]:
+            rejected = self.scrape(self.windy,{url:page,detail:wrong})
+            self.assertFalse(rejected["records"])
+            self.assertEqual(rejected["read_causes"]["windy_pa_" + reason], 1)
+            self.assertTrue(DAEMON.venue_read_failed(rejected))
 
     def test_rustlers_week_message_never_retires_later_tournaments(self):
         url = "https://rustlersclub.cardopz.com/"

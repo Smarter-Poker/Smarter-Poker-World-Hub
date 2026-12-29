@@ -8,7 +8,13 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { SERVABLE_TOUR_EVENT_QUALITIES } from '../../../src/lib/poker-near-me/tourScheduleData.mjs';
 import tourRegistry from '../../../data/tour-source-registry.json';
+
+// Same publication labels as daily-tournaments and series. A quarantine
+// must remove the row from both the total and every coverage numerator.
+const SCHEDULE_QUALITIES = ['scraped_verified', 'scraped_inferred', 'manual_research'];
 
 let _supabase = null;
 function getSupabase() {
@@ -49,19 +55,32 @@ export default async function handler(req, res) {
       upcomingTournamentSeriesNullEndRes,
       upcomingSeriesEventsRes,
     ] = await Promise.all([
-      supabase.from('poker_venues').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').in('venue_type', ['casino', 'card_room', 'poker_club', 'charity']),
-      supabase.from('poker_venues').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').eq('has_tournaments', true),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false'),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').not('starting_stack', 'is', null),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').not('level_duration_minutes', 'is', null),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').gt('guaranteed', 0),
+      applyListedRoomFilter(supabase.from('poker_venues').select('id', { count: 'exact', head: true })).in('venue_type', ['casino', 'card_room', 'poker_club', 'charity']),
+      applyListedRoomFilter(supabase.from('poker_venues').select('id', { count: 'exact', head: true })).eq('has_tournaments', true),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).not('starting_stack', 'is', null),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).not('level_duration_minutes', 'is', null),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).gt('guaranteed', 0),
       supabase.from('tour_source_registry').select('id', { count: 'exact', head: true }).eq('is_active', true),
-      supabase.from('tour_stop_events').select('id', { count: 'exact', head: true }).gte('start_date', today),
-      supabase.from('poker_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').gte('end_date', today),
-      supabase.from('poker_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').is('end_date', null).gte('start_date', today),
-      supabase.from('tournament_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').gte('end_date', today),
-      supabase.from('tournament_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').is('end_date', null).gte('start_date', today),
-      supabase.from('poker_events').select('id', { count: 'exact', head: true }).gte('start_date', today),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('tour_stop_events').select('id', { count: 'exact', head: true }).in('data_quality', SERVABLE_TOUR_EVENT_QUALITIES).gte('start_date', today),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('poker_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).gte('end_date', today),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('poker_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).is('end_date', null).gte('start_date', today),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('tournament_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).gte('end_date', today),
+      // in-list: bounded by the fixed publication quality enum
+      supabase.from('tournament_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').in('data_quality', SCHEDULE_QUALITIES).is('end_date', null).gte('start_date', today),
+      supabase.from('poker_events').select('id', { count: 'exact', head: true })
+      // in-list: bounded by the fixed publication quality enum
+        .in('data_quality', SCHEDULE_QUALITIES)
+        .or('source.not.in.(html_fallback,cardplayer,venue_subpage,venue_website,bravo_venue,source_url,pdf_fallback),human_verified.eq.true')
+        .gte('start_date', today),
     ]);
 
     const errors = [

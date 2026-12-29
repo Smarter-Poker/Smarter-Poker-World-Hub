@@ -34,6 +34,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { applyListedRoomFilter } from '../src/lib/poker-near-me/listedRooms.mjs';
+import { SERVABLE_TOUR_EVENT_QUALITIES } from '../src/lib/poker-near-me/tourScheduleData.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -194,10 +196,10 @@ test('6. scripts/tournament-schedule-daemon.py propagates exact-event enrichment
 test('7. pages/api/poker/completeness-health.js excludes suppressed venues/dailies, handles null end_date series, and counts tournament_series', () => {
   const src = read('pages/api/poker/completeness-health.js');
   // Every poker_venues and venue_daily_tournaments query must exclude is_suppressed = true
-  const venueQueries = src.match(/supabase\.from\('poker_venues'\)[^\n]+/g) || [];
-  assert.ok(venueQueries.length >= 2, 'completeness-health must query poker_venues');
+  const venueQueries = src.split('\n').filter(line => line.includes("supabase.from('poker_venues')"));
+  assert.equal(venueQueries.length, 2);
   for (const q of venueQueries) {
-    assert.ok(q.includes(".or('is_suppressed.is.null,is_suppressed.eq.false')"), `poker_venues query must exclude suppressed rows: ${q}`);
+    assert.ok(q.includes("applyListedRoomFilter(supabase.from('poker_venues')"), q);
   }
 
   const dailyQueries = src.match(/supabase\.from\('venue_daily_tournaments'\)[^\n]+/g) || [];
@@ -210,6 +212,49 @@ test('7. pages/api/poker/completeness-health.js excludes suppressed venues/daili
   assert.match(src, /supabase\.from\('tournament_series'\)[^\n]+\.gte\('end_date', today\)/);
   assert.match(src, /supabase\.from\('tournament_series'\)[^\n]+\.is\('end_date', null\)\.gte\('start_date', today\)/);
   assert.match(src, /upcoming_or_active_tournament_series:/);
+});
+
+test('scorecard issues only listed-room and publishable schedule counts', async () => {
+  const queries = [];
+  const database = {
+    from(table) {
+      const calls = [];
+      queries.push({ table, calls });
+      return new Proxy({ count: 1 }, {
+        get(target, key, query) {
+          if (key === 'then' || key === 'error' || key === 'count') return target[key];
+          return (...args) => { calls.push([key, ...args]); return query; };
+        },
+      });
+    },
+  };
+  const source = read('pages/api/poker/completeness-health.js')
+    .replace(/^import .*;$/gm, '').replace('export default async function handler', 'async function handler');
+  const handler = vm.runInNewContext(source + '\nhandler', {
+    applyListedRoomFilter, SERVABLE_TOUR_EVENT_QUALITIES, tourRegistry: { tours: {} },
+    getTodayCST: () => '2026-12-29', applyRateLimit: () => true, LIMITS: {},
+    createClient: () => database, process: { env: {} }, requireServiceRoleKey: () => 'fixture',
+    sendServiceKeyMissing: () => false, reportApiError: assert.fail,
+  });
+  const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+  await handler({ method: 'GET' }, res);
+  assert.equal(res.code, 200);
+  assert.equal(queries.length, 13);
+  for (const { table, calls } of queries) {
+    assert.equal(calls[0][2].head, true);
+    if (table === 'poker_venues') {
+      assert.ok(calls.some(([op, column, value]) => op === 'eq' && column === 'is_suppressed' && value === false));
+      assert.ok(calls.some(([op, column, value]) => op === 'is' && column === 'canonical_venue_id' && value === null));
+      assert.ok(calls.some(([op, column, condition, list]) =>
+        op === 'not' && column === 'venue_type' && condition === 'in' && list === '(series,tour,home_game)'));
+    } else if (table !== 'tour_source_registry') {
+      const quality = calls.find(([op, key]) => op === 'in' && key === 'data_quality');
+      assert.deepEqual(Array.from(quality[2]).sort(), ['manual_research', 'scraped_inferred', 'scraped_verified'], table);
+      if (table === 'poker_events') {
+        assert.ok(calls.some(([op, rule]) => op === 'or' && rule.includes('html_fallback') && rule.includes('human_verified.eq.true')));
+      }
+    }
+  }
 });
 
 test('8. Long-interval Poker Near Me pollers register and clean up visibilitychange foreground catch-up listeners', () => {
