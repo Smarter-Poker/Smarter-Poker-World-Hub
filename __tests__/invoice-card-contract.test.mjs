@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import {
     canMarkInvoicePaid,
     formatInvoiceChips,
+    invoiceCopySummary,
     invoiceHeadline,
     invoicePromoOffsetSummary,
     invoiceStatusDisplay,
@@ -52,6 +53,7 @@ describe('Cross-client invoice card contract (World Hub Messenger <-> fn_messeng
         assert.equal(canMarkInvoicePaid(kingsRow), true);
         assert.equal(remainingAmount(kingsRow), 1854.38);
         assert.deepEqual(invoicePromoOffsetSummary(kingsRow), { promoCredit: 5103.54, promoCarried: 0 });
+        assert.equal(invoiceCopySummary(kingsRow), 'MIDWAY-2026-000076 · Midway Union Owes KINGS CLUB · 1,854.38 Chips');
     });
 
     it('handles carried-over balance and cancelled historical invoices without collection actions', () => {
@@ -84,9 +86,12 @@ describe('Cross-client invoice card contract (World Hub Messenger <-> fn_messeng
     it('AccountingInvoiceCard surfaces promo credit offsets and Print / Save action', () => {
         const src = readFileSync(resolve(__dirname, '../src/components/messenger/AccountingInvoiceCard.js'), 'utf8');
         assert.ok(src.includes('invoicePromoOffsetSummary'));
+        assert.ok(src.includes('invoiceCopySummary'));
         assert.ok(src.includes('data-invoice-promo-offsets'));
+        assert.ok(src.includes('data-invoice-action="copy-summary"'));
         assert.ok(src.includes('Promo Credit:'));
         assert.ok(src.includes('Carried Over:'));
+        assert.ok(src.includes('Copy Summary'));
         assert.ok(src.includes('Print / Save'));
     });
 });

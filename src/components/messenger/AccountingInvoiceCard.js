@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows, weeklyInvoiceCalculation,
     INVOICE_TONES, canMarkInvoicePaid, invoiceQuestionHref, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoicePromoOffsetSummary, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
+    invoiceCopySummary, invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoicePromoOffsetSummary, invoiceViewerHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
     isAwaitingConfirmation, isPayableInvoiceMeta } from '../../lib/accountingMessage.mjs';
 
 const periodDay = value => { const time = Date.parse(value); return Number.isFinite(time) ? new Date(time).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' }) : 'Unavailable'; };
@@ -62,6 +62,7 @@ export function InvoiceCalculation({ lines, theme: C, open = false }) {
 // when before anything else. `row` is the live receivables row, or the
 // message-only fallback while the live status loads or is unavailable.
 export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '', live = null, onMarkPaid = null, renderReceipts = null }) {
+    const [copied, setCopied] = useState(false);
     if (!row) return null;
     const viewerHeadline = invoiceViewerHeadline(row);
     const headline = invoiceHeadline(row);
@@ -72,6 +73,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
     const known = row.paid !== null && row.paid !== undefined && row.remaining !== null && row.remaining !== undefined;
     const calculation = weeklyInvoiceCalculation(row);
     const promoOffsets = invoicePromoOffsetSummary(row);
+    const copyText = invoiceCopySummary(row);
     const details = Array.isArray(row.details) ? row.details : [];
     const receipts = Array.isArray(row.receipts) ? row.receipts : [];
     const fact = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 12, alignItems: 'center', padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 };
@@ -124,6 +126,9 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         </ul>}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8 }}>
             {invoiceQuestionHref(row.id) && <a href={invoiceQuestionHref(row.id)} style={{ color: C.blue }}>Ask About This Invoice</a>}
+            {copyText && typeof navigator !== 'undefined' && navigator.clipboard?.writeText && <button type="button" data-invoice-action="copy-summary"
+                onClick={() => { navigator.clipboard.writeText(copyText).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }, () => {}); }}
+                style={{ background: 'transparent', border: 'none', padding: 0, color: C.textSec, fontSize: 12, cursor: 'pointer' }}>{copied ? 'Copied' : 'Copy Summary'}</button>}
             {typeof window !== 'undefined' && typeof window.print === 'function' && <button type="button" data-invoice-action="print" onClick={() => window.print()}
                 style={{ background: 'transparent', border: 'none', padding: 0, color: C.textSec, fontSize: 12, cursor: 'pointer' }}>Print / Save</button>}
         </div>
