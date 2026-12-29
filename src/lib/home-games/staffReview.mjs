@@ -4,6 +4,7 @@
 // hg_resolve_safety_alert. Both answers are service-role only, so staff reach
 // them here, through the Home Game Operations page, or not at all.
 // Pinned by __tests__/home-game-staff-review.test.mjs.
+import { gameStart } from './playerSchedule.mjs';
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export const isUuid = (v) => typeof v === 'string' && UUID.test(v);
 export const AGE_OUTCOMES = Object.freeze(['cleared', 'confirmed']);
@@ -15,6 +16,7 @@ const byId = (rows, name) => new Map(rows.map((r) => [r.id, r[name]]));
 // Open items, emergencies first and then oldest first: the longest wait is
 // the person still held out of games.
 export async function readStaffReview(db) {
+  const inventory = launchInventory(db).catch(()=>null);
   const [safety, flags] = await Promise.all([
     db.from('hg_safety_alerts').select('id, game_id, user_id, kind, note, created_at').is('resolved_at', null).order('created_at', { ascending: true }).limit(SHOWN),
     db.from('hg_age_flags').select('id, user_id, group_id, note, created_at').is('reviewed_at', null).order('created_at', { ascending: true }).limit(SHOWN),
@@ -35,6 +37,7 @@ export async function readStaffReview(db) {
   const person = new Map(people.map((p) => [p.id, p]));
   const player = (id) => ({ name: person.get(id)?.display_name || person.get(id)?.username || 'Account Removed', username: person.get(id)?.username || null });
   return {
+    inventory: await inventory,
     safety: safety.map((r) => ({ id: r.id, kind: r.kind, note: r.note, created_at: r.created_at, game: game.get(r.game_id)?.title || 'Home Game', group: group.get(game.get(r.game_id)?.group_id) || null, player: player(r.user_id) }))
       .sort((a, b) => (b.kind === 'emergency') - (a.kind === 'emergency')),
     ageFlags: flags.map((r) => ({ id: r.id, note: r.note, created_at: r.created_at, group: group.get(r.group_id) || null, player: player(r.user_id) })),
@@ -53,4 +56,54 @@ export async function answerStaffReview(db, body, staff) {
   // Another admin answered first.
   if (/^(ALERT|FLAG)_UNAVAILABLE$/.test(result.error.message || '')) return 409;
   throw result.error;
+}
+
+// Staff-only inventory review. Keep identifiers inside this request and
+// distinguish a bounded sample from an exhaustive result.
+export async function launchInventory(db, now=Date.now()) {
+  const rooms = await db.from('commander_home_groups')
+    .select('id,owner_id,timezone,typical_day,typical_time,auto_generate_games')
+    .eq('is_active',true).eq('is_private',false).order('id').limit(51);
+  if (rooms.error || !Array.isArray(rooms.data)) throw Error('Inventory Unavailable');
+  const groups=rooms.data.slice(0,50);
+  if(!groups.length) return inventoryFigures([],[],[],now);
+  const ids=groups.map(g=>g.id);
+  const [events,members]=await Promise.all([
+    db.from('commander_home_games').select('id,group_id,host_id,scheduled_date,start_time,timezone,rsvp_yes,max_players')
+      .in('group_id',ids).in('status',['scheduled','confirmed']).gte('scheduled_date',new Date(now-86400000).toISOString().slice(0,10))
+      .order('scheduled_date').order('id').limit(501),
+    db.from('commander_home_members').select('group_id,user_id,role,status,banned_at')
+      .in('group_id',ids).in('role',['owner','admin','co_host']).order('id').limit(501),
+  ]);
+  if(events.error || members.error || !Array.isArray(events.data) || !Array.isArray(members.data)) throw Error('Review Unavailable');
+  const partial=rooms.data.length>50 || events.data.length>500 || members.data.length>500;
+  return inventoryFigures(groups,events.data.slice(0,500),members.data.slice(0,500),now,partial);
+}
+
+export function inventoryFigures(groups,events,members,now,partial=false) {
+  const rooms=new Map(groups.map(g=>[g.id,g]));
+  const hosts=new Set(members.filter(m=>m.status==='approved' && !m.banned_at && m.user_id &&
+    ['owner','admin','co_host'].includes(m.role)).map(m=>m.group_id+'/'+m.user_id));
+  const dates=new Set(), scheduled=new Set();
+  let upcoming=0, coverage=0, capacity=0, duplicate=0, invalid=0;
+  for(const event of events) {
+    const group=rooms.get(event.group_id);
+    if (!group) continue;
+    const start=event.start_time && gameStart(event,group.timezone);
+    if (!Number.isFinite(start)) { invalid++; continue; }
+    if (start<=now) continue;
+    upcoming++;
+    scheduled.add(group.id);
+    const key=group.id+'/'+event.scheduled_date;
+    if (dates.has(key)) duplicate++;
+    dates.add(key);
+    if (!event.host_id || !hosts.has(group.id+'/'+event.host_id)) coverage++;
+    if (!Number.isInteger(event.max_players) || event.max_players<1 || !Number.isInteger(event.rsvp_yes) ||
+        event.rsvp_yes<0 || event.rsvp_yes>event.max_players) capacity++;
+  }
+  const empty=groups.length-scheduled.size;
+  const missing=groups.filter(g=>!g.typical_day || !g.typical_time || !g.timezone).length;
+  const owners=groups.filter(g=>!g.owner_id || !hosts.has(g.id+'/'+g.owner_id)).length;
+  return {groups:groups.length,upcoming,missing,invalid,duplicate,capacity,partial,
+    empty:partial?null:empty,owners:partial?null:owners,coverage:partial?null:coverage};
 }

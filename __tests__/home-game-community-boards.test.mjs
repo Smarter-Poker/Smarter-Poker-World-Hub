@@ -230,3 +230,86 @@ test('a friend invite waiting on Messenger cannot use its bearer after the owner
     assert.doesNotMatch(view.text(),/Invitation Sent In Messenger/);
   } finally {await view.close();}
 });
+
+
+test('switching users clears private proof and planner links without restoring stale data on reconnect',async()=>{
+  const ticket='11111111-1111-4111-8111-111111111111';
+  const code='A'.repeat(32);
+  const env=world({server:()=>({status:200,body:{success:true,code,validMs:120000}})});
+  const Card=load('src/components/home-games/MembershipCheck.jsx',env,{qrcode:{toDataURL:async()=> 'data:image/png;base64,example'}}).default;
+  const player=await mount(Card,{groupId:'group',membershipId:'m1'},env);
+  try {
+    await player.do(()=>player.button('Show Membership Code').props.onClick());
+    assert.match(player.text(),/AAAA AAAA/);
+    await player.do(()=>env.signedIn('ana'));
+    assert.match(player.text(),/AAAA AAAA/);
+    await player.do(()=>env.signedIn('another-account'));
+    assert.doesNotMatch(player.text(),/AAAA|Show Membership Code/);
+    assert.equal(player.root.findAllByType('img').length,0);
+  } finally {await player.close();}
+
+  const host=world();
+  const row={staff:true,owner:true,games:[{id:'game'}],messages:[],active:false,links:[],visits:0};
+  const Planner=load('src/components/home-games/HomePlanner.jsx',host,{
+    HomeGameLineup:{listenToLineup:()=>()=>{}},
+    plannerRpc:{planner:async(_group,_game,action)=>action==='invite'?{ticket}:row},
+    FriendInvitation:{__esModule:true,default:()=>null},
+  }).default;
+  const view=await mount(Planner,{groupId:'room',initialGame:'game'},host);
+  const links=()=>view.root.findAll(n=>n.props['aria-label']==='Private Invitation');
+  try {
+    await view.do(()=>view.root.find(n=>n.type==='select'&&n.props.name==='hours').parent.parent.props.onSubmit({
+      preventDefault(){},currentTarget:{elements:{hours:{value:'1'}}}
+    }));
+    assert.equal(links().length,1);
+    await host.connect(false);
+    await view.do(()=>host.signedIn('someone-else'));
+    await host.connect(true);
+    assert.equal(links().length,0);
+    assert.doesNotMatch(view.text(),/Create One-Time Link/);
+    assert.match(view.text(),/Account Changed/);
+  } finally {await view.close();}
+});
+
+test('approval alone cannot override a ban or a roster-only membership',async()=>{
+  const {checkMembership}=await import('../src/lib/home-games/membershipProof.server.mjs');
+  const member={group_id:'g',id:'m',user_id:'player',status:'approved',joined_at:'2026-01-01'};
+  const admin={group_id:'g',id:'a',user_id:'staff',status:'approved',role:'admin'};
+  const db={from(name){
+    let rows=name==='commander_home_groups'?[{id:'g',owner_id:'owner',is_active:true}]:[member,admin];
+    return {select(){return this;},eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},async maybeSingle(){return {data:rows[0]}}};
+  }};
+  const check=(actor,code)=>checkMembership(db,actor,'g','m',code,'fixture');
+  const issued=await check('player');
+  assert.ok((await check('staff',issued.code)).membershipId);
+  for(const [key,value] of [['banned_at','2026-12-20'],['is_roster_only',true]]){
+    admin[key]=value;
+    assert.equal(await check('staff',issued.code),null);
+    delete admin[key];
+    member[key]=value;
+    assert.equal(await check('player'),null);
+    assert.equal(await check('owner',issued.code),null);
+    delete member[key];
+  }
+});
+
+test('an unknown roster scan clears the previous code instead of verifying another player',async()=>{
+  const env=world();
+  const Screen=load('src/components/home-games/MembershipCheck.jsx',env).default;
+  const host=await mount(Screen,{groupId:'room',members:[
+    {id:'m1',user_id:'ana',status:'approved'},
+    {id:'m2',user_id:'ben',status:'approved',banned_at:'2026-12-01'},
+  ]},env);
+  try {
+    const picker=host.root.findByType('select');
+    assert.equal(picker.findAllByType('option').length,2);
+    await host.do(()=>picker.props.onChange({target:{value:'m1'}}));
+    const enter=value=>host.do(()=>host.root.findByType('input').props.onChange({target:{value}}));
+    await enter('A'.repeat(32));
+    await enter('11111111-1111-4111-8111-111111111111:'+'B'.repeat(32));
+    assert.equal(host.root.findByType('input').props.value,'');
+    assert.equal(host.button('Verify Membership').props.disabled,true);
+    assert.match(host.text(),/Membership Not Confirmed/);
+    assert.equal(env.requests.length,0);
+  } finally {await host.close();}
+});

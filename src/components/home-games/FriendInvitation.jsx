@@ -18,19 +18,26 @@ export default function FriendInvitation({invite}){
   useEffect(()=>{
     const version=++epoch.current;
     actor.current=getAuthUserId();
+    pending.current=null;
+    setConfirmTarget(null);show(null);tell('');finish(false);
+
     return ()=>{if (epoch.current===version) epoch.current++;actor.current=null;};
   },[invite]);
   async function run(id,confirmed=false){
     if(locked.current||used||document.hidden||!navigator.onLine)return;
+    if(!actor.current || actor.current!==getAuthUserId()){
+      show(null);setConfirmTarget(null);finish(true);tell('Account Changed. Reopen The Planner.');
+      return;
+    }
     const person=id&&list?.find(f=>f.id===id);
     if(id&&pending.current&&pending.current.friend!==id){tell('An Invitation To '+pending.current.name+' Is Unconfirmed. Send It Again To The Same Friend First.');return;}
     if(id&&!person)return;
     if(id&&!confirmed){setConfirmTarget({id,name:person.display_name||person.username||'This Friend'});return;}
     setConfirmTarget(null);
     locked.current=true;wait(true);tell('');
+    const version=epoch.current;
     try{
       const token=getAccessToken();
-      const version=epoch.current;
       const active=()=>epoch.current===version && actor.current && actor.current===getAuthUserId() &&
         !document.hidden && navigator.onLine && token && token===getAccessToken();
       if(!active())throw new Error();
@@ -56,13 +63,14 @@ export default function FriendInvitation({invite}){
         if(!active())throw new Error('Invitation Closed');
         return {Authorization:'Bearer '+token};
       },maxRefusals:1});
+      if(epoch.current!==version || actor.current!==getAuthUserId())return;
       if(outcome.sent.length===1){pending.current=null;finish(true);tell('Invitation Sent In Messenger');return;}
       const unsent=outcome.notSent[0];
       // 'failed' means no confirmed answer: it may have arrived, so only the
       // same friend can be tried again. Otherwise nothing was sent.
       pending.current=unsent.reason==='failed'?{friend:id,name:person.display_name||person.username,message:unsent}:null;
       tell(unsent.reason==='failed'?'Invitation Unconfirmed. Send It Again To The Same Friend To Confirm.':notSentText(unsent.reason,'Invitation'));
-    }catch{tell(pending.current?'Invitation Unconfirmed. Send It Again To The Same Friend To Confirm.':'Invitation Not Sent. Please Try Again.');}
+    }catch{if(epoch.current===version && actor.current===getAuthUserId())tell(pending.current?'Invitation Unconfirmed. Send It Again To The Same Friend To Confirm.':'Invitation Not Sent. Please Try Again.');}
     finally{locked.current=false;wait(false);}
   }
   return <fieldset disabled={busy||used}>

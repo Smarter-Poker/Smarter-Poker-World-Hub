@@ -120,6 +120,7 @@ function calendarName(title) {
     !/[\r\n]|https?:|www\.|\b(?:apt|unit|suite)\s*#?\d/i.test(title) ? title.trim() : 'Home Game';
 }
 
+const addressNotice = 'Contact The Host Directly For The Address.';
 const stamp = ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
 export function calendarFile(event, now=Date.now()) {
   if (!Number.isFinite(event.start) || !event.id || !/^[a-z0-9-]+$/i.test(event.id)) return null;
@@ -127,7 +128,7 @@ export function calendarFile(event, now=Date.now()) {
   const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Smarter.Poker//Home Games//EN',
     'BEGIN:VEVENT','UID:home-game-'+event.id+'@smarter.poker','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(event.start)];
   if (event.end>event.start) lines.push('DTEND:'+stamp(event.end));
-  lines.push('SUMMARY:'+escape(calendarName(event.title)),'END:VEVENT','END:VCALENDAR');
+  lines.push('SUMMARY:'+escape(calendarName(event.title)),'DESCRIPTION:'+addressNotice,'END:VEVENT','END:VCALENDAR');
   return lines.map(line=>{
     let folded='',length=0;
     for (const ch of line) {
@@ -150,8 +151,8 @@ export function calendarLinks({start,end,title}) {
   if (!Number.isFinite(start)) return null;
   const name = calendarName(title);
   const stop = end > start ? end : start;
-  const google = new URLSearchParams({action:'TEMPLATE',text:name,dates:stamp(start)+'/'+stamp(stop)});
-  const outlook = new URLSearchParams({subject:name,startdt:new Date(start).toISOString()});
+  const google = new URLSearchParams({action:'TEMPLATE',text:name,details:addressNotice,dates:stamp(start)+'/'+stamp(stop)});
+  const outlook = new URLSearchParams({subject:name,body:addressNotice,startdt:new Date(start).toISOString()});
   if (stop>start) outlook.set('enddt',new Date(stop).toISOString());
   return {google:'https://calendar.google.com/calendar/render?'+google,
     outlook:'https://outlook.live.com/calendar/0/deeplink/compose?'+outlook};
@@ -223,4 +224,52 @@ export function availabilityCalendar(groupId,profile,nights,now=Date.now()) {
     });
     return {date,weekday,paused,available,choices};
   });
+}
+
+// Group access, RSVP confirmation and a numbered seat are separate records.
+// Never use an event's list rank ("pos") as a waitlist position.
+export function seatGuidance(game, now=Date.now()) {
+  if (game.spot) return game.spot.status==='seated' ? 'Seated' : 'Seat Reserved';
+  if (game.queue==='offered') return Date.parse(game.deadline)>now
+    ? 'Seat Offer · Check Hold By '+new Date(game.deadline).toLocaleString()
+    : 'Seat Offer Needs A Refresh · Check The Waiting List';
+  if (game.queue==='waiting' || game.my_rsvp==='waitlist') return 'Waitlisted · Check The Lineup For Your Place And Watch For A Seat Offer';
+  if (game.my_rsvp==='yes') return game.my_confirmed===true
+    ? 'RSVP Confirmed · Check The Lineup For A Seat'
+    : 'RSVP Sent · Awaiting Confirmation';
+  if (game.my_rsvp==='pending') return 'Pending Approval · Check Back After The Host Responds';
+  if (game.my_rsvp==='no') return 'Declined';
+  if (game.my_rsvp==='maybe') return 'Maybe · No Seat Reserved';
+  return 'No Reply Yet · Open The Lineup To Check Availability';
+}
+
+// Keep a minimal in-memory baseline only while the same account can see the
+// same active registration. Counts, other players and private location are
+// deliberately excluded. Acknowledging terms never writes attendance.
+export function registrationTerms(game) {
+  if (!game?.group_id || !game.id || game.past || game.status==='cancelled' ||
+      !(game.spot || game.queue || ['yes','waitlist','pending','maybe'].includes(game.my_rsvp))) return null;
+  return {
+    Date:game.scheduled_date, Start:game.start_time?.slice(0,5), End:game.end_time?.slice(0,5),
+    'Time Zone':game.zone || game.timezone, Host:game.host_id, Game:game.game_type, Stakes:game.stakes,
+    Format:game.format, 'Minimum Buy-In':game.buyin_min, 'Maximum Buy-In':game.buyin_max,
+  };
+}
+
+export function reviewRegistration(known, game) {
+  const current=registrationTerms(game);
+  const prior=known.get(game.id);
+  if (!current || prior?.group!==game.group_id) return [];
+  return Object.keys(current).filter(field=>(prior.terms[field]??null)!==(current[field]??null));
+}
+
+export function keepRegistrations(known, games) {
+  const next=new Map();
+  for (const game of games) {
+    const terms=registrationTerms(game);
+    if (!terms) continue;
+    const prior=known.get(game.id);
+    next.set(game.id,prior?.group===game.group_id ? prior : {group:game.group_id,terms});
+  }
+  return next;
 }

@@ -79,3 +79,21 @@ test('every hold or report a screen can create has a staff answer, from the page
   assert.match(route, /review\}/);
   assert.match(route, /export default withAdminSecondFactor\(handler\)/);
 });
+
+test('launch inventory scopes hosts by group and distinguishes upcoming dates, gaps and unreadable schedules',async()=>{
+  const {inventoryFigures,launchInventory}=await import('../src/lib/home-games/staffReview.mjs');
+  const room={id:'a',owner_id:'one',timezone:'America/Chicago',typical_day:'Friday',typical_time:'19:00'};
+  const event={group_id:'a',scheduled_date:'2028-01-01',start_time:'19:00',host_id:'one',max_players:9,rsvp_yes:4};
+  const staff={group_id:'a',user_id:'one',role:'owner',status:'approved'};
+  const sample=partial=>inventoryFigures([room,{...room,id:'b',typical_day:null}],
+    [event,{...event,host_id:'two',rsvp_yes:12},{...event,timezone:'invalid'},{...event,scheduled_date:'2025-01-01'}],
+    [staff,{...staff,user_id:'two',banned_at:'2026-01-01'}],Date.parse('2027-01-01'),partial);
+  assert.deepEqual(sample(false),{groups:2,upcoming:2,missing:1,invalid:1,duplicate:1,capacity:1,partial:false,empty:1,owners:1,coverage:1});
+  for (const k of ['owners','coverage','empty']) assert.equal(sample(true)[k],null);
+  const db={from(table){
+    const q={select:()=>q,eq:()=>q,order:()=>q,in:()=>q,gte:()=>q,limit:async()=>({data:[{commander_home_groups:room,commander_home_games:event,commander_home_members:staff}[table]]})};
+    return q;
+  }};
+  assert.equal((await launchInventory(db,Date.parse('2027-01-01'))).upcoming,1);
+  await assert.rejects(launchInventory({from:()=>{throw Error('offline')}}));
+});

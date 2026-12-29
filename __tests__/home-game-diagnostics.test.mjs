@@ -90,3 +90,13 @@ test('the host desk sends device diagnostics after a support report is recorded'
   assert.match(desk, /addEventListener\('unhandledrejection',keep\)/);
   assert.match(desk, /removeEventListener\('error',keep\)/);
 });
+
+test('private arrival notes, short passes and coordinates are discarded before buffering or reporting',()=>{
+  const errors=['Join /hub/home-games/join#pass=ABC','Walk to 1034 North River Drive','Door code 2783',
+    '41.7349, -87.7349','Authorization: Bearer xyz','123%20Main%20St','invitation = abc','gate code: open'];
+  for (const line of errors) assert.equal(redactMessage(line),'[private]');
+  const buffer=createErrorBuffer(-1);
+  buffer.push('Private');
+  assert.deepEqual(buffer.list(),[]);
+  assert.deepEqual(buildDiagnostics({errors}).errors,Array(5).fill('[private]'));
+});

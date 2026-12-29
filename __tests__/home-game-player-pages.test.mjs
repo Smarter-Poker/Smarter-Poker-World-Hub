@@ -526,3 +526,43 @@ test('expired and ready-only offers never confirm a seat, and a second tap canno
     await view.close();
   }
 });
+
+test('a changed registration requires local review, survives a stale read and never writes an RSVP',async()=>{
+  let game=event('night',2,{my_rsvp:'yes',my_confirmed:true,stakes:'1/2',host_id:'host'});
+  const offer={kind:'seat_offer',id:'offer',game:'night',until:new Date(Date.now()+600000).toISOString()};
+  const env=world({server:()=>({status:200,body:{rooms:[{id:'r1',name:'Group'}],events:[game],invitations:[offer]}})});
+  const view=await mount(load('pages/hub/my-poker-nights.js',env).default,{},env);
+  assert.match(view.text(),/0 Assigned Seats/);
+  assert.match(view.text(),/1 Confirmed Without A Seat Assignment/);
+  assert.doesNotMatch(view.text(),/Game Details Changed/);
+  game={...game,start_time:'20:00',stakes:'2/4',host_id:'new'};
+  await env.change();
+  assert.match(view.text(),/Game Details Changed/);
+  assert.match(view.text(),/Start · Host · Stakes/);
+  assert.equal(view.button('Accept').props.disabled,true);
+  await view.do(()=>view.button('Accept').props.onClick());
+  await env.connect(false);
+  assert.equal(view.button('I Reviewed These Changes').props.disabled,true);
+  await env.connect(true);
+  await view.do(()=>view.button('I Reviewed These Changes').props.onClick());
+  assert.equal(view.button('Accept').props.disabled,false);
+  game={...game,friends:2};
+  await env.change();
+  assert.doesNotMatch(view.text(),/Game Details Changed/);
+  game={...game,timezone:'America/New_York'};
+  await env.change();
+  assert.match(view.text(),/Game Details Changed/);
+  assert.equal(env.requests.some(r=>r.rpc==='hg_lineup_action'),false);
+  await view.close();
+});
+
+test('empty nights distinguish pending membership and give a way back to upcoming games',async()=>{
+  const env=world({server:()=>({status:200,body:{rooms:[{id:'r1',name:'Room',pending:true}],events:[],invitations:[]}})});
+  const view=await mount(load('pages/hub/my-poker-nights.js',env).default,{},env);
+  assert.match(view.text(),/Each Game Has A Separate RSVP And Seat Assignment/);
+  assert.match(view.text(),/Browse Home Games/);
+  await view.do(()=>view.button('Waiting Lists').props.onClick());
+  await view.do(()=>view.button('Show Upcoming Games').props.onClick());
+  assert.equal(view.button('Upcoming').props['aria-pressed'],true);
+  await view.close();
+});

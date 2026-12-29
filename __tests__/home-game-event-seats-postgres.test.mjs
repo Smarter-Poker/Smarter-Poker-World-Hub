@@ -84,6 +84,24 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     }
     query("UPDATE commander_home_seat_reservations SET status='released'");
     assert.equal(first(pending),undefined);
+    // Rehearse three full tables in the same transaction as the projection
+    // and leave the remainder of the fixture unchanged.
+    const packed = JSON.parse(query(`BEGIN;
+      UPDATE commander_home_game_tables SET max_seats=10;
+      INSERT INTO commander_home_game_tables VALUES(3,'${event}',3,10,'open_for_rsvp');
+      INSERT INTO commander_home_seat_reservations(table_id,user_id,seat_number,status)
+        SELECT 1+n/10,gen_random_uuid(),1+n%10,CASE WHEN n%2=0 THEN 'reserved' ELSE 'seated' END
+        FROM generate_series(0,29) AS player(n);
+      SET LOCAL ROLE authenticated;
+      SET LOCAL request.jwt.claim.sub='${pending}';
+      SELECT hg_board('${group}');
+      ROLLBACK;`));
+    assert.deepEqual(packed.events[0].tables.map(t=>[t.number,t.capacity,t.seats.length]),[[1,10,10],[2,10,10],[3,10,10]]);
+    for (const table of packed.events[0].tables) {
+      assert.equal(new Set(table.seats.map(s=>s.seat)).size,10);
+      assert.ok(table.seats.every(s=>s.name===null && s.mine===null && s.shared===null));
+    }
+    assert.equal(first(pending),undefined);
     query("UPDATE commander_home_games SET status='cancelled'");
     assert.deepEqual(JSON.parse(read(pending)).events,[]);
     query("UPDATE commander_home_groups SET is_private=true");

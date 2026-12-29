@@ -90,21 +90,39 @@ export function eventProblem(event, zone, now = Date.now()) {
 // Typical days are suggestions, never reservations. Use calendar days in
 // the room's zone, even when the operator is on another continent.
 export function suggestedNights(group, events, now = Date.now()) {
-  if (group?.frequency !== 'weekly' || !validTime(group.typical_time)) return [];
+  if (!['weekly','biweekly','monthly'].includes(group?.frequency) || !validTime(group.typical_time) ||
+      (group.timezone && !validTimeZone(group.timezone))) return [];
   const zone = scheduleTimeZoneForVenue(group);
   const time = group.typical_time.slice(0,5);
   const days = String(group.typical_day || '').toLowerCase().split(',').map(day=>day.trim());
-  if (!daysChosen(days)) return [];
-  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(now);
+  // Older rooms use short day names accepted by the recurring job.
+  if (!days.every(d=>daysChosen([d]) || /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)$/.test(d))) return [];
+  const weekdays=new Set(days.map(d=>d.slice(0,3)));
+  const calendar=group.settings?.home_calendar_v1 ?? {};
+  if (typeof calendar!=='object' || Array.isArray(calendar) ||
+      (Object.hasOwn(calendar,'skip') && (!Array.isArray(calendar.skip) || !calendar.skip.every(value=>typeof value==='string' && isIsoCalendarDate(value))))) return [];
+  const civil=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
+  const created=Date.parse(group.created_at);
+  const anchor=calendar.anchor ?? (Number.isFinite(created) ? civil.format(created) : null);
+  if (anchor==null ? group.frequency!=='weekly' : typeof anchor!=='string' || !isIsoCalendarDate(anchor)) return [];
+  const excluded=new Set(calendar.skip);
+  for (const row of events || []) if (row?.scheduled_date) excluded.add(row.scheduled_date);
+  const midnight=Date.parse(civil.format(now)+'T00:00:00Z');
+  const base=anchor && new Date(anchor+'T00:00:00Z');
+  const day=86400000;
+  // Match fn_generate_recurring_home_games. Calendar weeks start on Monday,
+  // and a missing fifth weekday is never moved to an adjacent month.
+  const monday=d=>d.getTime()-((d.getUTCDay()+6)%7)*day;
+  const ordinal=d=>Math.floor((d.getUTCDate()-1)/7);
   const nights = [];
-  const names = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
-  for (let i=0; i<28 && nights.length<4; i++) {
-    const d = new Date(Date.parse(today+'T00:00:00Z') + i*86400000);
-    const date = d.toISOString().slice(0,10);
-    if (!days.includes(names[d.getUTCDay()]) || startProblem(date,time,zone,now)) continue;
-    // Never suggest re-creating a cancelled date either.
-    if (events?.some(row=>row.scheduled_date===date)) continue;
-    nights.push({date,time});
+  const names = ['sun','mon','tue','wed','thu','fri','sat'];
+  for (let i=0; i<84 && nights.length<4; i++) {
+    const d=new Date(midnight+i*day);
+    const date=d.toISOString().slice(0,10);
+    if (excluded.has(date) || !weekdays.has(names[d.getUTCDay()]) || (anchor && date<anchor)) continue;
+    if (group.frequency==='biweekly' && (monday(d)-monday(base))%(14*day)!==0) continue;
+    if (group.frequency==='monthly' && ordinal(d)!==ordinal(base)) continue;
+    if (!startProblem(date,time,zone,now)) nights.push({date,time});
   }
   return nights;
 }

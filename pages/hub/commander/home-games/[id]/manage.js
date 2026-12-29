@@ -45,8 +45,29 @@ export default function ManageHomeGamePage() {
   const { checking: authChecking } = useRequireAuth(`/hub/commander/home-games/${id}/manage`);
   useTrainingBus('home-games-manage');
 
+  // The router can reuse this page. Never carry an authorized roster, open
+  // confirmation or an unsaved announcement into another account or room.
+  const [viewer, identify] = useState(undefined);
+  useEffect(() => {
+    let active = true, observed = false;
+    const subscription = supabase.auth?.onAuthStateChange?.((event, session) => {
+      if (!active || (event === 'INITIAL_SESSION' && !session)) return;
+      observed = true;
+      identify(event === 'SIGNED_OUT' ? null : session?.user?.id || null);
+    })?.data?.subscription;
+    (async () => {
+      let user;
+      try { user = await getSafeUser(supabase); } catch { /* Fail closed. */ }
+      if (active && !observed) identify(user?.id || null);
+    })();
+    return () => { active = false; subscription?.unsubscribe(); };
+  }, []);
+  return <HostSession key={JSON.stringify([id,viewer])} router={router} id={id} currentUserId={viewer} authChecking={authChecking}/>;
+}
+
+function HostSession({router,id,currentUserId,authChecking}) {
+  const identityReady = currentUserId !== undefined;
   const [readError, setReadError] = useState(false);
-  const [identityReady, setIdentityReady] = useState(false);
   const latestRead = useRef(0);
   const [group, setGroup] = useState(null);
   // The console on screen could not be re-read; what it shows may be old.
@@ -85,7 +106,6 @@ export default function ManageHomeGamePage() {
   const deletingGroupRef = useRef(false);
 
   // Phase 41 - seat reservation + host modals
-  const [currentUserId, setCurrentUserId]   = useState(null);
   const dirty = settingsDraft && settingsDraft.id === id && settingsDraft?.user === currentUserId;
   useEffect(() => {
     if ((!dirty && !listingDraft) || typeof window === 'undefined') return;
@@ -103,33 +123,24 @@ export default function ManageHomeGamePage() {
     setActionDialog(config);
   }, []);
 
+  const acting = useRef(false);
   const confirmRequestedAction = useCallback(async () => {
-    if (!actionDialog?.action || actionDialogBusy) return;
+    if (!actionDialog?.action || actionDialogBusy || acting.current) return;
+    acting.current = true;
     setActionDialogBusy(true);
     try {
       await actionDialog.action();
       setActionDialog(null);
     } finally {
+      acting.current = false;
       setActionDialogBusy(false);
     }
   }, [actionDialog, actionDialogBusy]);
 
-  // Resolve the signed-in user once - used to highlight own-seats in the grid.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const u = await getSafeUser(supabase);
-        if (!cancelled) setCurrentUserId(u?.id || null);
-      } catch { /* No confirmed identity, so staff controls stay unavailable. */ }
-      finally { if (!cancelled) setIdentityReady(true); }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
   const fetchData = useCallback(async (signal) => {
 
-  if (!router.isReady) return null;
+    if (!currentUserId) { setLoading(false); return; }
+    if (!router.isReady) return null;
 
     if (!id) return;
     const read = ++latestRead.current;
@@ -232,7 +243,7 @@ export default function ManageHomeGamePage() {
     } finally {
       if (!retired()) setLoading(false);
     }
-  }, [id]);
+  }, [id, currentUserId, router.isReady]);
 
   useEffect(() => {
     if (authChecking) return;
@@ -263,14 +274,14 @@ export default function ManageHomeGamePage() {
   // v2 suffix forces reconnect for browser sessions opened before the
   // 2026-04-26 publication migration.
   useEffect(() => {
-    if (!id) return;
+    if (!id || !currentUserId) return;
     const ch = supabase
       .channel(`hg-manage-v2:${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_home_games', filter: `group_id=eq.${id}` }, () => { fetchData(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_home_members', filter: `group_id=eq.${id}` }, () => { fetchData(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [id]);
+  }, [id, currentUserId, fetchData]);
 
   const pendingMembers = members.filter(m => m.status === 'pending');
   // audit 2026-08-14: was `status !== 'pending'`, a negation that put BANNED
@@ -476,8 +487,10 @@ export default function ManageHomeGamePage() {
                 void fetchData();
               }} group={group} members={members} isGroupOwner={isGroupOwner}
               onSetActive={async (nextActive) => {
-                const { error } = await supabase.rpc('hg_set_group_active', { p_group: id, p_active: nextActive });
-                if (error) {
+                if (!isGroupOwner || stale || typeof nextActive !== 'boolean') return;
+                const { data, error } = await supabase.rpc('hg_set_group_active', { p_group: id, p_active: nextActive });
+                if (error || data?.id !== id || data.is_active !== nextActive) {
+                  void fetchData();
                   toast.error(nextActive ? 'Could Not Reactivate Group.' : 'Could Not Archive Group.');
                   return;
                 }

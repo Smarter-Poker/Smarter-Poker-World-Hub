@@ -6,6 +6,17 @@ import { LISTING_AMENITIES, LISTING_STYLES } from '../../lib/home-games/listingO
 export const listingAmenities = LISTING_AMENITIES;
 export const listingStyles = LISTING_STYLES;
 
+export function verifiedListing(data, changes) {
+  if (!data || typeof data.revision!=='string' || !data.revision.trim() ||
+    typeof data.listed!=='boolean' || typeof data.accepting!=='boolean' ||
+    typeof data.private!=='boolean' || (data.private && data.listed) ||
+    !Array.isArray(data.amenities) || !data.amenities.every(a=>typeof a==='string')) return false;
+  if (!changes) return true;
+  return data.revision!==changes.revision && data.listed===changes.listed &&
+    data.accepting===changes.accepting && data.amenities.length===changes.amenities.length &&
+    JSON.stringify([...data.amenities].sort())===JSON.stringify([...changes.amenities].sort());
+}
+
 export default function HomeListing({ groupId, ...props }) {
   return groupId ? <ListingEditor key={groupId} groupId={groupId} {...props} /> : null;
 }
@@ -17,6 +28,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [confirmPrompt, setConfirmPrompt] = useState('');
+  const quickPause = useRef(false);
   const operation = useRef(null);
   const pending = useRef(recovered || null);
   const changed = !!(saved && form && (saved.listed !== form.listed || saved.accepting !== form.accepting ||
@@ -31,6 +43,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
     if (operation.current) return;
     const token = {};
     operation.current = token;
+    quickPause.current = false;
     setStatus('');
     setConfirmPrompt('');
     onState?.(null);
@@ -45,7 +58,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
         setBlocked(true);
         return;
       }
-      if (error || !data?.revision) throw new Error('Unable To Confirm Listing');
+      if (error || !verifiedListing(data,changes)) throw new Error('Unable To Confirm Listing');
       setSaved(data);
       onState?.(data);
       setForm(data);
@@ -54,7 +67,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
       if (changes) setStatus('Listing Preferences Saved.');
     } catch {
       if (token === operation.current) {
-        if (changes) pending.current = changes;
+        if (changes) { pending.current = changes; remember?.(changes); }
         setSaved(null);
         setForm(null);
         setStatus(changes ? 'Changes Not Confirmed. Reload The Current Listing Before Editing Again.' : 'Could Not Load Listing.');
@@ -94,6 +107,15 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
     </div>}
     {form && <fieldset disabled={busy || locked}>
       <fieldset disabled={!!confirmPrompt || !!pending.current}>
+      {saved?.listed && <div className="sd-panel p-3 space-y-2">
+        <button type="button" className={action} disabled={changed} onClick={()=>{
+          quickPause.current = true;
+          setForm({...saved,listed:false,accepting:false});
+          setConfirmPrompt('Pause Poker Near Me And Social Discovery And Stop Advertising Openings? Existing Members, Games And Invitations Remain In Place.');
+        }}>Pause Public Discovery</button>
+        <p>For A Private Break, Also Review Open Invitations And Registration In Game Planner And Game Desk.</p>
+        {changed && <p>Save Or Discard Listing Changes First.</p>}
+      </div>}
       <label className={field}><input type="checkbox" checked={form.listed} disabled={form.private}
         onChange={e => setForm(old => ({ ...old, listed: e.target.checked }))} /> List Publicly In Poker Near Me</label>
       <p>{form.private ? 'Private Groups Stay Off The Public Directory.' : 'Pausing Also Unlists Your Social Page. Approved Members Keep Access.'}</p>
@@ -127,7 +149,7 @@ function ListingEditor({ groupId, onState, onSaved, locked, onDirty, recovered, 
       {confirmPrompt && <div role="dialog" aria-modal="true" aria-label="Confirm Listing Change" className="rounded-xl border border-[#445E77] bg-[#0A1829] p-4 mt-3 space-y-3">
         <p className="text-sky-100">{confirmPrompt}</p>
         <div className="flex gap-2">
-          <button type="button" className="sd-button" onClick={() => setConfirmPrompt('')}>Cancel</button>
+          <button type="button" className="sd-button" onClick={() => { if (quickPause.current) setForm(saved); quickPause.current=false; setConfirmPrompt(''); }}>Cancel</button>
           <button type="button" className={action} onClick={() => {
             setConfirmPrompt('');
             void run({ listed: form.listed, accepting: form.accepting, amenities: form.amenities, revision: form.revision });
