@@ -20,6 +20,7 @@ export default function TrainingGamePreviewSheet({
   isFavorite,
   onClose,
   onLaunch,
+  onLearn,
   onToggleFavorite,
   favoritesUnavailable,
   defaultVariant,
@@ -77,6 +78,8 @@ export default function TrainingGamePreviewSheet({
               <span>Level {meta.difficulty}/5</span>
               <span>{Math.round(Number(item.progress) || 0)}% Complete</span>
             </div>
+            {available && onLearn && <button type="button" className={styles.chromeButton} aria-haspopup="dialog"
+              data-learn-game={game.id} onClick={() => onLearn(game)}>Try A Lesson</button>}
             <p className={styles.previewFocus}>{game.exerciseTitle && <strong>{game.exerciseTitle}. </strong>}{game.focus}</p>
             {!available && <p className={styles.previewSummary}>Questions Under Review. You Can Save This Game To Favorites.</p>}
             {available && game.id === 'adv-002' && <p className={styles.previewSummary}>Compare Two Holdings On The Same Flop. Choose Which Checks Back More Often, Or Identify A Tie. Review Both PioSOLVER Frequencies After Each Answer.</p>}

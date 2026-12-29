@@ -238,3 +238,8 @@
 .warmup svg:last-child {margin-inline-start: auto;}
 .home :is(button,a):focus-visible, .menu a:focus-visible, .search:focus-within {outline: 2px solid #83dcff; outline-offset: 2px;}
 .tile:hover, .leaks:hover, .browse:hover, .warmup:hover {filter: brightness(1.1);}
+
+.practice { display: grid; gap: 6px; margin-top: 10px; }
+.practice .browse, .practice .warmup { justify-content: center; margin: 0; flex-wrap: wrap; gap: 6px; font-size: 16px; font-weight: 650; }
+.practice .browse span { width: 100%; font-size: 14px; font-weight: 500; }
+.beginner { min-height: 44px; display: flex; align-items: center; justify-content: center; color: #b6e2ff; font-size: 15px; font-weight: 600; }

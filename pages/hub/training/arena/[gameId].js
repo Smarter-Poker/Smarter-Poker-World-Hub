@@ -167,6 +167,16 @@ export default function TrainingArenaPage() {
     return <TrainingArenaSession router={router} game={game} />;
 }
 
+function matchesHandReference(reference, handId, gameId, sessionId) {
+    return Boolean(handId && gameId && sessionId
+        && reference?.participantVerified === true
+        && reference.handId === handId
+        && reference.gameId === gameId
+        && reference.sessionId === sessionId
+        && Array.isArray(reference.heroCards)
+        && Array.isArray(reference.boardCards));
+}
+
 function TrainingArenaSession({ router, game }) {
     const { gameId, level: queryLevel, session: querySession, sessionId: querySessionId } = router.query;
     const sessionId = querySession || querySessionId;
@@ -176,6 +186,7 @@ function TrainingArenaSession({ router, game }) {
     const [ready, setReady] = useState(false);
     const [fetchError, setFetchError] = useState(null);
     const [resolvedSessionId, setResolvedSessionId] = useState(null);
+    const syncedHandId = typeof router.query.syncedHandId === 'string' ? router.query.syncedHandId.trim() : '';
     const [serverSyncedHand, setServerSyncedHand] = useState(null);
     const [leakReviewSync, setLeakReviewSync] = useState({
         status: 'idle',
@@ -187,15 +198,16 @@ function TrainingArenaSession({ router, game }) {
     const pendingSyncKeyRef = useRef(null);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        setServerSyncedHand(null);
+        if (typeof window === 'undefined' || !syncedHandId || !resolvedSessionId) return undefined;
         const onSyncedHand = (event) => {
-            if (event?.detail && event.detail.handId) {
+            if (matchesHandReference(event?.detail, syncedHandId, gameId, resolvedSessionId)) {
                 setServerSyncedHand(event.detail);
             }
         };
         window.addEventListener('sp-training-synced-hand', onSyncedHand);
         return () => window.removeEventListener('sp-training-synced-hand', onSyncedHand);
-    }, []);
+    }, [syncedHandId, gameId, resolvedSessionId]);
 
     const [serverDrillPack, setServerDrillPack] = useState(null);
 
@@ -261,9 +273,9 @@ function TrainingArenaSession({ router, game }) {
     const customLaunch = useMemo(() => {
         if (!router.isReady) return { config: null, error: null };
         try {
-            const syncedHandId = typeof router.query.syncedHandId === 'string' && router.query.syncedHandId.trim()
-                ? router.query.syncedHandId.trim()
-                : null;
+            if (router.query.syncedHandId !== undefined && !syncedHandId) {
+                return { config: null, error: 'Invalid Hand Reference.' };
+            }
             const baseConfig = syncedHandId ? null : customTrainingConfigFromQuery(router.query);
             const rawVariant = typeof router.query.variant === 'string'
                 ? router.query.variant.trim().toLowerCase()
@@ -367,7 +379,7 @@ function TrainingArenaSession({ router, game }) {
                     } : {}),
                     ...(duelToken ? { duelToken } : {}),
                     ...(duelRole ? { duelRole } : {}),
-                    ...(syncedHandId ? { syncedHandId } : {}),
+                    ...(syncedHandId ? { syncedHandId, questionsCount: 10 } : {}),
                     ...(artifactId ? { artifactId } : {}),
                     ...(holding ? { holding } : {}),
                     ...(studyMode ? { studyMode } : {}),
@@ -386,7 +398,7 @@ function TrainingArenaSession({ router, game }) {
                 error: error?.message || 'This Focused Training Configuration Is Invalid.',
             };
         }
-    }, [router.isReady, router.asPath, gameId, sharedDrillPack, coopStudyRoom, clubCoachAssignment]);
+    }, [router.isReady, router.asPath, gameId, syncedHandId, sharedDrillPack, coopStudyRoom, clubCoachAssignment]);
 
     useEffect(() => {
         if (!router.isReady || !gameId) return;
@@ -406,7 +418,7 @@ function TrainingArenaSession({ router, game }) {
                 query: { ...router.query, session: launchId },
             }, undefined, { shallow: true, scroll: false }).catch(() => {});
         }
-    }, [router.isReady, gameId, sessionId]);
+    }, [router.isReady, gameId, sessionId, syncedHandId]);
 
     // Resolve user ID.
     // 2026-07-19 AUDIT FIX: previously minted `anon-<ts>` ids for logged-out
@@ -655,7 +667,6 @@ function TrainingArenaSession({ router, game }) {
         );
     }
 
-    const syncedHandId = typeof router.query.syncedHandId === 'string' ? router.query.syncedHandId.trim() : '';
     const duelToken = typeof router.query.duelToken === 'string' ? router.query.duelToken.trim() : '';
     const queryExploitArchetype = typeof router.query.exploitArchetype === 'string' && router.query.exploitArchetype.trim()
         ? router.query.exploitArchetype.trim()
@@ -701,10 +712,9 @@ function TrainingArenaSession({ router, game }) {
         : querySource === 'hand-history-upload'
             ? '← Return To Hand History Review'
             : '← Return To Live Hand Sync';
-    const resolvedHeroCards = Array.isArray(serverSyncedHand?.heroCards)
-        ? serverSyncedHand.heroCards.join('')
-        : '';
-    const resolvedBoard = typeof serverSyncedHand?.board === 'string' ? serverSyncedHand.board : '';
+    const reference = matchesHandReference(serverSyncedHand, syncedHandId, gameId, resolvedSessionId)
+        ? serverSyncedHand
+        : null;
 
     return (
         <>
@@ -818,39 +828,41 @@ function TrainingArenaSession({ router, game }) {
             {syncedHandId && (
                 <div
                     data-synced-hand-banner="true"
-                    data-synced-hand-id={syncedHandId}
-                    data-synced-hand-verified={serverSyncedHand?.participantVerified ? 'true' : 'pending'}
+                    data-synced-hand-id={reference?.handId}
+                    data-synced-hand-verified={reference ? 'true' : 'pending'}
                     style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
-                        gap: 10,
+                        columnGap: 12,
                         padding: '8px 16px',
-                        background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(6, 78, 59, 0.35))',
-                        borderBottom: '1px solid rgba(52, 211, 153, 0.45)',
-                        color: '#ecfdf5',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                        zIndex: 50,
+                        background: '#102341',
+                        borderBottom: '1px solid #506789',
+                        color: '#f0f6ff',
+                        fontSize: 14,
+                        lineHeight: 1.45,
+                        overflowWrap: 'anywhere',
                     }}
                 >
-                    <span>
-                        ★ Drilling Authenticated Hand #{syncedHandId}
-                        {resolvedHeroCards ? ` · Hero: ${resolvedHeroCards}` : ''}
-                        {resolvedBoard ? ` · Board: ${resolvedBoard}` : ''}
-                        {serverSyncedHand?.heroPosition ? ` · Position: ${String(serverSyncedHand.heroPosition).toUpperCase()}` : ''}
-                        {serverSyncedHand?.street ? ` · Street: ${String(serverSyncedHand.street).toUpperCase()}` : ''}
-                        {serverSyncedHand?.engineModule ? ` · Brain: ${serverSyncedHand.engineModule}` : ''}
+                    <span role="status">
+                        {reference ? (
+                            <>
+                                <strong>Ungraded Hand</strong> · {reference.heroCards.join(' ')}
+                                {reference.boardCards.length > 0 && ` · Board ${reference.boardCards.join(' ')}`}
+                                <br />
+                                Only The 10 Separate Questions Count.
+                            </>
+                        ) : 'Hand Reference Unavailable Until Verified.'}
                     </span>
                     <a
                         href={syncedHandReturnHref}
                         style={{
-                            color: '#6ee7b7',
-                            textDecoration: 'none',
-                            fontWeight: 800,
-                            fontSize: 12,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            minHeight: 44,
+                            color: '#b3deff',
+                            fontWeight: 700,
                         }}
                     >
                         {syncedHandReturnLabel}
@@ -1003,6 +1015,7 @@ function TrainingArenaSession({ router, game }) {
             )}
             <ArenaErrorBoundary>
                 <GodModeArena
+                    key={syncedHandId || undefined}
                     userId={userId}
                     gameId={gameId}
                     gameName={gameName}

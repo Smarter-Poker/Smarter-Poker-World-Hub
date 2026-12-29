@@ -28,7 +28,7 @@ export default function TrainingSortBar({
 }) {
   const count = filteredCount ?? (filters.favoritesOnly ? null : totalCount);
   const warmupGame = canStartTrainingGame(fiveMinuteLeakFix?.game) ? fiveMinuteLeakFix.game : null;
-  const detected = fiveMinuteLeakFix?.basis && fiveMinuteLeakFix.basis !== 'daily-warmup';
+  const detected = fiveMinuteLeakFix?.basis === 'recent-score';
 
   return (
     <div className={styles.resultTools}>
@@ -73,7 +73,7 @@ export default function TrainingSortBar({
           title={fiveMinuteLeakFix?.title}
           onClick={() => warmupGame && onPlayGame?.(warmupGame, fiveMinuteLeakFix?.overrides)}
         >
-          <Timer size={23} aria-hidden="true" /><span>{!warmupGame ? 'Under Review' : detected ? '10-Hand Leak Fix' : '10-Hand Warmup'}</span>
+          <Timer size={23} aria-hidden="true" /><span>{!warmupGame ? 'Under Review' : detected ? '10-Question Review' : '10-Question Warmup'}</span>
         </button>
         <Link href="/hub/session-history" className={styles.chromeButton}><History size={24} aria-hidden="true" /><span>History</span></Link>
       </div>
