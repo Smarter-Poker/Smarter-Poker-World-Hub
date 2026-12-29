@@ -1026,7 +1026,7 @@ export default function HomeGamesPage() {
                                             {userId && <button type="button" className="hgd-painted-button hgd-painted-button--secondary" onClick={showSearchAlerts}>
                                                 <span>Saved Searches And Alerts</span>
                                             </button>}
-                                            <Link className="hgd-painted-button hgd-painted-button--secondary" href="/hub/poker-near-me">
+                                            <Link className="hgd-painted-button hgd-painted-button--secondary" href="/hub/poker-near-me/lobby">
                                                 <span>Browse Poker Near Me</span>
                                             </Link>
                                             <HostHomeGameButton />

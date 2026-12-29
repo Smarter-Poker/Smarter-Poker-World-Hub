@@ -315,7 +315,10 @@ for (const [file, props, answers, open] of drafts) {
 
 test('Game Night Tools keeps a half filled form through a locked phone, and shows nothing meanwhile', async () => {
   const env = world({ server: ({ rpc }) => ({ status: 200, body: rpc === 'hg_game_desk' ? { ok: true, staff: false, games: [event('g1', 2)], items: [], people: [], help: [], zone: 'America/Chicago' } : {} }) });
-  const view = await mount(load('src/components/home-games/GameDesk.jsx', env).default, { groupId: 'r1', userId: 'ana', initialGame: 'g1' }, env);
+  let stops=0;
+  const view = await mount(load('src/components/home-games/GameDesk.jsx', env, {
+    HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{stops++;}},
+  }).default, { groupId: 'r1', userId: 'ana', initialGame: 'g1' }, env);
   const desk = () => view.root.findAll(n => n.type === 'fieldset')[0];
   const form = view.root.findAll(n => n.type === 'form')[0];
   assert.ok(form, 'there is a form to write in');
@@ -329,6 +332,7 @@ test('Game Night Tools keeps a half filled form through a locked phone, and show
   await env.refresh();
   assert.equal(desk(), undefined, 'a refusal still clears the desk');
   await view.close();
+  assert.equal(stops,1);
 });
 
 // ── Joining ─────────────────────────────────────────────────────────────────
