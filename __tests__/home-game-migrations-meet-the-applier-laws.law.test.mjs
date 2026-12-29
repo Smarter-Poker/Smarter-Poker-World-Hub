@@ -10,6 +10,7 @@
 // all, and pinned functions with no declared post-image. Each refusal costs a
 // three-hour merge window. This test applies the same rules here, so a Home
 // Games migration is installable before it leaves this repository.
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -25,12 +26,13 @@ const code = sql => sql.replace(/--[^\n]*/g, '');
 const exempt = (sql, name) => new RegExp(`^--[ \\t]*@probe-exempt:[ \\t]*${esc(name)}[ \\t]+(.{20,})$`, 'm').test(sql);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function problems(sql) {
+export function problems(sql, companion='') {
+  const proof = sql+'\n'+companion;
   const out = [];
   const body = code(sql);
   if (!/\nCOMMIT;\s*$/.test(sql)) out.push('nothing may follow COMMIT;');
   if ((body.match(/^BEGIN;/gm) || []).length !== 1) out.push('exactly one BEGIN;');
-  if (!/^-- @live-proof: .+/m.test(sql)) out.push('declare a -- @live-proof: line');
+  if (!/^-- @live-proof: .+/m.test(proof)) out.push('declare a -- @live-proof: line');
   if (!/\bSET\s+LOCAL\s+lock_timeout\b/i.test(body)) out.push('SET LOCAL lock_timeout');
   if (/[\u2013\u2014]/.test(sql)) out.push('no long dashes');
   const begin = body.search(/^BEGIN;/m);
@@ -42,11 +44,11 @@ export function problems(sql) {
     // statement, but must be named in one (Club Arena reads both forms so).
     const own = new RegExp(`\\bREVOKE\\s+(?:ALL|EXECUTE)\\s+ON\\s+FUNCTION\\s+${m[1]}\\.${esc(m[2])}\\s*\\([^)]*\\)\\s+FROM\\s+[^;]*\\bPUBLIC\\b`, 'i');
     const named = new RegExp(`\\bREVOKE\\s+(?:ALL|EXECUTE)\\s+ON\\s+FUNCTION\\b[^;]*\\b${m[1]}\\.${esc(m[2])}\\s*\\([^;]*\\bFROM\\s+[^;]*\\bPUBLIC\\b`, 'i');
-    if (!(m[1] === 'smarter_private' ? own : named).test(body)) out.push(`${m[1]}.${m[2]}: name it in a REVOKE ... FROM PUBLIC${m[1] === 'smarter_private' ? ' statement of its own' : ''}`);
+    if (!(m[1] === 'smarter_private' ? own : named).test(code(proof))) out.push(`${m[1]}.${m[2]}: name it in a REVOKE ... FROM PUBLIC${m[1] === 'smarter_private' ? ' statement of its own' : ''}`);
   }
   for (const m of body.matchAll(/md5\(pg_get_functiondef\('([^']+)'::regprocedure\)\)\s+IS\s+DISTINCT\s+FROM/gi)) {
     const name = m[1].split('(')[0];
-    if (!new RegExp(`^-- @live-proof: md5\\(pg_get_functiondef\\('${esc(name)}\\(`, 'm').test(sql)) out.push(`${name}: declare its post-image md5 as a live proof`);
+    if (!new RegExp(`^-- @live-proof: md5\\(pg_get_functiondef\\('${esc(name)}\\(`, 'm').test(proof)) out.push(`${name}: declare its post-image md5 as a live proof`);
     // Rewritten in place (no CREATE in this file): Club Arena wants a probe for it.
     if (!new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+${esc(name)}\\s*\\(`, 'i').test(body) && !new RegExp(`^-- @probe-for: ${esc(name)}\\s*$`, 'm').test(sql) && !exempt(sql, name))
       out.push(`${name}: a function rewritten in place needs a -- @probe-for: probe block`);
@@ -55,7 +57,7 @@ export function problems(sql) {
   // plpgsql SECURITY DEFINER (not a trigger) created here runs in a probe.
   for (const m of body.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+((?:public|smarter_private)\.[a-z0-9_]+)\s*\(([\s\S]*?)\$\w*\$/gi)) {
     const head = m[2];
-    if (/SECURITY\s+DEFINER/i.test(head) && /LANGUAGE\s+plpgsql/i.test(head) && !/RETURNS\s+trigger/i.test(head) && !new RegExp(`^-- @probe-for: ${esc(m[1])}\\s*$`, 'm').test(sql))
+    if (/SECURITY\s+DEFINER/i.test(head) && /LANGUAGE\s+plpgsql/i.test(head) && !/RETURNS\s+trigger/i.test(head) && !new RegExp(`^-- @probe-for: ${esc(m[1])}\\s*$`, 'm').test(proof))
       out.push(`${m[1]}: a plpgsql definer needs a -- @probe-for: probe block`);
   }
   // 2026-12-18: Club Arena's security sweep refuses any table grant to anon or
@@ -107,7 +109,44 @@ test('the checker refuses each shape Club Arena refused on 2026-12-17 and 18', (
   assert.deepEqual(problems(shared("v := (to_jsonb(NEW) ->> (CASE TG_TABLE_NAME WHEN 'a' THEN 'owner_id' WHEN 'b' THEN 'host_id' END))::uuid;")), []);
 });
 
+// These two exact production files are immutable. Their companion migrations
+// revoke explicitly, check the installed bodies and run the missing probes.
+// Check the transaction structure of each file independently. Only the grant,
+// probe and post-image checks can use evidence from the paired transaction.
+// New migrations still have to supply all evidence in their own transaction.
+const historicalProofs = new Map([
+  ['20261229025000_home_game_recipient_invitations.sql', ['20261229030412','ede9231b47ab3ac2ccaf2d04d022358e6ea3bd2cebcda12577840f0df0848c25','20261229032300_home_game_invitation_authority_proof.sql']],
+  ['20261229025100_home_game_emergency_pause.sql', ['20261229030422','bc40cc247512ae777a54f90da465c410c977b727df1e2a6a24e864371856e16c','20261229032301_home_game_pause_authority_proof.sql']],
+]);
+function evidence(f,sql) {
+  if (!historicalProofs.has(f)) return '';
+  const [version,digest,proof]=historicalProofs.get(f);
+  const installed=JSON.parse(readFileSync(join(root,'supabase/history/installed-after-baseline.json'),'utf8')).files;
+  assert.equal(createHash('sha256').update(sql).digest('hex'),digest);
+  assert.ok(installed.some(row=>row.path==='supabase/migrations/'+f && row.sha256===digest && row.installedVersion===version));
+  const companion=readFileSync(join(dirs[0],proof),'utf8');
+  assert.deepEqual(problems(companion),[]);
+  for(const [,name] of sql.matchAll(/CREATE (?:OR REPLACE )?FUNCTION (public\.\w+)\(/gi)){
+    assert.ok(companion.includes("-- @live-proof: md5(pg_get_functiondef('"+name+"("));
+    assert.ok(companion.includes('PERFORM '+name+'('));
+    assert.ok(companion.includes('REVOKE ALL ON FUNCTION '+name+'('));
+  }
+  return companion;
+}
+
+test('immutable installed files need the full evidence of both transactions',()=>{
+  for (const [name] of historicalProofs) {
+    const original=readFileSync(join(dirs[0],name),'utf8');
+    const proof=evidence(name,original);
+    assert.throws(()=>evidence(name,original+' '));
+    assert.ok(problems(original).length);
+    assert.ok(problems(original,proof.replaceAll('@probe-for:', 'absent')).some(x=>x.includes('probe block')));
+    assert.ok(problems(original,proof.replaceAll('@live-proof:', 'absent')).some(x=>x.includes('live-proof')));
+    assert.ok(problems(original.replaceAll('REVOKE ALL','absent'),proof.replaceAll('REVOKE ALL','absent')).some(x=>x.includes('REVOKE')));
+  }
+});
+
 test('every Home Games migration from round two on meets the applier laws', () => {
   assert.ok(files.length >= 16, `expected the round two migrations, found ${files.length}`);
-  assert.deepEqual(files.flatMap(({ f, sql }) => problems(sql).map(p => `${f}: ${p}`)), []);
+  assert.deepEqual(files.flatMap(({ f, sql }) => problems(sql,evidence(f,sql)).map(p => `${f}: ${p}`)), []);
 });

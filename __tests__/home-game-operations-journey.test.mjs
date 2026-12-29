@@ -74,3 +74,8 @@ test('only complete review queues and counts allow an all clear',()=>{
   for(const patch of [{review:null},{review:{safety:[]}},{opsAlerts:-1},{failedPush:null},{support:'0'}])
     assert.equal(incompleteReport({...report,...patch}),true);
 });
+
+test('legacy support messages are rechecked before rendering',()=>{
+  assert.deepEqual(diagnosticRows({browser:{id:'private'},errors:['123 Main Street','pass=AB12',{}]}),
+    [['Recent Error 1','[private]'],['Recent Error 2','[private]']]);
+});

@@ -54,7 +54,7 @@ test('files get a safe dated name', () => {
 test('the tools are wired where hosts and players find them', () => {
   const manage = readManageConsole();
   assert.match(manage, /<ExportRoster groupId=\{id\}/);
-  assert.match(manage, /const ownerActions=isGroupOwner && editable && !draft && current.owner_id===currentUserId/);
+  assert.match(manage, /const ownerActions=!!currentUserId && current\.id===id && isGroupOwner && editable && !draft && current.owner_id===currentUserId/);
   assert.match(manage, /\{ownerActions && <div id="transfer-group"><TransferGroup /);
   assert.match(manage, /flagGroupId=\{isGroupStaff \? id : undefined\}/);
   assert.match(manage, /!isPending && !isHost && flagGroupId && member\.user_id && <FlagUnderage/);

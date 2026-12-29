@@ -181,7 +181,8 @@ export default function HomeGameOperationsAdmin() {
 
   const { report } = state;
   const review = Array.isArray(report?.review?.safety) && Array.isArray(report?.review?.ageFlags) ? report.review : null;
-  const incomplete = state.actionError || incompleteReport(report);
+  const inventory = review?.inventory;
+  const incomplete = !inventory || inventory.partial || state.actionError || incompleteReport(report);
   const attention = report ? allAttentionCount(report) + (review ? review.safety.length + review.ageFlags.length : 0) : 0;
   let body;
   if (state.loading && !report) {
@@ -215,6 +216,18 @@ export default function HomeGameOperationsAdmin() {
           {incomplete && ' · Refresh To Confirm All Reports'}
           {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}
         </p>
+        <section aria-label="Public Game Readiness" style={{margin:'20px 0'}}>
+          <h2 style={{fontSize:16,fontWeight:700}}>Public Game Readiness</h2>
+          {!inventory ? <p role="alert">Schedule Review Unavailable</p> : <>
+            <p>Active Public Groups · {inventory.groups} · Future Games · {inventory.upcoming}</p>
+            {inventory.partial && <p role="alert">Partial Results · Up To 50 Groups, 500 Games And 500 Staff Records</p>}
+            {Object.entries({empty:'Groups Without Future Games',missing:'Incomplete Room Defaults',
+              owners:'Owners To Verify',coverage:'Game Hosts To Verify',capacity:'Capacity Or RSVP Counts To Review',
+              invalid:'Unverified Start Times',duplicate:'Repeated Dates In A Group'}).map(([key,label])=>
+              <p key={key} style={{color:inventory[key]>0?C.red:C.dim}}>{label} · {figureText(inventory,key)}</p>)}
+            <p>Counts Include Active Public Groups Even When Discovery Is Paused. Check Host Approval Before Publishing.</p>
+          </>}
+        </section>
         <section aria-label="Safety And Age Review" style={{ margin: '20px 0' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Safety And Age Review</h2>
           {!review && <p role="alert" style={{ color: C.red, fontSize: 14 }}>Safety Reports And Age Flags Are Unavailable. Refresh Before Assuming There Are None.</p>}

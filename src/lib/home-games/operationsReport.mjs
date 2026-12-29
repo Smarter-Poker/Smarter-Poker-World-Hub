@@ -1,3 +1,4 @@
+import { redactMessage } from './diagnostics.mjs';
 // Sections of the staff Home Game Operations report. One list, so the page
 // and its test agree on which figures exist and what each is called. Every
 // key is a figure /api/admin/pnm-search-gaps?home=1 already returns; nothing
@@ -102,10 +103,10 @@ export function diagnosticRows(diagnostics) {
   const rows = [];
   for (const [key, label] of DIAGNOSTIC_LABELS) {
     const value = diagnostics[key];
-    if (value === undefined || value === null) continue;
-    rows.push([label, typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value)]);
+    if (!['string','boolean','number'].includes(typeof value)) continue;
+    rows.push([label, typeof value === 'boolean' ? (value ? 'Yes' : 'No') : redactMessage(String(value))]);
   }
-  const errors = Array.isArray(diagnostics.errors) ? diagnostics.errors.slice(0, 5).map(String) : [];
+  const errors = Array.isArray(diagnostics.errors) ? diagnostics.errors.filter(e=>typeof e==='string').slice(0, 5).map(redactMessage) : [];
   errors.forEach((message, i) => rows.push([`Recent Error ${i + 1}`, message]));
   return rows;
 }

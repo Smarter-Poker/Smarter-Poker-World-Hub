@@ -14,6 +14,40 @@ const RSVPManager = tabChunk(() => import('../../commander/home-games/RSVPManage
 const HomeGameLineup = tabChunk(() => import('../HomeGameLineup'));
 const ManageSeriesAndModeration = tabChunk(() => import('../ManageSeriesAndModeration'));
 
+// A membership approval is not proof of a seat. Match the actual
+// Commander receipt against the roster row the host chose.
+export function confirmedAction(data, row, gameId, status) {
+  if (!data || data.success !== true || data.error || !row?.id || !gameId) return false;
+  const result = data.data;
+  if (status === 'removed') return result?.action === 'remove' && result.removed === true && result.rsvp_id === row.id;
+  const expected = {yes:'approve',no:'decline',waitlist:'waitlist'}[status];
+  const saved = result?.rsvp;
+  return !!expected && result?.action === expected && saved?.id === row.id && saved.game_id === gameId &&
+    !!row.user_id && saved.user_id === row.user_id && saved.response === status && saved.is_confirmed === (status === 'yes');
+}
+
+export function rosterProblem(rows,gameId) {
+  if (!Array.isArray(rows) || rows.some(row=>!row?.id || !row.user_id || (row.game_id && row.game_id !== gameId))) return true;
+  return new Set(rows.map(row=>row.id)).size!==rows.length || new Set(rows.map(row=>row.user_id)).size!==rows.length;
+}
+
+export function readiness(event) {
+  const seats=event.rsvp_seats;
+  const capacity=event.max_players;
+  const minimum=event.min_players;
+  if (Number.isInteger(seats) && Number.isInteger(capacity) && seats>capacity) return 'Review Capacity Before Approving More Players';
+  if (event.rsvps_closed) return 'Registration Closed';
+  if (event.rsvp_closes_at) {
+    const cutoff=Date.parse(event.rsvp_closes_at);
+    if (!Number.isFinite(cutoff)) return 'Check Registration Deadline';
+    if (cutoff<=Date.now()) return 'Registration Closed';
+  }
+  if (Number.isInteger(seats) && Number.isInteger(capacity) && capacity>0 && seats===capacity) return 'At Capacity · Review Waitlist';
+  if (Number.isInteger(minimum) && minimum>0 && Number.isInteger(event.rsvp_yes) && event.rsvp_yes<minimum)
+    return 'Below Minimum · Review Attendance With Players';
+  return event.status==='confirmed'?'Game Confirmed':'Scheduled';
+}
+
 // Upcoming Games. Which game is open and its RSVPs live in the page, so they
 // survive a switch to another tab and back.
 export default function EventsTab({
@@ -26,6 +60,10 @@ export default function EventsTab({
   const [readFailed, setReadFailed] = useState(false);
   const [revision, refresh] = useState(0);
   const [updating, setUpdating] = useState(false);
+  const actionLock = useRef(false);
+  const [decision, showDecision] = useState(null);
+  const [rosterScope, verifyRoster] = useState(null);
+  const scope = JSON.stringify([group?.id,currentUserId,expandedEventId]);
 
   const inRoom = (event) => !event.group_id || event.group_id === group?.id;
   const readable = isGroupStaff && events?.some(e => e.id === expandedEventId && inRoom(e));
@@ -40,18 +78,19 @@ export default function EventsTab({
       setRsvpLoading(true);
       try {
         const token = getAccessToken();
+        if (!token) throw new Error('Sign In Again');
         const res = await fetch(`/api/commander/home-games/events/${eventId}/rsvp`, {
           headers: { Authorization: `Bearer ${token}` }, signal,
         });
         const data = await res.json();
         const rows = data.rsvps ?? data.data?.rsvps;
-        if (!res.ok || data.error || data.success === false || !Array.isArray(rows)) {
+        if (!res.ok || data.error || data.success === false || data.is_host === false || rosterProblem(rows,eventId)) {
           throw new Error('Failed To Load RSVPs');
         }
-        if (!signal.aborted) setEventRsvps(rows);
+        if (!signal.aborted) { setEventRsvps(rows); verifyRoster(scope); }
       } catch (err) {
         if (signal.aborted) return;
-        console.warn('Load RSVPs failed:', err);
+        verifyRoster(null); setEventRsvps([]);
         setReadFailed(true);
       } finally {
         if (!signal.aborted) setRsvpLoading(false);
@@ -59,35 +98,39 @@ export default function EventsTab({
     }
     loadEventRsvps(expandedEventId);
     return () => controller.abort();
-  }, [expandedEventId, readable, revision, setEventRsvps, setRsvpLoading]);
+  }, [scope, expandedEventId, readable, revision, setEventRsvps, setRsvpLoading]);
 
   async function handleRsvpAction(rsvpId, action) {
-    if (updating) return;
+    const row = eventRsvps?.find(r=>r.id===rsvpId);
+    if (actionLock.current || rsvpLoading || !row || !readable || readFailed || rosterScope!==scope) return;
+    actionLock.current = true;
+    showDecision(null);
     setUpdating(true);
-    // bug-hunt-zero/B-MGR-3: was a silent-failure factory - host clicks
-    // approve/decline, server 4xx's, list silently reloads showing no
-    // change. Now we check res.ok and surface the error.
     try {
-        const token = getAccessToken();
-      const res = await fetch(`/api/commander/home-games/rsvps/${rsvpId}`, {
+      const token = getAccessToken();
+      if (!token) throw new Error('Sign In Again');
+      const res = await fetch(`/api/commander/home-games/rsvps/${encodeURIComponent(rsvpId)}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status: action })
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error || data.success !== true) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update RSVP (${res.status})`;
-        throw new Error(msg);
+      const data = await res.json().catch(()=>null);
+      if (!res.ok || !confirmedAction(data,row,expandedEventId,action)) {
+        const reason = data?.code==='GAME_FULL' ? 'Game Full · No Seat Confirmed.' :
+          data?.code==='RSVPS_CLOSED' ? 'Registration Closed.' :
+          data?.code==='STALE_RSVP' ? 'The Player Changed Their Reply.' : 'Change Not Confirmed.';
+        showDecision({scope,message:reason+' Review The Latest Roster Before Trying Again.'});
       }
-      refresh(value => value + 1);
-    } catch (err) {
-      console.warn('RSVP action failed:', err);
-      toast.error(err && err.message ? err.message : 'Failed To Update RSVP');
+    } catch {
+      showDecision({scope,message:'Could Not Confirm The Change. Review The Latest Roster Before Trying Again.'});
     } finally {
+      // Even a lost response may follow a committed write. Re-read once,
+      // without replaying the action or exposing the old row while loading.
+      actionLock.current = false;
+      verifyRoster(null);
       setUpdating(false);
+      refresh(value => value + 1);
+      fetchData?.();
     }
   }
 
@@ -104,15 +147,15 @@ export default function EventsTab({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success !== true || data.error) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Event (${res.status})`;
+        const msg = 'Delete Not Confirmed. Check The Schedule Before Trying Again.';
         throw new Error(msg);
       }
       setExpandedEventId(current => current === event.id ? null : current);
       toast.success('Event Deleted');
       fetchData();
     } catch (error) {
-      console.warn('Delete failed:', error);
-      toast.error(error.message || 'Delete Failed');
+      toast.error('Delete Not Confirmed. Check The Schedule Before Trying Again.');
+      fetchData?.();
     }
   }
 
@@ -180,6 +223,7 @@ export default function EventsTab({
                 <DollarSign className="w-4 h-4" />
                 {event.stakes}
               </span>
+              {!isPast(event) && ['scheduled','confirmed'].includes(event.status) && <span>{readiness(event)}</span>}
               {(event.status === 'in_progress' || isPast(event)) && (
                 <span>{event.status === 'in_progress' ? 'In Progress' : event.status === 'completed' ? 'Completed' : event.status === 'cancelled' ? 'Cancelled' : 'Not Started'}</span>
               )}
@@ -256,18 +300,19 @@ export default function EventsTab({
                 });
               } }}
             />
+            {decision?.scope===scope && <p role="status" className="text-sky-100">{decision.message}</p>}
             {readFailed ? (
               <div role="alert" className="flex flex-wrap items-center gap-3">
                 Could Not Load RSVPs
                 <button type="button" className="cmd-btn" onClick={() => refresh(value => value + 1)}>Try Again</button>
               </div>
             ) : <div className={layout.rsvps} role="region" aria-label="Event RSVPs"><RSVPManager
-              rsvps={eventRsvps}
+              rsvps={rosterScope===scope ? eventRsvps : []}
               event={event}
               isHost={isGroupStaff}
               authToken={getAccessToken() || ''}
               locale={locale}
-              isLoading={rsvpLoading || updating}
+              isLoading={rsvpLoading || updating || rosterScope!==scope}
               onRsvpUpdated={() => { refresh(value => value + 1); fetchData?.(); }}
               onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
               onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}

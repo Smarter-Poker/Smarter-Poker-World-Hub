@@ -1,3 +1,4 @@
+import { gameStart } from './playerSchedule.mjs';
 import { posterTextSafe } from './publicPoster.mjs';
 import { locationProblem } from './hostSchedule.mjs';
 import { listingFieldsProblem } from './listingText.mjs';
@@ -366,4 +367,71 @@ export function calendarProblem(row,changes) {
   if (!['weekly','biweekly','monthly'].includes(row.frequency) || !row.typical_day || !row.typical_time || !safeZone(row.timezone)) return 'Choose Room Days, Time, Time Zone And A Recurring Cadence.';
   if (row.frequency!=='weekly' && !row.calendar_anchor) return 'Choose A First Date To Set The Week Of The Series.';
   return '';
+}
+
+// A template can follow the same owner into another room. Keep only
+// game terms, never the room's clock, access rules, name or free text.
+export function gameDefaults(raw) {
+  const safe=recoverableChoices(raw);
+  const result={};
+  for (const key of ['max_players','default_game_type','typical_buyin_min','typical_buyin_max']) {
+    if (safe[key]!=null && safe[key]!=='') result[key]=normalize(key,safe[key]);
+  }
+  if (typeof raw?.stakes==='string' && /^\$?\d{1,5}(\.\d{1,2})?\/\$?\d{1,5}(\.\d{1,2})?$/.test(raw.stakes))
+    result.stakes=raw.stakes;
+  if (result.typical_buyin_min>result.typical_buyin_max) return {};
+  return result;
+}
+
+export function previousCashGame(group,events,zone,now) {
+  let latest=null;
+  for (const game of events) {
+    if (!group?.id || game?.group_id!==group.id || game.status!=='completed' ||
+        game.format!=='cash' || !game.start_time || !calendarDate(game.scheduled_date)) continue;
+    const start=gameStart(game,zone);
+    if (start==null || start>=now || (latest && start<=latest.start)) continue;
+    latest={start,date:game.scheduled_date,values:gameDefaults({
+      default_game_type:game.game_type,max_players:game.max_players,stakes:game.stakes,
+      typical_buyin_min:game.buyin_min,typical_buyin_max:game.buyin_max
+    })};
+  }
+  return latest;
+}
+
+export function readTemplates(browser,user,now=Date.now()) {
+  if (!user) return [];
+  try {
+    const rows=JSON.parse(browser.sessionStorage.getItem(JSON.stringify(['hg-templates-v1',user])));
+    if (!Array.isArray(rows)) return [];
+    return [0,1,2].map(i=>{
+      const row=rows[i];
+      if (row?.user!==user || !Number.isSafeInteger(row.at) || row.at>now || now-row.at>=3600000) return null;
+      const values=gameDefaults(row.values);
+      return Object.keys(values).length ? {user,at:row.at,values} : null;
+    });
+  } catch { return []; }
+}
+
+export function saveTemplate(browser,user,group,index,remove=false,now=Date.now()) {
+  if (!user || group?.owner_id!==user || !group.updated_at || ![0,1,2].includes(index)) return false;
+  const values=gameDefaults(group);
+  if (!remove && !Object.keys(values).length) return false;
+  const slots=readTemplates(browser,user,now);
+  slots[index]=remove?null:{user,at:now,values};
+  try {
+    const key=JSON.stringify(['hg-templates-v1',user]);
+    if (!slots.some(Boolean)) browser.sessionStorage.removeItem(key);
+    else browser.sessionStorage.setItem(key,JSON.stringify(slots));
+    return JSON.stringify(readTemplates(browser,user,now)[index]??null)===JSON.stringify(slots[index]);
+  } catch { return false; }
+}
+
+export function holidayRange(existing,from,through) {
+  if (!calendarDate(from) || (through && !calendarDate(through))) return null;
+  const days=new Set(existing?existing.split(','):[]);
+  const end=Date.parse(through || from), start=Date.parse(from);
+  if (end<start || end-start>=84*86400000) return null;
+  const before=days.size;
+  for (let at=start;at<=end;at+=86400000) days.add(new Date(at).toISOString().slice(0,10));
+  return days.size>before && days.size<=84 ? [...days].sort().join(',') : null;
 }

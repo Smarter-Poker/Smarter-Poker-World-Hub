@@ -233,3 +233,54 @@ test('calendar summaries never carry a hidden address, map or event link into a 
     assert.match(schedule.calendarFile(game),/SUMMARY:Home Game\r\n/);
   }
 });
+
+test('seat guidance distinguishes approval, confirmation, offers, waits and actual reservations',()=>{
+  assert.match(schedule.seatGuidance({my_rsvp:'pending'}),/Pending Approval/);
+  assert.match(schedule.seatGuidance({my_rsvp:'yes',my_confirmed:true}),/RSVP Confirmed · Check The Lineup/);
+  assert.match(schedule.seatGuidance({my_rsvp:'yes',queue:'waiting',pos:42}),/Waitlisted/);
+  assert.doesNotMatch(schedule.seatGuidance({queue:'waiting',pos:42}),/42/);
+  assert.match(schedule.seatGuidance({queue:'offered',deadline:'invalid'}),/Refresh/);
+  assert.equal(schedule.seatGuidance({spot:{status:'reserved'},queue:'offered'}),'Seat Reserved');
+});
+
+test('review history drops removed registrations and ignores counts, titles, addresses and clock precision',()=>{
+  const game={id:'a',group_id:'b',my_rsvp:'yes',start_time:'19:00',address:'private',title:'private'};
+  const saved=schedule.keepRegistrations(new Map(),[game]);
+  assert.doesNotMatch(JSON.stringify([...saved]),/private/);
+  assert.deepEqual(schedule.reviewRegistration(saved,{...game,start_time:'19:00:00',coming:9}),[]);
+  const changed={...game,start_time:'21:00',buyin_max:200};
+  assert.deepEqual(schedule.reviewRegistration(saved,changed),['Start','Maximum Buy-In']);
+  assert.deepEqual(schedule.reviewRegistration(saved,{...changed,group_id:'different'}),[]);
+  for(const games of [[],[{...game,my_rsvp:'no'}],[{...game,status:'cancelled'}]]) {
+    assert.equal(schedule.keepRegistrations(saved,games).size,0);
+  }
+});
+
+test('calendar exports tell players to contact the host without passing an address',()=>{
+  const game={id:'a',title:'Evening',start:Date.now(),address:'123 Private Street'};
+  const links=schedule.calendarLinks(game);
+  for (const value of [schedule.calendarFile(game),new URL(links.google).searchParams.get('details'),new URL(links.outlook).searchParams.get('body')]) {
+    assert.match(value,/Contact The Host Directly For The Address/);
+    assert.doesNotMatch(value,/123 Private/);
+  }
+});
+
+test('directory recovery widens only within the active origin limit and clears restrictive filters without moving the pin',()=>{
+  const source=readFileSync(new URL('../pages/hub/home-games.js',import.meta.url),'utf8');
+  const code=source.slice(source.indexOf('    const radiusOptions ='),source.indexOf('    // Get unique states'));
+  for (const [manual,radius,expected] of [[true,75,100],[true,150,undefined],[false,150,200]]) {
+    let current={radius,format:'cash',selectedState:'IL',gameType:'plo'},prefs={day:2},query='Friday',stored;
+    const context={origin:{manual,rememberRadius:value=>{stored=value;}},filters:current,userLocation:{lat:40,lng:-88},
+      searchQuery:query,night:{prefs,setPrefs:value=>{prefs=value;}},PAGE_SIZE:10,setDisplayCount(){},
+      setSearchQuery:value=>{query=value;},setFilters:change=>{current=change(current);}};
+    const actions=vm.runInNewContext(code+';({widerRadius,changeRadius,clearMatches})',context);
+    assert.equal(actions.widerRadius,expected);
+    if(expected) actions.changeRadius(expected);
+    actions.clearMatches();
+    assert.equal(current.radius,expected??radius);
+    assert.equal(stored,expected?String(expected):undefined);
+    assert.equal(current.selectedState,'all');
+    assert.equal(query,'');
+    assert.equal(Object.keys(prefs).length,0);
+  }
+});

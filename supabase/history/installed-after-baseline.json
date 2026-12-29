@@ -3457,6 +3457,30 @@
       "sha256": "3c0e3f20ab05da8b71bd2f1865aec92d9bed55bb867eec777c3f1e4b17c4a625",
       "installedVersion": "20261229024026",
       "installedName": "pnm_ballys_lincoln_resort"
+    },
+    {
+      "path": "supabase/migrations/20261229025000_home_game_recipient_invitations.sql",
+      "sha256": "ede9231b47ab3ac2ccaf2d04d022358e6ea3bd2cebcda12577840f0df0848c25",
+      "installedVersion": "20261229030412",
+      "installedName": "home_game_recipient_invitations"
+    },
+    {
+      "path": "supabase/migrations/20261229025100_home_game_emergency_pause.sql",
+      "sha256": "bc40cc247512ae777a54f90da465c410c977b727df1e2a6a24e864371856e16c",
+      "installedVersion": "20261229030422",
+      "installedName": "home_game_emergency_pause"
+    },
+    {
+      "path": "supabase/migrations/20261229032300_home_game_invitation_authority_proof.sql",
+      "sha256": "9017e34f277205bfe9e242d1001813393bac440eff3fd1a886cc0ee9982d10ec",
+      "installedVersion": "20261229032537",
+      "installedName": "home_game_invitation_authority_proof"
+    },
+    {
+      "path": "supabase/migrations/20261229032301_home_game_pause_authority_proof.sql",
+      "sha256": "ee10cc25e8884fea1084e7bec8904f58efcf46d891a13c59828c1f9bd5a5a362",
+      "installedVersion": "20261229032543",
+      "installedName": "home_game_pause_authority_proof"
     }
   ]
 }

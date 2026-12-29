@@ -43,7 +43,7 @@ test('every raised code is a 4xx with words on the seat routes and on the screen
 });
 
 test('tonight\'s codes and the round three codes have their own sentences', () => {
-  for (const code of ['ONBOARDING_REQUIRED', 'FEATURE_PAUSED', 'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING']) {
+  for (const code of ['PAUSE_UNCONFIRMED', 'ROOM_BUSY', 'ONBOARDING_REQUIRED', 'FEATURE_PAUSED', 'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING']) {
     assert.ok(codes.includes(code), code);
     assert.doesNotMatch(homeGameErrorMessage({ code: 'P0001', message: code }), /Not Available To You|Something Changed/, `${code} needs its own sentence`);
   }

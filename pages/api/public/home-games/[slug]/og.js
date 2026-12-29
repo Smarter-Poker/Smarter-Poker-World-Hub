@@ -4,6 +4,7 @@
  * Privacy invariant: never exposes street addresses, raw coordinates, or invite codes.
  * Cache invariant: private, no-store so privacy/pause changes apply immediately.
  */
+import { publishedHomeSchedule, addPublicHomeGameSeatCounts } from '../../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { buildHomeGameOgSvg } from '../../../../../src/lib/home-games/powerPack.mjs';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
@@ -20,49 +21,20 @@ export default async function handler(req, res) {
 
   try {
     const sb = createClient();
-    const { data: page, error: pageError } = await sb
-      .from('social_pages')
-      .select('id, name, slug, is_public, metadata, linked_entity_id')
-      .eq('slug', slug)
-      .eq('page_type', 'home_game')
-      .maybeSingle();
-
-    if (pageError) return res.status(503).end();
-    if (!page || page.is_public === false || page.metadata?.home_listing?.paused) {
+    const publication = await publishedHomeSchedule(sb, slug);
+    if (!publication) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       return res.status(404).end();
     }
-
-    const { data: group, error: groupError } = await sb
-      .from('commander_home_groups')
-      .select('id, name, city, state, is_private, is_active, default_game_type, default_stakes, max_players')
-      .eq('id', page.linked_entity_id)
-      .maybeSingle();
-
-    if (groupError) return res.status(503).end();
-    if (!group || group.is_private || group.is_active === false) {
-      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      return res.status(404).end();
-    }
-
-    const { data: nextGames } = await sb
-      .from('commander_home_games')
-      .select('title, scheduled_date, start_time, max_players, rsvp_yes')
-      .eq('group_id', group.id)
-      .in('status', ['scheduled', 'confirmed'])
-      .gte('scheduled_date', new Date().toISOString().slice(0, 10))
-      .order('scheduled_date', { ascending: true })
-      .limit(1);
-
-    const next = Array.isArray(nextGames) ? nextGames[0] : null;
+    const { group, events } = publication;
+    const [next] = await addPublicHomeGameSeatCounts(sb, events.slice(0, 1));
     const area = [group.city, group.state].filter(Boolean).join(', ') || 'General Area Only';
-    const schedule = next ? `${next.scheduled_date} · ${String(next.start_time || '').slice(0, 5)}` : 'Upcoming Dates Announced Soon';
-    const stakes = [group.default_game_type?.toUpperCase(), group.default_stakes].filter(Boolean).join(' · ') || 'Friendly Home Game';
-    const openSeats = next && Number.isInteger(next.max_players)
-      ? Math.max(0, next.max_players - (Number(next.rsvp_yes) || 0))
+    const schedule = next ? `${next.scheduled_date} · ${(next.start_time || '19:00').slice(0, 5)} · ${next.timezone || group.timezone}` : 'Contact Host For Upcoming Dates';
+    const stakes = [(next?.game_type || group.default_game_type)?.toUpperCase(), next?.stakes || group.default_stakes].filter(Boolean).join(' · ');
+    const openSeats = next && !next.rsvp_closed && Number.isInteger(next.max_players) && next.max_players > 0
+      ? Math.max(0, next.max_players - next.rsvp_seats)
       : null;
-
-    const svg = buildHomeGameOgSvg({ name: group.name || page.name, area, schedule, stakes, openSeats });
+    const svg = buildHomeGameOgSvg({ name: group.name, area, schedule, stakes, openSeats, closed: next?.rsvp_closed });
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     return res.status(200).send(svg);
   } catch {

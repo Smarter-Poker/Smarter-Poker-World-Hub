@@ -1,6 +1,8 @@
 import {useState,useRef,useEffect,useCallback} from 'react';
 import {supabase} from '../../lib/supabase';
 import {listenToLineup} from './HomeGameLineup';
+import {useHomeAccount} from '../../lib/home-games/useHomeAccount';
+import {memberText} from '../../lib/home-games/memberPrivacy.mjs';
 import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
 import {locationProblem} from '../../lib/home-games/hostSchedule.mjs';
@@ -44,7 +46,7 @@ function GameNotes({row,save,game}) {
   const [channel,select]=useState('game');
   const [filter,search]=useState('');
   const options={game:'Game Chat',updates:'Announcements',...(row.staff?{hosts:'Hosts',audit:'Activity Log'}:{})};
-  const visible=row.messages.filter(m=>m.channel===channel && m.body.toLowerCase().includes(filter.toLowerCase()));
+  const visible=row.messages.filter(m=>m.channel===channel && memberText(m.body).toLowerCase().includes(filter.toLowerCase()));
   const writable=(channel==='hosts'&&row.staff)||(game&&row.active&&(channel==='game'||(channel==='updates'&&(row.staff||row.helper))));
   return <>
     <nav>{Object.entries(options).map(([k,label])=><button key={k} type="button" aria-pressed={k===channel} onClick={()=>{select(k);search('');}}>{label}</button>)}</nav>
@@ -60,8 +62,8 @@ function GameNotes({row,save,game}) {
     <label>Search Recent Messages<input type="search" value={filter} onChange={e=>search(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (filter)) { e.preventDefault(); e.stopPropagation(); search(''); } }}/></label>
     {!visible.length && <p>No Matching Messages</p>}
     {visible.map(m=><article key={m.id}>
-      <b>{m.pinned?'Pinned · ':''}{m.author||'Player'} · {new Date(m.created_at).toLocaleString()}</b>
-      <p>{m.body}</p>
+      <b>{m.pinned?'Pinned · ':''}{memberText(m.author)||'Player'} · {new Date(m.created_at).toLocaleString()}</b>
+      <p>{memberText(m.body)}</p>
       {channel!=='audit'&& <nav>
         {row.staff && <button type="button" onClick={()=>save('pin',{id:m.id,on:!m.pinned})}>{m.pinned?'Unpin':'Pin'}</button>}
         {(m.mine||row.staff) && <button type="button" onClick={()=>save('delete',{id:m.id})}>Remove Message</button>}
@@ -106,13 +108,12 @@ function HostPlanning({row,save,invite,groupId}) {
     </details>
     {row.owner && <details>
       <summary>One-Time Invitations</summary>
-      <p>Each Invitation Works Once. Membership Approval Still Applies. Revoking A Link Does Not Remove A Member Or Disable Your Permanent Share Code.</p>
+      <p>Choose A Friend Before Sharing. Only Their Account Can Use The Link Once. Membership Approval Still Applies. Revoking A Link Does Not Remove A Member Or Disable Your Permanent Share Code.</p>
       <form onSubmit={e=>{e.preventDefault();save('invite',{hours:Number(e.currentTarget.elements.hours.value)});}}>
         <label>Expires After<select name="hours"><option value="24">One Day</option><option value="1">One Hour</option><option value="168">One Week</option></select></label>
         <button>Create One-Time Link</button>
       </form>
-      {invite && <label>Copy This Link Now<input aria-label="Private Invitation" readOnly value={invite} onFocus={e=>e.target.select()}/></label>}
-      {invite&&<FriendInvitation key={invite} invite={invite}/>}
+      {invite&&<FriendInvitation key={invite} invite={invite} groupId={groupId}/>}
       {row.links.map(l=><article key={l.id}>
         <p>Created {new Date(l.created_at).toLocaleString()} · {l.redeemed?'Used':l.revoked?'Revoked':new Date(l.expires_at)<=new Date()?'Expired':'Expires '+new Date(l.expires_at).toLocaleString()}</p>
         {!l.redeemed&&!l.revoked&&new Date(l.expires_at)>new Date()&&<button type="button" onClick={()=>save('revoke',{id:l.id})}>Revoke Link</button>}
@@ -135,6 +136,13 @@ function HostPlanning({row,save,invite,groupId}) {
 }
 
 export default function HomePlanner({groupId,initialGame}) {
+  const account=useHomeAccount();
+  if (account===false) return <p role="status">Account Changed. Reopen The Game Planner.</p>;
+  if (!account) return null;
+  return <RoomPlanner key={JSON.stringify([account,groupId,initialGame])} groupId={groupId} initialGame={initialGame}/>;
+}
+
+function RoomPlanner({groupId,initialGame}) {
   const [game,choose]=useState(initialGame||'');
   const [row,set]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -187,11 +195,11 @@ export default function HomePlanner({groupId,initialGame}) {
       pending=setTimeout(()=>{pending=null;if(!locked.current)read();},200);
     });
     const timer=setInterval(()=>{if(!document.hidden && navigator.onLine && !locked.current) read();},30000);
-    return ()=>{generation.current++;detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
+    return ()=>{generation.current++;if(typeof detach==='function')detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
   },[read,groupId]);
   async function save(action,data,form,confirmed=false) {
     if (locked.current || !row || document.hidden || away) return;
-    if (action==='rules' || (action==='say' && data.channel!=='hosts')) {
+    if (action==='rules' || action==='say') {
       const privacy=locationProblem(data.welcome,data.rules,data.body);
       if (privacy) {tell(privacy);return;}
     }
@@ -228,8 +236,8 @@ export default function HomePlanner({groupId,initialGame}) {
     </div>}
     {stale&&<p role="status">{stale}</p>}
     {row && <fieldset disabled={busy} hidden={away}>
-      {row.welcome && <p>{row.welcome}</p>}
-      {row.rules && <details><summary>House Rules</summary><p>{row.rules}</p></details>}
+      {row.welcome && <p>{memberText(row.welcome)}</p>}
+      {row.rules && <details><summary>House Rules</summary><p>{memberText(row.rules)}</p></details>}
       <p>Your Check-Ins · {row.visits}{row.visits>=100?' · Century Club':row.visits>=50?' · 50 Games':row.visits>=10?' · Regular':row.visits?' · First Game':''}</p>
       {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{setConfirmState(null);set(null);choose(e.target.value);}}>
         {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date}{g.start_time ? ' · '+g.start_time.slice(0,5)+' Room Time' : ''} · {g.title} · {g.status}</option>)}

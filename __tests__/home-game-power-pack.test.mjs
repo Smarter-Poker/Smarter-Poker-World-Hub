@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { publishedHomeSchedule, addPublicHomeGameSeatCounts } from '../src/lib/home-games/publicScheduleServer.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -86,7 +87,7 @@ test('dynamic OG SVG escapes XML and never leaks street addresses, and webcal fe
   assert.match(svg, /General Area Only/);
 
   const ics = buildGroupCalendarFeed({
-    group: { id: 'g1', slug: 'midway', name: 'Midway Club', city: 'Oak Lawn', state: 'IL' },
+    group: { id: 'g1', slug: 'midway', name: 'Midway Club', city: 'Oak Lawn', state: 'IL', timezone: 'America/Chicago' },
     events: [
       { id: 'e1', title: 'Friday Night', scheduled_date: '2026-12-30', start_time: '19:00', status: 'scheduled', game_type: 'nlhe', stakes: '1/2' },
       { id: 'e2', title: 'Cancelled Night', scheduled_date: '2026-12-31', start_time: '19:00', status: 'cancelled' },
@@ -117,8 +118,92 @@ test('public OG and webcal routes enforce private no-store caching and hide priv
   ]) {
     const src = read(file);
     assert.match(src, /Cache-Control.*private, no-store/);
-    assert.match(src, /home_listing\?\.paused/);
-    assert.match(src, /group\.is_private/);
+    assert.match(src, /await publishedHomeSchedule\(sb, slug\)/);
+    assert.match(src, /if \(!publication\)/);
     assert.match(src, /X-Robots-Tag.*noindex, nofollow/);
+  }
+});
+
+
+test('both calendar and card suppress legacy text and use real room instants, even across midnight and DST',()=>{
+  const group={id:'g',slug:'friday',name:'123 Main Street',city:'123 Main Street',state:'IL',timezone:'America/Chicago'};
+  const item={id:'a',status:'confirmed',scheduled_date:'2027-01-01',start_time:'19:00',end_time:'01:30',
+    title:'41.72145, -87.55783',game_type:'maps.apple.com/example',stakes:'123 Main Street'};
+  const feed=buildGroupCalendarFeed({group,events:[item,
+    {...item,id:'b',scheduled_date:'2027-07-01'},
+    {...item,id:'gap',scheduled_date:'2027-03-14',start_time:'02:30'},
+    {...item,id:'draft',status:'draft'},
+    {...item,id:'other',timezone:'America/New_York'},
+  ]});
+  assert.doesNotMatch(feed,/Main Street|maps.apple|41\.721|sp-hg-ev-(gap|draft)/);
+  assert.match(feed,/DTSTART:20270102T010000Z/);
+  assert.match(feed,/DTEND:20270102T073000Z/);
+  assert.match(feed,/DTSTART:20270702T000000Z/);
+  assert.match(feed,/DTSTART:20270102T000000Z/);
+  assert.match(feed,/Contact Host Directly For Address/);
+  const svg=buildHomeGameOgSvg({name:group.name,area:item.title,stakes:item.game_type,openSeats:7,closed:true});
+  assert.doesNotMatch(svg,/Main Street|maps.apple|41\.721|Seats Open/);
+  assert.match(svg,/Registration Closed/);
+});
+
+test('exports require verified public links and active rooms and count guests before announcing openings',async()=>{
+  const page={slug:'friday',linked_entity_type:'home_group',linked_entity_id:'g',is_public:true};
+  const group={id:'g',is_active:true,is_private:false,created_at:new Date().toISOString(),timezone:'America/Chicago'};
+  const event={id:'ev',title:'123 Main Street',scheduled_date:'2027-01-01',start_time:'19:00',status:'scheduled',max_players:4};
+  let sibling,failed=false;
+  const db={from(table){
+    const query={
+      async maybeSingle(){return {data:table==='social_pages'?page:group};},
+      async range(){
+        if (failed) return {error:Error('schedule unavailable')};
+        return {data:table==='commander_home_games'?[{...event,start_time:'15:00'},event]:[{game_id:'ev',bringing_guests:2}]};
+      },
+      then(resolve){resolve({data:sibling?[page,sibling]:[page]});},
+    };
+    const chain=new Proxy(query,{get:(obj,key)=>obj[key]||(()=>chain)});
+    return chain;
+  }};
+  const read=()=>publishedHomeSchedule(db,'friday',Date.parse('2027-01-02T00:40Z'));
+  const visible=await read();
+  assert.equal(visible.events.length,1);
+  assert.equal(visible.events[0].title,null);
+  assert.equal((await addPublicHomeGameSeatCounts(db,visible.events))[0].rsvp_seats,3);
+  for (const [record,key,value] of [[page,'is_public',null],[page,'linked_entity_type','other'],[page,'home_listing',{paused:true}],
+    [group,'is_private',true],[group,'is_private',null],[group,'is_active',null],[group,'created_at','2001-01-01']]) {
+    const before=record[key];record[key]=value;
+    assert.equal(await read(),null,key);record[key]=before;
+  }
+  sibling={is_public:false};
+  assert.equal(await read(),null);
+  sibling=null;failed=true;
+  await assert.rejects(read,/schedule unavailable/);
+});
+
+import {load,world} from './helpers/home-game-screen.mjs';
+
+test('actual public delivery handlers fail closed and never advertise a seat at a closed table',async()=>{
+  for(const name of ['og','calendar.ics']) {
+    let publication=null;
+    const handler=load('pages/api/public/home-games/[slug]/'+name+'.js',world(),{
+      apiRateLimit:{applyRateLimit:()=>true,LIMITS:{read:{}}},
+      supabaseServerClient:{createClient:()=>({})},
+      publicScheduleServer:{
+        publishedHomeSchedule:async()=>publication,
+        addPublicHomeGameSeatCounts:async(_,games)=>games.map(event=>({...event,rsvp_closed:true,rsvp_seats:2})),
+      },
+    }).default;
+    const res={setHeader(k,v){this[k]=v;},status(n){this.code=n;return this;},end(){},send(value){this.value=value;}};
+    const req={method:'GET',query:{slug:'friday'}};
+    await handler(req,res);
+    assert.equal(res.code,404);
+    assert.equal(res['Cache-Control'],'private, no-store');
+    assert.equal(res['X-Robots-Tag'],'noindex, nofollow');
+    publication={group:{slug:'friday',name:'Friday',timezone:'America/Chicago'},events:[
+      {id:'e',scheduled_date:'2027-01-01',start_time:'19:00',max_players:9,status:'scheduled'},
+    ]};
+    await handler(req,res);
+    assert.equal(res.code,200);
+    assert.match(res.value,name==='og'?/Registration Closed/:/DTSTART:20270102T010000Z/);
+    assert.doesNotMatch(res.value,/Seats Open/);
   }
 });

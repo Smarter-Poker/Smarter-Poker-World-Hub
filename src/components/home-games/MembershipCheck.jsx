@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useHomeAccount } from '../../lib/home-games/useHomeAccount';
 import dynamic from 'next/dynamic';
 import { getFreshAccessToken } from '../../lib/authUtils';
 
@@ -107,7 +108,7 @@ function Proof({groupId, membershipId, verify, player, initialCode = '', onAutoS
       if (!parsed) throw Error();
       if (id===revision.current) {
         if (parsed.memberId && parsed.memberId !== membershipId && onAutoSelectMember) {
-          onAutoSelectMember(parsed.memberId, parsed.code);
+          if (!onAutoSelectMember(parsed.memberId, parsed.code)) setResult({message:failure});
           return;
         }
         setCode(parsed.code);
@@ -125,7 +126,8 @@ function Proof({groupId, membershipId, verify, player, initialCode = '', onAutoS
             setResult(null);
             const parsed = parseScannedProof(e.target.value);
             if (parsed?.memberId && parsed.memberId !== membershipId && onAutoSelectMember) {
-              onAutoSelectMember(parsed.memberId, parsed.code);
+              setCode('');
+              if (!onAutoSelectMember(parsed.memberId, parsed.code)) setResult({message:failure});
               return;
             }
             setCode(parsed ? parsed.code : e.target.value.toUpperCase().replace(/[\s-]/g,'').slice(0, 47));
@@ -155,9 +157,20 @@ function Proof({groupId, membershipId, verify, player, initialCode = '', onAutoS
 }
 
 export default function MembershipCheck({groupId, membershipId, members}) {
+  const account=useHomeAccount();
+  if (account===false) return <p role="status">Account Changed. Reopen The Membership Card.</p>;
+  if (!account) return null;
+  return <RoomCard key={JSON.stringify([account,groupId,membershipId,!!members])}
+    groupId={groupId} membershipId={membershipId} members={members}/>;
+}
+
+function RoomCard({groupId, membershipId, members}) {
   const [selected,select]=useState('');
   const [scannedCode,setScannedCode]=useState('');
   const [standings,showStandings]=useState(false);
+  // Consume an auto-selected scan once. A roster refresh must not restore a
+  // previous player's code after their row was temporarily removed.
+  useEffect(()=>{ if (scannedCode) setScannedCode(''); },[scannedCode]);
   if (!members) return <>
     <Proof groupId={groupId} membershipId={membershipId}/>
     <details onToggle={e=>showStandings(e.currentTarget.open)}>
@@ -165,7 +178,7 @@ export default function MembershipCheck({groupId, membershipId, members}) {
       {standings && <Standings groupId={groupId}/>}
     </details>
   </>;
-  const roster=members.filter(m=>m?.status==='approved' && m.user_id && m.id && !m.is_roster_only);
+  const roster=members.filter(m=>m?.status==='approved' && m.user_id && m.id && !m.is_roster_only && !m.banned_at);
   if (!roster.length) return null;
   const current=roster.find(m=>m.id===selected);
   const label=m=>(m.profiles?.display_name||'Member')+' · '+m.id.slice(-8).toUpperCase();
@@ -174,7 +187,9 @@ export default function MembershipCheck({groupId, membershipId, members}) {
     if (hit) {
       setScannedCode(nextCode);
       select(hit.id);
+      return true;
     }
+    return false;
   };
   return <details className="cmd-panel p-3 min-w-0" onToggle={e=>{if (!e.currentTarget.open) { select(''); setScannedCode(''); }}}>
     <summary className="min-h-[44px] cursor-pointer py-2 font-bold text-white">Check A Membership Card</summary>

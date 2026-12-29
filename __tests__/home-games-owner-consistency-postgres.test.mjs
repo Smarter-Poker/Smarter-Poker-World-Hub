@@ -222,5 +222,28 @@ test('pending public membership preserves authoritative owner integrity on Postg
     assert.deepEqual(listing(pending,specific).amenities,[...specific.amenities].sort());
 
     assert.equal(query('SELECT count(*) FROM home_host_text_permissions'),'0');
+    query(`ALTER TABLE commander_home_groups ADD auto_generate_games boolean DEFAULT true;
+      ALTER TABLE commander_home_games ADD rsvps_closed boolean DEFAULT false, ADD updated_at timestamptz;
+      CREATE TABLE hg_invitations(group_id uuid,revoked boolean,redeemed boolean,expires_at timestamptz);
+      INSERT INTO hg_invitations VALUES ('${group}',false,false,now()+interval '1 hour'),
+        ('${group}',false,true,now()+interval '1 hour'),(gen_random_uuid(),false,false,now()+interval '1 hour');
+      INSERT INTO commander_home_games(group_id,status,scheduled_date) VALUES ('${group}','scheduled',current_date+3);`);
+    execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261229025100_home_game_emergency_pause.sql')],{stdio:'pipe'});
+    execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261229032301_home_game_pause_authority_proof.sql')],{stdio:'pipe'});
+    const current=listing(pending);
+    const pause=(actor,rev)=>JSON.parse(caller(actor,`SELECT hg_pause_home_discovery('${group}','${rev}')`));
+    assert.throws(()=>pause(owner,current.revision),/OWNER_REQUIRED/);
+    assert.throws(()=>pause(pending,'old'),/LISTING_CHANGED/);
+    assert.equal(query("SELECT count(*) FROM hg_invitations WHERE revoked"),'0');
+    const emergencyResult=pause(pending,current.revision);
+    assert.equal(emergencyResult.listed,false);
+    assert.equal(emergencyResult.accepting,false);
+    assert.equal(emergencyResult.revoked,1);
+    assert.ok(emergencyResult.closed>=1);
+    assert.equal(query("SELECT count(*) FROM commander_home_games WHERE status='scheduled' AND NOT rsvps_closed"),'0');
+    assert.equal(query("SELECT count(*) FROM commander_home_games WHERE status='completed' AND rsvps_closed"),'0');
+    assert.equal(query("SELECT count(*) FROM hg_invitations WHERE revoked"),'1');
+    assert.equal(query("SELECT count(*) FROM commander_home_audit_log WHERE action='group.emergency_pause'"),'1');
+    assert.throws(()=>pause(pending,current.revision),/LISTING_CHANGED/);
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
