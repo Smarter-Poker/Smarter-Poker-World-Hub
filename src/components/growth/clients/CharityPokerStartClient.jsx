@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
@@ -90,6 +91,21 @@ export default function StartCharityPokerPage() {
   const [rosterImporting, setRosterImporting] = useState(false);
   const [rosterResult, setRosterResult] = useState(null);
   const [rosterError, setRosterError] = useState('');
+  const [showBoardPacket, setShowBoardPacket] = useState(false);
+
+  const boardPacketQrSvg = useMemo(() => {
+    const targetUrl = charityEventUrl || (tableCode ? `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}` : 'https://smarter.poker/start/charity-poker');
+    try {
+      return renderQrSvgString(targetUrl, {
+        margin: 3,
+        pixelSize: 132,
+        darkColor: '#060d1a',
+        lightColor: '#ffffff',
+      });
+    } catch {
+      return '';
+    }
+  }, [charityEventUrl, tableCode]);
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -1235,6 +1251,58 @@ export default function StartCharityPokerPage() {
                     )}
                   </p>
 
+                  <GrowthFastUnlockBar
+                    vertical="charities"
+                    roleType="charity_organizer"
+                    lang={lang}
+                    buildExtraPayload={() => ({
+                      city: city || undefined,
+                      state: stateCode || selectedStateCode || undefined,
+                      landingPath: router.asPath || '/start/charity-poker',
+                      ...resolveGrowthAttributionUtms({
+                        query: router.query,
+                        firstTouch: firstTouchMetadata(),
+                      }),
+                      toolConfig: {
+                        expectedPlayers: plan.expectedPlayers,
+                        buyIn: plan.buyIn,
+                        tableSponsorPrice: plan.tableSponsorPrice,
+                        charityRetainPct: plan.charityRetainPct,
+                        prizeMode: plan.prizeMode,
+                        stateGuideCode: selectedStateCode,
+                        durationHours,
+                        blindLevels: plan.blindLevels,
+                      },
+                    })}
+                    onGeoDetected={({ city: gCity, state: gState }) => {
+                      if (gCity) setCity((prev) => prev || gCity);
+                      if (gState) {
+                        const matched = getStateCharityGuide(gState);
+                        if (matched && !router.query.state) {
+                          setSelectedStateCode(matched.code);
+                          setStateCode(matched.code);
+                        }
+                      }
+                    }}
+                    onFastUnlocked={(data, seed) => {
+                      const nextToken = data.captureToken || '';
+                      const nextCode = data.tableCode || '';
+                      setCaptureToken(nextToken);
+                      setTableCode(nextCode);
+                      if (seed.email && !email) setEmail(seed.email);
+                      if (typeof window !== 'undefined' && nextToken && nextCode) {
+                        try {
+                          window.localStorage.setItem(`sp_host_token_${nextCode}`, nextToken);
+                        } catch {
+                          /* ignore */
+                        }
+                      }
+                      setCurrentLevelIdx(0);
+                      setSecondsLeft((plan.blindLevels[0]?.minutes || 20) * 60);
+                      setStep1Done(true);
+                    }}
+                  />
+
                   {step1Error && (
                     <div
                       role="alert"
@@ -1776,7 +1844,196 @@ export default function StartCharityPokerPage() {
             </section>
           </div>
 
-          
+          {/* DELIVERABLE #18: 1-CLICK PRINTABLE NONPROFIT BOARD & TABLE-SPONSOR APPROVAL PACKET */}
+          <style>{`
+            @media print {
+              body { background: #ffffff !important; color: #060d1a !important; }
+              .sp-charity-board-packet {
+                background: #ffffff !important;
+                color: #060d1a !important;
+                border: 2px solid #060d1a !important;
+                box-shadow: none !important;
+              }
+              .sp-no-print { display: none !important; }
+            }
+          `}</style>
+          <section
+            style={{
+              marginTop: '24px',
+              background: '#081121',
+              border: '1px solid rgba(148, 184, 224, 0.28)',
+              borderRadius: '18px',
+              padding: '20px 22px',
+            }}
+          >
+            <div
+              className="sp-no-print"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                  {'501(c)(3) Committee & Corporate Sponsor One-Pager'}
+                </div>
+                <h2 style={{ margin: '4px 0 0', fontSize: '19px', fontWeight: 900 }}>
+                  Nonprofit Board &amp; Table-Sponsor Approval Packet
+                </h2>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowBoardPacket((prev) => !prev)}
+                  style={{
+                    minHeight: '44px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: showBoardPacket ? '#1d4ed8' : '#0c192e',
+                    color: '#f8fafc',
+                    fontWeight: 800,
+                    fontSize: '13.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showBoardPacket ? 'Hide Board And Sponsor Packet' : 'Print Board And Sponsor Packet'}
+                </button>
+
+                {showBoardPacket ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                        window.print();
+                      }
+                    }}
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 18px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Print Or Save Board Packet PDF
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {showBoardPacket ? (
+              <div
+                className="sp-charity-board-packet"
+                data-testid="charity-board-sponsor-packet"
+                style={{
+                  marginTop: '16px',
+                  background: '#0c192e',
+                  border: '1px solid rgba(148, 184, 224, 0.34)',
+                  borderRadius: '14px',
+                  padding: '22px',
+                  display: 'grid',
+                  gap: '16px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '14px',
+                    borderBottom: '1px solid rgba(148, 184, 224, 0.24)',
+                    paddingBottom: '14px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      Nonprofit Board Resolution &amp; Corporate Table-Sponsor Brief
+                    </div>
+                    <h3 style={{ margin: '4px 0', fontSize: '22px', fontWeight: 900 }}>
+                      {eventTitle.trim() || organizationName.trim() || 'Annual Charity Poker Gala Fundraiser'}
+                    </h3>
+                    <div style={{ fontSize: '13.5px', color: '#cbd5e1' }}>
+                      {`${activeStateGuide.name} (${activeStateGuide.code}) · ${
+                        prizeMode === 'prize_in_kind'
+                          ? 'Non-Cash Donated Prize-In-Kind Compliance Format'
+                          : 'Regulated Charity Cash Prize Split Format'
+                      }`}
+                    </div>
+                  </div>
+
+                  {boardPacketQrSvg ? (
+                    <div
+                      style={{
+                        background: '#ffffff',
+                        padding: '6px',
+                        borderRadius: '10px',
+                        lineHeight: 0,
+                      }}
+                      dangerouslySetInnerHTML={{ __html: boardPacketQrSvg }}
+                    />
+                  ) : null}
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Projected Net Charity Proceeds</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+                      {`$${Number(plan.netToCharity || plan.grossProceeds || 0).toLocaleString()}`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {`${plan.expectedPlayers} Donors Across ${plan.tablesNeeded} Tables`}
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Table Sponsorship Revenue</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
+                      {`$${Number(plan.totalSponsorRevenue || plan.tablesNeeded * tableSponsorPrice).toLocaleString()}`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {`${plan.tablesNeeded} Tables At $${tableSponsorPrice} / Table`}
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Prize Structure &amp; Timing</div>
+                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                      {prizeMode === 'prize_in_kind' ? '100% Retained + Donated Prizes' : `${charityRetainPct}% Retained By Charity`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {`Capped ${durationHours}-Hour Gala Schedule`}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px', fontSize: '13px', color: '#cbd5e1', lineHeight: 1.55 }}>
+                  <div>
+                    <strong>Table-Sponsor Tier Benefits:</strong>{' '}
+                    {'Dedicated Company Logo On Felt QR Table-Tent, Recognition On The 4K Gala Projector Blind Clock, 2 Complimentary VIP Player Seats At Sponsored Table, And Public Link On The Official /charity Event Page.'}
+                  </div>
+                  <div style={{ marginTop: '6px', color: '#94a3b8', fontSize: '12px' }}>
+                    {`${activeStateGuide.agencyName}: ${activeStateGuide.summary} ${CHARITY_COMPLIANCE_DISCLAIMER}`}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </section>
         </div>
       </div>
     </>

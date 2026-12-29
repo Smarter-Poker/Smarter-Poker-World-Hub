@@ -434,6 +434,8 @@ export const STATIC_PAGES = [
   { path: '/start/casino-vendor', priority: '0.88', changefreq: 'weekly' },
   { path: '/start/campus-league', priority: '0.88', changefreq: 'weekly' },
   { path: '/start/bar-league', priority: '0.88', changefreq: 'weekly' },
+  { path: '/start/creator', priority: '0.88', changefreq: 'weekly' },
+  { path: '/charity', priority: '0.9', changefreq: 'daily' },
   { path: '/compare/smarter-poker-vs-meetup', priority: '0.88', changefreq: 'weekly' },
   { path: '/compare/club-commander-vs-pokeratlas', priority: '0.9', changefreq: 'weekly' },
   { path: '/templates/charity-poker-blind-structure', priority: '0.88', changefreq: 'weekly' },

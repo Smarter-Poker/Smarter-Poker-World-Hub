@@ -44,6 +44,8 @@ const CORE_HUB_LINKS = [
   { href: '/start/casino-vendor', label: 'Casino Event Rental & Bar Poker League Partner Suite' },
   { href: '/start/campus-league', label: 'College, Campus & Corporate Poker Club League Suite' },
   { href: '/start/bar-league', label: 'Free Bar And Pub Poker League Clock, QR Check-In & Season Leaderboard' },
+  { href: '/start/creator', label: 'Poker Content Creator, Streamer & Dealer Affiliate Partner Kit' },
+  { href: '/charity', label: 'Public Charity Poker Fundraisers & Bar League Events Directory' },
   { href: '/templates/charity-poker-blind-structure', label: 'Printable 3.5-Hour Charity Poker Blind Structure Template' },
   { href: '/guides/charity-poker-by-state', label: '50-State & DC Charity Poker Fundraiser Organizer Guides' },
   { href: '/embed/home-game-clock', label: 'Embeddable Zero-Cookie Home Game TV Blind Clock Widget' },

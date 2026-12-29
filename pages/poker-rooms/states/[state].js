@@ -21,6 +21,7 @@ import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterSchedule
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
+import GrowthContextualSeoBridge from '../../../src/components/growth/GrowthContextualSeoBridge';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import seoKitStyles from '../../../src/components/seo/SmarterSeoKit.module.css';
 import {
@@ -549,6 +550,13 @@ export default function USStatePokerDetailPage({
             ))}
           </div>
         </section>
+
+        <GrowthContextualSeoBridge
+          kind="state"
+          stateCode={stateGuide.code}
+          stateName={stateGuide.name}
+          stateSlug={stateGuide.slug}
+        />
 
         <div style={{ margin: '24px 0' }}>
           <AiQuickAnswerBox

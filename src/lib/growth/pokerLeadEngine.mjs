@@ -46,6 +46,7 @@ export const ALLOWED_VERTICALS = Object.freeze([
   'casino_vendors',
   'college_corporate',
   'bar_leagues',
+  'creators',
 ]);
 
 export const ALLOWED_PLATFORMS = Object.freeze([
@@ -58,6 +59,8 @@ export const ALLOWED_PLATFORMS = Object.freeze([
   'eventbrite',
   'app_store',
   'google_play',
+  'linkedin',
+  'x',
   'web',
 ]);
 
@@ -324,6 +327,41 @@ export const VERTICAL_CONFIG = Object.freeze({
     offerHookEs: 'Reloj De 2.5 Horas Para Poker En Bares, Check-In QR Y Ranking De Temporada',
     offerHookPt: 'Relogio De 2.5 Horas Para Poker Em Bares, Check-In QR E Ranking De Temporada',
   },
+  creators: {
+    key: 'creators',
+    label: 'Poker Creators And Streamers',
+    labelEs: 'Creadores Y Streamers De Poker',
+    labelPt: 'Criadores E Streamers De Poker',
+    keyword: 'CREATOR',
+    altKeywords: ['STREAM', 'VLOG', 'YOUTUBE', 'TWITCH'],
+    startPath: '/start/creator',
+    codePrefix: 'CR',
+    baseWhaleScore: 84,
+    defaultTier: 'partner_multiplier',
+    painSignals: [
+      'viewer home game app keeps crashing on stream',
+      'running subscriber freeroll poker tournament',
+      'poker vlog community game night setup',
+      'tracking poker stream viewer leaderboard',
+    ],
+    queriesEn: [
+      'poker vlog viewer home game tournament platform',
+      'how to host a subscriber poker freeroll on Twitch or YouTube',
+      'best poker app for creator community nights',
+      'poker streamer private club setup for viewers',
+    ],
+    queriesEs: [
+      'torneo de poker para suscriptores canal youtube twitch',
+      'como organizar club privado de poker para seguidores',
+    ],
+    queriesPt: [
+      'torneio de poker para inscritos canal youtube twitch',
+      'como criar clube de poker para seguidores e live',
+    ],
+    offerHookEn: 'Co-Branded Creator Viewer Freeroll Suite, OBS/Stream Blind Clock, And Lifetime Referral Attribution Card',
+    offerHookEs: 'Suite Para Creadores Con Freerolls Para Seguidores, Reloj Para Stream Y Codigo De Referido',
+    offerHookPt: 'Suite Para Criadores Com Freerolls Para Inscritos, Relogio Para Live E Codigo De Parceiro',
+  },
 });
 
 // Build constant-time keyword lookup map across EN/ES/PT
@@ -371,7 +409,7 @@ export function normalizeHandle(rawHandle) {
     .trim()
     .toLowerCase()
     .replace(/^@+/, '')
-    .replace(/^https?:\/\/(www\.)?(instagram|tiktok|facebook|youtube|reddit)\.com\/(u\/|user\/|@)?/i, '')
+    .replace(/^https?:\/\/(www\.)?(instagram|tiktok|facebook|youtube|reddit|linkedin|x|twitter)\.com\/(u\/|user\/|in\/|company\/|@)?/i, '')
     .replace(/[/?#].*$/, '')
     .replace(/[^a-z0-9._-]/g, '');
   return clean.slice(0, 80) || 'unknown_author';
@@ -714,6 +752,16 @@ export function generateDealerCode() {
     suffix += alphabet[bytes[i] % alphabet.length];
   }
   return `DEALER-${suffix}`;
+}
+
+export function generateCreatorCode() {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const { bytes } = randomHexBytes(6);
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `CREATOR-${suffix}`;
 }
 
 export function slugifyCharityEvent(organizationName, city = '') {
@@ -1493,5 +1541,439 @@ export function buildViralUnlockRewardPack({
       dailyFreerollsUrl: '/freerolls',
       preflopChartsUrl: '/hub/preflop-charts',
     },
+  };
+}
+
+const FREEMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'yahoo.co.uk',
+  'yahoo.es',
+  'yahoo.com.br',
+  'ymail.com',
+  'rocketmail.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'outlook.com',
+  'hotmail.com',
+  'hotmail.co.uk',
+  'live.com',
+  'msn.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'pm.me',
+  'comcast.net',
+  'att.net',
+  'verizon.net',
+  'sbcglobal.net',
+  'cox.net',
+  'charter.net',
+  'gmx.com',
+  'zoho.com',
+  'fastmail.com',
+]);
+
+const FREEMAIL_ROOT_LABELS = new Set([
+  'gmail',
+  'googlemail',
+  'yahoo',
+  'ymail',
+  'icloud',
+  'outlook',
+  'hotmail',
+  'aol',
+  'proton',
+  'protonmail',
+  'live',
+  'msn',
+  'me',
+]);
+
+const WHALE_ALERT_VERTICALS = new Set([
+  'poker_clubs',
+  'charities',
+  'casino_vendors',
+  'bar_leagues',
+  'creators',
+]);
+
+const ORGANIZER_ROLE_TYPES = new Set([
+  'host',
+  'club_manager',
+  'charity_organizer',
+  'vendor_operator',
+  'campus_organizer',
+  'bar_league_host',
+  'bar_league_director',
+  'bar_owner',
+  'dealer_ambassador',
+  'creator_partner',
+  'sponsor',
+]);
+
+export function classifyB2BDomainAndScore({
+  email = '',
+  vertical = 'home_games',
+  roleType = 'player',
+  organizationName = '',
+  expectedPlayers = null,
+  tableCount = null,
+  stepCompleted = 1,
+  matchedVenue = null,
+} = {}) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const atIdx = cleanEmail.lastIndexOf('@');
+  const emailDomain =
+    atIdx > 0 && atIdx < cleanEmail.length - 1
+      ? cleanEmail.slice(atIdx + 1).trim().replace(/\.+$/, '')
+      : null;
+
+  let b2bDomainTier = 'freemail';
+  if (emailDomain && emailDomain.includes('.')) {
+    const rootLabel = emailDomain.split('.')[0] || '';
+    if (/\.(gov|mil)(\.[a-z]{2})?$/i.test(emailDomain) || /\.gob\.[a-z]{2}$/i.test(emailDomain)) {
+      b2bDomainTier = 'government_gov';
+    } else if (/\.edu(\.[a-z]{2})?$/i.test(emailDomain) || /\.ac\.[a-z]{2}$/i.test(emailDomain)) {
+      b2bDomainTier = 'education_edu';
+    } else if (/\.org(\.[a-z]{2})?$/i.test(emailDomain)) {
+      b2bDomainTier = 'nonprofit_org';
+    } else if (FREEMAIL_DOMAINS.has(emailDomain) || FREEMAIL_ROOT_LABELS.has(rootLabel)) {
+      b2bDomainTier = 'freemail';
+    } else if (!DISPOSABLE_DOMAIN_SET.has(emailDomain)) {
+      b2bDomainTier = 'corporate_custom';
+    }
+  }
+
+  const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
+  let score = cfg.baseWhaleScore || 55;
+
+  if (b2bDomainTier === 'nonprofit_org') score += 14;
+  else if (b2bDomainTier === 'corporate_custom') score += 12;
+  else if (b2bDomainTier === 'education_edu' || b2bDomainTier === 'government_gov') score += 10;
+
+  const cleanRole = String(roleType || '').trim().toLowerCase();
+  const isOrganizerRole = ORGANIZER_ROLE_TYPES.has(cleanRole);
+  if (cleanRole === 'host') score += 4;
+  else if (isOrganizerRole) score += 6;
+
+  const cleanOrg = String(organizationName || '').trim();
+  if (cleanOrg.length >= 2) score += 4;
+
+  const hasMatchedVenue = Boolean(
+    matchedVenue &&
+      typeof matchedVenue === 'object' &&
+      (matchedVenue.id || matchedVenue.slug || matchedVenue.name)
+  );
+  if (hasMatchedVenue) score += 8;
+
+  const numPlayers = Number(expectedPlayers);
+  if (Number.isFinite(numPlayers) && numPlayers > 0) {
+    if (numPlayers >= 100) score += 10;
+    else if (numPlayers >= 40) score += 7;
+    else if (numPlayers >= 20) score += 4;
+  }
+
+  const numTables = Number(tableCount);
+  if (Number.isFinite(numTables) && numTables > 0) {
+    if (numTables >= 5) score += 5;
+    else if (numTables >= 2) score += 3;
+  }
+
+  const safeStep = Number(stepCompleted) >= 2 ? 2 : 1;
+  if (safeStep >= 2) score += 5;
+
+  const whaleScore = Math.max(0, Math.min(100, Math.round(score)));
+  const isNonFreemailB2B = Boolean(emailDomain && b2bDomainTier !== 'freemail');
+  const isWhaleAlertEligible = Boolean(
+    WHALE_ALERT_VERTICALS.has(vertical) ||
+      isNonFreemailB2B ||
+      hasMatchedVenue ||
+      (Number.isFinite(numPlayers) && numPlayers >= 20) ||
+      (safeStep >= 2 && (isOrganizerRole || cleanOrg.length >= 2))
+  );
+
+  return {
+    emailDomain,
+    b2bDomainTier,
+    whaleScore,
+    isWhaleAlertEligible,
+  };
+}
+
+export function buildGovernanceSafeSocialDraft(lead = {}) {
+  const vertical = ALLOWED_VERTICALS.includes(lead.vertical) ? lead.vertical : 'home_games';
+  const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
+  const problems = Array.isArray(lead.quote_problem)
+    ? lead.quote_problem
+    : Array.isArray(lead.quoteProblem)
+      ? lead.quoteProblem
+      : [];
+  const wishes = Array.isArray(lead.quote_wish)
+    ? lead.quote_wish
+    : Array.isArray(lead.quoteWish)
+      ? lead.quoteWish
+      : [];
+  const rawQuote = String(problems[0] || wishes[0] || '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110);
+
+  const city = String(lead.city || '').replace(/[\u2013\u2014]/g, '-').trim();
+  const venueName = String(lead.matched_venue_name || lead.matchedVenueName || '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim();
+  const venueSlug = String(lead.matched_venue_slug || lead.matchedVenueSlug || '').trim();
+  const refCode = String(lead.ref_code || lead.refCode || '').trim();
+  const assetPath =
+    lead.prebuilt_asset_path ||
+    lead.prebuiltAssetPath ||
+    buildPrebuiltAssetPath({
+      vertical,
+      refCode,
+      city,
+      matchedVenueSlug: venueSlug,
+      language: lead.language || 'en',
+    });
+  const fullUrl = assetPath.startsWith('http') ? assetPath : `https://smarter.poker${assetPath}`;
+
+  const quoteSentence = rawQuote
+    ? `You mentioned "${rawQuote}", which is one of the exact headaches we built this to solve. `
+    : '';
+  const venueSentence = venueName
+    ? `Players around ${city || 'your area'} also track ${venueName} in our live directory. `
+    : '';
+
+  return (
+    `Full Disclosure: I Work With Smarter.Poker. ` +
+    `${quoteSentence}${venueSentence}` +
+    `We offer a free browser tool for this (${cfg.offerHookEn}) with zero app install required: ${fullUrl}`
+  ).replace(/[\u2013\u2014]/g, '-');
+}
+
+function escapeVcardText(raw) {
+  return String(raw ?? '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n')
+    .trim();
+}
+
+export function buildTableVipVcard({
+  tableCode = 'HG-LIVE01',
+  eventTitle = '',
+  smsPhone = '',
+  scanUrl = '',
+} = {}) {
+  const cleanCode =
+    String(tableCode || 'HG-LIVE01')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
+      .slice(0, 24) || 'HG-LIVE01';
+  const cleanTitle =
+    String(eventTitle || `Smarter.Poker Table ${cleanCode}`)
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120) || `Smarter.Poker Table ${cleanCode}`;
+  const resolvedUrl =
+    sanitizeHttpUrl(scanUrl, 300) ||
+    `https://smarter.poker/table-scan/${encodeURIComponent(cleanCode)}`;
+  const normalizedSms = normalizePhoneE164(smsPhone);
+  const noteText = normalizedSms
+    ? `Live Pocket Blind Clock And Seat Waitlist: ${resolvedUrl} | Text JOIN ${cleanCode} to ${normalizedSms} for instant seat alerts.`
+    : `Live Pocket Blind Clock And Seat Waitlist: ${resolvedUrl} | Text JOIN ${cleanCode} for instant seat alerts.`;
+
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `N:${escapeVcardText(`Table ${cleanCode}`)};Smarter.Poker;;;`,
+    `FN:${escapeVcardText(`${cleanTitle} (${cleanCode})`)}`,
+    'ORG:Smarter.Poker Live Table',
+    normalizedSms ? `TEL;TYPE=CELL,VOICE,PREF:${normalizedSms}` : '',
+    `URL:${resolvedUrl}`,
+    `NOTE:${escapeVcardText(noteText)}`,
+    'END:VCARD',
+  ].filter(Boolean);
+
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+const DB_ALLOWED_VERTICALS = new Set([
+  'home_games',
+  'poker_clubs',
+  'charities',
+  'online_players',
+  'casino_vendors',
+  'college_corporate',
+  'bar_leagues',
+]);
+
+const DB_ALLOWED_ROLES = new Set([
+  'host',
+  'club_manager',
+  'charity_organizer',
+  'online_player',
+  'table_player',
+  'vendor_operator',
+  'campus_organizer',
+  'bar_league_host',
+  'dealer_ambassador',
+  'sponsor',
+  'player',
+]);
+
+const DB_ALLOWED_PLATFORMS = new Set([
+  'facebook',
+  'instagram',
+  'tiktok',
+  'youtube',
+  'reddit',
+  'meetup',
+  'eventbrite',
+  'app_store',
+  'google_play',
+  'web',
+]);
+
+export function toDbGrowthVertical(vertical) {
+  if (vertical === 'creators') return 'online_players';
+  if (DB_ALLOWED_VERTICALS.has(vertical)) return vertical;
+  return 'home_games';
+}
+
+export function toDbGrowthRoleType(roleType, vertical = 'home_games') {
+  if (roleType === 'creator_partner' || vertical === 'creators') return 'dealer_ambassador';
+  if (roleType === 'bar_league_director' || roleType === 'bar_owner') return 'bar_league_host';
+  if (DB_ALLOWED_ROLES.has(roleType)) return roleType;
+  return 'player';
+}
+
+export function toDbSocialPlatform(platform) {
+  if (platform === 'linkedin' || platform === 'x') return 'web';
+  if (DB_ALLOWED_PLATFORMS.has(platform)) return platform;
+  return 'web';
+}
+
+export function parseSocialLeadMeta(adminNotesRaw) {
+  const raw = typeof adminNotesRaw === 'string' ? adminNotesRaw.trim() : '';
+  if (!raw) return { note: '' };
+  if (raw.startsWith('{') && raw.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return {
+          note: typeof parsed.note === 'string' ? parsed.note : '',
+          originalPlatform: typeof parsed.originalPlatform === 'string' ? parsed.originalPlatform : null,
+          verticalSubtype: typeof parsed.verticalSubtype === 'string' ? parsed.verticalSubtype : null,
+          approvalDraftText: typeof parsed.approvalDraftText === 'string' ? parsed.approvalDraftText : null,
+          hourlyDigestIncludedAt:
+            typeof parsed.hourlyDigestIncludedAt === 'string' ? parsed.hourlyDigestIncludedAt : null,
+          morningPlaybookIncludedAt:
+            typeof parsed.morningPlaybookIncludedAt === 'string' ? parsed.morningPlaybookIncludedAt : null,
+          triageStatus: typeof parsed.triageStatus === 'string' ? parsed.triageStatus : null,
+          triageSnoozedUntil: typeof parsed.triageSnoozedUntil === 'string' ? parsed.triageSnoozedUntil : null,
+        };
+      }
+    } catch {
+      /* treat non-JSON string as plain operator note */
+    }
+  }
+  return { note: raw };
+}
+
+export function serializeSocialLeadMeta(existingAdminNotes, patch = {}) {
+  const base = parseSocialLeadMeta(existingAdminNotes);
+  const merged = { ...base };
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (v !== undefined) merged[k] = v;
+  }
+  // Remove null/empty optional keys to keep admin_notes compact
+  for (const k of Object.keys(merged)) {
+    if (merged[k] === null || (k !== 'note' && merged[k] === '')) {
+      delete merged[k];
+    }
+  }
+  if (Object.keys(merged).length === 1 && Object.hasOwn(merged, 'note')) {
+    return String(merged.note || '').slice(0, 2000);
+  }
+  return JSON.stringify(merged).slice(0, 3800);
+}
+
+export function projectCapturedLeadRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const tc = row.tool_config && typeof row.tool_config === 'object' && !Array.isArray(row.tool_config)
+    ? row.tool_config
+    : {};
+  const resolvedVertical = tc.verticalSubtype === 'creators' ? 'creators' : row.vertical;
+  const resolvedRole =
+    tc.roleSubtype === 'creator_partner' || resolvedVertical === 'creators'
+      ? 'creator_partner'
+      : row.role_type;
+  const cfg = VERTICAL_CONFIG[resolvedVertical] || VERTICAL_CONFIG.home_games;
+  const creatorCode =
+    tc.creatorCode ||
+    (typeof row.dealer_referral_code === 'string' && row.dealer_referral_code.toUpperCase().startsWith('CREATOR-')
+      ? row.dealer_referral_code.toUpperCase()
+      : null);
+
+  return {
+    ...row,
+    vertical: resolvedVertical,
+    role_type: resolvedRole,
+    email_domain: tc.emailDomain ?? null,
+    b2b_domain_tier: tc.b2bDomainTier ?? 'freemail',
+    whale_score: Number.isFinite(Number(tc.whaleScore)) ? Number(tc.whaleScore) : cfg.baseWhaleScore,
+    matched_venue_id: tc.matchedVenueId ?? null,
+    matched_venue_name: tc.matchedVenueName ?? null,
+    creator_referral_code: creatorCode,
+    calculator_payload: tc.calculatorPayload ?? null,
+    triage_status: tc.triageStatus || (row.converted_user_id ? 'converted' : 'new'),
+    triage_snoozed_until: tc.triageSnoozedUntil ?? null,
+    demo_preferred_window: tc.demoPreferredWindow ?? null,
+    demo_requested_at: tc.demoRequestedAt ?? null,
+    owner_alerted_at: tc.ownerAlertedAt ?? null,
+    hourly_digest_included_at: tc.hourlyDigestIncludedAt ?? null,
+    nurture_d2_sent_at: tc.nurtureD2SentAt ?? null,
+    nurture_d7_sent_at: tc.nurtureD7SentAt ?? null,
+    guest_recap_sent_at: tc.guestRecapSentAt ?? null,
+    last_reengaged_at: tc.lastReengagedAt ?? null,
+    reengage_count: Number(tc.reengageCount || 0),
+    reengage_alerted_at: tc.reengageAlertedAt ?? null,
+  };
+}
+
+export function projectSocialLeadRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const meta = parseSocialLeadMeta(row.admin_notes);
+  const resolvedVertical = meta.verticalSubtype || row.vertical;
+  const resolvedPlatform = meta.originalPlatform || row.platform;
+  const enrichedBase = {
+    ...row,
+    vertical: resolvedVertical,
+    platform: resolvedPlatform,
+  };
+  return {
+    ...enrichedBase,
+    approval_draft_text: meta.approvalDraftText || buildGovernanceSafeSocialDraft(enrichedBase),
+    hourly_digest_included_at: meta.hourlyDigestIncludedAt || null,
+    morning_playbook_included_at: meta.morningPlaybookIncludedAt || null,
+    triage_status:
+      meta.triageStatus ||
+      (row.status === 'suppressed'
+        ? 'suppressed'
+        : row.status === 'converted'
+          ? 'converted'
+          : row.status === 'messaged'
+            ? 'contacted'
+            : 'new'),
+    triage_snoozed_until: meta.triageSnoozedUntil || null,
+    admin_notes: meta.note || '',
   };
 }

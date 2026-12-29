@@ -1,29 +1,48 @@
 /**
- * Growth Event Lifecycle Engine & Guest Pocket-Clock VAPID Web Push Broadcaster
+ * Growth Event Lifecycle, Instant Whale Alerting, Hourly Public Harvester,
+ * Morning Outreach Playbook & Guest Pocket-Clock VAPID Web Push Engine
  * ============================================================================
- * Pure server-only helper (zero extra Next.js API routes) powering:
- *  1. 24-Hour Roll-Call Reminders (`rollcall_reminded_at`) with 1-tap
- *     `/table-scan/<code>?rsvp=confirmed|declined` seat confirmation links.
- *  2. Next-Morning Host Recap & 1-Click Re-Book (`recap_sent_at`) linking
- *     the host's Podium Brag Card, Season Leaderboard (`/league/<code>`), and
- *     1-click "Schedule Next Game With This Roster" (`/start/...?rebook=<code>`).
- *  3. Guest Pocket-Clock VAPID Web Push fan-out (`broadcastTableWebPush`) with
- *     automatic `404`/`410` dead-endpoint deactivation.
+ * Pure server-only helper (zero extra Next.js API routes) mapped 100% onto
+ * the live-installed Postgres schema (`tool_config` jsonb on
+ * `growth_captured_leads`, `admin_notes` structured metadata on
+ * `growth_social_leads`, and `growth_dealer_ambassadors`).
  */
 
+import { OWNER_USER_ID } from '../acquisition/ownerNewUserAlert.mjs';
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
 import { inSendHours } from '../promoCampaigns/sendRules.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { isPushConfigured, sendWebPush } from '../push/web-push.js';
-import { VERTICAL_CONFIG, buildPoweredByOrganizerUrl } from './pokerLeadEngine.mjs';
-import { issueGrowthUnsubscribeToken } from './pokerLeadTokens.server.mjs';
+import {
+  VERTICAL_CONFIG,
+  buildGovernanceSafeSocialDraft,
+  buildPoweredByOrganizerUrl,
+  detectEventMonthAndAnniversary,
+  draftLeadMessages,
+  generateRefCode,
+  normalizeHandle,
+  normalizePhoneE164,
+  projectCapturedLeadRow,
+  projectSocialLeadRow,
+  sanitizeHttpUrl,
+  scoreSocialLead,
+  serializeSocialLeadMeta,
+  toDbGrowthVertical,
+  toDbSocialPlatform,
+  verifyVerbatimQuotes,
+} from './pokerLeadEngine.mjs';
+import {
+  issueGrowthUnsubscribeToken,
+  issueOwnerLeadTriageToken,
+} from './pokerLeadTokens.server.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const FOOTER_POSTAL_LINE = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
 
 function escapeHtml(raw) {
   return String(raw ?? '')
+    .replace(/[\u2013\u2014]/g, '-')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -31,8 +50,23 @@ function escapeHtml(raw) {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeDashes(raw) {
+  return String(raw ?? '').replace(/[\u2013\u2014]/g, '-');
+}
+
 function buildPublicUrl(pathname) {
   return new URL(pathname, SITE_ORIGIN).href;
+}
+
+async function deliverOwnerNotification(supabase, payload, notifyFn = null) {
+  try {
+    const deliver =
+      typeof notifyFn === 'function' ? notifyFn : (await import('../notify.js')).notify;
+    if (typeof deliver !== 'function') return { ok: false };
+    return await deliver(supabase, payload);
+  } catch {
+    return { ok: false };
+  }
 }
 
 export function buildGrowthUnsubscribeUrl(contactKey) {
@@ -40,6 +74,53 @@ export function buildGrowthUnsubscribeUrl(contactKey) {
   const urlObj = new URL('/api/growth/unsubscribe', SITE_ORIGIN);
   if (token) urlObj.searchParams.set('t', token);
   return urlObj.href;
+}
+
+export function buildOwnerTriageActionUrls(leadTable, leadId) {
+  const makeUrl = (action) => {
+    const token = issueOwnerLeadTriageToken({ leadTable, leadId, action });
+    if (!token) return buildPublicUrl('/admin/growth-leads');
+    const u = new URL('/api/growth/unsubscribe', SITE_ORIGIN);
+    u.searchParams.set('mode', 'owner_triage');
+    u.searchParams.set('t', token);
+    return u.href;
+  };
+  return {
+    contactedUrl: makeUrl('contacted'),
+    vipStarredUrl: makeUrl('vip_starred'),
+    snooze7dUrl: makeUrl('snooze_7d'),
+    suppressUrl: makeUrl('suppressed'),
+  };
+}
+
+export async function resolveOwnerAlertContact(supabase) {
+  let profileEmail = null;
+  let profilePhone = null;
+  if (supabase && typeof supabase.from === 'function') {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('email, phone')
+        .eq('id', OWNER_USER_ID)
+        .maybeSingle();
+      if (!error && data) {
+        if (typeof data.email === 'string' && data.email.trim()) {
+          profileEmail = data.email.trim().toLowerCase();
+        }
+        if (typeof data.phone === 'string' && data.phone.trim()) {
+          profilePhone = normalizePhoneE164(data.phone);
+        }
+      }
+    } catch {
+      /* fail-soft profile contact read */
+    }
+  }
+  const overrideEmail = String(process.env.OWNER_ALERT_EMAIL || '').trim().toLowerCase();
+  const overridePhone = normalizePhoneE164(process.env.OWNER_ALERT_PHONE || '');
+  return {
+    email: overrideEmail || profileEmail || null,
+    phoneE164: overridePhone || profilePhone || null,
+  };
 }
 
 async function isContactSuppressed(supabase, email, phoneE164) {
@@ -61,6 +142,1324 @@ async function isContactSuppressed(supabase, email, phoneE164) {
   } catch {
     return false;
   }
+}
+
+async function hasExistingWhaleAlertNotification(supabase, leadId, reason) {
+  if (!supabase || typeof supabase.from !== 'function' || !leadId) return false;
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('id')
+      .eq('user_id', OWNER_USER_ID)
+      .contains('data', {
+        kind: 'growth_owner_whale_alert',
+        leadId: String(leadId),
+        reason: String(reason),
+      })
+      .limit(1);
+    if (error) return false;
+    return Array.isArray(data) && data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendInstantOwnerWhaleAlert(
+  supabase,
+  leadRow,
+  {
+    reason = 'new_whale_capture',
+    dry = false,
+    referenceDate = new Date(),
+    notifyFn = null,
+    fetchImpl = globalThis.fetch,
+  } = {}
+) {
+  try {
+    if (!supabase || typeof supabase.from !== 'function' || !leadRow?.id) {
+      return { ok: false, alerted: false, reason: 'missing_lead_or_client' };
+    }
+
+    const lockJsonKey =
+      reason === 'hot_return'
+        ? 'reengageAlertedAt'
+        : reason === 'commander_demo'
+          ? 'demoRequestedAt'
+          : 'ownerAlertedAt';
+
+    const triageUrls = buildOwnerTriageActionUrls('captured', leadRow.id);
+    if (dry) {
+      return {
+        ok: true,
+        dry: true,
+        alerted: false,
+        reason,
+        lockKey: lockJsonKey,
+        triageUrls,
+      };
+    }
+
+    // Check notifications ledger first for duplicate protection
+    if (await hasExistingWhaleAlertNotification(supabase, leadRow.id, reason)) {
+      return {
+        ok: true,
+        alerted: false,
+        reason: 'already_alerted_in_notifications',
+        lockKey: lockJsonKey,
+      };
+    }
+
+    // Read current live row + tool_config
+    const { data: liveRow, error: readErr } = await supabase
+      .from('growth_captured_leads')
+      .select(
+        'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, expected_players, table_count, dealer_referral_code, tool_config'
+      )
+      .eq('id', leadRow.id)
+      .maybeSingle();
+
+    if (readErr || !liveRow) {
+      return { ok: false, alerted: false, reason: 'lead_not_found' };
+    }
+
+    const existingTc =
+      liveRow.tool_config && typeof liveRow.tool_config === 'object' && !Array.isArray(liveRow.tool_config)
+        ? liveRow.tool_config
+        : {};
+    if (existingTc[lockJsonKey]) {
+      return {
+        ok: true,
+        alerted: false,
+        reason: 'already_alerted_or_locked',
+        lockKey: lockJsonKey,
+      };
+    }
+
+    const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+    const nowIso = refDate.toISOString();
+    const nextToolConfig = {
+      ...existingTc,
+      ...(leadRow.tool_config && typeof leadRow.tool_config === 'object' ? leadRow.tool_config : {}),
+      [lockJsonKey]: nowIso,
+    };
+
+    const { data: claimed, error: claimErr } = await supabase
+      .from('growth_captured_leads')
+      .update({ tool_config: nextToolConfig, updated_at: nowIso })
+      .eq('id', liveRow.id)
+      .is(`tool_config->>${lockJsonKey}`, null)
+      .select('id');
+
+    if (claimErr || !Array.isArray(claimed) || claimed.length === 0) {
+      return {
+        ok: true,
+        alerted: false,
+        reason: 'already_alerted_or_locked',
+        lockKey: lockJsonKey,
+      };
+    }
+
+    const hydrated = projectCapturedLeadRow({
+      ...liveRow,
+      ...leadRow,
+      tool_config: nextToolConfig,
+    });
+
+    const vertical = hydrated.vertical || 'home_games';
+    const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
+    const whaleScore = Number(hydrated.whale_score ?? cfg.baseWhaleScore ?? 80);
+    const orgOrName = sanitizeDashes(
+      hydrated.organization_name || hydrated.matched_venue_name || hydrated.display_name || cfg.label
+    ).slice(0, 100);
+    const locationText = [hydrated.city, hydrated.state].filter(Boolean).join(', ');
+    const reasonBadge =
+      reason === 'commander_demo'
+        ? 'Commander Demo Request'
+        : reason === 'hot_return'
+          ? '24h+ Returning Whale Host'
+          : 'High-Value Whale Lead';
+
+    const bellTitle = `${reasonBadge}: ${orgOrName} (Score ${whaleScore})`.slice(0, 120);
+    const bellBody = [
+      `Vertical: ${cfg.label}`,
+      locationText ? `Location: ${locationText}` : null,
+      hydrated.b2b_domain_tier && hydrated.b2b_domain_tier !== 'freemail'
+        ? `Domain: ${hydrated.email_domain || hydrated.b2b_domain_tier}`
+        : null,
+      hydrated.expected_players ? `Players: ${hydrated.expected_players}` : null,
+      hydrated.demo_preferred_window ? `Window: ${hydrated.demo_preferred_window}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, 480);
+
+    const notifyRes = await deliverOwnerNotification(
+      supabase,
+      {
+        userId: OWNER_USER_ID,
+        type: 'system',
+        title: bellTitle,
+        body: bellBody || `Table ${hydrated.table_code || ''} ready in Growth Leads CRM.`,
+        url: '/admin/growth-leads',
+        tag: `growth-whale-${reason}-${hydrated.id}`,
+        data: {
+          kind: 'growth_owner_whale_alert',
+          source: 'growth-whale-alert',
+          leadId: String(hydrated.id),
+          tableCode: hydrated.table_code || null,
+          vertical,
+          whaleScore,
+          reason: String(reason),
+        },
+      },
+      notifyFn
+    );
+
+    const ownerContact = await resolveOwnerAlertContact(supabase);
+    const crmUrl = buildPublicUrl('/admin/growth-leads');
+    let emailSent = false;
+    let smsSent = false;
+
+    if (
+      ownerContact.email &&
+      !(await isContactSuppressed(supabase, ownerContact.email, null))
+    ) {
+      const unsubscribeUrl = buildGrowthUnsubscribeUrl(`email:${ownerContact.email}`);
+      const leadEmail = typeof hydrated.email === 'string' && hydrated.email.trim() ? hydrated.email.trim() : null;
+      const leadPhone = typeof hydrated.phone_e164 === 'string' && hydrated.phone_e164.trim() ? hydrated.phone_e164.trim() : null;
+
+      const quickContactHtml = [
+        leadPhone
+          ? `<a href="sms:${escapeHtml(leadPhone)}" style="display:inline-block;padding:10px 16px;margin:0 8px 8px 0;background:#10b981;color:#04131d;font-weight:800;font-size:13px;text-decoration:none;">1-Tap SMS Lead</a>`
+          : '',
+        leadEmail
+          ? `<a href="mailto:${escapeHtml(leadEmail)}?subject=${encodeURIComponent(`Your Smarter.Poker ${cfg.label} Setup`)}" style="display:inline-block;padding:10px 16px;margin:0 8px 8px 0;background:#1d4ed8;color:#f8fafc;font-weight:800;font-size:13px;text-decoration:none;">1-Tap Email Lead</a>`
+          : '',
+        `<a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 16px;margin:0 0 8px 0;background:#081121;border:1px solid #38bdf8;color:#f8fafc;font-weight:700;font-size:13px;text-decoration:none;">Open Growth CRM</a>`,
+      ]
+        .filter(Boolean)
+        .join('');
+
+      const subject = sanitizeDashes(
+        `[${reasonBadge}] ${orgOrName} (Score ${whaleScore}) - Smarter.Poker`
+      );
+
+      const html = [
+        '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:620px;margin:0 auto;border:1px solid #1d4ed8;">',
+        `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(reasonBadge)}</div>`,
+        `<h1 style="font-size:21px;margin:10px 0 8px;color:#f8fafc;">${escapeHtml(orgOrName)} (Whale Score: ${whaleScore}/100)</h1>`,
+        '<div style="background:#081121;border:1px solid #1e3a5f;padding:14px 16px;margin:14px 0 18px;font-size:14px;line-height:1.6;color:#cbd5e1;">',
+        `<div><strong>Vertical:</strong> ${escapeHtml(cfg.label)} (${escapeHtml(hydrated.role_type || 'organizer')})</div>`,
+        hydrated.table_code ? `<div><strong>Table Code:</strong> ${escapeHtml(hydrated.table_code)}</div>` : '',
+        leadEmail ? `<div><strong>Email:</strong> ${escapeHtml(leadEmail)} (${escapeHtml(hydrated.b2b_domain_tier || 'freemail')})</div>` : '',
+        leadPhone ? `<div><strong>Mobile:</strong> ${escapeHtml(leadPhone)}</div>` : '',
+        hydrated.matched_venue_name ? `<div><strong>Matched Venue:</strong> ${escapeHtml(hydrated.matched_venue_name)}</div>` : '',
+        locationText ? `<div><strong>Location:</strong> ${escapeHtml(locationText)}</div>` : '',
+        hydrated.expected_players ? `<div><strong>Expected Players:</strong> ${escapeHtml(String(hydrated.expected_players))}</div>` : '',
+        hydrated.demo_preferred_window ? `<div><strong>Preferred Demo Window:</strong> ${escapeHtml(hydrated.demo_preferred_window)}</div>` : '',
+        '</div>',
+        `<div style="margin:0 0 18px;">${quickContactHtml}</div>`,
+        '<div style="background:#081121;border:1px solid #1e293b;padding:12px 14px;margin:0 0 18px;">',
+        '<div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:8px;">1-Tap Mobile Triage Actions</div>',
+        `<a href="${escapeHtml(triageUrls.contactedUrl)}" style="color:#34d399;margin-right:12px;font-size:13px;font-weight:700;">Mark Contacted</a>`,
+        `<a href="${escapeHtml(triageUrls.vipStarredUrl)}" style="color:#38bdf8;margin-right:12px;font-size:13px;font-weight:700;">Star VIP</a>`,
+        `<a href="${escapeHtml(triageUrls.snooze7dUrl)}" style="color:#cbd5e1;margin-right:12px;font-size:13px;">Snooze 7d</a>`,
+        `<a href="${escapeHtml(triageUrls.suppressUrl)}" style="color:#f87171;font-size:13px;">Suppress</a>`,
+        '</div>',
+        '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+        `Owner Growth Whale Alert Notification. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+        '</p>',
+        '</div>',
+      ].join('');
+
+      const text = [
+        sanitizeDashes(reasonBadge.toUpperCase()),
+        `${orgOrName} (Whale Score: ${whaleScore}/100)`,
+        `Vertical: ${cfg.label}`,
+        hydrated.table_code ? `Table Code: ${hydrated.table_code}` : '',
+        leadEmail ? `Email: ${leadEmail}` : '',
+        leadPhone ? `Phone: ${leadPhone}` : '',
+        locationText ? `Location: ${locationText}` : '',
+        hydrated.demo_preferred_window ? `Preferred Demo Window: ${hydrated.demo_preferred_window}` : '',
+        '',
+        `Open Growth CRM: ${crmUrl}`,
+        `Mark Contacted: ${triageUrls.contactedUrl}`,
+        `Star VIP: ${triageUrls.vipStarredUrl}`,
+        `Snooze 7d: ${triageUrls.snooze7dUrl}`,
+        `Suppress: ${triageUrls.suppressUrl}`,
+        '',
+        `One-Click Unsubscribe: ${unsubscribeUrl}`,
+        FOOTER_POSTAL_LINE,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const mailRes = await sendTransactionalEmail({
+        to: ownerContact.email,
+        subject,
+        html,
+        text,
+        idempotencyKey: `owner-whale-alert-${reason}-${hydrated.id}`,
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+        fetchImpl,
+      });
+      emailSent = Boolean(mailRes?.ok);
+    }
+
+    const twilioSid = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
+    const twilioToken = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
+    const twilioFrom = String(process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM_NUMBER || '').trim();
+
+    if (
+      ownerContact.phoneE164 &&
+      twilioSid &&
+      twilioToken &&
+      twilioFrom &&
+      typeof fetchImpl === 'function' &&
+      inSendHours(null, refDate) &&
+      !(await isContactSuppressed(supabase, null, ownerContact.phoneE164))
+    ) {
+      const guard = await guardSmsSend(supabase, {
+        phone: ownerContact.phoneE164,
+        purpose: 'owner-whale-alert',
+        callerKey: `owner-whale:${reason}:${hydrated.id}`,
+      });
+      if (guard && guard.ok === true) {
+        const contactSnippet = hydrated.phone_e164 || hydrated.email || hydrated.table_code || '';
+        const smsBody = sanitizeDashes(
+          `Smarter.Poker ${reasonBadge}: ${orgOrName} (Score ${whaleScore}, ${cfg.label}) ${contactSnippet} ${crmUrl} - Reply STOP to opt out`
+        ).slice(0, 300);
+        const form = new URLSearchParams({
+          To: ownerContact.phoneE164,
+          From: twilioFrom,
+          Body: smsBody,
+        });
+        const basicAuth = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
+        const smsResp = await fetchImpl(
+          `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(twilioSid)}/Messages.json`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Basic ${basicAuth}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: form.toString(),
+            signal: AbortSignal.timeout(8000),
+          }
+        ).catch(() => null);
+        smsSent = Boolean(smsResp && smsResp.ok);
+      }
+    }
+
+    return {
+      ok: true,
+      alerted: true,
+      reason,
+      lockKey: lockJsonKey,
+      bellOk: Boolean(notifyRes?.ok),
+      emailSent,
+      smsSent,
+      triageUrls,
+    };
+  } catch {
+    return { ok: false, alerted: false, reason: 'unexpected_error' };
+  }
+}
+
+const REDDIT_HARVEST_FEEDS = Object.freeze([
+  { subreddit: 'poker', query: 'tournament clock', defaultVertical: 'home_games' },
+  { subreddit: 'poker', query: 'charity poker fundraiser', defaultVertical: 'charities' },
+  { subreddit: 'poker', query: 'bar poker league', defaultVertical: 'bar_leagues' },
+  { subreddit: 'homegames', query: 'home game RSVP', defaultVertical: 'home_games' },
+]);
+
+const APP_STORE_HARVEST_FEEDS = Object.freeze([
+  { appId: '1463376042', appName: 'PokerBros', defaultVertical: 'online_players' },
+  { appId: '1529839330', appName: 'ClubGG', defaultVertical: 'online_players' },
+  { appId: '602558746', appName: 'PokerAtlas', defaultVertical: 'poker_clubs' },
+  { appId: '375990038', appName: 'Meetup', defaultVertical: 'home_games' },
+  { appId: '487922291', appName: 'Eventbrite', defaultVertical: 'charities' },
+]);
+
+const HARVEST_RELEVANCE_RE =
+  /\b(poker|holdem|hold'em|plo|event|clock|timer|club|rsvp|waitlist|tournament|fundraiser|charity|bar\s*league|home\s*game)\b/i;
+
+function extractFirstRelevantVerbatimSpan(rawText) {
+  const clean = String(rawText || '').trim();
+  if (!clean) return null;
+  const sentences = clean
+    .split(/(?<=[.!?])\s+|\r?\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12);
+  const hit = sentences.find((s) => HARVEST_RELEVANCE_RE.test(s)) || sentences[0] || clean;
+  if (hit.length <= 140) return hit;
+  const cut = hit.slice(0, 140);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim();
+}
+
+function inferHarvestVertical(rawText, fallback = 'home_games') {
+  const text = String(rawText || '');
+  if (/\b(charity|fundraiser|nonprofit|501c3|vfw|rotary|elks)\b/i.test(text)) return 'charities';
+  if (/\b(bar\s*poker|pub\s*poker|bar\s*league|tavern)\b/i.test(text)) return 'bar_leagues';
+  if (/\b(pokeratlas|waitlist|card\s*room|poker\s*room|floor\s*manager)\b/i.test(text)) return 'poker_clubs';
+  if (/\b(twitch|youtube|streamer|poker\s*vlog|viewer\s*game)\b/i.test(text)) return 'creators';
+  return fallback;
+}
+
+async function fetchJsonBounded(fetchImpl, url, timeoutMs = 4500) {
+  if (typeof fetchImpl !== 'function') return null;
+  try {
+    const resp = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'SmarterPokerGrowthHarvester/1.0 (+https://smarter.poker)',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!resp || !resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  }
+}
+
+function buildSocialDbInsertRow(logicalDraft) {
+  const dbVertical = toDbGrowthVertical(logicalDraft.vertical);
+  const dbPlatform = toDbSocialPlatform(logicalDraft.platform);
+  const approvalDraft = buildGovernanceSafeSocialDraft(logicalDraft);
+  const adminNotes = serializeSocialLeadMeta('', {
+    originalPlatform: logicalDraft.platform !== dbPlatform ? logicalDraft.platform : null,
+    verticalSubtype: logicalDraft.vertical !== dbVertical ? logicalDraft.vertical : null,
+    approvalDraftText: approvalDraft,
+  });
+  return {
+    ref_code: logicalDraft.ref_code,
+    vertical: dbVertical,
+    language: logicalDraft.language || 'en',
+    platform: dbPlatform,
+    source_kind: logicalDraft.source_kind,
+    author_handle: logicalDraft.author_handle,
+    normalized_handle: logicalDraft.normalized_handle,
+    author_url: logicalDraft.author_url,
+    post_url: logicalDraft.post_url,
+    raw_text: logicalDraft.raw_text,
+    quote_problem: logicalDraft.quote_problem,
+    quote_wish: logicalDraft.quote_wish,
+    quote_objection: logicalDraft.quote_objection,
+    why_fit: logicalDraft.why_fit,
+    whale_score: logicalDraft.whale_score,
+    lead_tier: logicalDraft.lead_tier,
+    event_month: logicalDraft.event_month ?? null,
+    next_anniversary_remind_at: logicalDraft.next_anniversary_remind_at ?? null,
+    search_query: logicalDraft.search_query,
+    public_keyword_reply: logicalDraft.public_keyword_reply,
+    outreach_message: logicalDraft.outreach_message,
+    prebuilt_asset_path: logicalDraft.prebuilt_asset_path,
+    admin_notes: adminNotes,
+  };
+}
+
+export async function runHourlyPublicLeadHarvesterAndDigest(
+  supabase,
+  {
+    dry = false,
+    referenceDate = new Date(),
+    fetchImpl = globalThis.fetch,
+    notifyFn = null,
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { ok: false, error: 'Database Service Unavailable' };
+  }
+
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const nowIso = refDate.toISOString();
+  const candidates = [];
+  const seenKey = new Set();
+
+  const redditPayloads = await Promise.all(
+    REDDIT_HARVEST_FEEDS.map(async (feed) => {
+      const url = `https://www.reddit.com/r/${encodeURIComponent(feed.subreddit)}/search.json?q=${encodeURIComponent(feed.query)}&restrict_sr=1&sort=new&t=week&limit=8`;
+      const json = await fetchJsonBounded(fetchImpl, url, 4500);
+      return { feed, json };
+    })
+  );
+
+  for (const { feed, json } of redditPayloads) {
+    const children = Array.isArray(json?.data?.children) ? json.data.children : [];
+    for (const child of children) {
+      const post = child?.data;
+      if (!post || typeof post !== 'object') continue;
+      const author = String(post.author || '').trim();
+      if (!author || author === '[deleted]' || author.toLowerCase() === 'automoderator') continue;
+      const rawText = [post.title, post.selftext].filter(Boolean).join(' ').trim().slice(0, 4000);
+      if (!rawText || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+      const permalink = typeof post.permalink === 'string' && post.permalink.startsWith('/')
+        ? `https://www.reddit.com${post.permalink}`
+        : post.url;
+      const postUrl = sanitizeHttpUrl(permalink, 500);
+      if (!postUrl) continue;
+
+      const span = extractFirstRelevantVerbatimSpan(rawText);
+      if (!span) continue;
+      const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+      if (!quoteCheck.ok) continue;
+
+      const normalizedHandle = normalizeHandle(author);
+      const dedupKey = `reddit|${normalizedHandle}|${postUrl}`;
+      if (seenKey.has(dedupKey)) continue;
+      seenKey.add(dedupKey);
+
+      const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      const { whaleScore, leadTier } = scoreSocialLead({
+        vertical,
+        rawText,
+        quoteProblem: quoteCheck.verified.problem,
+      });
+      const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(rawText, null, refDate);
+      const refCode = generateRefCode();
+      const drafted = draftLeadMessages({
+        vertical,
+        language: 'en',
+        quoteProblem: quoteCheck.verified.problem,
+        refCode,
+      });
+
+      candidates.push(
+        buildSocialDbInsertRow({
+          ref_code: refCode,
+          vertical,
+          language: 'en',
+          platform: 'reddit',
+          source_kind: 'post',
+          author_handle: author.slice(0, 120),
+          normalized_handle: normalizedHandle,
+          author_url: sanitizeHttpUrl(`https://www.reddit.com/user/${encodeURIComponent(author)}`, 300),
+          post_url: postUrl,
+          raw_text: rawText,
+          quote_problem: quoteCheck.verified.problem,
+          quote_wish: [],
+          quote_objection: [],
+          why_fit: `Hourly Reddit r/${feed.subreddit} match for "${feed.query}"`,
+          whale_score: whaleScore,
+          lead_tier: leadTier,
+          event_month: eventMonth,
+          next_anniversary_remind_at: nextAnniversaryRemindAt,
+          search_query: feed.query,
+          public_keyword_reply: drafted.publicKeywordReply,
+          outreach_message: drafted.outreachMessage,
+          prebuilt_asset_path: drafted.prebuiltAssetPath,
+        })
+      );
+    }
+  }
+
+  const appStorePayloads = await Promise.all(
+    APP_STORE_HARVEST_FEEDS.map(async (feed) => {
+      const url = `https://itunes.apple.com/us/rss/customerreviews/id=${encodeURIComponent(feed.appId)}/sortBy=mostRecent/json`;
+      const json = await fetchJsonBounded(fetchImpl, url, 4500);
+      return { feed, json };
+    })
+  );
+
+  for (const { feed, json } of appStorePayloads) {
+    const rawEntries = json?.feed?.entry;
+    const entries = Array.isArray(rawEntries) ? rawEntries : rawEntries ? [rawEntries] : [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object') continue;
+      const rating = Number(entry?.['im:rating']?.label);
+      if (!Number.isFinite(rating) || rating > 2) continue;
+      const title = String(entry?.title?.label || '').trim();
+      const content = String(entry?.content?.label || '').trim();
+      const rawText = [title, content].filter(Boolean).join('. ').trim().slice(0, 4000);
+      if (!rawText || !HARVEST_RELEVANCE_RE.test(rawText)) continue;
+
+      const author = String(entry?.author?.name?.label || `${feed.appName}_reviewer`).trim().slice(0, 120);
+      const reviewId = String(entry?.id?.label || '').trim();
+      const rawUri =
+        String(entry?.author?.uri?.label || '').trim() ||
+        `https://apps.apple.com/us/app/id${feed.appId}${reviewId ? `?review=${encodeURIComponent(reviewId.slice(-24))}` : ''}`;
+      const postUrl = sanitizeHttpUrl(rawUri, 500);
+      if (!postUrl) continue;
+
+      const span = extractFirstRelevantVerbatimSpan(rawText);
+      if (!span) continue;
+      const quoteCheck = verifyVerbatimQuotes(rawText, { problem: [span] });
+      if (!quoteCheck.ok) continue;
+
+      const normalizedHandle = normalizeHandle(author);
+      const dedupKey = `app_store|${normalizedHandle}|${postUrl}`;
+      if (seenKey.has(dedupKey)) continue;
+      seenKey.add(dedupKey);
+
+      const vertical = inferHarvestVertical(rawText, feed.defaultVertical);
+      const { whaleScore, leadTier } = scoreSocialLead({
+        vertical,
+        rawText: `${feed.appName} ${rawText}`,
+        quoteProblem: quoteCheck.verified.problem,
+      });
+      const refCode = generateRefCode();
+      const drafted = draftLeadMessages({
+        vertical,
+        language: 'en',
+        quoteProblem: quoteCheck.verified.problem,
+        refCode,
+      });
+
+      candidates.push(
+        buildSocialDbInsertRow({
+          ref_code: refCode,
+          vertical,
+          language: 'en',
+          platform: 'app_store',
+          source_kind: 'review',
+          author_handle: author,
+          normalized_handle: normalizedHandle,
+          author_url: null,
+          post_url: postUrl,
+          raw_text: rawText,
+          quote_problem: quoteCheck.verified.problem,
+          quote_wish: [],
+          quote_objection: [],
+          why_fit: `${feed.appName} ${rating}-star review expressing poker/event workflow friction`,
+          whale_score: whaleScore,
+          lead_tier: leadTier,
+          search_query: `app_store:${feed.appName}`,
+          public_keyword_reply: drafted.publicKeywordReply,
+          outreach_message: drafted.outreachMessage,
+          prebuilt_asset_path: drafted.prebuiltAssetPath,
+        })
+      );
+    }
+  }
+
+  let highDemandRooms = [];
+  try {
+    const { data: demandRows, error: demErr } = await supabase
+      .from('growth_venue_demand')
+      .select('venue_key, venue_slug, venue_name, city, state, player_request_count, claim_alert_ready, stale_days')
+      .or('claim_alert_ready.eq.true,stale_days.gte.45')
+      .order('player_request_count', { ascending: false })
+      .limit(20);
+    if (!demErr && Array.isArray(demandRows)) {
+      highDemandRooms = demandRows;
+    }
+  } catch {
+    highDemandRooms = [];
+  }
+
+  const cappedCandidates = candidates.slice(0, 80);
+  const candidateHandles = [...new Set(cappedCandidates.map((c) => c.normalized_handle))].slice(0, 80);
+  const candidateUrls = [...new Set(cappedCandidates.map((c) => c.post_url))].slice(0, 80);
+
+  const suppressedHandles = new Set();
+  if (candidateHandles.length > 0) {
+    try {
+      const { data: supRows, error: supErr } = await supabase
+        .from('growth_suppressions')
+        .select('normalized_value')
+        .eq('suppression_type', 'handle')
+        // in-list: bounded max 80 harvested social handles
+        .in('normalized_value', candidateHandles);
+      if (!supErr && Array.isArray(supRows)) {
+        for (const r of supRows) {
+          if (r?.normalized_value) suppressedHandles.add(r.normalized_value);
+        }
+      }
+    } catch {
+      /* continue */
+    }
+  }
+
+  const existingUrls = new Set();
+  const existingHandles = new Set();
+  if (candidateUrls.length > 0) {
+    try {
+      const { data: exUrlRows, error: exUrlErr } = await supabase
+        .from('growth_social_leads')
+        .select('post_url, normalized_handle')
+        // in-list: bounded max 80 harvested post URLs
+        .in('post_url', candidateUrls);
+      if (!exUrlErr && Array.isArray(exUrlRows)) {
+        for (const r of exUrlRows) {
+          if (r?.post_url) existingUrls.add(r.post_url);
+          if (r?.normalized_handle) existingHandles.add(`${r.normalized_handle}|${r.post_url}`);
+        }
+      }
+    } catch {
+      /* continue */
+    }
+  }
+
+  const freshLeads = cappedCandidates.filter(
+    (c) =>
+      !suppressedHandles.has(c.normalized_handle) &&
+      !existingUrls.has(c.post_url) &&
+      !existingHandles.has(`${c.normalized_handle}|${c.post_url}`)
+  );
+
+  let insertedSocialCount = 0;
+  if (!dry && freshLeads.length > 0) {
+    const toInsert = freshLeads.map((l) => ({ ...l, updated_at: nowIso }));
+    const { data: insRows, error: insErr } = await supabase
+      .from('growth_social_leads')
+      .upsert(toInsert, { onConflict: 'platform,normalized_handle,post_url' })
+      .select('id');
+    if (!insErr && Array.isArray(insRows)) {
+      insertedSocialCount = insRows.length;
+    }
+  }
+
+  const since48hIso = new Date(refDate.getTime() - 48 * 60 * 60 * 1000).toISOString();
+
+  const [socialRecentRes, capturedUndigestedRes] = await Promise.all([
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_social_leads')
+          .select(
+            'id, ref_code, vertical, platform, author_handle, post_url, whale_score, quote_problem, quote_wish, prebuilt_asset_path, admin_notes, status'
+          )
+          .neq('status', 'suppressed')
+          .gte('created_at', since48hIso)
+          .order('whale_score', { ascending: false })
+          .limit(60)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select(
+            'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, dealer_referral_code, converted_user_id, tool_config'
+          )
+          .is('parent_table_code', null)
+          .is('tool_config->>hourlyDigestIncludedAt', null)
+          .gte('created_at', since48hIso)
+          .order('created_at', { ascending: false })
+          .limit(40)
+      )
+      .catch(() => ({ data: [], error: null })),
+  ]);
+
+  const undigestedSocial = (
+    !socialRecentRes?.error && Array.isArray(socialRecentRes?.data) ? socialRecentRes.data : []
+  )
+    .map((r) => ({ raw: r, projected: projectSocialLeadRow(r) }))
+    .filter(({ projected }) => !projected.hourly_digest_included_at)
+    .slice(0, 30);
+
+  const undigestedCaptured = (
+    !capturedUndigestedRes?.error && Array.isArray(capturedUndigestedRes?.data) ? capturedUndigestedRes.data : []
+  )
+    .map((r) => ({ raw: r, projected: projectCapturedLeadRow(r) }))
+    .filter(({ projected }) => !projected.hourly_digest_included_at && projected.triage_status !== 'suppressed')
+    .sort((a, b) => Number(b.projected.whale_score || 0) - Number(a.projected.whale_score || 0))
+    .slice(0, 30);
+
+  const totalUndigested = undigestedSocial.length + undigestedCaptured.length + (dry ? freshLeads.length : 0);
+
+  if (totalUndigested === 0) {
+    return {
+      ok: true,
+      dry,
+      harvestedCandidates: cappedCandidates.length,
+      insertedSocialCount: 0,
+      undigestedSocialCount: 0,
+      undigestedCapturedCount: 0,
+      highDemandRoomsCount: highDemandRooms.length,
+      digestSent: false,
+      reason: 'zero_new_leads',
+    };
+  }
+
+  if (dry) {
+    return {
+      ok: true,
+      dry: true,
+      harvestedCandidates: cappedCandidates.length,
+      freshCandidates: freshLeads.length,
+      undigestedSocialCount: undigestedSocial.length,
+      undigestedCapturedCount: undigestedCaptured.length,
+      highDemandRoomsCount: highDemandRooms.length,
+      digestSent: false,
+      reason: 'dry_run',
+    };
+  }
+
+  if (!inSendHours(null, refDate)) {
+    return {
+      ok: true,
+      dry: false,
+      harvestedCandidates: cappedCandidates.length,
+      insertedSocialCount,
+      undigestedSocialCount: undigestedSocial.length,
+      undigestedCapturedCount: undigestedCaptured.length,
+      highDemandRoomsCount: highDemandRooms.length,
+      digestSent: false,
+      reason: 'held_quiet_hours',
+    };
+  }
+
+  const crmUrl = buildPublicUrl('/admin/growth-leads');
+  const notifyRes = await deliverOwnerNotification(
+    supabase,
+    {
+      userId: OWNER_USER_ID,
+      type: 'system',
+      title: `Hourly Lead Delta: ${totalUndigested} New Poker Lead${totalUndigested === 1 ? '' : 's'}`,
+      body: `${undigestedCaptured.length} Inbound Funnel Lead(s), ${undigestedSocial.length} Public Intent Thread(s), ${highDemandRooms.length} High-Demand Unclaimed Room(s).`,
+      url: '/admin/growth-leads',
+      tag: `growth-hourly-delta-${nowIso.slice(0, 13)}`,
+      data: {
+        source: 'growth-hourly-harvester',
+        undigestedCaptured: undigestedCaptured.length,
+        undigestedSocial: undigestedSocial.length,
+      },
+    },
+    notifyFn
+  );
+
+  const ownerContact = await resolveOwnerAlertContact(supabase);
+  let emailSent = false;
+
+  if (
+    ownerContact.email &&
+    !(await isContactSuppressed(supabase, ownerContact.email, null))
+  ) {
+    const unsubscribeUrl = buildGrowthUnsubscribeUrl(`email:${ownerContact.email}`);
+    const capturedRowsHtml = undigestedCaptured
+      .slice(0, 12)
+      .map(({ projected: c }) => {
+        const triage = buildOwnerTriageActionUrls('captured', c.id);
+        const label = sanitizeDashes(c.organization_name || c.matched_venue_name || c.display_name || c.table_code || 'Organizer');
+        return [
+          '<div style="background:#081121;border:1px solid #1e3a5f;padding:12px 14px;margin-bottom:10px;">',
+          `<div style="font-size:14px;font-weight:800;color:#f8fafc;">${escapeHtml(label)} (Score ${Number(c.whale_score || 68)} | ${escapeHtml(c.vertical)})</div>`,
+          `<div style="font-size:12px;color:#cbd5e1;margin:4px 0 8px;">${escapeHtml([c.email, c.phone_e164, c.city, c.state].filter(Boolean).join(' | '))}</div>`,
+          `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+          `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
+          `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
+          `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
+          '</div>',
+        ].join('');
+      })
+      .join('');
+
+    const socialRowsHtml = undigestedSocial
+      .slice(0, 12)
+      .map(({ projected: s }) => {
+        const triage = buildOwnerTriageActionUrls('social', s.id);
+        const draft = sanitizeDashes(s.approval_draft_text || buildGovernanceSafeSocialDraft(s));
+        return [
+          '<div style="background:#081121;border:1px solid #1e293b;padding:12px 14px;margin-bottom:10px;">',
+          `<div style="font-size:14px;font-weight:800;color:#f8fafc;">@${escapeHtml(s.author_handle)} on ${escapeHtml(s.platform)} (Score ${Number(s.whale_score || 60)})</div>`,
+          `<div style="font-size:12px;color:#94a3b8;margin:6px 0;"><strong>Disclosure Draft:</strong> ${escapeHtml(draft)}</div>`,
+          `<a href="${escapeHtml(s.post_url)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:12px;">Open Thread</a>`,
+          `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+          `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;margin-right:10px;">Star VIP</a>`,
+          `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
+          `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
+          '</div>',
+        ].join('');
+      })
+      .join('');
+
+    const subject = `Hourly Poker Lead Delta (${totalUndigested} New) - Smarter.Poker`;
+    const html = [
+      '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:26px 22px;max-width:640px;margin:0 auto;border:1px solid #1d4ed8;">',
+      '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">HOURLY LEAD HARVESTER DELTA</div>',
+      `<h1 style="font-size:20px;margin:10px 0 14px;color:#f8fafc;">${totalUndigested} New Qualified Lead${totalUndigested === 1 ? '' : 's'} Ready For Review</h1>`,
+      capturedRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Inbound Tool &amp; Whale Captures (${undigestedCaptured.length})</h2>${capturedRowsHtml}` : '',
+      socialRowsHtml ? `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Public Intent Threads &amp; Reviews (${undigestedSocial.length})</h2>${socialRowsHtml}` : '',
+      `<p style="margin:16px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads Command Center</a></p>`,
+      '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+      `Hourly Delta Digest (Sent Only When New Undigested Leads Exist). <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      '</p>',
+      '</div>',
+    ].join('');
+
+    const textLines = [
+      'SMARTER.POKER HOURLY LEAD DELTA',
+      `${totalUndigested} New Qualified Lead(s) Ready For Review`,
+      '',
+      ...undigestedCaptured.slice(0, 12).map(({ projected: c }) => {
+        const triage = buildOwnerTriageActionUrls('captured', c.id);
+        return sanitizeDashes(
+          `- [Inbound ${c.vertical}] ${c.organization_name || c.display_name || c.table_code} (Score ${c.whale_score || 68}) | Contacted: ${triage.contactedUrl}`
+        );
+      }),
+      ...undigestedSocial.slice(0, 12).map(({ projected: s }) => {
+        const triage = buildOwnerTriageActionUrls('social', s.id);
+        const draft = sanitizeDashes(s.approval_draft_text || buildGovernanceSafeSocialDraft(s));
+        return `- [${s.platform}] @${s.author_handle}: ${s.post_url}\n  Draft: ${draft}\n  Contacted: ${triage.contactedUrl}`;
+      }),
+      '',
+      `Open Growth Leads CRM: ${crmUrl}`,
+      `One-Click Unsubscribe: ${unsubscribeUrl}`,
+      FOOTER_POSTAL_LINE,
+    ];
+
+    const mailRes = await sendTransactionalEmail({
+      to: ownerContact.email,
+      subject,
+      html,
+      text: textLines.join('\n'),
+      idempotencyKey: `growth-hourly-delta-${nowIso.slice(0, 13)}`,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+      fetchImpl,
+    });
+    emailSent = Boolean(mailRes?.ok);
+  }
+
+  if (emailSent || notifyRes?.ok || !ownerContact.email) {
+    for (const { raw } of undigestedSocial) {
+      const nextNotes = serializeSocialLeadMeta(raw.admin_notes, {
+        hourlyDigestIncludedAt: nowIso,
+      });
+      const { data: sUpd, error: sErr } = await supabase
+        .from('growth_social_leads')
+        .update({ admin_notes: nextNotes, updated_at: nowIso })
+        .eq('id', raw.id)
+        .select('id');
+      if (sErr) void sUpd;
+    }
+
+    for (const { raw } of undigestedCaptured) {
+      const nextTc = {
+        ...(raw.tool_config && typeof raw.tool_config === 'object' ? raw.tool_config : {}),
+        hourlyDigestIncludedAt: nowIso,
+      };
+      const { data: cUpd, error: cErr } = await supabase
+        .from('growth_captured_leads')
+        .update({ tool_config: nextTc, updated_at: nowIso })
+        .eq('id', raw.id)
+        .select('id');
+      if (cErr) void cUpd;
+    }
+  }
+
+  return {
+    ok: true,
+    dry: false,
+    harvestedCandidates: cappedCandidates.length,
+    insertedSocialCount,
+    undigestedSocialCount: undigestedSocial.length,
+    undigestedCapturedCount: undigestedCaptured.length,
+    highDemandRoomsCount: highDemandRooms.length,
+    digestSent: Boolean(emailSent || notifyRes?.ok),
+    emailSent,
+    bellOk: Boolean(notifyRes?.ok),
+  };
+}
+
+export function buildClosedLoopRoiLeaderboard(capturedRows = []) {
+  const buckets = new Map();
+  for (const rawRow of Array.isArray(capturedRows) ? capturedRows : []) {
+    if (!rawRow || typeof rawRow !== 'object') continue;
+    const row = projectCapturedLeadRow(rawRow);
+    const dealerOrCreator = String(row.dealer_referral_code || '').toUpperCase();
+    const source =
+      (typeof row.utm_source === 'string' && row.utm_source.trim().toLowerCase()) ||
+      (row.creator_referral_code || dealerOrCreator.startsWith('CREATOR-') ? 'creator_partner' : '') ||
+      (dealerOrCreator.startsWith('DEALER-') ? 'dealer_ambassador' : '') ||
+      (row.source_ref_code ? 'social_outreach' : '') ||
+      (row.parent_table_code ? 'qr_table_viral' : 'organic_direct');
+    const vertical = row.vertical || 'home_games';
+    const key = `${source}|${vertical}`;
+    if (!buckets.has(key)) {
+      buckets.set(key, {
+        key,
+        utmSource: source,
+        vertical,
+        hostsCount: 0,
+        captured: 0,
+        step2Unlocked: 0,
+        guestScans: 0,
+        accountsConverted: 0,
+      });
+    }
+    const b = buckets.get(key);
+    b.captured += 1;
+    if (Number(row.step_completed) >= 2) b.step2Unlocked += 1;
+    if (row.parent_table_code) b.guestScans += 1;
+    else b.hostsCount += 1;
+    if (row.converted_user_id) b.accountsConverted += 1;
+  }
+
+  return [...buckets.values()]
+    .map((b) => ({
+      key: b.key,
+      utmSource: b.utmSource,
+      vertical: b.vertical,
+      captured: b.captured,
+      step2Unlocked: b.step2Unlocked,
+      guestScans: b.guestScans,
+      kFactor: b.hostsCount > 0 ? Number((b.guestScans / b.hostsCount).toFixed(2)) : 0,
+      accountsConverted: b.accountsConverted,
+    }))
+    .sort(
+      (a, b) =>
+        b.accountsConverted - a.accountsConverted ||
+        b.step2Unlocked - a.step2Unlocked ||
+        b.captured - a.captured
+    );
+}
+
+export async function runMorningLeadOutreachPlaybook(
+  supabase,
+  {
+    dry = false,
+    referenceDate = new Date(),
+    fetchImpl = globalThis.fetch,
+    notifyFn = null,
+  } = {}
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { ok: false, error: 'Database Service Unavailable' };
+  }
+
+  const refDate = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  if (!dry && !inSendHours(null, refDate)) {
+    return {
+      ok: true,
+      dry: false,
+      heldQuietHours: true,
+      playbookSent: false,
+      reason: 'held_quiet_hours',
+    };
+  }
+
+  const nowMs = refDate.getTime();
+  const nowIso = refDate.toISOString();
+  const todayIso = nowIso.slice(0, 10);
+  const plus60Iso = new Date(nowMs + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const since24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+
+  const [
+    whalesRes,
+    draftsRes,
+    renewalsRes,
+    roiRowsRes,
+    cap24Res,
+    rec24Res,
+    supTotalRes,
+    soc24Res,
+    dmFail24Res,
+    creatorsTotalRes,
+  ] = await Promise.all([
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select(
+            'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, converted_user_id, dealer_referral_code, tool_config'
+          )
+          .is('parent_table_code', null)
+          .order('created_at', { ascending: false })
+          .limit(120)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_social_leads')
+          .select(
+            'id, ref_code, vertical, platform, author_handle, post_url, whale_score, quote_problem, quote_wish, prebuilt_asset_path, admin_notes'
+          )
+          .eq('status', 'found')
+          .order('whale_score', { ascending: false })
+          .limit(30)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_social_leads')
+          .select('id, author_handle, platform, vertical, city, state, event_month, next_anniversary_remind_at, whale_score, post_url')
+          .gte('next_anniversary_remind_at', todayIso)
+          .lte('next_anniversary_remind_at', plus60Iso)
+          // in-list: bounded 3 actionable outreach statuses
+          .in('status', ['found', 'messaged', 'clicked'])
+          .order('whale_score', { ascending: false })
+          .limit(10)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select(
+            'vertical, step_completed, parent_table_code, converted_user_id, utm_source, source_ref_code, dealer_referral_code, tool_config'
+          )
+          .order('created_at', { ascending: false })
+          .limit(500)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select('id', { count: 'exact', head: true })
+          .gte('created_at', since24hIso)
+      )
+      .catch(() => ({ count: 0, error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select('id', { count: 'exact', head: true })
+          .gte('receipt_sent_at', since24hIso)
+      )
+      .catch(() => ({ count: 0, error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase.from('growth_suppressions').select('id', { count: 'exact', head: true })
+      )
+      .catch(() => ({ count: 0, error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_social_leads')
+          .select('id', { count: 'exact', head: true })
+          .gte('created_at', since24hIso)
+      )
+      .catch(() => ({ count: 0, error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_comment_dm_receipts')
+          .select('comment_id', { count: 'exact', head: true })
+          .eq('dm_status', 'failed')
+          .gte('created_at', since24hIso)
+      )
+      .catch(() => ({ count: 0, error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_dealer_ambassadors')
+          .select('id', { count: 'exact', head: true })
+          .like('dealer_code', 'CREATOR-%')
+      )
+      .catch(() => ({ count: 0, error: null })),
+  ]);
+
+  const topWhales = (!whalesRes?.error && Array.isArray(whalesRes?.data) ? whalesRes.data : [])
+    .map(projectCapturedLeadRow)
+    .filter((r) => {
+      if (!['new', 'vip_starred'].includes(r.triage_status)) return false;
+      if (!r.triage_snoozed_until) return true;
+      const snoozeMs = Date.parse(r.triage_snoozed_until);
+      return !Number.isFinite(snoozeMs) || snoozeMs <= nowMs;
+    })
+    .sort((a, b) => Number(b.whale_score || 0) - Number(a.whale_score || 0))
+    .slice(0, 10);
+
+  const socialDrafts = (!draftsRes?.error && Array.isArray(draftsRes?.data) ? draftsRes.data : [])
+    .map((raw) => ({ raw, projected: projectSocialLeadRow(raw) }))
+    .filter(({ projected }) => !projected.morning_playbook_included_at)
+    .slice(0, 10);
+
+  const charityRenewals = !renewalsRes?.error && Array.isArray(renewalsRes?.data) ? renewalsRes.data : [];
+  const roiLeaderboard = buildClosedLoopRoiLeaderboard(
+    !roiRowsRes?.error && Array.isArray(roiRowsRes?.data) ? roiRowsRes.data : []
+  ).slice(0, 10);
+
+  const pipelineHealth = {
+    capturedLast24h: Number(cap24Res?.count || 0),
+    receiptsDeliveredLast24h: Number(rec24Res?.count || 0),
+    suppressionsTotal: Number(supTotalRes?.count || 0),
+    socialHarvestedLast24h: Number(soc24Res?.count || 0),
+    dmFailuresLast24h: Number(dmFail24Res?.count || 0),
+    creatorPartnersTotal: Number(creatorsTotalRes?.count || 0),
+  };
+
+  if (dry) {
+    return {
+      ok: true,
+      dry: true,
+      playbookSent: false,
+      topWhalesCount: topWhales.length,
+      socialDraftsCount: socialDrafts.length,
+      charityRenewalsCount: charityRenewals.length,
+      roiLeaderboard,
+      pipelineHealth,
+    };
+  }
+
+  const crmUrl = buildPublicUrl('/admin/growth-leads');
+  const notifyRes = await deliverOwnerNotification(
+    supabase,
+    {
+      userId: OWNER_USER_ID,
+      type: 'system',
+      title: `Morning Lead Playbook: ${topWhales.length} Priority Organizers`,
+      body: `24h Captures: ${pipelineHealth.capturedLast24h} | Harvested: ${pipelineHealth.socialHarvestedLast24h} | Drafts Ready: ${socialDrafts.length} | Charity Renewals: ${charityRenewals.length}.`,
+      url: '/admin/growth-leads',
+      tag: `growth-morning-playbook-${todayIso}`,
+      data: {
+        source: 'growth-morning-playbook',
+        topWhalesCount: topWhales.length,
+        capturedLast24h: pipelineHealth.capturedLast24h,
+      },
+    },
+    notifyFn
+  );
+
+  const ownerContact = await resolveOwnerAlertContact(supabase);
+  let emailSent = false;
+
+  if (
+    ownerContact.email &&
+    !(await isContactSuppressed(supabase, ownerContact.email, null))
+  ) {
+    const unsubscribeUrl = buildGrowthUnsubscribeUrl(`email:${ownerContact.email}`);
+
+    const whalesHtml = topWhales.length
+      ? topWhales
+          .map((w, idx) => {
+            const triage = buildOwnerTriageActionUrls('captured', w.id);
+            const name = sanitizeDashes(
+              w.organization_name || w.matched_venue_name || w.display_name || w.table_code || 'Organizer'
+            );
+            return [
+              '<div style="background:#081121;border:1px solid #1e3a5f;padding:12px 14px;margin-bottom:8px;">',
+              `<div style="font-size:14px;font-weight:800;color:#f8fafc;">#${idx + 1} ${escapeHtml(name)} (Score ${Number(w.whale_score || 70)} | ${escapeHtml(w.vertical)})</div>`,
+              `<div style="font-size:12px;color:#cbd5e1;margin:4px 0 8px;">${escapeHtml([w.email, w.phone_e164, w.city, w.state].filter(Boolean).join(' | '))}</div>`,
+              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;font-weight:700;margin-right:10px;">Mark Contacted</a>`,
+              `<a href="${escapeHtml(triage.vipStarredUrl)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Star VIP</a>`,
+              `<a href="${escapeHtml(triage.snooze7dUrl)}" style="color:#cbd5e1;font-size:12px;margin-right:10px;">Snooze 7d</a>`,
+              `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
+              '</div>',
+            ].join('');
+          })
+          .join('')
+      : '<p style="font-size:13px;color:#94a3b8;">Zero Uncontacted Whale Organizers Pending Right Now.</p>';
+
+    const draftsHtml = socialDrafts.length
+      ? socialDrafts
+          .map(({ projected: d }) => {
+            const triage = buildOwnerTriageActionUrls('social', d.id);
+            const draft = sanitizeDashes(d.approval_draft_text || buildGovernanceSafeSocialDraft(d));
+            return [
+              '<div style="background:#081121;border:1px solid #1e293b;padding:12px 14px;margin-bottom:8px;">',
+              `<div style="font-size:13px;font-weight:800;color:#f8fafc;">@${escapeHtml(d.author_handle)} (${escapeHtml(d.platform)} | Score ${Number(d.whale_score || 60)})</div>`,
+              `<div style="font-size:12px;color:#cbd5e1;margin:6px 0;">${escapeHtml(draft)}</div>`,
+              `<a href="${escapeHtml(d.post_url)}" style="color:#38bdf8;font-size:12px;font-weight:700;margin-right:10px;">Open Thread</a>`,
+              `<a href="${escapeHtml(triage.contactedUrl)}" style="color:#34d399;font-size:12px;margin-right:10px;">Mark Contacted</a>`,
+              `<a href="${escapeHtml(triage.suppressUrl)}" style="color:#f87171;font-size:12px;">Suppress</a>`,
+              '</div>',
+            ].join('');
+          })
+          .join('')
+      : '<p style="font-size:13px;color:#94a3b8;">No New Unreviewed Social Drafts Since Yesterday.</p>';
+
+    const roiHtml = roiLeaderboard.length
+      ? roiLeaderboard
+          .slice(0, 6)
+          .map(
+            (r) =>
+              `<div style="font-size:12px;color:#cbd5e1;padding:4px 0;border-bottom:1px solid #1e293b;"><strong>${escapeHtml(r.utmSource)} (${escapeHtml(r.vertical)})</strong>: ${r.captured} Captured | ${r.step2Unlocked} Step-2 | K=${r.kFactor} | ${r.accountsConverted} Signed Up</div>`
+          )
+          .join('')
+      : '<div style="font-size:12px;color:#94a3b8;">No Attribution Rows Yet.</div>';
+
+    const renewalsHtml = charityRenewals.length
+      ? charityRenewals
+          .slice(0, 6)
+          .map(
+            (c) =>
+              `<div style="font-size:12px;color:#cbd5e1;padding:4px 0;">@${escapeHtml(c.author_handle)} (${escapeHtml(c.city || 'US')}) - Due ${escapeHtml(String(c.next_anniversary_remind_at || ''))}</div>`
+          )
+          .join('')
+      : '<div style="font-size:12px;color:#94a3b8;">No Upcoming 60-Day Charity Renewals Due Today.</div>';
+
+    const subject = `Morning Poker Lead Playbook (${todayIso}) - Smarter.Poker`;
+    const html = [
+      '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:26px 22px;max-width:650px;margin:0 auto;border:1px solid #1d4ed8;">',
+      '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">8:00 AM DAILY GROWTH OUTREACH PLAYBOOK</div>',
+      `<h1 style="font-size:21px;margin:10px 0 14px;color:#f8fafc;">Top Whale Organizers, Disclosure Drafts &amp; ROI Health</h1>`,
+      '<div style="background:#081121;border:1px solid #1e3a5f;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#cbd5e1;">',
+      `<strong>24h Pipeline Watchdog:</strong> ${pipelineHealth.capturedLast24h} Captures | ${pipelineHealth.receiptsDeliveredLast24h} Receipts Sent | ${pipelineHealth.socialHarvestedLast24h} Public Threads Harvested | ${pipelineHealth.dmFailuresLast24h} DM Failures | ${pipelineHealth.creatorPartnersTotal} Creator Partners | ${pipelineHealth.suppressionsTotal} Suppressions`,
+      '</div>',
+      `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Top-10 Uncontacted Whale Organizers</h2>${whalesHtml}`,
+      `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Governance-Safe Public Outreach Drafts</h2>${draftsHtml}`,
+      `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">60-Day Charity Pre-Season Renewal Queue</h2>${renewalsHtml}`,
+      `<h2 style="font-size:15px;color:#38bdf8;margin:16px 0 8px;">Closed-Loop Source To Account ROI Leaderboard</h2>${roiHtml}`,
+      `<p style="margin:18px 0;"><a href="${escapeHtml(crmUrl)}" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Open Growth Leads CRM</a></p>`,
+      '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+      `Daily Morning Growth Outreach Playbook. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      '</p>',
+      '</div>',
+    ].join('');
+
+    const text = [
+      `SMARTER.POKER MORNING LEAD PLAYBOOK (${todayIso})`,
+      `24h Watchdog: ${pipelineHealth.capturedLast24h} Captures | ${pipelineHealth.receiptsDeliveredLast24h} Receipts | ${pipelineHealth.socialHarvestedLast24h} Harvested | ${pipelineHealth.dmFailuresLast24h} DM Failures`,
+      '',
+      'TOP UNCONTACTED WHALE ORGANIZERS:',
+      ...(topWhales.length
+        ? topWhales.map((w, idx) =>
+            sanitizeDashes(
+              `${idx + 1}. ${w.organization_name || w.display_name || w.table_code} (${w.vertical}, Score ${w.whale_score || 70})`
+            )
+          )
+        : ['None pending']),
+      '',
+      `Open Growth CRM: ${crmUrl}`,
+      `One-Click Unsubscribe: ${unsubscribeUrl}`,
+      FOOTER_POSTAL_LINE,
+    ].join('\n');
+
+    const mailRes = await sendTransactionalEmail({
+      to: ownerContact.email,
+      subject,
+      html,
+      text,
+      idempotencyKey: `growth-morning-playbook-${todayIso}`,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+      fetchImpl,
+    });
+    emailSent = Boolean(mailRes?.ok);
+  }
+
+  if (emailSent || notifyRes?.ok || !ownerContact.email) {
+    for (const { raw } of socialDrafts) {
+      const nextNotes = serializeSocialLeadMeta(raw.admin_notes, {
+        morningPlaybookIncludedAt: nowIso,
+      });
+      const { data: mUpd, error: mErr } = await supabase
+        .from('growth_social_leads')
+        .update({ admin_notes: nextNotes, updated_at: nowIso })
+        .eq('id', raw.id)
+        .select('id');
+      if (mErr) void mUpd;
+    }
+  }
+
+  return {
+    ok: true,
+    dry: false,
+    playbookSent: Boolean(emailSent || notifyRes?.ok),
+    emailSent,
+    bellOk: Boolean(notifyRes?.ok),
+    topWhalesCount: topWhales.length,
+    socialDraftsCount: socialDrafts.length,
+    charityRenewalsCount: charityRenewals.length,
+    roiLeaderboard,
+    pipelineHealth,
+  };
 }
 
 export async function broadcastTableWebPush(supabase, tableCode, payload = {}) {
@@ -149,9 +1548,9 @@ async function sendRollCallMessage(supabase, row, { fetchImpl = globalThis.fetch
   const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey);
   const confirmUrl = buildPublicUrl(`/table-scan/${encodeURIComponent(targetCode)}?rsvp=confirmed`);
   const declineUrl = buildPublicUrl(`/table-scan/${encodeURIComponent(targetCode)}?rsvp=declined`);
-  const eventTitle = String(row.organization_name || 'Upcoming Poker Game').trim().slice(0, 120);
+  const eventTitle = sanitizeDashes(String(row.organization_name || 'Upcoming Poker Game').trim().slice(0, 120));
   const playerName = row.display_name && String(row.display_name).trim()
-    ? String(row.display_name).trim().slice(0, 80)
+    ? sanitizeDashes(String(row.display_name).trim().slice(0, 80))
     : 'Player';
 
   let emailSent = false;
@@ -160,16 +1559,16 @@ async function sendRollCallMessage(supabase, row, { fetchImpl = globalThis.fetch
   if (cleanEmail) {
     const subject = `24-Hour Seat Roll-Call: ${eventTitle} (${targetCode}) - Smarter.Poker`;
     const html = [
-      '<div style="background:#060d1a;color:#f2f7ff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #2b4663;">',
+      '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #1d4ed8;">',
       '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">24-HOUR SEAT ROLL-CALL</div>',
-      `<h1 style="font-size:21px;margin:12px 0 8px;color:#ffffff;">${escapeHtml(eventTitle)} (${escapeHtml(targetCode)})</h1>`,
+      `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">${escapeHtml(eventTitle)} (${escapeHtml(targetCode)})</h1>`,
       `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(playerName)}, your confirmed seat for ${escapeHtml(String(row.event_date || 'tomorrow'))} is coming up. Confirm in one tap below, or release your seat so the next waitlisted player can step in.</p>`,
       '<div style="margin:0 0 20px;">',
       `<a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:11px 18px;margin:0 10px 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Confirm My Seat</a>`,
-      `<a href="${escapeHtml(declineUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#132642;border:1px solid #475569;color:#f2f7ff;font-weight:700;font-size:14px;text-decoration:none;">Release Seat To Waitlist</a>`,
+      `<a href="${escapeHtml(declineUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#081121;border:1px solid #38bdf8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Release Seat To Waitlist</a>`,
       '</div>',
       '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
-      `You are receiving this seat roll-call because you registered for table ${escapeHtml(targetCode)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#86daff;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+      `You are receiving this seat roll-call because you registered for table ${escapeHtml(targetCode)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
       '</p>',
       '</div>',
     ].join('');
@@ -205,7 +1604,15 @@ async function sendRollCallMessage(supabase, row, { fetchImpl = globalThis.fetch
   const twilioToken = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
   const twilioFrom = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
 
-  if (cleanPhone && row.sms_opt_in === true && twilioSid && twilioToken && twilioFrom && typeof fetchImpl === 'function') {
+  if (
+    cleanPhone &&
+    row.sms_opt_in === true &&
+    twilioSid &&
+    twilioToken &&
+    twilioFrom &&
+    typeof fetchImpl === 'function' &&
+    inSendHours(null, new Date())
+  ) {
     const guard = await guardSmsSend(supabase, {
       phone: cleanPhone,
       purpose: 'growth-rollcall',
@@ -245,7 +1652,8 @@ async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fet
   const code = String(host.table_code || '').trim().toUpperCase();
   if (!code) return { emailSent: false };
 
-  const cfg = VERTICAL_CONFIG[host.vertical] || VERTICAL_CONFIG.home_games;
+  const projected = projectCapturedLeadRow(host);
+  const cfg = VERTICAL_CONFIG[projected.vertical] || VERTICAL_CONFIG.home_games;
   const resolvedKey =
     (typeof host.contact_key === 'string' && host.contact_key.trim()) || `email:${cleanEmail}`;
   const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey);
@@ -253,27 +1661,27 @@ async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fet
   const podiumCardUrl = buildPublicUrl(`/api/og/podium-card?code=${encodeURIComponent(code)}`);
   const leagueUrl = buildPublicUrl(`/league/${encodeURIComponent(code)}`);
   const rebookUrl = buildPublicUrl(`${cfg.startPath}?rebook=${encodeURIComponent(code)}`);
-  const poweredUrl = buildPoweredByOrganizerUrl({ surface: 'recap_email', vertical: host.vertical, code });
+  const poweredUrl = buildPoweredByOrganizerUrl({ surface: 'recap_email', vertical: projected.vertical, code });
 
   const hostName = host.display_name && String(host.display_name).trim()
-    ? String(host.display_name).trim().slice(0, 80)
+    ? sanitizeDashes(String(host.display_name).trim().slice(0, 80))
     : 'Host';
-  const eventTitle = String(host.organization_name || 'Your Poker Night').trim().slice(0, 120);
+  const eventTitle = sanitizeDashes(String(host.organization_name || 'Your Poker Night').trim().slice(0, 120));
   const subject = `Game Night Recap & 1-Click Next Roster (${code}) - Smarter.Poker`;
 
   const html = [
-    '<div style="background:#060d1a;color:#f2f7ff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #2b4663;">',
+    '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #1d4ed8;">',
     '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">HOST POST-GAME RECAP</div>',
-    `<h1 style="font-size:21px;margin:12px 0 8px;color:#ffffff;">${escapeHtml(eventTitle)} (${escapeHtml(code)})</h1>`,
+    `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">${escapeHtml(eventTitle)} (${escapeHtml(code)})</h1>`,
     `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(hostName)}, share last night's podium card with your group chat, check updated season standings, or schedule your next game with the same opted-in roster in one click.</p>`,
-    '<div style="background:#0b1629;border:1px solid #2b4663;padding:16px;margin-bottom:18px;">',
+    '<div style="background:#081121;border:1px solid #1e3a5f;padding:16px;margin-bottom:18px;">',
     `<p style="margin:0 0 12px;font-size:14px;"><strong>1. Schedule Next Game With This Roster:</strong><br><a href="${escapeHtml(rebookUrl)}" style="color:#34d399;font-weight:700;">${escapeHtml(rebookUrl)}</a></p>`,
     `<p style="margin:0 0 12px;font-size:14px;"><strong>2. Season Points Leaderboard:</strong><br><a href="${escapeHtml(leagueUrl)}" style="color:#38bdf8;">${escapeHtml(leagueUrl)}</a></p>`,
     `<p style="margin:0;font-size:14px;"><strong>3. Shareable Podium Brag Card:</strong><br><a href="${escapeHtml(podiumCardUrl)}" style="color:#38bdf8;">${escapeHtml(podiumCardUrl)}</a></p>`,
     '</div>',
     `<p style="font-size:13px;color:#94a3b8;margin:0 0 14px;">Know another host or bar organizer? <a href="${escapeHtml(poweredUrl)}" style="color:#38bdf8;">Share Free Smarter.Poker Host Tools</a></p>`,
     '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
-    `You are receiving this host recap because you created table ${escapeHtml(code)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#86daff;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+    `You are receiving this host recap because you created table ${escapeHtml(code)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
     '</p>',
     '</div>',
   ].join('');
@@ -297,6 +1705,142 @@ async function sendHostRecapMessage(supabase, host, { fetchImpl = globalThis.fet
     html,
     text,
     idempotencyKey: `growth-recap-${host.id}-${host.event_date || 'recap'}`,
+    headers: {
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+    fetchImpl,
+  });
+
+  return { emailSent: Boolean(mailRes?.ok) };
+}
+
+async function sendStep1NurtureDripMessage(supabase, lead, dayStage, { fetchImpl = globalThis.fetch } = {}) {
+  const cleanEmail = typeof lead.email === 'string' && lead.email.trim() ? lead.email.trim().toLowerCase() : null;
+  if (!cleanEmail) return { emailSent: false };
+
+  if (await isContactSuppressed(supabase, cleanEmail, lead.phone_e164)) {
+    return { emailSent: false, suppressed: true };
+  }
+
+  const code = String(lead.table_code || '').trim().toUpperCase();
+  if (!code) return { emailSent: false };
+
+  const projected = projectCapturedLeadRow(lead);
+  const cfg = VERTICAL_CONFIG[projected.vertical] || VERTICAL_CONFIG.home_games;
+  const resolvedKey =
+    (typeof lead.contact_key === 'string' && lead.contact_key.trim()) || `email:${cleanEmail}`;
+  const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey);
+  const resumeUrl = buildPublicUrl(`${cfg.startPath}?code=${encodeURIComponent(code)}`);
+  const claimAccountUrl = buildPublicUrl(`/auth/signup?ref=${encodeURIComponent(code)}`);
+  const name = lead.display_name && String(lead.display_name).trim()
+    ? sanitizeDashes(String(lead.display_name).trim().slice(0, 80))
+    : 'Organizer';
+
+  const isDay7 = dayStage === 7;
+  const subject = isDay7
+    ? `Keep Your Saved Poker Table & Season Standings Forever (${code}) - Smarter.Poker`
+    : `Finish Your Saved ${cfg.label} QR Table Setup (${code}) - Smarter.Poker`;
+
+  const introCopy = isDay7
+    ? `Hi ${escapeHtml(name)}, your saved table code ${escapeHtml(code)} is ready whenever your next poker night runs. Claim a free Smarter.Poker organizer account in one tap to lock in lifetime season leaderboards, recurring rosters, and multi-device blind clock sync.`
+    : `Hi ${escapeHtml(name)}, you saved your Step-1 ${escapeHtml(cfg.label)} preset (${escapeHtml(code)}) on Smarter.Poker. Finish Step 2 in 30 seconds to customize your game date, seat cap, and printable QR table-tent card.`;
+
+  const html = [
+    '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #1d4ed8;">',
+    `<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">${isDay7 ? 'LIFETIME ORGANIZER ACCOUNT UNLOCK' : 'SAVED TABLE SETUP REMINDER'}</div>`,
+    `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">Your Table Code: ${escapeHtml(code)}</h1>`,
+    `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">${introCopy}</p>`,
+    '<div style="margin:0 0 20px;">',
+    `<a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:11px 18px;margin:0 10px 10px 0;background:#1d4ed8;color:#f8fafc;font-weight:800;font-size:14px;text-decoration:none;">Open My Saved Table Setup</a>`,
+    `<a href="${escapeHtml(claimAccountUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#081121;border:1px solid #38bdf8;color:#f8fafc;font-weight:700;font-size:14px;text-decoration:none;">Claim Free Smarter.Poker Account</a>`,
+    '</div>',
+    '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+    `You are receiving this saved-setup follow-up because you created table ${escapeHtml(code)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+    '</p>',
+    '</div>',
+  ].join('');
+
+  const text = [
+    isDay7 ? 'SMARTER.POKER LIFETIME ORGANIZER UNLOCK' : 'SMARTER.POKER SAVED TABLE SETUP',
+    `Table Code: ${code}`,
+    '',
+    `- Open Saved Table Setup: ${resumeUrl}`,
+    `- Claim Free Smarter.Poker Account: ${claimAccountUrl}`,
+    '',
+    `One-Click Unsubscribe: ${unsubscribeUrl}`,
+    FOOTER_POSTAL_LINE,
+  ].join('\n');
+
+  const mailRes = await sendTransactionalEmail({
+    to: cleanEmail,
+    subject,
+    html,
+    text,
+    idempotencyKey: `growth-nurture-d${dayStage}-${lead.id}`,
+    headers: {
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+    fetchImpl,
+  });
+  return { emailSent: Boolean(mailRes?.ok) };
+}
+
+async function sendGuestRecapMessage(supabase, guest, { fetchImpl = globalThis.fetch } = {}) {
+  const cleanEmail = typeof guest.email === 'string' && guest.email.trim() ? guest.email.trim().toLowerCase() : null;
+  if (!cleanEmail) return { emailSent: false };
+
+  if (await isContactSuppressed(supabase, cleanEmail, guest.phone_e164)) {
+    return { emailSent: false, suppressed: true };
+  }
+
+  const parentCode = String(guest.parent_table_code || guest.table_code || '').trim().toUpperCase();
+  if (!parentCode) return { emailSent: false };
+
+  const resolvedKey =
+    (typeof guest.contact_key === 'string' && guest.contact_key.trim()) || `email:${cleanEmail}`;
+  const unsubscribeUrl = buildGrowthUnsubscribeUrl(resolvedKey);
+  const leagueUrl = buildPublicUrl(`/league/${encodeURIComponent(parentCode)}`);
+  const signupUrl = buildPublicUrl(`/auth/signup?ref=${encodeURIComponent(parentCode)}`);
+  const playerName = guest.display_name && String(guest.display_name).trim()
+    ? sanitizeDashes(String(guest.display_name).trim().slice(0, 80))
+    : 'Player';
+
+  const subject = `Table ${parentCode} Results & Claim Your Lifetime Poker Stats - Smarter.Poker`;
+  const html = [
+    '<div style="background:#060d1a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:28px 24px;max-width:600px;margin:0 auto;border:1px solid #1d4ed8;">',
+    '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">PLAYER RESULTS &amp; SEASON STANDINGS</div>',
+    `<h1 style="font-size:21px;margin:12px 0 8px;color:#f8fafc;">Table ${escapeHtml(parentCode)} Post-Game Standings</h1>`,
+    `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">Hi ${escapeHtml(playerName)}, thanks for checking in at table ${escapeHtml(parentCode)}. View updated league standings and claim your free Smarter.Poker player profile to track lifetime tournament results, bounties, and bankroll sessions.</p>`,
+    '<div style="margin:0 0 20px;">',
+    `<a href="${escapeHtml(leagueUrl)}" style="display:inline-block;padding:11px 18px;margin:0 10px 10px 0;background:#1d4ed8;color:#f8fafc;font-weight:800;font-size:14px;text-decoration:none;">View League Standings</a>`,
+    `<a href="${escapeHtml(signupUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 10px 0;background:#10b981;color:#04131d;font-weight:800;font-size:14px;text-decoration:none;">Claim Lifetime Player Stats</a>`,
+    '</div>',
+    '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
+    `You are receiving this post-game receipt because you checked in at table ${escapeHtml(parentCode)} on Smarter.Poker. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#38bdf8;">One-Click Unsubscribe</a><br>${escapeHtml(FOOTER_POSTAL_LINE)}`,
+    '</p>',
+    '</div>',
+  ].join('');
+
+  const text = [
+    'SMARTER.POKER PLAYER POST-GAME RECEIPT',
+    `Table ${parentCode} Results & Lifetime Stats`,
+    '',
+    `Hi ${playerName}, view standings and claim your lifetime stats:`,
+    `- View League Standings: ${leagueUrl}`,
+    `- Claim Lifetime Player Stats: ${signupUrl}`,
+    '',
+    `One-Click Unsubscribe: ${unsubscribeUrl}`,
+    FOOTER_POSTAL_LINE,
+  ].join('\n');
+
+  const mailRes = await sendTransactionalEmail({
+    to: cleanEmail,
+    subject,
+    html,
+    text,
+    idempotencyKey: `growth-guest-recap-${guest.id}-${parentCode}`,
     headers: {
       'List-Unsubscribe': `<${unsubscribeUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -332,6 +1876,12 @@ export async function runGrowthEventLifecycle(
       recapCandidates: 0,
       recapClaimed: 0,
       recapEmailsSent: 0,
+      nurtureD2Candidates: 0,
+      nurtureD2EmailsSent: 0,
+      nurtureD7Candidates: 0,
+      nurtureD7EmailsSent: 0,
+      guestRecapCandidates: 0,
+      guestRecapEmailsSent: 0,
     };
   }
   const utcMidnight = Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate());
@@ -341,14 +1891,22 @@ export async function runGrowthEventLifecycle(
   const yesterdayIso = new Date(utcMidnight - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const nowIso = refDate.toISOString();
 
+  const d2UpperIso = new Date(refDate.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString();
+  const d2LowerIso = new Date(refDate.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const d7UpperIso = d2LowerIso;
+  const d7LowerIso = new Date(refDate.getTime() - 21 * 24 * 60 * 60 * 1000).toISOString();
+
   const [
     { data: rollcallRows, error: rollErr },
     { data: recapRows, error: recapErr },
+    nurtureD2Res,
+    nurtureD7Res,
+    guestByDateRes,
   ] = await Promise.all([
     supabase
       .from('growth_captured_leads')
       .select(
-        'id, table_code, parent_table_code, vertical, email, phone_e164, sms_opt_in, contact_key, display_name, organization_name, event_date, seat_status, rollcall_reminded_at'
+        'id, table_code, parent_table_code, vertical, email, phone_e164, sms_opt_in, contact_key, display_name, organization_name, event_date, seat_status, rollcall_reminded_at, tool_config'
       )
       .gte('event_date', todayIso)
       .lte('event_date', dayAfterIso)
@@ -359,13 +1917,55 @@ export async function runGrowthEventLifecycle(
     supabase
       .from('growth_captured_leads')
       .select(
-        'id, table_code, parent_table_code, vertical, email, phone_e164, sms_opt_in, contact_key, display_name, organization_name, event_date, recap_sent_at'
+        'id, table_code, parent_table_code, vertical, email, phone_e164, sms_opt_in, contact_key, display_name, organization_name, event_date, recap_sent_at, tool_config'
       )
       .is('parent_table_code', null)
       .eq('event_date', yesterdayIso)
       .is('recap_sent_at', null)
       .order('created_at', { ascending: true })
       .limit(50),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select('id, table_code, vertical, email, phone_e164, contact_key, display_name, step_completed, converted_user_id, tool_config')
+          .eq('step_completed', 1)
+          .is('converted_user_id', null)
+          .is('parent_table_code', null)
+          .is('tool_config->>nurtureD2SentAt', null)
+          .gte('created_at', d2LowerIso)
+          .lte('created_at', d2UpperIso)
+          .order('created_at', { ascending: true })
+          .limit(35)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select('id, table_code, vertical, email, phone_e164, contact_key, display_name, step_completed, converted_user_id, tool_config')
+          .eq('step_completed', 1)
+          .is('converted_user_id', null)
+          .is('parent_table_code', null)
+          .is('tool_config->>nurtureD7SentAt', null)
+          .gte('created_at', d7LowerIso)
+          .lte('created_at', d7UpperIso)
+          .order('created_at', { ascending: true })
+          .limit(35)
+      )
+      .catch(() => ({ data: [], error: null })),
+    Promise.resolve()
+      .then(() =>
+        supabase
+          .from('growth_captured_leads')
+          .select('id, table_code, parent_table_code, vertical, email, phone_e164, contact_key, display_name, event_date, converted_user_id, tool_config')
+          .not('parent_table_code', 'is', null)
+          .is('converted_user_id', null)
+          .is('tool_config->>guestRecapSentAt', null)
+          .eq('event_date', yesterdayIso)
+          .limit(50)
+      )
+      .catch(() => ({ data: [], error: null })),
   ]);
 
   if (rollErr || recapErr) {
@@ -375,11 +1975,64 @@ export async function runGrowthEventLifecycle(
     };
   }
 
-  // Filter roll-call rows strictly to [todayIso, tomorrowIso] (within next ~24-36h across timezones)
   const eligibleRollcalls = (Array.isArray(rollcallRows) ? rollcallRows : []).filter(
     (r) => r?.event_date && r.event_date >= todayIso && r.event_date <= tomorrowIso
   );
   const eligibleRecaps = Array.isArray(recapRows) ? recapRows : [];
+  const eligibleNurtureD2 = (
+    !nurtureD2Res?.error && Array.isArray(nurtureD2Res?.data) ? nurtureD2Res.data : []
+  ).filter(
+    (r) =>
+      typeof r?.email === 'string' &&
+      r.email.includes('@') &&
+      !r?.tool_config?.nurtureD2SentAt &&
+      r?.tool_config?.triageStatus !== 'suppressed'
+  );
+  const eligibleNurtureD7 = (
+    !nurtureD7Res?.error && Array.isArray(nurtureD7Res?.data) ? nurtureD7Res.data : []
+  ).filter(
+    (r) =>
+      typeof r?.email === 'string' &&
+      r.email.includes('@') &&
+      !r?.tool_config?.nurtureD7SentAt &&
+      r?.tool_config?.triageStatus !== 'suppressed'
+  );
+
+  const guestMap = new Map();
+  for (const g of !guestByDateRes?.error && Array.isArray(guestByDateRes?.data) ? guestByDateRes.data : []) {
+    if (
+      g?.id &&
+      g?.parent_table_code &&
+      typeof g.email === 'string' &&
+      g.email.includes('@') &&
+      !g?.tool_config?.guestRecapSentAt
+    ) {
+      guestMap.set(g.id, g);
+    }
+  }
+  const hostCodesYesterday = [...new Set(eligibleRecaps.map((h) => h.table_code).filter(Boolean))].slice(0, 50);
+  if (hostCodesYesterday.length > 0) {
+    try {
+      const { data: hostGuests, error: hgErr } = await supabase
+        .from('growth_captured_leads')
+        .select('id, table_code, parent_table_code, vertical, email, phone_e164, contact_key, display_name, converted_user_id, tool_config')
+        // in-list: bounded max 50 host table codes from yesterday's recaps
+        .in('parent_table_code', hostCodesYesterday)
+        .is('converted_user_id', null)
+        .is('tool_config->>guestRecapSentAt', null)
+        .limit(80);
+      if (!hgErr && Array.isArray(hostGuests)) {
+        for (const g of hostGuests) {
+          if (g?.id && typeof g.email === 'string' && g.email.includes('@') && !g?.tool_config?.guestRecapSentAt) {
+            guestMap.set(g.id, g);
+          }
+        }
+      }
+    } catch {
+      /* optional secondary guest lookup */
+    }
+  }
+  const eligibleGuestRecaps = [...guestMap.values()].slice(0, 60);
 
   if (dryRun) {
     return {
@@ -387,9 +2040,15 @@ export async function runGrowthEventLifecycle(
       dryRun: true,
       rollcallCandidates: eligibleRollcalls.length,
       recapCandidates: eligibleRecaps.length,
+      nurtureD2Candidates: eligibleNurtureD2.length,
+      nurtureD7Candidates: eligibleNurtureD7.length,
+      guestRecapCandidates: eligibleGuestRecaps.length,
       rollcallEmailsSent: 0,
       rollcallSmsSent: 0,
       recapEmailsSent: 0,
+      nurtureD2EmailsSent: 0,
+      nurtureD7EmailsSent: 0,
+      guestRecapEmailsSent: 0,
     };
   }
 
@@ -431,6 +2090,57 @@ export async function runGrowthEventLifecycle(
     if (sent.emailSent) recapEmailsSent += 1;
   }
 
+  let nurtureD2EmailsSent = 0;
+  for (const lead of eligibleNurtureD2) {
+    const nextTc = {
+      ...(lead.tool_config && typeof lead.tool_config === 'object' ? lead.tool_config : {}),
+      nurtureD2SentAt: nowIso,
+    };
+    const { data: claimed, error: claimErr } = await supabase
+      .from('growth_captured_leads')
+      .update({ tool_config: nextTc, updated_at: nowIso })
+      .eq('id', lead.id)
+      .is('tool_config->>nurtureD2SentAt', null)
+      .select('id');
+    if (claimErr || !Array.isArray(claimed) || claimed.length === 0) continue;
+    const sent = await sendStep1NurtureDripMessage(supabase, lead, 2, { fetchImpl });
+    if (sent.emailSent) nurtureD2EmailsSent += 1;
+  }
+
+  let nurtureD7EmailsSent = 0;
+  for (const lead of eligibleNurtureD7) {
+    const nextTc = {
+      ...(lead.tool_config && typeof lead.tool_config === 'object' ? lead.tool_config : {}),
+      nurtureD7SentAt: nowIso,
+    };
+    const { data: claimed, error: claimErr } = await supabase
+      .from('growth_captured_leads')
+      .update({ tool_config: nextTc, updated_at: nowIso })
+      .eq('id', lead.id)
+      .is('tool_config->>nurtureD7SentAt', null)
+      .select('id');
+    if (claimErr || !Array.isArray(claimed) || claimed.length === 0) continue;
+    const sent = await sendStep1NurtureDripMessage(supabase, lead, 7, { fetchImpl });
+    if (sent.emailSent) nurtureD7EmailsSent += 1;
+  }
+
+  let guestRecapEmailsSent = 0;
+  for (const guest of eligibleGuestRecaps) {
+    const nextTc = {
+      ...(guest.tool_config && typeof guest.tool_config === 'object' ? guest.tool_config : {}),
+      guestRecapSentAt: nowIso,
+    };
+    const { data: claimed, error: claimErr } = await supabase
+      .from('growth_captured_leads')
+      .update({ tool_config: nextTc, updated_at: nowIso })
+      .eq('id', guest.id)
+      .is('tool_config->>guestRecapSentAt', null)
+      .select('id');
+    if (claimErr || !Array.isArray(claimed) || claimed.length === 0) continue;
+    const sent = await sendGuestRecapMessage(supabase, guest, { fetchImpl });
+    if (sent.emailSent) guestRecapEmailsSent += 1;
+  }
+
   return {
     ok: true,
     dryRun: false,
@@ -441,5 +2151,11 @@ export async function runGrowthEventLifecycle(
     recapCandidates: eligibleRecaps.length,
     recapClaimed,
     recapEmailsSent,
+    nurtureD2Candidates: eligibleNurtureD2.length,
+    nurtureD2EmailsSent,
+    nurtureD7Candidates: eligibleNurtureD7.length,
+    nurtureD7EmailsSent,
+    guestRecapCandidates: eligibleGuestRecaps.length,
+    guestRecapEmailsSent,
   };
 }

@@ -19,7 +19,11 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { notify } from '../../../src/lib/notify';
 import { runTaskReminders } from '../../../src/lib/offerwall/taskReminders.mjs';
 import { runComebackNudges } from '../../../src/lib/offerwall/comebackNudges.mjs';
-import { runGrowthEventLifecycle } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  runGrowthEventLifecycle,
+  runHourlyPublicLeadHarvesterAndDigest,
+  runMorningLeadOutreachPlaybook,
+} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -209,15 +213,55 @@ async function growthEventRemindersHandler(req, res) {
   }
 }
 
+async function growthHarvesterHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  try {
+    const dry = req.query?.dry === '1';
+    const summary = await runHourlyPublicLeadHarvesterAndDigest(supabase, { dry });
+    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+  } catch (err) {
+    console.error('[growth-lead-harvester]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
+async function growthMorningPlaybookHandler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(500).json({ error: 'Server Misconfigured' });
+  }
+  if (!authorizedAlert(req, cronSecret)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  try {
+    const dry = req.query?.dry === '1';
+    const summary = await runMorningLeadOutreachPlaybook(supabase, { dry });
+    return res.status(summary.ok ? 200 : 500).json({ success: summary.ok, ...summary });
+  } catch (err) {
+    console.error('[growth-morning-playbook]', err?.message || err);
+    return res.status(500).json({ success: false, error: String(err?.message || err) });
+  }
+}
+
 // cron telemetry (2026-08-14): cron_health_log had readers, a dashboard and a
 // UNIQUE key — and no writer anywhere, ever. This wrapper is the supply side;
 // it is fail-open and skips unauthorized (401/403) hits.
 const liveReminders = withCronHealth('live-reminders', handler);
 const microTaskReminders = withCronHealth('micro-task-reminders', microTaskHandler);
 const growthEventReminders = withCronHealth('growth-event-reminders', growthEventRemindersHandler);
+const growthHarvester = withCronHealth('growth-lead-harvester', growthHarvesterHandler);
+const growthMorningPlaybook = withCronHealth('growth-morning-playbook', growthMorningPlaybookHandler);
 
 export default function reminders(req, res) {
   if (req.query?.mode === 'micro-tasks') return microTaskReminders(req, res);
   if (req.query?.mode === 'growth-events') return growthEventReminders(req, res);
+  if (req.query?.mode === 'growth-harvester') return growthHarvester(req, res);
+  if (req.query?.mode === 'growth-morning-playbook') return growthMorningPlaybook(req, res);
   return liveReminders(req, res);
 }
