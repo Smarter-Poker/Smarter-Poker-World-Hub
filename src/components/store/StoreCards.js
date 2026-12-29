@@ -2,6 +2,7 @@ import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 import React from 'react';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
+import VipArt from '../vip/VipArt';
 import styles from './VipMembershipCard.module.css';
 
 /* PackageCard and MerchCard used to live here. Neither was imported
@@ -38,7 +39,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false }) {
         : `Select ${marketplaceCopy(plan.name)}, ${regularPrice} ${spokenTerm}`}
     >
       <span className={styles.vipCardCrown} aria-hidden="true">
-        <img src="/images/smarterdesign/headers/vip-crest.webp" alt="" width="168" height="132" decoding="async" />
+        <VipArt name={lifetime ? 'lifetime' : plan.interval === 'year' ? 'yearly' : 'monthly'} />
       </span>
       <span className={styles.vipCardReadout}>
         <span className={styles.vipPlanName}>{marketplaceCopy(plan.name)}</span>
@@ -49,7 +50,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false }) {
         </span>
         <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
       </span>
-      <span className={styles.vipSelection} aria-hidden="true">{isSelected ? 'Selected' : 'Select'}</span>
+      <span className={styles.vipSelection} aria-hidden="true">{isSelected ? '✓' : '›'}</span>
     </button>
   );
 }

@@ -8,7 +8,7 @@
  * chrome-readout for a surface, chrome-stat for a readout well, chrome-row
  * for a control and chrome-active over cobalt for the primary action. The
  * crown is the approved VIP master (headers/vip-*.webp). Every word and figure
- * is live. Square corners; the only round thing is the seal.
+ * is live. VipFinish adds the rounded steel rim.
  *
  * Text inks: white, silver, ice blue only.
  */
@@ -650,3 +650,23 @@
   font: 600 12px/1.4 var(--vk-body);
   text-align: center;
 }
+
+.frame { composes: steel from '../vip/VipFinish.module.css'; }
+.price { composes: steel from '../vip/VipFinish.module.css'; }
+.ghost { composes: control from '../vip/VipFinish.module.css'; }
+.close { composes: control from '../vip/VipFinish.module.css'; }
+.cta { composes: active from '../vip/VipFinish.module.css'; }
+.masthead.frame {
+  --sd-help-rim: 2px;
+  --vk-seal: clamp(40px,11vw,72px);
+  min-height: clamp(60px,15vw,98px);
+  padding: 6px 52px 6px 8px;
+  gap: clamp(6px,1.7vw,16px);
+}
+.masthead .title { font: 850 clamp(18px,5.1vw,34px)/1.09 var(--vk-body); letter-spacing:-.04em; }
+.masthead .room { position:absolute; right:0; top:0; width:auto; height:100%; z-index:-1; mask-image:linear-gradient(90deg, transparent, #0003 20%, #0009 52%, #000 82%); }
+.masthead .medallion { width:var(--vk-seal); border-radius:50%; }
+.planHead .planArt { width: min(30%, 90px); }
+.kit .planName, .kit .dialogTitle { font-family:var(--vk-body); font-style:normal; letter-spacing:-.03em; }
+.dialogHead [data-vip-art] { width:54px; max-height:54px; }
+.masthead.frame :global(.sd-header-help) { --sd-help-border:2px; }

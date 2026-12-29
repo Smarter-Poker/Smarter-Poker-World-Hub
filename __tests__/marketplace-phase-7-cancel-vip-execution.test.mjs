@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { recordVipCancellation } from '../src/lib/store/vipLifecycleNotices.mjs';
 
 const ROUTE_PATH = new URL('../pages/api/store/cancel-vip.js', import.meta.url);
 const routeSource = await readFile(ROUTE_PATH, 'utf8');
@@ -96,6 +97,7 @@ async function loadHarness({
 } = {}) {
   let providerSubscription = structuredClone(live);
   const calls = {
+    notifications: [],
     databaseReads: [],
     localUpdates: [],
     retrieves: [],
@@ -106,6 +108,15 @@ async function loadHarness({
 
   const supabase = {
     from(table) {
+      if (table === 'notifications') return {
+        insert(row) {
+          const duplicate = calls.notifications.some(n => n.id === row.id);
+          if (!duplicate) calls.notifications.push(row);
+          return { select: () => ({ maybeSingle: async () => duplicate
+            ? { error: { code: '23505', message: 'notifications_pkey' } }
+            : { data: { id: row.id } } }) };
+        },
+      };
       const state = {
         equals: [],
         included: [],
@@ -216,6 +227,7 @@ async function loadHarness({
     structuredClone,
   });
   const dependencies = {
+    '../../../src/lib/store/vipLifecycleNotices.mjs': { recordVipCancellation },
     '../../../src/lib/apiRateLimit': {
       applyRateLimit: () => true,
       LIMITS: { write: {} },
@@ -308,6 +320,7 @@ test('the local and provider customer must both match the authenticated profile 
     const response = await request();
     assert.equal(response.statusCode, 409);
     assert.equal(response.body.code, 'VIP_SUBSCRIPTION_OWNERSHIP_MISMATCH');
+    assert.equal(calls.notifications.length, 0);
     assert.equal(calls.retrieves.length, scenario.expectedRetrieves);
     assert.equal(calls.updates.length, 0);
     assert.equal(calls.localUpdates.length, 0);
@@ -596,4 +609,19 @@ test('a fixed end cannot be overwritten and a changed period cannot be confirmed
   assert.equal(pending.statusCode, 503);
   assert.equal(pending.body.reconciliationPending, true);
   assert.equal(race.calls.localUpdates.length, 0);
+});
+
+test('a confirmed cancellation leaves one private, dated inbox receipt across retries', async () => {
+  const end = Date.parse('2027-01-11T21:30:37Z') / 1000;
+  const { request, calls } = await loadHarness({ live: stripeSubscription('monthly', { current_period_end: end }) });
+  const response = await request('cancel-receipt-exact');
+  assert.equal(response.body.currentPeriodEnd, new Date(end * 1000).toISOString());
+  assert.equal(response.body.notification, 'recorded');
+  assert.equal((await request('cancel-receipt-exact')).body.notification, 'duplicate');
+  assert.equal(calls.notifications.length, 1);
+  const [notice] = calls.notifications;
+  assert.equal(notice.user_id, USER_ID);
+  assert.equal(notice.link, '/hub/vip-membership/manage');
+  assert.match(notice.message, /Will Not Be Charged For Another Renewal.*Until January 11, 2027/);
+  assert.doesNotMatch(JSON.stringify(notice), /sub_exact|cus_exact/);
 });

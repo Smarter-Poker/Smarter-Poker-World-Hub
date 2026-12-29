@@ -1,0 +1,36 @@
+.art {
+  display: block;
+  width: 100%;
+  background-image: url('/images/smarterdesign/vip-collection.webp');
+  background-repeat: no-repeat;
+  pointer-events: none;
+  user-select: none;
+}
+.art:not([data-vip-art="pass"], [data-vip-art="lounge"], [data-vip-art="room"], [data-vip-art="spade"]) {
+  mask-image: radial-gradient(ellipse 63% 62%, black 65%, transparent 98%);
+  mix-blend-mode: screen;
+}
+.art[data-vip-art="watch"] {
+  mask-image: radial-gradient(ellipse 54% 52%, black 86%, transparent 99%);
+}
+.art[data-vip-art="pass"], .art[data-vip-art="lounge"] {
+  margin: auto;
+  max-width: 620px;
+  border-radius: 14px;
+}
+.art[data-vip-art="lounge"] { max-width: 780px; }
+@media (prefers-reduced-motion: no-preference) {
+  .art[data-vip-art="pass"] {
+    transform-origin: center bottom;
+    animation: reveal 700ms ease-out backwards;
+    transition: filter 250ms, transform 320ms;
+  }
+  a:is(:hover,:focus-visible) .art[data-vip-art="pass"] { transform:perspective(850px) rotateY(-5deg) rotateX(3deg); }
+  a:is(:hover, :focus-visible) .art, button:is(:hover, :focus-visible) .art {
+    filter: brightness(1.15);
+  }
+  @keyframes reveal {
+    from { transform: perspective(900px) rotateX(8deg) rotateY(-10deg) scale(.94); filter: brightness(.6); }
+    to { transform: none; filter: brightness(1); }
+  }
+}

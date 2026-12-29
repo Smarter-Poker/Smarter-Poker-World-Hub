@@ -1,4 +1,5 @@
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
+import VipArt from '../../../src/components/vip/VipArt';
 import styles from './compare.module.css';
 import {
   VipCta,
@@ -64,6 +65,7 @@ export default function VipComparePage() {
             helpHref="/hub/vip-membership#vip-faq"
             helpLabel="VIP Plans Help And Frequently Asked Questions"
           />
+          <VipArt name="lounge" />
           <VipLead
             actions={
               <>
@@ -121,6 +123,7 @@ export default function VipComparePage() {
             );
           return (
             <VipPlanPanel
+              art={lifetime ? 'lifetime' : plan.interval === 'year' ? 'yearly' : 'monthly'}
               key={plan.id}
               name={marketplaceCopy(plan.name)}
               featured={plan.interval === 'month'}

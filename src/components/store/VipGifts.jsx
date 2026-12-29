@@ -6,6 +6,7 @@ import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthor
 import { getAuthUser } from '../../lib/authUtils';
 import { vipGiftOffer, sameGiftOffer } from '../../lib/store/vipGiftContract.mjs';
 import theme from './VipMembershipPage.module.css';
+import VipArt from '../vip/VipArt';
 import styles from './VipGifts.module.css';
 
 const names = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' };
@@ -228,6 +229,7 @@ export default function VipGifts({ accountId, productPlan = null }) {
     <p>You Must Be Accepted Friends Before Sending A Gift.</p>
     <ul role="list" className={styles.publicTerms} aria-label="VIP Gift Card Prices And Terms">
       {Object.entries(VIP_TERMS).filter(([key]) => !productPlan || key === productPlan).map(([key, term]) => <li key={key}>
+        <VipArt name={key} className={styles.termArt} />
         <strong>{term.label} VIP Gift Card</strong>
         <span>${formatStoreUsd(VIP_MEMBERSHIP[key].price)}</span>
         <small>{vipGiftTerms(key)}</small>

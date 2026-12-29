@@ -40,7 +40,7 @@ import {
 import { getVerifiedCheckoutAuthorization } from '../../src/lib/store/checkoutAuthorization';
 import { useVipIntroOffer } from '../../src/lib/store/useVipIntroOffer';
 import { useVipOfferSeen } from '../../src/lib/store/vipOfferSeen';
-import { VIP_SIGNUP_PROMO_COPY } from '../../src/lib/store/vipSignupPromo.mjs';
+import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_MONTHLY_VERSION } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../../src/lib/store/vipIntroOffer.mjs';
 import { vipCheckoutAnalytics } from '../../src/lib/store/vipCheckoutAnalytics.mjs';
@@ -102,7 +102,7 @@ import PageTransition from '../../src/components/transitions/PageTransition';
 import ClubPackRedemption from '../../src/components/diamond-store/ClubPackRedemption';
 import collections from '../../src/components/diamond-store/DiamondCollections.module.css';
 import shellStyles from '../../src/components/diamond-store/DiamondStoreShell.module.css';
-import { SD_HEADER_HELP_ICON } from '../../src/components/smarterdesign/headerHelp';
+import VipArt from '../../src/components/vip/VipArt';
 import vipStyles from '../../src/components/store/VipMembershipPage.module.css';
 import { vipSignInHref } from '../../src/lib/store/vipNavigation.mjs';
 
@@ -3633,7 +3633,7 @@ export default function DiamondStorePage({
   }, [clubShopClubId, clubShopSnapshotOwned, committedStoreAccountId, visibleClubShopItems]);
 
   const lifetimeSelected = selectedVIPPlan?.interval === 'lifetime';
-  const diamondClub = vipProduct?.plan === 'monthly' && !vipProduct.gift;
+  const monthlyProduct = vipProduct?.plan === 'monthly' && !vipProduct.gift;
   const selectedVipIntro = selectedVIPPlan?.interval === 'month' && vipIntro.display;
   const rewardsVipIntroState = vipIntro.display ? 'intro' : vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular';
   const vipCardReady = selectedVIPPlan?.cardCheckoutReady === true;
@@ -3842,45 +3842,24 @@ export default function DiamondStorePage({
               {/* ═══════════════════════════════════════════════════════════════════ */}
               {activeTab === 'vip' && (
                 <>
-                  {diamondClub ? (
-                    <section className={vipStyles.diamondClub} aria-labelledby="vip-page-title">
-                      <a className="sd-header-help" data-focus-custom="" href="#vip-faq" aria-label="VIP Membership Help And Frequently Asked Questions">
-                        <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
-                      </a>
-                      <header>
-                        <span>Diamond Club</span>
-                        <h1 id="vip-page-title">Monthly VIP</h1>
-                      </header>
-                      <div className={vipStyles.bounty}>
-                        <div><strong>{selectedVipIntro ? '$1' : '$20'}</strong><span>{selectedVipIntro ? 'First Month' : 'Per Month'}</span></div>
-                        <div><b>{selectedVipIntro ? 25 : 20} Promo Chips</b><b>500 Diamonds</b></div>
-                      </div>
-                      {selectedVipIntro && !warnSavedCard && !isVip && !vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation ?
-                        <button type="button" disabled={isProcessing || vipPrimaryBlocked} onClick={handleVIPSubscribe}>{isProcessing ? 'Processing...' : 'Join VIP For $1'}</button> :
-                        <a className={vipStyles.review} href="#vip-plans">Review Monthly Plan</a>}
-                      <p>{selectedVipIntro ? 'Then $20/Month' : 'Renews Monthly'} · Cancel Anytime</p>
-                      {selectedVipIntro && <small>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</small>}
-                      <nav aria-label="Explore VIP Benefits">
-                        {[[ 'training', 'Training', 'training-achievements' ],[ 'table', 'Table Tools', 'bankroll' ],[ 'rewards', 'Daily Rewards', 'store-rewards' ]].map(([id,label,art]) =>
-                          <a key={id} href={'#vip-perks-' + id} style={{backgroundImage:'url(/images/smarterdesign/headers/'+art+'-scene.webp)'}}>{label}</a>
-                        )}
-                      </nav>
-                      <Link href="/hub/vip-membership">All VIP Options</Link>
-                    </section>
-                  ) : <section className={vipStyles.hero} aria-labelledby="vip-page-title">
+                  <section className={vipStyles.hero} aria-labelledby="vip-page-title">
                     <VipMasthead
-                      parent="Smarter.Poker VIP"
+                      parent={null}
                       title={vipProductCopy ? vipProductCopy.heading : 'VIP Membership'}
                       titleId="vip-page-title"
                       helpHref="#vip-faq"
                       helpLabel="VIP Membership Help And Frequently Asked Questions"
                     />
+                    {vipProduct && <VipArt name={vipProduct.gift ? 'rewards' : 'pass'} className={vipStyles.productArt} />}
                     {vipProduct && <div className={vipStyles.heroCopy}>
                       <p className={vipStyles.heroText}>{vipProductCopy.intro}</p>
-                      <a href={vipProduct.gift ? '#gifts' : '#vip-plans'} className={vipStyles.heroAction}>{vipProduct.gift ? 'Send This VIP Gift' : 'Get This Membership'}</a>
+                      {monthlyProduct && selectedVipIntro && !warnSavedCard && !isVip && !vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation ?
+                        <button type="button" className={vipStyles.primaryAction + ' ' + vipStyles.action} disabled={isProcessing || vipPrimaryBlocked} onClick={handleVIPSubscribe}>{isProcessing ? 'Processing...' : 'Join VIP For $1'}</button> :
+                      <a href={vipProduct.gift ? '#gifts' : '#vip-plans'} className={vipStyles.heroAction}>{vipProduct.gift ? 'Send This VIP Gift' : 'Get This Membership'}</a>}
+                      {monthlyProduct && selectedVipIntro && <p className={vipStyles.heroText}>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure} {VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>}
                       <Link href="/hub/vip-membership" className={vipStyles.heroAction}>All VIP Options</Link>
                     </div>}
-                  </section>}
+                  </section>
 
                   {!vipProduct && (
                     <VipWall
@@ -3940,8 +3919,9 @@ export default function DiamondStorePage({
                   )}
 
                   {!vipProduct?.gift && !(vipWallHasCard && !vipProduct) && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
+                    <VipArt name="lounge" />
                     <div className={vipStyles.sectionHeading}>
-                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Pick Monthly, Yearly Or Lifetime'}</h2>
+                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your Plan'}</h2>
                       <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Cancel Monthly Or Yearly Anytime. Lifetime Never Renews.'}</p>
                     </div>
                     {!vipProduct && <>
@@ -3949,6 +3929,12 @@ export default function DiamondStorePage({
                       <VIPCard plan={VIP_MEMBERSHIP.monthly} isSelected={selectedVIP === 'vip-monthly'} onSelect={setSelectedVIP} introOffer={vipIntro.display} />
                       <VIPCard plan={VIP_MEMBERSHIP.yearly} isSelected={selectedVIP === 'vip-yearly'} onSelect={setSelectedVIP} />
                       <VIPCard plan={VIP_MEMBERSHIP.lifetime} isSelected={selectedVIP === 'vip-lifetime'} onSelect={setSelectedVIP} />
+                    </div>
+                    <div className={vipStyles.included} aria-live="polite">
+                      <h3>{marketplaceCopy(selectedVIPPlan.name)} Includes</h3>
+                      {selectedVIPPlan.oneTime ? <p>Unlimited Time Bank And Rabbit Hunt</p> :
+                        <><p>{selectedVipIntro ? VIP_SIGNUP_PROMO.diamonds : VIP_SIGNUP_PROMO.renewalDiamonds} Diamonds</p>
+                        <p>{selectedVipIntro ? VIP_SIGNUP_PROMO.chips : VIP_SIGNUP_PROMO.renewalChips} Promo Chips</p></>}
                     </div>
                     <nav className={vipStyles.tools} aria-label="Individual VIP Membership Pages">
                       {Object.entries(VIP_TERMS).map(([plan, term]) => <Link key={plan} href={vipProductPath(plan)} className={vipStyles.action}>{term.label} VIP Details</Link>)}
@@ -4074,6 +4060,7 @@ export default function DiamondStorePage({
                             width: '100%',
                           }}
                         >
+                          <VipArt name="chips" className={vipStyles.dialogArt} />
                           <h4
                             id="vip-bankroll-challenge-dialog-title"
                             style={{ margin: 0, fontSize: 17, fontWeight: 700, color: SD_TEXT }}

@@ -18,6 +18,7 @@ import {
     resolveStripeSubscriptionVipTier,
 } from '../../../../src/lib/store/vipPurchaseGuards.mjs';
 import {
+    recordVipCancellation,
     buildVipFirstRenewalReminderNotice,
     buildVipIntroConfirmationNotice,
     buildVipPaymentFailedNotice,
@@ -384,6 +385,13 @@ export default async function handler(req, res) {
                       break;
                   }
                   const outcome = await handleStripeSubscriptionEvent(event.data.object);
+                  if (event.type === 'customer.subscription.updated'
+                      && event.data.previous_attributes?.cancel_at_period_end === false
+                      && event.data.object.cancel_at_period_end === true
+                      && outcome?.projected && !outcome.paymentReversed
+                      && outcome.subscription?.cancel_at_period_end === true) {
+                      await recordVipCancellation(getSupabase(), outcome.userId, outcome.subscription);
+                  }
                   const current = outcome?.verifiedInvoice;
                   // The provider read can be newer than this signed update. A stale
                   // event must never initiate payment work for a different invoice.
