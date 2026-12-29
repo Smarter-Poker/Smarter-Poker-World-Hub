@@ -196,7 +196,7 @@ export function ReliabilityMessageHeader({ label, sentAt, statusBadge = null, oc
 export function ReliabilityMessageDelete({ onDelete, theme: C }) {
     const [deleting, setDeleting] = useState(false);
     const mounted = useRef(true);
-    useEffect(() => () => { mounted.current = false; }, []);
+    useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const remove = async (event) => {
         event.stopPropagation();
         if (deleting || !onDelete) return;

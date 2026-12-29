@@ -13,6 +13,23 @@
 // here holds a recipient id or a service credential.
 
 export const RELIABILITY_PLATFORM_SENDER_ID = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
+// These two alerts are plain text. Only a persisted, incoming platform
+// message may expose the account-only hide action in either Messenger view.
+export function receivedCriticalAlert(message, own) {
+    return !own && !message?.is_deleted && typeof message?.id === 'string' && UUID.test(message.id)
+        && typeof message.sender_id === 'string' && message.sender_id.toLowerCase() === RELIABILITY_PLATFORM_SENDER_ID
+        && ['critical_page', 'chip_dump_review'].includes(message.media_metadata?.kind)
+        && !officialBugReportControls(message);
+}
+
+// A successful batch request can still have zero successful writes.
+export function confirmedAlertHides(requested, result) {
+    const confirmed = new Set(Array.isArray(result?.hiddenIds) ? result.hiddenIds : []);
+    const hidden = new Set(requested.filter(id => confirmed.has(id)));
+    if (!hidden.size) throw new Error('Could Not Delete Alerts');
+    return hidden;
+}
+
 export const RELIABILITY_INCIDENT_KIND = 'reliability_incident';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -15,17 +15,19 @@ export function useHubGames(userId, { left = '', right = '' } = {}) {
         if (!userId) { setState(null); return undefined; }
         let live = true;
         let asked = 0;
+        let sequence = 0;
         const read = async () => {
             if (document.hidden || Date.now() - asked < FRESH_MS) return;
-            const turn = asked = Date.now();
+            asked = Date.now();
+            const turn = ++sequence;
             let games = null;
             try {
                 const token = getAccessToken();
-                if (!token) return;
+                if (!token) { setState(null); return; }
                 const response = await fetch(`/api/hub/my-games${search}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
                 if (response.ok) games = await response.json();
             } catch { /* Offline: the strip steps aside. */ }
-            if (live && turn === asked && getAuthUserId() === userId) setState(games && { userId, games });
+            if (live && turn === sequence && getAuthUserId() === userId) setState(games && { userId, search, games });
         };
         read();
         // Refreshed on return to the Hub, and each minute only while it is on screen.
@@ -36,5 +38,5 @@ export function useHubGames(userId, { left = '', right = '' } = {}) {
         window.addEventListener(GAMES_STALE, again);
         return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', read); window.removeEventListener(GAMES_STALE, again); };
     }, [userId, search]);
-    return state && state.userId === userId ? state.games : null;
+    return state && state.userId === userId && state.search === search ? state.games : null;
 }

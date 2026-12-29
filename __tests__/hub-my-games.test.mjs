@@ -220,3 +220,33 @@ test('small pictures of the cards are small files, and every card version is all
     for (const [, list] of read(file).matchAll(/cardImage\([^[]*?(\[[\d, ]+\])/g)) for (const width of JSON.parse(list)) assert.ok(sizes.includes(width), file + ' ' + width);
   }
 });
+
+test('a pin change drops stale activity and same-millisecond refreshes keep the latest result', async () => {
+  const { readFileSync } = await import('node:fs');
+  const code = readFileSync(new URL('../src/hooks/useHubGames.js',import.meta.url),'utf8')
+    .replace(/^import .*$/gm,'').replace('export function','function');
+  let state, cleanup, again, deps;
+  const requests = [];
+  const hook = Function('useState','useEffect','document','window','getAuthUserId','getAccessToken','fetch','GAMES_STALE','Date',code+'; return useHubGames')(
+    () => [state, next => { state = next; }],
+    (run,keys) => { if (JSON.stringify(keys) !== deps) { cleanup?.(); deps = JSON.stringify(keys); cleanup = run(); } },
+    {hidden:false,addEventListener(){},removeEventListener(){}},
+    {setInterval(){},clearInterval(){},addEventListener(_,fn){again=fn;},removeEventListener(){}},
+    ()=>'a', ()=>'token', url=>new Promise(resolve=>requests.push({url, finish:body=>resolve({ok:true,json:async()=>body})})),
+    'stale',{now:()=>100000});
+  const pin = left => hook('a',{left:'club:'+left});
+  pin('one');
+  requests[0].finish('one');
+  await new Promise(setImmediate);
+  assert.equal(pin('one'),'one');
+  assert.equal(pin('two'),null);
+  assert.equal(requests[1].url,'/api/hub/my-games?left=two');
+  again();
+  requests[2].finish('fresh');
+  await new Promise(setImmediate);
+  requests[1].finish('stale');
+  await new Promise(setImmediate);
+  assert.equal(pin('two'),'fresh');
+  assert.equal(hook('b',{}),null);
+  cleanup();
+});
