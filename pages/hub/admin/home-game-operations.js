@@ -281,6 +281,36 @@ export default function HomeGameOperationsAdmin() {
             </div>
           </section>
         )}
+        {report.opsDiagnostics && (
+          <section aria-label="Phase 5 Ops Diagnostics" style={{ margin: '20px 0' }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Live Ops Diagnostics</h2>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, margin: 0 }}>
+              {[
+                ['Stale Pending Offers', report.opsDiagnostics.stale_pending_offers],
+                ['Active Sub-Hosts', report.opsDiagnostics.active_subhost_assignments],
+                ['Open Local Requests', report.opsDiagnostics.open_local_requests],
+                ['Active Sponsored Guests', report.opsDiagnostics.active_sponsored_guests],
+              ].map(([label, val]) => (
+                <div key={label} style={{ padding: 12, borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft }}>
+                  <dd style={{ margin: 0, fontSize: 22, fontWeight: 800, color: C.text }}>{val ?? 0}</dd>
+                  <dt style={{ fontSize: 12, color: C.dim }}>{label}</dt>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+        {Array.isArray(report.cohorts?.channels) && report.cohorts.channels.length > 0 && (
+          <section aria-label="Channel Attribution Cohorts" style={{ margin: '20px 0' }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Channel Attribution Cohorts</h2>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {report.cohorts.channels.slice(0, 8).map((row) => (
+                <div key={row.source || 'direct'} style={{ padding: 10, borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, fontSize: 13 }}>
+                  <strong>{row.source || 'Direct'}</strong>: {row.events ?? 0} Events | {row.seats ?? 0} Seats
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         {[...OPERATIONS_SECTIONS, ...DELIVERY_SECTIONS].map((section) => (
           <section key={section.title} aria-label={section.title} style={{ margin: '20px 0' }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>{section.title}</h2>
