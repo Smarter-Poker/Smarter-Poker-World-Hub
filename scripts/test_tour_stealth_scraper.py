@@ -93,6 +93,69 @@ class TourStopExtractionTests(unittest.TestCase):
                 with mock.patch.object(scraper, 'schedule_pdf_text', return_value=bad):
                     self.assertFalse(scraper.wynn_championship_schedule(code, page, date(2026, 11, 14))[0])
 
+    def test_wpt_gold_requires_its_own_domestic_event_and_never_accepts_navigation(self):
+        article = 'https://www.worldpokertour.com/article/everything-you-need-to-know-about-the-clubwpt-gold-5m-freeroll/'
+        path = '/event/special-events-special-event-clubwpt-gold-super-gold-million-season-2026'
+        page = (f'<tr><td><span>Dec</span><span>10</span><span>2026</span>'
+                f'<a href="{path}">Special Event: ClubWPT Gold Super Gold Million</a>'
+                f'<a href="{path}">Wynn Las Vegas</a><span>Las Vegas, NV, USA</span></td></tr>')
+        url = 'https://www.worldpokertour.com/event/schedule'
+        select = lambda target, content: scraper.extract_stops(content,target,date(2026,12,9),'CLUBWPTG')
+        self.assertEqual(scraper.select_schedule_url('CLUBWPTG', article), url)
+        self.assertEqual(scraper.select_schedule_url('CLUBWPTG', url+'/new'), url+'/new')
+        self.assertTrue(scraper.tour_page_identity('CLUBWPTG', 'Gold', url, url, page)[0])
+        self.assertFalse(scraper.tour_page_identity('CLUBWPTG', 'Gold', article, article, page)[0])
+        self.assertEqual(select(url,page)[0]['start'],'2026-12-10')
+        self.assertEqual(select(article,page),[])
+        for bad in (page.replace('ClubWPT Gold Super Gold Million','WPT Prime Cambodia Championship'),
+                    page.replace('Super Gold Million','Super Gold Million Online'),
+                    page.replace('USA','Cambodia'),page.replace('clubwpt-gold','another-tour'),
+                    page.replace('special-events','main-tour'), '<script>'+page+'</script>'):
+            self.assertEqual(select(url,bad),[],bad)
+
+    def test_host_terms_certify_only_dates_on_the_correct_championship_rules_page(self):
+        prefix = 'https://cdn.wynnresorts.com/image/upload/v1/visitwynn_pdfs_files/Poker/WPT/WPT_World_Championship_'
+        link = prefix + 'Structures.pdf'
+        page = f'<a href="{link}">Structure</a>'
+        prime = ('$1,100 WPT Prime Championship\n$5,000,000 GUARANTEE\nTERMS AND CONDITIONS\nDecember 5-12, 2026\n'
+                 'Day 1A: Saturday, December 5, 2026 at 11 a.m.\nFinal Table: Saturday, December 12, 2026 at 2 p.m.\n')
+        gold = ('$400 Super Gold Million\nTERMS AND CONDITIONS\n$3,000,000 Guaranteed\nDecember 10-14, 2026\n'
+                'Day 1A: Thursday, December 10, 2026 at 10 a.m.\nFinal Table: Monday, December 14, 2026 at 2 p.m.\n'
+                'Entry Fee: $400\nMystery Bounty Prize Pool\nFinal Table: 60 minutes per level')
+        terms = prime+'\f'+gold
+        with mock.patch.object(scraper,'schedule_pdf_text',return_value=terms):
+            for code, dates in [('WPTPRIME',('2026-12-05','2026-12-12')),('CLUBWPTG',('2026-12-10','2026-12-14'))]:
+                (rows,url,digest), proof = scraper.verified_wynn_sources(code,page,date(2026,12,1))
+                self.assertEqual((rows[0]['start'],rows[0]['end']),dates)
+                self.assertEqual((url,len(digest),proof),(link,64,None))
+                self.assertEqual(scraper.verified_wynn_sources(code,page,date(2026,12,29)),(([],'',''),None))
+            for bad in [page.replace('cdn.wynnresorts.com','foreign.test'), '<!--'+page+'-->', '<script>'+page+'</script>',
+                        page + page.replace('v1/','v2/')]:
+                self.assertEqual(scraper.verified_wynn_sources('WPTPRIME',bad,date(2026,12,1)),(([],'',''),None))
+        for bad in (terms.replace('Monday','Friday'),terms.replace('Day 1A','Day 1B'),terms.replace('10-14','10-15'),
+                    terms.replace('Mystery Bounty','Unknown'),terms+'\f'+gold,terms+'\ncancelled',prime):
+            with mock.patch.object(scraper,'schedule_pdf_text',return_value=bad):
+                self.assertFalse(scraper.wynn_championship_terms('CLUBWPTG',page,date(2026,12,1))[0])
+        schedule = ('NOVEMBER 27 - DECEMBER 21, 2026\nDec. 5   11 a.m.   WPT Prime Championship Day 1A\n'
+                    'Dec. 12   2 p.m.   WPT Prime Championship Final Table\n')
+        official = page + f'<a href="{prefix}Schedule.pdf">Schedule</a>'
+        today = date(2026,12,29)
+        with mock.patch.object(scraper,'schedule_pdf_text',side_effect=[schedule,terms]):
+            (rows,_,_), proof = scraper.verified_wynn_sources('WPTPRIME', official, today)
+        self.assertEqual(rows,[])
+        self.assertTrue(proof)
+        held = scraper.build_stop_row('WPTPRIME',proof[0][0],proof[1],proof[2],'2026-12-26T12:00:00Z')
+        with mock.patch.object(scraper,'sb_get',return_value=[held]):
+            self.assertTrue(scraper.held_wynn_championship('WPTPRIME', proof, today))
+        for records in ([],[dict(held,scrape_html_hash='f'*64)],[dict(held,stop_end_date='2026-12-13')],
+                        [dict(held,data_quality='stale')],[dict(held,source_url='https://foreign.test')]):
+            with mock.patch.object(scraper,'sb_get',return_value=records):
+                self.assertFalse(scraper.held_wynn_championship('WPTPRIME', proof, today))
+        for content, pdf in [(official, schedule.replace('Dec. 12','Dec. 13')),
+                             (official+'<a href="/WPT-2027-schedule">Upcoming</a>',schedule)]:
+            with mock.patch.object(scraper,'schedule_pdf_text',side_effect=[pdf,terms]):
+                self.assertEqual(scraper.verified_wynn_sources('WPTPRIME',content,today),(([],'',''),None))
+
     def test_eastern_monthly_event_uses_its_own_announcement_date(self):
         url = scraper.select_schedule_url('EASTERNPT', 'https://www.easternpokertour.com/')
         news = ('THE 8th $10,000 MONTHLY EVENT FOR SEASON 36 has been scheduled for November 21, 2026. '
@@ -1241,6 +1304,29 @@ class ARunReportsTheRuntimeNotEachSiteTests(unittest.TestCase):
         )  # no SystemExit
         self.assertEqual(status, {'GOOD': 'active', 'BAD': 'error'})
         self.assertEqual(heartbeats[-1]['run_status'], 'partial')
+
+    def test_ended_championship_requires_held_evidence_and_never_publishes_a_fresh_stop(self):
+        url = 'https://www.worldpokertour.com/event/schedule'
+        tours = [('WPTPRIME', 'WPT Prime', url)]
+        pdf = 'https://cdn.wynnresorts.com/image/upload/v1/visitwynn_pdfs_files/Poker/WPT/WPT_World_Championship_Schedule.pdf'
+        stop = {'stop_name':'WPT Prime Championship','start':'2026-12-05','end':'2026-12-12',
+                'venue':'Wynn Las Vegas','city':'Las Vegas','state':'NV'}
+        held = scraper.build_stop_row('WPTPRIME',stop,pdf,'a'*64,'2026-12-11T10:00:00Z')
+        proof = ([stop],pdf,'a'*64)
+        for records, primary, expected in (
+                ([held], '', 'pending'), ([], '', 'error'),
+                ([held], '<li>USA <a href="/event/prime-wpt-new-stop-season-2027">New Stop</a></li>', 'error')):
+            with self.subTest(expected=expected), mock.patch.object(scraper, 'datetime', wraps=scraper.datetime) as dt, \
+                    mock.patch.object(scraper,'verified_wynn_sources',return_value=(([],'',''),proof)), \
+                    mock.patch.object(scraper,'persist_tour_stops') as write, mock.patch.object(sys,'exit') as exit_call:
+                dt.now.return_value = scraper.datetime(2026,12,29,12,tzinfo=scraper.timezone.utc)
+                heartbeats, status = self.run_tours(tours,
+                    fetch=lambda u: ('poker schedule' if u==scraper.WYNN_POKER_PAGE else primary,),
+                    stops_for=lambda *a,**kw: [],sb_get_rows=records)
+                self.assertEqual(status,{'WPTPRIME':expected})
+                self.assertEqual(heartbeats[-1]['run_status'],'success' if expected=='pending' else 'failed')
+                self.assertEqual(exit_call.called,expected=='error')
+                write.assert_not_called()
 
     def test_an_ended_season_on_its_known_page_is_pending_and_the_run_succeeds(self):
         tours = [('WTP', 'World Tavern Poker', self.URL)]

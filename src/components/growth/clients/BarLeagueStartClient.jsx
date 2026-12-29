@@ -14,6 +14,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
   buildGroupChatInviteLinks,
@@ -75,6 +76,20 @@ export default function StartBarLeaguePage() {
   const [step2Loading, setStep2Loading] = useState(false);
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
+  const [showProposalSheet, setShowProposalSheet] = useState(false);
+
+  const proposalQrSvg = useMemo(() => {
+    try {
+      return renderQrSvgString('https://smarter.poker/start/bar-league', {
+        margin: 3,
+        pixelSize: 132,
+        darkColor: '#060d1a',
+        lightColor: '#ffffff',
+      });
+    } catch {
+      return '';
+    }
+  }, []);
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -809,6 +824,51 @@ export default function StartBarLeaguePage() {
                     Save Your 2.5-Hour Pub Blind Schedule, Enable Wireless Host Remote Control On Your Phone, And Print Numbered QR Table-Tents For Every Bar Table.
                   </p>
 
+                  <GrowthFastUnlockBar
+                    vertical="bar_leagues"
+                    roleType="bar_league_director"
+                    lang={lang}
+                    buildExtraPayload={() => ({
+                      organizationName: leagueName.trim() || undefined,
+                      city: city || undefined,
+                      state: stateCode || undefined,
+                      maxSeats: plan.avgPlayersPerNight,
+                      landingPath: router.asPath || '/start/bar-league',
+                      ...resolveGrowthAttributionUtms({
+                        query: router.query,
+                        firstTouch: firstTouchMetadata(),
+                      }),
+                      toolConfig: {
+                        venuesCount: plan.venuesCount,
+                        nightsPerWeek: plan.nightsPerWeek,
+                        avgPlayersPerNight: plan.avgPlayersPerNight,
+                        seasonWeeks: plan.seasonWeeks,
+                        avgPatronSpendUsd: plan.avgPatronSpendUsd,
+                        estimatedSeasonBarRevenue: plan.estimatedSeasonBarRevenue,
+                      },
+                    })}
+                    onGeoDetected={({ city: gCity, state: gState }) => {
+                      if (gCity) setCity((prev) => prev || gCity);
+                      if (gState) setStateCode((prev) => prev || gState);
+                    }}
+                    onFastUnlocked={(data, seed) => {
+                      const nextToken = data.captureToken || '';
+                      const nextCode = data.tableCode || '';
+                      setCaptureToken(nextToken);
+                      setTableCode(nextCode);
+                      if (seed.email && !email) setEmail(seed.email);
+                      if (seed.displayName && !displayName) setDisplayName(seed.displayName);
+                      setUnlocked(true);
+                      if (typeof window !== 'undefined' && nextToken && nextCode) {
+                        try {
+                          window.localStorage.setItem(`sp_host_token_${nextCode}`, nextToken);
+                        } catch {
+                          /* ignore */
+                        }
+                      }
+                    }}
+                  />
+
                   {step1Error && (
                     <div
                       role="alert"
@@ -1168,7 +1228,191 @@ export default function StartBarLeaguePage() {
             </section>
           </div>
 
-          
+          {/* DELIVERABLE #18: 1-CLICK PRINTABLE BAR OWNER F&B REVENUE PROPOSAL SHEET */}
+          <style>{`
+            @media print {
+              body { background: #ffffff !important; color: #060d1a !important; }
+              .sp-bar-proposal-sheet {
+                background: #ffffff !important;
+                color: #060d1a !important;
+                border: 2px solid #060d1a !important;
+                box-shadow: none !important;
+              }
+              .sp-no-print { display: none !important; }
+            }
+          `}</style>
+          <section
+            style={{
+              marginTop: '24px',
+              background: '#081121',
+              border: '1px solid rgba(148, 184, 224, 0.28)',
+              borderRadius: '18px',
+              padding: '20px 22px',
+            }}
+          >
+            <div
+              className="sp-no-print"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  B2B Venue Pitch One-Pager
+                </div>
+                <h2 style={{ margin: '4px 0 0', fontSize: '19px', fontWeight: 900 }}>
+                  Bar Owner F&amp;B Revenue Proposal Sheet
+                </h2>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowProposalSheet((prev) => !prev)}
+                  style={{
+                    minHeight: '44px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: showProposalSheet ? '#1d4ed8' : '#0c192e',
+                    color: '#f8fafc',
+                    fontWeight: 800,
+                    fontSize: '13.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showProposalSheet ? 'Hide Bar Owner Revenue Proposal' : 'Print Bar Owner Revenue Proposal'}
+                </button>
+
+                {showProposalSheet ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                        window.print();
+                      }
+                    }}
+                    style={{
+                      minHeight: '44px',
+                      padding: '0 18px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      fontWeight: 900,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Print Or Save Proposal PDF
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {showProposalSheet ? (
+              <div
+                className="sp-bar-proposal-sheet"
+                data-testid="bar-owner-proposal-sheet"
+                style={{
+                  marginTop: '16px',
+                  background: '#0c192e',
+                  border: '1px solid rgba(148, 184, 224, 0.34)',
+                  borderRadius: '14px',
+                  padding: '22px',
+                  display: 'grid',
+                  gap: '16px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '14px',
+                    borderBottom: '1px solid rgba(148, 184, 224, 0.24)',
+                    paddingBottom: '14px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>
+                      Weeknight Sports Bar &amp; Tavern Partnership Proposal
+                    </div>
+                    <h3 style={{ margin: '4px 0', fontSize: '22px', fontWeight: 900 }}>
+                      {leagueName.trim() || 'Free Weeknight Pub Poker League Proposal'}
+                    </h3>
+                    <div style={{ fontSize: '13.5px', color: '#cbd5e1' }}>
+                      {`Prepared For Tuesday / Wednesday Slow-Night F&B Lift${city ? ` · ${city}${stateCode ? `, ${stateCode}` : ''}` : ''}`}
+                    </div>
+                  </div>
+
+                  {proposalQrSvg ? (
+                    <div
+                      style={{
+                        background: '#ffffff',
+                        padding: '6px',
+                        borderRadius: '10px',
+                        lineHeight: 0,
+                      }}
+                      dangerouslySetInnerHTML={{ __html: proposalQrSvg }}
+                    />
+                  ) : null}
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Projected Tuesday / Wednesday Players</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                      {`${plan.avgPlayersPerNight} Seated Patrons`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>2.5-Hour Seated Dwell Time</div>
+                  </div>
+
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Average Patron Food &amp; Drink Tab</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
+                      {`$${plan.avgPatronSpendUsd} / Player`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {`$${plan.estimatedNightlyBarSales.toLocaleString()} Estimated Nightly Bar Sales`}
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>8-Week Bar Revenue Lift</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
+                      {`$${(plan.estimatedNightlyBarSales * plan.nightsPerWeek * 8).toLocaleString()}`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
+                      {`$${plan.estimatedSeasonBarRevenue.toLocaleString()} Across ${plan.seasonWeeks}-Week Season`}
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Venue Software &amp; Clock Cost</div>
+                    <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>$0 Venue Cost</div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>Includes 4K TV Clock &amp; QR Check-In</div>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '13px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                  <strong>How Free-To-Play Pub Poker Works:</strong>{' '}
+                  {'Zero Entry Fee For Bar Patrons, Optional Bar Tab Gift Card For Top Finishers, Automated 4K HDMI / Smart-TV Blind Clock, Door QR Check-In, And Persistent Multi-Week Season Points Standings At https://smarter.poker/start/bar-league.'}
+                </div>
+              </div>
+            ) : null}
+          </section>
         </div>
       </div>
     </>

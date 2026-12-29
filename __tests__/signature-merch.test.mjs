@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 179);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 179);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 179);
+  assert.equal(signatureMerch.length, 225);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 225);
+  assert.equal(new Set(signatureMerch.map(i => i.backImage || i.image)).size, 225);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -127,7 +127,7 @@ test('quarter-zips have approved Front and Back views without changing sleeve la
     .map(finish => 'Smarter.Poker Quarter-Zip · ' + finish));
   const artwork = new Set();
   for (const item of signatureMerch) {
-    if (['graphic-full-zip-k03', 'graphic-full-zip-k08'].includes(item.key)) {
+    if (item.key.startsWith('graphic-full-zip-')) {
       assert.equal(item.backImage, `/images/merch/printful/${item.key}-back.webp`);
       assert.equal(item.rightSleeveImage, undefined);
       assert.deepEqual(alternateMerchPhoto(item), { image: item.backImage, label: 'Back' });
@@ -358,12 +358,12 @@ test('the 90 sleeve designs have two real, product-specific WebP views with trut
   assert.equal(fronts.size, 90);
 });
 
-test('71 graphic shirts and four fleece listings retain their prices and placement photos', () => {
+test('71 graphic shirts and 50 fleece listings retain their prices and placement photos', () => {
   const items = signatureMerch.filter(i => i.key.startsWith('graphic-'));
   const tees = items.filter(i => i.key.startsWith('graphic-tee-'));
-  assert.equal(items.length, 75);
+  assert.equal(items.length, 121);
   assert.equal(tees.length, 71);
-  assert.equal(items.filter(i => i.backImage).length, 2);
+  assert.equal(items.filter(i => i.backImage).length, 25);
   for (const item of items) {
     assert.equal(item.category, 'apparel');
     assert.equal(item.launchUsd, tees.includes(item) ? 39 : 79);
@@ -437,12 +437,57 @@ test('performance photos and published colors stay tied to the verified tee desi
     assert.equal(choice.photo, Number(item.key.slice(-2)) - 1);
     slots.add(choice.photo);
     assert.equal(teeChoice(item.key, 'Dry Fit', 'Royal').photo, null);
-    assert.equal(teeChoice(item.key, 'Classic', 'Black').published, false);
-    assert.equal(teeChoice(item.key, 'Oversized', 'Faded Coal').published, true);
+    const classic = Object.keys(teeColors.Classic).filter(color => teeChoice(item.key, 'Classic', color).published);
+    assert.equal(classic.length, 83);
+    assert.equal(classic.length + Object.keys(teeColors.Oversized).length + Object.keys(teeColors['Dry Fit']).length, 101);
+    assert.ok(classic.includes('White'));
+    assert.ok(!classic.includes('Heather Prism Peach'));
+    for (const fit of ['Oversized', 'Dry Fit']) {
+      for (const color of Object.keys(teeColors[fit])) {
+        const selected = teeChoice(item.key, fit, color);
+        assert.equal(selected.published, true);
+        assert.equal(selected.light, !['Faded Black', 'Faded Coal', 'Faded Indigo', 'Black', 'Navy', 'Forest Green', 'Purple', 'Royal'].includes(color), color);
+      }
+    }
   }
   assert.equal(slots.size, 23);
   assert.equal(teeChoice('graphic-tee-k01', 'Dry Fit', 'Black').photo, null);
-  for (const item of signatureMerch.filter(i => i.key.startsWith('graphic-pullover-'))) {
-    assert.match(item.description, /full 12-inch height/);
+  const pullovers = signatureMerch.filter(i => i.key.startsWith('graphic-pullover-'));
+  assert.equal(pullovers.length, 25);
+  assert.equal(new Set(pullovers.map(item => readFileSync(new URL('../public' + item.image, import.meta.url)).toString('base64'))).size, 25);
+  for (const item of pullovers) {
+    assert.match(item.description, /12-inch print area in width or height above the pocket without cropping/);
   }
+});
+
+test('each new full zip matches a pullover and has distinct Printful back artwork', () => {
+  const zips = signatureMerch.filter(i => i.key.startsWith('graphic-full-zip-r'));
+  assert.equal(zips.length, 23);
+  const backs = new Set();
+  for (const zip of zips) {
+    const hoodie = signatureMerch.find(i => i.key === zip.key.replace('full-zip', 'pullover'));
+    assert.equal(zip.name, hoodie.name.replace('Pullover', 'Full Zip'));
+    assert.equal(zip.image, '/images/merch/printful/graphic-full-zip-navy-front.webp');
+    backs.add(readFileSync(new URL('../public' + zip.backImage, import.meta.url)).toString('base64'));
+  }
+  assert.equal(backs.size, zips.length);
+});
+
+test('graphic apparel intake keeps provider products separate from size and color mappings', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229083910_approved_graphic_apparel_catalog.sql', import.meta.url), 'utf8');
+  const rows = JSON.parse(sql.split('$designs$')[1]);
+  const products = rows.flatMap(r => Object.values(r.products));
+  assert.equal(rows.length, 121);
+  assert.equal(new Set(rows.map(r => r.id)).size, 121);
+  assert.equal(products.length, 374);
+  assert.equal(new Set(products).size, products.length);
+  assert.ok(products.every(id => Number.isSafeInteger(id) && id > 0));
+  for (const row of rows) {
+    assert.match(row.id, /^graphic-(tee|pullover|full-zip)-/);
+    assert.equal(row.usd, row.id.startsWith('graphic-tee-') ? 39 : 79);
+    assert.equal(Object.keys(row.products).length, row.id.startsWith('graphic-tee-r') ? 12 : 1);
+  }
+  assert.match(sql, /rank, true, false, 0,/);
+  assert.match(sql, /ON CONFLICT \(id\) DO NOTHING/);
+  assert.doesNotMatch(sql, /sync_variant_id|external_variant_id/);
 });

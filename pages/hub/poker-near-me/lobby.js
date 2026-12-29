@@ -85,7 +85,9 @@ import { previewTime, loadPreview, storePreview, scheduleRows, upcomingPicks } f
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
-import { savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import useTourMapStops from '../../../src/hooks/useTourMapStops';
+import { tourCalendarToday } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
+import { localTours, localEvents, savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 // Feature modules — loaded into the panel when a pod is clicked
 const ManualLocationModal = dynamic(() => import('../../../src/components/poker-near-me/modals/ManualLocationModal'), { ssr: false });
@@ -357,9 +359,9 @@ export default function PokerNearMeLobby() {
 
   // ─── Data State ───
   const [venues, setVenues] = useState([]);
-  const [tours, setTours] = useState([]);
+  const [rawTours, setTours] = useState([]);
   const [toursLoaded, setToursLoaded] = useState(false);
-  const [series, setSeries] = useState([]);
+  const [rawSeries, setSeries] = useState([]);
   const [seriesLoaded, setSeriesLoaded] = useState(false);
   const [weekLoading, setWeekLoading] = useState(false);
   const [lobbySchedule, setLobbySchedule] = useState([]);
@@ -769,6 +771,15 @@ export default function PokerNearMeLobby() {
   }, [userLocation]);
 
   const nearbyRadius = Number(filters.radius || filters.nmRadius) || 50;
+  // Direct panel links and the full pages must use the same exact host and area.
+  const pokerDay = tourCalendarToday();
+  const tours = useMemo(() => localTours(rawTours, userLocation, nearbyRadius, venues, pokerDay),
+    [rawTours, userLocation, nearbyRadius, venues, pokerDay]);
+  const series = useMemo(() => localEvents(rawSeries, userLocation, nearbyRadius, venues),
+    [rawSeries, userLocation, nearbyRadius, venues]);
+  const scopedMapItems = useTourMapStops({
+    tours, allVenuesForMap:venues, userLocation, filters:{...filters, radius:nearbyRadius},
+  });
   // Cache only successful default-area results. A preview never enters the
   // canonical venue array, live feed, analytics or pagination.
   const previewMatches = preview && preview.stamp === userLocation?.stamp &&
@@ -1752,7 +1763,7 @@ export default function PokerNearMeLobby() {
     nearme:    '/hub/poker-near-me/venues',
     homegames: '/hub/home-games',
     livegames: '/hub/poker-near-me/live-games',
-    tours:     '/hub/poker-tours',
+    tours:     '/hub/poker-near-me/tours',
     mapview:   '/hub/poker-near-me/map',
     calendar:  '/hub/events-calendar',
     series:    '/hub/poker-near-me/series',
@@ -2095,52 +2106,7 @@ export default function PokerNearMeLobby() {
 
       case 'mapview': {
         const mapStateFilter = filters.mapState || 'all';
-        // ═══ MERGE TOUR STOPS INTO MAP — Convert tours to venue-like objects ═══
-        const tourMapPins = (tours || []).reduce((acc, tour) => {
-          // Direct tour coordinates
-          if (tour.latitude && tour.longitude) {
-            acc.push({
-              id: 'tour-' + (tour.id || tour.tour_code),
-              name: tour.name || tour.tour_name || tour.tour_code,
-              venue_type: 'tour_stop',
-              tour_code: tour.tour_code,
-              tour_name: tour.name || tour.tour_name,
-              logo_url: tour.logo_url,
-              latitude: tour.latitude,
-              longitude: tour.longitude,
-              city: tour.city || '',
-              state: tour.state || '',
-              is_running: tour.is_running,
-            });
-          }
-          // Upcoming series/stops with city coords
-          const allStops = [
-            ...(tour.upcoming_series || []),
-            ...(tour.stops_2026 || []),
-            ...(tour.series_2026 || []),
-          ];
-          allStops.forEach((stop, idx) => {
-            if (stop.latitude && stop.longitude) {
-              acc.push({
-                id: 'tour-stop-' + (tour.id || tour.tour_code) + '-' + idx,
-                name: stop.name || stop.venue || tour.name || tour.tour_code,
-                venue_type: 'tour_stop',
-                tour_code: tour.tour_code,
-                tour_name: tour.name || tour.tour_name,
-                logo_url: tour.logo_url,
-                latitude: stop.latitude,
-                longitude: stop.longitude,
-                city: stop.city || '',
-                state: stop.state || '',
-                stop_name: stop.name || stop.venue,
-                dates: stop.dates || '',
-                is_running: stop.is_running,
-              });
-            }
-          });
-          return acc;
-        }, []);
-        const allMapItems = [...venues, ...tourMapPins];
+        const allMapItems = scopedMapItems;
         const mapVenues = mapStateFilter !== 'all'
           ? allMapItems.filter(v => v.state === mapStateFilter)
           : allMapItems;
@@ -2165,7 +2131,7 @@ export default function PokerNearMeLobby() {
             <VenueMapPanel
               venues={mapVenues}
               userLocation={userLocation}
-              radiusMiles={filters.nmRadius}
+              radiusMiles={nearbyRadius}
               enableViewportSearch
               viewportState={mapStateFilter === 'all' ? '' : mapStateFilter}
             />
@@ -2479,7 +2445,7 @@ export default function PokerNearMeLobby() {
     // VenueCards with reviewStats={undefined} until an unrelated state change
     // forced a recompute. podSearchVenues/podHomeGames only worked by accident
     // because their fetches also toggle `loading`.
-  }, [activePod, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, rememberRadius, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
+  }, [activePod, scopedMapItems, nearbyRadius, venues, tours, series, dailyTournaments, favorites, loading, userLocation, userId, router, handleToggleFavorite, sortBy, filters, hasMore, page, fetchDaily, loadMore, favoritedVenues, fetchError, fetchVenues, searchQuery, toursLoaded, seriesLoaded, checkinCounts, podSearchVenues, podHomeGames, reviewStatsMap, gpsLoading, gpsError, liveGps, manual, rememberRadius, handleGpsClick, handleVenueNavigate, locationCity, locationState, user, setPodHomeGames, applyWideVenueFetch]);
 
   // Keep the share-sheet title current without adding panelContent to the
   // (deliberately empty) handleShareClick dep list.

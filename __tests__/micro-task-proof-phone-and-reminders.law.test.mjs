@@ -247,16 +247,34 @@ test('Open Claw starts the reminders in the Central evening, winter and summer, 
       '../../../src/lib/notify': { notify: async () => ({}) },
       '../../../src/lib/offerwall/taskReminders.mjs': { runTaskReminders: async (_db, options) => { runs.push(options.dryRun); return { ok: true, sent: 0 }; } },
       '../../../src/lib/offerwall/comebackNudges.mjs': { runComebackNudges: async () => ({ ok: true, sentInApp: 0, sentSms: 0 }) },
-      '../../../src/lib/growth/growthEventLifecycle.server.mjs': { runGrowthEventLifecycle: async (_db, options) => { runs.push(`growth:${Boolean(options?.dryRun)}`); return { ok: true, rollCallSent: 0, recapsSent: 0 }; } },
+      '../../../src/lib/growth/growthEventLifecycle.server.mjs': {
+        runGrowthEventLifecycle: async (_db, options) => { runs.push(`growth:${Boolean(options?.dryRun)}`); return { ok: true, rollCallSent: 0, recapsSent: 0 }; },
+        runHourlyPublicLeadHarvesterAndDigest: async (_db, options) => { runs.push(`harvester:${Boolean(options?.dry)}`); return { ok: true, digestSent: false, reason: 'zero_new_leads' }; },
+        runMorningLeadOutreachPlaybook: async (_db, options) => { runs.push(`playbook:${Boolean(options?.dry)}`); return { ok: true, playbookSent: false }; },
+      },
     }, real: ['../../../src/lib/operationalAlerts.mjs'] });
     const ask = async (query, authorization) => { const res = fakeRes(); await route.default(fakeReq({ query, headers: authorization ? { authorization } : {} }), res); return res.statusCode; };
     assert.equal(await ask({ mode: 'micro-tasks' }), 401);
     assert.equal(await ask({ mode: 'micro-tasks', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
     assert.equal(await ask({ mode: 'growth-events' }), 401);
     assert.equal(await ask({ mode: 'growth-events', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
+    assert.equal(await ask({ mode: 'growth-harvester' }), 401);
+    assert.equal(await ask({ mode: 'growth-harvester', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
+    assert.equal(await ask({ mode: 'growth-morning-playbook' }), 401);
+    assert.equal(await ask({ mode: 'growth-morning-playbook', dry: '1' }, `Bearer ${CRON_SECRET}`), 200);
     assert.equal(await ask({}, `Bearer ${CRON_SECRET}`), 500, 'without the mode it is the job it always was');
   });
-  assert.deepEqual(runs, ['micro-task-reminders', 'micro-task-reminders', true, 'growth-event-reminders', 'growth-event-reminders', 'growth:true', 'live-reminders']);
+  assert.deepEqual(runs, [
+    'micro-task-reminders', 'micro-task-reminders', true,
+    'growth-event-reminders', 'growth-event-reminders', 'growth:true',
+    'growth-lead-harvester', 'growth-lead-harvester', 'harvester:true',
+    'growth-morning-playbook', 'growth-morning-playbook', 'playbook:true',
+    'live-reminders',
+  ]);
+  const dispatcherSrc = read('scripts/openclaw-cron-dispatcher.py');
+  assert.match(dispatcherSrc, /\/api\/cron\/live-reminders\?mode=growth-events/);
+  assert.match(dispatcherSrc, /\/api\/cron\/live-reminders\?mode=growth-harvester/);
+  assert.match(dispatcherSrc, /\/api\/cron\/live-reminders\?mode=growth-morning-playbook/);
 });
 
 test('the shared picture check reads a picture of any size without running out of stack', async () => {

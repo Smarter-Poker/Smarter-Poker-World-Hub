@@ -163,6 +163,8 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/compare/best-poker-dealer-toke-tracker-apps',
   '/compare/best-ai-poker-coaches-2027',
   '/guides/how-to-run-a-poker-home-game-league',
+  '/charity',
+  '/start/creator',
 ]);
 
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([

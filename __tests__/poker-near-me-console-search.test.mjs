@@ -342,7 +342,9 @@ test('filter-only queries search the full event collection before applying dates
   scope.radius = 25;
   scope.userLocation = {lat:41.71,lng:-87.75};
   scope.allSeries.push({id:3, latitude:41.72,longitude:-87.75});
-  scope.allTours.push({id:4, stops:[{latitude:41.73,longitude:-87.75},{latitude:36,longitude:-115}]});
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const date = {start_date:tomorrow,end_date:tomorrow};
+  scope.allTours.push({id:4, stops:[{...date,latitude:41.73,longitude:-87.75},{...date,latitude:36,longitude:-115}]});
   assert.deepEqual(Array.from(scope.matches.matchSeries('', Infinity), s => s.id), [3]);
   const matches = scope.matches.matchTours('', Infinity);
   assert.deepEqual(Array.from(matches, t => t.id), [4]);

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import ClubCommanderSeoFooterKit from '../../src/components/commander/ClubCommanderSeoFooterKit';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const PAGE_URL = 'https://smarter.poker/club-commander/demo';
 const PAGE_TITLE = 'Club Commander Live Interactive Demo';
@@ -55,8 +57,7 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   if (res) {
-    res.setHeader('Vary', 'Accept');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    setPublicSeoHtmlCache(res, { req });
   }
   return { props: {} };
 }
@@ -397,6 +398,16 @@ export default function ClubCommanderDemoPage() {
             <Link href="/club-commander/pricing" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>Pricing &amp; Hardware ROI</Link>
           </div>
         </section>
+
+        <NextStepSessionChain
+          heading="Ready To Launch Club Commander In Your Room?"
+          steps={[
+            { href: '/club-commander/pricing', label: 'View Pricing ($1 First Month)' },
+            { href: '/club-commander/vs-bravo-poker-live', label: 'Compare Vs. Bravo Poker Live' },
+            { href: '/club-commander/home-game-and-league-software', label: 'Home Game & League Software' },
+            { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room Free' },
+          ]}
+        />
 
         <ClubCommanderSeoFooterKit
           canonicalPath="/club-commander/demo"

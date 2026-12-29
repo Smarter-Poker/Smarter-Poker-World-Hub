@@ -54,7 +54,8 @@ test('Phase 15 Law 4: tournament-schedule-daemon parse_pa_html extracts inline b
 
 test('Phase 15 Law 5: pages/api/poker/tours.js always computes and returns upcoming_series_total on every tour row', () => {
   const api = read('pages/api/poker/tours.js');
-  assert.match(api, /const upcomingTotal = upcoming\.length > 0 \? upcoming\.length : fallbackStopCount;/, 'tours API must compute upcomingTotal with stops_2026/series_2026 fallback');
+  assert.match(api, /const upcomingTotal = upcoming\.length;/, 'only current or upcoming dates count');
+  assert.doesNotMatch(api, /fallbackStopCount/, 'prior seasons must never be counted as upcoming');
   assert.match(api, /upcoming_series_total:\s*upcomingTotal,/, 'tours API must always attach upcoming_series_total');
 });
 

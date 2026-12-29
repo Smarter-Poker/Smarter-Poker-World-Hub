@@ -20,8 +20,21 @@ function sanitizeSearchTerm(raw) {
     .slice(0, 60);
 }
 
+function decodeGeoHeader(raw, maxLen = 80) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  try {
+    return decodeURIComponent(raw.trim()).replace(/\s+/g, ' ').trim().slice(0, maxLen) || null;
+  } catch {
+    return raw.trim().replace(/\s+/g, ' ').slice(0, maxLen) || null;
+  }
+}
+
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  const isGeoLookup = req.query?.geo === '1';
+  res.setHeader(
+    'Cache-Control',
+    isGeoLookup ? 'private, no-store' : 'public, max-age=15, stale-while-revalidate=60'
+  );
   res.setHeader('Allow', 'GET');
 
   if (req.method !== 'GET') {
@@ -34,6 +47,36 @@ export default async function handler(req, res) {
     const adm = getServiceSupabase();
     if (!adm) {
       return res.status(503).json({ error: 'Database Service Unavailable' });
+    }
+
+    if (isGeoLookup) {
+      const city = decodeGeoHeader(req.headers?.['x-vercel-ip-city'], 80);
+      const rawRegion = decodeGeoHeader(req.headers?.['x-vercel-ip-country-region'], 32);
+      const rawCountry = decodeGeoHeader(req.headers?.['x-vercel-ip-country'], 12);
+      const country = rawCountry ? rawCountry.toUpperCase() : null;
+      const state = rawRegion ? rawRegion.toUpperCase() : null;
+
+      let stateVenueCount = 0;
+      if (state && /^[A-Z]{2}$/.test(state) && (!country || country === 'US')) {
+        const { count, error: cntErr } = await adm
+          .from('poker_venues')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .eq('state', state);
+        if (!cntErr && Number.isFinite(Number(count))) {
+          stateVenueCount = Math.max(0, Number(count));
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        geo: {
+          city,
+          state,
+          country,
+          stateVenueCount,
+        },
+      });
     }
 
     const q = sanitizeSearchTerm(req.query.q);

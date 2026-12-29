@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
@@ -797,6 +798,38 @@ export default function StartPlayOnlinePage() {
                     'Informe Seu Email Ou Celular Para Receber Horarios De Freerolls Sem Custo De Entrada E Mesas Online Com Amigos.'
                   )}
                 </p>
+
+                <GrowthFastUnlockBar
+                  vertical="online_players"
+                  roleType="online_player"
+                  lang={lang}
+                  buildExtraPayload={() => ({
+                    city: city || undefined,
+                    landingPath: router.asPath || '/start/play-online',
+                    ...resolveGrowthAttributionUtms({
+                      query: router.query,
+                      firstTouch: firstTouchMetadata(),
+                    }),
+                    toolConfig: {
+                      quizScore,
+                      answeredCount,
+                      answers,
+                    },
+                  })}
+                  onGeoDetected={({ city: gCity }) => {
+                    if (gCity) setCity((prev) => prev || gCity);
+                  }}
+                  onFastUnlocked={(data, seed) => {
+                    setCaptureToken(data.captureToken || '');
+                    setPlayerCode(data.tableCode || '');
+                    if (seed.email && !email) setEmail(seed.email);
+                    if (seed.displayName && !displayName) setDisplayName(seed.displayName);
+                    const count = Number(data.inviteCount || 0);
+                    setInviteCount(count);
+                    setRewardUnlocked(count >= 2);
+                    setPassUnlocked(true);
+                  }}
+                />
 
                 {step1Error && (
                   <div

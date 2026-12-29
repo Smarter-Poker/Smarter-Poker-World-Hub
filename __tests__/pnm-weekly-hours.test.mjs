@@ -74,3 +74,52 @@ test('all verified migration labels resolve on every day and agree with the loca
     }
   }
 });
+
+test('continuous weekend sessions cross midnight without inventing nightly closings', () => {
+  const v = room('Mon-Wed 10am-6am, Thu 10am through Mon 6am');
+  check(v,4,550,'closed');
+  assert.equal(check(v,4,630,'open').closesAt,null);
+  check(v,5,490,'open_24h');
+  check(v,0,1439,'open_24h');
+  assert.equal(check(v,1,330,'closing_soon').closesAt,'6:00 AM');
+  check(v,1,360,'closed');
+  check(v,1,600,'open');
+  check(room('Thu 10am through Mon 6am, Fri Closed'),5,600,'unknown');
+  const onRequest = room('Thu-Sat 10am-4am, Sun-Wed by request');
+  check(onRequest,0,150,'open');
+  check(onRequest,0,300,'unknown');
+  check(onRequest,6,610,'open');
+  check(room('Mon-Wed Closed, Thu-Sun 3pm until last card'),5,960,'unknown');
+});
+
+test('published hours remain readable, conditional play stays unknown and Texas sessions roll over', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229070515_pnm_first_party_poker_hours.sql',import.meta.url),'utf8');
+  const hours = [...sql.matchAll(/'https?:\/\/[^']+', '([^']+)'\)/g)].map(m => m[1]);
+  assert.equal(hours.length,30);
+  for (const text of hours) {
+    assert.ok(text.length <= 80);
+    if (/subject to play|until late|closed Christmas/.test(text)) continue;
+    const states = Array.from({length:7},(_,day)=>getVenueOpenStatus(room(text),at(day,1100)).state);
+    assert.ok(states.some(state=>state !== 'unknown'),text);
+  }
+  const contacts = readFileSync(new URL('../supabase/migrations/20261229070835_pnm_texas_contact_evidence.sql',import.meta.url),'utf8');
+  const canton = room(contacts.match(/v.id=2928 then '([^']+)'/)[1]);
+  check(canton,1,20,'closing_soon');
+  check(canton,1,60,'closed');
+  check(canton,0,830,'closed');
+  check(canton,0,840,'open');
+  assert.doesNotMatch(contacts,/\b(?:last_verified_at|last_scraped|schedule_last_scraped_at|scrape_status|logo_url)\s*=/);
+});
+
+test('midnight starts and door times never imply an unverified daily closing time', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229082605_pnm_local_poker_desk_hours.sql',import.meta.url),'utf8');
+  const hoursFor = id => room(sql.split('(' + id + ', ')[1].split('\n')[0].split("'").at(-2));
+  check(hoursFor(2862),4,0,'open');
+  check(hoursFor(2862),0,1350,'open_24h');
+  check(hoursFor(2862),1,179,'closing_soon');
+  check(hoursFor(2862),1,180,'closed');
+  check(hoursFor(3032),0,210,'closing_soon');
+  check(hoursFor(3032),1,90,'unknown');
+  check(hoursFor(2870),0,121,'closed');
+  for (const id of [2850,2953,3362,3078]) check(hoursFor(id),6,720,'unknown');
+});

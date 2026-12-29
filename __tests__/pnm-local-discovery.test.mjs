@@ -27,13 +27,13 @@ import { hostPoint, localTours, savedDiscovery } from '../src/lib/poker-near-me/
 test('only a resolved stop can qualify a tour, without copying unrelated stops or art', () => {
   const rooms = [{id:1,name:'Central',city:'Oak Lawn',state:'IL',latitude:41.71,longitude:-87.75,logo_url:'local.png'},
     {id:2,name:'Central',city:'Other',state:'NV',latitude:36,longitude:-115,logo_url:'other.png'}];
-  const nearby = {venue:'Central',location:'Oak Lawn, IL'};
-  const far = {venue_id:2};
+  const nearby = {venue:'Central',location:'Oak Lawn, IL',start_date:'2026-12-28',end_date:'2026-12-30'};
+  const far = {venue_id:2,start_date:'2026-12-28',end_date:'2026-12-30'};
   assert.equal(hostPoint({venue:'Central'},rooms), null);
   assert.equal(hostPoint({city:'Oak Lawn'},rooms), null);
   assert.equal(hostPoint(nearby, rooms).logo_url,'local.png');
   const tours = [{stops_2026:[nearby,far],series_2026:[far]}, {stops:[far]}];
-  assert.deepEqual(localTours(tours,{lat:41.71,lng:-87.75},25,rooms), [{stops_2026:[nearby],series_2026:[]}]);
+  assert.deepEqual(localTours(tours,{lat:41.71,lng:-87.75},25,rooms,'2026-12-29'), [{stops_2026:[nearby],series_2026:[]}]);
   assert.equal(tours[0].stops_2026.length,2);
 });
 test('saved location and radius travel together and expire', () => {
@@ -124,10 +124,10 @@ test('phone venue sheet stays centered within the bottom of the map', () => {
 
 test('tour details are limited to filtered venues and states regardless of headquarters', async () => {
   const { tourStopsInArea } = await import('../src/lib/poker-near-me/scheduleDiscovery.mjs');
-  const local = { venue: 'Victoria', location: 'Elgin, IL', latitude: 42.03, longitude: -88.28 };
-  const other = { venue: 'Hammond', state: 'IN', latitude: 41.69, longitude: -87.5 };
-  const far = { location: 'Las Vegas, NV', latitude: 36, longitude: -115 };
-  const [tour] = localTours([{ headquarters: far.location, regions:['NV'], stops_2026:[local, far], series_2027:[other], upcoming_series:[local] }], {lat:41.71,lng:-87.75}, 50, []);
+  const local = { venue: 'Victoria', location: 'Elgin, IL', start_date:'2027-01-10',end_date:'2027-01-11',latitude: 42.03, longitude: -88.28 };
+  const other = { venue: 'Hammond', state: 'IN', start_date:'2027-01-10',end_date:'2027-01-11',latitude: 41.69, longitude: -87.5 };
+  const far = { location: 'Las Vegas, NV', start_date:'2027-01-10',end_date:'2027-01-11',latitude: 36, longitude: -115 };
+  const [tour] = localTours([{ headquarters: far.location, regions:['NV'], stops_2026:[local, far], series_2027:[other], upcoming_series:[local] }], {lat:41.71,lng:-87.75}, 50, [],'2026-12-29');
   assert.deepEqual(tourStopsInArea(tour), [local, other]);
   assert.deepEqual(tourStopsInArea(tour, 'IL'), [local]);
   assert.deepEqual(tourStopsInArea(tour, 'NV'), []);
@@ -695,4 +695,18 @@ test('manual home game searches intersect the chosen area with text and state', 
   assert.equal(params.lng,'-87');
   assert.equal(params.state,'IL');
   assert.equal(params.search,'holdem');
+});
+
+test('local tour counts exclude distant and ended events even when the headquarters is nearby', () => {
+  const center = {lat:41.71,lng:-87.75};
+  const host = {latitude:41.71,longitude:-87.75,start_date:'2027-01-02',end_date:'2027-01-03'};
+  const far = {...host,latitude:36};
+  const ended = {...host,start_date:'2026-02-03',end_date:'2026-02-04'};
+  const tour = {...host,upcoming_series:[host,far,ended],upcoming_series_total:3,stops_2026:[ended]};
+  const [local] = localTours([tour],center,10,[],'2027-01-03');
+  assert.deepEqual(local.upcoming_series,[host]);
+  assert.equal(local.upcoming_series_total,1);
+  assert.deepEqual(local.stops_2026,[]);
+  assert.deepEqual(localTours([tour],center,10,[],'2027-01-04'),[]);
+  assert.equal(tour.upcoming_series_total,3);
 });

@@ -44,7 +44,7 @@ test('every sale path filters inactive merchandise, so an off-sale row cannot be
 
 test('only approved identities reach new sales even if retired rows are reactivated', async () => {
   const { isApprovedMerch, approvedMerchById, signatureMerch: designs } = signatureMerch;
-  assert.equal(designs.length, 179);
+  assert.equal(designs.length, 225);
   for (const item of designs) {
     assert.equal(isApprovedMerch(item.key), true);
     assert.equal(approvedMerchById(item.key), item);
@@ -161,14 +161,40 @@ test('a product whose sizes are all off sale still needs a size', async () => {
   for (const [method, change] of [['PATCH', { stock: 50 }], ['DELETE', {}]]) {
     const db = fakeSupabase({
       tables: {
-        merchandise_items: [{ id: 'signature-hoodie', has_variants: true, is_active: false }],
+        merchandise_items: [{ id: 'signature-hoodie', has_variants: true, is_active: false, metadata: { fulfillment_provider: 'printful', sync_variant_id: 123 } }],
         merchandise_item_variants: [{ id: SIZE, item_id: 'signature-hoodie', is_active: false, stock: 0, metadata: {} }],
       },
     });
+    const catalog = await route.namespace.handle({ method: 'GET', db, res: response() });
+    assert.equal(catalog.items[0].fulfillment_mapped, false);
+    assert.equal(catalog.items[0].fulfillment_ready, false);
     const answer = await route.namespace.handle({
       req: {}, res: {}, op: {}, db, method, body: { entity: 'variant', id: SIZE, ...change },
     });
     assert.deepEqual([answer.hasVariantsSynced, answer.hasVariants], [true, true], method);
     assert.equal(db.tables.merchandise_items[0].has_variants, true, method);
+  }
+});
+
+test('all approved products fit the public read even with retired products sorted first', async () => {
+  const rows = signatureMerch.signatureMerch.map(i => ({ id: i.key, is_active: true, has_variants: false, price_usd: i.launchUsd }));
+  const client = fakeSupabase({ tables: {
+    merchandise_items: [{ id: 'retired', is_active: true }, ...rows],
+    merchandise_item_variants: [],
+  } });
+  const { default: handler } = await loadRoute('pages/api/store/merch-catalog.js', {
+    imports: {
+      signatureMerch,
+      supabaseServerClient: { createClient: () => client },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+      apiErrorHandler: { reportApiError() {} },
+    },
+  });
+  for (const strict of ['0', '1']) {
+    const res = response();
+    await handler({ method: 'GET', query: { strict } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.items.length, rows.length);
+    assert.ok(res.body.data.items.every(i => signatureMerch.isApprovedMerch(i.id)));
   }
 });

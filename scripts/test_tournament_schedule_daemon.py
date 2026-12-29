@@ -1907,6 +1907,30 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
                          {"https://example.test/lincoln/calendar.htm", "https://example.test/lincoln/poker",
                           "https://example.test/poker3"})
 
+    def test_rank_schedule_above_poker_hostname_and_preserve_order_during_fetch(self):
+        root = "https://pokerattheoffice.com/"
+        unrelated = ('<a href="https://pokerattheoffice.com/about/">About</a>'
+                     '<a href="https://pokerattheoffice.com/memberships-and-rules/">Rules</a>'
+                     '<a href="/jobs?ref=tournaments">Jobs</a>'
+                     '<a href="/rules#poker">FAQ</a>'
+                     '<a href="https://other.example/tournaments">Poker</a>'
+                     '<a href="https://[broken/tournaments">Poker</a>')
+        self.assertEqual(DAEMON.official_schedule_links(unrelated, root), [])
+        html = unrelated + ('<a href="/poker">Poker</a><a href="/poker-room">Room</a>'
+                            '<a href="/games/">Games</a><a href="/tournaments">Tournaments</a>'
+                            '<a href="/lineup/">Game&nbsp;<b>Schedule</b></a>'
+                            '<a href="/lineup/#today">Game Schedule</a>')
+        expected = [root+"tournaments", root+"lineup/", root+"games/"]
+        self.assertEqual(DAEMON.official_schedule_links(html, root), expected)
+        venue = {"id":2939, "name":"The Office Card House", "city":"San Antonio",
+                 "state":"TX", "website":root}
+        session = self.Session({root:html})
+        with mock.patch.object(DAEMON, "official_website_page_identity", return_value=(True, "ok")):
+            self._scrape(venue, session)
+        fetched = [url for url in session.fetched if url.startswith(root)]
+        self.assertEqual(fetched[:4], [root]+expected)
+        self.assertEqual(fetched.count(root+"tournaments"), 1)
+
     def test_property_path_precedes_guesses_on_shared_brand_domains(self):
         website = "https://example.test/lincoln/"
         venue = {"id": 11, "name": "Quiet Casino", "city": "Lincoln", "state": "RI",
@@ -3009,6 +3033,38 @@ class PokerRoomHoursTests(unittest.TestCase):
                     self.assertEqual(result["room_hours"]["source_url"], LODGE_URL)
             write.assert_not_called()
 
+    def test_recheck_requires_own_last_write_same_room_and_unchanged_fields(self):
+        proof = DAEMON.pokeratlas_room_hours(self.page(["4:00pm - 2:00am"] * 7))
+        proof.update(slug="example", source_url="https://www.pokeratlas.com/poker-room/example/tournaments",
+                     html_hash="a"*64)
+        old = {"hours":"24/7","hours_weekday":None,"hours_weekend":None}
+        row = {"vid":42,"room_hours":proof,"original_room_hours":old}
+        prior = {"record_id":"poker_venues:42","created_at":"2026-12-29T12:15:00Z",
+                 "new_data":{"hours":"24/7"},"agent_id":"DAILY VENUE TOURNAMENT SCRAPER",
+                 "scrape_proof":dict(proof, hours="24/7",html_hash="b"*64)}
+        for receipts in (None, [], [dict(prior,agent_id="VENUE")], [prior,prior.copy()],
+                         [dict(prior,new_data={"hours":"Closed"})],
+                         [dict(prior,scrape_proof=dict(proof,room_key="123",hours="24/7"))],
+                         [dict(prior,scrape_proof=dict(proof,slug="other",hours="24/7"))]):
+            with mock.patch.object(DAEMON,"_hours_publishers",None), mock.patch.object(
+                    DAEMON,"_sb_get_all_checked",return_value=receipts):
+                self.assertFalse(DAEMON.same_hours_publisher(42,old,proof))
+        with (mock.patch.object(DAEMON,"_hours_publishers",None),
+              mock.patch.object(DAEMON,"_sb_get_all_checked",return_value=[prior]) as history,
+              mock.patch.object(DAEMON.urllib.request,"urlopen") as request,
+              mock.patch.object(DAEMON,"sb_insert_audit_rows",return_value=True) as audit):
+            response = request.return_value.__enter__.return_value
+            response.status=200
+            response.read.return_value=b"[]"
+            DAEMON.persist_verified_room_hours([row],"batch")
+            audit.assert_not_called()
+            self.assertIn("hours=eq.24%2F7",request.call_args.args[0].full_url)
+            response.read.return_value=json.dumps([{"id":42,"hours":proof["hours"]}]).encode()
+            DAEMON.persist_verified_room_hours([row],"batch")
+            history.assert_called_once()
+            self.assertEqual(audit.call_args.args[0][0]["old_data"],old)
+            self.assertEqual(audit.call_args.args[0][0]["new_data"],{"hours":proof["hours"]})
+
     def test_only_exact_bulk_pairs_are_replaced_with_prior_proof_and_atomic_guards(self):
         for weekday, weekend in [("24/7", None), ("10:00am - 2:00am", "10:00am - 4:00am")]:
             old = {"hours":None, "hours_weekday":weekday, "hours_weekend":weekend}
@@ -3066,6 +3122,163 @@ class PokerRoomHoursTests(unittest.TestCase):
                 self.assertIn(guard, req.full_url)
             self.assertEqual(json.loads(req.data), {"hours":"Daily 4pm-2am"})
             self.assertEqual(audit.call_args.args[0][0]["scrape_proof"], proof)
+
+
+class AlternateTournamentSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.today = DAEMON.date(2026,12,29)
+        self.batch = "00000000-0000-4000-8000-000000000001"
+        self.rcg = dict(id=3480,name="Chicagoland Charity Poker",state="IL",city="Schaumburg",
+                        address="700 National Pkwy",pokeratlas_slug="chicagoland-poker-schaumburg",
+                        website="http://www.rcgpoker.com/")
+        self.ccg = dict(id=3479,name="CCG Poker",state="IL",city="Willowbrook",
+                        address="7800 Kingery Hwy",pokeratlas_slug="ccg-poker-willowbrook",
+                        website="https://www.chicagocharitablegames.com/")
+        self.windy = dict(id=2803,name="Windy City Poker Championship",state="IL",city="Country Club Hills",
+                          address="4201 W. 167th Street",pokeratlas_slug="windy-city-poker-country-club-hills",
+                          website="https://windycity.poker")
+        self.home = ('<a href="https://www.pokeratlas.com/poker-room/chicagoland-poker-schaumburg">PA</a>'
+                     '<iframe src="https://calendar.google.com/calendar/b/4/embed?mode=AGENDA&amp;src='
+                     + DAEMON.RCG_CALENDAR + '&amp;ctz=America%2FChicago"></iframe>'
+                     'Upcoming NLH Tournaments $60 buy in offered at 1:00pm daily, late entry 3:50pm '
+                     '$125 buy-in MTT offered every Monday & Wednesday and Saturday at 5:00pm')
+        self.event = (
+            "BEGIN:VEVENT\nDTSTART;VALUE=DATE:20270111\nDTEND;VALUE=DATE:20270112\n"
+            "LOCATION:Fairfield Inn\\, 700 National Pkwy\\, Schaumburg\\, IL 60173\nSTATUS:CONFIRMED\n"
+            "SUMMARY:Fairfield Inn 700 National Parkway Schaumburg IL 60172\n"
+            "DESCRIPTION:CASH GAMES $1-2 at 12:30pm Tournaments $60 buy-in at 1:00pm late entry 3:15pm "
+            "offered daily RCGpoker.com/sixty-2 $125 buy-in at 5:00pm every Mon\\, Wed and Saturday "
+            "----- Tournament rewards January 12 700 National Parkway Schaumburg IL\nEND:VEVENT\n")
+        self.cal = "BEGIN:VCALENDAR\nX-WR-TIMEZONE:America/Chicago\n" + self.event + "END:VCALENDAR\n"
+
+    def scrape(self, venue, pages):
+        session = PokerAtlasProbeAccountingTests.Session(pages)
+        with (mock.patch.object(DAEMON,"local_today",return_value=self.today),
+              mock.patch.object(DAEMON,"log"),mock.patch.object(DAEMON.time,"sleep"),
+              mock.patch.object(DAEMON,"save_evidence")):
+            return DAEMON.scrape_venue(venue,session,self.batch,{},{})
+
+    def test_public_rcg_calendar_is_bound_to_both_addresses_and_exact_offers(self):
+        with mock.patch.object(DAEMON.urllib.request,"urlopen") as request:
+            response = request.return_value.__enter__.return_value
+            response.status = 200
+            response.geturl.return_value = DAEMON.RCG_ICS
+            response.read.return_value = self.cal.replace("Schaumburg","Schau\n mburg").encode()
+            result = self.scrape(self.rcg,{DAEMON.RCG_SITE:self.home})
+            request.assert_called_once_with(DAEMON.RCG_ICS,timeout=15)
+            self.assertEqual([(r["event_date"],r["start_time"],r["buy_in"]) for r in result["records"]],
+                             [("2027-01-11","1:00PM",60),("2027-01-11","5:00PM",125)])
+            self.assertEqual(result["complete_sources"],[])
+            response.geturl.return_value="https://example.org"
+            self.assertFalse(self.scrape(self.rcg,{DAEMON.RCG_SITE:self.home})["records"])
+            self.assertFalse(DAEMON.rcg_public_calendar(self.home.replace("iframe","div")))
+
+    def test_rcg_rejects_rotated_cancelled_conflicting_stale_and_unknown_days(self):
+        changed = self.event.replace("700 National Pkwy","700 S Barrington Rd",1)
+        for invalid in [self.cal.replace("CONFIRMED","CANCELLED"),self.cal.replace(self.event,changed),
+                        self.cal.replace(self.event,self.event+changed),self.cal.replace("2027","2022"),
+                        self.cal.replace("DTEND","END"),self.cal.replace("LOCATION","NOT_LOCATION"),
+                        self.cal.replace("National Parkway","National Drive"),self.cal.replace("IL 60173","IN 60173")]:
+            self.assertEqual(DAEMON.rcg_calendar_rows(self.rcg,self.batch,self.home,invalid,self.today),[])
+        self.assertFalse(DAEMON.rcg_calendar_rows(self.rcg,self.batch,"",self.cal,self.today))
+        tuesday = self.cal.replace("20270112","20270113").replace("20270111","20270112")
+        self.assertEqual([r["buy_in"] for r in DAEMON.rcg_calendar_rows(self.rcg,self.batch,self.home,tuesday,self.today)],[60])
+
+    def test_ccg_requires_the_event_address_date_and_tournament_section(self):
+        link = DAEMON.CCG_EVENTS+"delta-marriott-hotel-willowbrook-17/"
+        address = "7800 Kingery Hwy Willowbrook, IL"
+        listing = f'<a href="{link}">{address}</a>'
+        event = {"@type":"Event","eventStatus":"https://schema.org/EventScheduled","url":link,
+                 "startDate":"2027-01-9T14:00-06:00","location":[{"address":{"streetAddress":address}}]}
+        body = ('<script type="application/ld+json">'+json.dumps(event)+'</script>'
+                '<div class="eventon_desc_in"><p>Event Location: '+address+'</p>'
+                '<strong>MULTI-TABLE TOURNAMENT SCHEDULE:</strong>All tournaments are No-Limit Holdem unless otherwise noted'
+                '<p><strong>2:00PM: $20 EARLY BIRD</strong><br />$5 add on'
+                '<p><strong>3:00PM $150 PLO DEEPSTACK<br />($125+$25)</strong></div>')
+        result = self.scrape(self.ccg,{DAEMON.CCG_EVENTS:listing,link:body})
+        self.assertEqual([(r["game_type"],r["buy_in"]) for r in result["records"]],[("NLH",20),("PLO",150)])
+        for wrong in [body.replace("7800","17800",1),body.replace("2027","2024"),
+                      body.replace("EventScheduled","EventCancelled"),body.replace("TOURNAMENT","CASH")]:
+            self.assertFalse(DAEMON.ccg_event_rows(self.ccg,self.batch,wrong,link,self.today))
+
+    def test_windy_calendar_waits_once_then_examines_available_links(self):
+        import asyncio
+        for failure in (None, TimeoutError()):
+            page = mock.Mock(wait_for_selector=mock.AsyncMock(side_effect=failure))
+            self.assertIs(asyncio.run(DAEMON.windy_calendar_page_action(page)), page)
+            page.wait_for_selector.assert_awaited_once_with(
+                'a[href*="/calendar/g-28-"]', state="attached", timeout=3500)
+        with mock.patch.object(DAEMON, "exact_event_page", return_value="<div></div>") as fetch:
+            result = self.scrape(self.windy, {})
+            self.assertIs(fetch.call_args_list[0].kwargs["page_action"], DAEMON.windy_calendar_page_action)
+            self.assertEqual(result["read_causes"]["windy_official_no_links"], 1)
+            self.assertFalse(result["valid_empty"])
+
+    def test_windy_rejections_are_bounded_and_do_not_record_external_content(self):
+        links = [DAEMON.WINDY_CALENDAR + f"/g-28-{n}_202611291800" for n in range(20)]
+        pages = {DAEMON.WINDY_CALENDAR: "".join(f'<a href="{link}">Game</a>' for link in links)}
+        pages.update({link: "Unknown markup never part of the diagnostic" for link in links})
+        result = self.scrape(self.windy, pages)
+        self.assertEqual(result["read_causes"]["windy_official_missing_fields"], 12)
+        self.assertNotIn("Unknown markup", str(result["read_causes"]))
+        self.assertTrue(DAEMON.venue_read_failed(result))
+
+    def test_windy_city_calendar_uses_explicit_buyin_and_exact_venue(self):
+        link = DAEMON.WINDY_CALENDAR+"/g-28-29b3nasdp03rs03osv0kd60cnr_202611291800"
+        page = ("Pot Limit Omaha Bounty Windy City Poker Championship Date 11.29.2026 12:00 pm - 6:00 pm "
+                "Location Marcus Cinema, 4201 W 167th St, Country Club Hills, IL 60478 Description "
+                "Pot Limit Omaha Buy-in: $115 Re-Buy: $65 Bounty: $25")
+        self.today=DAEMON.date(2026,11,20)
+        result=self.scrape(self.windy,{DAEMON.WINDY_CALENDAR:f'<a href="{link}">Omaha</a>',link:page})
+        self.assertEqual([(r["game_type"],r["buy_in"]) for r in result["records"]],[("PLO",115)])
+        for wrong in [page.replace("4201","4301"),page.replace("Hills","Hill"),page.replace("Buy-in","Addon")]:
+            self.assertIsNone(DAEMON.windy_event_row(self.windy,self.batch,wrong,link,self.today))
+
+    def test_pa_rotating_link_rechecks_day_price_time_and_full_street(self):
+        url = "https://www.pokeratlas.com/poker-room/windy-city-poker-crete/tournaments"
+        href = "/poker-tournament/windy-city-poker-country-club-hills-85-600pm-nl-holdem-uber-stack-poker-tournament?topid=242334-2026-12-19"
+        detail = "https://www.pokeratlas.com"+href
+        page = ('<script type="application/ld+json">{"@type":"Casino","name":"Windy City Poker Championship",'
+                '"address":{"addressRegion":"IL","addressLocality":"Crete"}}</script>'
+                '<section class="tournament-calendar"><td><h2>Saturday Dec 19, 2026</h2>'
+                f'<a class="tournament-link live" href="{href}"><b>6:00pm</b> $85NL</a></td></section>')
+        body = ("Saturday, December 19th 2026 6:00pm Late Reg: 8:40pm $85 No Limit Holdem "
+                "Windy City Poker Championship 4201 W. 167th Street Country Club Hills, IL 60478")
+        self.today=DAEMON.date(2026,12,15)
+        result=self.scrape(self.windy,{url:page,detail:body})
+        self.assertEqual([r["source_url"] for r in result["records"]],[detail])
+        for wrong, reason in [
+            (body.replace("19th","18th"), "slot_mismatch"),
+            (body.replace("4201","1450"), "address_mismatch"),
+            (body.replace("6:00pm","7:00pm"), "slot_mismatch"),
+            (body.replace("$85","$100"), "slot_mismatch"),
+            (body.replace("No Limit Holdem","Pot Limit Omaha"), "game_mismatch"),
+            (body + " Cancelled", "cancelled"),
+        ]:
+            rejected = self.scrape(self.windy,{url:page,detail:wrong})
+            self.assertFalse(rejected["records"])
+            self.assertEqual(rejected["read_causes"]["windy_pa_" + reason], 1)
+            self.assertTrue(DAEMON.venue_read_failed(rejected))
+
+    def test_rustlers_week_message_never_retires_later_tournaments(self):
+        url = "https://rustlersclub.cardopz.com/"
+        venue = {"id":2930,"name":"Rustlers Poker Club","state":"TX","city":"San Antonio","website":url}
+        page = "Rustlers Club San Antonio, TX 6436 NW Loop 410, San Antonio, TX No tournaments scheduled this week."
+        result = self.scrape(venue,{url:page})
+        self.assertEqual(result["official_site"]["observation"],"no_tournaments_this_week")
+        self.assertFalse(result["valid_empty"])
+        self.assertEqual(result["complete_sources"],[])
+        with mock.patch.object(DAEMON,"deactivate_stale_rows") as retire:
+            self.assertEqual(DAEMON.persist_confirmed_empty_schedules([result],self.batch),0)
+            retire.assert_not_called()
+
+
+
+    def test_follow_official_game_schedule_only_on_same_origin(self):
+        root = "https://thespeakeasycardroom.com/"
+        html = ('<a href="/schedule/">Game Schedule</a>'
+                '<a href="https://other.test/schedule">Game Schedule</a>')
+        self.assertEqual(DAEMON.official_schedule_links(html, root), [root + "schedule/"])
 
 
 if __name__ == "__main__":

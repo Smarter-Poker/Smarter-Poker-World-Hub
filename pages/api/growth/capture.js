@@ -36,12 +36,16 @@ import {
   ALLOWED_VERTICALS,
   assignAndBalanceMultiTableSeats,
   calculateCharityPlan,
+  classifyB2BDomainAndScore,
   detectEventMonthAndAnniversary,
   evaluateCaptureBotSignals,
+  generateCreatorCode,
   generateTableCode,
   normalizeGrowthLang,
   parseOptedInRosterText,
   slugifyCharityEvent,
+  toDbGrowthRoleType,
+  toDbGrowthVertical,
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import {
@@ -49,7 +53,10 @@ import {
   issueProgressiveCaptureToken,
 } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import { sendGrowthCaptureReceipt } from '../../../src/lib/growth/growthReceiptDelivery.server.mjs';
-import { broadcastTableWebPush } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  broadcastTableWebPush,
+  sendInstantOwnerWhaleAlert,
+} from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { submitToIndexNow } from '../../../src/lib/seo/indexingService.mjs';
 
 const ALLOWED_ROLES = new Set([
@@ -61,7 +68,10 @@ const ALLOWED_ROLES = new Set([
   'vendor_operator',
   'campus_organizer',
   'bar_league_host',
+  'bar_league_director',
+  'bar_owner',
   'dealer_ambassador',
+  'creator_partner',
   'sponsor',
   'player',
 ]);
@@ -69,7 +79,9 @@ const ALLOWED_ROLES = new Set([
 const ALLOWED_RECURRENCE = new Set(['none', 'weekly', 'biweekly', 'monthly']);
 const REF_CODE_RE = /^lf_[a-z0-9_]{4,32}$/i;
 const TABLE_CODE_RE = /^[A-Z]{2}-[A-Z0-9]{4,12}$/;
-const DEALER_CODE_RE = /^DEALER-[A-Z0-9]{4,12}$/i;
+const DEALER_CODE_RE = /^(?:DEALER|CREATOR)-[A-Z0-9]{4,12}$/i;
+const CREATOR_CODE_RE = /^CREATOR-[A-Z0-9]{4,12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function cleanStr(val, max = 160) {
   if (typeof val !== 'string') return null;
@@ -87,6 +99,113 @@ function cleanInt(val, min, max) {
 function cleanDealerCode(val) {
   const raw = String(val || '').trim().toUpperCase();
   return DEALER_CODE_RE.test(raw) ? raw : null;
+}
+
+function cleanCreatorCode(val) {
+  const raw = String(val || '').trim().toUpperCase();
+  return CREATOR_CODE_RE.test(raw) ? raw : null;
+}
+
+function sanitizeIlikeToken(raw) {
+  return String(raw || '')
+    .replace(/[%_,()'"\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+
+async function resolveAuthenticatedCaptureUser(req, adm) {
+  const authHeader = req?.headers?.authorization;
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) return null;
+  const jwt = authHeader.slice(7).trim();
+  if (jwt.length < 20 || typeof adm?.auth?.getUser !== 'function') return null;
+  try {
+    const { data, error } = await adm.auth.getUser(jwt);
+    if (!error && data?.user?.id) return data.user;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function matchPokerVenueForLead(adm, { organizationName, venueSlug, venueName, city, state }) {
+  try {
+    const cleanSlug = sanitizeIlikeToken(venueSlug).toLowerCase();
+    if (cleanSlug) {
+      const { data: slugRows, error: slugErr } = await adm
+        .from('poker_venues')
+        .select('id, name, slug, city, state')
+        .eq('is_active', true)
+        .eq('slug', cleanSlug)
+        .limit(1);
+      if (!slugErr && Array.isArray(slugRows) && slugRows.length > 0) {
+        return slugRows[0];
+      }
+    }
+
+    const nameToken = sanitizeIlikeToken(venueName || organizationName);
+    if (nameToken.length < 3) return null;
+
+    let q = adm
+      .from('poker_venues')
+      .select('id, name, slug, city, state')
+      .eq('is_active', true)
+      .ilike('name', `%${nameToken}%`)
+      .limit(5);
+
+    const stateToken = sanitizeIlikeToken(state).toUpperCase();
+    if (/^[A-Z]{2}$/.test(stateToken)) {
+      q = q.eq('state', stateToken);
+    }
+
+    const { data: candidates, error: candErr } = await q;
+    if (candErr || !Array.isArray(candidates) || candidates.length === 0) return null;
+
+    const cityLower = sanitizeIlikeToken(city).toLowerCase();
+    if (cityLower) {
+      const exactCity = candidates.find(
+        (v) => String(v.city || '').trim().toLowerCase() === cityLower
+      );
+      if (exactCity) return exactCity;
+    }
+    return candidates[0];
+  } catch {
+    return null;
+  }
+}
+
+async function ensureCreatorPartnerCardForUser(adm, { userId, displayName, city, state, preferredCode }) {
+  if (!userId) return preferredCode || generateCreatorCode();
+  try {
+    const { data: existing, error: exErr } = await adm
+      .from('growth_dealer_ambassadors')
+      .select('id, dealer_code')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!exErr && existing?.dealer_code) {
+      return existing.dealer_code;
+    }
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidate = attempt === 0 && CREATOR_CODE_RE.test(preferredCode || '')
+        ? preferredCode
+        : generateCreatorCode();
+      const { data: ins, error: insErr } = await adm
+        .from('growth_dealer_ambassadors')
+        .insert({
+          dealer_code: candidate,
+          user_id: userId,
+          display_name: cleanStr(displayName, 80) || 'Smarter.Poker Creator Partner',
+          home_city: cleanStr(city, 80),
+          home_state: cleanStr(state, 32),
+        })
+        .select('dealer_code')
+        .maybeSingle();
+      if (!insErr && ins?.dealer_code) return ins.dealer_code;
+    }
+  } catch {
+    /* fail-soft creator card mint */
+  }
+  return preferredCode || generateCreatorCode();
 }
 
 function cleanPrizeMode(val) {
@@ -292,6 +411,77 @@ export default async function handler(req, res) {
     }
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const skipOwnerAlert = Boolean(body.skipOwnerAlert);
+
+    // ── Action: Request 1-on-1 Club Commander Demo ──
+    if (body.action === 'request_commander_demo') {
+      const preferredWindow =
+        cleanStr(body.preferredWindow, 120) || 'Next Available 15-Minute Floor Walkthrough';
+      const tokenHash = body.captureToken ? hashProgressiveCaptureToken(body.captureToken) : null;
+      const rawLeadId = String(body.leadId || '').trim();
+      const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
+      const rawTableCode = String(body.tableCode || '').trim().toUpperCase();
+      const validTableCode = TABLE_CODE_RE.test(rawTableCode) ? rawTableCode : null;
+
+      if (!tokenHash && !validLeadId && !validTableCode) {
+        return res.status(400).json({ error: 'Provide captureToken, leadId, Or tableCode.' });
+      }
+
+      let demoQuery = adm
+        .from('growth_captured_leads')
+        .select(
+          'id, table_code, vertical, role_type, display_name, organization_name, email, phone_e164, city, state, expected_players, table_count, tool_config'
+        );
+      if (tokenHash) demoQuery = demoQuery.eq('capture_token_hash', tokenHash);
+      else if (validLeadId) demoQuery = demoQuery.eq('id', validLeadId);
+      else demoQuery = demoQuery.eq('table_code', validTableCode);
+
+      const { data: demoLead, error: demoFindErr } = await demoQuery.limit(1).maybeSingle();
+      if (demoFindErr || !demoLead) {
+        return res.status(404).json({ error: 'Lead Session Not Found For Demo Request.' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const existingTc =
+        demoLead.tool_config && typeof demoLead.tool_config === 'object' && !Array.isArray(demoLead.tool_config)
+          ? demoLead.tool_config
+          : {};
+      const nextTc = {
+        ...existingTc,
+        demoPreferredWindow: preferredWindow,
+        ...(skipOwnerAlert ? { demoRequestedAt: existingTc.demoRequestedAt || nowIso } : {}),
+      };
+
+      const { data: updDemo, error: updDemoErr } = await adm
+        .from('growth_captured_leads')
+        .update({
+          tool_config: nextTc,
+          updated_at: nowIso,
+        })
+        .eq('id', demoLead.id)
+        .select('id, table_code, tool_config')
+        .maybeSingle();
+
+      if (updDemoErr || !updDemo) {
+        return res.status(500).json({ error: 'Failed To Save Demo Request.' });
+      }
+
+      if (!skipOwnerAlert) {
+        await sendInstantOwnerWhaleAlert(
+          adm,
+          { ...demoLead, tool_config: nextTc },
+          { reason: 'commander_demo' }
+        ).catch(() => null);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        demoRequested: true,
+        leadId: updDemo.id,
+        tableCode: updDemo.table_code,
+        preferredWindow,
+      });
+    }
 
     // ── Action: Record viral post-capture table/buddy invites ──
     if (body.action === 'record_invite') {
@@ -702,7 +892,9 @@ export default async function handler(req, res) {
 
       const { data: lead, error: leadErr } = await adm
         .from('growth_captured_leads')
-        .select('id, vertical, table_code, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, tool_config')
+        .select(
+          'id, vertical, role_type, table_code, organization_name, city, state, email, phone_e164, sms_opt_in, contact_key, expected_players, table_count, converted_user_id, converted_at, dealer_referral_code, tool_config'
+        )
         .eq('capture_token_hash', tokenHash)
         .maybeSingle();
 
@@ -710,10 +902,23 @@ export default async function handler(req, res) {
         return res.status(404).json({ error: 'Capture Session Expired Or Not Found.' });
       }
 
-      const roleType = ALLOWED_ROLES.has(body.roleType) ? body.roleType : undefined;
+      const authedUser = await resolveAuthenticatedCaptureUser(req, adm);
+      const existingTc =
+        lead.tool_config && typeof lead.tool_config === 'object' && !Array.isArray(lead.tool_config)
+          ? lead.tool_config
+          : {};
+      const logicalVertical =
+        existingTc.verticalSubtype === 'creators' || body.vertical === 'creators'
+          ? 'creators'
+          : lead.vertical;
+
+      const requestedRole = ALLOWED_ROLES.has(body.roleType) ? body.roleType : undefined;
+      const dbRoleType = requestedRole ? toDbGrowthRoleType(requestedRole, logicalVertical) : undefined;
       const orgName = cleanStr(body.organizationName, 140) || lead.organization_name;
       const city = cleanStr(body.city, 80) || lead.city;
       const state = cleanStr(body.state, 32) || lead.state;
+      const expectedPlayersVal = cleanInt(body.expectedPlayers, 1, 100000) ?? lead.expected_players;
+      const tableCountVal = cleanInt(body.tableCount, 1, 2000) ?? lead.table_count;
       const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.eventDate || ''))
         ? String(body.eventDate)
         : null;
@@ -722,17 +927,77 @@ export default async function handler(req, res) {
         : detectEventMonthAndAnniversary(String(body.notes || ''), cleanInt(body.eventMonth, 1, 12)).eventMonth;
 
       const prizeMode = cleanPrizeMode(body.prizeMode);
-      const dealerReferralCode = cleanDealerCode(body.dealerReferralCode);
+      const creatorReferralInput = cleanCreatorCode(body.creatorReferralCode || body.creatorCode);
+      const dealerReferralCode =
+        creatorReferralInput || cleanDealerCode(body.dealerReferralCode);
       const maxSeats = cleanInt(body.maxSeats, 2, 2000);
       const recurrenceRule = ALLOWED_RECURRENCE.has(body.recurrenceRule) ? body.recurrenceRule : undefined;
       const recurrenceWeekday = cleanInt(body.recurrenceWeekday, 0, 6);
 
+      const matchedVenue = await matchPokerVenueForLead(adm, {
+        organizationName: orgName,
+        venueSlug: body.venueSlug,
+        venueName: body.venueName,
+        city,
+        state,
+      });
+
+      const b2bScore = classifyB2BDomainAndScore({
+        email: lead.email,
+        vertical: logicalVertical,
+        roleType: requestedRole || existingTc.roleSubtype || lead.role_type,
+        organizationName: orgName,
+        expectedPlayers: expectedPlayersVal,
+        tableCount: tableCountVal,
+        stepCompleted: 2,
+        matchedVenue: matchedVenue || (existingTc.matchedVenueName ? { name: existingTc.matchedVenueName } : null),
+      });
+
+      let creatorCode = existingTc.creatorCode || null;
+      if (logicalVertical === 'creators') {
+        creatorCode = await ensureCreatorPartnerCardForUser(adm, {
+          userId: authedUser?.id || lead.converted_user_id || null,
+          displayName: cleanStr(body.displayName, 120) || orgName,
+          city,
+          state,
+          preferredCode:
+            creatorCode ||
+            (CREATOR_CODE_RE.test(lead.dealer_referral_code || '') ? lead.dealer_referral_code : null),
+        });
+      }
+
+      const calculatorPayload =
+        body.calculatorPayload && typeof body.calculatorPayload === 'object' && !Array.isArray(body.calculatorPayload)
+          ? body.calculatorPayload
+          : existingTc.calculatorPayload || null;
+
       const mergedConfig =
         body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-          ? { ...(lead.tool_config || {}), ...body.toolConfig }
-          : { ...(lead.tool_config || {}) };
+          ? { ...existingTc, ...body.toolConfig }
+          : { ...existingTc };
       if (body.prizeMode) mergedConfig.prizeMode = prizeMode;
+      if (logicalVertical === 'creators') mergedConfig.verticalSubtype = 'creators';
+      if (requestedRole === 'creator_partner' || logicalVertical === 'creators') {
+        mergedConfig.roleSubtype = 'creator_partner';
+      }
+      mergedConfig.emailDomain = b2bScore.emailDomain;
+      mergedConfig.b2bDomainTier = b2bScore.b2bDomainTier;
+      mergedConfig.whaleScore = b2bScore.whaleScore;
+      if (matchedVenue?.id != null) mergedConfig.matchedVenueId = String(matchedVenue.id);
+      if (matchedVenue?.name) mergedConfig.matchedVenueName = matchedVenue.name;
+      if (creatorCode || creatorReferralInput) {
+        mergedConfig.creatorCode = creatorCode || creatorReferralInput;
+      }
+      if (calculatorPayload) mergedConfig.calculatorPayload = calculatorPayload;
+      if (body.channelHandle) mergedConfig.channelHandle = cleanStr(body.channelHandle, 80);
+      if (body.channelUrl) mergedConfig.channelUrl = cleanStr(body.channelUrl, 240);
+      if (body.primaryPlatform) mergedConfig.primaryPlatform = cleanStr(body.primaryPlatform, 40);
+      if (body.audienceSizeBucket) mergedConfig.audienceSizeBucket = cleanStr(body.audienceSizeBucket, 40);
+      if (!mergedConfig.triageStatus) {
+        mergedConfig.triageStatus = authedUser?.id || lead.converted_user_id ? 'converted' : 'new';
+      }
 
+      const nowIso = new Date().toISOString();
       const patch = {
         step_completed: 2,
         display_name: cleanStr(body.displayName, 120) ?? undefined,
@@ -746,22 +1011,26 @@ export default async function handler(req, res) {
         event_month: derivedMonth ?? undefined,
         preferred_game: cleanStr(body.preferredGame, 60) ?? undefined,
         tool_config: mergedConfig,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       };
-      if (roleType) patch.role_type = roleType;
+      if (dbRoleType) patch.role_type = dbRoleType;
       if (body.language !== undefined) patch.language = normalizeGrowthLang(body.language);
-      if (dealerReferralCode) patch.dealer_referral_code = dealerReferralCode;
+      if (creatorCode || dealerReferralCode) patch.dealer_referral_code = creatorCode || dealerReferralCode;
       if (maxSeats !== null) patch.max_seats = maxSeats;
       if (recurrenceRule) patch.recurrence_rule = recurrenceRule;
       if (recurrenceWeekday !== null) patch.recurrence_weekday = recurrenceWeekday;
       if (typeof body.smsOptIn === 'boolean') patch.sms_opt_in = body.smsOptIn;
       if (typeof body.onlineOptIn === 'boolean') patch.online_opt_in = body.onlineOptIn;
+      if (authedUser?.id && !lead.converted_user_id) {
+        patch.converted_user_id = authedUser.id;
+        patch.converted_at = lead.converted_at || nowIso;
+      }
 
       const { data: updated, error: updErr } = await adm
         .from('growth_captured_leads')
         .update(patch)
         .eq('id', lead.id)
-        .select('id, vertical, table_code, step_completed, organization_name, city, state, sms_opt_in')
+        .select('id, vertical, table_code, step_completed, organization_name, city, state, sms_opt_in, converted_user_id')
         .maybeSingle();
 
       if (updErr || !updated) {
@@ -880,11 +1149,25 @@ export default async function handler(req, res) {
         ]);
       }
 
+      if (!skipOwnerAlert && b2bScore.isWhaleAlertEligible) {
+        await sendInstantOwnerWhaleAlert(
+          adm,
+          { ...lead, ...updated, tool_config: mergedConfig },
+          { reason: 'new_whale_capture' }
+        ).catch(() => null);
+      }
+
       return res.status(200).json({
         ok: true,
         leadId: updated.id,
         tableCode: updated.table_code,
+        vertical: logicalVertical,
         stepCompleted: 2,
+        whaleScore: b2bScore.whaleScore,
+        b2bDomainTier: b2bScore.b2bDomainTier,
+        matchedVenueName: matchedVenue?.name || mergedConfig.matchedVenueName || null,
+        creatorCode: creatorCode || null,
+        fastUnlocked: Boolean(updated.converted_user_id),
         tableTentUrl: `/table-tent/${updated.table_code}`,
         tableScanUrl: `/table-scan/${updated.table_code}`,
         charityEventUrl: charityPage ? `/charity/${charityPage.slug}` : null,
@@ -904,7 +1187,8 @@ export default async function handler(req, res) {
       });
     }
 
-    const vertical = ALLOWED_VERTICALS.includes(body.vertical) ? body.vertical : 'home_games';
+    const logicalVertical = ALLOWED_VERTICALS.includes(body.vertical) ? body.vertical : 'home_games';
+    const dbVertical = toDbGrowthVertical(logicalVertical);
     const language = normalizeGrowthLang(body.language);
     const contact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
     if (!contact.ok) {
@@ -935,11 +1219,15 @@ export default async function handler(req, res) {
       }
     }
 
-    // Preserve table_code if this contact already captured in this vertical
+    const authedUser = await resolveAuthenticatedCaptureUser(req, adm);
+
+    // Preserve table_code if this contact already captured in this DB vertical
     const { data: existingLead, error: exErr } = await adm
       .from('growth_captured_leads')
-      .select('id, table_code, step_completed, invite_count, seat_status, receipt_sent_at')
-      .eq('vertical', vertical)
+      .select(
+        'id, table_code, step_completed, invite_count, seat_status, receipt_sent_at, converted_user_id, converted_at, dealer_referral_code, tool_config'
+      )
+      .eq('vertical', dbVertical)
       .eq('contact_key', contact.contactKey)
       .maybeSingle();
 
@@ -947,14 +1235,20 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Unable To Check Existing Lead Record.' });
     }
 
-    const tableCode = existingLead?.table_code || generateTableCode(vertical);
-    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(contact.contactKey, vertical);
-    const roleType = ALLOWED_ROLES.has(body.roleType) ? body.roleType : 'player';
+    const tableCode = existingLead?.table_code || generateTableCode(logicalVertical);
+    const { token: captureToken, tokenHash } = issueProgressiveCaptureToken(contact.contactKey, dbVertical);
+    const requestedRole = ALLOWED_ROLES.has(body.roleType)
+      ? body.roleType
+      : logicalVertical === 'creators'
+        ? 'creator_partner'
+        : 'player';
+    const dbRoleType = toDbGrowthRoleType(requestedRole, logicalVertical);
     const refCode = REF_CODE_RE.test(String(body.ref || '').trim()) ? String(body.ref).trim() : null;
     const rawParentCode = String(body.parentTableCode || '').trim().toUpperCase();
     const parentTableCode = TABLE_CODE_RE.test(rawParentCode) ? rawParentCode : null;
 
-    const dealerReferralCode = cleanDealerCode(body.dealerReferralCode);
+    const creatorReferralInput = cleanCreatorCode(body.creatorReferralCode || body.creatorCode);
+    const dealerReferralCode = creatorReferralInput || cleanDealerCode(body.dealerReferralCode);
     const maxSeats = cleanInt(body.maxSeats, 2, 2000) ?? 9;
     const recurrenceRule = ALLOWED_RECURRENCE.has(body.recurrenceRule) ? body.recurrenceRule : 'none';
     const recurrenceWeekday = cleanInt(body.recurrenceWeekday, 0, 6);
@@ -1004,34 +1298,109 @@ export default async function handler(req, res) {
 
     const city = cleanStr(body.city, 80);
     const state = cleanStr(body.state, 32);
+    const orgName = cleanStr(body.organizationName, 140);
+    const expectedPlayersVal = cleanInt(body.expectedPlayers, 1, 100000);
+    const tableCountVal = cleanInt(body.tableCount, 1, 2000);
+    const existingTc =
+      existingLead?.tool_config && typeof existingLead.tool_config === 'object' && !Array.isArray(existingLead.tool_config)
+        ? existingLead.tool_config
+        : {};
+
+    const matchedVenue = await matchPokerVenueForLead(adm, {
+      organizationName: orgName,
+      venueSlug: body.venueSlug,
+      venueName: body.venueName,
+      city,
+      state,
+    });
+
+    const effectiveStep = existingLead?.step_completed === 2 || authedUser?.id ? 2 : 1;
+    const b2bScore = classifyB2BDomainAndScore({
+      email: contact.email,
+      vertical: logicalVertical,
+      roleType: requestedRole,
+      organizationName: orgName,
+      expectedPlayers: expectedPlayersVal,
+      tableCount: tableCountVal,
+      stepCompleted: effectiveStep,
+      matchedVenue,
+    });
+
+    let creatorCode = existingTc.creatorCode || null;
+    if (logicalVertical === 'creators') {
+      creatorCode = await ensureCreatorPartnerCardForUser(adm, {
+        userId: authedUser?.id || existingLead?.converted_user_id || null,
+        displayName: cleanDisplayName || orgName,
+        city,
+        state,
+        preferredCode:
+          creatorCode ||
+          (CREATOR_CODE_RE.test(existingLead?.dealer_referral_code || '')
+            ? existingLead.dealer_referral_code
+            : null),
+      });
+    }
+
+    const calculatorPayload =
+      body.calculatorPayload && typeof body.calculatorPayload === 'object' && !Array.isArray(body.calculatorPayload)
+        ? body.calculatorPayload
+        : existingTc.calculatorPayload || null;
+
     const toolConfig =
       body.toolConfig && typeof body.toolConfig === 'object' && !Array.isArray(body.toolConfig)
-        ? { ...body.toolConfig }
-        : {};
+        ? { ...existingTc, ...body.toolConfig }
+        : { ...existingTc };
     if (body.prizeMode) toolConfig.prizeMode = prizeMode;
+    if (logicalVertical === 'creators') toolConfig.verticalSubtype = 'creators';
+    if (requestedRole === 'creator_partner' || logicalVertical === 'creators') {
+      toolConfig.roleSubtype = 'creator_partner';
+    }
+    toolConfig.emailDomain = b2bScore.emailDomain;
+    toolConfig.b2bDomainTier = b2bScore.b2bDomainTier;
+    toolConfig.whaleScore = b2bScore.whaleScore;
+    if (matchedVenue?.id != null) toolConfig.matchedVenueId = String(matchedVenue.id);
+    if (matchedVenue?.name) toolConfig.matchedVenueName = matchedVenue.name;
+    if (creatorCode || creatorReferralInput) {
+      toolConfig.creatorCode = creatorCode || creatorReferralInput;
+    }
+    if (calculatorPayload) toolConfig.calculatorPayload = calculatorPayload;
+    if (body.channelHandle) toolConfig.channelHandle = cleanStr(body.channelHandle, 80);
+    if (body.channelUrl) toolConfig.channelUrl = cleanStr(body.channelUrl, 240);
+    if (body.primaryPlatform) toolConfig.primaryPlatform = cleanStr(body.primaryPlatform, 40);
+    if (body.audienceSizeBucket) toolConfig.audienceSizeBucket = cleanStr(body.audienceSizeBucket, 40);
+    if (!toolConfig.triageStatus) {
+      toolConfig.triageStatus = authedUser?.id || existingLead?.converted_user_id ? 'converted' : 'new';
+    }
+
+    const nowIso = new Date().toISOString();
+    const convertedUserId = existingLead?.converted_user_id || authedUser?.id || null;
+    const convertedAt = existingLead?.converted_at || (authedUser?.id ? nowIso : null);
 
     const rowPayload = {
       capture_token_hash: tokenHash,
       table_code: tableCode,
-      vertical,
-      role_type: roleType,
+      vertical: dbVertical,
+      role_type: dbRoleType,
       language,
       email: contact.email,
       phone_e164: contact.phoneE164,
       contact_key: contact.contactKey,
       display_name: cleanDisplayName,
-      organization_name: cleanStr(body.organizationName, 140),
+      organization_name: orgName,
       city,
       state,
       postal_code: cleanStr(body.postalCode, 20),
+      ...(expectedPlayersVal !== null ? { expected_players: expectedPlayersVal } : {}),
+      ...(tableCountVal !== null ? { table_count: tableCountVal } : {}),
       preferred_game: cleanStr(body.preferredGame, 60),
       tool_config: toolConfig,
       sms_opt_in: Boolean(body.smsOptIn),
       online_opt_in: Boolean(body.onlineOptIn),
-      step_completed: existingLead?.step_completed === 2 ? 2 : 1,
+      step_completed: effectiveStep,
       source_ref_code: refCode,
       parent_table_code: parentTableCode,
-      dealer_referral_code: dealerReferralCode,
+      dealer_referral_code: creatorCode || dealerReferralCode || existingLead?.dealer_referral_code || null,
+      ...(convertedUserId ? { converted_user_id: convertedUserId, converted_at: convertedAt } : {}),
       max_seats: maxSeats,
       recurrence_rule: recurrenceRule,
       recurrence_weekday: recurrenceWeekday,
@@ -1047,13 +1416,15 @@ export default async function handler(req, res) {
       utm_campaign: cleanStr(body.utmCampaign, 120),
       utm_content: cleanStr(body.utmContent, 120),
       landing_path: cleanStr(body.landingPath, 200),
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
 
     const { data: savedLead, error: saveErr } = await adm
       .from('growth_captured_leads')
       .upsert(rowPayload, { onConflict: 'vertical,contact_key' })
-      .select('id, table_code, vertical, step_completed, invite_count, seat_status, assigned_table_number, assigned_seat_number')
+      .select(
+        'id, table_code, vertical, step_completed, invite_count, seat_status, assigned_table_number, assigned_seat_number, converted_user_id'
+      )
       .maybeSingle();
 
     if (saveErr || !savedLead) {
@@ -1105,7 +1476,7 @@ export default async function handler(req, res) {
       req,
       leadId: savedLead.id,
       step: 1,
-      vertical,
+      vertical: logicalVertical,
       email: contact.email,
       phoneE164: contact.phoneE164,
       smsOptIn: Boolean(body.smsOptIn),
@@ -1116,16 +1487,38 @@ export default async function handler(req, res) {
       existingLead,
     }).catch(() => null);
 
+    // Real-time owner whale alert (atomic DB lock + skipOwnerAlert guard for synthetic E2E probes)
+    if (!skipOwnerAlert && b2bScore.isWhaleAlertEligible && !parentTableCode) {
+      await sendInstantOwnerWhaleAlert(
+        adm,
+        {
+          ...rowPayload,
+          id: savedLead.id,
+          table_code: savedLead.table_code,
+        },
+        { reason: 'new_whale_capture' }
+      ).catch(() => null);
+    }
+
     return res.status(200).json({
       ok: true,
       leadId: savedLead.id,
       tableCode: savedLead.table_code,
+      vertical: logicalVertical,
       captureToken,
       stepCompleted: savedLead.step_completed,
       inviteCount: savedLead.invite_count || 0,
       seatStatus: savedLead.seat_status || seatStatus,
       assignedTableNumber: savedLead.assigned_table_number ?? assignedTableNumber,
       assignedSeatNumber: savedLead.assigned_seat_number ?? assignedSeatNumber,
+      whaleScore: b2bScore.whaleScore,
+      b2bDomainTier: b2bScore.b2bDomainTier,
+      emailDomain: b2bScore.emailDomain,
+      matchedVenueId: matchedVenue?.id != null ? String(matchedVenue.id) : null,
+      matchedVenueName: matchedVenue?.name || null,
+      creatorCode: creatorCode || null,
+      fastUnlocked: Boolean(savedLead.converted_user_id),
+      convertedUserId: savedLead.converted_user_id || null,
       tableTentUrl: `/table-tent/${savedLead.table_code}`,
       tableScanUrl: `/table-scan/${savedLead.table_code}`,
       demandSignal,

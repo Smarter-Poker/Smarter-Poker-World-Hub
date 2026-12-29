@@ -15,12 +15,14 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
 import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
+import GrowthContextualSeoBridge from '../../../src/components/growth/GrowthContextualSeoBridge';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import seoKitStyles from '../../../src/components/seo/SmarterSeoKit.module.css';
 import {
@@ -550,6 +552,13 @@ export default function USStatePokerDetailPage({
           </div>
         </section>
 
+        <GrowthContextualSeoBridge
+          kind="state"
+          stateCode={stateGuide.code}
+          stateName={stateGuide.name}
+          stateSlug={stateGuide.slug}
+        />
+
         <div style={{ margin: '24px 0' }}>
           <AiQuickAnswerBox
             label={`Quick Answer (2027) - ${stateGuide.name} Live Poker Rooms`}
@@ -565,6 +574,15 @@ export default function USStatePokerDetailPage({
             redirectPath={canonicalPath}
             headline={`Before You Go: Save ${stateGuide.name} Poker Rooms & 500 Free Diamonds`}
             subline={`Create Your Free Account To Track ${stateGuide.name} Cardrooms, Nightly Schedules & Join KINGS CLUB.`}
+          />
+          <NextStepSessionChain
+            heading={`More Ways To Play Poker In ${stateGuide.name}`}
+            steps={[
+              { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+              { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+              { href: '/poker-rooms', label: 'All U.S. Poker Rooms' },
+              { href: `/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=session-chain`, label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

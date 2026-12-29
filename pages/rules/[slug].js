@@ -19,6 +19,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import GrowthContextualSeoBridge from '../../src/components/growth/GrowthContextualSeoBridge';
 import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { resolveConceptToolBridge } from '../../src/lib/seo/conceptToolBridge.mjs';
@@ -585,6 +586,12 @@ function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
               ))}
             </div>
           </section>
+
+          <GrowthContextualSeoBridge
+            kind="rule"
+            ruleSlug={rule.slug}
+            ruleTitle={rule.title}
+          />
 
           <SmarterConversionCta
             eyebrow="Free Live Poker & GTO Account"

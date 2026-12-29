@@ -1065,7 +1065,20 @@ export function addTourSourceAttention(digest, health) {
  * stay 100% deterministic.
  */
 export async function loadGrowthPreSeasonAndDemand(sb, day) {
-    const empty = { upcomingCharityReminders: [], readyVenueClaims: [], capturedToday: 0 };
+    const empty = {
+        upcomingCharityReminders: [],
+        readyVenueClaims: [],
+        capturedToday: 0,
+        convertedToday: 0,
+        creatorPartners: [],
+        roiConversions: {
+            capturedToday: 0,
+            step2Today: 0,
+            convertedToday: 0,
+            creatorPartnersTotal: 0,
+            creatorReferredPlayers: 0,
+        },
+    };
     try {
         if (!sb || typeof sb.from !== 'function' || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
             return empty;
@@ -1130,10 +1143,82 @@ export async function loadGrowthPreSeasonAndDemand(sb, day) {
             capturedToday = 0;
         }
 
+        let step2Today = 0;
+        let convertedToday = 0;
+        try {
+            const [s2Res, convRes] = await Promise.all([
+                Promise.resolve()
+                    .then(() =>
+                        sb
+                            .from('growth_captured_leads')
+                            .select('id', { count: 'exact', head: true })
+                            .eq('step_completed', 2)
+                            .gte('created_at', fromIso)
+                            .lt('created_at', toIso)
+                    )
+                    .catch(() => ({ count: 0, error: null })),
+                Promise.resolve()
+                    .then(() =>
+                        sb
+                            .from('growth_captured_leads')
+                            .select('id', { count: 'exact', head: true })
+                            .gte('converted_at', fromIso)
+                            .lt('converted_at', toIso)
+                    )
+                    .catch(() => ({ count: 0, error: null })),
+            ]);
+            if (!s2Res?.error && Number.isFinite(Number(s2Res?.count))) {
+                step2Today = Math.max(0, Math.floor(Number(s2Res.count)));
+            }
+            if (!convRes?.error && Number.isFinite(Number(convRes?.count))) {
+                convertedToday = Math.max(0, Math.floor(Number(convRes.count)));
+            }
+        } catch {
+            step2Today = 0;
+            convertedToday = 0;
+        }
+
+        let creatorPartners = [];
+        try {
+            const qCreators = sb
+                .from('growth_dealer_ambassadors')
+                .select('id, dealer_code, display_name, referred_hosts_count, referred_players_count, referred_clubs_count')
+                .like('dealer_code', 'CREATOR-%')
+                .order('referred_players_count', { ascending: false })
+                .limit(10);
+            const resCreators = await qCreators;
+            if (!resCreators?.error && Array.isArray(resCreators?.data)) {
+                creatorPartners = resCreators.data.map((r) => ({
+                    id: r.id,
+                    creator_code: r.dealer_code,
+                    display_name: r.display_name,
+                    referred_hosts_count: Number(r.referred_hosts_count || 0),
+                    referred_players_count: Number(r.referred_players_count || 0),
+                    referred_clubs_count: Number(r.referred_clubs_count || 0),
+                }));
+            }
+        } catch {
+            creatorPartners = [];
+        }
+
+        const creatorReferredPlayers = creatorPartners.reduce(
+            (sum, c) => sum + Number(c.referred_players_count || 0),
+            0
+        );
+
         return {
             upcomingCharityReminders,
             readyVenueClaims,
             capturedToday,
+            convertedToday,
+            creatorPartners,
+            roiConversions: {
+                capturedToday,
+                step2Today,
+                convertedToday,
+                creatorPartnersTotal: creatorPartners.length,
+                creatorReferredPlayers,
+            },
         };
     } catch {
         return empty;
@@ -1500,6 +1585,8 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
         const growthLeadSummary = await loadGrowthPreSeasonAndDemand(sb, day);
         if (
             growthLeadSummary.capturedToday > 0 ||
+            growthLeadSummary.convertedToday > 0 ||
+            growthLeadSummary.creatorPartners.length > 0 ||
             growthLeadSummary.upcomingCharityReminders.length > 0 ||
             growthLeadSummary.readyVenueClaims.length > 0
         ) {

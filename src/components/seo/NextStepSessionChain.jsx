@@ -60,7 +60,7 @@ export default function NextStepSessionChain({
           text-decoration: none;
         }
         .sp-next-step-chain :global(.sp-next-step-primary) {
-          background: #0284c7;
+          background: #0369a1;
           border-color: #38bdf8;
           color: #ffffff;
         }

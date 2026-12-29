@@ -112,6 +112,8 @@ export function databaseTourStops(rows, tours) {
       && (!/^[a-f0-9]{64}$/i.test(String(row.scrape_html_hash || ''))
         || row.scrape_script !== 'tour_stealth_scraper.py')) continue;
     const source = row.source_url || row.scrape_url;
+    if (row.tour_code === 'CLUBWPTG' && source === 'https://www.worldpokertour.com/article/everything-you-need-to-know-about-the-clubwpt-gold-5m-freeroll/'
+        && row.data_quality === 'scraped_inferred') continue;
     const sourceHost = host(source);
     const primaryHosts = [tour.official_website, tour.schedule_url, ...(tour.alternate_urls || [])]
       .map(host).filter(Boolean);
@@ -119,7 +121,14 @@ export function databaseTourStops(rows, tours) {
     // These three championships publish their dated flights in one host-venue PDF.
     const venueSchedule = ['WPT', 'WPTPRIME', 'CLUBWPTG'].includes(row.tour_code)
       && /^https:\/\/cdn\.wynnresorts\.com\/image\/upload\/v[0-9]+\/visitwynn_pdfs_files\/Poker\/WPT\/WPT_World_Championship_Schedule\.pdf$/.test(source);
-    if (!primarySource && !venueSchedule) continue;
+    // The companion terms PDF is evidence only for the two named
+    // championships, with the host venue and full date pair present.
+    const venueTerms = /^https:\/\/cdn\.wynnresorts\.com\/image\/upload\/v[0-9]+\/visitwynn_pdfs_files\/Poker\/WPT\/WPT_World_Championship_Structures\.pdf$/.test(source)
+      && ((row.tour_code === 'WPTPRIME' && row.stop_name === 'WPT Prime Championship')
+        || (row.tour_code === 'CLUBWPTG' && row.stop_name === 'Super Gold Million Mystery Bounty'))
+      && row.stop_venue === 'Wynn Las Vegas' && row.stop_city === 'Las Vegas' && row.stop_state === 'NV'
+      && day(row.stop_start_date) && day(row.stop_end_date);
+    if (!primarySource && !venueSchedule && !venueTerms) continue;
     const observed = Date.parse(row.scrape_timestamp || '');
     if (!Number.isFinite(observed)) continue;
     const start = day(row.stop_start_date || row.start_date);

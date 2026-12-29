@@ -73,6 +73,18 @@ test('commanderTournamentBridge: mapCommanderTournamentRow enforces broadcast, t
   assert.ok(SERVABLE_COMMANDER_TOURNAMENT_STATUSES.includes('registering'));
 });
 
+test('Commander tournaments keep the venue logo and never present a profile photo as a logo', () => {
+  const event = { id: 'event-1', venue_id: 2286, scheduled_start: '2026-12-20T01:00:00Z', broadcast_to_smarter: true };
+  const venue = { id: 2286, timezone: 'America/Chicago', profile_photo_url: '/images/room-photo.jpg' };
+  const logo = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/venue-logos/2286-351d5a96.png';
+  assert.equal(mapCommanderTournamentRow(event, { ...venue, logo_url: logo }).logo_url, logo);
+  for (const logo_url of [undefined, null, '']) {
+    const mapped = mapCommanderTournamentRow(event, { ...venue, logo_url });
+    assert.equal(mapped.logo_url, null);
+    assert.equal(Object.hasOwn(mapped, 'profile_photo_url'), false);
+  }
+});
+
 test('commanderTournamentBridge: fetchCommanderTournamentsForPnm filters out unlisted/suppressed venues and propagates errors as degraded', async () => {
   const makeMockSupabase = ({ tData, tErr = null, vData, vErr = null }) => ({
     from(table) {
