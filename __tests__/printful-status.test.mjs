@@ -110,6 +110,8 @@ test('garment reconciliation uses store-bound GETs and maps each size without ac
   await assert.rejects(readGarmentOptions(item, 'performance', {}, fetchFor()), /access missing/);
   await assert.rejects(readGarmentOptions(item, 'performance', ENV, fetchFor()), /store configuration/);
   assert.equal(calls.length, 2);
+  assert.deepEqual((await read({ name: 'Original Steel / L', product: { name: 'Tee (Navy / L)' } }))[0], option);
+  await assert.rejects(read({ name: 'Original Steel / L' }), /Conflicting/);
   assert.equal(calls[0].init.method, 'GET');
   assert.equal(calls[0].init.headers['X-PF-Store-Id'], '18845008');
   assert.equal(option.color, 'Dry Fit - Navy');

@@ -200,7 +200,7 @@ async function readGarmentOptions(item, group, env = process.env, fetchImpl = gl
     // A custom title can omit the size. The underlying catalog garment carries it.
     const catalog = String(option.product?.name || '').match(/\(([^()]+) \/ ([^()]+)\)$/);
     const size = String(option.size || (parts.length > 1 ? parts.at(-1) : catalog?.[2]) || '').trim();
-    const color = String(option.color || parts.at(-2) || catalog?.[1] || '').trim();
+    const color = String(option.color || catalog?.[1] || (parts.length >= 3 ? parts.at(-2) : '') || '').trim();
     const external = String(option.external_id || '');
     const key = color + '/' + size;
     if (Number(option.sync_product_id) !== product || option.synced !== true ||
