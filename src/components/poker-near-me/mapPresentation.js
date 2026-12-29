@@ -1,3 +1,4 @@
+import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 import { escapeHtml, getOpenStatus } from './pnm-utils.js';
 import { openNativeMaps } from '../../utils/openNativeMaps.js';
@@ -86,7 +87,7 @@ export function installPokerMapImageFallbacks(doc = typeof document !== 'undefin
 
 installPokerMapImageFallbacks();
 const SIGNATURE_FIELDS = Object.freeze([
-  'id', 'name', 'latitude', 'longitude', 'venue_type', 'tour_code', 'tour_name', 'is_running',
+  'id', 'name', 'latitude', 'longitude', 'lat', 'lng', 'venue_type', 'tour_code', 'tour_name', 'is_running',
   'logo_url', 'avatar_url', 'profile_photo_url', 'cover_photo_url', 'image_url', 'trust_score',
   'hours', 'hours_weekday', 'address', 'city', 'state', 'phone', 'website', 'detailUrl',
   'stop_name', 'stop_venue', 'dates', 'host_venue_name', 'host_venue_logo_url', 'social_page_id',
@@ -330,7 +331,7 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const distance = Number.isFinite(venue?._distanceMi)
     ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}</span>`
     : '';
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button>${venue?.venue_type === 'home_game' ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude)}" data-lng="${Number(venue?.longitude)}">Directions</button>`}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button>${venue?.venue_type === 'home_game' ? '<span>General Location · Contact Host For Address</span>' : `<button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button>`}${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
   return paintedMapDossier(body, { accent: theme.fill, compact });
 }
 
@@ -345,7 +346,7 @@ export function buildPokerTourPopupHtml(venue, options = {}) {
   const logo = escapeHtml(venueLogo(venue));
   const tourPath = escapeHtml(`/hub/tours/${encodeURIComponent(venue?.tour_code || '')}`);
   const address = encodeURIComponent(`${venue?.city || ''}, ${venue?.state || ''}`);
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${code}</span><span class="pnm-map-dossier__signal pnm-map-dossier__signal--${venue?.is_running ? 'open' : 'upcoming'}">${venue?.is_running ? 'In Progress' : 'Upcoming'}</span></div><p class="pnm-map-dossier__stop">${stop}</p>${venue?.dates ? `<p class="pnm-map-dossier__dates">${escapeHtml(venue.dates)}</p>` : ''}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${tourPath}" data-title="${name}">View Tour</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude)}" data-lng="${Number(venue?.longitude)}">Directions</button></div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine">${identityImage(logo)}</span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${code}</span><span class="pnm-map-dossier__signal pnm-map-dossier__signal--${venue?.is_running ? 'open' : 'upcoming'}">${venue?.is_running ? 'In Progress' : 'Upcoming'}</span></div><p class="pnm-map-dossier__stop">${stop}</p>${venue?.dates ? `<p class="pnm-map-dossier__dates">${escapeHtml(venue.dates)}</p>` : ''}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${tourPath}" data-title="${name}">View Tour</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude ?? venue?.lat)}" data-lng="${Number(venue?.longitude ?? venue?.lng)}">Directions</button></div>`;
   return paintedMapDossier(body, { accent: color, compact, kind: 'tour' });
 }
 
@@ -575,10 +576,12 @@ export function createPokerPopupClickHandler({ onOpenDetails } = {}) {
     if (directions) {
       event.preventDefault();
       event.stopPropagation();
+      const coords = toLeafletLatLng(directions.getAttribute('data-lat'), directions.getAttribute('data-lng'));
+      if (!coords) return;
       openNativeMaps({
         address: decodeURIComponent(directions.getAttribute('data-addr') || ''),
-        lat: Number.parseFloat(directions.getAttribute('data-lat')),
-        lng: Number.parseFloat(directions.getAttribute('data-lng')),
+        lat: coords[0],
+        lng: coords[1],
         mode: 'directions',
       });
       return;
@@ -594,7 +597,7 @@ export function createPokerPopupClickHandler({ onOpenDetails } = {}) {
 
 export function createPokerVenueGeographySignature(venues, { userLocation, radiusMiles } = {}) {
   const coordinates = (venues || [])
-    .map((venue) => `${venue?.id || venue?.name || ''}:${venue?.latitude},${venue?.longitude}`)
+    .map((venue) => `${venue?.id || venue?.name || ''}:${venue?.latitude ?? venue?.lat},${venue?.longitude ?? venue?.lng}`)
     .sort()
     .join('|');
   return [coordinates, userLocation ? `${userLocation.lat},${userLocation.lng}` : '', radiusMiles ?? ''].join('#');

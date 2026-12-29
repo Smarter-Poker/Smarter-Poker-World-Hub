@@ -1,3 +1,5 @@
+import { describeLateRegWindow } from './tournamentValue.mjs';
+
 /**
  * Poker Near Me — Tournament Decision Intelligence & Natural-Language Query Parser
  * Pure, deterministic helpers shared across Daily Tournaments, Events Calendar, and Compare.
@@ -257,117 +259,11 @@ export function computeStructureScore(t) {
   return { score: clamped, label };
 }
 
-/**
- * Parse a "7:00 PM" / "19:00" start time into minutes since midnight.
- */
-function parseMinutesOfDay(timeStr) {
-  if (!timeStr) return null;
-  const s = String(timeStr).trim().toUpperCase();
-  const m12 = s.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/);
-  if (m12) {
-    let h = parseInt(m12[1], 10);
-    const min = m12[2] ? parseInt(m12[2], 10) : 0;
-    if (h < 1 || h > 12 || min < 0 || min > 59) return null;
-    if (m12[3] === 'PM' && h !== 12) h += 12;
-    if (m12[3] === 'AM' && h === 12) h = 0;
-    return h * 60 + min;
-  }
-  const m24 = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-  if (m24) {
-    const h = parseInt(m24[1], 10);
-    const min = parseInt(m24[2], 10);
-    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
-    return h * 60 + min;
-  }
-  return null;
-}
-
-/**
- * Parse late registration window into minutes after start_time.
- */
-function parseLateRegMinutes(lateReg, levelDurationMinutes) {
-  if (lateReg == null) return null;
-  const s = String(lateReg).trim().toLowerCase();
-  if (!s) return null;
-  const lvlMatch = s.match(/(?:lvl|level|through\s+level|thru\s+level|thru\s+lvl|reg\s+thru\s+lvl)\s*(\d{1,2})\b/i)
-    || s.match(/\b(\d{1,2})\s*levels?\b/i);
-  if (lvlMatch) {
-    const lvls = parseInt(lvlMatch[1], 10);
-    const perLvl = Number(levelDurationMinutes) > 0 ? Number(levelDurationMinutes) : 20;
-    if (lvls > 0 && lvls <= 24) return lvls * perLvl;
-  }
-  const hrMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
-  if (hrMatch) return Math.round(parseFloat(hrMatch[1]) * 60);
-  const minMatch = s.match(/(\d{1,3})\s*(?:m|min|mins|minute|minutes)\b/);
-  if (minMatch) return parseInt(minMatch[1], 10);
-  if (/^\d{1,2}$/.test(s)) {
-    const lvls = parseInt(s, 10);
-    const perLvl = Number(levelDurationMinutes) > 0 ? Number(levelDurationMinutes) : 20;
-    if (lvls > 0 && lvls <= 24) return lvls * perLvl;
-  }
-  return null;
-}
-
-/**
- * Compute real-time late-registration / upcoming status badge for today's tournaments.
- * Returns null if start_time is unparseable or event is outside the actionable window.
- */
+/** Compact status for a time lookup, using the same venue clock as the cards. */
 export function computeLateRegStatus(t, nowDate = new Date(), timezone = null) {
-  if (!t || !t.start_time) return null;
-  const startMin = parseMinutesOfDay(t.start_time);
-  if (startMin == null) return null;
-
-  let nowMin = null;
-  const safeNow = nowDate instanceof Date && Number.isFinite(nowDate.getTime()) ? nowDate : new Date();
-  if (timezone) {
-    try {
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: timezone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).formatToParts(safeNow);
-      const h = Number(parts.find((p) => p.type === 'hour')?.value);
-      const m = Number(parts.find((p) => p.type === 'minute')?.value);
-      if (Number.isFinite(h) && Number.isFinite(m)) nowMin = h * 60 + m;
-    } catch {
-      nowMin = null;
-    }
-  }
-  if (nowMin == null) {
-    nowMin = safeNow.getHours() * 60 + safeNow.getMinutes();
-  }
-
-  let diffToStart = startMin - nowMin;
-  // Normalize across midnight boundary (e.g. 11:30 PM start checked at 12:15 AM -> -45m)
-  if (diffToStart > 720) diffToStart -= 1440;
-  else if (diffToStart < -720) diffToStart += 1440;
-  if (diffToStart > 0 && diffToStart <= 120) {
-    return {
-      state: 'starting_soon',
-      minutesRemaining: diffToStart,
-      label: diffToStart >= 60
-        ? `Starts In ${Math.floor(diffToStart / 60)}h ${diffToStart % 60}m`
-        : `Starts In ${diffToStart}m`,
-    };
-  }
-
-  if (diffToStart <= 0) {
-    const lateRegMins = parseLateRegMinutes(t.late_registration, t.level_duration_minutes);
-    if (lateRegMins != null) {
-      const regLeft = lateRegMins + diffToStart;
-      if (regLeft > 0) {
-        return {
-          state: 'late_reg_open',
-          minutesRemaining: regLeft,
-          label: regLeft >= 60
-            ? `Late Reg Open · ${Math.floor(regLeft / 60)}h ${regLeft % 60}m Left`
-            : `Late Reg Open · ${regLeft}m Left`,
-        };
-      }
-    }
-  }
-  return null;
+  const win = describeLateRegWindow(t, timezone, nowDate, {allowUndated:true});
+  if (win.status !== 'late_reg_open' && !(win.status === 'starting_soon' && win.minutesRemaining <= 120)) return null;
+  return {state:win.status, minutesRemaining:win.minutesRemaining, label:win.label};
 }
 
 /**

@@ -89,3 +89,33 @@ export function saveManualRadius(value, target = window, account) {
   ]);
   target.dispatchEvent(new Event(AREA_EVENT));
 }
+
+// Bookmarks are explicit device-local choices. Do not keep a history of pins.
+const bookmarkKey = account => 'pnm:area-bookmarks:v1:' + (account || 'guest');
+function bookmark(point) {
+  const name = typeof point?.name === 'string' ? point.name.trim().replace(/\s+/g,' ') : '';
+  if (!name || name.length > 32 || !isManualPoint(point) || !validMiles(point.radius)) return null;
+  if (point.source === 'zip' && !/^\d{5}$/.test(point.label)) return null;
+  return {name, source:point.source, lat:point.lat, lng:point.lng, radius:point.radius,
+    label:point.source === 'zip' ? point.label : 'Dropped Pin',
+    state:/^[A-Z]{2}$/.test(point.state) ? point.state : ''};
+}
+
+export function savedAreas(store, account) {
+  const list = stored(store, bookmarkKey(account));
+  return Array.isArray(list) ? list.map(bookmark).filter(Boolean).slice(0,12) : [];
+}
+
+export function editSavedArea(store, account, name, point) {
+  const list = savedAreas(store, account);
+  const next = point ? bookmark({...point,name}) : null;
+  if (point && (!next || (point.account != null && point.account !== account)))
+    throw new Error('Choose An Area And A Name First.');
+  const key = (next?.name || name).toLowerCase();
+  const rest = list.filter(item => item.name.toLowerCase() !== key);
+  if (next && rest.length !== list.length) throw new Error('Choose Another Name.');
+  if (next && rest.length >= 12) throw new Error('Remove A Saved Area First.');
+  if (next) rest.unshift(next);
+  store.setItem(bookmarkKey(account),JSON.stringify(rest));
+  return rest;
+}

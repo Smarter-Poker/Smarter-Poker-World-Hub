@@ -6,7 +6,8 @@ import React, { useEffect, useState } from 'react';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import NextStartingEventBanner from './NextStartingEventBanner';
-import { computeEntriesToCover, describeLateRegWindow } from '../../lib/poker-near-me/tournamentValue.mjs';
+import TournamentFormatSelect from './TournamentFormatSelect';
+import { matchesTournamentFormat, registrationLabel, computeEntriesToCover, describeLateRegWindow } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PAGE_SIZE = 50;
@@ -60,11 +61,18 @@ export default function DailyTournamentsTabPanel({
     const dtMinBuyin = filters.hubDailyMinBuyin || '';
     const dtMaxBuyin = filters.hubDailyMaxBuyin || '';
     const dtMinGtd = filters.hubDailyMinGtd || '';
+    const [formatFilter, setFormatFilter] = useState('all');
     const dtSort = filters.hubDailySort || 'time';
-    const [nowTick, setNowTick] = useState(() => new Date());
+    const [nowTick, setNowTick] = useState(null);
     useEffect(() => {
-        const timer = setInterval(() => setNowTick(new Date()), 60000);
-        return () => clearInterval(timer);
+        const refreshClock = () => setNowTick(new Date());
+        refreshClock();
+        const timer = setInterval(refreshClock, 60000);
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', refreshClock);
+        return () => {
+            clearInterval(timer);
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', refreshClock);
+        };
     }, []);
 
     // UX FIX: the list used to be hard-capped at 50 with no way to reach the rest,
@@ -99,7 +107,7 @@ export default function DailyTournamentsTabPanel({
     // Filter changes re-slice the list from the top
     React.useEffect(() => {
         setRenderLimit(PAGE_SIZE);
-    }, [dtGameType, dtMinBuyin, dtMaxBuyin, dtMinGtd, dtSort]);
+    }, [formatFilter, dtGameType, dtMinBuyin, dtMaxBuyin, dtMinGtd, dtSort]);
 
     const selectDay = (day) => {
         // Re-tapping the day already on screen refetches the same URL, which the PNM API
@@ -123,12 +131,13 @@ export default function DailyTournamentsTabPanel({
         filtered = filtered.filter(t => {
             const gt = (t.game_type || '').toLowerCase();
             if (dtGameType === 'nlh') return gt.includes('nlh') || gt.includes('hold') || gt.includes('holdem') || gt === 'no limit holdem';
-            if (dtGameType === 'plo') return gt.includes('plo') || gt.includes('omaha hi-lo') || gt.includes('pot limit omaha');
+            if (dtGameType === 'plo') return /\b(?:plo|pot[- ]limit omaha)\b/.test(gt) && !/hi[- /]?lo|omaha ?8/.test(gt);
             if (dtGameType === 'mixed') return gt.includes('mix') || gt.includes('horse') || gt.includes('dealer');
-            if (dtGameType === 'omaha') return gt.includes('omaha') && !gt.includes('hi-lo');
+            if (dtGameType === 'omaha') return gt.includes('omaha') || gt.includes('plo');
             return true;
         });
     }
+    if (formatFilter !== 'all') filtered = filtered.filter(t => matchesTournamentFormat(t, formatFilter));
     if (dtMinBuyin) filtered = filtered.filter(t => Number(t.buy_in) >= Number(dtMinBuyin));
     if (dtMaxBuyin) filtered = filtered.filter(t => Number(t.buy_in) > 0 && Number(t.buy_in) <= Number(dtMaxBuyin));
     if (dtMinGtd) filtered = filtered.filter(t => Number(t.guaranteed) >= Number(dtMinGtd));
@@ -168,6 +177,10 @@ export default function DailyTournamentsTabPanel({
                         onClick={() => setFilters(f => ({ ...f, hubDailyGameType: g.key }))}
                     >{g.label}</button>
                 ))}
+            </div>
+
+            <div className="daily-filter-rail">
+                <TournamentFormatSelect className="sort-select" value={formatFilter} onChange={setFormatFilter} />
             </div>
 
             {/* Buy-in range + GTD + Sort */}
@@ -215,7 +228,10 @@ export default function DailyTournamentsTabPanel({
             ) : filtered.length === 0 ? (
                 <div className="empty-state">
                     <p>No Daily Tournaments Match Your Filters For {filters.selectedDay}</p>
-                    <button onClick={() => setFilters(f => ({ ...f, hubDailyGameType: 'all', hubDailyMinBuyin: '', hubDailyMaxBuyin: '', hubDailyMinGtd: '' }))}>Clear Daily Filters</button>
+                    <button onClick={() => {
+                        setFormatFilter('all');
+                        setFilters(f => ({ ...f, hubDailyGameType: 'all', hubDailyMinBuyin: '', hubDailyMaxBuyin: '', hubDailyMinGtd: '' }));
+                    }}>Clear Daily Filters</button>
                     <DiscoveryNextSteps kind="tournament" context="empty" title="No Tournament That Fits? Play One Online Now" />
                 </div>
             ) : (
@@ -247,7 +263,7 @@ export default function DailyTournamentsTabPanel({
                                 <span className="tag buyin">{formatBuyIn(t.buy_in)}</span>
                                 {t.guaranteed > 0 && <span className="tag gtd">{formatMoney(t.guaranteed)} GTD</span>}
                                 {valueInfo && <span className="tag format">{valueInfo.label}</span>}
-                                {regWindow?.label && <span className="tag format">{regWindow.label}</span>}
+                                {regWindow?.label && <span className="tag format">{registrationLabel(regWindow)}</span>}
                                 {t.structure_speed && <span className="tag format">{t.structure_speed}</span>}
                                 {Number(t.starting_stack) > 0 && <span className="tag format">{Number(t.starting_stack).toLocaleString()} Chips</span>}
                                 {Number(t.level_duration_minutes) > 0 && <span className="tag format">{t.level_duration_minutes}m Levels</span>}

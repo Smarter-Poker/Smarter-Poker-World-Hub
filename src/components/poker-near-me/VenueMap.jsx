@@ -1,4 +1,4 @@
-import { localRows } from '../../lib/poker-near-me/localDiscovery.mjs';
+import { bindMapViewport, scopedMapRows } from '../../lib/poker-near-me/mapViewport.mjs';
 /**
  * Venue Map — Premium US-Only Leaflet Map with Neon Markers
  * ═══════════════════════════════════════════════════════════
@@ -178,6 +178,7 @@ export default function VenueMap({
   mapControls,
   allowFullscreen = true,
   onSearchBounds = null,
+  rememberView = false,
 }) {
   // A state-only location has no coordinates: it filters the list, it is never a pin.
   const userLocation = mapPoint(requestedUserLocation);
@@ -195,11 +196,12 @@ export default function VenueMap({
   const userInteractedRef = useRef(false);
   const mapContainerRef = useRef(null);
   const mountedRef = useRef(true);
-  const venuesRef = useRef(venues || []);
+  const scopedVenues = useMemo(() => scopedMapRows(venues, userLocation, radiusMiles), [venues, userLocation, radiusMiles]);
+  const venuesRef = useRef(scopedVenues);
   const loadStartedAtRef = useRef(Date.now());
   const telemetrySentRef = useRef(false);
-  const integritySummary = useMemo(() => summarizeVenueIntegrity(venues || []), [venues]);
-  venuesRef.current = venues || [];
+  const integritySummary = useMemo(() => summarizeVenueIntegrity(scopedVenues), [scopedVenues]);
+  venuesRef.current = scopedVenues;
 
   // Unconditional unmount handler for background polling safety
   useEffect(() => {
@@ -524,7 +526,7 @@ export default function VenueMap({
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'You Are Here', detail: 'Your Current Location' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
 
       // Do NOT auto-zoom to user location — keep full US overview so users can explore all venues
     }
@@ -562,7 +564,7 @@ export default function VenueMap({
     // parent state change rebuilt popup HTML for the whole dataset and snapped shut any
     // popup the user had open. Compare a content signature of everything the pins and
     // popups actually display and bail out when nothing meaningful changed.
-    const drawnVenues = localRows(venues || [], userLocation, radiusMiles ?? "any").filter(function(v) { return v && isVenueMapEligible(v) && !v.hideOnMap; });
+    const drawnVenues = scopedVenues.filter(isVenueMapEligible);
     const signature = createPokerVenueContentSignature(drawnVenues, {
       userLocation,
       overrideColor: normalizedUniformColor,
@@ -750,7 +752,7 @@ export default function VenueMap({
   // [VM2 FIX] Added isFavorited and userLocation to deps — missing caused:
   //   - Favorites gold ring never appearing after a favorite action
   //   - Distance/nearest venue not recomputing when GPS location resolves
-  }, [venues, normalizedUniformColor, mapReady, isFavorited, userLocation, radiusMiles, clusterTourStops, integritySummary]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scopedVenues, normalizedUniformColor, mapReady, isFavorited, userLocation, radiusMiles, clusterTourStops, integritySummary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update user location marker
   useEffect(() => {
@@ -775,12 +777,29 @@ export default function VenueMap({
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Your Location' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'venue-popup', maxWidth: 300, closeButton: true });
       scheduleKeyboardTargetSync();
 
       // Do NOT auto-zoom — user explores the full map freely
     }
   }, [userLocation, mapReady, scheduleKeyboardTargetSync]);
+
+  const viewCenter = centerLocation || userLocation;
+  const viewLat = viewCenter?.lat;
+  const viewLng = viewCenter?.lng;
+  const [cameraMoved, setCameraMoved] = useState(false);
+  const recenter = () => {
+    const map = mapInstanceRef.current;
+    if (!map || !viewCenter) return;
+    userInteractedRef.current = false;
+    map.setView([viewLat, viewLng], radiusToZoom(radiusMiles), {animate:false});
+    // A pan without a zoom does not fire zoomstart. Explicitly record the reset.
+    map.fire('pnm:reset-view');
+    setCameraMoved(false);
+    setAreaMovedByUser(false);
+    setPendingBounds(null);
+    onSearchBounds?.(null);
+  };
 
   // ═══ DYNAMIC RADIUS ZOOM + VISUAL CIRCLE — Adjust map zoom and show radius overlay ═══
   // Uses centerLocation (GPS or city centroid) to zoom appropriately
@@ -814,7 +833,7 @@ export default function VenueMap({
     if (!Number.isFinite(Number(radiusMiles)) || Number(radiusMiles) <= 0) return;
     
     const zoom = radiusToZoom(radiusMiles);
-    map.setView([cLat, cLng], zoom, { animate: true, duration: 0.8 });
+    map.setView([cLat, cLng], zoom, { animate: false });
     
     // ═══ VISUAL RADIUS CIRCLE OVERLAY ═══
     // Draw a prominent gold circle showing the search boundary
@@ -828,7 +847,17 @@ export default function VenueMap({
       dashArray: '10, 10',
       interactive: false,
     }).addTo(map);
-  }, [radiusMiles, centerLocation, userLocation, mapReady]);
+  }, [radiusMiles, viewLat, viewLng, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    userInteractedRef.current = false;
+    setPendingBounds(null);
+    setAreaMovedByUser(false);
+    setCameraMoved(false);
+    if (mapReady && rememberView) {
+      return bindMapViewport(mapInstanceRef.current, {lat:viewLat, lng:viewLng}, radiusMiles, setCameraMoved);
+    }
+  }, [mapReady, rememberView, viewLat, viewLng, radiusMiles]);
 
   // The key prints each type name in the exact ink its map labels and
   // dossiers use. A page that forces one uniform venue colour gets that
@@ -861,7 +890,7 @@ export default function VenueMap({
       {!mapReady && !mapError && (
         <div className="pnm-map-status pnm-map-status--loading" role="status">
           <span className="pnm-map-status__title">Loading Map...</span>
-          <span className="pnm-map-status__detail">{(venues || []).length} Venues Ready</span>
+          <span className="pnm-map-status__detail">{scopedVenues.length} Venues Ready</span>
         </div>
       )}
       {mapError && (
@@ -942,6 +971,7 @@ export default function VenueMap({
         )}
 
         <MapCoverageReadout
+          onRecenter={cameraMoved && viewCenter ? recenter : undefined}
           total={visibleCount}
           visible={viewportCount}
           zoom={zoomLevel}
@@ -972,7 +1002,7 @@ export default function VenueMap({
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 620,
-            minHeight: '40px',
+            minHeight: '44px',
             padding: '8px 16px',
             borderRadius: '999px',
             border: '1px solid rgba(56, 189, 248, 0.7)',

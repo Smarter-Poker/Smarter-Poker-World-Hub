@@ -6,3 +6,12 @@
   box-shadow:inset 0 1px 0 #93cfff66,0 8px 18px #0005;
 }
 .search button {min-width:156px;min-height:44px}
+
+.preview,.loading,.expand {
+  box-sizing:border-box;width:100%;min-height:46px;padding:12px 14px;
+  border-radius:15px;color:#c7e9ff;font:650 14px/1.4 system-ui;
+  background:radial-gradient(ellipse at top,#22538660,transparent 75%),#071524;
+  box-shadow:inset 0 1px 0 #90ceff40,0 6px 14px #0005;
+}
+.expand {cursor:pointer;border:1px solid #377bae;background:linear-gradient(165deg,#194b7c,#092344 80%);color:#fff}
+.expand:active {transform:translateY(1px)}
