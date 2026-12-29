@@ -300,13 +300,7 @@ export const MENU_CONFIGS = {
                     label: 'Poker Arena',
                     href: '/hub/club-arena',
                     hardNav: true,
-                    icon: (
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <rect x="2" y="6" width="6" height="14" rx="1" fill="#8b5cf6" />
-                            <rect x="9" y="3" width="6" height="17" rx="1" fill="#a78bfa" />
-                            <rect x="16" y="6" width="6" height="14" rx="1" fill="#A78BFA" />
-                        </svg>
-                    )
+                    icon: MenuIcons.club
                 },
                 {
                     label: 'Personal Assistant',
@@ -344,20 +338,20 @@ export const MENU_CONFIGS = {
             ]),
             createMenuItem.divider(),
             createMenuItem.section('Dealer Tools'),
-            createMenuItem.navigation('♠ Toke Tracker', '/hub/toke-tracker'),
-            createMenuItem.navigation('Work Schedule & Dealer Downs', '/hub/toke-tracker'),
-            createMenuItem.navigation('◆ Set Monthly Goal', '/hub/toke-tracker/shift'),
+            createMenuItem.navigation('Toke Tracker', '/hub/toke-tracker', MenuIcons.coins, null, null, { description: 'Work Schedule & Dealer Downs' }),
+            createMenuItem.navigation('Set Monthly Goal', '/hub/toke-tracker/shift', MenuIcons.target),
             createMenuItem.divider(),
+            createMenuItem.section('Explore'),
             createMenuItem.navigation('Reels', '/hub/reels?category=for-you', MenuIcons.video),
-            createMenuItem.navigation('News', '/hub/news'),
-            createMenuItem.navigation('Poker Near Me', '/hub/poker-near-me/lobby'),
-            ...(WEEKLY_GAMES_EMAIL_ON ? [createMenuItem.navigation('Weekly Games', '/hub/weekly-games')] : []),
-            createMenuItem.navigation('Home Games', '/hub/home-games'),
-            createMenuItem.navigation('Session History', '/hub/session-history'),
-            createMenuItem.navigation('Odds Calculator', '/hub/poker-tools'),
+            createMenuItem.navigation('News', '/hub/news', MenuIcons.news),
+            createMenuItem.navigation('Poker Near Me', '/hub/poker-near-me/lobby', MenuIcons.mapPin),
+            ...(WEEKLY_GAMES_EMAIL_ON ? [createMenuItem.navigation('Weekly Games', '/hub/weekly-games', MenuIcons.clock)] : []),
+            createMenuItem.navigation('Home Games', '/hub/home-games', MenuIcons.home),
+            createMenuItem.navigation('Session History', '/hub/session-history', MenuIcons.history),
+            createMenuItem.navigation('Odds Calculator', '/hub/poker-tools', MenuIcons.calculator),
             createMenuItem.navigation('World Hub Passport', '/hub/daily-rewards', MenuIcons.award),
-            createMenuItem.navigation('Daily Freerolls', '/freerolls'),
-            createMenuItem.navigation('Software Comparisons', '/compare'),
+            createMenuItem.navigation('Daily Freerolls', '/freerolls', MenuIcons.trophy),
+            createMenuItem.navigation('Software Comparisons', '/compare', MenuIcons.checklist),
             createMenuItem.divider(),
             // The lobby's view choice (owner, 2026-12-22: "the two separate
             // views should exist in the hamburger menu, not on the main page").
@@ -388,8 +382,7 @@ export const MENU_CONFIGS = {
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('hub-open-customizer'));
                 }
-            }),
-            createMenuItem.navigation('Install App', '/hub/install')
+            }, MenuIcons.sliders)
         ],
         bottomLinks: [
             { label: 'Help and Support', href: '/hub/help', icon: MenuIcons.help },
@@ -1063,8 +1056,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Work Schedule & Dealer Downs', '/hub/toke-tracker', MenuIcons.schedule),
             createMenuItem.navigation('Link to a Venue', '/hub/my-venues', MenuIcons.mapPin),
             createMenuItem.divider(),
-            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus },
-            createMenuItem.navigation('Install App', '/hub/install', MenuIcons.install)
+            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus }
         ],
         bottomLinks: [
             { label: 'Settings', href: '/hub/settings?section=account', icon: MenuIcons.settings }
@@ -1080,7 +1072,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Feed', '/hub/social-media', MenuIcons.message),
             createMenuItem.navigation('Friends', '/hub/friends', MenuIcons.users),
             createMenuItem.navigation('Messenger', '/hub/messenger', MenuIcons.chat),
-            createMenuItem.navigation('Reels', '/hub/reels?category=for-you', MenuIcons.video),
+            createMenuItem.navigation('Reels', '/hub/reels', MenuIcons.video),
             createMenuItem.divider(),
             createMenuItem.section('Content'),
             createMenuItem.navigation('News', '/hub/news', MenuIcons.news),
@@ -1100,8 +1092,7 @@ export const MENU_CONFIGS = {
                 ? []
                 : [createMenuItem.navigation('Browse Club Pages', '/hub/social-media?view=club-pages', MenuIcons.grid)]),
             createMenuItem.divider(),
-            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus },
-            createMenuItem.navigation('Install App', '/hub/install', MenuIcons.install)
+            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus }
         ],
         bottomLinks: [
             { label: 'Settings', href: '/hub/settings?section=account', icon: MenuIcons.settings }

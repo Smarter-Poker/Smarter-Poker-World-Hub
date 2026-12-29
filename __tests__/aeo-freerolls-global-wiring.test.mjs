@@ -35,11 +35,11 @@ test('Global hamburger navigation includes Daily Freerolls in key menus', () => 
 
   assert.match(
     menuSource,
-    /createMenuItem\.navigation\(['"]Daily Freerolls['"],\s*['"]\/freerolls['"]\)/
+    /createMenuItem\.navigation\(['"]Daily Freerolls['"],\s*['"]\/freerolls['"],\s*MenuIcons\.trophy\)/
   );
   assert.match(
     menuSource,
-    /createMenuItem\.navigation\(['"]Software Comparisons['"],\s*['"]\/compare['"]\)/
+    /createMenuItem\.navigation\(['"]Software Comparisons['"],\s*['"]\/compare['"],\s*MenuIcons\.checklist\)/
   );
 });
 
