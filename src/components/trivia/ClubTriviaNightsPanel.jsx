@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
+import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
+import styles from './ClubTriviaNightsPanel.module.css';
 import TriviaAnswerOption from './TriviaAnswerOption';
 import ReportQuestionButton from './ReportQuestionButton';
 import {
@@ -192,7 +195,11 @@ const PANEL_BOX_STYLE = {
 export default function ClubTriviaNightsPanel({
     signedIn = false,
     onSignIn,
+    onTournaments,
 }) {
+    const [helpOpen, setHelpOpen] = useState(false);
+    const sectionRef = useRef(null);
+    const Heading = onTournaments ? 'h1' : 'h2';
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [clubs, setClubs] = useState([]);
@@ -297,7 +304,7 @@ export default function ClubTriviaNightsPanel({
     );
 
     const enrichedItemsForStandings = useMemo(
-        () => items.map((item) => {
+        () => filteredItems.map((item) => {
             const cached = settledResultsById[item.id];
             if (!cached) return item;
             return {
@@ -306,7 +313,7 @@ export default function ClubTriviaNightsPanel({
                 champion: cached.champion || item.champion,
             };
         }),
-        [items, settledResultsById],
+        [filteredItems, settledResultsById],
     );
 
     const allTimeStandings = useMemo(
@@ -322,7 +329,7 @@ export default function ClubTriviaNightsPanel({
     // Hydrate settled standings in background when Season Standings tab is opened.
     useEffect(() => {
         if (!signedIn || subTab !== 'season') return undefined;
-        const missingIds = items
+        const missingIds = filteredItems
             .filter((item) => item?.status === 'settled' && !settledResultsById[item.id] && (!Array.isArray(item.standings) || item.standings.length === 0))
             .map((item) => item.id)
             .slice(0, 6);
@@ -357,7 +364,7 @@ export default function ClubTriviaNightsPanel({
             // Non-blocking background hydration.
         });
         return () => controller.abort();
-    }, [items, settledResultsById, signedIn, subTab]);
+    }, [filteredItems, settledResultsById, signedIn, subTab]);
 
     const handleScheduleNextWeek = useCallback((night) => {
         if (!night) return;
@@ -915,7 +922,7 @@ export default function ClubTriviaNightsPanel({
     const currentSelectedAnswer = selectedAnswers[currentQuestionIdx];
 
     useTriviaKeyboardControls({
-        enabled: Boolean(signedIn && activeRun && activeQuestion),
+        enabled: Boolean(signedIn && activeRun && activeQuestion && !helpOpen),
         optionCount: Array.isArray(activeQuestion?.options) ? activeQuestion.options.length : 0,
         canSelect: Boolean(activeRun && activeQuestion && !isSubmittingActiveRun),
         canAdvance: Boolean(
@@ -941,28 +948,83 @@ export default function ClubTriviaNightsPanel({
         },
     });
 
-    return (
-        <section
-            className="tt-section"
-            aria-labelledby="tt-club-nights-title"
-            style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
-        >
-            <div className="tt-section-head">
-                <h2 id="tt-club-nights-title" className="tc-label">Club-Hosted Private Trivia Nights</h2>
-                <span className="tc-ink--blue">Club Arena X Trivia</span>
-            </div>
+    const selectedClub = clubs.find(club => club.id?.toLowerCase() === activeClubFilterId);
+    const openNights = filteredItems.filter(item => ['registration', 'live'].includes(item.status));
+    const focusedNight = activeRun?.clubTournamentId || resultsView?.clubTournamentId;
+    useEffect(() => {
+        if (!focusedNight) return;
+        const panel = sectionRef.current?.querySelector('[role="region"]');
+        panel?.focus({ preventScroll: true });
+        panel?.scrollIntoView({ block: 'start' });
+    }, [focusedNight]);
 
-            <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>
-                Play Private Free-Roll Trivia Nights With Your Club Arena Roster. V1 Events Are Zero-Diamond Bragging-Rights Tournaments Exclusive To Active Club Members.
-            </p>
+    return (
+        <section ref={sectionRef} className={styles.club} aria-labelledby="tt-club-nights-title">
+            <header className={styles.header}>
+                <img alt="" width="54" height="54" src="/images/smarterdesign/headers/training-tournaments-seal.webp" />
+                <Heading id="tt-club-nights-title">Club Trivia Nights</Heading>
+                <button type="button" className="sd-header-help" data-focus-custom=""
+                    aria-label="Club Trivia Nights Help" aria-haspopup="dialog"
+                    aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}>
+                    <img alt="" width="36" height="37" src={SD_HEADER_HELP_ICON} />
+                </button>
+            </header>
+            <TriviaConsoleDialog open={helpOpen} onClose={() => setHelpOpen(false)}
+                title="Club Trivia Nights" eyebrow="How To Play"
+                primaryAction={{ label: 'Close Help', onClick: () => setHelpOpen(false) }}>
+                <div className={styles.help}>
+                    <p>Join An Open Event In Club Events. Only Active Club Members Can Enter. No Diamonds Are Charged.</p>
+                    <p>When Your Host Starts The Night, Choose Play Now. Submit Your Answers To Record Your Score.</p>
+                    <p>Club Standings Rank Wins And Podiums. Season Standings Add Points From Completed Nights.</p>
+                    <p>Club Owners And Admins Can Schedule A Freeroll Or Start A Weekly Series.</p>
+                </div>
+            </TriviaConsoleDialog>
+            {!activeRun && !resultsView && (
+                <div className={styles.intro}>
+                    <div className={styles.hero} aria-hidden="true" />
+                    <div className={styles.headline}>
+                        <h2>{selectedClub?.name || 'Private Club Freerolls'}</h2>
+                        <p>Free Entry · Members Only</p>
+                    </div>
+                </div>
+            )}
+
+            {!loading && !activeRun && !resultsView && (
+                <div className={styles.tabs} role="tablist" aria-label="Club Trivia Sections"
+                    onKeyDown={event => {
+                        const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+                        if (!direction) return;
+                        event.preventDefault();
+                        const tabs = Array.from(event.currentTarget.children);
+                        const next = tabs[(tabs.indexOf(event.target) + direction + tabs.length) % tabs.length];
+                        next.focus();
+                        next.click();
+                    }}>
+                    <button type="button" role="tab" aria-selected={subTab === 'events'}
+                        tabIndex={subTab === 'events' ? 0 : -1} onClick={() => setSubTab('events')}>
+                        <span className={styles.calendar} aria-hidden="true" />Club Events
+                    </button>
+                    <button type="button" role="tab" aria-selected={subTab === 'standings'} data-club-standings-tab="true"
+                        tabIndex={subTab === 'standings' ? 0 : -1} onClick={() => setSubTab('standings')}>
+                        <span className={styles.podium} aria-hidden="true" />Club Standings
+                    </button>
+                    <button type="button" role="tab" aria-selected={subTab === 'season'} data-club-season-standings-tab="true"
+                        tabIndex={subTab === 'season' ? 0 : -1} onClick={() => setSubTab('season')}>
+                        <span className={styles.medal} aria-hidden="true" />Season Standings
+                    </button>
+                </div>
+            )}
 
             {!signedIn ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
-                    <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
-                        {invitedClubCode
-                            ? `Invite Code ${invitedClubCode} Ready. Sign In To View Your Club Arena Clubs And Join This Private Trivia Night.`
-                            : 'Sign In To View Your Club Arena Clubs, Register For Private Trivia Nights, Or Host One For Your Club.'}
-                    </p>
+                <div role="tabpanel" className={styles.welcome}>
+                    <div>
+                        <h2>{subTab === 'events' ? 'Play With Your Club' : subTab === 'standings' ? 'All-Time Rankings' : 'Season Points'}</h2>
+                        <p>{subTab === 'standings' ? 'See Who Leads Your Club In Wins And Podium Finishes.'
+                            : subTab === 'season' ? 'Track Your Points Across Completed Club Nights.'
+                            : invitedClubCode ? `Sign In To Open Invite ${invitedClubCode}.`
+                            : 'Sign In To Join A Private Trivia Night Or Host One For Your Club.'}</p>
+                    </div>
+                    <span aria-hidden="true" className={subTab === 'events' ? styles.buzzer : subTab === 'standings' ? styles.chips : styles.clock} />
                     <TriviaGlassAction label="Sign In To View Club Nights" ink="blue" onClick={() => onSignIn?.()} />
                 </div>
             ) : null}
@@ -1013,7 +1075,7 @@ export default function ClubTriviaNightsPanel({
             ) : null}
 
             {signedIn && activeRun && activeQuestion ? (
-                <div style={PANEL_BOX_STYLE} role="region" aria-label="Club Trivia Night Play Runner">
+                <div style={PANEL_BOX_STYLE} role="region" tabIndex={-1} aria-label="Club Trivia Night Play Runner">
                     <div className="tt-section-head">
                         <strong className="tc-ink--blue">{activeRun.title}</strong>
                         <span className="tc-ink--blue" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -1093,7 +1155,7 @@ export default function ClubTriviaNightsPanel({
             ) : null}
 
             {signedIn && resultsView ? (
-                <div style={PANEL_BOX_STYLE} role="region" aria-label="Club Trivia Night Standings">
+                <div style={PANEL_BOX_STYLE} role="region" tabIndex={-1} aria-label="Club Trivia Night Standings">
                     <div className="tt-section-head">
                         <strong className="tc-ink--blue">
                             {resultsView.title} | {resultsView.status === 'settled' ? 'Final Standings' : 'Live Standings'}
@@ -1104,14 +1166,7 @@ export default function ClubTriviaNightsPanel({
                     </div>
 
                     {resultsView.status === 'settled' && resultsView.champion ? (
-                        <div
-                            style={{
-                                padding: '10px 12px',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(134, 218, 255, 0.5)',
-                                background: 'rgba(12, 85, 192, 0.14)',
-                            }}
-                        >
+                        <div className={styles.champion}>
                             <strong className="tc-ink--blue">
                                 Club Champion: {resultsView.champion.displayName} | {resultsView.champion.score} Pts ({resultsView.champion.correctCount}/{resultsView.champion.totalQuestions} In {formatElapsedSeconds(resultsView.champion.elapsedMs)})
                             </strong>
@@ -1200,96 +1255,7 @@ export default function ClubTriviaNightsPanel({
                 </p>
             ) : null}
 
-            {signedIn && !loading ? (
-                <div
-                    role="tablist"
-                    aria-label="Club Trivia Sections"
-                    style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '8px',
-                    }}
-                >
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={subTab === 'events'}
-                        className={`sd-button${subTab === 'events' ? ' sd-primary' : ''}`}
-                        onClick={() => setSubTab('events')}
-                        style={{
-                            minHeight: '44px',
-                            minWidth: '44px',
-                            padding: '8px 14px',
-                            borderRadius: '8px',
-                            fontSize: '13px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: subTab === 'events'
-                                ? '1px solid #86daff'
-                                : '1px solid rgba(148, 163, 184, 0.35)',
-                            background: subTab === 'events'
-                                ? 'rgba(12, 85, 192, 0.32)'
-                                : 'rgba(10, 18, 32, 0.72)',
-                            color: subTab === 'events' ? '#86daff' : '#e2e8f0',
-                        }}
-                    >
-                        Club Events
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={subTab === 'standings'}
-                        data-club-standings-tab="true"
-                        className={`sd-button${subTab === 'standings' ? ' sd-primary' : ''}`}
-                        onClick={() => setSubTab('standings')}
-                        style={{
-                            minHeight: '44px',
-                            minWidth: '44px',
-                            padding: '8px 14px',
-                            borderRadius: '8px',
-                            fontSize: '13px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: subTab === 'standings'
-                                ? '1px solid #86daff'
-                                : '1px solid rgba(148, 163, 184, 0.35)',
-                            background: subTab === 'standings'
-                                ? 'rgba(12, 85, 192, 0.32)'
-                                : 'rgba(10, 18, 32, 0.72)',
-                            color: subTab === 'standings' ? '#86daff' : '#e2e8f0',
-                        }}
-                    >
-                        Club Standings
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={subTab === 'season'}
-                        data-club-season-standings-tab="true"
-                        className={`sd-button${subTab === 'season' ? ' sd-primary' : ''}`}
-                        onClick={() => setSubTab('season')}
-                        style={{
-                            minHeight: '44px',
-                            minWidth: '44px',
-                            padding: '8px 14px',
-                            borderRadius: '8px',
-                            fontSize: '13px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: subTab === 'season'
-                                ? '1px solid #86daff'
-                                : '1px solid rgba(148, 163, 184, 0.35)',
-                            background: subTab === 'season'
-                                ? 'rgba(12, 85, 192, 0.32)'
-                                : 'rgba(10, 18, 32, 0.72)',
-                            color: subTab === 'season' ? '#86daff' : '#e2e8f0',
-                        }}
-                    >
-                        Season Standings
-                    </button>
-                </div>
-            ) : null}
-
+            {!activeRun && !resultsView && <>
             {signedIn && !loading && subTab === 'season' ? (
                 <div
                     role="tabpanel"
@@ -1404,7 +1370,7 @@ export default function ClubTriviaNightsPanel({
                 </div>
             ) : null}
 
-            {signedIn && !loading && subTab === 'events' && clubs.length === 0 ? (
+            {signedIn && !loading && subTab === 'events' && !error && clubs.length === 0 ? (
                 <div
                     style={{
                         display: 'flex',
@@ -1431,12 +1397,15 @@ export default function ClubTriviaNightsPanel({
 
             {signedIn && !loading && subTab === 'events' && clubs.length > 0 ? (
                 <>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span className="tc-ink--silver">
-                            Active Clubs: {clubs.length} | Upcoming Nights: {items.filter((i) => i.status === 'registration' || i.status === 'live').length}
-                        </span>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                            {requestedClubId && clubs.length > 1 ? (
+                    <div className={styles.tools} role="tabpanel" aria-label="Club Events">
+                        <div className={styles.stats}>
+                            <span className={styles.buzzer} aria-hidden="true" />
+                            <div><h2>Upcoming Nights</h2>
+                                <p>{openNights.length} Open Or Live · {selectedClub ? selectedClub.name : `${clubs.length} Active Clubs`}</p>
+                            </div>
+                        </div>
+                        <div className={styles.actions}>
+                            {requestedClubId && (clubs.length > 1 || !selectedClub) ? (
                                 <TriviaGlassAction
                                     label={filterByRequestedClub ? 'Show All Clubs' : 'Filter Selected Club'}
                                     ink="blue"
@@ -1456,6 +1425,7 @@ export default function ClubTriviaNightsPanel({
                                         label={showCreateForm ? 'Close Host Form' : 'Host Club Trivia Night'}
                                         ink={showCreateForm ? 'red' : 'blue'}
                                         onClick={() => {
+                                            if (showCreateForm) setNotice('');
                                             setQuickFreerollArmed(false);
                                             setShowCreateForm((prev) => !prev);
                                         }}
@@ -1600,9 +1570,9 @@ export default function ClubTriviaNightsPanel({
                         </form>
                     ) : null}
 
-                    {items.length === 0 ? (
+                    {orderedItems.length === 0 ? (
                         <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>
-                            No Private Club Trivia Nights Scheduled For Your Clubs Yet.{hostableClubs.length > 0 ? ' Use Host Club Trivia Night Above To Schedule One For Your Roster.' : ''}
+                            No Club Nights On This Schedule Yet.{hostableClubs.length > 0 ? ' Use Host Club Trivia Night Above To Schedule One For Your Roster.' : ''}
                         </p>
                     ) : (
                         <ul className="tc-rows" aria-label="Private Club Trivia Nights" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1625,6 +1595,7 @@ export default function ClubTriviaNightsPanel({
                                     <li
                                         key={item.id}
                                         className="tc-row tt-row--wrap"
+                                        data-night-status={item.status}
                                         data-invited-match={isInvitedMatch ? 'true' : undefined}
                                         style={{
                                             padding: '12px',
@@ -1759,6 +1730,8 @@ export default function ClubTriviaNightsPanel({
                     )}
                 </>
             ) : null}
+            {onTournaments && <TriviaGlassAction label="All Trivia Tournaments" ink="silver" onClick={onTournaments} />}
+            </>}
         </section>
     );
 }

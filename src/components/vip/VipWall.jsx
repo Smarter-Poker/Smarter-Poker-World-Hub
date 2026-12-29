@@ -15,6 +15,7 @@ import {
 } from '../../lib/store/vipWallState.mjs';
 import { VIP_PAYMENT_FAILED_COPY } from '../../lib/store/vipPaymentFailedCopy.mjs';
 import { VipCrest, VipCta, VipGhost, VipPricePlate } from './VipKit';
+import VipArt from './VipArt';
 import styles from './VipWall.module.css';
 
 /*
@@ -82,6 +83,17 @@ function Meters({ usage, lifetime }) {
 }
 
 /** Price, the one action, and the renewal terms beside it. */
+function Rewards({ intro }) {
+  return (
+    <div className={styles.bonus}>
+      <h3>{intro ? 'With Your First Month' : 'With Every ' + RENEWAL_PRICE + ' Charge'}</h3>
+      <div><VipArt name="diamonds" />{intro ? VIP_SIGNUP_PROMO.diamonds : VIP_SIGNUP_PROMO.renewalDiamonds} Diamonds</div>
+      <div><VipArt name="chips" />{intro ? VIP_SIGNUP_PROMO.chips : VIP_SIGNUP_PROMO.renewalChips} Promo Chips</div>
+      <a className={styles.jump} href="/hub/vip-membership/compare">Compare Plans <span aria-hidden="true">›</span></a>
+    </div>
+  );
+}
+
 function Offer({ offer, busy, blocked, onJoin }) {
   const intro = offer.kind === 'intro';
   return (
@@ -95,6 +107,7 @@ function Offer({ offer, busy, blocked, onJoin }) {
         {intro && <p className={styles.small}>{VIP_SIGNUP_PROMO_COPY.offerChipsNote} {VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>}
         {offer.notice && <p className={styles.small} role="status">{offer.notice}</p>}
       </div>
+      <Rewards intro={intro} />
     </div>
   );
 }
@@ -130,6 +143,7 @@ function memberLine(view, charge) {
 /** The panel at the top of the wall, for the state this account is in. */
 export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJoin, onRetry, now }) {
   const { state } = view;
+  const manage = view.recurring || view.lifetime || state === 'payment_failed';
   const offerBlock = <Offer offer={offer} busy={busy} blocked={blocked} onJoin={onJoin} />;
 
   let title;
@@ -141,7 +155,6 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
     line = 'One Membership Across Smarter.Poker And Club Arena.';
     body = (
       <>
-        {offer.kind === 'intro' && <PaidToday />}
         {offerBlock}
         {wall?.coveredSpend > 0 && (
           <p className={styles.total}>
@@ -168,7 +181,6 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
     body = (
       <>
         {view.trial.recap && <Recap recap={view.trial.recap} label="Your Week With VIP" />}
-        {offer.kind === 'intro' && <PaidToday />}
         {offerBlock}
       </>
     );
@@ -219,7 +231,11 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   return (
     <section className={cx(styles.panel, styles.status)} data-vip-wall-state={state} aria-labelledby="vip-wall-status-title"
       aria-busy={state === 'loading' || undefined}>
-      <div className={styles.statusHead}>
+      {state !== 'payment_failed' && <a className={styles.showcase} href={manage ? VIP_MANAGE_PATH : '#vip-wall'}
+        aria-label={manage ? 'Manage VIP' : 'Explore VIP Benefits'}>
+        <VipArt name="pass" />
+      </a>}
+      <div className={cx(styles.statusHead, (state === 'visitor' || state === 'non_member') && styles.srOnly)}>
         <VipCrest className={styles.crest} />
         <div>
           <h2 id="vip-wall-status-title">{title}</h2>
@@ -264,10 +280,58 @@ function wallColumns(groups) {
 }
 
 /** Every live row of the wall, grouped. `off` marks a card that is switched off. */
-export function VipWallList({ lifetime = false, prices, off = false, titleId = 'vip-wall-title' }) {
+export function VipWallList({ lifetime = false, prices, off = false, plansHref = '/hub/vip-membership/compare', titleId = 'vip-wall-title' }) {
   const groups = visibleVipWall({ lifetime, prices });
+  const [category, setCategory] = useState('table');
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    function revealLinkedBenefit() {
+      const id = window.location.hash.slice(1);
+      if (!id.startsWith('vip-perks-')) return;
+      const group = document.getElementById(id);
+      if (!group) return;
+      setExpanded(true);
+      requestAnimationFrame(() => group.scrollIntoView({ block: 'start' }));
+    }
+    revealLinkedBenefit();
+    window.addEventListener('hashchange', revealLinkedBenefit);
+    return () => window.removeEventListener('hashchange', revealLinkedBenefit);
+  }, []);
+  const tiles = ['table', 'edge', 'training', 'tools', 'rewards', 'month']
+    .map(id => groups.find(group => group.id === id)).filter(Boolean);
+  const current = tiles.find(group => group.id === category) || tiles[0];
+  const feature = current?.rows.find(row => row.id === 'time-bank') || current?.rows[0];
   return (
     <section id="vip-wall" className={styles.wall} aria-labelledby={titleId} data-vip-wall-off={off || undefined}>
+      {feature && !off && <div className={styles.explorer}>
+        <h2>Explore VIP Benefits</h2>
+        <div className={styles.tiles} role="group" aria-label="VIP Benefit Categories">
+          {tiles.map(group => (
+            <button key={group.id} type="button" aria-pressed={group.id === current.id}
+              aria-controls="vip-feature" onClick={() => setCategory(group.id)}>
+              <VipArt name={group.id} />
+              {group.id === 'month' ? 'Monthly' : group.title}
+            </button>
+          ))}
+        </div>
+        <div id="vip-feature" className={styles.preview} aria-live="polite" key={current.id}>
+          <div className={styles.feature}>
+            <div><h3>{feature.label}</h3><p>{feature.detail.split(', ').map(part => <span key={part}>{part}</span>)}</p></div>
+            {feature.id === 'time-bank' ? <VipArt name="watch" /> :
+              <img alt="" src={'/images/smarterdesign/headers/' + current.art + '.webp'} />}
+          </div>
+          {current.rows.filter(row => row !== feature).map(row => (
+            <details key={row.id}><summary><strong>{row.label}</strong><span>{row.detail}</span></summary>
+              <p>Without VIP: {row.without}</p></details>
+          ))}
+          <a className={styles.jump} href={plansHref}>View Plans ›</a>
+        </div>
+      </div>}
+      {!off && <button type="button" className={styles.compare} aria-expanded={expanded}
+        aria-controls="vip-all-benefits" onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Close Comparison' : 'Compare All Benefits With And Without VIP'} {expanded ? '−' : '+'}
+      </button>}
+      <div id="vip-all-benefits" hidden={!off && !expanded}>
       <div className={styles.wallHead}>
         <h2 id={titleId}>{off ? 'Switched Off Until The Charge Clears' : lifetime ? 'Everything Lifetime VIP Gives You' : 'Everything The Card Gives You'}</h2>
       </div>
@@ -294,6 +358,7 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
             </ul>
           </div>
         ))}</div>)}
+      </div>
       </div>
     </section>
   );
@@ -345,7 +410,7 @@ export default function VipWall({ accountId, answers, offer, offerOpen, busy, bl
       <VipWallStatus view={view} wall={answers.wall} offer={offer} offerOpen={offerOpen} busy={busy} blocked={blocked}
         onJoin={onJoin} onRetry={answers.refresh} now={clock} />
       {children}
-      <VipWallList lifetime={view.lifetime === true} prices={answers.wall?.prices} off={view.state === 'payment_failed'} />
+      <VipWallList plansHref={view.recurring || view.lifetime || view.state === 'settling' ? '/hub/vip-membership/compare' : '#vip-plans'} lifetime={view.lifetime === true} prices={answers.wall?.prices} off={view.state === 'payment_failed'} />
       {WITHOUT_THE_CARD.has(view.state) && <VipWallPasses prices={answers.wall?.prices} />}
     </>
   );

@@ -31,6 +31,7 @@ const PlayerPhase3Panel = dynamic(
   () => import('../../../src/components/home-games/PlayerPhase3Panel'),
   { ssr: false },
 );
+import { homeGameJoinOutcome } from '../../../src/lib/home-games/joinOutcome.mjs';
 import { readAttributionSource } from '../../../src/lib/home-games/powerPack.mjs';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
@@ -217,7 +218,7 @@ function seatReceipt(json,eventId) {
 
 // A previously opened profile may now be unlisted, renamed or have a
 // different owner. Share only the currently advertised room and event.
-async function verifiedShare(page, group, eventId) {
+async function readPublicRoom(page, group, hostId) {
   if (!group?.id || group.is_private || !page?.slug) return false;
   try {
     const response = await fetch('/api/public/home-games/' + encodeURIComponent(page.slug) + '?preview=1',
@@ -229,11 +230,26 @@ async function verifiedShare(page, group, eventId) {
         live.group.is_active === false || live.group.visibility === 'private' || live.page?.slug !== page.slug ||
         live.page?.name !== page.name || live.page?.is_public === false || live.page?.home_listing?.paused ||
         !Array.isArray(live.upcoming_games)) return false;
-    return !eventId || live.upcoming_games.some(game=>game?.id === eventId && !seatRequestsClosed(game));
+    if ((hostId && live.host?.id !== hostId) || (page.id && live.page.id !== page.id)) return false;
+    return live;
   } catch {
     return false;
   }
 }
+
+async function verifiedShare(page, group, eventId, hostId) {
+  const live=await readPublicRoom(page,group,hostId);
+  return !!live && (!eventId || live.upcoming_games.some(game=>game?.id === eventId && !seatRequestsClosed(game)));
+}
+
+// An RSVP applies to the date, cost and guest policy the player reviewed.
+// A changed attendance count alone is harmless. The server assigns any waitlist.
+function sameSeatOffer(chosen, live) {
+  if (!chosen?.id || chosen.id !== live?.id || seatRequestsClosed(live)) return false;
+  return ['scheduled_date','start_time','timezone','title','game_type','format','stakes',
+    'buyin_min','buyin_max','allow_guests','guest_limit','max_players'].every(key=>chosen[key]===live[key]);
+}
+
 
 function buildHomeGameFaqs(data) {
   if (!data?.page || !data?.group) return [];
@@ -417,7 +433,32 @@ function buildJsonLd(data) {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
-export default function PublicHomeGamePage({ data, serverError }) {
+export default function PublicHomeGamePage({ data: initial, serverError }) {
+  // A restored browser page may still contain a room the host has paused.
+  // Scope every recheck to the original payload so a late result cannot
+  // overwrite another room after client-side navigation.
+  const [refreshed,setRefreshed]=useState(null);
+  const data=refreshed && refreshed.initial===initial ? refreshed.room : initial;
+  useEffect(()=>{
+    if (!initial?.group?.id || initial.group.is_private || serverError) return;
+    let version=0;
+    const refresh=async()=>{
+      if (document.hidden) { version++; return; }
+      const request=++version;
+      const room=await readPublicRoom(initial.page,initial.group,initial.host?.id);
+      if (version===request) setRefreshed({initial,room:room || null});
+    };
+    const restored=e=>{if(e.persisted) void refresh();};
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pageshow',restored);
+    window.addEventListener('online',refresh);
+    return ()=>{
+      version++;
+      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('pageshow',restored);
+      window.removeEventListener('online',refresh);
+    };
+  },[initial,serverError]);
   // The Pages router reuses the page between slugs. Recreate all modals,
   // draft guest names, role gates and follow/vouch state on identity changes.
   const [identity, setIdentity] = useState(undefined);
@@ -533,8 +574,10 @@ function RoomProfile({ data, serverError, currentUserId }) {
   // useEffect only runs when currentUserId is set, which happens after
   // mount, long after the data prop is validated by the serverError guard.
   const groupIdForMemberCheck = data?.group?.id;
+  const membershipRevision=useRef(0);
   useEffect(() => {
     if (!currentUserId || !groupIdForMemberCheck) return;
+    const revision=membershipRevision.current;
     let cancelled = false;
     (async () => {
       try {
@@ -546,12 +589,12 @@ function RoomProfile({ data, serverError, currentUserId }) {
           .eq('group_id', groupIdForMemberCheck)
           .eq('user_id', currentUserId)
           .maybeSingle();
-        if (!cancelled) {
+        if (!cancelled && revision===membershipRevision.current) {
           if (error) { setMembershipError(true); return; }
           setMemberStatus(memberRow?.status || 'none');
           setIsCoHost(memberRow?.status === 'approved' && memberRow.role === 'admin');
         }
-      } catch { if (!cancelled) setMembershipError(true); }
+      } catch { if (!cancelled && revision===membershipRevision.current) setMembershipError(true); }
     })();
     return () => { cancelled = true; };
   }, [currentUserId, groupIdForMemberCheck]);
@@ -561,13 +604,33 @@ function RoomProfile({ data, serverError, currentUserId }) {
   // the Follow button just shows the "follow" state and gates auth on click.
   const slugForFollow = data?.page?.slug;
   const groupIsPrivate = Boolean(data?.group?.is_private);
+  const sourceRef=useRef(null);
+  const viewRecorded=useRef(false);
+  function sourceLabel() {
+    if (!sourceRef.current) sourceRef.current=readAttributionSource(window.location.search,document.referrer);
+    return sourceRef.current;
+  }
+  function seatDestination(eventId) {
+    const base='/hub/home-games/'+encodedSlug+'?seatEvent='+encodeURIComponent(eventId);
+    const source=sourceLabel();
+    return source==='direct' ? base : base+'&src='+encodeURIComponent(source);
+  }
+  function recordOutcome(stage,gameId) {
+    if (!mounted.current || !currentUserId || !groupIdForMemberCheck || groupIsPrivate) return;
+    // Send the known source label only, never a referrer, URL, note or guest list.
+    void (async()=>{
+      try {
+        await supabase.rpc('hg_record_attribution',{p_group:groupIdForMemberCheck,
+          p_source:sourceLabel(),p_stage:stage,...(gameId?{p_game:gameId}:{})});
+      } catch { /* Telemetry must never change the acknowledged operation. */ }
+    })();
+  }
   const [mutualRegulars, setMutualRegulars] = useState(0);
   const encodedSlug = slugForFollow ? encodeURIComponent(slugForFollow) : '';
   useEffect(() => {
     if (!currentUserId || !groupIdForMemberCheck || groupIsPrivate) return undefined;
     let active = true;
-    const src = typeof window !== 'undefined' ? readAttributionSource(window.location.search, document.referrer) : 'direct';
-    supabase.rpc('hg_record_attribution', { p_group: groupIdForMemberCheck, p_source: src, p_stage: 'view' }).then(() => {}, () => {});
+    if (!viewRecorded.current) { viewRecorded.current=true; recordOutcome('view'); }
     supabase.rpc('hg_mutual_regulars', { p_group: groupIdForMemberCheck }).then(({ data: resData, error }) => {
       if (active && !error && resData?.ok && Number.isInteger(resData.mutual_count)) setMutualRegulars(resData.mutual_count);
     }, () => {});
@@ -747,16 +810,23 @@ function RoomProfile({ data, serverError, currentUserId }) {
 
     if (!currentUserId) {
       // BUG-FIX: was /login, must be /auth/login per canonical auth route
-      const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const returnTo = '/hub/home-games/'+encodedSlug+'?src='+encodeURIComponent(sourceLabel());
       joinLockRef.current = false;
       router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
       return;
     }
 
     // Validate token BEFORE setting busy so we can early-return without leaking busy state
-    const token = await getAccessToken();
+    let token;
+    try { token = await getAccessToken(); }
+    catch {
+      joinLockRef.current=false;
+      if (mounted.current) toast.error('Could Not Check Your Account. Try Again.');
+      return;
+    }
+    if (!mounted.current) return;
     if (!token) {
-      const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const returnTo = '/hub/home-games/'+encodedSlug+'?src='+encodeURIComponent(sourceLabel());
       joinLockRef.current = false;
       router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
       return;
@@ -787,6 +857,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
       return;
     }
 
+    if (!mounted.current) return;
     setJoinBusy(true); // Set AFTER all early-returns — guaranteed to reach finally
     try {
       const res = await fetch(`/api/commander/home-games/join/${encodeURIComponent(codeToUse)}`, {
@@ -802,21 +873,23 @@ function RoomProfile({ data, serverError, currentUserId }) {
         throw new Error((trustErrorCode(resData) === 'FEATURE_PAUSED' ? pausedMessage('joins') : trustErrorMessage(resData)) || resData.error || 'Failed To Join Group');
       }
 
-      // audit 2026-08-14: read BOTH response shapes — the commander proxy
-      // relays the upstream body untouched, and the three consumers of this
-      // endpoint each read a different shape (bare status here, nested
-      // membership.status on [id].js, both on join.js). Also: this used to
-      // setMemberStatus('active'), a value the DB's CHECK constraint
-      // (pending/approved/declined/banned) can never hold — 'approved' is
-      // what the join RPC actually writes.
-      const joinStatus = resData.status || resData?.membership?.status;
-      if (joinStatus === 'pending') {
-        setMemberStatus('pending');
-        toast.success('You Have Requested To Join This Group, You Will Be Notified By The Host When You Are Accepted');
-      } else {
-        setMemberStatus('approved');
-        toast.success('Successfully Joined Group!');
+      if (!mounted.current) return;
+      const member=resData?.data?.membership || resData?.membership;
+      const result=homeGameJoinOutcome(resData);
+      if ((member?.group_id && member.group_id!==grp.id) || (member?.user_id && member.user_id!==currentUserId) ||
+          (member?.status && resData?.status && member.status!==resData.status)) {
+        toast.error('Membership Unconfirmed. Check My Home Games.');
+        return;
       }
+      if (result.state !== 'pending' && result.state !== 'joined') {
+        toast.error(result.message);
+        return;
+      }
+      membershipRevision.current++;
+      setMemberStatus(result.state==='pending'?'pending':'approved');
+      setMembershipError(false);
+      if (result.state==='joined') recordOutcome('join');
+      toast.success(result.message);
     } catch (err) {
       console.warn('Join Group error:', err);
       toast.error(err.message || 'Failed To Join Group.');
@@ -845,9 +918,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
     if (seatRequestsClosed(gameObj)) return toast.error('Seat Requests Closed');
     const token = await getAccessToken();
     if (!token) {
-      const returnTo = typeof window !== 'undefined'
-        ? `${window.location.pathname}?seatEvent=${encodeURIComponent(gameObj.id)}`
-        : `/hub/home-games/${slugForFollow}?seatEvent=${encodeURIComponent(gameObj.id)}`;
+      const returnTo = seatDestination(gameObj.id);
       router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
       return;
     }
@@ -894,10 +965,13 @@ function RoomProfile({ data, serverError, currentUserId }) {
     if (autoOpenedSeatIdsRef.current.has(String(q))) return;
     const games = data?.upcoming_games || [];
     const match = games.find((g) => String(g.id) === String(q));
-    if (!match) return;
     autoOpenedSeatIdsRef.current.add(String(q));
+    if (!match) {
+      toast.error('This Game Is No Longer Available. Review The Current Schedule.');
+      return;
+    }
     if (!currentUserId) {
-      const destination = '/hub/home-games/' + encodedSlug + '?seatEvent=' + encodeURIComponent(q);
+      const destination = seatDestination(q);
       router.push('/auth/login?redirect=' + encodeURIComponent(destination));
       return;
     }
@@ -1108,7 +1182,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
   // fallback, so non-secure / unfocused contexts always returned "Copy Failed"
   // even though the textarea-based fallback would have succeeded.
   const mayShare = async (eventId) => {
-    const available = await verifiedShare(page,group,eventId);
+    const available = await verifiedShare(page,group,eventId,host?.id);
     if (!mounted.current) return false;
     if (!available) {
       setShareModalOpen(false);
@@ -1141,16 +1215,17 @@ function RoomProfile({ data, serverError, currentUserId }) {
       // so "Share to feed" 404'd every time and the caller's `if (res.ok)` silently
       // swallowed it. The real route is POST /api/social/create-post; link metadata
       // rides along in `metadata` since the handler has no link_* fields.
+      const feedLink=shareUrl+'?src=social_page';
       const res = await fetch('/api/social/create-post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          content: `Check Out ${page.name} - A Poker Home Game! ${shareUrl}`,
+          content: `Check Out ${page.name} - A Poker Home Game! ${feedLink}`,
           content_type: 'text',
           visibility: 'public',
           metadata: {
             post_type: 'link',
-            link_url: shareUrl,
+            link_url: feedLink,
             link_title: page.name,
             link_description: 'Visit The Home Game Profile For Current Details.',
           },
@@ -1290,13 +1365,17 @@ function RoomProfile({ data, serverError, currentUserId }) {
     try {
       const token = await getAccessToken();
       if (!token) {
-        const returnTo = typeof window !== 'undefined'
-          ? `${window.location.pathname}?seatEvent=${encodeURIComponent(seatEvent.id)}`
-          : `/hub/home-games/${page.slug}?seatEvent=${encodeURIComponent(seatEvent.id)}`;
+        const returnTo = seatDestination(seatEvent.id);
         router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
         return;
       }
       if (!mounted.current || generation !== seatRequestGeneration.current) return;
+      if (seatRequestsClosed(seatEvent)) throw new Error('Seat Requests Closed');
+      const live=await readPublicRoom(page,group,host?.id);
+      if (!mounted.current || generation !== seatRequestGeneration.current) return;
+      if (!sameSeatOffer(seatEvent,live?.upcoming_games?.find(g=>g.id===seatEvent.id))) {
+        throw new Error('Game Details Changed Or Could Not Be Verified. Refresh Before Requesting A Seat.');
+      }
       await ensurePlayerAge(supabase, ageConfirmed);
       if (!mounted.current || generation !== seatRequestGeneration.current) return;
       if (seatRequestsClosed(seatEvent)) throw new Error('Seat Requests Closed');
@@ -1337,9 +1416,12 @@ function RoomProfile({ data, serverError, currentUserId }) {
       if (!receipt) throw new Error('Request Unconfirmed. Check With The Host Before Retrying.');
       const {response,membership} = receipt;
       setSeatRequestResult(receipt);
+      if (receipt.confirmed) recordOutcome('rsvp',seatEvent.id);
       // Meta Pixel Lead: a player asked the host for a seat.
       import('../../../src/lib/meta/pixel').then((m) => m.trackMetaLead('home_game_seat_request')).catch(() => {});
-      if (membership && membership !== 'active') setMemberStatus(membership);
+      membershipRevision.current++;
+      setMembershipError(false);
+      setMemberStatus(membership==='active'?'approved':membership);
       toast.success(
         response === 'waitlist'
           ? 'You Are On The Waitlist.'

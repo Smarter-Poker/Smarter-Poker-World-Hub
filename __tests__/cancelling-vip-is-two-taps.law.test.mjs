@@ -85,3 +85,18 @@ test('the button is at the top of the page by its own name, and again beside the
   assert.match(masthead, /\{cancelControl\}/);
   assert.doesNotMatch(page, /Schedule End Of|Confirm End At Renewal/);
 });
+
+test('confirmed cancellation is in focus and survives a membership reread without an action', async () => {
+  const { vipCancellationReceipt } = await import('../src/lib/store/vipCancelTerms.mjs');
+  assert.equal(vipCancellationReceipt(firstMonth), null);
+  const canceled = { ...firstMonth, cancelAtPeriodEnd: true };
+  assert.match(vipCancellationReceipt(canceled).message, /Automatic Renewal Is Off.*Until January 11, 2027/);
+  const due = vipCancellationReceipt({ ...canceled, paymentDue: true, isVip: false });
+  assert.doesNotMatch(due.message, /Privileges Continue/);
+  assert.match(due.message, /Already Open May Still Be Charged/);
+  assert.doesNotMatch(vipCancellationReceipt({ ...canceled, expiresAt: null, currentPeriodEnd: null }).message, /Invalid|undefined|null/);
+  const page = read('pages/hub/vip-membership/manage.js');
+  assert.match(page, /vipCancellationReceipt\(membership\)/);
+  assert.match(page, /receiptRef\.current\.focus/);
+  assert.match(page, /receiptRef\.current\.scrollIntoView/);
+});

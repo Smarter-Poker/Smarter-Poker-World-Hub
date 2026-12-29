@@ -45,7 +45,13 @@ const seeUpdate = async (page, fail) => {
 const tapCancel = async (page, fail) => {
   await openCancel(page, fail);
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel VIP' }).click();
-  await page.getByText('VIP Is Canceled.', { exact: false }).waitFor({ timeout: 20000 });
+  const receipt = page.getByRole('status', { name: 'VIP Cancellation Confirmed' });
+  await receipt.waitFor({ timeout: 20000 });
+  if (!await receipt.evaluate(el => el === document.activeElement && el.getBoundingClientRect().top >= 0 &&
+    el.getBoundingClientRect().bottom <= innerHeight)) fail('Receipt did not take focus in view');
+  if (!/Will Not Be Charged For Another Renewal.*Until January 11, 2027/.test(await receipt.innerText())) fail('Receipt missing renewal or end date');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await receipt.waitFor({ timeout: 20000 });
 };
 
 const STATES = [
@@ -77,7 +83,10 @@ for (const width of opts.widths) {
       membership: s.membership };
     await ctx.route('**/api/store/vip-membership-status**', (r) => r.fulfill({ json: status }));
     await ctx.route('**/api/store/vip-wall**', (r) => r.fulfill({ json: s.wall || wall }));
-    await ctx.route('**/api/store/cancel-vip', (r) => r.fulfill({ json: { success: true, message: 'Subscription Will Cancel At The End Of Your Billing Period' } }));
+    await ctx.route('**/api/store/cancel-vip', (r) => {
+      status.membership = member({ cancelAtPeriodEnd: true, canCancel: false }, { cancelAtPeriodEnd: true });
+      return r.fulfill({ json: { success: true, cancelAtPeriodEnd: true, currentPeriodEnd: END, notification: 'recorded' } });
+    });
     await ctx.route('**/rest/v1/rpc/get_my_full_profile**', (r) => r.fulfill({
       headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
       json: [{ id: F.USER_ID, username: 'DanB', diamonds: F.BALANCE, is_vip: s.membership.isVip, vip_tier: s.membership.tier, vip_expires_at: s.membership.expiresAt }],

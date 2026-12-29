@@ -10,7 +10,7 @@ import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
-import {roomEvidence,forecastEvidence,requestMatches} from '../../lib/home-games/hostForecast.mjs';
+import {roomEvidence,forecastEvidence,requestMatches,hostReadiness} from '../../lib/home-games/hostForecast.mjs';
 import {attendanceGuide} from '../../lib/home-games/hostPreparation.mjs';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
@@ -296,7 +296,7 @@ function Clock({row,game,act}){
   </>;
 }
 
-function Command({row,game,act,draft,groupId,seating}){
+function Command({row,game,act,draft,groupId,seating,events,members,userId,stale}){
   const switches=useHomeFeatureSwitches();
   const [now,tick]=useState(Date.now);
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),15000);return ()=>clearInterval(t);},[]);
@@ -305,6 +305,7 @@ function Command({row,game,act,draft,groupId,seating}){
   // Phase, outlook and seat math come from one pure module so the label, the
   // scoreboard and the action order can never disagree.
   const view=gamePhase({game,counts:c,start:row.start,decision:row.decision,zone:row.zone,now});
+  const plan=stale?null:hostReadiness(row,game,events,members,userId,now);
   const need=view.need;
   // Open Seats is never negative. While the game runs it counts physically
   // seated players (counts.playing) when that exceeds confirmed RSVPs.
@@ -313,18 +314,18 @@ function Command({row,game,act,draft,groupId,seating}){
   const secondTable=view.outlook==='second_table'||(running&&c.waiting>0);
   const lead={background:'#1554bd'};
   const confirm=!running&&(row.confirmed?
-    <button key="confirm" type="button" onClick={()=>draft('confirmed','Game Is On · '+game.title)}>Review Follow-Up Message</button>:
-    <button key="confirm" type="button" disabled={need>0} onClick={()=>act('commit')}>Confirm Game And Notify Opted-In Members</button>);
-  const invite=!running&&<a key="invite" href="?tab=planner">Invite Players</a>;
-  const fill=!running&&switches.fill_my_game&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
+    <button key="confirm" type="button" onClick={()=>draft('confirmed','Game Is On. Please Check The Latest Details Before Traveling.')}>Review Follow-Up Message</button>:
+    <button key="confirm" type="button" disabled={need>0||!plan?.valid||plan.over} onClick={()=>act('commit')}>Confirm Game And Notify Opted-In Members</button>);
+  const invite=plan?.fill&&<a key="invite" href="?tab=planner">Invite Players</a>;
+  const fill=plan?.fill&&switches.fill_my_game&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Please Check The Latest Seat Availability And Request A Seat If You Can Attend.')}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
   const message=<button key="message" type="button" onClick={()=>draft('members','')}>Message Everyone</button>;
-  const waitlist=<button key="waitlist" type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>;
+  const waitlist=<button disabled={!plan?.wait} key="waitlist" type="button" onClick={()=>draft('waiting','Please Check Your Waitlist Status And Respond To Any Active Seat Offer.')}>Contact Waitlist</button>;
   // Co-hosts stream too: the same staff flag hg_game_desk returns, the same
   // definition /api/live/room-camera checks (groupCameraHost in roomLive.mjs).
   const stream=row.staff&&switches.stream_the_room&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
   const toggle=<button key="toggle" type="button" style={floorTime&&!view.atRisk?lead:undefined} onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>;
   const seats=<button key="seats" type="button" onClick={()=>seating(false)}>Manage Seating</button>;
-  const table=secondTable&&<button key="table" type="button" onClick={()=>seating(true)}>Open Second Table</button>;
+  const table=plan?.valid&&secondTable&&<button key="table" type="button" onClick={()=>seating(true)}>Open Second Table</button>;
   const cancel=!running&&<button key="cancel" type="button" onClick={()=>act('cancel')}>Cancel Game</button>;
   const reschedule=!running&&row.floor?.canMove&&<details><summary>Delay Or Reschedule This Game</summary>
     <form key={row.floor.prior} onSubmit={e=>{e.preventDefault();act('reschedule',{...fields(e.currentTarget),prior:row.floor.prior});}}>
@@ -341,6 +342,23 @@ function Command({row,game,act,draft,groupId,seating}){
     <div className={styles.scoreboard}>
       {[[c.yes,'Confirmed'],[c.minimum,'Minimum'],[open,'Open Seats'],[c.waiting,'Waiting'],[c.checked,'Checked In'],[c.late,'Running Late'],[c.unanswered,'No Reply'],[c.tables,'Live Tables'],[c.playing,'Playing'],[row.floor?.away,'On Break'],[Math.max(0,c.yes-c.checked),'Expected Arrivals']].map(([n,text])=><div key={text}><b>{n??'N/A'}</b>{text}</div>)}
     </div>
+    {plan&&<details>
+      <summary>Game Readiness · {plan.valid?plan.over?'Over Capacity':plan.needed?plan.needed+' More Needed':'Minimum Reached':'Check Counts'}</summary>
+      {!plan.valid?<p>Refresh The Game Before Recruiting Or Confirming Players.</p>:<>
+        {plan.over&&<p>Attendance Exceeds Capacity. Check Guest Counts And Table Space Before Seating Anyone Else.</p>}
+        {plan.blocked&&<p>Seat Requests Are Closed Or The Schedule Changed. Check The Latest Event Before Inviting Players.</p>}
+        {plan.reviewWait&&<p>{Math.min(plan.wait,plan.open)} Potential Openings For Waitlisted Players. Check Active Seat Offers Before Inviting Anyone Else.</p>}
+        {plan.wait>0&&<button type="button" onClick={()=>seating(false)}>Review Waitlist And Seat Offers</button>}
+        {plan.fill&&plan.needed>0&&c.unanswered>0&&<button type="button" onClick={()=>draft('unanswered','Please Review The Game Details And Reply If You Can Attend.')}>Review Attendance Reminder</button>}
+        {secondTable&&<p>Review Space For Another Table. A New Table Does Not Guarantee More Confirmed Seats.</p>}
+      </>}
+      <a href="?tab=events">Check Schedule And Capacity</a>
+      {row.owner&&<>
+        <p>{plan.backup===null?'Check Backup Host Access':plan.backup?plan.backup+' Other Approved Hosts · Confirm Availability Privately':'No Approved Backup Host In This Roster'}</p>
+        <a href="?tab=members">Review Backup Host Access</a>
+      </>}
+    </details>}
+    {plan?.collision&&<p role="alert">Another Game In This Room Overlaps This Time. Review The Schedule And Host Coverage.</p>}
     {row.confirmed&&!running&&<strong>Game Is On</strong>}
     {view.atRisk&&<>
       <h3>Minimum Not Met</h3>
@@ -370,7 +388,7 @@ function Command({row,game,act,draft,groupId,seating}){
       <nav>
         <button type="button" onClick={()=>draft('confirmed','Please Check The Latest Game Details Before Traveling. Contact The Host Privately For Directions.')}>Review Urgent Update</button>
         {!running&&<button type="button" onClick={()=>draft('confirmed','Please Reconfirm Your Attendance Or Release Your Seat If You Cannot Attend.')}>Review Reconfirmation Request</button>}
-        {!running&&c.unanswered>0&&<button type="button" onClick={()=>draft('unanswered','Please Review The Game Details And Reply If You Can Attend.')}>Review Reminder For Nonresponders</button>}
+        {plan?.fill&&c.unanswered>0&&<button type="button" onClick={()=>draft('unanswered','Please Review The Game Details And Reply If You Can Attend.')}>Review Reminder For Nonresponders</button>}
       </nav>
     </details>
     <ScreenOptions/>
@@ -412,7 +430,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     // A desk without a signal stays open on its last verified details, for a
     // host (the lineup inside it takes check-ins and moves until the phone is
     // back) and for a member, whose sign-up list went blank instead.
-    if(!navigator.onLine)mark(kept.current?.game===gameId);
+    if(!navigator.onLine){mark(kept.current?.game===gameId);setConfirmAction(null);setDraft(null);}
     if(!navigator.onLine){hide(false);setRow(kept.current?.game===gameId?kept.current.row:null);return;}
     try{
       const next=await desk(groupId,gameId);
@@ -422,10 +440,12 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         try{next.floor=await continuity(gameId);}
         catch{if(token===seq.current)tell('Timing Controls Unavailable. Refresh To Retry.');}
       }
-      if(token===seq.current&&!document.hidden&&navigator.onLine){kept.current={game:gameId,row:next};setRow(next);mark(false);hide(false);}
+      if(token===seq.current&&!document.hidden&&navigator.onLine){
+        if(!next.staff||next.owner!==kept.current?.row?.owner){setDraft(null);setConfirmAction(null);}
+        kept.current={game:gameId,row:next};setRow(next);mark(false);hide(false);}
     } catch(e) {
       // No answer is not a refusal: the desk stays, and the lineup keeps its waiting changes.
-      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);mark(true);hide(false);return;}
+      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setConfirmAction(null);setDraft(null);setRow(kept.current.row);mark(true);hide(false);return;}
       if(token===seq.current){kept.current=null;setRow(null);mark(false);hide(false);setDraft(null);setConfirmAction(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
     }
   },[groupId,gameId,manage]);
@@ -460,7 +480,14 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     historyRead.current=request;
     return request.promise;
   },[groupId,userId,gameId,canManage,stale,away]);
-  const announce=(audience,message)=>setDraft({audience,message});
+  const announce=(audience,message)=>{
+    if(!canManage||stale||away||document.hidden||!navigator.onLine)return;
+    if(['smart','unanswered'].includes(audience)&&!hostReadiness(row,game,events,members,userId)?.fill){
+      tell('Check The Game Time, Capacity And Waitlist Before Inviting More Players.');
+      return;
+    }
+    setDraft({audience,message,gameId:audience==='return'?'':gameId});
+  };
   const lineup=useRef(null);
   // The real seating and Open Table controls live in the embedded lineup's
   // Host Seat Controls. Take the host there instead of duplicating them.
@@ -476,17 +503,18 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   }
   async function act(action,payload={},form=null,confirmed=false){
     if(!row||locked.current||document.hidden||away)return;
-    if(stale&&confirmed){
-      setConfirmAction(null);tell('Refresh Game Details Before Confirming This Change.');return;
+    if(stale){
+      setConfirmAction(null);tell('Refresh Game Details Before Making A Change.');return;
     }
     if(confirmed&&(!confirmAction||confirmAction.game!==gameId||confirmAction.action!==action||
-      confirmAction.staff!==row.staff||confirmAction.status!==game?.status||confirmAction.start!==row.start)){
+      confirmAction.staff!==row.staff||confirmAction.status!==game?.status||confirmAction.start!==row.start||
+      confirmAction.attendance!==JSON.stringify([row.counts?.yes,row.counts?.minimum,row.counts?.max,row.counts?.waiting,row.confirmed]))){
       setConfirmAction(null);tell('Game Details Changed. Review The Current Game Before Confirming.');return;
     }
     if(!navigator.onLine){tell('This Change Needs A Connection.');return;}
     if(['layout','reschedule','remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&!confirmed){
       const promptMsg=({layout:'Replace Physical Layout Settings On Matching Tables? Seats Will Stay In Place.',reschedule:'Change This Game Time And Notify Eligible Players?',commit:'Confirm Game And Notify Opted-In Members?',publish:'Publish This Recap To Members?',complete:'End This Game And Prepare A Recap?',start:'Start This Game?',cancel:'Cancel This Game And Notify Players?',help:'Submit This Issue To Support?',award:'Save These Noncash Points?',season:'Update The Season For This Group?'})[action]||'Remove This Item?';
-      setConfirmAction({message:promptMsg,action,payload,form,game:gameId,status:game?.status,staff:row.staff,start:row.start});
+      setConfirmAction({message:promptMsg,action,payload,form,game:gameId,status:game?.status,staff:row.staff,start:row.start,attendance:JSON.stringify([row.counts?.yes,row.counts?.minimum,row.counts?.max,row.counts?.waiting,row.confirmed])});
       return;
     }
     setConfirmAction(null);
@@ -543,7 +571,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         {board&&<a href={board}>View As Player</a>}
       </nav>}
       {game&&game.status!=='completed'&&<>
-        {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId} seating={seating}/>}
+        {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId} seating={seating} events={events} members={members} userId={userId} stale={stale}/>}
         {row.confirmed&&!canManage&&<b>Game Is On</b>}
         {canManage&&<ReviewAttendance key={gameId} game={game} refresh={read}/>}
         {canManage&&<AddressViews gameId={gameId} groupId={groupId}/>}
@@ -573,10 +601,10 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
       {canManage&&!stale&&!away&&<Insights key={JSON.stringify([groupId,userId,gameId,row.owner])} row={row} groupId={groupId} gameId={gameId} readEvidence={readEvidence}/>}
-      {!stale&&!away&&<GameNightPowerPack groupId={groupId} gameId={gameId} game={game} row={row} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
+      {!stale&&!away&&<GameNightPowerPack key={JSON.stringify([groupId,gameId,userId,canManage])} userId={userId} events={events} groupId={groupId} gameId={gameId} game={game} row={row} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
       {canManage&&!stale&&!away&&<GameNightPhase3Tools groupId={groupId} gameId={gameId} game={game} members={members} canManage={Boolean(canManage)} onDraftAnnouncement={announce}/>}
       {canManage&&!stale&&!away&&<HostHelp groupId={groupId} userId={userId} row={row} gameId={gameId} events={events} members={members} readEvidence={readEvidence} reviewDraft={announce}/>}
     </fieldset>}
-    {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}
+    {draft&&canManage&&!stale&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}
   </section>;
 }

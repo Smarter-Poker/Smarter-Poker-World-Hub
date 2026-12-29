@@ -343,7 +343,7 @@ test('private invitations require a valid ticket and a fresh owner read and disa
   } finally {await view.close();}
 });
 
-import {roomEvidence,requestMatches,forecastEvidence,compareAttendance,alertEngagement,evidenceAnswer,suggestedDraft} from '../src/lib/home-games/hostForecast.mjs';
+import {hostReadiness,roomEvidence,requestMatches,forecastEvidence,compareAttendance,alertEngagement,evidenceAnswer,suggestedDraft} from '../src/lib/home-games/hostForecast.mjs';
 describe('selected-room history and demand',()=>{
   const upcoming={id:'g1',status:'scheduled',scheduled_date:'2027-01-03',game_type:'Omaha',stakes:'$1/$2'};
   const counts={minimum:6,max:9,yes:8,waiting:0};
@@ -492,6 +492,81 @@ describe('selected-room history and demand',()=>{
       assert.doesNotMatch(view.text(),/Check-In Forecast|2 Requests · 6 Likes|Compare Requests With The Schedule|Secret/);
       await env.connect(false);
       assert.doesNotMatch(view.text(),/Game Health And Insights|Help And Troubleshooting/);
+    }finally{await view.close();}
+  });
+});
+
+
+describe('game readiness and late seat recovery',()=>{
+  const game={id:'g1',scheduled_date:'2031-01-01',start_time:'23:00',status:'scheduled',title:'123 Private Street'};
+  const counts={minimum:6,max:9,yes:8,waiting:0};
+  const now=Date.parse('2031-01-02T01:00Z');
+  const row={staff:true,owner:true,game:'g1',start:'2031-01-02T05:00Z',games:[game],zone:'America/Chicago',counts};
+  const inspect=(patch={},events=[],members)=>hostReadiness({...row,...patch},game,events,members,'host',now);
+  test('only eligible staff see openings and the queue always takes precedence',()=>{
+    assert.equal(inspect().lastMinute,true);
+    assert.equal(inspect().open,1);
+    assert.equal(inspect({staff:false}),null);
+    assert.equal(inspect({game:'g2'}),null);
+    assert.equal(inspect({start:'2031-01-02T05:01Z'}).lastMinute,false);
+    assert.equal(inspect({start:'2031-01-02T01:00Z'}).fill,false);
+    for(const detail of [{rsvps_closed:true},{rsvp_closes_at:'bad'},{rsvp_closes_at:'2031-01-02T00:01Z'},{status:'cancelled'},{start_time:'23:30'}])
+      assert.equal(inspect({},[{id:game.id,...detail}]).fill,false);
+    const waiting=inspect({counts:{...counts,waiting:1}});
+    assert.equal(waiting.reviewWait,true);
+    assert.equal(waiting.fill,false);
+    assert.equal(inspect({counts:{...counts,yes:11}}).over,true);
+    for(const c of [{...counts,yes:9},{...counts,waiting:null},{...counts,minimum:10},{...counts,max:0},null])
+      assert.equal(inspect({counts:c}).lastMinute,false);
+  });
+  test('overnight collisions use explicit ends and backup counts omit the caller, bans and duplicates',()=>{
+    const other={...game,id:'g2',scheduled_date:'2031-01-02',start_time:'00:30'};
+    const team={role:'admin',user_id:'backup',status:'approved'};
+    const active={games:[game,other]};
+    const plan=inspect(active,[{...game,end_time:'01:00'}],[team,team,{...team,user_id:'host'},
+      {...team,user_id:'banned',banned_at:'yesterday'},{...team,user_id:'pending',status:'pending'}]);
+    assert.equal(plan.backup,1);
+    assert.equal(plan.collision,true);
+    assert.equal(inspect(active,[{...game,end_time:'00:30'}]).collision,false);
+    assert.equal(inspect(active).collision,false);
+    assert.equal(inspect({games:[game,{...game,id:'g2'}]}).collision,true);
+  });
+  test('the last-minute card uses desk capacity with no duplicated event cap and never copies free text',async()=>{
+    const env=world();
+    const drafts=[];
+    const Pack=load('src/components/home-games/GameNightPowerPack.jsx',env,{
+      useHomeFeatureSwitches:{__esModule:true,default:()=>({fill_my_game:true})},
+    }).default;
+    const props={groupId:'room',gameId:'g1',game,userId:'host',canManage:true,onDraftAnnouncement:(...args)=>drafts.push(args)};
+    for(const waiting of [1,0]){
+      const view=await mount(Pack,{...props,row:{...row,start:new Date(Date.now()+3600000).toISOString(),counts:{...counts,waiting}}},env);
+      try{
+        const button=view.button('Draft Last-Minute Fill Blast');
+        assert.equal(!!button,!waiting);
+        if(button)await view.do(()=>button.props.onClick());
+      }finally{await view.close();}
+    }
+    assert.equal(drafts.length,1);
+    assert.equal(drafts[0][0],'smart');
+    assert.doesNotMatch(drafts[0][1],/123|Private|Street/);
+    assert.equal(env.requests.length,0);
+  });
+  test('a game confirmation expires after a changed attendance count',async()=>{
+    let yes=8;
+    const env=world({server:({rpc})=>({status:200,body:rpc==='hg_game_desk'?
+      {...row,ok:true,counts:{...counts,yes},decision:'2031-01-02T02:00Z',people:[],items:[],help:[]}:{} })});
+    const Desk=load('src/components/home-games/GameDesk.jsx',env,{
+      HomeGameLineup:{__esModule:true,default:()=>null,listenToLineup:()=>()=>{}}
+    }).default;
+    const view=await mount(Desk,{groupId:'group',userId:'host',manage:true,initialGame:'g1'},env);
+    try{
+      await view.do(()=>view.button('Confirm Game And Notify').props.onClick());
+      yes=2;
+      await view.do(()=>view.button('Refresh Details').props.onClick());
+      const confirm=view.root.find(n=>n.type==='button'&&n.children[0]==='Confirm');
+      await view.do(()=>confirm.props.onClick());
+      assert.match(view.text(),/Game Details Changed/);
+      assert.ok(!env.requests.some(r=>r.args?.p_action==='commit'));
     }finally{await view.close();}
   });
 });

@@ -1,6 +1,9 @@
 // hg_night returns the last 20 completed games in room date/time order.
 // Retain only evidence needed for this desk. Never copy names, player IDs,
 // individual replies, hand histories or unstructured posts into a forecast.
+import { playerSchedule } from './playerSchedule.mjs';
+import { transferCandidates } from './hostTools.mjs';
+import { openSeats } from './gamePhase.mjs';
 import { exchangeRows, readExchange } from './communityExchange.mjs';
 
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -213,4 +216,43 @@ export function suggestedDraft(question,row,game){
   if(/fill|invite|more players/i.test(text)&&c.waiting===0&&c.yes<c.max)
     return {audience:'smart',label:'Review Invitation Draft',message:'Please Check The Latest Seat Availability And Request A Seat If You Can Attend.'};
   return null;
+}
+
+
+// The desk RPC supplies counts, while the event list carries cutoffs and
+// optional end times. Join only on the selected event. Never treat missing
+// capacity or a stale event date as an invitation to fill seats.
+export function hostReadiness(row,game,events,members,userId,now=Date.now()){
+  if(row?.staff!==true || !game?.id || game.id!==row.game ||
+     !['scheduled','confirmed','in_progress'].includes(game.status))return null;
+  const c=row.counts;
+  const running=game.status==='in_progress';
+  const valid=count(c?.yes)&&count(c.max)&&c.max>0&&count(c.minimum)&&c.minimum>0&&c.minimum<=c.max&&
+    count(c.waiting)&&(!running||count(c.playing));
+  const open=valid?openSeats(c,running):null;
+  const wait=valid?c.waiting:0;
+  const byId=new Map((Array.isArray(events)?events:[]).filter(e=>e?.id).map(e=>[e.id,e]));
+  const detail=byId.get(game.id);
+  const changed=detail&&((detail.scheduled_date&&detail.scheduled_date!==game.scheduled_date)||
+    (detail.start_time&&String(detail.start_time).slice(0,5)!==String(game.start_time).slice(0,5))||
+    (detail.status&&['completed','cancelled'].includes(detail.status)));
+  const blocked=!!changed||[game,detail].some(e=>e?.rsvps_closed||e?.rsvp_closed||
+    (e?.rsvp_closes_at&&!(Date.parse(e.rsvp_closes_at)>now)));
+  const until=Date.parse(row.start)-now;
+  const fill=valid&&!running&&!blocked&&until>0&&open>0&&!wait;
+  const reviewWait=valid&&!blocked&&wait>0&&open>0;
+  // The same interval rules as the player calendar, treating all active
+  // room events as commitments. Unknown ends only match identical starts.
+  const schedule=(Array.isArray(row.games)?row.games:[]).filter(e=>e?.id&&
+    Math.abs(Date.parse(e.scheduled_date)-Date.parse(game.scheduled_date))<=2*86400000).map(e=>{
+    const other=byId.get(e.id);
+    const same=other&&e.scheduled_date===other.scheduled_date&&String(e.start_time).slice(0,5)===String(other.start_time).slice(0,5);
+    return {...e,timezone:e.timezone||(same&&other.timezone)||row.zone,end_time:e.end_time||(same&&other.end_time)||null,my_rsvp:'yes'};
+  });
+  const collision=schedule.length>1&&playerSchedule(schedule).some(e=>e.id===game.id&&e.conflict);
+  const backup=Array.isArray(members)?new Set(transferCandidates(members,row.owner_id)
+    .filter(m=>m.role!=='owner'&&m.user_id!==userId&&!m.suspended_at).map(m=>m.user_id)).size:null;
+  return {valid,open,wait,fill,reviewWait,collision,backup,blocked,
+    lastMinute:fill&&until<=4*3600000,over:valid&&Math.max(c.yes,running?c.playing:0)>c.max,
+    needed:valid?Math.max(0,c.minimum-c.yes):null};
 }

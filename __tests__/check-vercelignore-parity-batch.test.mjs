@@ -140,3 +140,34 @@ test('batched validateSimulatedMerge fails closed on cross-branch ignored import
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('sparse pushes verify omitted inputs and still reject broken imports and missing files', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sparse-push-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  git(dir, ['init', '-q']);
+  const write = (name, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  };
+  write('package.json', '{"scripts":{"build:vercel":"echo ok"}}');
+  write('vercel.json', '{"buildCommand":"npm run build:vercel"}');
+  write('.vercelignore', '/excluded/\n');
+  write('scripts/art/store-headers.manifest.json', '{}');
+  write('app/layout.js', 'export default function Layout() {}');
+  write('src/components/magazine/magazine-print.css', '.spm-sheet{}');
+  write('src/news.js', 'export const news = 1;');
+  write('pages/news.js', "import '../src/components/magazine/magazine-print.css'; import { news } from '../src/news.js'; export default () => news;");
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-qm', 'news']);
+  git(dir, ['sparse-checkout', 'set', '--cone', 'pages']);
+  assert.equal(fs.existsSync(path.join(dir, 'app/layout.js')), false);
+  const modules = await import('../scripts/ci/check-module-parse-and-bindings.mjs');
+  const check = () => modules.validateWorkingTree(dir, { onlyCheckFiles: ['pages/news.js'] }).violations;
+  assert.deepEqual(check(), []);
+  assert.deepEqual(validateWorkingTree(dir).violations, []);
+  write('pages/news.js', "import { missing } from '../src/news.js'; export default () => missing;");
+  assert.ok(check().some(v => v.kind === 'missing-local-named-export'));
+  git(dir, ['sparse-checkout', 'disable']);
+  fs.unlinkSync(path.join(dir, 'src/news.js'));
+  assert.ok(check().some(v => v.kind === 'broken-or-case-mismatched-import'));
+});

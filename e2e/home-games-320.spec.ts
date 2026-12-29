@@ -1135,3 +1135,32 @@ test('host actions: recover a device copy, save once and review the previous zon
   await expect(zone).toHaveValue('America/New_York');
   expect(updates).toEqual([{timezone:'America/New_York',expected_updated_at:original}]);
 });
+
+test('host actions: owner schedules future games with a skipped date in Commander settings',async({browser,baseURL})=>{
+  const page=await hostPhone(browser,baseURL!);
+  const updates: unknown[]=[];
+  const original='2026-12-20T10:00:00Z';
+  let group={...room.group(),visibility:'private',updated_at:original,frequency:'weekly',
+    typical_day:'Friday',typical_time:'19:00:00',settings:{other:true},auto_generate_games:false};
+  await page.route('**'+groupApi,route=>{
+    const req=route.request();
+    if(req.method()==='PATCH'){
+      const update=req.postDataJSON();
+      updates.push(update);
+      group={...group,...update,updated_at:'2026-12-20T10:02:00Z'};
+    }
+    return route.fulfill({json:{success:true,group}});
+  });
+  await page.goto(managePath+'?tab=settings');
+  await page.getByText('Automatic Scheduling · Off',{exact:true}).click();
+  await page.locator('#hg-setting-automatic').check();
+  await page.locator('#hg-setting-skip').fill('2027-01-01');
+  await page.getByRole('button',{name:'Skip Date',exact:true}).click();
+  await page.getByRole('button',{name:'Save Settings',exact:true}).click();
+  await expect(page.getByText(/Settings Saved/).first()).toBeVisible();
+  expect(updates).toEqual([{expected_updated_at:original,auto_generate_games:true,
+    settings:{other:true,home_calendar_v1:{skip:['2027-01-01']}}}]);
+  await page.reload();
+  await page.getByText('Automatic Scheduling · On',{exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove Skip · 2027-01-01'})).toBeVisible();
+});

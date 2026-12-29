@@ -1,8 +1,10 @@
 import { posterTextSafe } from './publicPoster.mjs';
 import { locationProblem } from './hostSchedule.mjs';
 import { listingFieldsProblem } from './listingText.mjs';
-// Only fields the editor actually owns. Never send the staff view or nested settings.
+// Only fields the editor actually owns. Calendar edits preserve sibling settings under the revision check.
 export const fields = Object.freeze({
+  auto_generate_games:'Automatic Scheduling', auto_generate_weeks_ahead:'Weeks Ahead',
+  calendar_anchor:'Series Anchor', calendar_skip:'Skipped Dates',
   name: 'Group Name', description: 'Description', stakes: 'Stakes', default_game_type: 'Format',
   typical_buyin_min: 'Minimum Buy-In', typical_buyin_max: 'Maximum Buy-In', max_players: 'Capacity',
   timezone: 'Time Zone', contact_phone: 'Public Phone', website_url: 'Public Link',
@@ -13,8 +15,9 @@ export const fields = Object.freeze({
 
 function normalize(key, value) {
   if (typeof value === 'string') value = value.trim();
+  if (key==='typical_time' && /^\d\d:\d\d:00$/.test(value)) return value.slice(0,5);
   if (value == null || value === '') return null;
-  if (['typical_buyin_min','typical_buyin_max','max_players'].includes(key)) return Number(value);
+  if (['typical_buyin_min','typical_buyin_max','max_players','auto_generate_weeks_ahead'].includes(key)) return Number(value);
   return value;
 }
 
@@ -30,6 +33,8 @@ export function changesFor(base, draft) {
 
 export function settingsError(base, changes) {
   const row = { ...base, ...changes };
+  const problem=calendarProblem(row,changes);
+  if (problem) return problem;
   if ('visibility' in changes && !['private','public'].includes(changes.visibility)) return 'Choose A Visibility Setting.';
   if ('requires_approval' in changes && typeof changes.requires_approval !== 'boolean') return 'Choose A Membership Rule.';
   if (!base.updated_at) return 'Refresh To Verify The Current Settings Before Saving.';
@@ -75,7 +80,10 @@ export function settingsError(base, changes) {
 }
 
 export function confirmedGroup(result, id, changes) {
-  const group = result?.group;
+  const record=result?.group?.settings?.home_calendar_v1;
+  if (Object.hasOwn(changes,'calendar_skip') && !Array.isArray(record?.skip)) return false;
+  if (Object.hasOwn(changes,'calendar_anchor') && record?.anchor!==changes.calendar_anchor) return false;
+  const group = calendarView(result?.group);
   return !!(result?.success === true && group?.id === id && group.updated_at &&
     (!Object.hasOwn(changes,'visibility') || (result.social_page_synced===true && group.is_private === (changes.visibility === 'private'))) &&
     Object.keys(changes).every(key => Object.hasOwn(group,key) && normalize(key,group[key]) === changes[key]));
@@ -168,7 +176,7 @@ export function settingEffects(keys) {
     if (['name','description','city','state','contact_phone','website_url','tagline','profile_photo_url','cover_photo_url'].includes(key)) effects.add('Public Profile And Social Page');
     if (key === 'requires_approval') effects.add('New Member Requests');
     if (['max_players','default_game_type','stakes','default_stakes','typical_buyin_min','typical_buyin_max'].includes(key)) effects.add('Profile And New Game Defaults');
-    if (['timezone','auto_generate_games','typical_time','typical_day','frequency'].includes(key)) effects.add('Room Schedule');
+    if (['timezone','auto_generate_games','auto_generate_weeks_ahead','calendar_anchor','calendar_skip','typical_time','typical_day','frequency'].includes(key)) effects.add('Room Schedule');
   }
   return [...effects];
 }
@@ -319,4 +327,43 @@ export function resolveConflict(draft,key,keep) {
   if (!keep) delete values[key];
   return Object.keys(changesFor(draft.base,values)).length ?
     {...draft,values,conflicts:draft.conflicts.filter(k=>k!==key)} : null;
+}
+
+// Calendar controls participate in the same revision-checked draft as
+// ordinary group settings. Do not expose the other settings in a diff.
+function calendarDate(value) {
+  return typeof value==='string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+}
+export function calendarView(room) {
+  if (!room) return room;
+  const record=room.settings?.home_calendar_v1;
+  return {...room,
+    calendar_anchor:calendarDate(record?.anchor)?record.anchor:null,
+    calendar_skip:Array.isArray(record?.skip)?record.skip.filter(calendarDate).sort().join(',') || null:null};
+}
+export function calendarPatch(base, changes) {
+  const {calendar_anchor,calendar_skip,...updates}=changes;
+  if (calendar_anchor===undefined && calendar_skip===undefined) return updates;
+  const current=base.settings?.home_calendar_v1;
+  const next={...current};
+  if (calendar_anchor!==undefined) next.anchor=calendar_anchor;
+  if (calendar_skip!==undefined) next.skip=calendar_skip?calendar_skip.split(','):[];
+  return {...updates,settings:{...base.settings,home_calendar_v1:next}};
+}
+
+export function calendarProblem(row,changes) {
+  if ('auto_generate_games' in changes && typeof changes.auto_generate_games!=='boolean') return 'Choose A Scheduling Mode.';
+  if ('auto_generate_weeks_ahead' in changes && (!Number.isInteger(row.auto_generate_weeks_ahead) ||
+    row.auto_generate_weeks_ahead<1 || row.auto_generate_weeks_ahead>12)) return 'Choose 1 To 12 Weeks Ahead.';
+  if ('calendar_anchor' in changes || 'calendar_skip' in changes) {
+    if (!row.settings || Array.isArray(row.settings) || typeof row.settings!=='object') return 'Refresh To Verify Calendar Settings.';
+    if (row.calendar_anchor && !calendarDate(row.calendar_anchor)) return 'Choose A Valid First Date.';
+    const skip=row.calendar_skip?String(row.calendar_skip).split(','):[];
+    if (skip.length>84 || !skip.every(calendarDate) || new Set(skip).size!==skip.length) return 'Choose Up To 84 Different Dates To Skip.';
+  }
+  if (!row.auto_generate_games || !Object.keys(changes).some(k=>['calendar_anchor','auto_generate_games','frequency','typical_time','typical_day','timezone'].includes(k))) return '';
+  if (!['weekly','biweekly','monthly'].includes(row.frequency) || !row.typical_day || !row.typical_time || !safeZone(row.timezone)) return 'Choose Room Days, Time, Time Zone And A Recurring Cadence.';
+  if (row.frequency!=='weekly' && !row.calendar_anchor) return 'Choose A First Date To Set The Week Of The Series.';
+  return '';
 }

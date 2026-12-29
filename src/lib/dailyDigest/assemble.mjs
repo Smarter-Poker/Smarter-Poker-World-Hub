@@ -1594,6 +1594,22 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             }
         } catch { /* non-blocking independent signup digest summary */ }
     }
+    if (digest && !digest.offerwall_weekly) {
+        try {
+            const { data: owRow } = await sb
+                .from('offerwall_weekly_owner_summaries')
+                .select('week_start, payload')
+                .order('week_start', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            if (owRow?.payload && typeof owRow.payload === 'object') {
+                digest.offerwall_weekly = {
+                    week_start: owRow.week_start,
+                    ...owRow.payload,
+                };
+            }
+        } catch { /* non-blocking weekly offerwall digest summary */ }
+    }
     const [costs, stripeSummary] = withCosts
         ? await Promise.all([
             providerSpend(day).catch(() => null),

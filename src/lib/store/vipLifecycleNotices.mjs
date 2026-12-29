@@ -20,6 +20,7 @@
  * Delivery never throws: a notice must not be able to fail the webhook that
  * settles the membership.
  */
+import { vipCancellationReceipt } from './vipCancelTerms.mjs';
 import { createHash } from 'node:crypto';
 import { isFullPriceVipCharge, isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
@@ -459,6 +460,32 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
         return result?.ok ? 'sent' : 'recorded';
     } catch (error) {
         log(`[vip-notice] ${notice?.type || 'unknown'} delivery failed: ${error?.message || error}`);
+        return 'ledger_failed';
+    }
+}
+
+// Both the verified cancel response and the signed subscription update can
+// arrive first. Stripe's cancellation instant distinguishes a later re-cancel
+// in the same term. Never expose the provider key or the member's reason.
+export async function recordVipCancellation(supabase, userId, subscription) {
+    if (!userId || !subscription?.id || subscription.cancel_at_period_end !== true) return null;
+    try {
+        const paid = ['active', 'trialing'].includes(subscription.status);
+        const end = subscription.current_period_end;
+        const term = Number.isSafeInteger(end) && end > 0 ? new Date(end * 1000).toISOString() : null;
+        const receipt = vipCancellationReceipt({
+            cancelAtPeriodEnd: true, isVip: paid, paymentDue: !paid, currentPeriodEnd: term,
+        });
+        const id = noticeRowId(userId, ['cancel', subscription.id, subscription.canceled_at || end]);
+        const { data, error } = await supabase.from('notifications').insert({
+            id, user_id: userId, type: 'vip_cancellation_confirmed', ...receipt,
+            link: VIP_MANAGE_PATH, data: { dedupe_key: id, period_end: term },
+        }).select('id').maybeSingle();
+        if (error?.code === '23505' && error.message?.includes('notifications_pkey')) return 'duplicate';
+        if (error || data?.id !== id) throw new Error('Unconfirmed VIP Cancellation Notice');
+        return 'recorded';
+    } catch {
+        console.warn('[vip-notice] cancellation receipt could not be recorded');
         return 'ledger_failed';
     }
 }
