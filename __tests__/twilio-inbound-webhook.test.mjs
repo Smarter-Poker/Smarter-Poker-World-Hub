@@ -39,7 +39,8 @@ test('twilio-inbound webhook enforces X-Twilio-Signature, writes 21610 receipt o
     assert.match(src, /signatureValid\(/, 'must verify X-Twilio-Signature');
     assert.match(src, /status\(403\)/, 'must reject unsigned requests with 403');
     assert.match(src, /error_code:\s*21610/, 'must record 21610 receipt so DB trigger suppresses recipient');
-    assert.match(src, /<Response\/>/, 'must reply with empty TwiML so Twilio never sends a demo reply');
+    assert.match(src, /<Response><\/Response>|<Response\/>/, 'must reply with empty TwiML so Twilio never sends a demo reply');
+    assert.match(src, /lead_sms_reply/, 'must preserve human SMS reply rescue');
 
     const token = 'test-auth-token-123';
     const url = smsInboundWebhookUrl();
