@@ -424,6 +424,7 @@ function montage(name,lens,...cuts){
   const film=exhibit(name,lens,...cuts);
   return {...film,place:(code,i,p)=>film.place(code,i+Math.min(.9999,p),p)};
 }
+export const nicknameCuts=[0,.23,.38,.51,.64];
 const names=[
  montage('ace-king-suffix',[.2,.12,-.87],[0,'KhQh'],[1,'AsKd'],[2,'AsKs'],[2.5,'AsKd'],[3,'AsAh'],[4,'KhQh']),
  montage('high-rank-first',[-.28,.13,.73],[0,'QsJd'],[4,'QsJs'],[4.47,'QsJd'],[5,'JsJd'],[6,'QsJd','Qs']),
@@ -432,7 +433,7 @@ const names=[
  exhibit('missing-nine',[.28,.12,-.89],[0,'TsJhQcKdAs'],[2,'KhQh'],[3,'8h7h'],[4,'Td8d']),
  exhibit('nuts-can-change',[-.2,.09,.77],[0,'As8c3d/AhAc','AsAhAc'],[2,'As8c3d3s/3h3c','3d3s3h3c']),
  exhibit('over-the-board',[.24,.13,-.82],[0,'Qd8s3h/AhQc','QdQcAh'],[2,'Jc7d2h/QsQc','QsQc']),
- montage('rockets-to-hammer',[-.31,.13,.79],[0,'AsAd'],[2.23,'KcKh'],[2.38,'QsQh'],[2.51,'AcKs'],[2.64,'7d2c']),
+ montage('rockets-to-hammer',[-.31,.13,.79],...['AsAd','KcKh','QsQh','AcKs','7d2c'].map((cards,i)=>[i?2+nicknameCuts[i]:0,cards])),
  exhibit('where-trips-live',[.24,.15,-.68],[0,'9hKc4d/9s9d','9s9d9h'],[4,'KdKh4d/KcQs','KcKdKh']),
  exhibit('king-queen-suits',[-.28,.19,.8],[0,'KhQh'],[2,'KsQd'],[3,'KhQh/KsQd']),
  exhibit('read-tee',[.25,.15,-.64],[0,'JsTc/JhTh']),
@@ -1407,7 +1408,7 @@ const paceFilm=[
  exhibit('bottom-pair-practice',[-.22,.16,.83],[0,'AsQd'],[1,'Qh7d2c/AsQd2s5s'],[2,'Qh7d2c/AsQd'],[3,'Qh7d2c/AsQd7s8s']),
  seats('left-until-order-changes',[.25,.16,-.83],(i,p)=>i<2?[4,5]:i<4?p<.5?[4]:[5]:[0,1],i=>i<4?0:2),
  {...timedRack('pot-before-and-after-fee',[-.24,.17,.86],[0,[10,2]],[1,[10,2]],[2,[9,2],[1,1],[1,1]],[3,[9,2],[1,1]]),stackTotals:true},
- seats('four-see-flop',[.22,.18,-.82],(i,p)=>i<2?[0]:i<4?[5,0]:i<5?[1,2,5,0]:i<6?[1]:i<7?[2]:i<8?[5]:[0],i=>i<2?1:0),
+ seats('four-see-flop',[.22,.18,-.82],(i,p)=>i<2?[0]:i<4?[5,0]:i<7?[5,0,1]:i===7?[5,0]:[1,2],i=>i<2?1:0),
  seats('compare-practice-tempo',[-.24,.17,.83],(i,p)=>i<2?[1,2]:i===2?[(3+Math.floor(p*6))%6]:[3+Math.floor(p*2)]),
  {...timedRack('quiz-count-the-call',[.25,.15,-.79],[0,[6,5]],[1,[6,5],[3,5]],[3,[6,5],[3,5],[3,5]]),stackTotals:true},
  seats('quiz-find-next-actor',[-.22,.16,.85],(i,p)=>i<1?[1,2]:[(3+i-1)%6])

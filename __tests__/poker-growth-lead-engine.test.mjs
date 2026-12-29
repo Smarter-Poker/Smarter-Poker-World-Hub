@@ -795,6 +795,23 @@ test('Phase 3 end-to-end hardening: 83 MCP tools, SSR unfurling, Markdown noinde
 
   const lifecycleSrc = readFileSync(join(REPO_ROOT, 'src/lib/growth/growthEventLifecycle.server.mjs'), 'utf8');
   assert.ok(lifecycleSrc.includes("../email/postalAddress.mjs"), 'growthEventLifecycle must import canonical POSTAL_ADDRESS');
+  assert.ok(lifecycleSrc.includes('inSendHours(null, refDate)'), 'growthEventLifecycle must pass (null, refDate) to inSendHours');
+  const { runGrowthEventLifecycle } = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+  const emptyChain = {
+    select() { return this; },
+    gte() { return this; },
+    lte() { return this; },
+    eq() { return this; },
+    is() { return this; },
+    order() { return this; },
+    limit() { return Promise.resolve({ data: [], error: null }); },
+  };
+  const heldNight = await runGrowthEventLifecycle({ from: () => emptyChain }, { dryRun: false, now: new Date('2026-12-26T08:17:00Z') });
+  assert.equal(heldNight.ok, true);
+  assert.equal(heldNight.heldQuietHours, true);
+  const allowedNoon = await runGrowthEventLifecycle({ from: () => emptyChain }, { dryRun: false, now: new Date('2026-12-26T18:00:00Z') });
+  assert.equal(allowedNoon.ok, true);
+  assert.equal(Boolean(allowedNoon.heldQuietHours), false);
   const remindersCronSrc = readFileSync(join(REPO_ROOT, 'pages/api/cron/live-reminders.js'), 'utf8');
   assert.ok(remindersCronSrc.includes('growth-events') && remindersCronSrc.includes('growth-event-reminders'));
 });

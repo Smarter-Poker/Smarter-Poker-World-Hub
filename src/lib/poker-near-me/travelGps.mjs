@@ -44,9 +44,21 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
     resume = !explicit;
     const id = generation;
     let acquired = false;
-    const fail = error => {
+    const fail = (error, expired = false) => {
       if (id !== generation) return;
       const denied = error?.code === 1 || ['NotAllowedError','SecurityError'].includes(error?.name);
+      // A watch can emit POSITION_UNAVAILABLE between two good readings.
+      // Leave the same subscription alive briefly, with a fixed deadline.
+      // Repeated errors must never postpone failure or mask a revocation.
+      if (acquired && !denied && !expired && error?.sensor !== false && [2,3].includes(error?.code)) {
+        if (timer == null) {
+          const deadline = target.setTimeout(() => {
+            if (timer === deadline) fail(error, true);
+          }, 5000);
+          timer = deadline;
+        }
+        return;
+      }
       // One standard-accuracy attempt if precision fails or never responds.
       // A denial is final, and a stale callback cannot reopen the request.
       if (!denied && precise && !acquired && [2, 3].includes(error?.code) && error?.sensor !== false) {
@@ -63,6 +75,7 @@ export function travelGps({ target, onFix, onFailure, onPending }) {
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180 || (!lat && !lng)) return fail({code:2,sensor:false});
       if (position.timestamp && Date.now() - position.timestamp > 60000) return;
       target.clearTimeout(timer);
+      timer = undefined;
       // Avoid refetching the directory for small stationary GPS drift.
       if (acquired && milesFrom(latest,{lat,lng}) < 0.05) return;
       const first = !acquired;

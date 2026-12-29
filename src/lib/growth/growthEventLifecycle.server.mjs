@@ -13,6 +13,7 @@
 
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { POSTAL_ADDRESS as CANONICAL_POSTAL_ADDRESS } from '../email/postalAddress.mjs';
+import { inSendHours } from '../promoCampaigns/sendRules.mjs';
 import { guardSmsSend } from '../smsSendGuard.mjs';
 import { isPushConfigured, sendWebPush } from '../push/web-push.js';
 import { VERTICAL_CONFIG, buildPoweredByOrganizerUrl } from './pokerLeadEngine.mjs';
@@ -319,6 +320,20 @@ export async function runGrowthEventLifecycle(
   }
 
   const refDate = now instanceof Date ? now : new Date(now);
+  if (!dryRun && !inSendHours(null, refDate)) {
+    return {
+      ok: true,
+      dryRun: false,
+      heldQuietHours: true,
+      rollcallCandidates: 0,
+      rollcallClaimed: 0,
+      rollcallEmailsSent: 0,
+      rollcallSmsSent: 0,
+      recapCandidates: 0,
+      recapClaimed: 0,
+      recapEmailsSent: 0,
+    };
+  }
   const utcMidnight = Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate());
   const todayIso = new Date(utcMidnight).toISOString().slice(0, 10);
   const tomorrowIso = new Date(utcMidnight + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

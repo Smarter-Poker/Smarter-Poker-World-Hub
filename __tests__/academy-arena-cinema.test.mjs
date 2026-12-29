@@ -77,3 +77,48 @@ test('same voice with changed cue timing or art must not reuse its old export',a
   assert.notEqual(id(item),id({...item,page:{title:'B'}}));
   assert.equal(await reusableMaster('.', {file:'../file.mp4',size:1,identity:id(item)},id(item)),false);
 });
+
+test('list numbers introduce their headings without merging numeric answers or pot totals',async()=>{
+  const {prepareCaptions,captionPages}=await import('../scripts/academy-video/readerCaptions.mjs');
+  const beats=['3.','El Lastre Del Rake:','31.','El bote crece.'].map((text,i)=>({text,start:i}));
+  const item={page:{kind:'teaching'}};
+  assert.ok(prepareCaptions(beats,item,4));
+  assert.deepEqual(beats[0].captionPages,['3. El Lastre Del Rake:']);
+  assert.equal(beats[2].captionPages,undefined);
+  assert.deepEqual(beats.map(b=>b.start),[0,1,2,3]);
+  const options=[{text:'2.'},{text:'Next:'}];
+  assert.equal(prepareCaptions(options,{page:{kind:'check'}},2),false);
+  const long='Los asientos que actúan antes del botón incluyen el cutoff y las ciegas. '.repeat(8).trim();
+  const pages=captionPages(long);
+  assert.ok(pages.length>1&&pages.every(p=>p.length<=150));
+  assert.equal(pages.join(' '),long);
+});
+
+test('comfortable-table lights the named group, then the cutoff and then both blinds',()=>{
+  const shot=direction('comfortable-table',6);
+  const lit=i=>{
+    const cue=shot.table(i,.5,9);
+    return cue.lit.map(s=>cue.labels[s]);
+  };
+  assert.deepEqual(lit(6),['CO','BTN','SB']);
+  assert.deepEqual(lit(7),['CO','BTN']);
+  assert.deepEqual(lit(8),['SB','BB']);
+});
+
+test('nickname captions change on the five matching card cuts',async()=>{
+  const {prepareCaptions}=await import('../scripts/academy-video/readerCaptions.mjs');
+  const {blocking}=await import('../scripts/academy-video/direction.mjs');
+  const item={topic:'read-a-hand-name',index:7,lang:'es',page:{kind:'teaching'}};
+  const beats=['Apodos','Por ejemplo','los ases son cohetes, los reyes son vaqueros, las reinas son damas, as-rey y 7-2.']
+    .map((text,start)=>({text,start,cards:[]}));
+  prepareCaptions(beats,item,12);
+  const take=blocking(direction(item.topic,item.index),beats,12);
+  const names=['los ases','los reyes','las reinas','as-rey','7-2'];
+  const cards=['AsAd','KcKh','QsQh','AcKs','7d2c'];
+  assert.equal(beats[2].captionCuts.length,names.length);
+  for(const [i,cut] of beats[2].captionCuts.entries()){
+    assert.ok(beats[2].captionPages[i].startsWith(names[i]));
+    const frame=take.frame(2+(cut+.08)*10);
+    assert.deepEqual(new Set(frame.cards.keys()),new Set(cards[i].match(/../g)));
+  }
+});

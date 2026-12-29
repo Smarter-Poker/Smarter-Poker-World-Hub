@@ -219,12 +219,13 @@ export function openMultiStopRoute(stops, silent = false) {
 
 /**
  * Build an address string from venue-like objects
- * @param {Object} venue - object with address, name, city, state properties
+ * @param {Object} venue - object with address, name, city, state and postal code
  * @returns {string} formatted address string
  */
 export function buildVenueAddress(venue) {
   if (!venue) return '';
-  return [venue.address, venue.name, venue.city, venue.state].filter(Boolean).join(', ');
+  const region = [venue.state, venue.zip || venue.zip_code].filter(Boolean).join(' ');
+  return [venue.address || venue.name, venue.city, region].filter(Boolean).join(', ');
 }
 
 /**

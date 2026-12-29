@@ -63,19 +63,20 @@ class AccuracySpotCheckTests(unittest.TestCase):
         cls.check = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.check)
 
-    def test_a_daily_event_is_seven_weekly_events_and_spellings_agree(self):
+    def test_only_matching_dates_count_even_when_weekdays_and_prices_agree(self):
         canon = DAEMON.canonical_start_time
-        source = self.check.source_events(
-            [{"day_of_week": "Daily", "start_time": "7PM", "buy_in": 60}], canon)
-        self.assertEqual(len(source), 7)
-        served = self.check.served_events(
-            [{"event_date": "2026-12-07", "start_time": "7:00 PM", "buy_in": 60},  # a Monday
-             {"event_date": "1970-01-01", "start_time": "7:00PM", "buy_in": 60}], canon)
-        self.assertEqual(served, {("Monday", "7:00PM", 60)})
+        event = {"day_of_week": "Daily", "start_time": "7PM", "buy_in": 60}
+        source = self.check.source_events([event, dict(event, event_date="2026-12-07")], canon)
+        self.assertEqual(source, {("2026-12-07", "7:00PM", 60)})
+        served = self.check.served_events([
+            dict(event, event_date="2026-12-07", start_time="7:00 PM"),
+            dict(event, event_date="2026-12-14"),
+            dict(event, event_date="2026-12-21", flags=["pnm_recurring_projection"]),
+            dict(event, event_date="1970-01-01")], canon)
         result = self.check.compare(source, served)
         self.assertEqual(result["matched"], 1)
-        self.assertEqual(len(result["missing_from_directory"]), 6)
-        self.assertEqual(result["not_on_source"], [])
+        self.assertEqual(len(result["not_on_source"]), 1)
+        self.assertEqual(result["missing_from_directory"], [])
 
     def test_nothing_on_either_side_agrees(self):
         self.assertEqual(self.check.compare(set(), set())["agreement"], 1.0)
@@ -694,17 +695,20 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertNotEqual(DAEMON.dedup_key(monday), DAEMON.dedup_key(friday))
         self.assertEqual(len(DAEMON.collapse_occurrence_duplicates([monday, friday])), 2)
 
-    def test_expanded_schedule_children_are_concrete_dated_rows(self):
+    def test_undated_templates_cannot_create_calendar_dates_or_freshness(self):
         template = DAEMON.make_rec(
             "Verified Room", 99, "offline-batch", "Daily", None,
             "7:00 PM", 150, "NLH", None, None, "Daily Event",
             "https://example.com/tournaments", "website", "a" * 64, state="NV",
         )
-        rows = DAEMON.expand_to_dated_rows(template, daily_days=1)
-        self.assertEqual(len(rows), 1)
-        self.assertFalse(rows[0]["is_recurring"])
-        self.assertIn("pnm_recurring_projection", rows[0]["flags"])
-        self.assertNotEqual(rows[0]["event_date"], "1970-01-01")
+        for row in (template, dict(template, event_date="2030-01-01",
+                                  flags=["pnm_recurring_projection"], is_recurring=False)):
+            with mock.patch.object(DAEMON, "sb_upsert", return_value=0) as write, mock.patch.object(
+                    DAEMON, "sb_patch_venue") as stamp:
+                outcome = DAEMON.flush_chunk([dict(vid=99, records=[row], found=True)], "batch")
+            self.assertEqual(outcome["attempted"], 0)
+            write.assert_not_called()
+            stamp.assert_not_called()
 
     def test_dated_event_is_not_mislabeled_as_recurring_template(self):
         dated = DAEMON.make_rec(
@@ -1164,18 +1168,22 @@ class PatchRetryTests(unittest.TestCase):
         row_id = "20000000-0000-0000-0000-000000000001"
         with mock.patch.object(
             DAEMON, "sb_get_checked",
-            side_effect=[[{"id": row_id}], [], [], [], [], [], [], [], []],
+            side_effect=[[], [], [], [], [], [], [{"id": row_id}]],
         ) as get_rows, mock.patch.object(
             DAEMON, "sb_patch_rows", return_value=True,
         ) as patch_rows:
             self.assertTrue(DAEMON.deactivate_stale_recurring_projections())
 
-        self.assertEqual(get_rows.call_count, 9)
-        patch_rows.assert_called_once_with(
-            "venue_daily_tournaments",
-            f"?id=in.({row_id})&is_active=eq.true",
-            {"is_active": False, "data_quality": "stale"},
-        )
+        self.assertEqual(get_rows.call_count, 7)
+        patch_rows.assert_called_once()
+        table, where, change = patch_rows.call_args.args
+        self.assertEqual(table, "venue_daily_tournaments")
+        self.assertIn(f"id=in.({row_id})&is_active=eq.true", where)
+        self.assertIn("flags=cs.", where)
+        self.assertIn("pnm_recurring_projection", where)
+        self.assertIn("human_verified=not.is.true", where)
+        self.assertNotIn("last_scraped", where)
+        self.assertEqual(change, {"is_active": False, "data_quality": "stale"})
 
 
 class SessionTruthTests(unittest.TestCase):
@@ -1888,8 +1896,27 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
 
         session.fetch_page = timing_out
         self._scrape(venue, session)
-        self.assertEqual(["https://dead.test/poker/tournaments"],
+        self.assertEqual(["https://dead.test"],
                          [u for u in session.fetched if u.startswith("https://dead.test")])
+
+    def test_property_links_are_bounded_and_external_links_are_ignored(self):
+        html = ('<a href="calendar.htm">Poker schedule</a><a href="//elsewhere.test/poker">Other</a>'
+                '<a href=/lincoln/poker>Room</a><a href="a.pdf">Poker</a>'
+                '<a href="/poker3">3</a><a href="/poker4">4</a>')
+        self.assertEqual(set(DAEMON.official_schedule_links(html, "https://example.test/lincoln/")),
+                         {"https://example.test/lincoln/calendar.htm", "https://example.test/lincoln/poker",
+                          "https://example.test/poker3"})
+
+    def test_property_path_precedes_guesses_on_shared_brand_domains(self):
+        website = "https://example.test/lincoln/"
+        venue = {"id": 11, "name": "Quiet Casino", "city": "Lincoln", "state": "RI",
+                 "website": website}
+        session = self.Session({})
+        self._scrape(venue, session)
+        urls = [u for u in session.fetched if u.startswith("https://example.test")]
+        self.assertEqual(urls[0], website)
+        self.assertEqual(urls.count(website), 1)
+        self.assertIn(website + "poker/tournaments", urls)
 
     def test_a_website_that_answers_404_still_gets_every_guessed_path(self):
         venue = {"id": 11, "name": "Quiet Casino", "city": "Reno", "state": "NV",
@@ -2020,6 +2047,8 @@ class RetryCohortTests(unittest.TestCase):
         retry = calls[1]
         self.assertIn("has_tournaments=not.is.true", retry)
         self.assertIn("scrape_status.eq.no_tournaments", retry)
+        self.assertIn("website.not.is.null", retry)
+        self.assertLessEqual(DAEMON.CYCLE_SLEEP, 86400)
         self.assertIn("schedule_last_scraped_at.is.null", retry)
         self.assertNotIn("+", retry)
         self.assertIn("scrape_status", calls[0])
@@ -2064,7 +2093,7 @@ WYNN_CALENDAR_PAGE = '''<html><head><title>Wynn Las Vegas, NV Poker Tournaments 
 
 # Foxwoods: every weekly block carries "with an exception". One block here is
 # made exception-free to prove its own calendar occurrences are not listed
-# twice (the weekly projection owns them).
+# twice (only the dated calendar establishes an occurrence).
 FOXWOODS_CALENDAR_PAGE = '''<html><head><title>Foxwoods Mashantucket, CT Poker Tournaments - PokerAtlas</title></head><body>
 <h1><span class="current-name">Foxwoods Casino</span></h1>
 <section class="tournament-schedule"><h2>Tournament Schedule</h2><ol>
@@ -2201,7 +2230,11 @@ class PokerAtlasCalendarTests(unittest.TestCase):
         self.assertEqual(
             by_date["2026-12-10"]["tournament_name"], "No Limit Hold'em 5:10PM $195 Buy In",
         )
-        self.assertFalse(any(r["buy_in"] == 155 for r in rows))
+        self.assertEqual(len(rows), 4)
+        regular = [r for r in rows if r["buy_in"] == 155]
+        self.assertEqual([r["event_date"] for r in regular], ["2026-11-30"])
+        self.assertEqual(regular[0]["tournament_name"], "Monday Deepstack")
+        self.assertTrue(all("pa_calendar" in r["flags"] for r in rows))
 
     def test_horizon_bounds_the_rows(self):
         rows = DAEMON.parse_pa_calendar(

@@ -1091,20 +1091,8 @@ def completeness_score(row: dict) -> int:
     score = (rich / 13) * 70 + (base / 5) * 30
     return min(100, round(score))
 
-# Rolling expansion horizon. Kept deliberately short (was 70 days for "Daily"):
-# the daemon now re-runs every 24h, and a 700-venue x 7-day x 10-week expansion
-# minted hundreds of thousands of rows that nothing ever retired.
-DAILY_EXPAND_DAYS   = 14  # dated rows for a "Daily" tournament
-WEEKLY_EXPAND_WEEKS = 4   # occurrences generated for a specific weekday
-
 def local_today(tz_name: str | None = None):
-    """Anchor date for expansion, in the venue's timezone (fallback US/Eastern).
-
-    Anchoring on the UTC date shifted every West-Coast expansion by a day when
-    the daemon ran after 17:00 Pacific: day_of_week no longer matched the
-    weekday of event_date, which both public readers rely on. US/Eastern is the
-    same anchor the API's getCurrentDay() uses.
-    """
+    """Today at the venue, using Eastern when its timezone is unknown."""
     name = tz_name or "America/New_York"
     try:
         from zoneinfo import ZoneInfo
@@ -1113,42 +1101,12 @@ def local_today(tz_name: str | None = None):
         # No tzdata available — approximate US/Eastern (UTC-5/-4); never UTC.
         return (datetime.now(timezone.utc) - timedelta(hours=5)).date()
 
-def expand_to_dated_rows(template: dict,
-                         daily_days: int = DAILY_EXPAND_DAYS,
-                         weekly_weeks: int = WEEKLY_EXPAND_WEEKS) -> list:
-    dow_map = {"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5,"sunday":6}
-    dow = (template.get("day_of_week") or "").lower()
-    if dow not in dow_map and dow != "daily":
-        return [template]
+def has_source_date(row: dict) -> bool:
+    """Weekday text is not evidence of a particular occurrence."""
+    return (not row.get("is_recurring")
+            and "pnm_recurring_projection" not in (row.get("flags") or [])
+            and weekday_label(row.get("event_date")) is not None)
 
-    parent_id = template.get("parent_tournament_id") or str(uuid.uuid4())
-    rows = []
-    today = local_today(template.get("timezone"))
-
-    if dow == "daily":
-        dates = [(today + timedelta(days=i)).isoformat() for i in range(0, daily_days)]
-    else:
-        dates = []
-        d = today
-        target_dow = dow_map[dow]
-        while len(dates) < weekly_weeks:
-            if d.weekday() == target_dow: dates.append(d.isoformat())
-            d += timedelta(days=1)
-
-    for d in dates:
-        row = dict(template)
-        row["event_date"] = d
-        # This row is one concrete occurrence. Keep its relationship to the
-        # recurring template in parent_tournament_id/flags, but do not label a
-        # dated row itself as an open-ended recurrence.
-        row["is_recurring"] = False
-        row["parent_tournament_id"] = parent_id
-        flags = list(row.get("flags") or [])
-        if "pnm_recurring_projection" not in flags:
-            flags.append("pnm_recurring_projection")
-        row["flags"] = flags
-        rows.append(row)
-    return rows
 
 def weekday_label(event_date) -> str | None:
     """Title Case weekday of an ISO date (or date object), None when undated.
@@ -1280,7 +1238,7 @@ def make_rec(venue_name:str, venue_id, batch_id:str, day:str, event_date,
         "human_verified": False,
         # A day label on a specifically dated listing describes that date; it
         # does not make the event a weekly template.  Only undated schedules
-        # are recurring and eligible for four-week expansion.
+        # are recurring. They are metadata, never publishable dates.
         "is_recurring": bool(day and not event_date),
         "is_special_event": False,
         "best_scrape_url": source_url,
@@ -1724,13 +1682,14 @@ def deactivate_past_events(max_rows: int = 5000) -> bool:
     return True
 
 
-def deactivate_stale_recurring_projections(stale_days: int = 30) -> bool:
-    """Retire recurring templates/projections that lack recent source proof.
+def deactivate_stale_recurring_projections(stale_days: int = 7) -> bool:
+    """Retire legacy generated dates and stale recurring templates.
 
     Dated source events are not affected. Expanded schedule children carry the
     pnm_recurring_projection flag, while legacy/unexpanded templates carry
-    is_recurring=true. Query only already-stale timestamps so this remains a
-    bounded maintenance operation rather than a scan of the whole active feed.
+    is_recurring=true. A recent weekly read never proves a generated date.
+    The writer replaces flags on dated upsert. Repeat the predicate on PATCH
+    so a newly confirmed occurrence cannot be retired by a stale candidate ID.
     """
     cutoff = (datetime.now(timezone.utc) - timedelta(days=stale_days)).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
@@ -1748,37 +1707,27 @@ def deactivate_stale_recurring_projections(stale_days: int = 30) -> bool:
         f"last_scraped=is.null&scrape_timestamp=lt.{cutoff}",
         "last_scraped=is.null&scrape_timestamp=is.null",
     )
-    stale_ids = set()
     for identity in identities:
-        for freshness in freshness_filters:
-            offset = 0
+        filters = ("human_verified=not.is.true",) if identity.startswith("flags=") else freshness_filters
+        for freshness in filters:
+            predicate = f"is_active=eq.true&{identity}&{freshness}"
+            after = ""
             while True:
-                params = (
-                    f"?is_active=eq.true&{identity}&{freshness}"
-                    f"&select=id&order=id.asc&limit=500&offset={offset}"
-                )
+                params = f"?{predicate}&select=id&order=id.asc&limit=500{after}"
                 rows = sb_get_checked("venue_daily_tournaments", params)
                 if rows is None:
                     return False
-                stale_ids.update(row["id"] for row in rows if row.get("id"))
+                for start in range(0, len(rows), 50):
+                    ids = ",".join(urllib.parse.quote(str(row["id"]), safe="-")
+                                   for row in rows[start:start + 50])
+                    if not sb_patch_rows(
+                        "venue_daily_tournaments", f"?id=in.({ids})&{predicate}",
+                        {"is_active": False, "data_quality": "stale"},
+                    ):
+                        return False
                 if len(rows) < 500:
                     break
-                offset += 500
-
-    ordered_ids = sorted(stale_ids)
-    for index in range(0, len(ordered_ids), 50):
-        ids = ",".join(
-            urllib.parse.quote(str(row_id), safe="-")
-            for row_id in ordered_ids[index:index + 50]
-        )
-        if not sb_patch_rows(
-            "venue_daily_tournaments",
-            f"?id=in.({ids})&is_active=eq.true",
-            {"is_active": False, "data_quality": "stale"},
-        ):
-            return False
-    if ordered_ids:
-        log(f"  [SWEEP] Retired {len(ordered_ids)} recurring rows older than {stale_days} days")
+                after = "&id=gt." + urllib.parse.quote(str(rows[-1]["id"]), safe="-")
     return True
 
 def sb_audit(batch_id:str, venues:int, records:int, notes:str="") -> bool:
@@ -2096,14 +2045,33 @@ def pdf_is_not_a_schedule(pdf_url: str) -> bool:
     return bool(NON_SCHEDULE_PDF_RE.search(name))
 
 
+def official_schedule_links(html: str, base_url: str) -> list[str]:
+    """One bounded hop, only from an identity-checked property page."""
+    links = []
+    for match in re.finditer(r"""<a\b[^>]*?\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>(.*?)</a>""",
+                             html, re.I | re.S):
+        href = html_lib.unescape(next(v for v in match.groups()[:3] if v))
+        if not re.search(r"poker|tournament", href + " " + re.sub("<[^>]+>", "", match[4]), re.I):
+            continue
+        link = urllib.parse.urldefrag(urllib.parse.urljoin(base_url, href))[0]
+        if not response_preserves_origin(base_url, link) or link == base_url:
+            continue
+        path = urllib.parse.urlsplit(link).path.lower()
+        if path.endswith(".pdf") or not path.startswith("/") or path.startswith("//"):
+            continue
+        if link not in links:
+            links.append(link)
+        if len(links) == 3:
+            break
+    return links
+
+
 def find_pdfs(html:str, base_url:str) -> list:
     KW=re.compile(r"tournament|schedule|poker|event|calendar|weekly|nightly|buy.?in",re.I)
     found,seen=[],set()
     for m in re.finditer(r'href=["\']([^"\']+\.pdf)["\']',html,re.I):
         href=m.group(1).strip()
-        if href.startswith("//"): href="https:"+href
-        elif href.startswith("/"): href="/".join(base_url.split("/")[:3])+href
-        elif not href.startswith("http"): href=base_url.rstrip("/")+"/"+href
+        href = urllib.parse.urljoin(base_url, html_lib.unescape(href))
         if href in seen: continue
         seen.add(href)
         if pdf_is_not_a_schedule(href): continue
@@ -2221,7 +2189,9 @@ def extract_pa_next_data(html:str, venue_name:str, vid, batch_id:str, url:str, s
                     else:
                         ev_date = None
                         
-                    if not active_days and not ev_date:
+                    if ev_date:
+                        active_days = [weekday_label(ev_date)]
+                    elif not active_days:
                         active_days = ["Daily"]
                         
                     for day in (active_days or ["Daily"]):
@@ -2754,10 +2724,8 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                       today: date | None = None) -> list:
     """Dated rows from PokerAtlas' tournament calendar (current and next month).
 
-    Rows covered by an exception-free weekly block are left to that block's
-    own projection, so nothing is listed twice. Everything else on the
-    calendar (exception blocks, one-off events, series events) becomes one
-    dated row per occurrence inside PA_CALENDAR_HORIZON_DAYS.
+    Only calendar cells establish dates, including regular weekly events.
+    An omitted week must stay absent even when the weekly block has no warning.
     """
     sections = _pa_calendar_sections(html)
     if not sections:
@@ -2768,7 +2736,7 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
     horizon = today + timedelta(days=PA_CALENDAR_HORIZON_DAYS)
     room_slug = pokeratlas_room_slug(url)
 
-    # Weekly blocks: href path -> (has exception, raw name).
+    # Use weekly block names only as metadata for a dated entry.
     # Each weekly block is one <a href="/poker-tournament/..."> wrapping its
     # name, days and the exception marker, so split on those links (the day
     # list inside a block has <li> of its own).
@@ -2779,14 +2747,8 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
         if not link:
             continue
         name_m = re.search(r'class="name"[^>]*>\s*<span>([^<]{2,80})', block)
-        blocks[urllib.parse.urlsplit(html_lib.unescape(link.group("h"))).path] = (
-            bool(re.search(r'class=["\'][^"\']*\bexception\b', block, re.I)),
-            name_m.group(1).strip() if name_m else "",
-        )
-    covered = {
-        (str(r.get("day_of_week") or ""), r.get("start_time"), r.get("buy_in"), r.get("game_type"))
-        for r in (recurring or [])
-    }
+        if name_m:
+            blocks[urllib.parse.urlsplit(html_lib.unescape(link.group("h"))).path] = name_m.group(1).strip()
 
     chosen: dict = {}
     for section in sections:
@@ -2820,17 +2782,13 @@ def parse_pa_calendar(html: str, venue_name: str, vid, batch_id: str, url: str,
                     continue
                 path = urllib.parse.urlsplit(href).path
                 block = blocks.get(path)
-                if block and not block[0]:
-                    continue  # the exception-free weekly block projects this one
                 info = pa_calendar_event_details(href, room_slug, buyin)
                 if info["is_test"]:
                     continue
-                raw_name = (block[1] if block and block[1] else "") or info["name"] or ""
+                raw_name = block or info["name"] or ""
                 tname = sanitize_tournament_name(raw_name) if raw_name else None
                 game = _pa_calendar_game(bm.group("code"), info["descriptor"], raw_name)
                 weekday = weekday_label(ev_date)
-                if (weekday, st, buyin, game) in covered:
-                    continue
                 fmt = fmt_from(raw_name)
                 rec = make_rec(venue_name, vid, batch_id, weekday, ev_date.isoformat(), st, buyin,
                                game, fmt, info["guaranteed"], tname, url, "pokeratlas", h,
@@ -3110,7 +3068,7 @@ def pokeratlas_read_is_complete(html_text: str, *, schedule_rows: int, calendar_
     """
     if confirmed_empty and not (schedule_rows or calendar_rows or fallback_rows):
         return True
-    if fallback_rows or not (schedule_rows or calendar_rows):
+    if fallback_rows or not calendar_rows:
         return False   # a fallback guess, or parser silence, proves nothing
     page = str(html_text or "")
     shape = pokeratlas_schedule_shape(page)
@@ -3903,6 +3861,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
     def add(recs:list, label:str, src_url:str):
         new=[]
         for r in recs:
+            if not has_source_date(r):
+                continue
             dk=dedup_key(r)
             if dk not in seen_keys:
                 seen_keys.add(dk)
@@ -3989,46 +3949,27 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             if recurring_schedule_empty:
                 mark_valid_empty("pokeratlas", final_url)
 
-            # PRIMARY PATH: the recurring weekly schedule from the page HTML.
-            # (2026-08-14 fix) __NEXT_DATA__ was primary, but it carries only the
-            # next few DATED instances — Commerce yielded 3 events via NEXT_DATA
-            # while the HTML schedule (with day-flags) yields the full weekly 12.
-            # Accepting the snapshot skipped the schedule parse entirely, so every
-            # PA venue was captured as "whatever happens in the next few days"
-            # instead of its actual weekly schedule. The schedule now wins; the
-            # NEXT_DATA snapshot is the fallback when no schedule section exists.
-            recs = parse_pa_html(html, name, vid, batch_id, final_url, state)
-            schedule_count = len(recs)
-            if recs:
-                log(f"      [PA:SCHEDULE] {len(recs)} recurring records")
-            # The calendar carries what the weekly list cannot: occurrences of
-            # exception blocks, one-off events and series events, each dated.
-            cal_recs = parse_pa_calendar(html, name, vid, batch_id, final_url, state,
-                                         recurring=recs)
-            if cal_recs:
-                log(f"      [PA:CALENDAR] {len(cal_recs)} dated records")
-                recs = recs + cal_recs
+            # A weekly block can explain a calendar entry, never supply a date.
+            schedule_count = len(parse_pa_html(html, name, vid, batch_id, final_url, state))
+            cal_recs = parse_pa_calendar(html, name, vid, batch_id, final_url, state)
+            recs = list(cal_recs)
             fallback_count = 0
+            nd_rich = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
             if recs:
-                # Non-destructive rich-field enrichment: copy starting_stack,
-                # level_duration_minutes, late_registration, structure_sheet_url, etc.
-                # from __NEXT_DATA__ into matching weekly/calendar records without
-                # dropping any recurring schedule rows.
-                nd_rich = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
-                enriched_n = merge_pa_next_data_rich_fields(recs, nd_rich)
-                if enriched_n:
-                    log(f"      [PA:RICH_MERGE] enriched {enriched_n} record(s) from __NEXT_DATA__")
+                merge_pa_next_data_rich_fields(recs, nd_rich)
             else:
-                recs = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
-                if recs:
-                    fallback_count = len(recs)
-                    log(f"      [PA:NEXT_DATA] {len(recs)} records (no schedule section)")
+                recs = [r for r in nd_rich if has_source_date(r)]
+                fallback_count = len(recs)
+            if schedule_count and not recs:
+                # An undated schedule is neither a dated read nor proof of cancellation.
+                note_probe_outcome(session, "schedule_without_dates")
+                result["undated_only"] = True
             # FALLBACK: generic extractor
             # A source-owned ``no-tournaments`` marker applies to the recurring
             # schedule section.  Do not let unrelated live/calendar copy on the
             # same page fall through the generic heuristic and become a made-up
             # daily row.  Structured dated data remains eligible above.
-            if not recs and not recurring_schedule_empty and has_tourn(html):
+            if not recs and not schedule_count and not recurring_schedule_empty and has_tourn(html):
                 recs = extract_html(html, name, vid, batch_id, final_url, "pokeratlas", state)
                 fallback_count = len(recs)
             add(recs, "pokeratlas", final_url)
@@ -4158,7 +4099,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
             "cardplayer","https://www.cardplayer.com/poker-tournaments")
 
     # ── Source 5: Venue website + PDFs ──────────────────────────────────────
-    # ALWAYS use origin-only (scheme+host) — never append paths to paths
+    # Preserve the property path on sites shared by multiple casinos.
     SCRAPER_DOMAINS = {
         "pokeratlas.com", "bravopokerlive.com", "cardplayer.com",
         "thehendonmob.com", "pokernews.com", "hendonmob.com",
@@ -4183,7 +4124,8 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
     candidate_origins: list = []
 
     # Primary website field
-    if ws := (venue.get("website") or "").strip():
+    ws = (venue.get("website") or "").strip()
+    if ws:
         o = url_to_origin(ws)
         if o and o not in origins_seen:
             origins_seen.add(o); candidate_origins.append(o)
@@ -4198,13 +4140,35 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         "/poker/tournaments", "/poker-room/tournaments", "/gaming/poker/tournaments",
         "/tournaments", "/events", "/poker", "/poker-room", ""
     ]
-    for origin in candidate_origins[:3]:  # max 3 different origins per venue
-        for path in WEBSITE_PATHS:
+    for origin in candidate_origins[:3]:
+        paths = list(WEBSITE_PATHS)
+        if ws and origin == url_to_origin(ws):
+            exact = urllib.parse.urlsplit(ws if "://" in ws else "https://" + ws)
+            base = exact.path.rstrip("/")
+            if "." in base.rsplit("/", 1)[-1]:
+                base = base.rsplit("/", 1)[0]
+            # Read the actual property URL before probing conventional paths.
+            # Never replace a nested property with the parent brand's homepage.
+            paths = [exact.path + ("?" + exact.query if exact.query else "")]
+            paths.extend(base + path for path in WEBSITE_PATHS if path or not base)
+        # Keep a known, same-site schedule deep link even if the home page
+        # omits it. Aggregator links are handled by their own parsers.
+        for field in ("schedule_scrape_url", "scrape_url"):
+            known = str(venue.get(field) or "").strip()
+            if known and url_to_origin(known) == origin:
+                target = urllib.parse.urlsplit(known)
+                if target.path and not target.path.lower().endswith(".pdf"):
+                    paths.insert(1, target.path + ("?" + target.query if target.query else ""))
+        paths = list(dict.fromkeys(paths))
+        for index, path in enumerate(paths):
             wurl = origin + path
             try:
                 recs = []
                 prior_errors = int(getattr(session, "source_errors", 0) or 0)
                 html = session.fetch_page(wurl, timeout=12000, wait_until="domcontentloaded")
+                if index == 0 and ws and origin == url_to_origin(ws):
+                    result["official_site"] = {"url": wurl, "status": last_fetch_status(session),
+                                               "identified": False, "body_received": bool(html)}
                 unreachable = getattr(session, "last_fetch_cause", "") in UNREACHABLE_FETCH_CAUSES
                 if not html and unreachable:
                     # The host itself did not answer. Every other guessed
@@ -4220,7 +4184,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                         html, name, state, wurl, final_url,
                     )
                     if not identity_ok:
-                        # Every Source 5 URL is a guessed path on the room's
+                        # Every Source 5 URL must belong to the room's
                         # site. A page that is not this room's (a shared
                         # parent-brand page, a redirect to a new domain) is a
                         # negative answer, not a failed read.
@@ -4230,10 +4194,19 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                             f"{wurl} -> {final_url or 'unknown'}"
                         )
                         continue
+                    if index == 0:
+                        if ws and origin == url_to_origin(ws):
+                            result["official_site"]["identified"] = True
+                        # Prefer a property's real schedule links to guessed paths.
+                        for link in official_schedule_links(html, final_url):
+                            parsed = urllib.parse.urlsplit(link)
+                            rel = parsed.path + ("?" + parsed.query if parsed.query else "")
+                            if rel not in paths:
+                                paths.insert(1, rel)
                     if page_marker_confirms_empty(html):
                         mark_valid_empty(f"website{path or '/'}", final_url)
-                    if not has_tourn(html): continue
-                    recs = extract_html(html, name, vid, batch_id, final_url, "website", state)
+                    if has_tourn(html):
+                        recs = extract_html(html, name, vid, batch_id, final_url, "website", state)
                     add(recs, f"website{path or '/'}", final_url)
                     for pdf_url in find_pdfs(html, final_url):
                         if not response_preserves_origin(final_url, pdf_url):
@@ -4246,7 +4219,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                             for r in precs: r["scrape_html_hash"] = pdf_h
                             add(precs, "pdf_site", pdf_url)
                             log(f"      [PDF] {pdf_url[:60]}")
-                if recs: break  # found data on this origin — move on
+                if any(has_source_date(row) for row in recs): break
             except Exception as e:
                 note_source_error(session, "website_page_exception")
                 log(f"      [Web {path}] {str(e)[:60]}")
@@ -4263,7 +4236,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         result["read_causes"] = venue_read_causes(session, causes_before, probes_before)
         return result
 
-    if result["found"]:
+    if result["found"] or result.get("undated_only"):
         result["valid_empty"] = False
     result["source_unresolvable"] = (
         not result["found"] and not result["valid_empty"]
@@ -4278,6 +4251,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         "batch_id":batch_id,"found":result["found"],"record_count":len(result["records"]),
         "valid_empty":result["valid_empty"],
         "primary_source":result["source"],"primary_url":result["primary_url"],
+        "official_site":result.get("official_site"),
         "records":result["records"],
         "timestamp":datetime.now(timezone.utc).isoformat(),
     })
@@ -4294,24 +4268,12 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     all_recs = []
     for vr in chunk_results:
         for rec in vr.get("records", []):
-            # Expand recurring rows to concrete dates. Without this the daemon
-            # only ever wrote one undated (1970-01-01 sentinel) row per
-            # tournament, which the calendar drops.
-            if rec.get("day_of_week") and rec.get("event_date") in (None, "", "1970-01-01"):
-                rows = expand_to_dated_rows(rec)
-            else:
-                rows = [rec]
-            for row in rows:
-                if row.get("event_date") in (None, ""):
-                    # sentinel — a NULL here makes the unique key match nothing
-                    row["event_date"] = "1970-01-01"
-                row["start_time"] = canonical_start_time(row.get("start_time"))
-                row["scrape_completeness_score"] = completeness_score(row)
-                all_recs.append(row)
+            if not has_source_date(rec):
+                continue
+            rec["start_time"] = canonical_start_time(rec.get("start_time"))
+            rec["scrape_completeness_score"] = completeness_score(rec)
+            all_recs.append(rec)
 
-    # Batch-level semantic dedup runs after recurring expansion, when a generic
-    # Daily template and an exact weekday template may project the same dated
-    # public occurrence under two different database conflict keys.
     deduped = collapse_occurrence_duplicates(all_recs)
     dropped = len(all_recs) - len(deduped)
     if dropped:
@@ -4622,6 +4584,8 @@ def load_venues(batch_num: int = 0) -> list | None:
     # permanently locked out 103 venues (WinStar, Choctaw, River Spirit,
     # Live! Philadelphia…). Unproven venues now get a retry every
     # RETRY_UNPROVEN_DAYS instead of never.
+    # Every eligible room with an official site is in every daily cycle,
+    # including rooms whose site yielded no dated tournament last time.
     RETRY_UNPROVEN_DAYS = 5
     # NB: strftime-Z, not isoformat() — the "+00:00" offset breaks the raw
     # PostgREST querystring ("+" decodes to a space → HTTP 400).
@@ -4635,7 +4599,7 @@ def load_venues(batch_num: int = 0) -> list | None:
         "&canonical_venue_id=is.null"
         f"{excluded_clause}"
         f"&and=(or({LISTED_ROOM_VERIFIED_OR_NOT_SELF_REGISTERED}),"
-        f"or(schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},scrape_status.eq.no_tournaments))"
+        f"or(website.not.is.null,schedule_last_scraped_at.is.null,schedule_last_scraped_at.lt.{cutoff},scrape_status.eq.no_tournaments))"
         "&has_tournaments=not.is.true"
         "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc"
     )
@@ -5315,7 +5279,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
     """
     Enrichment pass: queries DB for venues with low completeness scores,
     fetches PokerAtlas detail pages for rich field extraction, and patches
-    incomplete records. Also handles date expansion for recurring tournaments.
+    incomplete records.
 
     Usage: .venv/bin/python3 scripts/tournament-schedule-daemon.py --enrich
     """
@@ -5554,59 +5518,6 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
             log(f"  [ENRICHMENT ERR] {str(e)[:80]}")
 
         time.sleep(VENUE_RATE_S)
-
-    # ── Step 5: Fix date expansion for recurring tournaments ─────────────
-    log("\n[5/5] Fixing date expansion for recurring tournaments...")
-    recurring_params = (
-        "?select=id,venue_name,venue_id,day_of_week,start_time,buy_in,game_type,"
-        "tournament_name,format,guaranteed,source_url,scrape_html_hash,timezone,"
-        "starting_stack,level_duration_minutes,number_of_levels,rebuy_addon,"
-        "late_registration,max_entries,bounty_amount,payout_levels,structure_sheet_url,"
-        "best_scrape_url,scrape_batch_id,is_recurring,parent_tournament_id,event_date"
-        "&is_recurring=eq.true"
-        "&parent_tournament_id=is.null"
-        # Match BOTH conventions: NULL (older rows) and the 1970-01-01 sentinel
-        # make_rec writes. The NULL-only filter matched nothing daemon-written.
-        "&or=(event_date.is.null,event_date.eq.1970-01-01)"
-        "&is_active=eq.true"
-        "&order=id.asc"
-        "&limit=300"
-    )
-    recurring = sb_get_checked("venue_daily_tournaments", recurring_params)
-    if recurring is None:
-        log("  [ENRICH READ ERR] recurring-template cohort could not be verified")
-        try:
-            session_mgr.disconnect()
-        except Exception:
-            pass
-        return False
-    log(f"  Found {len(recurring)} recurring records WITHOUT date expansion")
-
-    if recurring and not dry_run:
-        expanded_total = 0
-        for rec in recurring:
-            template_id = rec.get("id")
-            rows = expand_to_dated_rows(rec)
-            if len(rows) > 1:  # expand_to_dated_rows returned multiple
-                # Clean up internal fields
-                for row in rows:
-                    row.pop("id", None)  # Let DB assign new IDs
-                    row["scrape_completeness_score"] = completeness_score(row)
-                    row["scrape_timestamp"] = datetime.now(timezone.utc).isoformat()
-                    row["last_scraped"] = datetime.now(timezone.utc).isoformat()
-                    row["is_active"] = True
-                n = sb_upsert("venue_daily_tournaments", rows)
-                expanded_total += n
-                # Retire the undated template so the calendar does not render the
-                # tournament once as recurring AND once per dated copy.
-                if n == len(rows) and template_id:
-                    sb_patch_exact_row(
-                        "venue_daily_tournaments", template_id,
-                        {"is_active": False},
-                    )
-        log(f"  Expanded {expanded_total} dated copies from recurring templates")
-    elif recurring:
-        log(f"  [DRY RUN] Would expand {len(recurring)} recurring records to dated copies")
 
     try:
         session_mgr.disconnect()
@@ -6122,11 +6033,13 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
             sys.exit(0)
 
         # Nightly sweep — retire rows whose event_date has already passed, and
-        # recurring projections without recent source proof.
+        # legacy recurring rows lacking a source read within a week.
         if (not args.dry_run and cycle_records > 0 and daemon_mode):
             if past_sweep is not None:
                 past_sweep.run_if_due(force=True)
-            deactivate_stale_recurring_projections()
+            if not deactivate_stale_recurring_projections():
+                log("  [SWEEP] Could not verify retirement of legacy schedule rows")
+                WRITE_FAILURES += 1
 
         # A cycle that walked a real venue set and produced nothing is a FAILURE,
         # not a quiet success. Same for any batch the DB refused.
