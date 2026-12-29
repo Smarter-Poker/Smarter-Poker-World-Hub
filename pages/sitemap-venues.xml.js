@@ -24,7 +24,7 @@ export async function getServerSideProps({ req, res }) {
     buildHomeGameUrls(),
     buildPokerVenueUrls(),
     buildClubMicrositeUrls(),
-    buildClubSeriesSitemapUrls(),
+    typeof buildClubSeriesSitemapUrls === 'function' ? buildClubSeriesSitemapUrls() : Promise.resolve([]),
     // Tournament landing pages that exist this week (intentPages.mjs). An
     // incomplete schedule read lists none rather than a page that may 404.
     fetchTournamentIntentInventory({ origin: requestOrigin(req) }).catch(() => ({ complete: false, pages: [] })),
