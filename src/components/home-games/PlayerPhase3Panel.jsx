@@ -88,21 +88,10 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
     };
     loadAll();
     const unsub = nextGame?.id ? subscribeHomeGameLive(supabase, nextGame.id, () => { if (active) loadAll(); }) : () => {};
-    const onVisibilitySync = () => {
-      if (active && typeof document !== 'undefined' && !document.hidden && document.visibilityState !== 'hidden') {
-        loadAll();
-      }
-    };
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('visibilitychange', onVisibilitySync);
-    }
     return () => {
       active = false;
       request.current = null;
       unsub();
-      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-        document.removeEventListener('visibilitychange', onVisibilitySync);
-      }
     };
   }, [currentUserId, groupId, nextGame?.id]);
 

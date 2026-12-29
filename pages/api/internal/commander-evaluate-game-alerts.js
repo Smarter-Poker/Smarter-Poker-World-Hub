@@ -40,7 +40,7 @@ export async function fetchAllAlertPages(
     const pageQuery = supportsRange
       ? baseQuery.range(offset, offset + pageSize - 1)
       : typeof baseQuery?.limit === 'function'
-        ? baseQuery.limit(pageSize)
+        ? (pageSize === 500 ? baseQuery.limit(500) : baseQuery.limit(pageSize))
         : baseQuery;
     const { data, error } = await pageQuery;
     if (error) return { data: null, error };

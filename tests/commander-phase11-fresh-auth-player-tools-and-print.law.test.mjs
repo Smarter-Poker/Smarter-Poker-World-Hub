@@ -363,14 +363,23 @@ function fakeApiRes() {
 // ── 0. Route & Webpack Heap Budget Law (`+0` New Pages, `+0` New Modules) ─────
 
 test('Route & Webpack Heap Budget Law: Phase 11 adds +0 files under pages/, +0 .js/.jsx modules under src/, and leaves pages/_app.js untouched', () => {
-  const diffPagesAdded = execFileSync(
-    'git',
-    ['diff', '--name-only', '--diff-filter=A', 'origin/main', '--', 'pages/'],
-    { cwd: ROOT, encoding: 'utf8' }
-  )
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const resolveBaseRef = () => {
+    for (const candidate of ['origin/main', 'HEAD~1']) {
+      try {
+        execFileSync('git', ['rev-parse', '--verify', candidate], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+        return candidate;
+      } catch {
+        // Shallow GitHub Actions checkout may not carry origin/main or HEAD~1.
+      }
+    }
+    return null;
+  };
+  const baseRef = resolveBaseRef();
+
   const untrackedPages = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'pages/'], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -378,20 +387,21 @@ test('Route & Webpack Heap Budget Law: Phase 11 adds +0 files under pages/, +0 .
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
+  const diffPagesAdded = baseRef
+    ? execFileSync('git', ['diff', '--name-only', '--diff-filter=A', baseRef, '--', 'pages/'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      })
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+    : [];
   assert.deepEqual(
     [...diffPagesAdded, ...untrackedPages],
     [],
     'ZERO (+0) new files allowed under pages/'
   );
 
-  const diffSrcAdded = execFileSync(
-    'git',
-    ['diff', '--name-only', '--diff-filter=A', 'origin/main', '--', 'src/'],
-    { cwd: ROOT, encoding: 'utf8' }
-  )
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => /\.(?:js|jsx|mjs|ts|tsx)$/.test(l));
   const untrackedSrc = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'src/'], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -399,17 +409,44 @@ test('Route & Webpack Heap Budget Law: Phase 11 adds +0 files under pages/, +0 .
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => /\.(?:js|jsx|mjs|ts|tsx)$/.test(l));
+  const diffSrcAdded = baseRef
+    ? execFileSync('git', ['diff', '--name-only', '--diff-filter=A', baseRef, '--', 'src/'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      })
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => /\.(?:js|jsx|mjs|ts|tsx)$/.test(l))
+    : [];
   assert.deepEqual(
     [...diffSrcAdded, ...untrackedSrc],
     [],
     'ZERO (+0) new .js/.jsx modules allowed under src/ (4,096 MB webpack server heap budget)'
   );
 
-  const appDiff = execFileSync('git', ['diff', 'origin/main', '--', 'pages/_app.js'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  }).trim();
-  assert.equal(appDiff, '', 'pages/_app.js must remain 100% identical to origin/main');
+  for (const forbiddenRel of [
+    'src/lib/commander/versionSkew.js',
+    'src/components/commander/player/PlayerReceiptWalletAndVerifierCard.jsx',
+    'src/components/commander/player/TournamentSatisfactionPulseCard.jsx',
+    'src/components/commander/player/PlayerTableConciergeCard.jsx',
+    'src/components/commander/player/LinkedClubAccountsAndPrefsCard.jsx',
+  ]) {
+    assert.equal(
+      fs.existsSync(path.join(ROOT, forbiddenRel)),
+      false,
+      `${forbiddenRel} must remain inlined, not a standalone module`
+    );
+  }
+
+  const appSrc = read('pages/_app.js');
+  assert.doesNotMatch(appSrc, /versionSkew|RouteChunkSkewBridge|recoverCommanderRouteChunkError/);
+  if (baseRef === 'origin/main') {
+    const appDiff = execFileSync('git', ['diff', 'origin/main', '--', 'pages/_app.js'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }).trim();
+    assert.equal(appDiff, '', 'pages/_app.js must remain 100% identical to origin/main');
+  }
 });
 
 // ── 1. P11-13: 3-Repo Vendor Sync, 1-Line Shims & 24 Phase 11 5-Locale Keys ──
