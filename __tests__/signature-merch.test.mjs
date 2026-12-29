@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 98);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 98);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 98);
+  assert.equal(signatureMerch.length, 104);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 104);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 104);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -40,6 +40,26 @@ test('premium crewnecks use three approved Printful fronts at $69', () => {
     images.add(bytes.toString('base64'));
   }
   assert.equal(images.size, 3);
+});
+
+test('all six $49 laptop sleeves offer both sizes and have separate Printful fronts under Accessories', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('laptop-'));
+  const finishes = ['Steel Grey Wordmark', 'Midnight Navy Wordmark', 'Black Wordmark',
+    'Steel Grey Silver King', 'Midnight Navy Silver King', 'Black Silver King'];
+  assert.deepEqual(items.map(item => item.name), finishes.map(finish => 'Smarter.Poker Laptop Sleeve · ' + finish));
+  const images = new Set();
+  for (const [index, item] of items.entries()) {
+    assert.equal(item.key, 'laptop-0' + (index + 1));
+    assert.equal(item.launchUsd, 49);
+    assert.equal(item.category, 'accessories');
+    assert.match(item.description, index < 3 ? /one-line Smarter\.Poker wordmark/ : /Silver King crest/);
+    assert.match(item.description, /neoprene.*printed on the front.*black back.*13″ or 15″.*Printful mockup/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 6);
 });
 
 test('all six $119 duffels have separate Printful fronts under Accessories', () => {
