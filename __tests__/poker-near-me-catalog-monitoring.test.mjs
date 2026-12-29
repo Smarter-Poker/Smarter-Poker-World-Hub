@@ -541,8 +541,8 @@ test('series fallback rejects promotion copy and persists honest extraction qual
   assert.match(seriesApi, /SERVABLE_EVENT_QUALITIES/);
   assert.equal((seriesApi.match(/\.in\('data_quality', SERVABLE_EVENT_QUALITIES\)/g) || []).length, 1);
   assert.match(seriesApi, /SERVABLE_SERIES_QUALITIES/);
-  assert.equal((seriesApi.match(/\.in\('data_quality', SERVABLE_SERIES_QUALITIES\)/g) || []).length, 3);
-  assert.equal((seriesApi.match(/!isServableSeriesParentEvidence\((?:ts|ps)\)/g) || []).length, 2);
+  assert.equal((seriesApi.match(/\.in\('data_quality', SERVABLE_SERIES_QUALITIES\)/g) || []).length, 4);
+  assert.equal((seriesApi.match(/!isServableSeriesParentEvidence\((?:ts|ps)\)/g) || []).length, 4);
   assert.match(seriesApi, /filter\(\s*row => isServableSeriesParentEvidence\(row\)/);
   assert.doesNotMatch(seriesApi, /filter\(isServableSeriesParentEvidence\)/);
   assert.match(seriesApi, /fetchPokerEventsForSeries/);

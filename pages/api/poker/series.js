@@ -649,6 +649,7 @@ async function handler(req, res) {
             const { data: tsRows, error: tsErr } = await getSupabase()
               .from('tournament_series')
               .select(TOURNAMENT_SERIES_SELECT)
+              // in-list: bounded by MAX_BATCH_IDS (50)
               .in('id', legacyRouteIds);
             if (tsErr) throw tsErr;
             for (const row of tsRows || []) {
@@ -675,8 +676,10 @@ async function handler(req, res) {
             const { data: psTwins, error: psTwinErr } = await getSupabase()
               .from('poker_series')
               .select(POKER_SERIES_SELECT)
+              // in-list: bounded by MAX_BATCH_IDS (50)
               .in('series_uid', twinUids)
               .or('is_suppressed.is.null,is_suppressed.eq.false')
+              // in-list: bounded SERVABLE_SERIES_QUALITIES constant
               .in('data_quality', SERVABLE_SERIES_QUALITIES);
             if (psTwinErr) throw psTwinErr;
             for (const twin of psTwins || []) {
@@ -704,6 +707,7 @@ async function handler(req, res) {
             const { data: psRows, error: psErr } = await getSupabase()
               .from('poker_series')
               .select(POKER_SERIES_SELECT)
+              // in-list: bounded by MAX_BATCH_IDS (50)
               .in('id', uniquePsPks);
             if (psErr) throw psErr;
             const psByPk = new Map();
