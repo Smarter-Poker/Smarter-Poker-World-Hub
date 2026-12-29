@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
@@ -207,6 +208,15 @@ export default function PokerHudStatDetailPage({ statData, allStats = [] }) {
           redirectPath={canonicalPath}
         />
         <AcademyContextualBridge topic="hud-stats" />
+        <NextStepSessionChain
+          heading="Apply HUD Stats At The Table With Free Tools"
+          steps={[
+            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+            { href: '/learn', label: 'All Poker Strategy Guides' },
+            { href: '/auth/signup?redirect=/learn&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-hud-stat-${statData.slug}`}
@@ -303,7 +313,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return {
     props: {
       statData,

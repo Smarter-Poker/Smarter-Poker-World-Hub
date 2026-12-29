@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
@@ -200,6 +201,15 @@ export default function TournamentStageDetailPage({ stageData, allStages = [] })
           redirectPath={canonicalPath}
         />
         <AcademyContextualBridge topic="tournament-stages" />
+        <NextStepSessionChain
+          heading="Master Every Poker Tournament Stage On Smarter.Poker"
+          steps={[
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/tools/push-fold-calculator', label: 'Push-Fold Range Calculator' },
+            { href: '/daily-tournaments', label: 'Live U.S. Daily Tournaments' },
+            { href: '/auth/signup?redirect=/learn&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-tournament-stage-${stageData.slug}`}
@@ -297,7 +307,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return {
     props: {
       stageData,
