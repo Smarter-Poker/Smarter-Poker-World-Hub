@@ -248,7 +248,11 @@ async function loadCatalog(supabase) {
     const activeVariants = itemVariants.filter(variant => variant.is_active);
     const mappedVariants = activeVariants.filter(variant => variant.fulfillment_mapped);
     const itemMapped = Boolean(resolvePrintfulMapping(metadata, null));
-    const mapped = activeVariants.length > 0 ? mappedVariants.length === activeVariants.length : itemMapped;
+    // Product references and parent mappings cannot select a garment size.
+    const requiresOption = item.has_variants === true || itemVariants.length > 0;
+    const mapped = requiresOption
+      ? activeVariants.length > 0 && mappedVariants.length === activeVariants.length
+      : itemMapped;
     return {
       ...item,
       metadata,

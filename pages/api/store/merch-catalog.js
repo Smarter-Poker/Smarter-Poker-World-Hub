@@ -52,7 +52,8 @@ function getSupabase() {
 }
 
 const DIAMONDS_PER_DOLLAR = 100;
-const MAX_ITEMS = 200;
+// Match the operator catalog bound. The approved collection alone has 225 designs.
+const MAX_ITEMS = 500;
 const MAX_VARIANTS = 1_000;
 
 /**

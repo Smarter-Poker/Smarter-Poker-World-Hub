@@ -472,3 +472,22 @@ test('each new full zip matches a pullover and has distinct Printful back artwor
   }
   assert.equal(backs.size, zips.length);
 });
+
+test('graphic apparel intake keeps provider products separate from size and color mappings', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229083910_approved_graphic_apparel_catalog.sql', import.meta.url), 'utf8');
+  const rows = JSON.parse(sql.split('$designs$')[1]);
+  const products = rows.flatMap(r => Object.values(r.products));
+  assert.equal(rows.length, 121);
+  assert.equal(new Set(rows.map(r => r.id)).size, 121);
+  assert.equal(products.length, 374);
+  assert.equal(new Set(products).size, products.length);
+  assert.ok(products.every(id => Number.isSafeInteger(id) && id > 0));
+  for (const row of rows) {
+    assert.match(row.id, /^graphic-(tee|pullover|full-zip)-/);
+    assert.equal(row.usd, row.id.startsWith('graphic-tee-') ? 39 : 79);
+    assert.equal(Object.keys(row.products).length, row.id.startsWith('graphic-tee-r') ? 12 : 1);
+  }
+  assert.match(sql, /rank, true, false, 0,/);
+  assert.match(sql, /ON CONFLICT \(id\) DO NOTHING/);
+  assert.doesNotMatch(sql, /sync_variant_id|external_variant_id/);
+});
