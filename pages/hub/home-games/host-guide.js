@@ -105,7 +105,7 @@ export default function HomeGameHostGuide() {
           <p>See How Clean Your Weekly Game Desk Looks Before Creating A Club (Zero Setup, 100% Free):</p>
           <div style={{ display: 'grid', gap: 8, padding: 12, borderRadius: 8, background: 'rgba(5,13,26,0.75)', border: '1px solid rgba(56,189,248,0.3)', marginBottom: 10 }}>
             <div style={{ fontWeight: 700, color: '#7dd3fc' }}>Friday Night Regulars | 9-Max $1/$2 NLH | 7/9 Seated | 2 Waitlisted (Regulars Priority)</div>
-            <div style={{ fontSize: 13, color: '#cbd5e1' }}>Roll-Call: 6 Confirmed | Potluck: Pizza, Ice, Extra Chips Claimed | Short Link: smarter.poker/hg/friday-regulars</div>
+            <div style={{ fontSize: 13, color: '#cbd5e1' }}>Roll-Call: 6 Confirmed | Potluck: Pizza, Ice, Extra Chips Claimed | Short Link: Smarter.Poker/Hg/Friday-Regulars</div>
           </div>
           <div className="hg-guide-actions">
             <Link href="/hub/commander/home-games/create" className="hg-guide-btn hg-guide-primary">Create Your Free Club Now</Link>
