@@ -1,3 +1,4 @@
+import { pokerDNA } from './skillReview.mjs';
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 import { reviewedStudyChoices } from './curriculumLite.mjs';
 import { reviewedGameId } from './trainingReviewCoverage.mjs';
@@ -12,7 +13,8 @@ export function mobileWarmup(playable, sessions) {
   if (!games.length) return null;
 
   const choices = reviewedStudyChoices(games, sessions);
-  const review = choices.find(({ score }) => score && score.correct < score.total);
+  const suggested = pokerDNA(sessions, { games }).suggested;
+  const review = suggested ? { game: suggested.game, score: suggested } : choices.find(({ score }) => score && score.correct < score.total);
   // A first visit, an unavailable history, and an all-correct history never
   // establish a weakness. Offer an unplayed drill when possible.
   const choice = review || choices.find(({ game, score }) => !score && game.id === 'cash-002')
@@ -21,7 +23,7 @@ export function mobileWarmup(playable, sessions) {
   return {
     game,
     title: game.exerciseTitle || game.name,
-    subtitle: review ? `${score.correct} Of ${score.total} Correct Recently` : '10 Questions',
+    subtitle: suggested?.reason === 'due' ? 'Ready For Review' : review ? `${score.correct} Of ${score.total} Correct Recently` : '10 Questions',
     basis: review ? 'recent-score' : 'daily-warmup',
     // Batch preload signs ten as a short custom session. Other small counts
     // would open a full campaign round and change what the player agreed to.

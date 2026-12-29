@@ -1,4 +1,5 @@
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
+import { catalogCoachingCue } from './catalogCoach.mjs';
 import { lessons } from './catalogLessons.mjs';
 import { reviewedStudyChoices } from './curriculumLite.mjs';
 import { reviewedGameId } from './trainingReviewCoverage.mjs';
@@ -33,6 +34,9 @@ const topics = {
   rate: 'Bet Frequency', mdf: 'Minimum Defense', gap: 'Equity Gap',
 };
 
+const DAY = 86_400_000;
+const cues = new Map(Object.entries(topics).map(([kind, name]) => [name, catalogCoachingCue(kind)]));
+
 function topicName(gameId, id) {
   const match = /^curated_([a-z0-9-]+)_L1_exercise_([0-9]|[12][0-9])_v1$/.exec(id);
   if (!match || match[1] !== gameId || !Object.hasOwn(lessons, gameId)) return null;
@@ -40,7 +44,7 @@ function topicName(gameId, id) {
   return topics[kinds[Number(match[2]) % kinds.length]] || null;
 }
 
-function questionBreakdown(gameId, sessions) {
+function questionBreakdown(gameId, sessions, now) {
   const questions = new Map();
   const skills = new Map();
   for (const session of sessions) {
@@ -49,9 +53,13 @@ function questionBreakdown(gameId, sessions) {
     // not have a one-to-one correspondence to the summary's graded hands.
     if (!Array.isArray(hands) || hands.length !== session.hands_played
       || hands.filter(hand => hand?.isCorrect === true).length !== session.correct_count) return null;
+    const seen = new Set();
     for (const hand of hands) {
       if (typeof hand?.questionId !== 'string' || !hand.questionId.trim()
         || typeof hand.isCorrect !== 'boolean' || (hand.decisionOrdinal ?? 1) !== 1) return null;
+      // Repeated questions must come from different completed attempts.
+      if (seen.has(hand.questionId)) return null;
+      seen.add(hand.questionId);
       const answers = questions.get(hand.questionId) || [];
       answers.push(hand);
       questions.set(hand.questionId, answers);
@@ -65,6 +73,7 @@ function questionBreakdown(gameId, sessions) {
   }
 
   const repeated = { total: 0, first: 0, latest: 0 };
+  const recall = { repeatedMisses: 0, corrected: 0, retained: 0, retested: 0, lost: 0 };
   for (const answers of questions.values()) {
     if (answers.length < 2) continue;
     const policy = answers[0].policyChecksum;
@@ -72,26 +81,43 @@ function questionBreakdown(gameId, sessions) {
       answer.policyChecksum === policy && typeof answer.answeredAt === 'string'
       && Number.isFinite(Date.parse(answer.answeredAt)))) continue;
     const times = answers.map(answer => Date.parse(answer.answeredAt));
-    if (new Set(times).size !== times.length) continue;
+    if (new Set(times).size !== times.length || times.some(time => time > now)) continue;
+    // One vote per question, from the last two comparable answers. A second
+    // try during the same session/day is not evidence of delayed recall.
+    const [latest, previous] = [...answers].sort((a, b) => Date.parse(b.answeredAt) - Date.parse(a.answeredAt));
+    if (!previous.isCorrect) {
+      if (latest.isCorrect) recall.corrected++;
+      else recall.repeatedMisses++;
+    } else if (Date.parse(latest.answeredAt) - Date.parse(previous.answeredAt) >= DAY) {
+      recall.retested++;
+      if (latest.isCorrect) recall.retained++;
+      else recall.lost++;
+    }
     repeated.total++;
     if (answers[times.indexOf(Math.min(...times))].isCorrect) repeated.first++;
     if (answers[times.indexOf(Math.max(...times))].isCorrect) repeated.latest++;
   }
   return {
-    distinct: questions.size,
-    repeated: repeated.total ? repeated : null,
-    skills: [...skills.values()].sort((a, b) => a.correct / a.total - b.correct / b.total),
+    breakdown: {
+      distinct: questions.size,
+      repeated: repeated.total ? repeated : null,
+      skills: [...skills.values()].sort((a, b) => a.correct / a.total - b.correct / b.total || b.total - a.total),
+    },
+    recall,
   };
 }
 
 // get-sessions returns completed, non-practice attempts newest first. Keep
 // comparisons inside that window and inside a game, even for shared topics.
-export function skillReview(sessions) {
+export function skillReview(sessions, now = Date.now()) {
   if (!Array.isArray(sessions)) return [];
   const seen = new Set();
   const recent = sessions.slice(0, 10).filter(session => {
     const key = session?.attempt_id || session?.id;
-    if (!key || typeof session.game_id !== 'string' || seen.has(key) || session.practice_only || session.trainer_config?.practiceOnly
+    if (!key || (session.status != null && session.status !== 'completed')
+      || session.practiceOnly || session.training_attempts?.practice_only
+      || (session.training_attempts?.status != null && session.training_attempts.status !== 'completed')
+      || typeof session.game_id !== 'string' || seen.has(key) || session.practice_only || session.trainer_config?.practiceOnly
       || !Number.isSafeInteger(session.hands_played) || session.hands_played < 1
       || !Number.isSafeInteger(session.correct_count) || session.correct_count < 0
       || session.correct_count > session.hands_played) return false;
@@ -100,9 +126,66 @@ export function skillReview(sessions) {
   });
   return reviewedStudyChoices(TRAINING_LIBRARY.filter(game => reviewedGameId(game.id)), recent)
     .filter(choice => choice.score)
-    .map(({ game, score }) => ({
-      game,
-      ...score,
-      breakdown: questionBreakdown(game.id, recent.filter(session => session.game_id === game.id)),
-    }));
+    .map(({ game, score }) => {
+      const attempts = recent.filter(session => session.game_id === game.id);
+      const detail = questionBreakdown(game.id, attempts, now);
+      const breakdown = detail?.breakdown ?? null;
+      const recall = detail?.recall ?? null;
+      const focus = breakdown?.skills.find(skill => skill.correct < skill.total) ?? null;
+      const review = reviewTiming(attempts, now);
+      const reason = recall?.repeatedMisses ? 'repeat'
+        : recall?.lost ? 'recall'
+          : review?.due ? 'due'
+            : score.correct < score.total ? 'practice' : 'refresh';
+      return {
+        game, ...score, breakdown, recall, focus, review, reason,
+        sessions: attempts.length,
+        tip: cues.get(focus?.name)?.reminder || game.focus,
+      };
+    });
 }
+
+// These are suggested study intervals, never eligibility, mastery or forecasts.
+// A recent high score gets more space only after another high score on a
+// separate day. A lower result shortens the interval immediately.
+function reviewTiming(attempts, now) {
+  const [last, previous] = attempts;
+  const at = typeof last.created_at === 'string' ? Date.parse(last.created_at) : NaN;
+  if (!Number.isFinite(at) || at > now || !Number.isFinite(now)) return null;
+  const earlier = typeof previous?.created_at === 'string' ? Date.parse(previous.created_at) : NaN;
+  const confirmed = at - earlier >= DAY && previous.correct_count / previous.hands_played >= 0.8;
+  const accuracy = last.correct_count / last.hands_played;
+  const interval = accuracy < 0.6 ? 1 : accuracy < 0.8 ? 3 : confirmed ? 14 : 7;
+  const days = Math.floor((now - at) / DAY);
+  return { days, interval, due: days >= interval, correct: last.correct_count, total: last.hands_played };
+}
+
+const subjects = {
+  CASH: 'Cash', MTT: 'Tournaments', SPINS: 'Spins', PSYCHOLOGY: 'Mental Game', ADVANCED: 'Strategy',
+};
+
+export function pokerDNA(sessions, { games = TRAINING_LIBRARY, now = Date.now() } = {}) {
+  const reviews = skillReview(sessions, now);
+  const domains = new Map();
+  for (const { game, correct, total } of reviews) {
+    const name = subjects[game.category];
+    const domain = domains.get(name) || { name, total: 0, correct: 0 };
+    domain.total += total;
+    domain.correct += correct;
+    domains.set(name, domain);
+  }
+
+  // Keep the picker in score order. Prioritize a question missed twice,
+  // a missed delayed repeat, then a due review before unspaced practice.
+  const available = new Set(games.map(game => game.id));
+  const choices = reviews.filter(row => available.has(row.game.id));
+  const suggested = ['repeat', 'recall', 'due', 'practice']
+    .map(reason => choices.find(row => row.reason === reason)).find(Boolean) ?? null;
+  return { reviews, suggested, domains: [...domains.values()] };
+}
+
+// One free introductory round per subject. Only real results populate the
+// profile. A choice here never changes the level or bypasses the Arena.
+export const placementGames = ['cash-002', 'mtt-001', 'spins-001', 'psy-001', 'adv-013']
+  .map(id => TRAINING_LIBRARY.find(game => game.id === id))
+  .filter(game => game && !game.vipOnly && reviewedGameId(game.id));

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { lessons } from '../src/lib/training/catalogLessons.mjs';
-import { skillReview } from '../src/lib/training/skillReview.mjs';
+import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
+import { placementGames, pokerDNA, skillReview } from '../src/lib/training/skillReview.mjs';
 
 function attempt(id, game, answers) {
   return {
@@ -94,7 +95,7 @@ test('mobile picker switches examples and ten-question practice and clears stale
   const component = {};
   new Function('require', 'exports', compiled)(specifier => {
     if (specifier === 'react' || specifier === 'react/jsx-runtime') return require(specifier);
-    if (specifier.endsWith('/skillReview.mjs')) return { skillReview };
+    if (specifier.endsWith('/skillReview.mjs')) return { skillReview, placementGames, pokerDNA };
     if (specifier === './TrainingSkillReview.module.css') return { default: {} };
     throw Error(specifier);
   }, component);
@@ -109,13 +110,103 @@ test('mobile picker switches examples and ten-question practice and clears stale
   const picker = tree.root.findByType('select');
   assert.equal(picker.props.value, 'cash-004');
   act(() => picker.props.onChange({ target: { value: 'cash-003' } }));
-  assert.equal(tree.root.findByType('progress').props['aria-label'], 'Pot Odds');
+  const progress = tree.root.findAllByType('progress');
+  assert.deepEqual(progress.map(bar => bar.props['aria-label']), ['Cash', 'Pot Odds']);
+  assert.equal(tree.root.findByType('summary').children.join(''), 'My Poker DNA');
+  assert.equal(tree.root.findAllByType('button').filter(button => button.parent.type !== 'details').length, 1);
   act(() => tree.root.findAllByType('button').forEach(button => button.props.onClick()));
-  assert.deepEqual(calls, [['learn', 'cash-003'], ['play', 'cash-003', { questionsCount: 10 }]]);
+  assert.deepEqual(calls, [['play', 'cash-003', { questionsCount: 10 }], ['learn', 'cash-003']]);
   act(() => tree.update(render([games[1]])));
   assert.equal(tree.root.findAllByType('select').length, 0);
   assert.equal(tree.root.findByType('section').props['data-training-skill-review'], 'cash-004');
   act(() => tree.update(render([])));
+  assert.equal(tree.root.findAllByType('progress').length, 0);
+  assert.equal(tree.root.findByType('select').props.value, 'cash-002');
+  assert.equal(tree.root.findAllByType('option').length, 5);
+  act(() => tree.root.findByType('select').props.onChange({ target: { value: 'psy-001' } }));
+  act(() => tree.root.findAllByType('button')[0].props.onClick());
+  assert.deepEqual(calls.at(-1), ['play', 'psy-001', { questionsCount: 10 }]);
+  act(() => tree.update(render(null)));
   assert.equal(tree.toJSON(), null);
   act(() => tree.unmount());
+});
+
+const now = Date.UTC(2026, 9, 21);
+const dated = (day, game, answers) => ({
+  ...attempt(day, game, answers),
+  created_at: new Date(Date.UTC(2026, 9, day)).toISOString(),
+});
+
+test('every game offers a real teaching cue and placement covers all five subjects without grading an unseen game', () => {
+  assert.equal(TRAINING_LIBRARY.length, 107);
+  assert.equal(new Set(placementGames.map(game => game.category)).size, 5);
+  assert.equal(placementGames.some(game => game.vipOnly), false);
+  assert.deepEqual(pokerDNA([], { now }), { reviews: [], domains: [], suggested: null });
+  for (const game of TRAINING_LIBRARY) {
+    const row = dated(21, game.id, [false]);
+    const { suggested, domains } = pokerDNA([row], { now });
+    assert.equal(suggested.game.id, game.id);
+    assert.ok(suggested.tip?.length, game.id);
+    assert.equal(domains.length, 1);
+    assert.ok(domains[0].name);
+    assert.equal(domains[0].total, 1);
+    if (!Object.hasOwn(lessons, game.id)) {
+      assert.equal(suggested.focus, null);
+      assert.equal(suggested.tip, game.focus);
+      continue;
+    }
+    for (let slot = 0; slot < 3; slot++) {
+      row.hand_history[0].questionId = 'curated_' + game.id + '_L1_exercise_' + slot + '_v1';
+      const review = pokerDNA([row], { now }).suggested;
+      assert.ok(review.focus.name);
+      assert.notEqual(review.tip, game.focus);
+    }
+  }
+});
+
+test('Jarvis prioritizes repeated mistakes over a low single score, preserves exact subject totals and honors availability', () => {
+  const rows = [dated(20, 'cash-003', [false, true]), dated(19, 'cash-003', [false, true]),
+    dated(18, 'cash-004', [false]), dated(17, 'psy-001', [true, true])];
+  const { suggested, domains } = pokerDNA([...rows, rows[0]], { now });
+  assert.equal(suggested.game.id, 'cash-003');
+  assert.equal(suggested.reason, 'repeat');
+  assert.equal(suggested.recall.repeatedMisses, 1);
+  assert.equal(suggested.focus.name, 'Pot Odds');
+  assert.match(suggested.tip, /final pot/i);
+  assert.deepEqual(domains, [{ name: 'Cash', total: 5, correct: 2 }, { name: 'Mental Game', total: 2, correct: 2 }]);
+  assert.equal(pokerDNA(rows, { now, games: [{ id: 'cash-004' }] }).suggested.game.id, 'cash-004');
+  assert.equal(pokerDNA(rows, { now, games: [] }).suggested, null);
+});
+
+test('retention requires different attempts, an unchanged question policy and at least 24 hours since a correct answer', () => {
+  const latest = dated(20, 'cash-003', [true, false, true, false, false, false]);
+  const prior = dated(19, 'cash-003', [true, true, false, true, true, true]);
+  prior.hand_history[3].answeredAt = new Date(Date.parse(latest.hand_history[3].answeredAt) - 86_399_999).toISOString();
+  prior.hand_history[4].policyChecksum = 'another-policy';
+  prior.hand_history[5].answeredAt = 'missing';
+  const { suggested } = pokerDNA([latest, prior], { now });
+  assert.equal(suggested.reason, 'recall');
+  assert.deepEqual(suggested.recall, { repeatedMisses: 0, corrected: 1, retained: 1, retested: 2, lost: 1 });
+  latest.hand_history[0].questionId = latest.hand_history[1].questionId;
+  assert.equal(pokerDNA([latest, prior], { now }).suggested.recall, null);
+});
+
+test('suggested review intervals adapt to scores and elapsed time without inventing dates or treating partial attempts as results', () => {
+  const score = (day, count) => dated(day, 'cash-003', Array.from({ length: 10 }, (_, index) => index < count));
+  for (const [correct, days] of [[5, 1], [6, 3], [8, 7], [10, 7]]) {
+    const row = score(21 - days, correct);
+    const before = pokerDNA([row], { now: now - 1 }).reviews[0].review;
+    assert.equal(before.due, false);
+    assert.equal(before.interval, days);
+    assert.equal(pokerDNA([row], { now }).suggested.reason, 'due');
+  }
+  const recent = score(14, 10);
+  assert.equal(pokerDNA([recent, score(13, 9)], { now }).reviews[0].review.interval, 14);
+  assert.equal(pokerDNA([score(20, 10)], { now }).suggested, null);
+  for (const created_at of [null, 'not a date', new Date(now + 1).toISOString()]) {
+    assert.equal(pokerDNA([{ ...recent, created_at }], { now }).reviews[0].review, null);
+  }
+  for (const metadata of [{ status: 'open' }, { training_attempts: { status: 'open' } }, { training_attempts: { practice_only: true } }]) {
+    assert.equal(pokerDNA([{ ...recent, ...metadata }], { now }).reviews.length, 0);
+  }
 });

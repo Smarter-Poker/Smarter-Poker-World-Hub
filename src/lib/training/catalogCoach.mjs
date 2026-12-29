@@ -86,6 +86,13 @@ const tips = {
   bluffEV: ['Fold Rate × Pot − Call Rate × Bet', 'Use the chance of getting called for the loss and the chance of a fold for the win.'],
 };
 
+// Method and reminder only. No answer, option or grade is needed for review.
+export function catalogCoachingCue(kind) {
+  if (!Object.hasOwn(tips, kind)) return null;
+  const [method, reminder] = tips[kind];
+  return { method, reminder };
+}
+
 export function catalogCoach(gameId, question, selectedId) {
   if (!question?.scenario?.isCatalogExercise || !question.scenario.isConceptQuestion ||
       !Object.hasOwn(lessons, gameId) || (question.gameId && question.gameId !== gameId)) return null;
@@ -95,8 +102,9 @@ export function catalogCoach(gameId, question, selectedId) {
   if (!answer || !question.explanation?.endsWith?.(' Result = ' + answer + '.')) return null;
   const [, ...topics] = lessons[gameId];
   const topic = topics[Number(matchId[2]) % topics.length];
-  if (!tips[topic]) return null;
-  const [method, reminder] = tips[topic];
+  const cue = catalogCoachingCue(topic);
+  if (!cue) return null;
+  const { method, reminder } = cue;
   const selected = question.options.find(option => option.id === selectedId)?.text;
   const percentages = [selected, answer].every(value => /^\d+(?:\.\d{1,2})?%$/.test(value));
   const comparison = percentages && selected !== answer
