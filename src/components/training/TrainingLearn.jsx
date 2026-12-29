@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import { clearShelf, readShelf } from '../../lib/training/lessonShelf.mjs';
 import { canStartTrainingGame } from '../../lib/training/trainingLobbyFilter.mjs';
 import styles from './TrainingFinder.module.css';
@@ -43,6 +44,8 @@ export default function TrainingLearn({ games, first, onLearn, active }) {
         </details>
       </details>}
       <input type="search" placeholder="Find A Lesson" aria-label="Find A Lesson"
+        autoComplete="off" spellCheck={false}
+        onKeyDown={event => handleSearchInputEscape(event, filter, () => setFilter(''))}
         value={filter} onChange={event => setFilter(event.target.value)} />
       {filter ? (matches.length ? matches.map(row) : <p role="status">No Matching Lessons</p>) :
         [['CASH','Cash Games'], ['MTT','Tournaments'], ['SPINS','Spins & SNGs'], ['PSYCHOLOGY','Mental Game'], ['ADVANCED','Poker Strategy']].map(([id,label]) =>
