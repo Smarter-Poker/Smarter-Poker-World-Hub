@@ -8,11 +8,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import {
+  buildFillRescueNudge,
   buildNightRecapStorySvg,
+  buildSmsWhatsappSeatInvite,
   buildTonightsSheetText,
   computeTableBalanceMoves,
   createOfflineNightStore,
   drawRandomSeats,
+  getWaitlistOfferState,
   isWithinQuietHours,
   parseJarvisHostCommand,
 } from '../../lib/home-games/phase3Supercharge.mjs';
@@ -43,6 +46,8 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
   const [newPotluck, setNewPotluck] = useState('');
   const [subhosts, setSubhosts] = useState([]);
   const [subhostId, setSubhostId] = useState('');
+  const [waitlistOffers, setWaitlistOffers] = useState([]);
+  const [offerUserId, setOfferUserId] = useState('');
   const [jarvisInput, setJarvisInput] = useState('');
   const [jarvisDraft, setJarvisDraft] = useState(null);
   const [statusMsg, setStatusMsg] = useState('');
@@ -69,6 +74,9 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
     if (canManage) {
       supabase.rpc('hg_subhost_handoff', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
         if (live && !error && data?.ok) setSubhosts(data.active_subhosts || []);
+      }, () => {});
+      supabase.rpc('hg_waitlist_offer', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+        if (live && !error && data?.ok) setWaitlistOffers(data.offers || []);
       }, () => {});
     }
     return () => { live = false; };
@@ -143,6 +151,18 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
     }
   };
 
+  const handleRemovePotluck = async (itemId) => {
+    if (dryRun) {
+      setPotluck((prev) => prev.filter((i) => i.id !== itemId));
+      return;
+    }
+    const { data, error } = await supabase.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'remove', p_data: { item_id: itemId } });
+    if (!error && data?.ok) {
+      setPotluck(data.items || []);
+      setStatusMsg('Removed Potluck Item');
+    }
+  };
+
   const handleAssignSubhost = async () => {
     if (!subhostId || dryRun) {
       setStatusMsg(dryRun ? 'Dry-Run: Sub-Host Handoff Simulated' : 'Select A Co-Host First');
@@ -155,7 +175,64 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
     });
     if (!error && data?.ok) {
       setSubhosts(data.active_subhosts || []);
-      setStatusMsg('Delegated Tonight’s Desk For 12 Hours (Auto-Reverts)');
+      setStatusMsg('Delegated Tonight Desk For 12 Hours (Auto-Reverts)');
+    }
+  };
+
+  const handleRevokeSubhost = async () => {
+    if (dryRun) {
+      setSubhosts([]);
+      return;
+    }
+    const { data, error } = await supabase.rpc('hg_subhost_handoff', {
+      p_game: gameId,
+      p_action: 'revoke',
+      p_data: {},
+    });
+    if (!error && data?.ok) {
+      setSubhosts(data.active_subhosts || []);
+      setStatusMsg('Revoked Temporary Sub-Host Access');
+    }
+  };
+
+  const handleSendWaitlistOffer = async () => {
+    if (!offerUserId || dryRun) {
+      setStatusMsg(dryRun ? 'Dry-Run: 30-Min Waitlist Offer Simulated' : 'Select A Waitlist Player First');
+      return;
+    }
+    const { data, error } = await supabase.rpc('hg_waitlist_offer', {
+      p_game: gameId,
+      p_action: 'offer',
+      p_data: { user_id: offerUserId, minutes: 30 },
+    });
+    if (!error && data?.ok) {
+      setWaitlistOffers(data.offers || []);
+      setStatusMsg('Sent 30-Minute Timed Seat Offer');
+    }
+  };
+
+  const handleCopySmsInvite = async () => {
+    const inviteText = buildSmsWhatsappSeatInvite({
+      groupName: game?.title || 'Home Game',
+      slug: game?.slug || '',
+      dateLabel: game?.scheduled_date || '',
+      stakes: game?.stakes || 'Friendly',
+      area: [game?.city, game?.state].filter(Boolean).join(', ') || 'General Area',
+    });
+    try {
+      await navigator.clipboard.writeText(inviteText);
+      setStatusMsg('Copied SMS / WhatsApp Invite Link');
+    } catch {
+      setStatusMsg('SMS / WhatsApp Invite Ready');
+    }
+  };
+
+  const handleFillRescue = () => {
+    const openSeats = Math.max(1, (Number(game?.max_players) || 9) - activeRoster.length);
+    const rescue = buildFillRescueNudge({ openSeats, roomTimezone: roomTz, gameTitle: game?.title || 'Tonight' });
+    if (rescue.needed && typeof onDraftAnnouncement === 'function') {
+      onDraftAnnouncement(rescue.draft);
+      setStatusMsg(rescue.quiet ? 'Fill Rescue Draft Queued (Quiet Hours Active)' : 'Opened Fill Rescue Draft For Review');
     }
   };
 
@@ -225,6 +302,14 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
         <button type="button" onClick={handleDownloadRecap} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
           Download 9:16 Night Recap
         </button>
+        <button type="button" onClick={handleCopySmsInvite} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+          Copy SMS / WhatsApp Invite
+        </button>
+        {typeof onDraftAnnouncement === 'function' && (
+          <button type="button" onClick={handleFillRescue} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+            2-Hour Fill Rescue Draft
+          </button>
+        )}
         {typeof onDraftAnnouncement === 'function' && (
           <button
             type="button"
@@ -301,10 +386,13 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
           </button>
         </div>
         {potluck.length > 0 && (
-          <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+          <div style={{ fontSize: 12, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {potluck.map((item) => (
-              <span key={item.id} style={{ display: 'inline-block', marginRight: 10, marginBottom: 4 }}>
-                • {item.label} ({item.claimed_name || 'Open'})
+              <span key={item.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 6, background: '#0c1d36' }}>
+                {item.label} ({item.claimed_name || 'Open'})
+                <button type="button" onClick={() => handleRemovePotluck(item.id)} style={{ background: 'transparent', border: 'none', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}>
+                  Remove
+                </button>
               </span>
             ))}
           </div>
@@ -330,8 +418,40 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
           </button>
         </div>
         {subhosts.length > 0 && (
-          <div style={{ fontSize: 12, color: '#7dd3fc', marginTop: 4 }}>
-            Active Sub-Hosts: {subhosts.length} (Auto-Reverts After Expiry)
+          <div style={{ fontSize: 12, color: '#7dd3fc', marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span>Active Sub-Hosts: {subhosts.length} (Auto-Reverts After Expiry)</span>
+            <button type="button" onClick={handleRevokeSubhost} style={{ minHeight: 30, padding: '0 10px', borderRadius: 6, background: 'transparent', color: '#fca5a5', border: '1px solid rgba(248,113,113,0.4)', fontWeight: 700, cursor: 'pointer' }}>
+              Revoke Sub-Host
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Waitlist 30-Minute Timed Auto-Offer */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>Waitlist 30-Minute Timed Seat Offer</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <select
+            value={offerUserId}
+            onChange={(e) => setOfferUserId(e.target.value)}
+            style={{ flex: '1 1 180px', minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
+          >
+            <option value="">Choose Waitlist Player...</option>
+            {activeRoster.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+          <button type="button" onClick={handleSendWaitlistOffer} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+            Offer Seat (30 Min)
+          </button>
+        </div>
+        {waitlistOffers.length > 0 && (
+          <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            {waitlistOffers.slice(0, 3).map((o) => (
+              <div key={o.id}>
+                Offer Status: {o.status} ({getWaitlistOfferState(o.expires_at).label})
+              </div>
+            ))}
           </div>
         )}
       </div>
