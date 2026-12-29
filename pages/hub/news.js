@@ -1993,7 +1993,8 @@ function NewsHub() {
                                             <div className={viewMode === 'list' ? 'news-grid news-grid-list' : 'news-grid'}>
                                                 {topArticles.map((article, index) => (
                                                     <motion.div
-                                                        key={article.id}
+                                                        // MSPT can feature the same report as its publisher.
+                                                        key={article._boxNumber ? 'box:' + article._boxNumber + ':' + article.id : article.id}
                                                         // Server-seeded cards are painted as they arrive, not
                                                         // at opacity 0 waiting for JavaScript. Cards that
                                                         // appear after mount (filters, refresh) still animate.

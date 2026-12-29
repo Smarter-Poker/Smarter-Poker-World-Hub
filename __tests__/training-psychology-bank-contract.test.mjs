@@ -300,3 +300,18 @@ test('reviewed attention banks cannot disclose a fixed answer cycle through thei
     }
   }
 });
+
+test('scenario data stays out of the JS parser and all authored rows remain accessible', async () => {
+  const { readFileSync } = await import('node:fs');
+  const loader = readFileSync(new URL('../src/data/psychologyQuestionBank.js', import.meta.url), 'utf8');
+  assert.match(loader, /import BANK from '\.\/psychologyQuestionBank\.json'/);
+  assert.doesNotMatch(loader, /const BANK\s*=\s*\{/);
+  const bank = JSON.parse(readFileSync(new URL('../src/data/psychologyQuestionBank.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(bank).sort(), [...DEDICATED_SCENARIO_GAMES].sort());
+  for (const [id, rows] of Object.entries(bank)) {
+    assert.equal(getPsychologyBankSize(id), rows.length);
+    assert.equal(rows.length, 30);
+    const served = getPsychologyQuestions(id, 12, 30);
+    assert.deepEqual(served.map(item => item.question).sort(), rows.map(row => row.q).sort());
+  }
+});

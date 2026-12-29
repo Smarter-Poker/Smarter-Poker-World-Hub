@@ -18,7 +18,7 @@ import { homeListingHidden } from '../../../../src/lib/home-games/publicVenuePro
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
@@ -119,7 +119,7 @@ export default async function handler(req, res) {
     if (group.is_private !== false || !isGroupPubliclyVisible(group) || homeListingHidden(page)) {
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      return res.status(200).json({
+      return res.status(200).json(publicLocationFilter({
         success: true,
         data: {
           page: {
@@ -169,7 +169,7 @@ export default async function handler(req, res) {
             join_request: `/hub/commander/home-games/join?slug=${encodeURIComponent(page.slug)}`,
           },
         },
-      });
+      }));
     }
 
     // 3. Upcoming games (next 20 scheduled)
@@ -210,7 +210,7 @@ export default async function handler(req, res) {
     // home-game geoPrivacy primitive so raw host coordinates never leak here.
     const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, ahead);
     const upcomingGamesOut = upcomingGamesWithSeats.map((ev) => {
-      const jittered = jitterCoord(ev.id || group.id, ev.approximate_lat, ev.approximate_lng);
+      const jittered = jitterCoord(group.id, ev.approximate_lat, ev.approximate_lng);
       return {
         ...ev,
         approximate_lat: jittered.lat,
@@ -281,7 +281,7 @@ export default async function handler(req, res) {
         }
       }
     } catch { /* Non-fatal if reviews query is omitted in minimal mocks */ }
-    return res.status(200).json({
+    return res.status(200).json(publicLocationFilter({
       success: true,
       data: {
         ...(ratingSummary ? { rating_summary: ratingSummary } : {}),
@@ -339,7 +339,7 @@ export default async function handler(req, res) {
         upcoming_games: upcomingGamesOut,
         posts: postsOut,
       },
-    });
+    }));
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     // eslint-disable-next-line no-console

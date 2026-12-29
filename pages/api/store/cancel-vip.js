@@ -8,6 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * billing mutation; the local row is an immediately refreshed projection.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { recordVipCancellation } from '../../../src/lib/store/vipLifecycleNotices.mjs';
 import Stripe from 'stripe';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -106,10 +107,12 @@ function sendReconciliationPending(res) {
     });
 }
 
-function sendCancellationSuccess(res, { idempotent, reconciliationPending, status }) {
+function sendCancellationSuccess(res, { idempotent, reconciliationPending, status, notification, currentPeriodEnd }) {
     return res.status(200).json({
         success: true,
         idempotent,
+        notification,
+        currentPeriodEnd,
         reconciliationPending,
         cancelAtPeriodEnd: true,
         status,
@@ -380,7 +383,11 @@ export default async function handler(req, res) {
         // A failed exact projection means reconciliationPending = true while
         // the already-confirmed provider cancellation remains successful.
 
+        const notification = await recordVipCancellation(getSupabase(), userId, confirmed);
         return sendCancellationSuccess(res, {
+            notification,
+            currentPeriodEnd: Number.isSafeInteger(confirmed.current_period_end) && confirmed.current_period_end > 0
+                ? new Date(confirmed.current_period_end * 1000).toISOString() : null,
             idempotent,
             reconciliationPending: !localProjectionConfirmed,
             status: confirmedStatus,

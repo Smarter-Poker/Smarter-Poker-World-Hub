@@ -27,7 +27,7 @@ export default function TrainingLobbyControls({
 }) {
   const advancedCount = countAdvancedFilters(filters);
   const hasAnyActiveFilter = filters.group !== 'ALL' || filters.category !== 'ALL'
-    || filters.favoritesOnly || Boolean(filters.query?.trim()) || advancedCount > 0;
+    || filters.favoritesOnly || (filters.truthClassification && filters.truthClassification !== 'ALL') || Boolean(filters.query?.trim()) || advancedCount > 0;
 
   const handleGroupToggle = (groupId) => {
     onUpdateFilters({
@@ -92,6 +92,8 @@ export default function TrainingLobbyControls({
         </button>
       </div>
 
+      <details className={styles.moreOptions}>
+        <summary>{filters.favoritesOnly ? 'Favorites' : LOBBY_CATEGORY_META[filters.category]?.label || (filters.group === 'LABS' ? 'Strategy Labs' : filters.group === 'DRILLS' ? 'Game Drills' : 'Categories And Favorites')}</summary>
       <div className={styles.categoryGrid} role="group" aria-label="Training Game Categories" data-tutorial="categories">
         {CATEGORIES.filter(({ id }) => id === 'ALL' || counts?.[id] !== 0).map(({ id, label }) => (
           <button
@@ -114,6 +116,7 @@ export default function TrainingLobbyControls({
           <span>Favorites{favoriteCount > 0 ? ` (${favoriteCount})` : ''}</span>
         </button>
       </div>
+      </details>
       {hasAnyActiveFilter && (
         <div className={styles.activeFilters}>
           {filters.variant !== 'ALL' && <span>{filters.variant.toUpperCase()}</span>}

@@ -13,6 +13,7 @@ import { runWeeklyPayoutMatch } from './runWeeklyPayoutMatch.mjs';
 export async function runWeeklyOwnerSummary(supabase, {
   weekStart = previousChicagoWeekStart(Date.now()),
   sendEmail = sendTransactionalEmail,
+  sendStandaloneEmail = false,
   env = process.env,
   now = Date.now(),
 } = {}) {
@@ -43,15 +44,21 @@ export async function runWeeklyOwnerSummary(supabase, {
   });
   if (summary.error) return { ok: false, error: summary.error, summary };
 
-  const mail = weeklyOwnerSummaryMail(summary);
-  const emailed = await sendEmail({
-    to: OWNER_SUMMARY_EMAIL,
-    subject: mail.subject,
-    html: mail.html,
-    text: mail.text,
-    idempotencyKey: `micro-task-weekly-summary-${summary.weekStart}`,
-    env,
-  });
+  // Owner policy (2026-12-28): consolidated into the Monday Daily Digest's
+  // Weekly Update card instead of sending a separate weekly email. Store the
+  // summary payload durably and only send standalone email when explicitly asked.
+  let emailed = { ok: false, error: 'consolidated_into_daily_digest' };
+  if (sendStandaloneEmail) {
+    const mail = weeklyOwnerSummaryMail(summary);
+    emailed = await sendEmail({
+      to: OWNER_SUMMARY_EMAIL,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+      idempotencyKey: `micro-task-weekly-summary-${summary.weekStart}`,
+      env,
+    });
+  }
 
   const { data, error } = await supabase.from('offerwall_weekly_owner_summaries').upsert({
     week_start: summary.weekStart,

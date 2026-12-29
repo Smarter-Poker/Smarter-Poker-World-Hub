@@ -11,7 +11,7 @@ import styles from './TrainingFinder.module.css';
 
 const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
-export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, onWarmup, children }) {
+export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, onWarmup, sampleGame, onLearn, firstLessonHref, warmup, signedIn, children }) {
   const games = useMemo(() => catalog.filter(canStartTrainingGame), [catalog]);
   const [query, setQuery] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -50,6 +50,23 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
       </header>
 
       {children}
+
+      {!searching && (
+        <section className={styles.practice} aria-label="Daily Practice" data-training-daily-warmup="true">
+          {sampleGame && !signedIn && <button type="button" className={styles.browse}
+            data-training-sample="true" aria-haspopup="dialog" onClick={() => onLearn(sampleGame)}>
+            Try A Free Lesson <ArrowRight size={19} aria-hidden="true" />
+          </button>}
+          <button type="button" className={signedIn ? styles.browse : styles.warmup}
+            disabled={!available.length || !onWarmup || warmup === null}
+            onClick={available.length ? onWarmup : undefined} data-start-training-cta="true">
+            <Zap size={19} aria-hidden="true" />
+            {warmup?.basis === 'recent-score' ? '10-Question Review' : '10-Question Warmup'}
+            {signedIn && warmup && <span>{warmup.title}</span>}
+          </button>
+          {firstLessonHref && <Link className={styles.beginner} prefetch={false} href={firstLessonHref}>New To Poker? Start Here</Link>}
+        </section>
+      )}
 
       <section className={styles.finder} aria-labelledby="training-find-title">
         <div className={styles.findLine}>
@@ -117,9 +134,6 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
         }}>
           Browse All Games <ArrowRight size={23} aria-hidden="true" />
         </a>
-        <button type="button" className={styles.warmup} disabled={!available.length} onClick={available.length ? onWarmup : undefined} data-start-training-cta="true">
-          <Zap size={21} aria-hidden="true" /> 10-Hand Warmup <ChevronRight size={23} aria-hidden="true" />
-        </button>
       </section>
       <TrainingLobbyDialog open={helpOpen} onClose={() => setHelpOpen(false)}
         labelledBy="training-finder-help" data-training-help="true">
@@ -129,7 +143,8 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
             onClick={() => setHelpOpen(false)}><X size={21} aria-hidden="true" /></button>
         </header>
         <div className={dialogStyles.dialogBody}>
-          <p>Only Games With Enough Reviewed Questions Appear Here.</p>
+          <p>Choose Learn For A Guided Example Or Play For A Scored Drill. Sign In To Record Your Answers.</p>
+          <p>Warmups Use Ten Questions. Your Recent Scores Help Choose A Game To Practice.</p>
           <p>Choose A Category To See All Of Its Games. Search By Game Name Or Poker Topic To Find A Specific Drill.</p>
           <p>All Games Opens The Full Catalog. Tools Has Preflop Charts And Labs. Study Plan Shows Your Next Practice Blocks. Progress Shows Your Results.</p>
           <p>Fix My Leaks Opens Your Personal Assistant For A Post-Session Review.</p>

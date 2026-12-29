@@ -618,7 +618,11 @@ export default async function handler(req, res) {
       );
       const gameId = sanitizeParam(rawGameId, 100);
       const conceptEngine = gameId.startsWith('psy-') ? getGameCfg(gameId)?.engine : null;
-      const syncedHandId = sanitizeParam(rawSyncedHandId, 120);
+      // Never sanitize one hand identifier into another or silently drop the binding.
+      if (rawSyncedHandId !== undefined && (typeof rawSyncedHandId !== 'string' || !/^[a-zA-Z0-9_.:+-]{1,120}$/.test(rawSyncedHandId))) {
+          return res.status(400).json({ success: false, code: 'INVALID_SYNCED_HAND_ID', error: 'Invalid hand reference.' });
+      }
+      const syncedHandId = rawSyncedHandId;
       const normalizedRawVariant = sanitizeParam(rawVariant, 16)?.toLowerCase() || '';
       const mappedRawVariant = ['plo8', 'omaha8', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'omaha_hi_lo', 'flo8', 'o8'].includes(normalizedRawVariant)
           ? 'plo8'
@@ -812,6 +816,38 @@ export default async function handler(req, res) {
                   : {}),
           };
 
+          let syncedHand = null;
+          if (syncedHandId) {
+              const syncedResolution = await resolveSyncedHandForTrainingDrill({
+                  supabase: getSupabase(),
+                  userId: _authUser.id,
+                  syncedHandId,
+                  gameId,
+                  level: gameLevel,
+              });
+              if (!syncedResolution?.ok) {
+                  return res.status(syncedResolution?.status || 422).json({
+                      success: false,
+                      error: syncedResolution?.error || 'Unable to load synced hand drill.',
+                      code: syncedResolution?.code || 'HAND_DRILL_UNSUPPORTED',
+                  });
+              }
+              const reference = syncedResolution.syncedHand;
+              if (reference?.participantVerified !== true || reference.handId !== syncedHandId) {
+                  return res.status(403).json({ success: false, code: 'PARTICIPANT_ACCESS_DENIED', error: 'Unable to verify this hand.' });
+              }
+              // The imported deal is context only. Generated decisions have no
+              // editorial approval and must never enter grading or persistence.
+              syncedHand = {
+                  handId: syncedHandId,
+                  participantVerified: true,
+                  gameId,
+                  sessionId: trainingSessionId,
+                  heroCards: reference.heroCards,
+                  boardCards: reference.boardCards,
+              };
+          }
+
           // A one-hand request is recovery, not a request to replace an
           // already-registered ordinal with whatever happens to be in today's
           // mutable cache. Resume the manifest winner before reading any source.
@@ -866,6 +902,7 @@ export default async function handler(req, res) {
                           targetHands: recovered.targetHands,
                           count: clientRecoveredQuestions.length,
                           questions: clientRecoveredQuestions,
+                          ...(syncedHand ? { syncedHand } : {}),
                       });
                   }
               } catch (recoveryError) {
@@ -881,29 +918,10 @@ export default async function handler(req, res) {
               }
           }
 
-          const seatError = exerciseBank ? exerciseSelectionError(gameId, attemptSelection, targetPositions) : gameId === 'adv-002' ? suitComparisonSelectionError(attemptSelection, targetPositions) : !duelPayload && !syncedHandId && fixedMathSeatError(requestedMathRevision, targetPositions);
+          const seatError = exerciseBank ? exerciseSelectionError(gameId, attemptSelection, targetPositions) : gameId === 'adv-002' ? suitComparisonSelectionError(attemptSelection, targetPositions) : !duelPayload && fixedMathSeatError(requestedMathRevision, targetPositions);
           if (seatError) {
               return res.status(422).json({ success: false, code: 'TRAINING_ATTEMPT_SELECTION_INVALID', error: seatError });
           }
-
-          let syncedResolution = null;
-          if (syncedHandId && typeof resolveSyncedHandForTrainingDrill === 'function') {
-              syncedResolution = await resolveSyncedHandForTrainingDrill({
-                  supabase: getSupabase(),
-                  userId: _authUser.id,
-                  syncedHandId,
-                  gameId,
-                  level: gameLevel,
-              });
-              if (!syncedResolution?.ok) {
-                  return res.status(syncedResolution?.status || 422).json({
-                      success: false,
-                      error: syncedResolution?.error || 'Unable to load synced hand drill.',
-                      code: syncedResolution?.code || 'HAND_DRILL_UNSUPPORTED',
-                  });
-              }
-          }
-
 
           // Fetch questions from cache
           // 2026-07-19 ENGINE AUDIT FIX: limiting to questionCount BEFORE the
@@ -1155,12 +1173,11 @@ export default async function handler(req, res) {
               : rows;
           // One solved spot gives a batch at most a few hands, however many
           // of its hands the shared cache has collected across sessions. A
-          // fixed selection (duel, synced hand, one-hand recovery, attestation
+          // fixed selection (duel, one-hand recovery, attestation
           // cohort) is served exactly as it was fixed.
           const boundsSolvedSpotRepeats = !duelPayload
               && !isSingleHandRecovery
-              && !attestationContinuationPrecommit
-              && !syncedResolution?.questions?.length;
+              && !attestationContinuationPrecommit;
           // The arena's default preset names a hero seat (the button) for
           // every cash game. A validated Pio catalog game deals the seats its
           // solves were run from; when the named seat cannot fill a round even
@@ -1208,7 +1225,6 @@ export default async function handler(req, res) {
           const cachedPassiveCount = cachedQuestions.length - cachedAggressiveCount;
           const minMinorityNeeded = Math.max(2, Math.floor(questionCount * 0.35));
           const cachedNeedsClassBalance = !isSingleHandRecovery
-              && !syncedResolution?.questions?.length
               && isChartGame
               && (cachedAggressiveCount < minMinorityNeeded || cachedPassiveCount < minMinorityNeeded);
           // Ask for one class only when the cached questions actually lean
@@ -1367,20 +1383,14 @@ export default async function handler(req, res) {
           }
 
           // Merge cached + solver-generated questions
-          const allQuestions = syncedResolution?.questions?.length > 0
-              ? syncedResolution.questions
-                  .map((question) => ({
-                      question_data: normalizeCampaignQuestionWithoutFabrication(question),
-                  }))
-                  .filter((row) => row.question_data)
-              : boundsSolvedSpotRepeats
-                  // Cached hands come first, so a freshly generated hand of a
-                  // spot the cache already supplied is the one left out.
-                  ? capHandsPerSolvedSpot(
-                      [...cachedQuestions, ...solverQuestions],
-                      { questionOf: (row) => row?.question_data },
-                  )
-                  : [...cachedQuestions, ...solverQuestions];
+          const allQuestions = boundsSolvedSpotRepeats
+              // Cached hands come first, so a freshly generated hand of a
+              // spot the cache already supplied is the one left out.
+              ? capHandsPerSolvedSpot(
+                  [...cachedQuestions, ...solverQuestions],
+                  { questionOf: (row) => row?.question_data },
+              )
+              : [...cachedQuestions, ...solverQuestions];
 
           if (allQuestions.length === 0) {
               if (hasAnyExerciseBank) return res.status(422).json(trainingQuestionReviewUnavailableBody());
@@ -1397,10 +1407,7 @@ export default async function handler(req, res) {
           }
 
           let batch;
-          if (syncedResolution?.questions?.length > 0) {
-              // Preserve the exact server-stored synced hand as Hand #1
-              batch = [...allQuestions];
-          } else {
+          {
               // BUG-03 FIX: Use Fisher-Yates shuffle (sort-based shuffle is biased in V8 TimSort)
               const shuffled = [...allQuestions];
               for (let i = shuffled.length - 1; i > 0; i--) {
@@ -1872,7 +1879,7 @@ export default async function handler(req, res) {
               ...(effectiveBettingStructure ? { bettingStructure: effectiveBettingStructure } : {}),
               ...(effectiveFormat ? { format: effectiveFormat } : {}),
               ...(duelResponse ? { duel: duelResponse } : {}),
-              ...(syncedResolution?.syncedHand ? { syncedHand: syncedResolution.syncedHand } : {}),
+              ...(syncedHand ? { syncedHand } : {}),
               ...(attestationContinuationCohort
                   ? { attestationContinuationCohort }
                   : {}),

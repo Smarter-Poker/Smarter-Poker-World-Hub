@@ -444,7 +444,8 @@ test('route source: the per-spot bound covers seat-widening, cached, and generat
   assert.match(route, /capHandsPerSolvedSpot\(seatMatchedRows, \{ questionOf: \(row\) => row\?\.question_data \}\)/);
   assert.match(route, /capHandsPerSolvedSpot\(usable, \{ questionOf: \(row\) => row\?\.question_data \}\)/);
   assert.match(route, /capHandsPerSolvedSpot\(\s*\[\.\.\.cachedQuestions, \.\.\.solverQuestions\]/);
-  assert.match(route, /const boundsSolvedSpotRepeats = !duelPayload\s*&& !isSingleHandRecovery\s*&& !attestationContinuationPrecommit\s*&& !syncedResolution\?\.questions\?\.length;/);
+  assert.match(route, /const boundsSolvedSpotRepeats = !duelPayload\s*&& !isSingleHandRecovery\s*&& !attestationContinuationPrecommit;/);
+  assert.doesNotMatch(route, /syncedResolution\??\.questions/);
 });
 
 // ── What table the player is shown ─────────────────────────────────────────

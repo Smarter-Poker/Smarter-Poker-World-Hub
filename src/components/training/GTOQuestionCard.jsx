@@ -14,6 +14,7 @@ import { useTrainingSettings } from '../../contexts/TrainingSettingsContext';
 import { formatScenario } from '../../utils/formatScenario';
 import { formatTrainingQuestionPrompt } from '../../lib/training/formatQuestionPrompt.mjs';
 import { roundCompletion } from '../../lib/training/questionPresentation.mjs';
+import { catalogCoach } from '../../lib/training/catalogCoach.mjs';
 import TrainingQuestionReport from './TrainingQuestionReport';
 
 const SD_DISPLAY_FONT = "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)";
@@ -177,8 +178,9 @@ const styles = {
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'safe center',
         overflowY: 'auto',
+        overflowWrap: 'anywhere',
         padding: 'clamp(16px, 3vw, 26px) clamp(14px, 4vw, 28px)',
         background: 'radial-gradient(circle at 50% 8%, rgba(41,116,148,.32), transparent 36%), linear-gradient(145deg, #13202c, #02060c 56%, #000205)',
         zIndex: 10,
@@ -347,7 +349,7 @@ export default function GTOQuestionCard({
         if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
         const onKeyDown = (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey || isFocused === false) return;
-            if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return;
+            if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || e.target?.tagName === 'SUMMARY') return;
             const key = e.key;
             if (!showFeedback) {
                 const num = parseInt(key, 10);
@@ -481,6 +483,7 @@ export default function GTOQuestionCard({
             <AnimatePresence>
                 {showFeedback && (() => {
                     const isCorrect = feedbackResult === 'correct';
+                    const coach = catalogCoach(gameId, question, selectedId);
                     const resultColor = isCorrect ? '#53f2a0' : '#ff6670';
                     const selectedText = question.options?.find(option => option.id === selectedId)?.text || selectedId || 'No Answer';
                     const correctText = question.options?.find(option => option.id === question.correctAnswer)?.text || question.correctAnswer || 'Not Available';
@@ -518,7 +521,7 @@ export default function GTOQuestionCard({
                             </div>
                             <div style={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
                                 gap: 10,
                                 maxWidth: 620,
                                 width: '100%',
@@ -545,6 +548,27 @@ export default function GTOQuestionCard({
                             >
                                 {question.explanation || explanation || `The answer for this drill is ${correctText}.`}
                             </div>
+                            {coach && (
+                                <details
+                                    key={question._gradingContext?.submissionId || question.id}
+                                    data-training-math-review="true"
+                                    style={{ width: '100%', maxWidth: 620, flexShrink: 0, fontSize: 15, lineHeight: 1.45, color: 'var(--sd-silver, #bdd0e2)' }}
+                                >
+                                    <summary style={{ minHeight: 44, lineHeight: '44px', cursor: 'pointer', color: 'var(--sd-ice, #86daff)', fontWeight: 700, textAlign: 'center' }}>
+                                        How It Works
+                                    </summary>
+                                    <strong style={{ color: 'var(--sd-white-ink, #fff)' }}>{coach.method}</strong>
+                                    <div style={{ marginTop: 6 }}>{coach.reminder}</div>
+                                    {coach.comparison?.map(({ label, value }, index) => (
+                                        <div key={label} style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
+                                            {index ? 'Correct' : 'Yours'} · {label}
+                                            <div aria-hidden="true" style={{ background: '#1c3550', height: 8 }}>
+                                                <div style={{ width: `${value}%`, height: '100%', background: index ? '#86daff' : '#bccbd9' }} />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </details>
+                            )}
                             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 14 }}>
                                 {onNextHand && (
                                     <button style={{

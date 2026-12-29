@@ -38,6 +38,7 @@
  */
 
 import fs from 'node:fs';
+import { trackedInputs } from './tracked-inputs.mjs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -640,16 +641,12 @@ function gitExec(repoRoot, args, { allowNonZero = false } = {}) {
 }
 
 export function validateWorkingTree(repoRoot, { maxUploadFiles = MAX_VERCEL_UPLOAD_FILES } = {}) {
-  const lsRes = gitExec(repoRoot, ['ls-files', '-z']);
-  const deletedRes = gitExec(repoRoot, ['ls-files', '-d', '-z'], { allowNonZero: true });
-  const deletedSet = new Set((deletedRes.stdout || '').split('\0').filter(Boolean));
-  const allTrackedFiles = lsRes.stdout
-    .split('\0')
-    .filter((rel) => rel && !deletedSet.has(rel));
-
+  const { allTrackedFiles, sparse, readFile } = trackedInputs(repoRoot);
+  const cache = new Map();
   return validateVercelIgnoreTree({
     allTrackedFiles,
-    readFile: (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8'),
+    prefetchFiles: paths => batchReadGitBlobs(repoRoot, paths.map(file => sparse.get(file)), cache),
+    readFile: file => cache.get(sparse.get(file)) ?? readFile(file),
     repoRoot,
     maxUploadFiles,
   });

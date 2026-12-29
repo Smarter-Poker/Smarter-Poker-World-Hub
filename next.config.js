@@ -475,7 +475,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/images/trivia/'),
         handler: 'CacheFirst',
         options: {
-          cacheName: 'trivia-art-5556cd8152',
+          cacheName: 'trivia-art-144b606529',
           expiration: { maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },

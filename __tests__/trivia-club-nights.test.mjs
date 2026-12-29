@@ -162,3 +162,21 @@ test('ClubTriviaNightsPanel parses cleanly, obeys console styling rules, and is 
     assert.match(tournamentsPage, /NightlySpectatorBanner/);
     assert.match(tournamentsPage, /triviaTournamentPageReleaseResult/);
 });
+
+test('a club link has its own screen before public loading, empty or error states, while a live question keeps priority', () => {
+    const page = read(TOURNAMENTS_PAGE);
+    assert.match(page, /const showClubNights = activeTab === 'club-nights' && !activeQuestion/);
+    const start = page.indexOf('{showClubNights ? (');
+    const publicDeck = page.indexOf('aria-labelledby="trivia-tournaments-title"');
+    assert.ok(start > 0 && publicDeck > start);
+    const club = page.slice(start, publicDeck);
+    assert.match(club, /<ClubTriviaNightsPanel\s+signedIn=\{signedIn\}\s+onSignIn=\{signIn\}/);
+    assert.match(club, /onTournaments=.*setActiveTab\('run'\)/);
+    assert.doesNotMatch(club, /pageState|NightlyEntry/);
+    const panel = read(PANEL_FILE);
+    assert.match(panel, /enrichedItemsForStandings = useMemo\(\s*\(\) => filteredItems\.map/);
+    assert.match(panel, /const missingIds = filteredItems/);
+    assert.match(panel, /aggregateClubAllTimeStandings\(enrichedItemsForStandings\)/);
+    assert.match(panel, /aggregateSeasonStandings\(enrichedItemsForStandings\)/);
+    assert.match(panel, /activeQuestion && !helpOpen/);
+});

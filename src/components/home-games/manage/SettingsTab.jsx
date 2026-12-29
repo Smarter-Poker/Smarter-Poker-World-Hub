@@ -10,15 +10,16 @@ import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
-import { resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import { calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
-import SettingsOverview, { ConflictReview, useRoomRecovery } from './SettingsOverview';
+import SettingsOverview, { AutomaticScheduling, ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
 export default function SettingsTab({
-  id, schedule, group: current, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
+  id, schedule, group: incoming, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
   currentUserId, onGroupSaved, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
   deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen, onSetActive,
 }) {
+  const current=calendarView(incoming);
   const [copySuccess, setCopySuccess] = useState(false);
   const [pageUrlCopied, setPageUrlCopied] = useState(false);
   async function handleDeleteGroup() {
@@ -100,6 +101,10 @@ export default function SettingsTab({
       setNotice('Refresh To Verify Your Group And Account.');
       return;
     }
+    if (!isGroupOwner && changed.some(k=>['calendar_skip','calendar_anchor','auto_generate_games','auto_generate_weeks_ahead'].includes(k))) {
+      setNotice('Only The Owner Can Change The Automatic Calendar Here.');
+      return;
+    }
     const problem = settingsError(base, changes);
     if (problem) { setNotice(problem); return; }
     lock.current = true;
@@ -111,7 +116,7 @@ export default function SettingsTab({
       const res = await fetch(`/api/commander/home-games/groups/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...changes, expected_updated_at: base.updated_at })
+        body: JSON.stringify({ ...calendarPatch(base,changes), expected_updated_at: base.updated_at })
       });
       const data = await res.json();
       if (token!==getAccessToken()) {
@@ -242,6 +247,7 @@ export default function SettingsTab({
             <input id="hg-setting-time" className="cmd-input w-full" type="time" value={/^([01]\d|2[0-3]):[0-5]\d/.test(group?.typical_time || '') ? group.typical_time.slice(0,5) : ''} onChange={e=>edit('typical_time',e.target.value)}/>
           </label>
         </div>
+        {isGroupOwner && current.owner_id===currentUserId && <AutomaticScheduling key={group.id} group={group} edit={edit}/>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">Group Logo URL
             <input id="hg-setting-logo" className="cmd-input w-full" type="url" maxLength={1024} placeholder="https://..." value={group?.profile_photo_url ?? ''} onChange={e=>edit('profile_photo_url',e.target.value)}/>

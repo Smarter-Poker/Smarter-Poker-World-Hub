@@ -16,7 +16,7 @@ import { jitterCoord as sharedJitterCoord, haversineMiles as sharedHaversineMile
 // the route turns into its usual unavailable answer.
 import { readVerifiedHosts } from './hostVerification.mjs';
 import { LISTING_KEYS, parseListingFilters, matchesListingFilters } from './listingOptions.mjs';
-import { addPublicHomeGameSeatCounts, readNextHomeGames } from './publicScheduleServer.mjs';
+import { addPublicHomeGameSeatCounts, readNextHomeGames, publicLocationFilter } from './publicScheduleServer.mjs';
 
 const respond = (status, body) => ({ status, body });
 
@@ -423,8 +423,8 @@ export async function discoverHomeGames(db, params = {}) {
       next_game_id: next?.id || null,
       default_game_type: g.default_game_type || null,
       default_stakes: g.default_stakes || null,
-      typical_buyin_min: g.typical_buyin_min || null,
-      typical_buyin_max: g.typical_buyin_max || null,
+      typical_buyin_min: g.typical_buyin_min ?? null,
+      typical_buyin_max: g.typical_buyin_max ?? null,
       frequency: g.frequency || null,
       typical_day: g.typical_day || null,
       typical_time: g.typical_time || null,
@@ -489,7 +489,7 @@ export async function discoverHomeGames(db, params = {}) {
 
   return respond(200, {
     success: true,
-    groups: out,
+    groups: out.map(row=>publicLocationFilter(row)),
     filters: { state, city, game_type, frequency, amenities: listingFilter.amenities, styles: listingFilter.styles },
     count: out.length,
     pagination: {

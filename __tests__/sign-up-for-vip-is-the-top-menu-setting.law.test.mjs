@@ -255,7 +255,7 @@ test('the plate carries no gold or yellow and the VIP page\'s own crest, never a
      the vip page". The first plate shipped a gold rim and a lucide line crown;
      the second a drawn SVG crown. Both are refused here. */
   const row = readFileSync(new URL('../src/components/ui/VipSignupMenuRow.jsx', import.meta.url), 'utf8');
-  const crest = readFileSync(new URL('../src/components/store/StoreCards.js', import.meta.url), 'utf8');
+  const crest = readFileSync(new URL('../src/components/vip/VipKit.jsx', import.meta.url), 'utf8');
   const css = row.match(/VIP_SIGNUP_PLATE_CSS = `([\s\S]*?)`;/)[1];
   const amber = (text) => {
     const hits = [];
@@ -271,7 +271,7 @@ test('the plate carries no gold or yellow and the VIP page\'s own crest, never a
   };
   assert.deepEqual(amber(css), [], 'gold/yellow in the plate CSS');
   assert.doesNotMatch(row, /import \{[^}]*\bCrown\b[^}]*\} from 'lucide-react'/);
-  // The row wears the exact crest the VIP plan cards wear, and nothing else.
+  // The row wears the exact crest the VIP Command Center wears, and nothing else.
   assert.match(row, /VIP_SIGNUP_CREST_SRC = '\/images\/smarterdesign\/headers\/vip-crest\.webp'/);
   assert.ok(crest.includes('/images/smarterdesign/headers/vip-crest.webp'), 'the VIP page no longer uses this crest');
   assert.match(row, /<img src=\{VIP_SIGNUP_CREST_SRC\}/);

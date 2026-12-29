@@ -124,6 +124,20 @@ export function invoicePromoOffsetSummary(row) {
     };
 }
 
+// Single-line copyable payment summary for off-app settlement instructions.
+export function invoiceCopySummary(row) {
+    if (!row || typeof row !== 'object') return '';
+    const parts = [];
+    if (named(row.number)) parts.push(named(row.number));
+    const title = invoiceHeadline(row);
+    if (title) parts.push(title);
+    const amountValue = invoiceHeadlineAmount(row);
+    if (finite(amountValue)) parts.push(formatInvoiceChips(amountValue));
+    const week = invoiceWeekLabel(row.period_start, row.period_end);
+    if (week) parts.push(`Week ${week}`);
+    return parts.join(' · ');
+}
+
 export function canMarkInvoicePaid(row) {
     const remaining = remainingAmount(row);
     return row?.can_mark_paid === true && remaining !== null && remaining > 0
