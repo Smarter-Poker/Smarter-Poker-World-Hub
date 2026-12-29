@@ -206,12 +206,15 @@ export function sendablePhone(raw) {
  * database and goes out on the next hourly run.
  */
 export const SEND_BUDGET_MS = 240000;
+/** Hard per-run SMS safety ceiling so a bad query can never blast unbounded texts. */
+export const SMS_PROMO_RUN_CAP = 100;
 
-export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log = () => {}, deadline = Date.now() + SEND_BUDGET_MS } = {}) {
+export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log = () => {}, deadline = Date.now() + SEND_BUDGET_MS, maxSmsPerRun = SMS_PROMO_RUN_CAP } = {}) {
     const textedPhones = new Set();
     const summary = { awarded: 0, no_club: 0, failed: 0, emails_sent: 0, emails_failed: 0, texts_sent: 0, texts_failed: 0, texts_skipped_no_phone: 0, retried: 0,
         club_nudges: 0, play_nudges: 0, nudge_emails_sent: 0, nudge_emails_failed: 0, nudge_texts_sent: 0, nudge_texts_failed: 0, nudges_held: 0, held: 0, blocked: 0, deferred: 0, muted: 0, nudges: [], players: [], errors: [] };
     const outOfTime = () => Date.now() >= deadline;
+    const smsCapReached = () => (summary.texts_sent + summary.nudge_texts_sent) >= maxSmsPerRun;
 
     const { data: run, error } = await sb.rpc('fn_sp_signup_welcome_back_run', { p_limit: limit });
     if (error) throw new Error(`fn_sp_signup_welcome_back_run: ${error.message}`);
@@ -338,6 +341,9 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
             } else if (textedPhones.has(`welcome:${to}`)) {
                 entry.text = 'same phone already texted';
                 await mark(t.user_id, 'sms', false, DUPLICATE_PHONE);
+            } else if (smsCapReached()) {
+                entry.text = 'held (run SMS cap)';
+                summary.held++;
             } else {
                 textedPhones.add(`welcome:${to}`);
                 const r = await sendSms(welcomeBackSms({ username: t.username, club: t.club, amount }), { to, sb, messageKey: `welcome-back-${t.user_id}` });
@@ -468,6 +474,9 @@ export async function runWelcomeBack(sb, { limit = 50, sendEmail, sendSms, log =
             } else if (textedPhones.has(`${t.kind}_nudge:${to}`)) {
                 entry.text = 'same phone already texted';
                 await mark(t.user_id, `${t.kind}_nudge_sms`, false, DUPLICATE_PHONE);
+            } else if (smsCapReached()) {
+                entry.text = 'held (run SMS cap)';
+                summary.nudges_held++;
             } else {
                 textedPhones.add(`${t.kind}_nudge:${to}`);
                 const r = await sendSms(smsBody, { to, sb, messageKey: `welcome-back-${t.kind}-nudge-${t.user_id}` });

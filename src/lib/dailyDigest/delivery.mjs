@@ -134,6 +134,15 @@ export function smsStatusCallbackUrl() {
     return `${base.replace(/\/+$/, '')}/api/webhooks/twilio-status`;
 }
 
+export function smsInboundWebhookUrl() {
+    const explicit = trim(process.env.TWILIO_INBOUND_WEBHOOK_URL);
+    if (explicit) return explicit;
+    const base = trim(process.env.DIGEST_PUBLIC_BASE_URL)
+        || trim(process.env.NEXT_PUBLIC_SITE_URL)
+        || 'https://smarter.poker';
+    return `${base.replace(/\/+$/, '')}/api/webhooks/twilio-inbound`;
+}
+
 /**
  * A number a carrier permanently refused (30004/30005/30006/21211/21610/21614)
  * is suppressed by the sms_delivery_receipts trigger and removed from every
