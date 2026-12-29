@@ -57,6 +57,41 @@ export const BLOCKED_TWILIO_VOIP_TYPES = Object.freeze([
     'voip',
 ]);
 
+/**
+ * Wholesale VoIP / burner-SMS aggregator carriers that sometimes report
+ * line_type='mobile' or null (e.g. Onvoy Spectrum, Iristel/Fongo Canadian VoIP,
+ * TextNow, Pinger, Bandwidth, Inteliquent, Telnyx, Plivo).
+ */
+export const BLOCKED_VOIP_CARRIER_PATTERNS = Object.freeze([
+    /\bonvoy\b/i,
+    /\btextnow\b/i,
+    /\bpinger\b/i,
+    /\bgoogle\s*\(grand\s*central\)/i,
+    /\bbandwidth\b/i,
+    /\binteliquent\b/i,
+    /\bneutral\s*tandem\b/i,
+    /\bpeerless\b/i,
+    /\btelnyx\b/i,
+    /\bplivo\b/i,
+    /\btwilio\b/i,
+    /\biristel\b/i,
+    /\bfongo\b/i,
+    /\bfibernetics\b/i,
+    /\bburner\b/i,
+    /\bringcentral\b/i,
+    /\bmagicjack\b/i,
+    /\booma\b/i,
+    /\bvonage\b/i,
+    /\btalkatone\b/i,
+    /\bdingtone\b/i,
+    /\btextfree\b/i,
+    /\bsideline\b/i,
+    /\bhushed\b/i,
+    /\bopenphone\b/i,
+    /\bgrasshopper\b/i,
+    /\bline2\b/i,
+]);
+
 export const VOIP_REFUSAL_MESSAGE =
     'Free bonus chips and tickets require a standard mobile carrier number (Google Voice, TextNow, and VoIP app numbers cannot be used). Please enter your regular cell number to claim instantly.';
 
@@ -64,6 +99,11 @@ export function isBlockedVoipLineType(lineType) {
     if (typeof lineType !== 'string') return false;
     const normalized = lineType.trim().toLowerCase().replace(/[\s-]+/g, '');
     return BLOCKED_TWILIO_VOIP_TYPES.includes(normalized);
+}
+
+export function isBlockedVoipCarrier(carrierName) {
+    if (typeof carrierName !== 'string' || !carrierName.trim()) return false;
+    return BLOCKED_VOIP_CARRIER_PATTERNS.some((re) => re.test(carrierName));
 }
 
 export const SMS_SEND_LIMITS = Object.freeze({
@@ -263,7 +303,7 @@ export async function checkTwilioVoipLineType(supabase, phone, { creds = null, f
                 .eq('phone_hash', phoneHash)
                 .maybeSingle();
             if (!cacheErr && cached) {
-                if (cached.is_voip || isBlockedVoipLineType(cached.line_type)) {
+                if (cached.is_voip || isBlockedVoipLineType(cached.line_type) || isBlockedVoipCarrier(cached.carrier_name)) {
                     return {
                         ok: false,
                         status: 400,
@@ -309,14 +349,14 @@ export async function checkTwilioVoipLineType(supabase, phone, { creds = null, f
         const lti = payload?.line_type_intelligence || {};
         const lineType = typeof lti.type === 'string' ? lti.type : null;
         const carrierName = typeof lti.carrier_name === 'string' ? lti.carrier_name : null;
-        const isVoip = isBlockedVoipLineType(lineType);
+        const isVoip = isBlockedVoipLineType(lineType) || isBlockedVoipCarrier(carrierName);
 
-        if (supabase?.from && lineType) {
+        if (supabase?.from && (lineType || carrierName)) {
             try {
                 await supabase.from('phone_line_type_cache').upsert(
                     {
                         phone_hash: phoneHash,
-                        line_type: lineType,
+                        line_type: lineType || (isVoip ? 'voip' : 'unknown'),
                         carrier_name: carrierName,
                         is_voip: isVoip,
                         checked_at: new Date().toISOString(),
@@ -334,11 +374,41 @@ export async function checkTwilioVoipLineType(supabase, phone, { creds = null, f
                 status: 400,
                 reason: 'voip_not_allowed',
                 error: VOIP_REFUSAL_MESSAGE,
-                lineType,
+                lineType: lineType || 'voip',
                 carrierName,
                 cached: false,
             };
         }
+
+        // Canadian/NANP burner-block fallback: when Twilio LTI returns no lineType
+        // (e.g. Canadian VoIP blocks like +1226774xxxx), block if >=2 other accounts
+        // already verified numbers from the exact same 7-digit +1NPANXX prefix in 14d.
+        if (!lineType && supabase?.from && /^\+1\d{10}$/.test(phone)) {
+            const prefix = phone.slice(0, 8); // +1NPANXX
+            const sinceIso = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+            try {
+                const { count: prefixCount, error: prefixErr } = await supabase
+                    .from('profiles')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('phone_verified', true)
+                    .like('phone', `${prefix}%`)
+                    .gte('created_at', sinceIso);
+                if (!prefixErr && typeof prefixCount === 'number' && prefixCount >= 2) {
+                    return {
+                        ok: false,
+                        status: 400,
+                        reason: 'voip_prefix_burst',
+                        error: VOIP_REFUSAL_MESSAGE,
+                        lineType: 'voip_prefix_burst',
+                        carrierName: carrierName || null,
+                        cached: false,
+                    };
+                }
+            } catch (prefixCheckErr) {
+                console.warn('[smsSendGuard] NANP prefix burst check failed:', prefixCheckErr?.message || prefixCheckErr);
+            }
+        }
+
         return { ok: true, lineType, carrierName, cached: false };
     } catch (err) {
         console.warn('[smsSendGuard] Twilio Lookup v2 error (failing open):', err?.message || err);

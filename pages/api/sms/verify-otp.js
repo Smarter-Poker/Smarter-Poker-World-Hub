@@ -601,12 +601,32 @@ export default async function handler(req, res) {
                       console.warn('[ANTI-ABUSE] Disposable signup domain verified a phone - nothing granted.', { userId: authedUserId });
                   }
 
+                  // Zero-human abuse gate (2026-12-29): an account already denied for
+                  // multi-account / VoIP bonus farming in ca_signup_bonus_reviews
+                  // receives no free 500 welcome Diamonds on phone verification either.
+                  let isAbuseDenied = false;
+                  if (!isDisposable && firstVerification) {
+                      try {
+                          const { data: reviewRow } = await supabase
+                              .from('ca_signup_bonus_reviews')
+                              .select('decision')
+                              .eq('user_id', authedUserId)
+                              .maybeSingle();
+                          if (reviewRow?.decision === 'denied') {
+                              isAbuseDenied = true;
+                              packageStatus = 'withheld_abuse';
+                          }
+                      } catch (reviewErr) {
+                          console.warn('[verify-otp] abuse review lookup failed (non-blocking):', reviewErr?.message || reviewErr);
+                      }
+                  }
+
                   // ── The 500 phone-verification Diamonds, through the Mint ──
                   // First verification only. Idempotent on op signup:<uid>;
                   // src/lib/welcomePackage.js answers "already paid" for the
                   // older paths fn_ca_mint's replay check cannot see. Fail
                   // closed: a read error pays nothing.
-                  if (!isDisposable && firstVerification) {
+                  if (!isDisposable && !isAbuseDenied && firstVerification) {
                       let alreadyPaid = { paid: false };
                       try {
                           alreadyPaid = await welcomePackageAlreadyPaid(supabase, authedUserId, profile.created_at);
