@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -281,7 +282,19 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;
     const action = (player,kind,input={}) => JSON.parse(caller(player,
       `SELECT hg_lineup_action('${seat}','${kind}','${JSON.stringify(input)}')`));
-    apply(join(root,'supabase/migrations/20261229130300_home_game_offer_queue.sql'));
+    // Reconstruct the exact historical DB state only inside this isolated PG17 cluster.
+    const {receipts}=JSON.parse(readFileSync(join(root,'supabase/history/home-game-offer-installations.json'),'utf8'));
+    assert.deepEqual(receipts.map(r=>[r.installedVersion,r.sha256]),[
+      ['20261229130805','39baacff9fe9c9d07066d7647c7065a74009b38acb5c2657dab164a5688a8ee2'],
+      ['20261229131034','090349c04706ce79568598c15e6b56fb2904b3e278148181a08dc9e1e0ecba37']
+    ]);
+    for(const {statement,sha256} of receipts) {
+      assert.equal(createHash('sha256').update(statement).digest('hex'),sha256);
+      query(statement);
+    }
+    const privacyMigration=join(root,'supabase/migrations/20261229134100_home_game_offer_guest_privacy.sql');
+    apply(privacyMigration);
+    assert.throws(()=>apply(privacyMigration),/pre-flight failed: hg_waitlist_offer changed/);
     const offerCard = (player,kind='read',input={}) => JSON.parse(caller(player,
       `SELECT hg_waitlist_offer('${seat}','${kind}','${JSON.stringify(input)}')`));
     const game = player => JSON.parse(read(player)).events.find(g=>g.id===seat);
@@ -388,6 +401,8 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.ok(offer);
     assert.equal(offerCard(b,'claim',{offer_id:offer}).ok,true);
     assert.ok(offerCard(owner).confirmed.some(row=>row.user_id===b));
+    query(`UPDATE commander_home_rsvps SET guest_names=ARRAY['Withdrawn'] WHERE game_id='${seat}' AND user_id='${b}'`);
+    assert.deepEqual(offerCard(owner).confirmed.find(row=>row.user_id===b).guest_names,[]);
     assert.throws(()=>offerCard(b,'claim',{offer_id:offer}),/OFFER_UNAVAILABLE/);
     assert.throws(()=>action(b,'accept',{offer}),/OFFER_UNAVAILABLE/);
     const reservation=game(b).tables[0].seats.find(s=>s.mine).mine;

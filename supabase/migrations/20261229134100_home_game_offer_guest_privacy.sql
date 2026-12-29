@@ -1,22 +1,25 @@
--- One seat authority for game-night tools, player cards and the lineup.
--- Existing legacy offer ids are not seat holds and must never admit a player.
+-- TIER: 2. AUTHOR: Home Games. AFFECTS: Home Games guest privacy and queue permissions.
+-- Verify the installed function bodies, explicitly deny public access and
+-- exercise the refusal path inside a subtransaction with synthetic IDs.
+-- Recovery: roll forward with checked grants. Do not restore anonymous access.
 BEGIN;
-SET LOCAL lock_timeout = '3s';
-DO $guard$
-BEGIN
-  IF to_regclass('public.commander_home_waitlist_offers') IS NOT NULL THEN
-    LOCK TABLE public.commander_home_waitlist_offers IN SHARE ROW EXCLUSIVE MODE;
-    IF EXISTS (SELECT 1 FROM public.commander_home_waitlist_offers
-               WHERE status='pending' AND expires_at>clock_timestamp()) THEN
-      RAISE EXCEPTION 'ACTIVE_LEGACY_OFFERS';
-    END IF;
-  END IF;
-END $guard$;
+SET LOCAL lock_timeout='2s';
+SET LOCAL statement_timeout='10s';
 
-CREATE OR REPLACE FUNCTION public.hg_waitlist_offer(
-  p_game uuid, p_action text DEFAULT 'read', p_data jsonb DEFAULT '{}'::jsonb
-) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $function$
+-- Restrict the roster to the confirmed guest count. Refuse drift before replacing any code.
+-- @live-proof: md5(pg_get_functiondef('public.hg_waitlist_offer(uuid,text,jsonb)'::regprocedure)) = '8f5b6aae9d3bed722455136799f82012'
+DO $verify$
+BEGIN
+ IF md5(pg_get_functiondef('public.hg_waitlist_offer(uuid,text,jsonb)'::regprocedure)) IS DISTINCT FROM '4b2944ede15f61eacfe17c3134fd25a7' THEN
+   RAISE EXCEPTION 'pre-flight failed: hg_waitlist_offer changed';
+ END IF;
+END $verify$;
+CREATE OR REPLACE FUNCTION public.hg_waitlist_offer(p_game uuid, p_action text DEFAULT 'read'::text, p_data jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
 DECLARE
   viewer uuid := auth.uid();
   is_host boolean;
@@ -75,7 +78,7 @@ BEGIN
   IF is_host THEN
     SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id',r.id,'user_id',r.user_id,'name',public.fn_hg_caller_display_name(r.user_id),
-      'is_confirmed',r.is_confirmed,'bringing_guests',r.bringing_guests,'guest_names',coalesce(r.guest_names,ARRAY[]::text[])
+      'is_confirmed',r.is_confirmed,'bringing_guests',r.bringing_guests,'guest_names',CASE WHEN r.is_confirmed AND r.bringing_guests>0 THEN coalesce(r.guest_names[1:least(r.bringing_guests,10)],ARRAY[]::text[]) ELSE ARRAY[]::text[] END
     ) ORDER BY r.responded_at,r.id),'[]'::jsonb) INTO confirmed
       FROM public.commander_home_rsvps r WHERE r.game_id=p_game AND r.response='yes';
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -85,8 +88,28 @@ BEGIN
   END IF;
   RETURN result || jsonb_build_object('can_manage',is_host,'offers',offers,'confirmed',confirmed,'waitlist',waitlist);
 END $function$;
-REVOKE ALL ON FUNCTION public.hg_waitlist_offer(uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.hg_waitlist_offer(uuid,text,jsonb) FROM PUBLIC,anon,service_role,authenticated;
 GRANT EXECUTE ON FUNCTION public.hg_waitlist_offer(uuid,text,jsonb) TO authenticated;
+-- @probe-for: public.hg_waitlist_offer
+DO $probe$
+BEGIN
+ IF md5(pg_get_functiondef('public.hg_waitlist_offer(uuid,text,jsonb)'::regprocedure)) IS DISTINCT FROM '8f5b6aae9d3bed722455136799f82012' THEN
+   RAISE EXCEPTION 'unexpected definition: hg_waitlist_offer';
+ END IF;
+ IF has_function_privilege('service_role','public.hg_waitlist_offer(uuid,text,jsonb)','EXECUTE')
+    OR has_function_privilege('anon','public.hg_waitlist_offer(uuid,text,jsonb)','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.hg_waitlist_offer(uuid,text,jsonb)','EXECUTE') THEN
+   RAISE EXCEPTION 'incorrect grants: hg_waitlist_offer';
+ END IF;
+ PERFORM set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ BEGIN
+   PERFORM public.hg_waitlist_offer(gen_random_uuid(),'read','{}'::jsonb);
+   RAISE EXCEPTION 'unexpected access: hg_waitlist_offer';
+ EXCEPTION WHEN raise_exception THEN
+   IF SQLERRM <> 'GAME_UNAVAILABLE' THEN RAISE; END IF;
+ END;
+ RAISE EXCEPTION 'probe-unwind';
+EXCEPTION WHEN raise_exception THEN
+ IF SQLERRM <> 'probe-unwind' THEN RAISE; END IF;
+END $probe$;
 COMMIT;
--- Rollback via forward migration revoking authenticated execution on this adapter.
--- No RSVP, queue or legacy history is changed at installation.

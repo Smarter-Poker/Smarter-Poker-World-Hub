@@ -109,14 +109,12 @@ test('the checker refuses each shape Club Arena refused on 2026-12-17 and 18', (
   assert.deepEqual(problems(shared("v := (to_jsonb(NEW) ->> (CASE TG_TABLE_NAME WHEN 'a' THEN 'owner_id' WHEN 'b' THEN 'host_id' END))::uuid;")), []);
 });
 
-// These exact production files are immutable. Their companion migrations
+// These two exact production files are immutable. Their companion migrations
 // revoke explicitly, check the installed bodies and run the missing probes.
 // Check the transaction structure of each file independently. Only the grant,
 // probe and post-image checks can use evidence from the paired transaction.
 // New migrations still have to supply all evidence in their own transaction.
-const queueFile='20261229130300_home_game_offer_queue.sql';
 const historicalProofs = new Map([
-  [queueFile,['20261229130805','39baacff9fe9c9d07066d7647c7065a74009b38acb5c2657dab164a5688a8ee2','20261229131000_home_game_offer_authority_proof.sql']],
   ['20261229025000_home_game_recipient_invitations.sql', ['20261229030412','ede9231b47ab3ac2ccaf2d04d022358e6ea3bd2cebcda12577840f0df0848c25','20261229032300_home_game_invitation_authority_proof.sql']],
   ['20261229025100_home_game_emergency_pause.sql', ['20261229030422','bc40cc247512ae777a54f90da465c410c977b727df1e2a6a24e864371856e16c','20261229032301_home_game_pause_authority_proof.sql']],
 ]);
@@ -148,25 +146,7 @@ test('immutable installed files need the full evidence of both transactions',()=
   }
 });
 
-// The installed ledger includes two operator notes after the queue transaction.
-// Verify the complete ledger digest first. Validate the transaction independently
-// and require the exact two notes, without allowing additional SQL or comments.
-function installedTransaction(f,sql) {
-  if (f!==queueFile) return sql;
-  evidence(f,sql);
-  const end=sql.indexOf('\nCOMMIT;')+'\nCOMMIT;'.length;
-  assert.equal(sql.slice(end), '\n-- Rollback via forward migration revoking authenticated execution on this adapter.\n-- No RSVP, queue or legacy history is changed at installation.\n');
-  return sql.slice(0,end);
-}
-
-test('the archived queue transaction and its operator notes cannot be extended',()=>{
-  const sql=readFileSync(join(dirs[0],queueFile),'utf8');
-  assert.throws(()=>installedTransaction(queueFile,sql+'SELECT 1;'));
-  assert.ok(problems(sql).includes('nothing may follow COMMIT;'));
-  assert.ok(problems(installedTransaction('new.sql',sql)).includes('nothing may follow COMMIT;'));
-});
-
 test('every Home Games migration from round two on meets the applier laws', () => {
   assert.ok(files.length >= 16, `expected the round two migrations, found ${files.length}`);
-  assert.deepEqual(files.flatMap(({ f, sql }) => problems(installedTransaction(f,sql),evidence(f,sql)).map(p => `${f}: ${p}`)), []);
+  assert.deepEqual(files.flatMap(({ f, sql }) => problems(sql,evidence(f,sql)).map(p => `${f}: ${p}`)), []);
 });
