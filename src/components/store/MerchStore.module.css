@@ -1436,4 +1436,4 @@
   cursor: pointer;
 }
 .swatches button[aria-pressed="true"] { outline: 3px solid #38bbff; outline-offset: 1px; }
-.swatches button:focus-visible, .teeOpen:focus-visible, .teeFits button:focus-visible { outline: 2px solid white; }
+.swatches button:focus-visible, .teeOpen:focus-visible, .teeFits button:focus-visible { outline: 2px solid var(--sd-ice) !important; outline-offset: 2px; }
