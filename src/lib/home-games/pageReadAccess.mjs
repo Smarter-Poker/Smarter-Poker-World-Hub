@@ -1,5 +1,5 @@
 import { jitterCoord } from './geoPrivacy.js';
-import { publicGameWindow } from './publicScheduleServer.mjs';
+import { publicGameWindow, publicLocationFilter } from './publicScheduleServer.mjs';
 import { gameStart } from './playerSchedule.mjs';
 import { offeredGames, tournamentCard } from './venueSchedule.mjs';
 import { publicHomeGameSettings } from './publicVenueProjection.mjs';
@@ -49,7 +49,7 @@ export async function homeGamePageReadAccess(supabase, page, resolveUserId, opti
 // produces, so a screen that reads this needs no new case.
 export function privateHomeGameVenuePayload(page) {
   const meta = page?.metadata || {};
-  return {
+  return publicLocationFilter({
     venue: {
       id: page.id,
       name: page.name,
@@ -101,7 +101,7 @@ export function privateHomeGameVenuePayload(page) {
         : `https://smarter.poker/club/${page.id}`,
       waitlist_join: null,
     },
-  };
+  });
 }
 
 // The public venue link is never an address channel, even after approval.
@@ -136,12 +136,12 @@ export async function homeGameVenuePayload(db, page, group) {
   });
   result.upcoming_tournaments = games;
   if (page.slug) result.links.smarter_poker = 'https://smarter.poker/hub/home-games/' + encodeURIComponent(page.slug);
-  return result;
+  return publicLocationFilter(result);
 }
 
 // The same for the live floor route: an empty floor and the page's name.
 export function privateHomeGameFloorPayload(page) {
-  return {
+  return publicLocationFilter({
     success: true,
     data: [],
     waitlists: [],
@@ -167,5 +167,5 @@ export function privateHomeGameFloorPayload(page) {
       location_state: null,
       avatar_url: page.avatar_url || null,
     },
-  };
+  });
 }

@@ -123,14 +123,36 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
       const denied=await call(player,'GET','/api/admin/pnm-search-gaps?home=1');
       assert.ok([401,403].includes(denied.status) && !denied.json?.home,'staff report access was not denied');
     });
+    // Always before tomorrow evening in the Chicago fixture, even on DST weekends.
+    const deadline = new Date(Date.now() + 6 * 3600000).toISOString();
     gameId = await step('host schedules tomorrow', async () => {
       const r = await call(host, 'POST', '/api/commander/home-games/events', {
-        group_id: groupId, scheduled_date: tomorrowInChicago(), start_time: '20:00',
+        group_id: groupId, scheduled_date: tomorrowInChicago(), start_time: '20:00', rsvp_closes_at: deadline,
         title: 'Release Check', min_players: 2, max_players: 10, game_type: 'nlhe', stakes: '1/2',
       });
       assert.equal(r.status, 201, `schedule returned ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
       assert.ok(r.json?.event?.id, 'schedule returned no game');
       return r.json.event.id;
+    });
+    // Keep this after the id assignment so failure still cancels the fixture.
+    await step('player sees the saved RSVP deadline without location details', async () => {
+      const result = await call(player, 'GET', '/api/commander/home-games/events/' + encodeURIComponent(gameId));
+      const game = result.json?.event;
+      assert.ok(result.status === 200 && game?.id === gameId, 'player cannot read the scheduled game');
+      assert.equal(Date.parse(game.rsvp_closes_at), Date.parse(deadline), 'RSVP deadline changed on readback');
+      for (const row of [game, game.commander_home_groups]) {
+        assert.ok(['address','street_address','latitude','longitude','zip_code','arrival_instructions']
+          .every(key => !row?.[key]), 'private game location reached a player');
+      }
+    });
+    await step('only staff receive the game night roster', async () => {
+      for (const [db,staff] of [[hostDb,true],[playerDb,false]]) {
+        const {data,error} = await db.rpc('hg_waitlist_offer',{p_game:gameId,p_action:'read',p_data:{}});
+        assert.ok(!error && data?.ok && data.can_manage === staff, 'unexpected roster permissions');
+        assert.ok([data.confirmed,data.waitlist,data.offers].every(Array.isArray), 'incomplete roster response');
+        if (!staff) assert.ok(!data.confirmed.length && !data.waitlist.length && !data.offers.length,
+          'other players reached the new player view');
+      }
     });
     const tableId = await step('the game has a table', async () => {
       const list = await call(host, 'GET', `/api/home-games/tables?gameId=${gameId}`);

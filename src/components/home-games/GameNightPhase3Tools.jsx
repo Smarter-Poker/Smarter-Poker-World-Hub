@@ -1,11 +1,14 @@
 /**
  * GameNightPhase3Tools — Dynamically loaded (ssr: false) inside GameDesk.jsx.
  * Provides: Dry-Run Sandbox Mode, Random Seat Draw & Table Balance, Side-Game/Bounty Tags,
- * Sub-Host 1-Night Handoff, Potluck Host Manager, Waitlist 30-Min Auto-Offer,
+ * Sub-Host 1-Night Handoff, Potluck Host Manager, Floor Waitlist,
  * Conversational JARVIS Host Command Bar, 9:16 Night Recap Story Download,
  * One-Tap Tonight's Sheet Print/Copy, Rainout Pivot to Club Arena, and Offline Persistence.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { safeCopyToClipboard } from '../../lib/clipboard';
+import { nightRoster } from '../../lib/home-games/nightRoster.mjs';
+import { hostReadiness } from '../../lib/home-games/hostForecast.mjs';
 import { supabase } from '../../lib/supabase';
 import {
   buildFillRescueNudge,
@@ -38,26 +41,52 @@ const SAMPLE_SANDBOX_PLAYERS = [
 
 const offlineStore = createOfflineNightStore();
 
-export default function GameNightPhase3Tools({ groupId, gameId, game, members = [], canManage = false, onDraftAnnouncement }) {
+export default function GameNightPhase3Tools(props) {
   const [dryRun, setDryRun] = useState(false);
+  if (!props.canManage || !props.gameId || props.game?.id !== props.gameId) return null;
+  return <NightTools key={String(dryRun)} {...props} dryRun={dryRun} setDryRun={setDryRun}/>;
+}
+
+function NightTools({ groupId, gameId, game, row, board, events, userId, members = [], canManage, onDraftAnnouncement, dryRun, setDryRun }) {
   const [sideGames, setSideGames] = useState([]);
-  const [drawnSeats, setDrawnSeats] = useState([]);
+  const [draw, setDraw] = useState(null);
   const [potluck, setPotluck] = useState([]);
   const [newPotluck, setNewPotluck] = useState('');
   const [subhosts, setSubhosts] = useState([]);
   const [subhostId, setSubhostId] = useState('');
-  const [waitlistOffers, setWaitlistOffers] = useState([]);
-  const [offerUserId, setOfferUserId] = useState('');
+  const finished = game.status === 'completed';
+  const [roster, setRoster] = useState(dryRun ? {seats:SAMPLE_SANDBOX_PLAYERS,waitlist:[]} : null);
+  const [manualCopy, setManualCopy] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [offering, setOffering] = useState(false);
+  const offerLock = useRef(false);
   const [jarvisInput, setJarvisInput] = useState('');
   const [jarvisDraft, setJarvisDraft] = useState(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [offlineSavedAt, setOfflineSavedAt] = useState(null);
 
-  const roomTz = game?.timezone || 'America/Chicago';
-  const quietNow = useMemo(() => isWithinQuietHours(roomTz), [roomTz]);
-  const activeRoster = dryRun
-    ? SAMPLE_SANDBOX_PLAYERS
-    : (Array.isArray(members) ? members.map((m) => ({ id: m.user_id || m.id, name: m.display_name || m.name || 'Regular' })) : []);
+  const roomTz = game?.timezone || row.zone;
+  const quietNow = isWithinQuietHours(roomTz);
+  const activeRoster = roster?.seats || [];
+  const eligibleHosts = dryRun ? SAMPLE_SANDBOX_PLAYERS : (members || [])
+    .filter(m => m.user_id && m.status === 'approved' && !m.banned_at && !m.suspended_at && m.user_id !== userId)
+    .map(m => ({id:m.user_id,name:m.profiles?.display_name || m.display_name || 'Member'}));
+  const rosterKey = JSON.stringify([activeRoster,roster?.waitlist]);
+  const drawnSeats = draw?.key === rosterKey ? draw.seats : [];
+  const plan = !dryRun && roster && !roster.waitlist.length && hostReadiness(row,game,events,members,userId);
+  useEffect(() => {
+    if (dryRun || offering || finished) return;
+    let live = true;
+    const failed = () => { if (live) setRoster(false); };
+    supabase.rpc('hg_waitlist_offer',{p_game:gameId,p_action:'read',p_data:{}}).then(({data,error})=>{
+      if (!live) return;
+      try {
+        if (error) return failed();
+        setRoster(nightRoster(data));
+      } catch { failed(); }
+    },failed);
+    return () => { live = false; };
+  }, [gameId, row, refresh, dryRun, offering, finished]);
 
   useEffect(() => {
     if (!gameId || dryRun) return undefined;
@@ -74,9 +103,6 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
     if (canManage) {
       supabase.rpc('hg_subhost_handoff', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
         if (live && !error && data?.ok) setSubhosts(data.active_subhosts || []);
-      }, () => {});
-      supabase.rpc('hg_waitlist_offer', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-        if (live && !error && data?.ok) setWaitlistOffers(data.offers || []);
       }, () => {});
     }
     return () => { live = false; };
@@ -95,25 +121,26 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
 
   const handleSeatDraw = () => {
     const seats = drawRandomSeats(activeRoster, 9, Date.now() & 0xffff);
-    setDrawnSeats(seats);
+    setDraw({key:rosterKey,seats});
     setStatusMsg(dryRun ? 'Dry-Run Seat Draw Ready (Zero Writes)' : `Drew ${seats.length} Random Seats`);
   };
 
+  const copy = async (text, success) => {
+    const ok = await safeCopyToClipboard(text);
+    setManualCopy(ok ? null : {key:rosterKey,text});
+    setStatusMsg(ok ? success : 'Copy Unavailable. Select The Text Below And Copy It Manually.');
+  };
   const handleCopySheet = async () => {
+    if (!roster) return;
     const text = buildTonightsSheetText({
       groupName: game?.title || 'Home Game',
       dateLabel: game?.scheduled_date || '',
       seats: drawnSeats.length ? drawnSeats : activeRoster.map((p, i) => ({ seatNumber: i + 1, name: p.name })),
-      waitlist: [],
+      waitlist: roster.waitlist,
       potluck,
       rules: sideGames.map((k) => SIDE_GAME_OPTIONS.find((o) => o.key === k)?.label).filter(Boolean),
     });
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatusMsg("Copied Tonight's Sheet To Clipboard");
-    } catch {
-      setStatusMsg("Tonight's Sheet Generated");
-    }
+    await copy(text, "Copied Tonight's Sheet To Clipboard");
   };
 
   const handleDownloadRecap = () => {
@@ -121,9 +148,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
       groupName: game?.title || 'Home Game',
       area: [game?.city, game?.state].filter(Boolean).join(', ') || 'General Area Only',
       dateLabel: game?.scheduled_date || 'Game Night',
-      winnerName: activeRoster[0]?.name || 'Great Night At The Felt',
-      playersCount: activeRoster.length,
-      nextDateLabel: 'Next Game Open For RSVPs',
+      playersCount: dryRun ? activeRoster.length : row.counts.checked,
     });
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -196,44 +221,39 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
   };
 
   const handleSendWaitlistOffer = async () => {
-    if (!offerUserId || dryRun) {
-      setStatusMsg(dryRun ? 'Dry-Run: 30-Min Waitlist Offer Simulated' : 'Select A Waitlist Player First');
-      return;
-    }
-    const { data, error } = await supabase.rpc('hg_waitlist_offer', {
-      p_game: gameId,
-      p_action: 'offer',
-      p_data: { user_id: offerUserId, minutes: 30 },
-    });
-    if (!error && data?.ok) {
-      setWaitlistOffers(data.offers || []);
-      setStatusMsg('Sent 30-Minute Timed Seat Offer');
+    if (dryRun || offerLock.current) return;
+    offerLock.current = true;
+    setOffering(true);
+    setRoster(null);
+    try {
+      const { data, error } = await supabase.rpc('hg_waitlist_offer', {
+        p_game: gameId, p_action: 'offer', p_data: {},
+      });
+      if (error || !data?.ok) throw new Error();
+      setStatusMsg('Seat Offers Refreshed According To The Current Table Rules.');
+    } catch {
+      setStatusMsg('Seat Offers Unavailable. Check Host Seat Controls Before Retrying.');
+    } finally {
+      offerLock.current = false;
+      setOffering(false);
     }
   };
 
   const handleCopySmsInvite = async () => {
     const inviteText = buildSmsWhatsappSeatInvite({
       groupName: game?.title || 'Home Game',
-      slug: game?.slug || '',
+      board, gameId,
       dateLabel: game?.scheduled_date || '',
       stakes: game?.stakes || 'Friendly',
       area: [game?.city, game?.state].filter(Boolean).join(', ') || 'General Area',
     });
-    try {
-      await navigator.clipboard.writeText(inviteText);
-      setStatusMsg('Copied SMS / WhatsApp Invite Link');
-    } catch {
-      setStatusMsg('SMS / WhatsApp Invite Ready');
-    }
+    await copy(inviteText, 'Copied SMS / WhatsApp Invite Link');
   };
 
   const handleFillRescue = () => {
-    const openSeats = Math.max(1, (Number(game?.max_players) || 9) - activeRoster.length);
-    const rescue = buildFillRescueNudge({ openSeats, roomTimezone: roomTz, gameTitle: game?.title || 'Tonight' });
-    if (rescue.needed && typeof onDraftAnnouncement === 'function') {
-      onDraftAnnouncement(rescue.draft);
-      setStatusMsg(rescue.quiet ? 'Fill Rescue Draft Queued (Quiet Hours Active)' : 'Opened Fill Rescue Draft For Review');
-    }
+    if (!plan?.fill) return;
+    const rescue = buildFillRescueNudge({openSeats:plan.open,roomTimezone:roomTz});
+    onDraftAnnouncement('smart',rescue.draft);
   };
 
   const handleJarvisParse = () => {
@@ -256,7 +276,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <strong style={{ fontSize: 15, color: '#7dd3fc' }}>Phase 3 Host Supercharge Toolkit</strong>
+        <strong style={{ fontSize: 15, color: '#7dd3fc' }}>Game Night Tools</strong>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {offlineSavedAt && <span style={{ fontSize: 11, color: '#94a3b8' }}>Offline Cache Active</span>}
           <button
@@ -287,33 +307,33 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
 
       {quietNow && (
         <div style={{ padding: 8, marginBottom: 12, borderRadius: 8, background: 'rgba(15,39,68,0.8)', border: '1px solid rgba(148,163,184,0.35)', fontSize: 12, color: '#cbd5e1' }}>
-          Quiet Hours Active ({roomTz}, 10 PM - 8 AM): Non-Urgent Player Nudges Will Be Queued Until Morning.
+          Quiet Hours Active ({roomTz}, 10 PM - 8 AM): Review Timing Before Sending Reminders.
         </div>
       )}
 
       {/* Quick Actions Row */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-        <button type="button" onClick={handleSeatDraw} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+        <button type="button" disabled={!activeRoster.length} onClick={handleSeatDraw} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
           Draw Random Seats
         </button>
-        <button type="button" onClick={handleCopySheet} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
-          Copy Tonight&apos;S Sheet
+        <button type="button" disabled={!roster} onClick={handleCopySheet} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+          Copy Tonight’s Sheet
         </button>
         <button type="button" onClick={handleDownloadRecap} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
           Download 9:16 Night Recap
         </button>
-        <button type="button" onClick={handleCopySmsInvite} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
+        <button type="button" disabled={dryRun || !board} onClick={handleCopySmsInvite} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
           Copy SMS / WhatsApp Invite
         </button>
-        {typeof onDraftAnnouncement === 'function' && (
+        {plan?.fill && typeof onDraftAnnouncement === 'function' && (
           <button type="button" onClick={handleFillRescue} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
             2-Hour Fill Rescue Draft
           </button>
         )}
-        {typeof onDraftAnnouncement === 'function' && (
+        {!dryRun && typeof onDraftAnnouncement === 'function' && (
           <button
             type="button"
-            onClick={() => onDraftAnnouncement('Wrapping Up Tonight! Tap Upcoming Games To Lock In Your Seat For Next Week Before They Fill.')}
+            onClick={() => onDraftAnnouncement('members','Wrapping Up Tonight! Tap Upcoming Games To Lock In Your Seat For Next Week Before They Fill.')}
             style={{ minHeight: 40, padding: '0 12px', background: '#075985', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}
           >
             Wrap Up &amp; Lock In Next Week
@@ -326,6 +346,12 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
           Rainout Pivot → Club Arena
         </a>
       </div>
+
+      {!dryRun && !finished && <button type="button" disabled={offering} onClick={()=>{setRoster(null);setRefresh(v=>v+1);}}>Refresh Roster</button>}
+      {!finished && !roster && <p role="status">{roster === false ? 'Roster Unavailable. Refresh To Retry.' : 'Loading Roster…'}</p>}
+      {statusMsg && <p role="status">{statusMsg}</p>}
+      {manualCopy?.key === rosterKey && <textarea aria-label="Copy Manually" readOnly rows={8}
+        value={manualCopy.text} onFocus={e=>e.target.select()} style={{width:'100%',color:'#fff',background:'#0c1d36'}}/>}
 
       {drawnSeats.length > 0 && (
         <div style={{ marginBottom: 14, padding: 10, borderRadius: 8, background: '#0c1d36', fontSize: 12.5 }}>
@@ -409,7 +435,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
             style={{ flex: '1 1 180px', minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           >
             <option value="">Choose Approved Member…</option>
-            {activeRoster.map((m) => (
+            {eligibleHosts.map((m) => (
               <option key={m.id} value={m.id}>{m.name}</option>
             ))}
           </select>
@@ -427,34 +453,16 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
         )}
       </div>
 
-      {/* Waitlist 30-Minute Timed Auto-Offer */}
-      <div style={{ marginBottom: 14 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>Waitlist 30-Minute Timed Seat Offer</div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <select
-            value={offerUserId}
-            onChange={(e) => setOfferUserId(e.target.value)}
-            style={{ flex: '1 1 180px', minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
-          >
-            <option value="">Choose Waitlist Player...</option>
-            {activeRoster.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
-          <button type="button" onClick={handleSendWaitlistOffer} style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
-            Offer Seat (30 Min)
-          </button>
-        </div>
-        {waitlistOffers.length > 0 && (
-          <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-            {waitlistOffers.slice(0, 3).map((o) => (
-              <div key={o.id}>
-                Offer Status: {o.status} ({getWaitlistOfferState(o.expires_at).label})
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {!dryRun && !finished && <div style={{marginBottom:14}}>
+        <h3>Waitlist And Seat Offers</h3>
+        {roster && !roster.waitlist.length && <p>No Waiting Players.</p>}
+        <ol>{roster?.waitlist?.map(player=><li key={player.id}>
+          {player.name} · {player.status === 'pending' ? 'Offered' : player.status === 'ready' ? 'Ready' : 'Waiting'}
+          {player.expires_at && ' · ' + getWaitlistOfferState(player.expires_at).label}
+        </li>)}</ol>
+        {game.status !== 'completed' && <button type="button" disabled={offering || !roster}
+          onClick={handleSendWaitlistOffer}>Refresh Seat Offers</button>}
+      </div>}
 
       {/* Conversational JARVIS Natural-Language Host Command Bar */}
       <div>
@@ -479,7 +487,6 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
         )}
       </div>
 
-      {statusMsg && <div role="status" style={{ marginTop: 10, fontSize: 12.5, color: '#7dd3fc', fontWeight: 700 }}>{statusMsg}</div>}
     </section>
   );
 }

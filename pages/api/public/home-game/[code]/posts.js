@@ -13,6 +13,7 @@
  */
 
 import { isGroupPubliclyVisible } from '../../../../../src/lib/home-games/locationUtils.js';
+import { publicLocationFilter } from '../../../../../src/lib/home-games/memberPrivacy.mjs';
 import { homeListingHidden } from '../../../../../src/lib/home-games/publicVenueProjection.mjs';
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
@@ -129,7 +130,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
             success: true,
             data: {
-                posts: posts || [],
+                posts: publicLocationFilter(posts || []),
                 total: count,
                 limit,
                 offset,

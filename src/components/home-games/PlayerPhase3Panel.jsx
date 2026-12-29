@@ -4,7 +4,8 @@
  * Potluck Claim Checklist, Safe Check-In Ping, Bankroll & JARVIS Hand Review Handoffs,
  * One-Tap Member Self-Exit, and $0 Rake Social Compliance Badge.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { gameStart } from '../../lib/home-games/playerSchedule.mjs';
 import { supabase } from '../../lib/supabase';
 import {
   formatDualTimezone,
@@ -16,6 +17,9 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const [locale, setLocale] = useState('en');
   const [potluck, setPotluck] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [responding, setResponding] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const request = useRef(null);
   const [trophies, setTrophies] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
   const [reqOpen, setReqOpen] = useState(false);
@@ -35,12 +39,15 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   }, [roomTimezone]);
 
   const dualTz = useMemo(() => {
-    if (!nextGame?.scheduled_date) return null;
-    const iso = `${nextGame.scheduled_date}T${String(nextGame.start_time || '19:00').slice(0, 5)}:00`;
-    return formatDualTimezone(iso, roomTimezone, viewerTz);
-  }, [nextGame?.scheduled_date, nextGame?.start_time, roomTimezone, viewerTz]);
+    const start = gameStart(nextGame, roomTimezone);
+    if (start === null) return null;
+    return formatDualTimezone(start, nextGame.timezone || roomTimezone, viewerTz);
+  }, [nextGame, roomTimezone, viewerTz]);
 
   useEffect(() => {
+    setOffers([]);
+    setResponding(false);
+    setFeedback('');
     if (!currentUserId) return undefined;
     let active = true;
     supabase.rpc('hg_player_trophies', { p_user: currentUserId }).then(({ data, error }) => {
@@ -54,14 +61,22 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         if (active && !error && data?.ok) setPotluck(data.items || []);
       }, () => {});
       supabase.rpc('hg_waitlist_offer', { p_game: nextGame.id, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-        if (active && !error && data?.ok) setOffers(data.offers || []);
+        if (active && !error && data?.ok) {
+          setNow(Date.now());
+          setOffers(data.offers || []);
+        }
       }, () => {});
     }
-    return () => { active = false; };
+    return () => { active = false; request.current = null; };
   }, [currentUserId, nextGame?.id]);
 
   const pendingOffer = offers.find((o) => o.status === 'pending' && o.user_id === currentUserId);
-  const offerState = pendingOffer ? getWaitlistOfferState(pendingOffer.expires_at) : null;
+  const offerState = pendingOffer ? getWaitlistOfferState(pendingOffer.expires_at, now) : null;
+  useEffect(() => {
+    if (!offerState?.active) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [offerState?.active]);
 
   const handleClaimPotluck = async (item) => {
     if (!nextGame?.id) return;
@@ -78,15 +93,35 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   };
 
   const handleRespondOffer = async (action) => {
-    if (!nextGame?.id || !pendingOffer) return;
-    const { data, error } = await supabase.rpc('hg_waitlist_offer', {
-      p_game: nextGame.id,
-      p_action: action,
-      p_data: { offer_id: pendingOffer.id },
-    });
-    if (!error && data?.ok) {
-      setOffers(data.offers || []);
-      setFeedback(action === 'claim' ? 'Promoted Seat Confirmed!' : 'Passed Seat Offer To Next Player');
+    if (!nextGame?.id || !pendingOffer || request.current) return;
+    const token = {};
+    request.current = token;
+    setResponding(true);
+    setFeedback('');
+    try {
+      const { data, error } = await supabase.rpc('hg_waitlist_offer', {
+        p_game: nextGame.id,
+        p_action: action,
+        p_data: { offer_id: pendingOffer.id },
+      });
+      if (request.current !== token) return;
+      if (data?.expired || ['OFFER_UNAVAILABLE', 'RSVPS_CLOSED', 'GAME_UNAVAILABLE'].includes(error?.message)) {
+        setOffers([]);
+        setFeedback('This Seat Offer Is No Longer Available. Check The Lineup.');
+      } else if (error || !data?.ok) {
+        setFeedback('Could Not Verify Your Response. Check The Lineup Before Retrying.');
+      } else {
+        setOffers(data.offers || []);
+        setFeedback(action === 'decline' ? 'Seat Offer Declined.'
+          : data.ready ? 'Ready To Play. Waiting For Host Admission.' : 'Seat Confirmed.');
+      }
+    } catch {
+      if (request.current === token) setFeedback('Connection Lost. Check The Lineup Before Retrying.');
+    } finally {
+      if (request.current === token) {
+        request.current = null;
+        setResponding(false);
+      }
     }
   };
 
@@ -187,12 +222,14 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         </div>
       )}
 
+      {pendingOffer && !offerState?.active && <div role="status">Seat Offer Expired.</div>}
       {pendingOffer && offerState?.active && (
         <div style={{ padding: 10, marginBottom: 10, borderRadius: 8, background: 'rgba(2,132,199,0.2)', border: '1px solid #38bdf8' }}>
           <div style={{ fontWeight: 800, fontSize: 13 }}>Seat Opened For You - {offerState.label}</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
             <button
               type="button"
+              disabled={responding}
               onClick={() => handleRespondOffer('claim')}
               style={{ minHeight: 38, padding: '0 14px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, cursor: 'pointer' }}
             >
@@ -200,6 +237,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
             </button>
             <button
               type="button"
+              disabled={responding}
               onClick={() => handleRespondOffer('decline')}
               style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: 'transparent', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.45)', fontWeight: 700, cursor: 'pointer' }}
             >
