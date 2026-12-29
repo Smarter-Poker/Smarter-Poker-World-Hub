@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { getAccessToken, getFreshAccessToken } from '../../../lib/authUtils';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
+import { usePlayerLocale } from '../../../lib/commander/usePlayerLocale';
 import {
   isMysteryBountyTournament,
   normalizeMysteryBountyReveals,
@@ -115,6 +116,11 @@ export function ExpressPreRegisterModal({
   venueName = '',
   onClose,
 }) {
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const val = typeof t === 'function' ? t(key) : '';
+    return val && val !== key ? val : fallback;
+  };
   const [entryType, setEntryType] = useState('initial');
   const [loadingHold, setLoadingHold] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -133,47 +139,60 @@ export function ExpressPreRegisterModal({
     return typeof getAccessToken === 'function' ? getAccessToken() : null;
   }, []);
 
-  // Load existing active 30-minute reservation once when modal opens (no polling)
-  useEffect(() => {
-    if (!tournament?.id) return undefined;
-    let active = true;
-    (async () => {
+  const loadActiveHold = useCallback(async (isInitial = false) => {
+    if (!tournament?.id) return;
+    if (isInitial) {
       setLoadingHold(true);
       setErrorMsg('');
-      try {
-        const token = await resolveBearer();
-        if (!token) {
-          if (active) setLoadingHold(false);
-          return;
+    }
+    try {
+      const token = await resolveBearer();
+      if (!token) return;
+      const res = await fetch(
+        `/api/commander-express-register?tournament_id=${encodeURIComponent(String(tournament.id))}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
         }
-        const res = await fetch(
-          `/api/commander-express-register?tournament_id=${encodeURIComponent(String(tournament.id))}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            cache: 'no-store',
-          }
-        );
-        const json = await res.json().catch(() => ({}));
-        if (!active) return;
-        if (res.ok && json?.data?.reservation && json?.data?.express_qr_token) {
-          setReservation(json.data.reservation);
-          setExpressToken(json.data.express_qr_token);
-        }
-      } catch {
-        /* user can still submit manually */
-      } finally {
-        if (active) setLoadingHold(false);
+      );
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.data?.reservation && json?.data?.express_qr_token) {
+        setReservation(json.data.reservation);
+        setExpressToken(json.data.express_qr_token);
+        setNowMs(Date.now());
       }
-    })();
-    return () => {
-      active = false;
-    };
+    } catch {
+      /* user can still submit manually */
+    } finally {
+      if (isInitial) setLoadingHold(false);
+    }
   }, [tournament?.id, resolveBearer]);
 
-  // Local clock tick only (never calls API on an interval)
+  // Load existing active 30-minute reservation on modal open and resync on foreground return
+  useEffect(() => {
+    if (!tournament?.id) return undefined;
+    void loadActiveHold(true);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+        void loadActiveHold(false);
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
+  }, [tournament?.id, loadActiveHold]);
+
+  // Local clock tick only while visible (never ticks when backgrounded)
   useEffect(() => {
     if (!reservation?.expires_at) return undefined;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(timer);
@@ -262,7 +281,7 @@ export function ExpressPreRegisterModal({
                 id="express-preregister-modal-title"
                 className="text-sm font-extrabold text-[#F2F7FF] truncate"
               >
-                Express Pre-Register (Cage Fast-Lane QR)
+                {tr('express_prereg_title', 'Express Pre-Register (Cage Fast-Lane QR)')}
               </h3>
               <p className="text-xs text-[#BDD0E2] truncate">
                 {venueName ? `${tournament.name} At ${venueName}` : tournament.name}
@@ -283,16 +302,16 @@ export function ExpressPreRegisterModal({
         <div className="p-5 space-y-4">
           {loadingHold ? (
             <div className="py-10 flex flex-col items-center justify-center gap-2.5">
-              <Loader2 className="w-6 h-6 animate-spin text-[#3B82F6]" aria-hidden="true" />
+              <Loader2 className="w-6 h-6 animate-spin text-[#1054AE]" aria-hidden="true" />
               <span className="text-xs font-semibold text-[#BDD0E2]">
-                Checking Active Cage Fast-Lane Hold...
+                {tr('express_prereg_checking', 'Checking Active Cage Fast-Lane Hold...')}
               </span>
             </div>
           ) : reservation && expressToken && !isExpired ? (
             <div className="space-y-4 text-center" data-testid="express-qr-active-hold">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold">
                 <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>30-Minute Cage Fast-Lane Seat Hold Active</span>
+                <span>{tr('express_prereg_hold_active', '30-Minute Cage Fast-Lane Seat Hold Active')}</span>
               </div>
 
               <div className="flex justify-center">
@@ -305,18 +324,22 @@ export function ExpressPreRegisterModal({
 
               <div className="grid grid-cols-2 gap-2.5 text-left">
                 <div className="rounded-xl bg-[#040D18] border border-[#1E3A5F] p-3">
-                  <span className="block text-[11px] font-bold text-[#9FB3C8]">Hold Expires In</span>
+                  <span className="block text-[11px] font-bold text-[#9FB3C8]">
+                    {tr('express_prereg_hold_expires', 'Hold Expires In')}
+                  </span>
                   <span
                     data-testid="express-qr-countdown"
                     className="text-lg font-extrabold text-[#F2F7FF] tabular-nums flex items-center gap-1.5 mt-0.5"
                   >
-                    <Clock className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
+                    <Clock className="w-4 h-4 text-[#1054AE]" aria-hidden="true" />
                     <span>{countdownText}</span>
                   </span>
                 </div>
 
                 <div className="rounded-xl bg-[#040D18] border border-[#1E3A5F] p-3">
-                  <span className="block text-[11px] font-bold text-[#9FB3C8]">Cage Amount Due</span>
+                  <span className="block text-[11px] font-bold text-[#9FB3C8]">
+                    {tr('express_prereg_amount_due', 'Cage Amount Due')}
+                  </span>
                   <span className="text-lg font-extrabold text-[#10B981] tabular-nums block mt-0.5">
                     {formatCentsUsd(
                       (Number(reservation.buyin_cents) || 0) + (Number(reservation.fee_cents) || 0)
@@ -333,7 +356,9 @@ export function ExpressPreRegisterModal({
             <form onSubmit={handleReserve} className="space-y-4">
               <div className="rounded-xl bg-[#040D18] border border-[#1E3A5F] p-3.5 flex items-center justify-between gap-2">
                 <div>
-                  <span className="block text-[11px] font-bold text-[#9FB3C8]">Tournament Buy-In</span>
+                  <span className="block text-[11px] font-bold text-[#9FB3C8]">
+                    {tr('express_prereg_buyin_label', 'Tournament Buy-In')}
+                  </span>
                   <span className="text-base font-extrabold text-[#F2F7FF]">{buyinLabel}</span>
                 </div>
                 <span className="px-2.5 py-1 rounded-md bg-[#132A42] border border-[#0C55C0] text-xs font-extrabold text-[#F2F7FF]">
@@ -345,8 +370,8 @@ export function ExpressPreRegisterModal({
                 <span className="block text-xs font-bold text-[#BDD0E2] mb-1.5">Select Entry Type</span>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { key: 'initial', label: 'Initial Entry' },
-                    { key: 'reentry', label: 'Re-Entry' },
+                    { key: 'initial', label: tr('express_prereg_entry_initial', 'Initial Entry') },
+                    { key: 'reentry', label: tr('express_prereg_entry_reentry', 'Re-Entry') },
                   ].map((opt) => (
                     <button
                       key={opt.key}
@@ -355,8 +380,8 @@ export function ExpressPreRegisterModal({
                       onClick={() => setEntryType(opt.key)}
                       className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
                         entryType === opt.key
-                          ? 'bg-[#0C55C0] border-[#3B82F6] text-[#F2F7FF]'
-                          : 'bg-[#040D18] border-[#1E3A5F] text-[#BDD0E2] hover:border-[#3B82F6]'
+                          ? 'bg-[#0C55C0] border-[#1054AE] text-[#F2F7FF]'
+                          : 'bg-[#040D18] border-[#1E3A5F] text-[#BDD0E2] hover:border-[#1054AE]'
                       }`}
                     >
                       {opt.label}
@@ -387,7 +412,7 @@ export function ExpressPreRegisterModal({
                 ) : (
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>Generate 30-Minute Cage Fast-Lane QR</span>
+                <span>{tr('express_prereg_generate_cta', 'Generate 30-Minute Cage Fast-Lane QR')}</span>
               </button>
             </form>
           )}
@@ -402,6 +427,11 @@ export function MysteryBountyRevealFeed({
   snapshotReveals = [],
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const val = typeof t === 'function' ? t(key) : '';
+    return val && val !== key ? val : fallback;
+  };
 
   const mysteryTournaments = useMemo(
     () => (Array.isArray(tournaments) ? tournaments.filter(isMysteryBountyTournament) : []),
@@ -435,10 +465,10 @@ export function MysteryBountyRevealFeed({
           </div>
           <div>
             <h2 id="mystery-bounty-feed-heading" className="text-base font-extrabold text-[#F2F7FF]">
-              Live Mystery-Bounty Envelope Reveal Feed
+              {tr('mystery_bounty_feed_title', 'Live Mystery-Bounty Envelope Reveal Feed')}
             </h2>
             <p className="text-xs text-[#BDD0E2]">
-              Verified Drum Pulls And Sealed Bounty Envelope Reveals In Real Time
+              {tr('mystery_bounty_feed_sub', 'Verified Drum Pulls And Sealed Bounty Envelope Reveals In Real Time')}
             </p>
           </div>
         </div>
@@ -456,7 +486,7 @@ export function MysteryBountyRevealFeed({
       {reveals.length === 0 ? (
         <div className="p-5 text-center space-y-1">
           <p className="text-sm font-bold text-[#F2F7FF]">
-            Mystery-Bounty Drum Armed - Awaiting Next Envelope Pull
+            {tr('mystery_bounty_armed', 'Mystery-Bounty Drum Armed - Awaiting Next Envelope Pull')}
           </p>
           <p className="text-xs text-[#9FB3C8]">
             {`${mysteryTournaments[0]?.name || 'Mystery Bounty Event'} Envelope Draws Appear Here As Soon As The Bounty Phase Opens.`}

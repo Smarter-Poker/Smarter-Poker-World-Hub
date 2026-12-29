@@ -175,13 +175,34 @@ export default function GameStarterInterestPoolsCard({ venueId, venueName = '' }
     setLoading(true);
     const controller = new AbortController();
     loadPools(controller.signal);
-    return () => controller.abort();
+    const pollId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadPools(controller.signal);
+    }, 30000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadPools(controller.signal);
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      controller.abort();
+      clearInterval(pollId);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [venueId, loadPools]);
 
   const hasLaunchingPools = pools.some((p) => p.status === 'launching');
   useEffect(() => {
     if (!hasLaunchingPools) return undefined;
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setNowMs(Date.now());
+    }, 1000);
     return () => clearInterval(timer);
   }, [hasLaunchingPools]);
 

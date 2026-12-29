@@ -364,13 +364,36 @@ export default function HomeGameDetailPage() {
     }
   }, [id]);
 
-  // A read that got no answer is asked again until one arrives.
+  // A read that got no answer is asked again until one arrives; resyncs on foreground return.
   useEffect(() => {
-    if (!stale && !unanswered) return;
-    const again = () => { if (navigator.onLine && !document.hidden) fetchGroup(); };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !document.hidden) {
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) fetchGroup();
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    if (!stale && !unanswered) {
+      return () => {
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('visibilitychange', onVisibility);
+        }
+      };
+    }
+    const again = () => {
+      if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) return;
+      if (navigator.onLine) fetchGroup();
+    };
     const timer = setInterval(again, 10000);
     window.addEventListener('online', again);
-    return () => { clearInterval(timer); window.removeEventListener('online', again); };
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', again);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [stale, unanswered, fetchGroup]);
 
   useEffect(() => {

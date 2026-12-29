@@ -3553,6 +3553,12 @@
       "sha256": "cb5c783a8953404f9bb2ed55256219112b86112cd8244b680b07168805b3dd6a",
       "installedVersion": "20261229083910",
       "installedName": "approved_graphic_apparel_catalog"
+    },
+    {
+      "path": "supabase/migrations/20261229070600_pnm_rotating_schedule_guard.sql",
+      "sha256": "f7611e31efa589de33692857a6556f3222ac6098753c16af0d4cd50fee6e4bca",
+      "installedVersion": "20261229101527",
+      "installedName": "pnm_rotating_schedule_guard"
     }
   ]
 }

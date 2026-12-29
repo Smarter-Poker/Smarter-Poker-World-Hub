@@ -1,6 +1,26 @@
 import {clockSnapshot,restoreClock,clockReading,levelAction,levelTransfer,receiveLevels} from '../../lib/home-games/hostPreparation.mjs';
 import { playClockChime } from '../../lib/home-games/powerPack.mjs';
-import { getTournamentCallouts } from '../../lib/home-games/phase3Supercharge.mjs';
+
+function tvLevelCallouts(currentLevelIndex, list = [], rebuyEndLevel = 4) {
+  const idx = Math.max(0, Number(currentLevelIndex) || 0);
+  const safe = Array.isArray(list) ? list : [];
+  const cur = safe[idx] || null;
+  const next = safe[idx + 1] || null;
+  const out = [];
+  const curSmall = Number(cur?.smallBlind || cur?.sb || 0);
+  const nextSmall = Number(next?.smallBlind || next?.sb || 0);
+  if (next?.isBreak) {
+    const afterSmall = Number((safe[idx + 2] || {})?.smallBlind || (safe[idx + 2] || {})?.sb || 0);
+    out.push(curSmall > 0 && afterSmall >= curSmall * 4
+      ? { kind: 'color_up', text: `Next Break: Color Up ${curSmall}-Value Chips` }
+      : { kind: 'break_soon', text: 'Break Coming Up After This Level' });
+  } else if (curSmall > 0 && nextSmall >= curSmall * 4) {
+    out.push({ kind: 'color_up', text: `Color Up ${curSmall}-Value Chips Before Next Level` });
+  }
+  const num = idx + 1;
+  if (rebuyEndLevel > 0 && num === rebuyEndLevel) out.push({ kind: 'rebuy_last', text: `Last Level For Rebuys & Add-Ons (Level ${num})` });
+  return out;
+}
 import { useEffect, useRef, useState } from 'react';
 
 const button = 'sd-button max-w-full break-words disabled:opacity-50';
@@ -360,7 +380,7 @@ export function RoomCompanion({ mode, base, clockOwner, authorize, floor, title,
         {panel === 1 && floor && <>{floor.waiting} Waiting<br/><span className="text-xl">{floor.games.join(' · ')}</span></>}
         {panel === 2 && floor && (floor.schedule?.length ? floor.schedule.map((s, i) => <p key={i} className="text-2xl">{s}</p>) : 'No Upcoming Games')}
         {panel === 3 && (floor?.join ? <Code path={floor.join} label="Open Game" /> : 'No Join Link Available')}
-        {panel === 4 && levels && <>{levelText}<p className="text-xl">{levels.clock.since===null ? 'Paused' : segment ? 'Running' : ''}</p>{(getTournamentCallouts({ currentLevelIndex: Math.max(0, (levels.clock.level || 1) - 1), levels: levels.levels || [] }) || []).map((c) => <p key={c.kind} className="text-lg text-sky-300 font-semibold mt-1">{c.text}</p>)}</>}
+        {panel === 4 && levels && <>{levelText}<p className="text-xl">{levels.clock.since===null ? 'Paused' : segment ? 'Running' : ''}</p>{tvLevelCallouts(Math.max(0, (levels.clock.level || 1) - 1), levels.levels || []).map((c) => <p key={c.kind} className="text-lg text-sky-300 font-semibold mt-1">{c.text}</p>)}</>}
         {panel === 4 && !levels && <>{left ? format(left) : 'Time Up'}<p className="text-xl">{clock.duration / 60} Minutes · {running ? 'Running' : 'Stopped'}</p></>}
         {panel === 5 && (notice || 'No Announcement')}
       </div>

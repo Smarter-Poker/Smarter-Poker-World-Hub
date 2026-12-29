@@ -30,7 +30,7 @@ const ROOM = {
     is_active: true, is_suppressed: false, canonical_venue_id: null, source: 'pokeratlas', data_quality: 'scraped_verified', venue_type: 'casino',
 };
 const EVENT = {
-    id: 1, venue_id: 10, tournament_name: 'Wednesday Night', buy_in: 100, start_time: '7:00 PM', day_of_week: 'Wednesday',
+    id: 1, venue_id: 10, data_quality:'scraped_verified', tournament_name: 'Wednesday Night', buy_in: 100, start_time: '7:00 PM', day_of_week: 'Wednesday',
     event_date: '2026-12-30', is_active: true, is_suppressed: false, is_recurring: false,
 };
 const row = (over = {}) => ({
@@ -279,8 +279,9 @@ test('the list keeps this week, listed rooms and public games, and invents nothi
         venues: [ROOM, { ...ROOM, id: 11, name: 'Second Room' }, { ...ROOM, id: 99, name: 'Far Room', latitude: 34.05, longitude: -118.24 }],
         tournaments: [
             EVENT, { ...EVENT, id: 2, venue_id: 99 }, { ...EVENT, id: 3, event_date: '2027-02-10' }, { ...EVENT, id: 4, is_suppressed: true },
-            { ...EVENT, id: 5, venue_id: 11, tournament_name: 'No Price Listed', buy_in: null, event_date: null, day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
+            { ...EVENT, id: 5, venue_id: 11, tournament_name: 'No Price Listed', buy_in: null, event_date: '2027-01-01', day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
             { ...EVENT, id: 6, event_date: '2026-12-31' }, { ...EVENT, id: 7, event_date: '2027-01-01' }, { ...EVENT, id: 8, event_date: '2027-01-02' },
+            { ...EVENT, id: 9, venue_id: 11, tournament_name: 'Undated Weekday Only', event_date: null, day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
         ],
         commanderGroups: [group(), group({ id: 'b', name: 'Private Game', is_private: true })],
         homeGameGroups: [group(), group({ id: 'c', name: 'City Private Group', is_private: true })],
@@ -298,4 +299,19 @@ test('closing an account takes its address off the list', async () => {
     await forgetWeeklyGamesSubscriber(db.client, PLAYER);
     assert.doesNotMatch(JSON.stringify(db.weekly_games_subscriptions), /player@gmail\.com|Chicago/);
     assert.equal((await send(db)).sent.length, 0);
+});
+
+test('a weekday, retired date or projection never supplies a nearby email occurrence', () => {
+    const bad = [
+        {event_date:null}, {event_date:'1970-01-01'}, {event_date:'2027-02-05'},
+        {event_date:'2026-12-25'}, {flags:['pnm_recurring_projection']},
+        {data_quality:'stale'}, {data_quality:'pending'}, {data_quality:null},
+    ];
+    const select = tournaments => selectNearbyDigestRows({
+        venues:[ROOM], tournaments, lat:41.88,lng:-87.63,radiusMiles:25,now:WED,
+    }).tournaments;
+    const recurring = {...EVENT,day_of_week:'Friday',event_date:'2027-01-01',
+        last_scraped:'2026-12-29T10:00:00Z',is_recurring:true};
+    assert.equal(select([recurring]).length,1);
+    for (const override of bad) assert.deepEqual(select([{...recurring,...override}]),[],JSON.stringify(override));
 });

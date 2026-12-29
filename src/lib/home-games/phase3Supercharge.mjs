@@ -363,3 +363,34 @@ export function createOfflineNightStore(storageKey = 'sp_hg_offline_night_v1') {
     },
   };
 }
+
+/**
+ * 13. One-Tap SMS / WhatsApp Seat-Claim Invite Builder using short /hg/<slug> vanity URL.
+ * Privacy invariant: general area only; never includes residential addresses.
+ */
+export function buildSmsWhatsappSeatInvite({ groupName = 'Home Game', slug = '', dateLabel = '', stakes = 'Friendly', area = 'General Area' }) {
+  const safeName = sanitizePublicHomeGameText(groupName).slice(0, 60) || 'Home Game';
+  const safeArea = sanitizePublicHomeGameText(area).slice(0, 60) || 'General Area';
+  const cleanSlug = String(slug || '').replace(/[^a-zA-Z0-9-_]/g, '').slice(0, 120);
+  const url = cleanSlug ? `https://smarter.poker/hg/${cleanSlug}` : 'https://smarter.poker/hub/home-games';
+  const when = dateLabel ? ` (${String(dateLabel).slice(0, 40)})` : '';
+  return `${safeName}${when} - ${stakes} In ${safeArea}. Grab Your Seat Free ($0 Rake): ${url}`;
+}
+
+/**
+ * 14. 2-Hour Fill Rescue Nudge Builder (respects room quiet hours).
+ */
+export function buildFillRescueNudge({ openSeats = 0, roomTimezone = 'America/Chicago', gameTitle = 'Tonight', now = new Date() }) {
+  const seats = Math.max(0, Number(openSeats) || 0);
+  const quiet = isWithinQuietHours(roomTimezone, now);
+  if (seats <= 0) {
+    return { needed: false, quiet, draft: '' };
+  }
+  const safeTitle = sanitizePublicHomeGameText(gameTitle).slice(0, 50) || 'Tonight';
+  const noun = seats === 1 ? 'Seat' : 'Seats';
+  return {
+    needed: true,
+    quiet,
+    draft: `${seats} Open ${noun} Left For ${safeTitle}! Tap To Claim Your Seat Before Cards Go In The Air.`,
+  };
+}

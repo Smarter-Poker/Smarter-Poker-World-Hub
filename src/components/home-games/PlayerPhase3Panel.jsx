@@ -16,6 +16,13 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const [locale, setLocale] = useState('en');
   const [potluck, setPotluck] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [trophies, setTrophies] = useState([]);
+  const [myRequests, setMyRequests] = useState([]);
+  const [reqOpen, setReqOpen] = useState(false);
+  const [reqGameType, setReqGameType] = useState('NLH');
+  const [reqStakes, setReqStakes] = useState('$1/$2');
+  const [reqDay, setReqDay] = useState('Friday');
+  const [reqNotes, setReqNotes] = useState('');
   const [feedback, setFeedback] = useState('');
   const [leaving, setLeaving] = useState(false);
 
@@ -34,43 +41,81 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   }, [nextGame?.scheduled_date, nextGame?.start_time, roomTimezone, viewerTz]);
 
   useEffect(() => {
-    if (!currentUserId || !nextGame?.id) return undefined;
+    if (!currentUserId) return undefined;
     let active = true;
-    supabase.rpc('hg_potluck_manage', { p_game: nextGame.id, p_action: 'list', p_data: {} }).then(({ data, error }) => {
-      if (active && !error && data?.ok) setPotluck(data.items || []);
+    supabase.rpc('hg_player_trophies', { p_user: currentUserId }).then(({ data, error }) => {
+      if (active && !error && data?.ok) setTrophies(data.trophies || []);
     }, () => {});
-    supabase.rpc('hg_waitlist_offer', { p_game: nextGame.id, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-      if (active && !error && data?.ok) setOffers(data.offers || []);
+    supabase.rpc('hg_local_game_requests', { p_action: 'list', p_data: {} }).then(({ data, error }) => {
+      if (active && !error && data?.ok) setMyRequests((data.requests || []).filter((r) => r.mine));
     }, () => {});
+    if (nextGame?.id) {
+      supabase.rpc('hg_potluck_manage', { p_game: nextGame.id, p_action: 'list', p_data: {} }).then(({ data, error }) => {
+        if (active && !error && data?.ok) setPotluck(data.items || []);
+      }, () => {});
+      supabase.rpc('hg_waitlist_offer', { p_game: nextGame.id, p_action: 'read', p_data: {} }).then(({ data, error }) => {
+        if (active && !error && data?.ok) setOffers(data.offers || []);
+      }, () => {});
+    }
     return () => { active = false; };
   }, [currentUserId, nextGame?.id]);
 
   const pendingOffer = offers.find((o) => o.status === 'pending' && o.user_id === currentUserId);
   const offerState = pendingOffer ? getWaitlistOfferState(pendingOffer.expires_at) : null;
 
-  const handleClaimPotluck = async (itemId) => {
+  const handleClaimPotluck = async (item) => {
     if (!nextGame?.id) return;
+    const isMine = item.claimed_by && item.claimed_by === currentUserId;
     const { data, error } = await supabase.rpc('hg_potluck_manage', {
       p_game: nextGame.id,
-      p_action: 'claim',
-      p_data: { item_id: itemId, player_name: 'Member' },
+      p_action: isMine ? 'unclaim' : 'claim',
+      p_data: isMine ? { item_id: item.id } : { item_id: item.id, player_name: 'Member' },
     });
     if (!error && data?.ok) {
       setPotluck(data.items || []);
-      setFeedback('Claimed Supply Item');
+      setFeedback(isMine ? 'Released Supply Item' : 'Claimed Supply Item');
     }
   };
 
-  const handleClaimOffer = async () => {
+  const handleRespondOffer = async (action) => {
     if (!nextGame?.id || !pendingOffer) return;
     const { data, error } = await supabase.rpc('hg_waitlist_offer', {
       p_game: nextGame.id,
-      p_action: 'claim',
+      p_action: action,
       p_data: { offer_id: pendingOffer.id },
     });
     if (!error && data?.ok) {
       setOffers(data.offers || []);
-      setFeedback('Promoted Seat Confirmed!');
+      setFeedback(action === 'claim' ? 'Promoted Seat Confirmed!' : 'Passed Seat Offer To Next Player');
+    }
+  };
+
+  const handleCreateLocalRequest = async () => {
+    const parts = String(areaLabel || '').split(',').map((s) => s.trim());
+    const city = parts[0] || 'Local Area';
+    const state = parts[1] || 'US';
+    const { data, error } = await supabase.rpc('hg_local_game_requests', {
+      p_action: 'create',
+      p_data: { city, state, game_type: reqGameType, stakes: reqStakes, preferred_day: reqDay, notes: reqNotes },
+    });
+    if (!error && data?.ok) {
+      setReqNotes('');
+      setReqOpen(false);
+      setFeedback('Posted Local Game Request (Server PII Sanitized)');
+      supabase.rpc('hg_local_game_requests', { p_action: 'list', p_data: {} }).then(({ data: listData, error: listErr }) => {
+        if (!listErr && listData?.ok) setMyRequests((listData.requests || []).filter((r) => r.mine));
+      }, () => {});
+    }
+  };
+
+  const handleCloseLocalRequest = async (requestId) => {
+    const { data, error } = await supabase.rpc('hg_local_game_requests', {
+      p_action: 'close',
+      p_data: { request_id: requestId },
+    });
+    if (!error && data?.ok) {
+      setMyRequests((prev) => prev.filter((r) => r.id !== requestId));
+      setFeedback('Closed Local Game Request');
     }
   };
 
@@ -145,13 +190,29 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
       {pendingOffer && offerState?.active && (
         <div style={{ padding: 10, marginBottom: 10, borderRadius: 8, background: 'rgba(2,132,199,0.2)', border: '1px solid #38bdf8' }}>
           <div style={{ fontWeight: 800, fontSize: 13 }}>Seat Opened For You - {offerState.label}</div>
-          <button
-            type="button"
-            onClick={handleClaimOffer}
-            style={{ marginTop: 6, minHeight: 38, padding: '0 14px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, cursor: 'pointer' }}
-          >
-            {tHomeGame(locale, 'claimOffer')}
-          </button>
+          <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => handleRespondOffer('claim')}
+              style={{ minHeight: 38, padding: '0 14px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 800, cursor: 'pointer' }}
+            >
+              {tHomeGame(locale, 'claimOffer')}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRespondOffer('decline')}
+              style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, background: 'transparent', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.45)', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Pass Seat
+            </button>
+          </div>
+        </div>
+      )}
+
+      {trophies.length > 0 && (
+        <div style={{ marginBottom: 10, padding: 8, borderRadius: 8, background: '#0c1d36', fontSize: 12 }}>
+          <strong style={{ color: '#7dd3fc' }}>Your Home Games Trophy Shelf:</strong>{' '}
+          {trophies.slice(0, 5).map((t) => t.title).join(' · ')}
         </div>
       )}
 
@@ -159,28 +220,67 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
         <div style={{ marginBottom: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>{tHomeGame(locale, 'potluckTitle')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {potluck.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={Boolean(item.claimed_by)}
-                onClick={() => handleClaimPotluck(item.id)}
-                style={{
-                  minHeight: 36,
-                  padding: '0 10px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(56,189,248,0.35)',
-                  background: item.claimed_by ? '#0f2744' : '#075985',
-                  color: '#fff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: item.claimed_by ? 'default' : 'pointer',
-                }}
-              >
-                {item.label}: {item.claimed_name || 'Tap To Claim'}
-              </button>
-            ))}
+            {potluck.map((item) => {
+              const isMine = item.claimed_by && item.claimed_by === currentUserId;
+              const disabled = Boolean(item.claimed_by) && !isMine;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => handleClaimPotluck(item)}
+                  style={{
+                    minHeight: 36,
+                    padding: '0 10px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(56,189,248,0.35)',
+                    background: isMine ? '#0284c7' : item.claimed_by ? '#0f2744' : '#075985',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: disabled ? 'default' : 'pointer',
+                  }}
+                >
+                  {item.label}: {isMine ? 'You (Tap To Unclaim)' : item.claimed_name || 'Tap To Claim'}
+                </button>
+              );
+            })}
           </div>
+        </div>
+      )}
+
+      {currentUserId && (
+        <div style={{ marginBottom: 10 }}>
+          <button
+            type="button"
+            onClick={() => setReqOpen((v) => !v)}
+            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, background: '#0c1d36', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.35)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+          >
+            {reqOpen ? 'Hide Local Game Request' : 'Post Local Game Request'}
+          </button>
+          {reqOpen && (
+            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <input type="text" value={reqGameType} onChange={(e) => setReqGameType(e.target.value)} placeholder="Game Type" style={{ width: 90, minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
+              <input type="text" value={reqStakes} onChange={(e) => setReqStakes(e.target.value)} placeholder="Stakes" style={{ width: 90, minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
+              <input type="text" value={reqDay} onChange={(e) => setReqDay(e.target.value)} placeholder="Preferred Day" style={{ width: 110, minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
+              <input type="text" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} placeholder="General Area Notes Only" style={{ flex: '1 1 160px', minHeight: 36, padding: '0 8px', borderRadius: 6, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }} />
+              <button type="button" onClick={handleCreateLocalRequest} style={{ minHeight: 36, padding: '0 12px', borderRadius: 6, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+                Post Request
+              </button>
+            </div>
+          )}
+          {myRequests.length > 0 && (
+            <div style={{ marginTop: 6, fontSize: 12, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {myRequests.slice(0, 3).map((r) => (
+                <span key={r.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 6, background: '#0c1d36' }}>
+                  {r.game_type} ({r.stakes}) {r.preferred_day}
+                  <button type="button" onClick={() => handleCloseLocalRequest(r.id)} style={{ background: 'transparent', border: 'none', color: '#fca5a5', cursor: 'pointer', fontWeight: 700 }}>
+                    Close
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

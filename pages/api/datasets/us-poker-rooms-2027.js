@@ -10,6 +10,23 @@ import { COMMANDER_STATE_MARKETS } from '../../../src/content/commander/stateMar
 import { COMMANDER_CITY_MARKETS } from '../../../src/content/commander/cityMarkets.mjs';
 import { COMMANDER_INTL_CITY_MARKETS } from '../../../src/content/commander/internationalCityMarkets.mjs';
 
+const FORMULA_TRIGGER_RE = /^(?:[\s]*[=+\-@]|[\t\r])/;
+const CSV_QUOTE_REQUIRED_RE = /[,"\n\r]/;
+
+export function csvSafeCell(value) {
+  const raw = value == null ? '' : String(value);
+  const neutralized = FORMULA_TRIGGER_RE.test(raw) ? `'${raw}` : raw;
+  const escaped = neutralized.replace(/"/g, '""');
+  if (CSV_QUOTE_REQUIRED_RE.test(neutralized) || neutralized.startsWith("'")) {
+    return `"${escaped}"`;
+  }
+  return escaped;
+}
+
+function csvRow(cells) {
+  return cells.map(csvSafeCell).join(',');
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
@@ -26,24 +43,46 @@ export default async function handler(req, res) {
   res.setHeader('X-Robots-Tag', 'index, follow');
 
   if (wantsCsv) {
-    const header = 'scope,slug,name,region,url,license,source';
+    const header = csvRow(['scope', 'slug', 'name', 'region', 'url', 'license', 'source']);
     const rows = [
-      ...COMMANDER_STATE_MARKETS.map(
-        (s) =>
-          `us_state,${s.slug},"${s.name}",${s.code},https://smarter.poker/club-commander/states/${s.slug},CC-BY-4.0,https://smarter.poker`
+      ...COMMANDER_STATE_MARKETS.map((s) =>
+        csvRow([
+          'us_state',
+          s.slug,
+          s.name,
+          s.code,
+          `https://smarter.poker/club-commander/states/${s.slug}`,
+          'CC-BY-4.0',
+          'https://smarter.poker',
+        ])
       ),
-      ...COMMANDER_CITY_MARKETS.map(
-        (c) =>
-          `us_metro,${c.slug},"${c.city}",${c.stateCode},https://smarter.poker/club-commander/cities/${c.slug},CC-BY-4.0,https://smarter.poker`
+      ...COMMANDER_CITY_MARKETS.map((c) =>
+        csvRow([
+          'us_metro',
+          c.slug,
+          c.city,
+          c.stateCode,
+          `https://smarter.poker/club-commander/cities/${c.slug}`,
+          'CC-BY-4.0',
+          'https://smarter.poker',
+        ])
       ),
-      ...COMMANDER_INTL_CITY_MARKETS.map(
-        (i) =>
-          `intl_metro,${i.slug},"${i.city}",${i.countryCode},https://smarter.poker/club-commander/global/${i.slug},CC-BY-4.0,https://smarter.poker`
+      ...COMMANDER_INTL_CITY_MARKETS.map((i) =>
+        csvRow([
+          'intl_metro',
+          i.slug,
+          i.city,
+          i.countryCode,
+          `https://smarter.poker/club-commander/global/${i.slug}`,
+          'CC-BY-4.0',
+          'https://smarter.poker',
+        ])
       ),
     ];
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-live-rooms-2027.csv"');
-    return res.status(200).send([header, ...rows].join('\n'));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.status(200).send([header, ...rows].join('\r\n'));
   }
 
   return res.status(200).json({

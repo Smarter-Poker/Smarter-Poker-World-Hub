@@ -108,18 +108,54 @@ export default function CommanderRoiCalculator() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
           gap: 16,
           marginBottom: 18,
         }}
       >
         <div style={boxStyle}>
           <label htmlFor="roi-monthly" style={labelStyle}>Your Monthly Software Cost ($)</label>
-          <input id="roi-monthly" type="number" inputMode="decimal" min="0" placeholder="0" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={fieldStyle} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              aria-label="Decrease Monthly Software Cost"
+              onClick={() => setMonthly(String(Math.max(0, amount(monthly) - 50)))}
+              style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', borderRadius: 0, fontSize: 18, fontWeight: 800, cursor: 'pointer' }}
+            >
+              -
+            </button>
+            <input id="roi-monthly" type="number" inputMode="decimal" min="0" placeholder="0" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={fieldStyle} />
+            <button
+              type="button"
+              aria-label="Increase Monthly Software Cost"
+              onClick={() => setMonthly(String(Math.min(1000000, amount(monthly) + 50)))}
+              style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', borderRadius: 0, fontSize: 18, fontWeight: 800, cursor: 'pointer' }}
+            >
+              +
+            </button>
+          </div>
         </div>
         <div style={boxStyle}>
           <label htmlFor="roi-setup" style={labelStyle}>Your One-Time Setup Or Hardware Quote ($)</label>
-          <input id="roi-setup" type="number" inputMode="decimal" min="0" placeholder="0" value={setup} onChange={(e) => setSetup(e.target.value)} style={fieldStyle} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              aria-label="Decrease One-Time Setup Or Hardware Quote"
+              onClick={() => setSetup(String(Math.max(0, amount(setup) - 250)))}
+              style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', borderRadius: 0, fontSize: 18, fontWeight: 800, cursor: 'pointer' }}
+            >
+              -
+            </button>
+            <input id="roi-setup" type="number" inputMode="decimal" min="0" placeholder="0" value={setup} onChange={(e) => setSetup(e.target.value)} style={fieldStyle} />
+            <button
+              type="button"
+              aria-label="Increase One-Time Setup Or Hardware Quote"
+              onClick={() => setSetup(String(Math.min(1000000, amount(setup) + 250)))}
+              style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', borderRadius: 0, fontSize: 18, fontWeight: 800, cursor: 'pointer' }}
+            >
+              +
+            </button>
+          </div>
         </div>
         <div style={boxStyle}>
           <label htmlFor="roi-plan" style={labelStyle}>Club Commander Plan</label>
@@ -132,7 +168,7 @@ export default function CommanderRoiCalculator() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
           gap: 12,
           marginBottom: 18,
         }}

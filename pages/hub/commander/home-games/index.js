@@ -191,9 +191,12 @@ export default function PlayerHomeGamesHub() {
 
   useEffect(() => {
     if (!stale) return;
-    const timer = setInterval(()=>{ if (navigator.onLine && !document.hidden) setRevision(n=>n+1); },10000);
-    return ()=>clearInterval(timer);
-  },[stale]);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) return;
+      if (navigator.onLine) setRevision((n) => n + 1);
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [stale]);
 
   // Only this player's own rooms, and one read for a burst of changes. The two
   // room tables had no filter, so every Home Game edited anywhere on the
@@ -216,12 +219,23 @@ export default function PlayerHomeGamesHub() {
       watch('commander_home_games','group_id=in.('+roomIds+')');
     }
     channel.subscribe();
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !document.hidden) {
+        update();
+      }
+    };
     window.addEventListener('focus',update);
     window.addEventListener('online',update);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
     return ()=>{
       clearTimeout(pending);
       window.removeEventListener('focus',update);
       window.removeEventListener('online',update);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
       supabase.removeChannel(channel);
     };
   },[user?.id,roomIds]);

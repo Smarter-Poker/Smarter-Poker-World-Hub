@@ -229,7 +229,7 @@ export default function BarPokerLeagueSoftwarePage() {
           </div>
         </header>
 
-        <section aria-labelledby="league-capabilities-heading" data-testid="bar-league-capabilities" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14, marginBottom: 24 }}>
+        <section aria-labelledby="league-capabilities-heading" data-testid="bar-league-capabilities" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 14, marginBottom: 24 }}>
           {CAPABILITIES.map((cap) => (
             <div key={cap.title} style={{ background: '#0a1628', border: '1px solid rgba(148,184,224,0.24)', padding: 18 }}>
               <h2 id={cap.title === CAPABILITIES[0].title ? 'league-capabilities-heading' : undefined} style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>
