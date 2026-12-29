@@ -34,12 +34,19 @@ export default async function handler(req, res) {
   }
 
   const limitGroup = req.method === 'GET' ? LIMITS.read : TOOL_RECORDS_SAVE.limit;
+  const readToolScope = req.method === 'GET'
+    ? (req.query?.toolId || req.query?.toolKey || req.query?.tool_id || '')
+    : '';
   const writeToolScope = req.method !== 'GET'
     ? (req.body?.toolId || req.body?.toolKey || req.body?.tool_id || req.query?.toolId || req.query?.toolKey || req.query?.tool_id || '')
     : '';
-  const scopedLimit = typeof writeToolScope === 'string' && SAFE_ID.test(writeToolScope)
-    ? { ...limitGroup, scope: `tool-records:${writeToolScope.toLowerCase()}` }
-    : limitGroup;
+  const scopedLimit = req.method === 'GET'
+    ? (typeof readToolScope === 'string' && SAFE_ID.test(readToolScope)
+        ? { ...limitGroup, scope: `tool-records:read:${readToolScope.toLowerCase()}` }
+        : limitGroup)
+    : (typeof writeToolScope === 'string' && SAFE_ID.test(writeToolScope)
+        ? { ...limitGroup, scope: `tool-records:${writeToolScope.toLowerCase()}` }
+        : limitGroup);
   if (!applyRateLimit(req, res, scopedLimit)) return;
 
   const token = req.headers.authorization?.replace('Bearer ', '');

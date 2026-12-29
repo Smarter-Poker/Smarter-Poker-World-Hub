@@ -23,10 +23,11 @@ export function normalizeAvatarUrl(url) {
 
 import supabase from '../lib/supabase';
 
-// The preset catalogue (34 KB) is loaded when a preset is actually looked up.
-// This service is in the static graph of pages/_app.js, so importing the
-// catalogue at the top put it on every page (AVATAR-CATALOGUE-ON-DEMAND-1).
+// The preset catalogue (34 KB) and AI image-model pace guard are loaded on demand.
+// This service is in the static graph of pages/_app.js, so importing them at
+// the top would add modules to every page (AVATAR-CATALOGUE-ON-DEMAND-1).
 const loadCatalogue = () => import('../data/AVATAR_LIBRARY');
+const loadImageModelBudget = () => import('../lib/avatars/avatarImageModelSlotGuard.mjs');
 
 // Kept inline (instead of importing resolveAvatarDisplay) so pages/_app.js ->
 // AvatarContext -> avatar-service does not add a module to the static shell graph.
@@ -326,6 +327,11 @@ export async function generateCustomAvatar(userId, prompt, isVip = false, photoF
  * Generate avatar from photo using GPT-4 Vision + DALL-E 3
  */
 async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId = null) {
+    const { claimAvatarImageModelSlot, noteAvatarImageModelRateLimited } = await loadImageModelBudget();
+    const slot = claimAvatarImageModelSlot(userId);
+    if (!slot.allowed) {
+        throw new Error(slot.message);
+    }
     try {
         // Get auth token for JWT-authenticated endpoint (BUG #266 FIX requires it)
         let token = null;
@@ -370,6 +376,9 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
             clearTimeout(timeoutId);
 
             if (!response.ok) {
+                if (response.status === 429) {
+                    noteAvatarImageModelRateLimited(userId, response.headers?.get?.('Retry-After'));
+                }
                 const errorData = await response.json().catch(() => ({}));
                 throw new Error(errorData.error || `AI generation failed (HTTP ${response.status})`);
             }
@@ -386,6 +395,8 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
     } catch (error) {
         console.warn('Photo generation error:', error);
         throw error;
+    } finally {
+        slot.release();
     }
 }
 
@@ -393,6 +404,11 @@ async function generateAvatarFromPhoto(photoFile, additionalPrompt = '', userId 
  * Generate avatar from text description using DALL-E 3
  */
 async function generateAvatarFromText(prompt, userId = null) {
+    const { claimAvatarImageModelSlot, noteAvatarImageModelRateLimited } = await loadImageModelBudget();
+    const slot = claimAvatarImageModelSlot(userId);
+    if (!slot.allowed) {
+        throw new Error(slot.message);
+    }
     try {
         // Get auth token for JWT-authenticated endpoint (BUG #266 FIX requires it)
         let token = null;
@@ -422,6 +438,9 @@ async function generateAvatarFromText(prompt, userId = null) {
             clearTimeout(timeoutId);
 
             if (!response.ok) {
+                if (response.status === 429) {
+                    noteAvatarImageModelRateLimited(userId, response.headers?.get?.('Retry-After'));
+                }
                 const errorData = await response.json().catch(() => ({}));
                 throw new Error(errorData.error || `AI generation failed (HTTP ${response.status})`);
             }
@@ -438,6 +457,8 @@ async function generateAvatarFromText(prompt, userId = null) {
     } catch (error) {
         console.warn('Text generation error:', error);
         throw error;
+    } finally {
+        slot.release();
     }
 }
 

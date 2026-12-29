@@ -7,7 +7,14 @@
 
 import React, { memo, useEffect, useState } from 'react';
 import { useAvatar } from '../../contexts/AvatarContext';
-import { getCustomAvatarGallery, deleteCustomAvatar } from '../../services/avatar-service';
+import {
+  getCustomAvatarGallery,
+  deleteCustomAvatar,
+} from '../../services/avatar-service';
+import {
+  claimAvatarImageModelSlot,
+  noteAvatarImageModelRateLimited,
+} from '../../lib/avatars/avatarImageModelSlotGuard.mjs';
 import { useFeatureGate } from '../gates/FeatureGatePopup';
 import { broadcastSync } from '../../lib/broadcastSync';
 import supabase from '../../lib/supabase';
@@ -250,6 +257,12 @@ function CustomAvatarBuilder({ isVip = false, onClose = null, onAvatarCreated = 
       return;
     }
 
+    const slot = claimAvatarImageModelSlot(user?.id);
+    if (!slot.allowed) {
+      toast.warning(slot.message);
+      return;
+    }
+
     setEditing(true);
 
     // 90 second timeout for AI generation
@@ -274,15 +287,19 @@ function CustomAvatarBuilder({ isVip = false, onClose = null, onAvatarCreated = 
 
       clearTimeout(timeoutId);
 
-      const result = await response.json();
+      if (response.status === 429) {
+        noteAvatarImageModelRateLimited(user?.id, response.headers?.get?.('Retry-After'));
+      }
 
-      if (result.success) {
+      const result = await response.json().catch(() => ({}));
+
+      if (response.ok && result.success) {
         setGeneratedImage(result.imageUrl);
         setShowEditMode(false);
         setEditPrompt('');
         toast.success('Avatar edited successfully!');
       } else {
-        toast.error(result.error || 'Failed to edit avatar');
+        toast.error(result.error || (response.status === 429 ? 'AI avatar limit reached (3 per minute). Please wait a moment.' : 'Failed to edit avatar'));
       }
     } catch (error) {
       clearTimeout(timeoutId);
@@ -293,6 +310,7 @@ function CustomAvatarBuilder({ isVip = false, onClose = null, onAvatarCreated = 
         toast.error('Error editing avatar. Please try again.');
       }
     } finally {
+      slot.release();
       setEditing(false);
     }
   }
