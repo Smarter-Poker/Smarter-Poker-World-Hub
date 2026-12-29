@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import SEOHead from '../../../../src/components/seo/SEOHead';
+import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import {
@@ -1503,13 +1503,16 @@ function LeagueSeoHead({ id, league, standings = [], events = [], sponsor = null
     : undefined;
 
   return (
-    <SEOHead
+    <CommanderDiscoverySeoHead
+      schemaType="league"
+      entity={league}
       title={title}
       description={description}
       canonical={canonical}
+      fallbackPath="/hub/commander/leagues"
       ogImage={ogImage}
       noindex={noindex}
-      jsonLd={schemas}
+      extraSchemas={schemas}
     />
   );
 }

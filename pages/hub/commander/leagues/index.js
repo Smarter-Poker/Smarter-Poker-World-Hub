@@ -9,6 +9,7 @@ import useSWR from 'swr';
 import { PUBLIC_LEAGUES_URL } from '../../../../src/lib/commanderPublicReads';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import HubPageSummary from '../../../../src/components/seo/HubPageSummary';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
 import { Trophy, Users, Calendar, CalendarPlus, ChevronRight, ChevronDown, Search, DollarSign, Award, Layers, AlertCircle, RefreshCw, Crown } from 'lucide-react';
@@ -502,6 +503,14 @@ export default function LeaguesPage() {
         description="Season Long Poker Leagues At Club Commander Venues With Points Standings, Schedules And Leaderboards For Every Member."
         canonical="/hub/commander/leagues"
         jsonLd={directoryJsonLd}
+      />
+      <CommanderDiscoverySeoHead
+        omitTitle={true}
+        schemaType="collection"
+        title="Poker Leagues"
+        description="Season Long Poker Leagues At Club Commander Venues With Points Standings, Schedules And Leaderboards For Every Member."
+        canonical="/hub/commander/leagues"
+        fallbackPath="/hub/commander/leagues"
       />
 
       <div className="cmd-page">

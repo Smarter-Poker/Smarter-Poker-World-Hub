@@ -25,6 +25,8 @@ import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../..
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import ResponsibleGamingInfo, { HELPLINE } from '../../../../src/components/commander/ResponsibleGamingInfo';
 import {
   normalizeLimitsFromApi,
@@ -64,11 +66,11 @@ function computePlayerRiskStatus(primaryExclusion, limits, rawData = {}) {
   return 'low';
 }
 
-function LimitCard({ icon: Icon, label, value, onChange, max, step, unit = '$', suffix = '' }) {
+function LimitCard({ icon: Icon, label, value, onChange, max, step, unit = '$', suffix = '', noLimitLabel = 'No Limit Set' }) {
   const effectiveStep = step || Math.max(1, Math.round(max / 20));
   const formattedValue = value
     ? `${unit}${Number(value).toLocaleString()}${suffix}`
-    : 'No Limit Set';
+    : noLimitLabel;
   const formattedMax = `${unit}${Number(max).toLocaleString()}${suffix}`;
 
   return (
@@ -126,6 +128,7 @@ function ExclusionOption({ duration, label, description, selected, onSelect }) {
 
 export default function ResponsibleGamingPage() {
   const router = useRouter();
+  const { t } = usePlayerLocale();
 
   const [saving, setSaving] = useState(false);
   const [limits, setLimits] = useState(() => normalizeLimitsFromApi({}));
@@ -409,7 +412,7 @@ export default function ResponsibleGamingPage() {
               <div>
                 <h1 className="text-xl font-bold text-white flex items-center gap-2">
                   <Shield className="w-6 h-6 text-[#22D3EE]" />
-                  Responsible Gaming
+                  {t('rg_title')}
                 </h1>
               </div>
             </div>
@@ -417,6 +420,9 @@ export default function ResponsibleGamingPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          <div className="flex justify-end">
+            <PlayerLocaleSwitcher />
+          </div>
           {/* Active Self-Exclusion Status */}
           {activeExclusions.length > 0 && (
             <div className="space-y-3" data-testid="active-exclusions-panel">
@@ -493,25 +499,28 @@ export default function ResponsibleGamingPage() {
 
           {/* Spending Limits */}
           <section>
-            <h2 className="font-semibold text-white mb-3">Spending Limits</h2>
+            <h2 className="font-semibold text-white mb-3">{t('rg_spending_limits')}</h2>
             <div className="space-y-3">
               <LimitCard
                 icon={Calendar}
-                label="Daily Buy-In Limit"
+                label={t('rg_daily_buyin_limit')}
+                noLimitLabel={t('rg_no_limit_set')}
                 value={limits.daily_limit}
                 onChange={(v) => setLimits((prev) => ({ ...prev, daily_limit: v }))}
                 max={5000}
               />
               <LimitCard
                 icon={Calendar}
-                label="Weekly Buy-In Limit"
+                label={t('rg_weekly_buyin_limit')}
+                noLimitLabel={t('rg_no_limit_set')}
                 value={limits.weekly_limit}
                 onChange={(v) => setLimits((prev) => ({ ...prev, weekly_limit: v }))}
                 max={20000}
               />
               <LimitCard
                 icon={Calendar}
-                label="Monthly Buy-In Limit"
+                label={t('rg_monthly_buyin_limit')}
+                noLimitLabel={t('rg_no_limit_set')}
                 value={limits.monthly_limit}
                 onChange={(v) => setLimits((prev) => ({ ...prev, monthly_limit: v }))}
                 max={50000}
@@ -521,11 +530,12 @@ export default function ResponsibleGamingPage() {
 
           {/* Session Limits */}
           <section>
-            <h2 className="font-semibold text-white mb-3">Session Limits</h2>
+            <h2 className="font-semibold text-white mb-3">{t('rg_session_limits')}</h2>
             <div className="space-y-3">
               <LimitCard
                 icon={Clock}
-                label="Session Time Limit"
+                label={t('rg_session_time_limit')}
+                noLimitLabel={t('rg_no_limit_set')}
                 value={effectiveTimeHours}
                 onChange={(v) =>
                   setLimits((prev) => ({
@@ -546,7 +556,8 @@ export default function ResponsibleGamingPage() {
               )}
               <LimitCard
                 icon={DollarSign}
-                label="Loss Limit"
+                label={t('rg_loss_limit')}
+                noLimitLabel={t('rg_no_limit_set')}
                 value={limits.loss_limit}
                 onChange={(v) => setLimits((prev) => ({ ...prev, loss_limit: v }))}
                 max={10000}
@@ -560,7 +571,7 @@ export default function ResponsibleGamingPage() {
               <div className="flex items-center gap-3">
                 <Bell className="w-5 h-5 text-[#9FB3C8]" />
                 <div>
-                  <p className="font-medium text-white">Enable Limits &amp; Alerts</p>
+                  <p className="font-medium text-white">{t('rg_enable_alerts')}</p>
                   <p className="text-sm text-[#9FB3C8]">Enforce Active Limits And Notify When Approaching Thresholds (24-Hour Cooling-Off Applies To Relaxations)</p>
                 </div>
               </div>
@@ -587,7 +598,7 @@ export default function ResponsibleGamingPage() {
             disabled={saving}
             className="cmd-btn cmd-btn-primary w-full flex items-center justify-center gap-2"
           >
-            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Save Limits'}
+            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : t('rg_save_limits')}
           </button>
 
           {/* Self-Exclusion Section */}
@@ -595,7 +606,7 @@ export default function ResponsibleGamingPage() {
             <section>
               <h2 className="font-semibold text-white mb-3 flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-[#EF4444]" />
-                Self-Exclusion
+                {t('rg_self_exclusion')}
               </h2>
               <p className="text-sm text-[#9FB3C8] mb-4">
                 If You Need A Break From Poker, You Can Temporarily Or Permanently Exclude Yourself From All Club Commander Venues.
@@ -647,7 +658,7 @@ export default function ResponsibleGamingPage() {
                   }}
                   className="cmd-btn cmd-btn-danger w-full mt-4"
                 >
-                  Confirm Self-Exclusion
+                  {t('rg_confirm_exclusion')}
                 </button>
               )}
             </section>
@@ -655,7 +666,7 @@ export default function ResponsibleGamingPage() {
 
           {/* Resources */}
           <section className="cmd-panel p-4">
-            <h3 className="font-semibold text-white mb-2">Need Help?</h3>
+            <h3 className="font-semibold text-white mb-2">{t('rg_need_help')}</h3>
             <p className="text-sm text-[#9FB3C8] mb-3">
               If You Or Someone You Know Has A Gambling Problem, Help Is Available.
             </p>

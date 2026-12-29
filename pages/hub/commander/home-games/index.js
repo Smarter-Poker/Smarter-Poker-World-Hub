@@ -6,6 +6,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import HubPageSummary from '../../../../src/components/seo/HubPageSummary';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
 import { useRouter } from 'next/router';
@@ -24,6 +25,8 @@ import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
+import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { resolveCommanderHref } from '../../../../src/lib/commander/openClubCommander';
 
@@ -31,6 +34,9 @@ import { resolveCommanderHref } from '../../../../src/lib/commander/openClubComm
 
 export default function PlayerHomeGamesHub() {
   const router = useRouter();
+  const localeApi = usePlayerLocale({});
+  const tx = (key, fallback, vars = null) =>
+    typeof localeApi?.t === 'function' ? localeApi.t(key, vars) : fallback;
   const [games, setGames] = useState([]);
   const [filteredGames, setFilteredGames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -324,6 +330,14 @@ export default function PlayerHomeGamesHub() {
         canonical="/hub/commander/home-games"
         jsonLd={commanderBreadcrumbs('Poker Home Games', '/hub/commander/home-games')}
       />
+      <CommanderDiscoverySeoHead
+        omitTitle={true}
+        schemaType="collection"
+        title="Poker Home Games"
+        description="Find And Host Private Poker Home Games Through Club Commander: Invitations, Seat Requests, Schedules And Player Verification In One Place."
+        canonical="/hub/commander/home-games"
+        fallbackPath="/hub/commander/home-games"
+      />
 
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         {/* Notification Banner */}
@@ -346,7 +360,7 @@ export default function PlayerHomeGamesHub() {
                   <Home className="w-7 h-7" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">Home Games</h1>
+                  <h1 className="text-xl font-extrabold text-white tracking-wider cmd-text-glow">{tx('hg_hub_title', 'Home Games')}</h1>
                 </div>
               </div>
               <div className="cmd-home-games-header-actions flex items-center gap-2">
@@ -356,7 +370,7 @@ export default function PlayerHomeGamesHub() {
                   className="cmd-btn cmd-btn-secondary"
                 >
                   <QrCode size={18} />
-                  JOIN BY CODE
+                  {tx('hg_join_by_code', 'JOIN BY CODE')}
                 </button>
                 <button
                   type="button"
@@ -364,7 +378,7 @@ export default function PlayerHomeGamesHub() {
                   className="cmd-btn cmd-btn-primary"
                 >
                   <UserPlus size={18} />
-                  HOST GAME
+                  {tx('hg_host_game', 'HOST GAME')}
                 </button>
               </div>
             </div>
@@ -416,7 +430,7 @@ export default function PlayerHomeGamesHub() {
                   : 'border-transparent text-[#9FB3C8] hover:text-white'
               }`}
             >
-              My Games
+              {tx('hg_tab_my_games', 'My Games')}
             </button>
             <button
               aria-pressed={activeTab === 'discover'}
@@ -428,7 +442,7 @@ export default function PlayerHomeGamesHub() {
               }`}
             >
               <Globe size={16} />
-              Discover
+              {tx('hg_tab_discover', 'Discover')}
             </button>
             <button
               aria-pressed={activeTab === 'calendar'}
@@ -440,13 +454,16 @@ export default function PlayerHomeGamesHub() {
               }`}
             >
               <Calendar size={16} />
-              Calendar
+              {tx('hg_tab_calendar', 'Calendar')}
             </button>
           </div>
         </div>
 
         {/* Games Grid */}
         <div className="max-w-6xl mx-auto px-4 py-6">
+          <div className="flex justify-end mb-4">
+            <PlayerLocaleSwitcher />
+          </div>
           {activeTab !== 'discover' && loadError && <div role="alert" className="cmd-panel p-4">
             {loadError} <button type="button" className="cmd-btn" onClick={()=>setRevision(n=>n+1)}>Retry</button>
             {!user && <a className="cmd-btn" href="/auth/login?redirect=/hub/commander/home-games">Sign In</a>}
@@ -487,8 +504,8 @@ export default function PlayerHomeGamesHub() {
                 <div className="cmd-icon-box mx-auto mb-4">
                   <Globe className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-white">No Public Games Found</h3>
-                <p className="text-[#9FB3C8] mt-1">Check Back Later Or Host Your Own Game</p>
+                <h3 className="text-lg font-bold text-white">{tx('hg_no_public_games', 'No Public Games Found')}</h3>
+                <p className="text-[#9FB3C8] mt-1">{tx('hg_no_public_sub', 'Check Back Later Or Host Your Own Game')}</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -523,7 +540,9 @@ export default function PlayerHomeGamesHub() {
                 <Home className="w-8 h-8" />
               </div>
               <h3 className="text-lg font-bold text-white">
-                {searchQuery || filters.gameType !== 'all' ? 'No Matching Games Found' : 'No Home Games Found'}
+                {searchQuery || filters.gameType !== 'all'
+                  ? tx('hg_no_matching_games', 'No Matching Games Found')
+                  : tx('hg_no_home_games', 'No Home Games Found')}
               </h3>
               <p className="text-[#9FB3C8] mt-1">
                 {searchQuery || filters.gameType !== 'all'
@@ -593,7 +612,7 @@ export default function PlayerHomeGamesHub() {
             <div className="cmd-panel cmd-corner-lights p-6 w-full max-w-md">
               <span className="cmd-light cmd-light-tl" />
               <span className="cmd-light cmd-light-br" />
-              <h3 id="home-games-join-title" className="text-lg font-bold text-white mb-4 uppercase tracking-wide">Join By Invite Code</h3>
+              <h3 id="home-games-join-title" className="text-lg font-bold text-white mb-4 uppercase tracking-wide">{tx('hg_modal_join_title', 'Join By Invite Code')}</h3>
               <p id="home-games-join-description" className="text-sm text-[#9FB3C8] mb-4">
                 Enter The Invite Code Or Club Code Shared By The Host
               </p>
@@ -647,7 +666,7 @@ export default function PlayerHomeGamesHub() {
             <div className="cmd-panel cmd-corner-lights p-6 w-full max-w-md">
               <span className="cmd-light cmd-light-tl" />
               <span className="cmd-light cmd-light-br" />
-              <h3 id="home-games-filters-title" className="text-lg font-bold text-white mb-4 uppercase tracking-wide">Filter Games</h3>
+              <h3 id="home-games-filters-title" className="text-lg font-bold text-white mb-4 uppercase tracking-wide">{tx('hg_modal_filter_title', 'Filter Games')}</h3>
 
               <div className="space-y-4">
                 <div>
