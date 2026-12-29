@@ -1058,6 +1058,9 @@ test('Phase 4 hardening: SSR page shells stay thin (ssr: false), .vercelignore r
   const bridgeSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.jsx'), 'utf8');
   assert.doesNotMatch(bridgeSrc, /100%\s+Free/i);
   assert.doesNotMatch(bridgeSrc, /style=\{\{/);
+  const bridgeCssSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.module.css'), 'utf8');
+  assert.match(bridgeCssSrc, /grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'GrowthContextualSeoBridge CSS grids must clamp min-content width at 320px');
+  assert.match(bridgeCssSrc, /font-size:\s*16px/, 'GrowthContextualSeoBridge input must stay 16px to prevent iOS zoom');
 
   const dirSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityDirectoryClient.jsx'), 'utf8');
   assert.match(dirSrc, /autoComplete="off"/);
