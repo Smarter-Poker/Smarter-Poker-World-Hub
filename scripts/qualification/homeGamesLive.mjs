@@ -154,6 +154,20 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
           'other players reached the new player view');
       }
     });
+    await step('Phase 5 policies, potluck, sponsored guests, and waitlist sweep respond with role boundaries', async () => {
+      const hPol = await hostDb.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} });
+      assert.ok(!hPol.error && hPol.data?.group_id === groupId && hPol.data?.is_staff === true, 'host policy read failed');
+      const pPol = await playerDb.rpc('hg_group_policy', { p_group: groupId, p_action: 'read', p_data: {} });
+      assert.ok(!pPol.error && pPol.data?.group_id === groupId && pPol.data?.is_staff === false, 'player policy read leaked staff role');
+      const pot = await hostDb.rpc('hg_potluck_manage', { p_game: gameId, p_action: 'list', p_data: {} });
+      assert.ok(!pot.error && pot.data?.ok && Array.isArray(pot.data?.items), 'potluck list failed');
+      const guests = await hostDb.rpc('hg_guest_sponsor_manage', { p_game: gameId, p_action: 'list', p_data: {} });
+      assert.ok(!guests.error && Array.isArray(guests.data?.guests), 'guest sponsor list failed');
+      const sweep = await hostDb.rpc('hg_waitlist_cascade_sweep', { p_game: gameId });
+      assert.ok(!sweep.error && sweep.data?.game_id === gameId, 'waitlist sweep failed for host');
+      const playerSweep = await playerDb.rpc('hg_waitlist_cascade_sweep', { p_game: gameId });
+      assert.ok(Boolean(playerSweep.error), 'non-staff player was allowed to run waitlist sweep');
+    });
     const tableId = await step('the game has a table', async () => {
       const list = await call(host, 'GET', `/api/home-games/tables?gameId=${gameId}`);
       assert.equal(list.status, 200, `tables returned ${list.status}: ${JSON.stringify(list.json).slice(0, 200)}`);
