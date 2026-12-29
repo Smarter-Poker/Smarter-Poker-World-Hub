@@ -73,7 +73,7 @@
  * (3479), the listed row for the same room at 7800 Kingery Hwy, Willowbrook
  * that already carries its PokerAtlas page: lowered first, as
  * docs/runbooks/pnm-local-collectors.md orders it.
- * On 2026-12-29 Red Star Social retired (TX 92 to 91), leaving 523.
+ * The 2026-12-29 live read counted 523 rooms, including 91 in Texas and 149 verified nationwide.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted

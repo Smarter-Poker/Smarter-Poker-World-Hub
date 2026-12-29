@@ -15,6 +15,7 @@ export default function MapCoverageReadout({
   onSearchArea,
   onReset,
   onRecenter,
+  onFitAll,
   overlay = true,
   verified = 0,
   approximate = 0,
@@ -59,8 +60,9 @@ export default function MapCoverageReadout({
           {error || (busy ? 'Scanning this map area' : clustering ? 'Nearby rooms grouped at this zoom' : gps ? 'Search area active' : 'Venue signals ready')}
         </p>
       </div>
-      {(areaSearchAvailable || areaScoped || onRecenter) && (
+      {(areaSearchAvailable || areaScoped || onRecenter || onFitAll) && (
         <div className="pnm-map-coverage__actions">
+          {onFitAll && <button type="button" onClick={onFitAll} style={{minHeight:44}}>Fit All Games</button>}
           {onRecenter && <button type="button" onClick={onRecenter} aria-label="Recenter On Search Area" style={{minHeight:44}}>Recenter</button>}
           {areaSearchAvailable && (
             <button type="button" onClick={onSearchArea} disabled={busy}>

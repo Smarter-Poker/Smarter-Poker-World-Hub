@@ -139,7 +139,7 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
             }}
           >
             <Link
-              href="/start"
+              href="/start/hub"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

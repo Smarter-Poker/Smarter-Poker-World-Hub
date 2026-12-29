@@ -167,10 +167,18 @@ const OFFERS = [
   {
     id: 'home-game',
     match: /home-(?:poker-)?games?(?:-|\/|$)/,
-    line: 'Set Up Your Next Home Game With A Free Account',
-    cta: 'Host A Home Game Free',
-    unlockKey: 'engaged-seo',
-    redirectPath: '/hub/home-games',
+    line: 'Plan Your Next Home Game With Club Commander',
+    cta: 'Host A Home Game',
+    unlockKey: 'home-game-host',
+    // This copy ships on every page. A contract test compares it to the
+    // current plan without importing billing or host access into _app.
+    subtitle: 'Free Player Account. Club Commander Hosting Costs $1 For The First Month, Then $49 Monthly.',
+    benefits: [
+      'Schedule Games And Manage RSVPs',
+      'Show Only A General Area On The Map',
+      'Players Contact The Host Directly For The Address',
+    ],
+    redirectPath: '/hub/commander/home-games?host=1',
   },
   {
     id: 'bankroll',

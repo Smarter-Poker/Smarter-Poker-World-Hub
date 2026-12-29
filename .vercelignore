@@ -653,3 +653,9 @@ _legacy_sql/
 /test_fetch.py
 /test_rembg.py
 /tmp_test_illinois.py
+/scripts/training-films/
+/scripts/academy-video/
+/scripts/academy-voice/
+/scripts/agent-*.sh
+/scripts/charity_*.py
+/scripts/bravo-*.py

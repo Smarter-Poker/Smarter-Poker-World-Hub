@@ -12,6 +12,7 @@ import { recordWelcomeStep } from '../../src/lib/welcomeProgress.mjs';
 import { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import useSignupReferral from '../../src/components/auth/useSignupReferral';
+import { HOME_GAME_HOST, HOME_GAME_PRICE, homeGameDestination } from '../../src/lib/home-games/signupIntent.mjs';
 import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
@@ -607,11 +608,18 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // link says is a phishing surface. See src/lib/authErrors.js.
   const [errorDetail, setErrorDetail] = useState(null);
   const [matchedRouteBOffer, setMatchedRouteBOffer] = useState(null);
+  // A referral retained from another visit still gets credited by referralEntry.
+  // Only a fresh referral link takes over the Home Games signup and return.
+  const signupReturn = router.query?.redirect || router.query?.next;
+  const requestedGame = typeof signupReturn === 'string' && signupReturn.includes('home-games')
+    ? homeGameDestination(signupReturn)
+    : null;
+  const homeGameIntent = requestedGame && !linkedSignupReferral(router.query) ? requestedGame : null;
   const rawClubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
   const resolvedOfferFromQuery = normalizeKingsClubAdOffer(
     Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer,
   );
-  const clubReferral = rawClubReferral
+  const clubReferral = rawClubReferral && !homeGameIntent
     ? {
         ...rawClubReferral,
         adOffer: normalizeKingsClubAdOffer(rawClubReferral.adOffer) || matchedRouteBOffer || resolvedOfferFromQuery || null,
@@ -1000,7 +1008,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         const completedDest = enrollment.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(enrollment.next)
           ? enrollment.next
           : socialNext;
-        if (completedClubRef) {
+        if (completedClubRef && !homeGameIntent) {
           const completedClubTitle = completedClubRef.clubName || clubDisplayName || 'Kings Club';
           const completedHostLabel = completedClubRef.inviterName && completedClubRef.alias && completedClubRef.inviterName.toLowerCase() !== completedClubRef.alias.toLowerCase()
             ? `${completedClubRef.inviterName} (${completedClubRef.alias})`
@@ -1164,6 +1172,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     }) || `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`
   );
   const signupContinueNext = (invitePath, metadata = null) => {
+    if (homeGameIntent && getSafeRedirect() === homeGameIntent) return homeGameIntent;
     const referral = signupHasReferral(metadata);
     return defaultSignupNext({
       firstTouch: firstTouchMetadata(),
@@ -1176,7 +1185,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const buildCallbackUrl = () => {
     const base = `${window.location.origin}/auth/callback`;
     const parts = [];
-    const target = getSafeRedirect();
+    const target = requestedGame && !homeGameIntent && rawClubReferral ? null : getSafeRedirect();
     if (target) parts.push(`next=${encodeURIComponent(target)}`);
     const rawUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
     const rawSrc = Array.isArray(router.query?.src) ? router.query.src[0] : router.query?.src;
@@ -2693,20 +2702,27 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           title={
             clubReferral
               ? (formStep === 1 ? `Join ${clubDisplayName} On Smarter.Poker` : `Step 2: Join ${clubDisplayName}`)
-              : (formStep === 1 ? (campaignCopy?.headline || 'Create Free Account') : 'Profile Details')
+              : (formStep === 1 ? ((!homeGameIntent && campaignCopy?.headline) || 'Create Free Account') : 'Profile Details')
           }
           step={formStep}
         >
+          {homeGameIntent && rawClubReferral && (
+            <p className="bridge-feedback">Your {rawClubReferral.clubName || 'Club'} Referral Remains Linked. You Will Return To Home Games.</p>
+          )}
           <RedditWelcomeBanner show={redditOffer} />
           {!clubReferral && !redditOffer && !socialStep && formStep === 1 && (() => {
             const rawSrc = String(Array.isArray(router.query?.src) ? router.query.src[0] : (router.query?.src || '')).toLowerCase();
             const rawUnlock = String(Array.isArray(router.query?.unlock) ? router.query.unlock[0] : (router.query?.unlock || '')).toLowerCase();
             const key = rawUnlock || rawSrc;
-            if (!key) return null;
+            if (!key && !homeGameIntent) return null;
             let badge = 'Free Smarter.Poker Account';
             let headline = 'Unlock Your Free Poker Tools & 500 Free Diamonds';
             let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
-            if (key.includes('kings-club')) {
+            if (homeGameIntent) {
+              badge = 'Club Commander Home Games';
+              headline = homeGameIntent === HOME_GAME_HOST ? 'Host A Home Game' : 'Continue To Home Games';
+              subline = homeGameIntent === HOME_GAME_HOST ? HOME_GAME_PRICE : 'Maps Show A General Area Only. Contact The Host Directly For The Address.';
+            } else if (key.includes('kings-club')) {
               badge = 'KINGS CLUB Access';
               headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';
               subline = 'Finish Your Free Account Below To Enter Live Cash & Tournament Tables.';
@@ -2817,12 +2833,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               </p>
             </div>
           )}
-          {formStep === 1 && !clubReferral && campaignCopy && !router.query?.unlock && (
+          {formStep === 1 && !clubReferral && !homeGameIntent && campaignCopy && !router.query?.unlock && (
             <p className="bridge-feedback" data-testid="signup-campaign-context">
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
             </p>
           )}
-          {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
+          {!homeGameIntent && router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
           {prefillApplied && formStep === 1 && (
             <div className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">

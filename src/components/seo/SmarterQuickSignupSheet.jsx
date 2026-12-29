@@ -481,25 +481,27 @@ export default function SmarterQuickSignupSheet() {
         </h2>
         <p className={styles.sheetSubtitle}>{payload.subtitle}</p>
 
-        <div
-          data-testid="quick-signup-welcome-offer"
-          style={{
-            margin: '0 0 12px',
-            padding: '8px 12px',
-            borderRadius: 0,
-            border: '1px solid #3a7fbd',
-            background: 'linear-gradient(180deg, #10355d 0%, #071b33 100%)',
-            boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.32)',
-            color: '#f2f7ff',
-            fontSize: 12.5,
-            fontWeight: 700,
-            letterSpacing: '0.02em',
-            lineHeight: 1.35,
-          }}
-        >
-          <span style={{ color: '#86daff', marginRight: 6 }} aria-hidden="true">▸</span>
-          <span>{welcomeOfferCopy}</span>
-        </div>
+        {payload.unlockKey !== 'home-game-host' && (
+          <div
+            data-testid="quick-signup-welcome-offer"
+            style={{
+              margin: '0 0 12px',
+              padding: '8px 12px',
+              borderRadius: 0,
+              border: '1px solid #3a7fbd',
+              background: 'linear-gradient(180deg, #10355d 0%, #071b33 100%)',
+              boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.32)',
+              color: '#f2f7ff',
+              fontSize: 12.5,
+              fontWeight: 700,
+              letterSpacing: '0.02em',
+              lineHeight: 1.35,
+            }}
+          >
+            <span style={{ color: '#86daff', marginRight: 6 }} aria-hidden="true">▸</span>
+            <span>{welcomeOfferCopy}</span>
+          </div>
+        )}
 
         <ul className={styles.unlockBenefits} style={{ gridTemplateColumns: '1fr' }}>
           {payload.benefits.map((item) => (
@@ -708,24 +710,28 @@ export default function SmarterQuickSignupSheet() {
           </Link>
         </div>
 
-        <div
-          className={styles.sheetTrustStrip}
-          aria-label="Live Platform Social Proof"
-          data-testid="quick-signup-live-proof"
-          style={{ borderColor: '#2c5278', color: '#86daff' }}
-        >
-          <span>{`${socialProof.verifiedRooms.toLocaleString()} Listed Poker Rooms`}</span>
-          {socialProof.liveTables ? (
-            <span>{`${socialProof.liveTables.toLocaleString()} Live Tables Running`}</span>
-          ) : null}
-          <span>{`${socialProof.gtoGames} GTO Training Games`}</span>
-        </div>
+        {payload.unlockKey !== 'home-game-host' && (
+          <>
+            <div
+              className={styles.sheetTrustStrip}
+              aria-label="Live Platform Social Proof"
+              data-testid="quick-signup-live-proof"
+              style={{ borderColor: '#2c5278', color: '#86daff' }}
+            >
+              <span>{`${socialProof.verifiedRooms.toLocaleString()} Listed Poker Rooms`}</span>
+              {socialProof.liveTables ? (
+                <span>{`${socialProof.liveTables.toLocaleString()} Live Tables Running`}</span>
+              ) : null}
+              <span>{`${socialProof.gtoGames} GTO Training Games`}</span>
+            </div>
 
-        <div className={styles.sheetTrustStrip} aria-label="Account Guarantees">
-          <span>Free Account</span>
-          <span>No Credit Card</span>
-          <span>10-Second Setup</span>
-        </div>
+            <div className={styles.sheetTrustStrip} aria-label="Account Guarantees">
+              <span>Free Account</span>
+              <span>No Credit Card</span>
+              <span>10-Second Setup</span>
+            </div>
+          </>
+        )}
 
         <p className={styles.sheetSignInRow}>
           Already Have An Account?{' '}

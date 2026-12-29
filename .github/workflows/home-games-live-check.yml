@@ -36,6 +36,11 @@ on:
         type: boolean
         default: false
 
+      fresh_walkthrough:
+        description: With identity_setup, use the separate walkthrough pair (created once and reused on rerun)
+        type: boolean
+        default: false
+
 permissions:
   contents: read
   issues: write
@@ -61,7 +66,17 @@ jobs:
        contains(github.event.deployment_status.environment_url, '.vercel.app'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      HOME_GAMES_QA_JOURNEY: ${{ github.event_name == 'workflow_dispatch' && inputs.fresh_walkthrough && '1' || '0' }}
     steps:
+      - name: Require explicit setup on main for the walkthrough
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.fresh_walkthrough &&
+          (!inputs.identity_setup || github.ref != 'refs/heads/main')
+        run: |
+          echo 'Use identity_setup on main for the account walkthrough.'
+          exit 1
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -118,6 +133,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/home-games-live"
           node .served/qualification/homeGamesLive.mjs "$RUNNER_TEMP/home-games-sessions.json"
+
+      - name: Check the private host and member screens on production
+        if: env.HOME_GAMES_QA_JOURNEY == '1'
+        run: node scripts/qualification/homeGamesJourney.mjs
 
       - name: Forget the sessions
         if: always()

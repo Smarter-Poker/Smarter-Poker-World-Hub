@@ -282,3 +282,16 @@ test('a social signup records its referral at the begin step, and a database ref
     assert.deepEqual((await begin(null)).calls, []);
     assert.deepEqual((await begin({ kind: 'arena', code: 'abc23456', playerNumber: '1' })).calls, []);
 });
+
+test('a retained club referral preserves the game and onboarding step without widening redirect scope', () => {
+    for (const game of ['/hub/commander/home-games?host=1', '/hub/commander/home-games?join=1', '/hub/home-games/oak-lawn', '/hub/commander/home-games/a1']) {
+        assert.equal(account.referralDestination(game, club), game);
+        const phone = '/hub/verify-phone?welcome=1&next=' + encodeURIComponent(game);
+        assert.equal(account.referralDestination(phone, club), phone);
+        assert.equal(account.referralDestination('/hub/welcome?next=' + encodeURIComponent(game), club), phone);
+        assert.equal(linkedSignupReferral({ redirect: game, invite: club.code }).code, club.code);
+    }
+    for (const path of ['//hub/home-games', '/hub/home-games/..', '/hub/home-games?next=//bad', '/hub/commander/home-games?host=1&redirect=//bad']) {
+        assert.equal(account.referralDestination(path, club), club.joinPath);
+    }
+});
