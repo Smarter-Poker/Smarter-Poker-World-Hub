@@ -202,7 +202,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
           href="/hub/training?source=home_game_hand_review"
           style={{ display: 'inline-flex', alignItems: 'center', minHeight: 38, padding: '0 12px', borderRadius: 8, background: '#0f2744', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, fontSize: 12.5, textDecoration: 'none' }}
         >
-          Review Tonight&apos;s Hand In JARVIS
+          Review Tonight&apos;S Hand In JARVIS
         </a>
         {isMember && currentUserId && (
           <button

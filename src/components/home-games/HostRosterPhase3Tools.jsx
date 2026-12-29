@@ -88,7 +88,7 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
             }}
             style={{ flex: '1 1 160px', minHeight: 38, padding: '0 8px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           >
-            <option value="">Select member…</option>
+            <option value="">Select Member…</option>
             {(members || []).map((m) => (
               <option key={m.user_id || m.id} value={m.user_id || m.id}>
                 {m.display_name || m.name || 'Member'}{notesMap[m.user_id || m.id]?.vip_regular ? ' [VIP]' : ''}
@@ -178,12 +178,12 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
           Local Players Looking For A Game ({groupCity || 'Your Area'})
         </div>
         {localRequests.length === 0 ? (
-          <div style={{ fontSize: 12, color: '#94a3b8' }}>No open local requests in this area yet.</div>
+          <div style={{ fontSize: 12, color: '#94a3b8' }}>No Open Local Requests In This Area Yet.</div>
         ) : (
           <div style={{ fontSize: 12, color: '#cbd5e1' }}>
             {localRequests.slice(0, 5).map((r) => (
               <div key={r.id} style={{ marginBottom: 4 }}>
-                • {r.city}, {r.state} - {r.game_type} ({r.stakes}) on {r.preferred_day}{r.notes ? `: ${r.notes}` : ''}
+                • {r.city}, {r.state} - {r.game_type} ({r.stakes}) On {r.preferred_day}{r.notes ? `: ${r.notes}` : ''}
               </div>
             ))}
           </div>

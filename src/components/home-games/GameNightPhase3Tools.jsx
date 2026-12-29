@@ -204,13 +204,13 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
 
       {dryRun && (
         <div role="status" style={{ padding: 10, marginBottom: 12, borderRadius: 8, background: 'rgba(2,132,199,0.2)', border: '1px solid #38bdf8', fontSize: 12.5 }}>
-          Dry-Run Sandbox Active: Practicing on 6 sample players. Zero notifications sent and zero real records modified.
+          Dry-Run Sandbox Active: Practicing On 6 Sample Players. Zero Notifications Sent And Zero Real Records Modified.
         </div>
       )}
 
       {quietNow && (
         <div style={{ padding: 8, marginBottom: 12, borderRadius: 8, background: 'rgba(15,39,68,0.8)', border: '1px solid rgba(148,163,184,0.35)', fontSize: 12, color: '#cbd5e1' }}>
-          Quiet Hours Active ({roomTz}, 10 PM - 8 AM): Non-urgent player nudges will be queued until morning.
+          Quiet Hours Active ({roomTz}, 10 PM - 8 AM): Non-Urgent Player Nudges Will Be Queued Until Morning.
         </div>
       )}
 
@@ -220,7 +220,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
           Draw Random Seats
         </button>
         <button type="button" onClick={handleCopySheet} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
-          Copy Tonight&apos;s Sheet
+          Copy Tonight&apos;S Sheet
         </button>
         <button type="button" onClick={handleDownloadRecap} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
           Download 9:16 Night Recap
@@ -320,7 +320,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
             onChange={(e) => setSubhostId(e.target.value)}
             style={{ flex: '1 1 180px', minHeight: 38, padding: '0 10px', borderRadius: 8, background: '#050d1a', color: '#fff', border: '1px solid rgba(148,163,184,0.35)' }}
           >
-            <option value="">Choose approved member…</option>
+            <option value="">Choose Approved Member…</option>
             {activeRoster.map((m) => (
               <option key={m.id} value={m.id}>{m.name}</option>
             ))}
@@ -331,7 +331,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
         </div>
         {subhosts.length > 0 && (
           <div style={{ fontSize: 12, color: '#7dd3fc', marginTop: 4 }}>
-            Active Sub-Hosts: {subhosts.length} (auto-reverts after expiry)
+            Active Sub-Hosts: {subhosts.length} (Auto-Reverts After Expiry)
           </div>
         )}
       </div>
@@ -353,7 +353,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
         </div>
         {jarvisDraft && (
           <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: '#0c1d36', fontSize: 12.5 }}>
-            <strong>Review Draft (Not Sent):</strong> {jarvisDraft.day} at {jarvisDraft.startTime} · {jarvisDraft.gameType} ({jarvisDraft.stakes}) · {jarvisDraft.maxPlayers} seats
+            <strong>Review Draft (Not Sent):</strong> {jarvisDraft.day} At {jarvisDraft.startTime} · {jarvisDraft.gameType} ({jarvisDraft.stakes}) · {jarvisDraft.maxPlayers} Seats
             {jarvisDraft.earlyAccessForVipRegulars ? ' · Regulars-First Early Access Wave' : ''}
           </div>
         )}
