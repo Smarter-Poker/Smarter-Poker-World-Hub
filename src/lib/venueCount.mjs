@@ -73,7 +73,7 @@
  * (3479), the listed row for the same room at 7800 Kingery Hwy, Willowbrook
  * that already carries its PokerAtlas page: lowered first, as
  * docs/runbooks/pnm-local-collectors.md orders it.
- * The 2026-12-29 live read counted 522 rooms after SAHARA retired, including 91 in Texas and 148 verified nationwide.
+ * The 2026-12-29 live read after the SAHARA retirement counted 522 rooms, 35 in Nevada and 148 verified nationwide.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted
@@ -204,10 +204,10 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 417;
-export const VENUES_SPREADING_PLO = 173;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 95;
-export const VENUES_SPREADING_MIXED = 36;
+export const VENUES_SPREADING_NLH = 419;
+export const VENUES_SPREADING_PLO = 174;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 97;
+export const VENUES_SPREADING_MIXED = 38;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({
