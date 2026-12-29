@@ -1,0 +1,1176 @@
+/**
+ * 7th Acquisition Vertical: Free Bar, Pub & Tavern Poker League Suite
+ * ============================================================================
+ * Route: /start/bar-league
+ *
+ * Interactive Pub & Bar Poker League Planner powered by `calculateBarLeaguePlan`:
+ *  - Bar Manager F&B Revenue & Patron Tab ROI Pitch Card
+ *  - 2.5-Hour Fast Pub Poker Blind Schedule + Top-10 Season Points Scale
+ *  - 2-Step Progressive Capture (`vertical: 'bar_leagues'`), saving `captureToken`
+ *    into `localStorage` (`sp_host_token_<code>`) for instant Wireless Host Remote
+ *  - Direct launch links to `/tv/[code]`, `/league/[code]`, and `/table-tent/[code]`
+ */
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
+import {
+  buildGroupChatInviteLinks,
+  buildGrowthToolJsonLd,
+  calculateBarLeaguePlan,
+  normalizeGrowthLang,
+  resolveGrowthAttributionUtms,
+} from '../../../lib/growth/pokerLeadEngine.mjs';
+import { renderQrSvgString } from '../../../lib/growth/qrSvg.mjs';
+
+const LANG_OPTIONS = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Espanol' },
+  { code: 'pt', label: 'Portugues' },
+];
+
+const BAR_FAQS = [
+  {
+    question: 'How Do Free-To-Play Bar And Pub Poker Leagues Generate Revenue For Sports Bars?',
+    answer: 'A 28-Player Free Pub Poker Night Keeps Patrons Seated For 2.5 Hours Ordering Food And Drinks On Slower Weeknights Like Tuesday Or Wednesday, Driving Predictable Repeat Bar Tab Sales.',
+  },
+  {
+    question: 'Can The Tournament Director Control The Bar TV Clock From A Smartphone Behind The Bar?',
+    answer: 'Yes. Unlocking Your League Saves Your Host Token So You Can Pause Blinds, Balance Tables, Add Knockouts, And Record Season Standings Wirelessly From Your Phone.',
+  },
+];
+
+export default function StartBarLeaguePage() {
+  const router = useRouter();
+  const mountedAtRef = useRef(Date.now());
+  const [lang, setLang] = useState('en');
+  const [honeypot, setHoneypot] = useState('');
+
+  // Interactive Pub & Bar League Planner State
+  const [venuesCount, setVenuesCount] = useState(2);
+  const [nightsPerWeek, setNightsPerWeek] = useState(2);
+  const [avgPlayersPerNight, setAvgPlayersPerNight] = useState(28);
+  const [seasonWeeks, setSeasonWeeks] = useState(10);
+  const [nightlyBarGiftCard, setNightlyBarGiftCard] = useState(75);
+  const [championshipPrizePool, setChampionshipPrizePool] = useState(1000);
+  const [avgPatronSpendUsd, setAvgPatronSpendUsd] = useState(32);
+
+  // 2-Step Progressive Capture State
+  const [leagueName, setLeagueName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [smsOptIn, setSmsOptIn] = useState(true);
+  const [step1Loading, setStep1Loading] = useState(false);
+  const [step1Error, setStep1Error] = useState('');
+  const [emailSuggestion, setEmailSuggestion] = useState('');
+
+  const [captureToken, setCaptureToken] = useState('');
+  const [tableCode, setTableCode] = useState('');
+  const [unlocked, setUnlocked] = useState(false);
+
+  const [displayName, setDisplayName] = useState('');
+  const [city, setCity] = useState('');
+  const [stateCode, setStateCode] = useState('');
+  const [step2Loading, setStep2Loading] = useState(false);
+  const [step2Saved, setStep2Saved] = useState(false);
+  const [step2Error, setStep2Error] = useState('');
+
+  const isEs = lang === 'es';
+  const isPt = lang === 'pt';
+  const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    setLang(normalizeGrowthLang(router.query.lang));
+    if (typeof router.query.city === 'string' && router.query.city.trim()) {
+      setCity(router.query.city.trim());
+    }
+  }, [router.isReady, router.query.lang, router.query.city]);
+
+  const plan = useMemo(
+    () =>
+      calculateBarLeaguePlan({
+        venuesCount,
+        nightsPerWeek,
+        avgPlayersPerNight,
+        seasonWeeks,
+        nightlyBarGiftCard,
+        championshipPrizePool,
+        avgPatronSpendUsd,
+      }),
+    [
+      venuesCount,
+      nightsPerWeek,
+      avgPlayersPerNight,
+      seasonWeeks,
+      nightlyBarGiftCard,
+      championshipPrizePool,
+      avgPatronSpendUsd,
+    ]
+  );
+
+  const activeCode = tableCode || 'BL-PUB01';
+
+  const qrSvg = useMemo(() => {
+    try {
+      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}`, {
+        margin: 3,
+        pixelSize: 156,
+        darkColor: '#070b14',
+        lightColor: '#ffffff',
+      });
+    } catch {
+      return '';
+    }
+  }, [activeCode]);
+
+  const inviteLinks = useMemo(
+    () =>
+      buildGroupChatInviteLinks({
+        tableCode: activeCode,
+        title: leagueName.trim() || 'Tuesday Night Pub Poker League',
+        seatsTaken: 1,
+        maxSeats: plan.avgPlayersPerNight,
+      }),
+    [activeCode, leagueName, plan.avgPlayersPerNight]
+  );
+
+  const preservedBackHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (router.isReady) {
+      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+        const val = router.query[k];
+        if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
+      }
+    }
+    if (lang === 'es' || lang === 'pt') params.set('lang', lang);
+    const qs = params.toString();
+    return qs ? `/start/hub?${qs}` : '/start/hub';
+  }, [router.isReady, router.query, lang]);
+
+  const selectLanguage = (nextCode) => {
+    const norm = normalizeGrowthLang(nextCode);
+    setLang(norm);
+    if (!router.isReady) return;
+    const nextQuery = { ...router.query };
+    if (norm === 'es' || norm === 'pt') nextQuery.lang = norm;
+    else delete nextQuery.lang;
+    router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true });
+  };
+
+  const handleStep1Submit = async (e) => {
+    e.preventDefault();
+    setStep1Loading(true);
+    setStep1Error('');
+    setEmailSuggestion('');
+    try {
+      const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const utms = resolveGrowthAttributionUtms({
+        query: router.query,
+        firstTouch: firstTouchMetadata(),
+      });
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 1,
+          vertical: 'bar_leagues',
+          roleType: 'bar_league_director',
+          organizationName: leagueName.trim() || undefined,
+          email,
+          phone,
+          smsOptIn,
+          onlineOptIn: true,
+          ref,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+          city: city || undefined,
+          state: stateCode || undefined,
+          maxSeats: plan.avgPlayersPerNight,
+          language: lang,
+          landingPath: router.asPath || '/start/bar-league',
+          ...utms,
+          toolConfig: {
+            venuesCount: plan.venuesCount,
+            nightsPerWeek: plan.nightsPerWeek,
+            avgPlayersPerNight: plan.avgPlayersPerNight,
+            seasonWeeks: plan.seasonWeeks,
+            nightlyBarGiftCard: plan.nightlyBarGiftCard,
+            championshipPrizePool: plan.championshipPrizePool,
+            avgPatronSpendUsd: plan.avgPatronSpendUsd,
+            estimatedSeasonBarRevenue: plan.estimatedSeasonBarRevenue,
+            blindLevels: plan.blindLevels,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        if (data.suggestion) setEmailSuggestion(data.suggestion);
+        setStep1Error(data.error || 'Please Enter A Valid League Director Email Or Mobile Number.');
+        return;
+      }
+      const nextToken = data.captureToken || '';
+      const nextCode = data.tableCode || '';
+      setCaptureToken(nextToken);
+      setTableCode(nextCode);
+      setUnlocked(true);
+      if (typeof window !== 'undefined' && nextToken && nextCode) {
+        try {
+          window.localStorage.setItem(`sp_host_token_${nextCode}`, nextToken);
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      setStep1Error('Network Error Unlocking Bar League Suite.');
+    } finally {
+      setStep1Loading(false);
+    }
+  };
+
+  const handleStep2Submit = async (e) => {
+    e.preventDefault();
+    if (!captureToken) return;
+    setStep2Loading(true);
+    setStep2Error('');
+    try {
+      const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step: 2,
+          captureToken,
+          roleType: 'bar_league_director',
+          displayName,
+          organizationName: leagueName.trim() || 'Pub Poker Season League',
+          city,
+          state: stateCode,
+          tableCount: plan.tablesPerNight,
+          expectedPlayers: plan.avgPlayersPerNight,
+          durationHours: 2.5,
+          recurrenceRule: 'weekly',
+          maxSeats: plan.avgPlayersPerNight,
+          dealerReferralCode,
+          honeypot,
+          website_url: honeypot,
+          elapsedMs: Date.now() - mountedAtRef.current,
+          toolConfig: {
+            venuesCount: plan.venuesCount,
+            nightsPerWeek: plan.nightsPerWeek,
+            avgPlayersPerNight: plan.avgPlayersPerNight,
+            seasonWeeks: plan.seasonWeeks,
+            estimatedSeasonBarRevenue: plan.estimatedSeasonBarRevenue,
+            blindLevels: plan.blindLevels,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setStep2Error(data.error || 'Could Not Save Bar League Venue Profile.');
+        return;
+      }
+      if (data.tableCode) {
+        setTableCode(data.tableCode);
+        if (typeof window !== 'undefined' && captureToken) {
+          try {
+            window.localStorage.setItem(`sp_host_token_${data.tableCode}`, captureToken);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      setStep2Saved(true);
+    } catch {
+      setStep2Error('Connection Error Saving Bar League Details.');
+    } finally {
+      setStep2Loading(false);
+    }
+  };
+
+  const pageTitle = tr(
+    'Free Bar & Pub Poker League Software | Smarter.Poker',
+    'Software Gratis Para Ligas De Poker En Bares | Smarter.Poker',
+    'Software Gratis Para Ligas De Poker Em Bares | Smarter.Poker'
+  );
+  const pageDesc = tr(
+    'Run Free 2.5-Hour Bar And Pub Poker Leagues With 4K Smart TV Blind Clocks, Door QR Seat Check-Ins, Bar Manager F&B Revenue Projections, And Multi-Week Season Standings.',
+    'Organiza Ligas De Poker En Bares Con Reloj De 2.5 Horas Para TV, Check-In QR En Puerta, Proyeccion De Consumo Para El Bar Y Ranking De Temporada.',
+    'Organize Ligas De Poker Em Bares Com Relogio De 2.5 Horas Na TV, Check-In QR, Projecao De Receita Para O Bar E Ranking De Temporada.'
+  );
+
+  const jsonLd = useMemo(
+    () =>
+      buildGrowthToolJsonLd({
+        name: 'Smarter.Poker Free Bar & Pub Poker League Suite',
+        description: pageDesc,
+        canonicalPath: '/start/bar-league',
+        faqs: BAR_FAQS,
+      }),
+    [pageDesc]
+  );
+
+  const roiMultiple =
+    plan.totalSeasonPrizeCost > 0
+      ? Math.round((plan.estimatedSeasonBarRevenue / plan.totalSeasonPrizeCost) * 10) / 10
+      : 0;
+
+  return (
+    <>
+
+      <div
+        style={{
+          minHeight: '100vh',
+          background:
+            'radial-gradient(circle at top left, rgba(16, 185, 129, 0.15), transparent 44%), radial-gradient(circle at top right, rgba(56, 189, 248, 0.13), transparent 42%), #070b14',
+          color: '#f8fafc',
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+          padding: '20px 16px 64px',
+        }}
+      >
+        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+          <header
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+              paddingBottom: '18px',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            }}
+          >
+            <Link
+              href={preservedBackHref}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: '48px',
+                color: '#34d399',
+                textDecoration: 'none',
+                fontWeight: 800,
+                fontSize: '15px',
+              }}
+            >
+              <span>{tr('<- All 7 Poker Event Verticals', '<- Todas Las Herramientas', '<- Todas As Ferramentas')}</span>
+            </Link>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <Link
+                href="/start/casino-vendor"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '42px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                }}
+              >
+                Multi-Table Fleet Sizing
+              </Link>
+
+              <div
+                role="group"
+                aria-label="Select Language"
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  background: '#111827',
+                  padding: '3px',
+                  gap: '4px',
+                }}
+              >
+                {LANG_OPTIONS.map((opt) => {
+                  const active = lang === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => selectLanguage(opt.code)}
+                      style={{
+                        minHeight: '38px',
+                        padding: '0 11px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        background: active ? '#00d4ff' : 'transparent',
+                        color: active ? '#070b14' : '#cbd5e1',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </header>
+
+          {/* HERO */}
+          <section style={{ padding: '26px 0 18px' }}>
+            <div
+              style={{
+                display: 'inline-block',
+                padding: '5px 12px',
+                borderRadius: '999px',
+                background: 'rgba(16, 185, 129, 0.15)',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                color: '#34d399',
+                fontSize: '12px',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                marginBottom: '12px',
+              }}
+            >
+              {tr(
+                'No-Cost Pub, Sports Bar & Brewery Poker League OS',
+                'Suite Sin Costo Para Ligas De Poker En Bares',
+                'Suite Sem Custo Para Ligas De Poker Em Bares'
+              )}
+            </div>
+
+            <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(26px, 4.4vw, 38px)', fontWeight: 900 }}>
+              {tr(
+                'Free 2.5-Hour Bar Poker Blind Clock, Door QR Check-In & Season Leaderboard',
+                'Reloj De 2.5 Horas Para Bares, Check-In QR Y Ranking De Temporada',
+                'Relogio De 2.5 Horas Para Bares, Check-In QR E Ranking De Temporada'
+              )}
+            </h1>
+
+            <p style={{ margin: 0, color: '#cbd5e1', fontSize: '15.5px', lineHeight: 1.55, maxWidth: '820px' }}>
+              {tr(
+                'Pitch Sports Bars With Real Food & Beverage Tab Projections, Cast A 4K TV Blind Clock With Rotating Sponsor Signage, And Track Multi-Week Season Points Automatically.',
+                'Presenta Proyecciones De Ventas De Alimentos Y Bebidas A Gerentes De Bares, Proyecta El Reloj En TV 4K Y Calcula El Ranking De Temporada.',
+                'Apresente Projecoes De Consumo Para Donos De Bares, Exiba O Relogio Em TV 4K E Acompanhe O Ranking Da Temporada Automaticamente.'
+              )}
+            </p>
+          </section>
+
+          {/* BAR MANAGER F&B REVENUE PROJECTION PITCH CARD */}
+          <section
+            aria-label="Bar Manager Food And Beverage Revenue Pitch Card"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+              gap: '14px',
+              marginBottom: '22px',
+            }}
+          >
+            <div
+              style={{
+                background: 'rgba(16, 185, 129, 0.12)',
+                border: '1px solid rgba(16, 185, 129, 0.42)',
+                borderRadius: '16px',
+                padding: '18px',
+              }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                Projected Season Bar F&B Sales
+              </div>
+              <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
+                {`$${plan.estimatedSeasonBarRevenue.toLocaleString()}`}
+              </div>
+              <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '3px' }}>
+                {`${plan.totalPlayerCheckIns.toLocaleString()} Check-Ins x $${plan.avgPatronSpendUsd} Avg Tab`}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                borderRadius: '16px',
+                padding: '18px',
+              }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                Estimated Nightly Bar Ring
+              </div>
+              <div style={{ fontSize: '30px', fontWeight: 900, color: '#ffffff', marginTop: '4px' }}>
+                {`$${plan.estimatedNightlyBarSales.toLocaleString()} / Night`}
+              </div>
+              <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '3px' }}>
+                {`${plan.avgPlayersPerNight} Patrons Across ${plan.tablesPerNight} Tables`}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: '#111827',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                borderRadius: '16px',
+                padding: '18px',
+              }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
+                Season Gift Card & Prize Budget
+              </div>
+              <div style={{ fontSize: '28px', fontWeight: 900, color: '#f8fafc', marginTop: '4px' }}>
+                {`$${plan.totalSeasonPrizeCost.toLocaleString()}`}
+              </div>
+              <div style={{ fontSize: '12px', color: '#34d399', fontWeight: 800, marginTop: '3px' }}>
+                {roiMultiple > 0 ? `${roiMultiple}x Gross Bar Tab Return Vs. Prizes` : '100% Free-To-Play Format'}
+              </div>
+            </div>
+          </section>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: '22px',
+              alignItems: 'start',
+            }}
+          >
+            {/* LEFT: INTERACTIVE BAR LEAGUE & F&B REVENUE PLANNER */}
+            <section
+              style={{
+                background: '#111827',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                borderRadius: '18px',
+                padding: '22px',
+                display: 'grid',
+                gap: '14px',
+              }}
+            >
+              <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800 }}>
+                1. Configure Venue Schedule & Bar Manager Revenue Pitch
+              </h2>
+
+              <div>
+                <label htmlFor="bl-name" style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#38bdf8', marginBottom: '5px' }}>
+                  Bar Poker League Or Host Tavern Name
+                </label>
+                <input
+                  id="bl-name"
+                  type="text"
+                  value={leagueName}
+                  onChange={(e) => setLeagueName(e.target.value)}
+                  placeholder="Lone Star Craft House Poker League"
+                  style={{
+                    width: '100%',
+                    minHeight: '46px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: '#070b14',
+                    color: '#ffffff',
+                    padding: '0 14px',
+                    fontSize: '16px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
+                    <label htmlFor="bl-venues">Host Bar Venues</label>
+                    <span style={{ color: '#34d399', fontWeight: 900 }}>{plan.venuesCount}</span>
+                  </div>
+                  <input
+                    id="bl-venues"
+                    type="range"
+                    min="1"
+                    max="25"
+                    value={venuesCount}
+                    onChange={(e) => setVenuesCount(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                  />
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
+                    <label htmlFor="bl-nights">Nights / Week</label>
+                    <span style={{ color: '#38bdf8', fontWeight: 900 }}>{plan.nightsPerWeek}</span>
+                  </div>
+                  <input
+                    id="bl-nights"
+                    type="range"
+                    min="1"
+                    max="7"
+                    value={nightsPerWeek}
+                    onChange={(e) => setNightsPerWeek(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#00d4ff', cursor: 'pointer' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
+                    <label htmlFor="bl-players">Players / Night</label>
+                    <span style={{ color: '#34d399', fontWeight: 900 }}>
+                      {`${plan.avgPlayersPerNight} (${plan.tablesPerNight}T)`}
+                    </span>
+                  </div>
+                  <input
+                    id="bl-players"
+                    type="range"
+                    min="9"
+                    max="108"
+                    step="3"
+                    value={avgPlayersPerNight}
+                    onChange={(e) => setAvgPlayersPerNight(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#10b981', cursor: 'pointer' }}
+                  />
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
+                    <label htmlFor="bl-weeks">Season Weeks</label>
+                    <span style={{ color: '#38bdf8', fontWeight: 900 }}>{`${plan.seasonWeeks} Wks`}</span>
+                  </div>
+                  <input
+                    id="bl-weeks"
+                    type="range"
+                    min="4"
+                    max="26"
+                    value={seasonWeeks}
+                    onChange={(e) => setSeasonWeeks(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#00d4ff', cursor: 'pointer' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label htmlFor="bl-spend" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                    Avg Bar Tab ($)
+                  </label>
+                  <input
+                    id="bl-spend"
+                    type="number"
+                    min="10"
+                    max="250"
+                    value={avgPatronSpendUsd}
+                    onChange={(e) => setAvgPatronSpendUsd(Number(e.target.value))}
+                    style={{
+                      width: '100%',
+                      minHeight: '42px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: '#070b14',
+                      color: '#ffffff',
+                      padding: '0 10px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="bl-gift" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                    Nightly Tab Prize ($)
+                  </label>
+                  <input
+                    id="bl-gift"
+                    type="number"
+                    min="0"
+                    max="2000"
+                    value={nightlyBarGiftCard}
+                    onChange={(e) => setNightlyBarGiftCard(Number(e.target.value))}
+                    style={{
+                      width: '100%',
+                      minHeight: '42px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: '#070b14',
+                      color: '#ffffff',
+                      padding: '0 10px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="bl-champ" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}>
+                    Season Finale ($)
+                  </label>
+                  <input
+                    id="bl-champ"
+                    type="number"
+                    min="0"
+                    max="50000"
+                    value={championshipPrizePool}
+                    onChange={(e) => setChampionshipPrizePool(Number(e.target.value))}
+                    style={{
+                      width: '100%',
+                      minHeight: '42px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: '#070b14',
+                      color: '#ffffff',
+                      padding: '0 10px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* 2.5-HOUR PUB BLIND SCHEDULE + POINTS PREVIEW */}
+              <div
+                style={{
+                  background: '#070b14',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                }}
+              >
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399', marginBottom: '8px' }}>
+                  {`2.5-Hour Fast Pub Blind Structure (${plan.blindLevels.length} Levels x ${plan.levelMinutes}m)`}
+                </div>
+                <div style={{ maxHeight: '165px', overflowY: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+                        <th style={{ padding: '6px 8px' }}>Lvl</th>
+                        <th style={{ padding: '6px 8px' }}>SB / BB</th>
+                        <th style={{ padding: '6px 8px' }}>BBA</th>
+                        <th style={{ padding: '6px 8px' }}>Min</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {plan.blindLevels.map((lvl) => (
+                        <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                          <td style={{ padding: '6px 8px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
+                          <td style={{ padding: '6px 8px', fontWeight: 700 }}>
+                            {`${lvl.smallBlind.toLocaleString()} / ${lvl.bigBlind.toLocaleString()}`}
+                          </td>
+                          <td style={{ padding: '6px 8px', color: '#cbd5e1' }}>
+                            {lvl.ante ? lvl.ante.toLocaleString() : '-'}
+                          </td>
+                          <td style={{ padding: '6px 8px', color: '#94a3b8' }}>{`${lvl.minutes}m`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            {/* RIGHT: 2-STEP PROGRESSIVE CAPTURE + DIRECT LAUNCH LINKS */}
+            <section
+              style={{
+                background: '#111827',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                borderRadius: '18px',
+                padding: '24px 22px',
+                boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
+              }}
+            >
+              {!unlocked ? (
+                <form onSubmit={handleStep1Submit}>
+                  <input
+                    type="text"
+                    name="website_url"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    style={{ position: 'absolute', left: -9999, opacity: 0, height: 0, width: 0 }}
+                  />
+
+                  <div
+                    style={{
+                      display: 'inline-block',
+                      padding: '4px 10px',
+                      borderRadius: '8px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#34d399',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      marginBottom: '10px',
+                    }}
+                  >
+                    STEP 1 OF 2 | FREE BAR LEAGUE UNLOCK
+                  </div>
+
+                  <h2 style={{ margin: '0 0 8px', fontSize: '22px', fontWeight: 900 }}>
+                    Launch 4K Bar TV Clock, Door QR Check-In & Season Leaderboard
+                  </h2>
+
+                  <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
+                    Save Your 2.5-Hour Pub Blind Schedule, Enable Wireless Host Remote Control On Your Phone, And Print Numbered QR Table-Tents For Every Bar Table.
+                  </p>
+
+                  {step1Error && (
+                    <div
+                      role="alert"
+                      style={{
+                        background: 'rgba(248, 113, 113, 0.14)',
+                        border: '1px solid #f87171',
+                        color: '#f87171',
+                        padding: '12px 14px',
+                        borderRadius: '12px',
+                        fontSize: '14px',
+                        marginBottom: '14px',
+                      }}
+                    >
+                      <div>{step1Error}</div>
+                      {emailSuggestion && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmail(emailSuggestion);
+                            setEmailSuggestion('');
+                            setStep1Error('');
+                          }}
+                          style={{
+                            marginTop: '8px',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            borderRadius: '10px',
+                            border: '1px solid #34d399',
+                            background: 'rgba(16, 185, 129, 0.2)',
+                            color: '#34d399',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {`Did You Mean ${emailSuggestion}? Tap To Fix`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gap: '14px' }}>
+                    <div>
+                      <label htmlFor="bl-email" style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}>
+                        League Director Or Bar Manager Email
+                      </label>
+                      <input
+                        id="bl-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Director@PubPokerLeague.com"
+                        style={{
+                          width: '100%',
+                          minHeight: '48px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(255, 255, 255, 0.18)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '0 14px',
+                          fontSize: '16px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="bl-phone" style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#e2e8f0', marginBottom: '6px' }}>
+                        Or Mobile Number (For SMS Player Check-In Alerts)
+                      </label>
+                      <input
+                        id="bl-phone"
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="(555) 432-1098"
+                        style={{
+                          width: '100%',
+                          minHeight: '48px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(255, 255, 255, 0.18)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '0 14px',
+                          fontSize: '16px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
+                        minHeight: '46px',
+                        padding: '8px 12px',
+                        borderRadius: '12px',
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        cursor: 'pointer',
+                        fontSize: '13px',
+                        color: '#cbd5e1',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={smsOptIn}
+                        onChange={(e) => setSmsOptIn(e.target.checked)}
+                        style={{ width: '20px', height: '20px', accentColor: '#10b981', flexShrink: 0 }}
+                      />
+                      <span>Send Me SMS League Check-In And Waitlist Alerts (Reply STOP To Opt Out)</span>
+                    </label>
+
+                    <button
+                      type="submit"
+                      disabled={step1Loading}
+                      style={{
+                        width: '100%',
+                        minHeight: '52px',
+                        borderRadius: '14px',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #10b981, #34d399)',
+                        color: '#070b14',
+                        fontWeight: 900,
+                        fontSize: '16px',
+                        cursor: step1Loading ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {step1Loading ? 'Provisioning Bar League...' : 'Unlock Free Bar League TV Clock & Standings'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div style={{ display: 'grid', gap: '16px' }}>
+                  <div
+                    style={{
+                      background: 'rgba(16, 185, 129, 0.14)',
+                      border: '1px solid rgba(16, 185, 129, 0.45)',
+                      borderRadius: '16px',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#34d399', textTransform: 'uppercase' }}>
+                      {`BAR LEAGUE CODE LIVE | ${tableCode}`}
+                    </div>
+                    <h3 style={{ margin: '4px 0 12px', fontSize: '18px', fontWeight: 900 }}>
+                      Your 4K TV Display, Wireless Remote & Season Standings Are Ready
+                    </h3>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', marginBottom: '14px' }}>
+                      {qrSvg && (
+                        <div
+                          style={{ background: '#ffffff', padding: '8px', borderRadius: '12px', lineHeight: 0 }}
+                          dangerouslySetInnerHTML={{ __html: qrSvg }}
+                        />
+                      )}
+                      <div style={{ flex: 1, minWidth: '180px', display: 'grid', gap: '8px' }}>
+                        <Link
+                          href={`/tv/${encodeURIComponent(tableCode)}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            background: 'linear-gradient(135deg, #00d4ff, #38bdf8)',
+                            color: '#070b14',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          Open 4K Bar TV Clock Display
+                        </Link>
+
+                        <Link
+                          href={`/league/${encodeURIComponent(tableCode)}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            background: 'rgba(16, 185, 129, 0.2)',
+                            border: '1px solid #10b981',
+                            color: '#34d399',
+                            textDecoration: 'none',
+                            fontWeight: 900,
+                            fontSize: '13.5px',
+                          }}
+                        >
+                          Open Season Points Leaderboard
+                        </Link>
+
+                        <Link
+                          href={`/table-tent/${encodeURIComponent(tableCode)}?tables=${plan.tablesPerNight}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            background: '#070b14',
+                            border: '1px solid rgba(255, 255, 255, 0.18)',
+                            color: '#f8fafc',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13px',
+                          }}
+                        >
+                          {`Print Tables 1 To ${plan.tablesPerNight} QR Tent Packet`}
+                        </Link>
+
+                        <Link
+                          href={`/table-scan/${encodeURIComponent(tableCode)}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '44px',
+                            borderRadius: '10px',
+                            background: '#070b14',
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            color: '#38bdf8',
+                            textDecoration: 'none',
+                            fontWeight: 800,
+                            fontSize: '13px',
+                          }}
+                        >
+                          Open Mobile Wireless Host Remote
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <a
+                        href={inviteLinks.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          minHeight: '40px',
+                          padding: '0 14px',
+                          borderRadius: '8px',
+                          background: '#10b981',
+                          color: '#070b14',
+                          textDecoration: 'none',
+                          fontWeight: 900,
+                          fontSize: '13px',
+                        }}
+                      >
+                        Share On WhatsApp
+                      </a>
+                      <a
+                        href={inviteLinks.smsShareUrl}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          minHeight: '40px',
+                          padding: '0 14px',
+                          borderRadius: '8px',
+                          background: '#00d4ff',
+                          color: '#070b14',
+                          textDecoration: 'none',
+                          fontWeight: 900,
+                          fontSize: '13px',
+                        }}
+                      >
+                        Share Via SMS
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* STEP 2 VENUE ENRICHMENT */}
+                  <form onSubmit={handleStep2Submit} style={{ display: 'grid', gap: '10px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                      Step 2 Of 2 | Host Venue & Director Profile
+                    </div>
+                    {step2Error && (
+                      <div style={{ color: '#f87171', fontSize: '13px', fontWeight: 700 }}>{step2Error}</div>
+                    )}
+                    {step2Saved && (
+                      <div style={{ color: '#34d399', fontSize: '13px', fontWeight: 800 }}>
+                        Bar League Director & Venue Schedule Saved!
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="Tournament Director Name"
+                      aria-label="Tournament Director Name"
+                      style={{
+                        minHeight: '44px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        background: '#070b14',
+                        color: '#ffffff',
+                        padding: '0 12px',
+                        fontSize: '15px',
+                      }}
+                    />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.8fr', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="City"
+                        aria-label="City"
+                        style={{
+                          minHeight: '44px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '0 12px',
+                          fontSize: '15px',
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={stateCode}
+                        onChange={(e) => setStateCode(e.target.value)}
+                        placeholder="State"
+                        aria-label="State"
+                        style={{
+                          minHeight: '44px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
+                          background: '#070b14',
+                          color: '#ffffff',
+                          padding: '0 12px',
+                          fontSize: '15px',
+                        }}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={step2Loading}
+                      style={{
+                        minHeight: '46px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        background: '#00d4ff',
+                        color: '#070b14',
+                        fontWeight: 900,
+                        fontSize: '14.5px',
+                        cursor: step2Loading ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {step2Loading ? 'Saving...' : 'Save Bar League Venue Profile'}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </section>
+          </div>
+
+          
+        </div>
+      </div>
+    </>
+  );
+}
