@@ -34,6 +34,7 @@ export function backgroundPreferences(body) {
     const validPrice = v => v === null || (Number.isSafeInteger(v) && v >= 0 && v <= 10000000);
     const allowed = (list, options) => Array.isArray(list) && list.length <= options.length
         && list.every(item => options.includes(item));
+    if (Object.hasOwn(body, 'digest_frequency') && !['earliest','daily','weekly'].includes(body.digest_frequency)) return null;
     if (body.background_enabled !== true || body.push_enabled !== true || body.enabled !== true
         || !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180
         || (lat === 0 && lng === 0) || !Number.isInteger(radius) || radius < 1 || radius > 150
@@ -41,6 +42,7 @@ export function backgroundPreferences(body) {
         || !allowed(games, ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'])
         || !validPrice(min) || !validPrice(max) || (min !== null && max !== null && max < min)) return null;
     return { enabled: true, notify_via_push: true, center_lat: lat, center_lng: lng,
+        ...(body.digest_frequency ? {digest_frequency:body.digest_frequency} : {}),
         distance_mi: radius, days, preferred_formats: games, min_buyin: min, max_buyin: max };
 }
 
@@ -75,7 +77,7 @@ const HISTORY_LIMIT = 10;
 async function readDigestHistory(db, userId) {
     const [ledger, devices] = await Promise.all([
         db.from('pnm_follow_alert_deliveries')
-            .select('delivered_at,notification_id,alert_key')
+            .select('delivered_at,notification_id,alert_key,digest_horizon_hours')
             .eq('user_id',userId).like('alert_key','tournament-digest:%')
             .order('delivered_at',{ascending:false}).limit(HISTORY_LIMIT),
         db.from('push_subscriptions').select('id')
@@ -83,8 +85,11 @@ async function readDigestHistory(db, userId) {
     ]);
     if (ledger.error || !Array.isArray(ledger.data)) return null;
     const registered = devices.error ? null : Boolean(devices.data?.length);
+    const weekly = ledger.data.find(entry => entry.digest_horizon_hours === 168);
+    const cooldown = weekly && Number.isFinite(Date.parse(weekly.delivered_at))
+        ? {weeklyUntil:new Date(Date.parse(weekly.delivered_at) + 168*3600000).toISOString()} : {};
     const ids = ledger.data.map(item => item.notification_id).filter(Boolean);
-    if (!ids.length) return { registered, items:[] };
+    if (!ids.length) return { registered, items:[], ...cooldown };
     const [notices, pushes] = await Promise.all([
         db.from('notifications')
             .select('id,message,digest:data->>pnm_digest_id,venue:data->>venue_id,total:data->>total')
@@ -105,13 +110,14 @@ async function readDigestHistory(db, userId) {
         const status = ['sent','processing','pending','failed','skipped'].includes(push?.status) ? push.status : 'unknown';
         const total = Number(notice.total);
         items.push({
+            ...(entry.digest_horizon_hours === 168 ? {frequency:'weekly'} : {}),
             message:typeof notice.message === 'string' ? notice.message.slice(0,500) : null,
             created:entry.delivered_at, sent:status === 'sent' ? push.sent_at : null, status,
             total:Number.isSafeInteger(total) && total > 0 ? total : null,
             digest:notice.digest, venue:/^[1-9]\d{0,15}$/.test(notice.venue) ? notice.venue : null,
         });
     }
-    return { registered, items };
+    return { registered, items, ...cooldown };
 }
 
 export default async function handler(req, res) {
@@ -258,6 +264,36 @@ try {
               if (req.body.account != null && String(req.body.account) !== String(userId)) {
                   return res.status(403).json({success:false, error:'Account changed. Reload alerts.'});
               }
+              // Pausing is always available, including after device revocation.
+              // Resuming never opts a disabled account back in or changes its area.
+              if (Object.hasOwn(req.body, 'delivery_action')) {
+                  const { account, version, delivery_action:action } = req.body;
+                  if (account !== userId || typeof version !== 'string' || !Number.isFinite(Date.parse(version)) || Date.parse(version) > Date.now() + 60000
+                      || !['pause','resume','snooze_24h','snooze_7d'].includes(action)
+                      || Object.keys(req.body).some(k => !['account','version','delivery_action'].includes(k))) {
+                      return res.status(400).json({success:false,error:'Check Alert Timing And Reload.'});
+                  }
+                  const db = getSupabase();
+                  if (action === 'resume') {
+                      const {data: enrolled, error} = await db.from('push_subscriptions')
+                          .select('id').eq('user_id',userId).eq('is_active',true).limit(1).maybeSingle();
+                      if (error || !enrolled) return res.status(409).json({success:false,error:'Enable Device Notifications First.'});
+                  }
+                  const hours = action === 'snooze_24h' ? 24 : action === 'snooze_7d' ? 168 : 0;
+                  const now = Date.now();
+                  const next = {
+                      digest_paused:action === 'pause',
+                      snoozed_until:hours ? new Date(now + hours * 3600000).toISOString() : null,
+                      updated_at:new Date(Math.max(now, Date.parse(version) + 1)).toISOString(),
+                  };
+                  let query = db.from('tournament_alert_preferences').update(next)
+                      .eq('user_id',userId).eq('enabled',true).eq('notify_via_push',true).eq('updated_at',version);
+                  if (hours) query = query.eq('digest_paused',false).or('snoozed_until.is.null,snoozed_until.lte.' + new Date(now).toISOString());
+                  const {data,error} = await query.select().maybeSingle();
+                  if (error) return res.status(503).json({success:false,error:'Alert Timing Not Saved.'});
+                  if (!data) return res.status(409).json({success:false,error:'Reload Alerts Before Saving.'});
+                  return res.status(200).json({success:true,synced:true,prefs:toClientPrefs(data)});
+              }
               // Only the three search fields can move. Match account, prior
               // revision and active opt-in in the same database statement.
               if (req.body.search_area === true) {
@@ -354,8 +390,11 @@ try {
 
   } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;
-      try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
-    console.warn('[API Error]', err);
-    if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
+      try { reportApiError(err, req); }
+      catch {
+          if (!res.headersSent) return res.status(500).json({ success:false, error:'Internal server error' });
+          return;
+      }
+      if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
 }

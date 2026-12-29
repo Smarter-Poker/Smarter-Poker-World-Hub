@@ -205,3 +205,14 @@ test('admin GET filters before page two, includes rooms without a primary issue 
   assert.equal(page.get('search_vector'),'wfts(simple).Reno');
   assert.match(page.get('order'),/venue_id.asc$/);
 });
+
+test('integrity uses the newest real scrape across legacy and current writers without inventing a scrape on verification', () => {
+  const recent = '2026-12-27T10:00:00.000Z';
+  const rows = buildVenueIntegrityStateRows([
+    { id: 1, last_scraped: recent, last_scraped_at: '2025-01-01' },
+    { id: 2, last_scraped: 'invalid', last_scraped_at: '2030-01-01', last_verified_at: recent },
+    { id: 3, last_scraped_at: '2030-01-01' },
+  ], Date.parse('2026-12-29'));
+  assert.deepEqual(rows.map(row => row.last_scraped_at), [recent, null, null]);
+  assert.deepEqual(rows.map(row => row.issue_types.includes('stale')), [false, false, true]);
+});

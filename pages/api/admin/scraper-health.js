@@ -88,7 +88,7 @@ const DAEMON_META = [
   { id: 'pokeratlas',                 label: 'PokerAtlas Live Scraper',   type: 'live',       interval: '15 min',   ...POKERATLAS_HEALTH,   dataTable: 'venue_live_tables',       timestampCol: 'scrape_timestamp' },
   { id: 'series-scraper',             label: 'Series Scraper',            type: 'tournament', interval: '6 hours',  healthyMinutes: 420,  deadMinutes: 900,  dataTable: 'poker_series',            timestampCol: 'scrape_timestamp' },
   { id: 'tournament-schedule-daemon', label: 'Tournament Schedule',       type: 'tournament', interval: '24 hours', healthyMinutes: 1800, deadMinutes: 2880, dataTable: 'venue_daily_tournaments', timestampCol: 'scrape_timestamp' },
-  { id: 'tour-scraper',               label: 'Poker Tour Scraper',        type: 'tour',       interval: '72 hours', healthyMinutes: 4500, deadMinutes: 8640, dataTable: 'tour_source_registry',    timestampCol: 'last_checked_at' },
+  { id: 'tour-scraper',               label: 'Poker Tour Scraper',        type: 'tour',       interval: '24 hours', healthyMinutes: 1800, deadMinutes: 2880, dataTable: 'tour_source_registry',    timestampCol: 'last_checked_at' },
   { id: 'pokeratlas-tournaments',     label: 'PokerAtlas Tournaments',    type: 'tournament', interval: '24 hours', healthyMinutes: 1800, deadMinutes: 2880 },
   { id: 'charity-scraper',            label: 'Charity Scraper',           type: 'charity',    interval: '72 hours', healthyMinutes: 4500, deadMinutes: 8640 },
   { id: 'completeness-scraper',       label: 'Completeness Scraper',      type: 'tournament', interval: '6 hours',  healthyMinutes: 420,  deadMinutes: 900 },

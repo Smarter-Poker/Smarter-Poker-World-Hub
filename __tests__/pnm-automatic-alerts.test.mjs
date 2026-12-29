@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import React from 'react';
+import * as manualOrigin from '../src/lib/poker-near-me/manualOrigin.mjs';
 import renderer from 'react-test-renderer';
 
 function load(file, imports, globals={}) {
@@ -47,7 +48,7 @@ test('only an authenticated, explicitly enrolled device can arm fixed-center pus
     assert.equal(await post({...valid,account:'other'}),403);
     assert.equal(await post(valid),409);
     enrolled=true;
-    for(const invalid of [{center_lat:null},{center_lng:181},{days:['Funday']},{game_types:['any']},
+    for(const invalid of [{digest_frequency:'hourly'},{digest_frequency:null},{center_lat:null},{center_lng:181},{days:['Funday']},{game_types:['any']},
         {distance_mi:151},{distance_mi:0},{max_buyin:-1},{min_buyin:101},{push_enabled:false}]){
         assert.equal(await post({...valid,...invalid}),400);
     }
@@ -56,6 +57,10 @@ test('only an authenticated, explicitly enrolled device can arm fixed-center pus
     assert.equal(saved.user_id,'me');
     assert.equal(saved.min_buyin,0);
     assert.deepEqual(saved.days,['Tue']);
+    assert.equal(await post({...valid, version:saved.updated_at,digest_frequency:'weekly'}),200);
+    assert.equal(saved.digest_frequency,'weekly');
+    assert.equal(await post({...valid,version:saved.updated_at}),200);
+    assert.equal(saved.digest_frequency,'weekly','legacy client must not reset delivery frequency');
     assert.equal(await post({push_enabled:false}),409);
     assert.equal(await post(valid),409);
     conflict=true;
@@ -116,7 +121,7 @@ test('signed-in Alerts waits for enrollment and confirmed save, restores without
 
 test('area-only updates require a current active account and preserve all tournament filters',async()=>{
     let row={user_id:'me',enabled:true,notify_via_push:true,days:['Thu'],preferred_formats:['PLO'],
-        max_buyin:150,updated_at:'2026-01-01T00:00:00Z'};
+        max_buyin:150,digest_paused:true,digest_frequency:'weekly',updated_at:'2026-01-01T00:00:00Z'};
     const db={from(name){
         assert.equal(name,'tournament_alert_preferences');
         let matched=true,patch;
@@ -141,6 +146,8 @@ test('area-only updates require a current active account and preserve all tourna
     assert.equal(await post({...body,center_lat:null}),400);
     assert.equal(await post(body),200);
     assert.deepEqual([row.center_lat,row.center_lng,row.distance_mi,row.max_buyin,row.days,row.preferred_formats],[40,-80,10,150,['Thu'],['PLO']]);
+    assert.equal(row.digest_frequency,'weekly');
+    assert.equal(row.digest_paused,true);
     assert.equal(await post(body),409);
     row.enabled=false;
     assert.equal(await post({...body,version:row.updated_at}),409);
@@ -176,4 +183,110 @@ test('automatic area sync sends only the latest choice, and never arms an inacti
     point={...point,account:'different',lat:40};
     await sync();
     assert.equal(writes.length,1);
+});
+
+test('timing actions need the right user, revision and opt-in, and never write filters or coordinates', async () => {
+    const row={user_id:'me',enabled:true,notify_via_push:true,updated_at:'2026-01-01T00:00:00Z',
+        digest_paused:false,snoozed_until:null,digest_frequency:'weekly',center_lat:41};
+    let enrolled=false;
+    const db={from(table){
+        let matched=true,write;
+        return {update(data){write=data;return this;},select(){return this;},limit(){return this;},
+            eq(k,v){ if(table==='tournament_alert_preferences') matched &&= row[k]===v;return this; },
+            or(condition){assert.match(condition,/snoozed_until\.is\.null/);matched &&= !row.snoozed_until;return this;},
+            async maybeSingle(){
+                if(table==='push_subscriptions')return {data:enrolled ? {id:1}:null};
+                if(!matched)return {data:null};
+                assert.deepEqual(Object.keys(write).sort(),['digest_paused','snoozed_until','updated_at']);
+                Object.assign(row,write);
+                return {data:row};
+            }};
+    }};
+    const handler=load('pages/api/poker/tournament-alerts.js',{
+        serviceRoleKey:{requireServiceRoleKey:()=>''},serverAuth:{getServerUserWithFallback:async()=>({user:{id:'me'}})},
+        supabaseServerClient:{createClient:()=>db},apiRateLimit:{applyRateLimit:()=>true,LIMITS:{}},
+        'pacedRouteBudget.mjs':{TOURNAMENT_ALERTS_SAVE:{limit:1}},cors:{applyCors:()=>true},
+        apiErrorHandler:{reportApiError(e){throw e;}}
+    });
+    async function post(action,extra={}){
+        const res={setHeader(){},status(code){this.code=code;return this;},json(){}};
+        await handler({method:'POST',headers:{authorization:'Bearer fixture'},
+            body:{account:'me',version:row.updated_at,delivery_action:action,...extra}},res);
+        return res.code;
+    }
+    const old=row.updated_at;
+    assert.equal(await post('pause',{account:'other'}),403);
+    assert.equal(await post('pause',{center_lat:40}),400);
+    assert.equal(await post('hourly'),400);
+    assert.equal(await post('pause'),200);
+    assert.equal(row.digest_paused,true);
+    assert.equal(await post('resume'),409);
+    assert.equal(await post('snooze_24h'),409);
+    enrolled=true;
+    assert.equal(await post('resume',{version:old}),409);
+    assert.equal(await post('resume'),200);
+    assert.equal(row.digest_paused,false);
+    for (const [action,hours] of [['snooze_24h',24],['snooze_7d',168]]) {
+        assert.equal(await post(action),200);
+        assert.ok(Math.abs(Date.parse(row.snoozed_until)-Date.now()-hours*3600000)<5000);
+        assert.equal(await post(action),409);
+        assert.equal(await post('resume'),200);
+        assert.equal(row.snoozed_until,null);
+    }
+    row.enabled=false;
+    assert.equal(await post('resume'),409);
+});
+
+test('weekly choice, saved-area filter preset, snooze, pause and resume survive a remount',async()=>{
+    const store=new Map(), calls=[];
+    const localStorage={getItem:key=>store.get(key),setItem:(key,v)=>store.set(key,v)};
+    manualOrigin.editSavedArea(localStorage,'me','Home',{lat:41,lng:-88,radius:50,source:'pin'});
+    let row=null;
+    const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
+        'manualOrigin.mjs':manualOrigin,
+        'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
+        react:React,'push-client':{enablePush:async()=>({ok:true})},
+        authUtils:{getFreshAccessToken:async()=>'session'},
+        'pacedRouteBudget.mjs':{pacedTimeout:()=>0},
+        PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null}
+    },{window:{addEventListener(){},removeEventListener(){}},localStorage,
+        fetch:async(url,options)=>{
+            if(options.method==='POST'){
+                const body=JSON.parse(options.body);
+                calls.push(body);
+                row={...row,...body,user_id:'me',updated_at:new Date().toISOString(),notify_via_push:true,
+                    digest_paused:body.delivery_action==='pause',snoozed_until:body.delivery_action==='snooze_24h' ? new Date(Date.now()+86400000).toISOString():null};
+            }
+            return {ok:true,json:async()=>({prefs:row,synced:true})};
+        }});
+    let tree;
+    const mount=()=>renderer.act(async()=>{tree=renderer.create(React.createElement(Alerts,{
+        userId:'me',authToken:'session',userLocation:{lat:41,lng:-88}
+    }));});
+    const button=label=>tree.root.findAllByType('button').find(b=>b.children.join('')===label || b.children.includes(label));
+    const click=label=>renderer.act(async()=>{await button(label).props.onClick();});
+    try {
+        await mount();
+        await click('Weekly');
+        await click('Enable Automatic Push');
+        assert.equal(calls[0].digest_frequency,'weekly');
+        const preset=JSON.parse(store.get('poker-tournament-alert-prefs:me:area-filters'))[0];
+        assert.equal(preset.frequency,'weekly');
+        assert.doesNotMatch(JSON.stringify(preset),/center|lat|lng|enabled|push|pause/i);
+        await click('Daily');
+        await click('Load Home Filters From This Device');
+        assert.equal(button('Weekly').props['aria-pressed'],true);
+        assert.equal(calls.length,1);
+        await click('Snooze 24 Hours');
+        assert.deepEqual(Object.keys(calls[1]).sort(),['account','delivery_action','version']);
+        renderer.act(()=>tree.unmount());
+        await mount();
+        assert.match(JSON.stringify(tree.toJSON()),/Snoozed Until/);
+        assert.equal(button('Weekly').props['aria-pressed'],true);
+        await click('Resume Alerts');
+        await click('Pause Alerts');
+        assert.match(JSON.stringify(tree.toJSON()),/Automatic Alerts Paused/);
+        await click('Resume Alerts');
+        assert.ok(button('Pause Alerts'));
+    } finally { renderer.act(()=>tree?.unmount()); }
 });

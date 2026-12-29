@@ -1019,6 +1019,108 @@ class LiveListingAndCardPlayerCoverage(unittest.TestCase):
         self.assertNotIn("thehendonmob.com/event.php", source)
 
 
+class PrivateDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "review"
+        self.target = self.path / "candidates.sqlite3"
+        self.today = scraper.datetime.now(scraper.timezone.utc).date()
+        self.row = {"name":"2026 The PokerAtlas Tour DFW", "venue_name":"New Poker Club",
+                    "city":"Dallas", "state":"TX", "page_hash":"a"*64,
+                    "source_url":scraper.PA_SERIES_LISTING_URL + "/2026-new-poker-club-dallas-2026",
+                    "start_date":self.today.isoformat(),"end_date":self.today.isoformat()}
+        self.rooms = [{"name":"Wynn", "state":"NV", "city":"Las Vegas", "pokeratlas_slug":"wynn-las-vegas"}]
+        self.tours = [{"tour_code":"WPT","tour_name":"World Poker Tour"}]
+
+    def read(self, query):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.target)) as db, db:
+            return db.execute(query).fetchall()
+
+    def test_dedupes_guards_decisions_and_preserves_verified_room_evidence(self):
+        with mock.patch.object(scraper, "sb_get_paged", side_effect=[self.rooms,self.tours]*2) as read:
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.record([self.row,self.row])
+            review.record([{**self.row,"room_slug":"new-poker-club","page_hash":"b"*64}])
+            self.assertEqual(read.call_count,2)
+            self.assertEqual(self.target.stat().st_mode & 0o777,0o600)
+            self.assertEqual(review.summary, {"state":"ok","pending_tours":1,"pending_venues":1})
+            self.read("UPDATE candidates SET status='dismissed' WHERE kind='tour'")
+            again = scraper.SeriesDiscoveryReview(False,self.path)
+            again.record([self.row])
+            self.assertEqual(again.summary["pending_tours"],0)
+            self.assertEqual(self.read("SELECT room_url,page_hash FROM candidates WHERE kind='venue'"),
+                             [("https://www.pokeratlas.com/poker-room/new-poker-club","b"*64)])
+            again.record([{**self.row,"city":"Austin"}])
+            self.assertEqual(again.summary["pending_venues"],2)
+
+    def test_registered_venue_link_suffix_or_tour_stays_out_of_queue(self):
+        with mock.patch.object(scraper, "sb_get_paged", side_effect=[self.rooms,self.tours]):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            row = {**self.row,"name":"World Poker Tour Finale", "venue_name":"Wynn Las Vegas",
+                   "state":"NV","city":"Las Vegas"}
+            review.record([{**row,"room_slug":"wynn-las-vegas"},
+                           {**row,"source_url":scraper.PA_SERIES_LISTING_URL+"/wynn-signature-wynn-las-vegas-2027"},
+                           {**row,"venue_name":"Wynn"}])
+            self.assertEqual(self.read("SELECT * FROM candidates"),[])
+
+    def test_linked_room_resolves_a_pending_alias(self):
+        with mock.patch.object(scraper, "sb_get_paged", side_effect=[self.rooms,self.tours]):
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            row = {**self.row,"state":"NV","name":"Local Knockout Tournament"}
+            review.record([row])
+            self.assertEqual(review.summary["pending_venues"],1)
+            review.record([{**row,"room_slug":"wynn-las-vegas"}])
+            self.assertEqual(self.read("SELECT status FROM candidates"),[("matched",)])
+
+    def test_invalid_or_undated_listing_and_generic_tour_text_is_rejected(self):
+        for change in [{"source_url":"https://example.com/poker-tournament-series/unknown"},
+                       {"listing_url":"https://example.com"}, {"page_hash":"bad"}, {"city":""},
+                       {"name":"<a href>tour"}, {"state":"XX"}, {"end_date":"bad"},
+                       {"end_date":"2001-01-01"}, {"start_date":"2999-01-01"}]:
+            self.assertEqual(scraper._review_candidates({**self.row,**change},self.today),[])
+        for text in ["Poker Tour","Opening Tournament","A Tournament Circuitous","Tourney","TBD"]:
+            self.assertFalse(scraper._tour_label(text))
+        self.assertEqual(scraper._tour_label("2026 New Road Circuit at River"),"New Road Circuit")
+
+    def test_dry_run_does_not_open_a_database_and_missing_catalog_fails_closed(self):
+        with (mock.patch.object(scraper,"sb_get_paged",return_value=None) as get,
+              mock.patch.dict(scraper.RUN_ERRORS), mock.patch.object(scraper,"log")):
+            scraper.SeriesDiscoveryReview(True,self.path).record([self.row])
+            scraper.SeriesDiscoveryReview(False,self.path,daemon=False).record([self.row])
+            get.assert_not_called()
+            review = scraper.SeriesDiscoveryReview(False,self.path)
+            review.record([self.row])
+            review.record([self.row])
+            self.assertEqual(get.call_count,2)
+            self.assertEqual(review.summary["state"],"failed")
+            self.assertFalse(self.target.exists())
+
+    def test_daemon_discovery_runs_before_a_no_work_exit_without_public_writes(self):
+        year = self.today.year + 1
+        card = f"""<a href="/poker-tournament-series/2026-new-poker-club-dallas-2026">
+          <div class="series-meta"><span class="location">Dallas, TX</span>
+          <span class="title">New Road Circuit</span><span class="venue">New Poker Club</span>
+          <span class="date">Jan 1 - 4, {year}</span></div></a>"""
+        with (mock.patch.dict(sys.modules,{"scrapling.fetchers":mock.MagicMock()}),
+              mock.patch.dict(scraper.RUN_STATS),mock.patch.dict(scraper.RUN_ERRORS),
+              mock.patch.object(scraper,"EVIDENCE_DIR",self.path.parent),
+              mock.patch.object(scraper,"network_ok",return_value=True),
+              mock.patch.object(scraper,"create_session"), mock.patch.object(scraper,"close_session"),
+              mock.patch.object(scraper,"log"),mock.patch.object(sys,"argv",["series","--daemon"]),
+              mock.patch.object(scraper,"fetch_with_retry",return_value=(card,200,card.encode(),"c"*64)),
+              mock.patch.object(scraper,"sb_get_paged",side_effect=[self.rooms,self.tours]),
+              mock.patch.object(scraper,"load_missing_series",return_value=[]),
+              mock.patch.object(scraper.urllib.request,"urlopen") as write):
+            scraper.main()
+            write.assert_not_called()
+            self.assertEqual(scraper.RUN_STATS["discovery"]["pending_tours"],1)
+            self.assertEqual(self.read("SELECT count(*) FROM candidates"),[(2,)])
+
+
 class SeriesEventYearTests(unittest.TestCase):
     """2026-11-29: six December-into-January series were stored as running all
     year, because January 2027 rows were stamped January 2026."""
@@ -1250,6 +1352,7 @@ class SeriesPageHeaderTests(unittest.TestCase):
             {
                 "start_date": "2026-12-24", "end_date": "2027-01-10",
                 "venue_name": "Venetian Las Vegas", "city": "Las Vegas", "state": "NV",
+                "room_slug": "venetian-las-vegas",
             },
             scraper.parse_pa_series_page_header(self._page()),
         )
@@ -1258,7 +1361,8 @@ class SeriesPageHeaderTests(unittest.TestCase):
         header = scraper.parse_pa_series_page_header(
             self._page(header_dates="Sometime soon", location="Kelowna, BC"),
         )
-        self.assertEqual({"venue_name": "Venetian Las Vegas", "city": "Kelowna", "state": "BC"}, header)
+        self.assertEqual({"venue_name": "Venetian Las Vegas", "city": "Kelowna", "state": "BC",
+                          "room_slug": "venetian-las-vegas"}, header)
         self.assertEqual({}, scraper.parse_pa_series_page_header("<div class='date'>Dec 1</div>"))
 
     def test_window_choice(self):
@@ -1302,6 +1406,8 @@ class SeriesPageHeaderTests(unittest.TestCase):
         )
         parent = build_series_parent_record(result, "00000000-0000-0000-0000-000000000001")
         self.assertEqual(("2026-12-24", "2027-01-10"), (parent["start_date"], parent["end_date"]))
+        self.assertNotIn("_review",parent)
+        self.assertEqual(result["_review"]["room_slug"],"venetian-las-vegas")
         self.assertEqual(
             ("Venetian Las Vegas", "Las Vegas", "NV"),
             (parent["venue_name"], parent["city"], parent["state"]),

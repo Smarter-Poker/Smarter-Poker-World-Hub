@@ -235,7 +235,7 @@ export function getOpenStatus(venue, now = new Date()) {
     if (!venue) return null;
     const status = getVenueOpenStatus(venue, now);
     if (status.state === 'unknown') return unknownOpenStatus();
-    if (status.is24Hours) return { open:true, label:status.label, always:!venue.hours_weekday && !venue.hours_weekend, nextChange:null };
+    if (status.is24Hours) return { open:true, label:status.label, always:status.always === true, nextChange:null };
     const open = status.state === 'open' || status.state === 'closing_soon';
     return {
         open, label:status.label, always:false,

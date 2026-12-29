@@ -14,12 +14,16 @@ function missingFields(venue) {
   return missing;
 }
 
-function staleSource(venue, now) {
-  const candidates = [venue.last_verified_at, venue.last_scraped_at, venue.last_scraped]
+function freshestTimestamp(values, now) {
+  const candidates = values
     .map((v) => (v ? new Date(v).getTime() : NaN))
     .filter((ts) => Number.isFinite(ts) && ts <= now);
-  if (candidates.length === 0) return true;
-  const freshest = Math.max(...candidates);
+  return candidates.length ? Math.max(...candidates) : null;
+}
+
+function staleSource(venue, now) {
+  const freshest = freshestTimestamp([venue.last_verified_at, venue.last_scraped_at, venue.last_scraped], now);
+  if (freshest == null) return true;
   return now - freshest > 30 * 24 * 60 * 60 * 1000;
 }
 
@@ -50,6 +54,7 @@ export function buildVenueIntegrityStateRows(venues = [], now = Date.now()) {
     if (active && ['conflict', 'missing', 'unverified'].includes(location.status)) issues.push(location.status);
     if (active && related.length) issues.push('duplicate');
     if (active && missing.length) issues.push('incomplete');
+    const latestScrape = freshestTimestamp([venue.last_scraped_at, venue.last_scraped], now);
     if (active && staleSource(venue, now)) issues.push('stale');
     const uniqueIssues = [...new Set(issues)];
     const primary = Object.keys(PRIORITY).find((issue) => uniqueIssues.includes(issue)) || null;
@@ -73,7 +78,7 @@ export function buildVenueIntegrityStateRows(venues = [], now = Date.now()) {
       related_ids: related,
       missing_fields: missing,
       completeness_score: Math.max(0, 100 - missing.length * 20),
-      last_scraped_at: venue.last_scraped_at || venue.last_scraped || null,
+      last_scraped_at: latestScrape == null ? null : new Date(latestScrape).toISOString(),
       data_quality: venue.data_quality || null,
       scrape_status: venue.scrape_status || null,
       assessed_at: new Date(now).toISOString(),

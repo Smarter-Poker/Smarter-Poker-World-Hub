@@ -77,6 +77,13 @@ test('history uses the authenticated account on every query and never treats a b
     assert.deepEqual((await get()).body,{success:true,account:'player',registered:true,
         items:[{digest,total:4,venue:'123',message:'Tournament Name',created:stamp,sent,status:'sent'}]});
     assert.equal(tables.size,4);
+    rows.pnm_follow_alert_deliveries[0].digest_horizon_hours=168;
+    const removed = rows.notifications.shift();
+    const cleared = (await get()).body;
+    assert.equal(cleared.weeklyUntil,'2027-01-04T14:00:00.000Z');
+    assert.deepEqual(cleared.items,[]);
+    rows.notifications.unshift(removed);
+    assert.equal((await get()).body.items[0].frequency,'weekly');
     rows.push_outbox[0].status='failed';
     rows.notifications[0].venue='../../private';
     const [failed]=(await get()).body.items;
