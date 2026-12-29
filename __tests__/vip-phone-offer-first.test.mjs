@@ -197,3 +197,10 @@ test('the verify page returns the member to the hub page they came from', async 
   assert.match(page, /router\.query\.next/);
   assert.match(page, /const nextPath = queryNext \|\| pendingNext;/);
 });
+
+test('the stacked VIP phone offer can wrap within the mobile card', async () => {
+  const css = await read('src/components/vip/VipKit.module.css');
+  const title = css.match(/\.promptHeadStacked \.promptTitle\s*\{([^}]+)\}/)?.[1];
+  assert.match(title, /white-space:\s*normal;/);
+  assert.match(css, /\.prompt\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/);
+});
