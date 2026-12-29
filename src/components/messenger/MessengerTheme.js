@@ -9,6 +9,7 @@ export function getTheme(dark) {
         text: dark ? '#E4E6EB' : '#050505',
         // Typed text in every Messenger field: pure white on the dark theme (Dan, 2026-11-20).
         inputText: dark ? '#FFFFFF' : '#050505',
+        searchMatch: dark ? '#124680' : '#cfe6ff',
         searchName: dark ? '#FFFFFF' : '#000000',
         textSec: dark ? '#B0B3B8' : '#65676B',
         blue: '#0084FF',

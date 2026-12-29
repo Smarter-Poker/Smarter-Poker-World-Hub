@@ -126,6 +126,7 @@ CHUNK_SIZE   = 25      # ← PUBLISH TO DB every 25 venues (matches Bravo)
 # a restart threw away (2026-11-29 20:56: Bay 101, Texas Card House Houston and
 # Soaring Eagle were read and never saved).
 CHUNK_MAX_AGE_S = 300
+WEBSITE_GUESS_BUDGET_S = 45
 # A cycle STARTS every 24h. Was 259200 (72h) while the docstring/banner both
 # claimed "24h", so up-to-3-day-old schedules were served as "today's". Until
 # 2026-11-30 the 24h was slept AFTER a 4-7 h cycle, so cycles really started
@@ -4740,6 +4741,10 @@ def verified_window(vr):
         return False
 
 
+def flush_after_read(vr, buffered, oldest, now):
+    return verified_window(vr) or chunk_flush_due(buffered, oldest, now)
+
+
 def persist_schedule_windows(results, batch_id):
     global WRITE_FAILURES
     for vr in results:
@@ -5117,11 +5122,19 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                     confirmed_paths.add(known_path)
                     paths.insert(1, known_path)
         paths = list(dict.fromkeys(paths))
+        # A single slow property used to cost a full browser retry sequence
+        # per guessed path, blocking all subsequent rooms. Bound speculation
+        # per origin, never the actual property or confirmed calendar links.
+        guess_deadline = time.monotonic() + WEBSITE_GUESS_BUDGET_S
+        deferred_guesses = 0
         found_date = False
         for index, path in enumerate(paths):
             # One teaser on the property page does not exhaust its calendar.
             # Once dates are found skip guesses, never explicit schedule links.
             if found_date and path not in confirmed_paths:
+                continue
+            if index and path not in confirmed_paths and time.monotonic() >= guess_deadline:
+                deferred_guesses += 1
                 continue
             wurl = origin + path
             try:
@@ -5206,6 +5219,10 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 note_source_error(session, "website_page_exception")
                 log(f"      [Web {path}] {str(e)[:60]}")
             time.sleep(0.3)
+
+        if deferred_guesses:
+            note_probe_outcome(session, "website_guess_budget")
+            log(f"      [Web] {origin}: skipped {deferred_guesses} speculative paths after slow reads")
 
     # Anti-hallucination guard
     if result["records"] and not anti_hallucination_ok(result["records"]):
@@ -6979,8 +6996,9 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
                     run_status="progress",
                 )
 
-                # ── FLUSH every 25 venues, or once the oldest has waited 5 min ──
-                if chunk_flush_due(len(chunk_buf), chunk_oldest_at, time.time()):
+                # A scoped check can be followed by a slow unrelated venue.
+                # Persist it before more network work, with the same writer guards.
+                if flush_after_read(vr, len(chunk_buf), chunk_oldest_at, time.time()):
                     flush_buffer()
                     write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
                                     status="running",consecutive_failures=consecutive_fails,

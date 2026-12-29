@@ -25,6 +25,8 @@ const CADENCE = {
 const STORAGE_KEY = 'poker-tournament-alert-prefs';
 const SYNC_DEBOUNCE_MS = 400;
 const EMPTY_LIST = Object.freeze([]);
+// Format the published venue date without shifting it into the device zone.
+const MATCH_DAY = new Intl.DateTimeFormat('en-US', {weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
 
 function storageKey(account) {
     return account ? STORAGE_KEY + ':' + account : STORAGE_KEY;
@@ -104,6 +106,16 @@ function MatchCalendarLinks({ event }) {
 
 function matchesTournament(prefs, tournament, userLocation, venueCoords) {
     if (!prefs?.enabled || !alertGameMatches(prefs.gameTypes,tournament.game_type)) return false;
+    // Automatic digests accept exact room IDs or names. A preview must not
+    // include a nearby room that the saved venue restriction excludes.
+    if (prefs.venues?.length) {
+        if (!Array.isArray(prefs.venues)) return false;
+        const name = String(venueCoords.get(String(tournament.venue_id))?.name || tournament.venue_name || '').trim().toLowerCase();
+        if (!prefs.venues.some(value => {
+            const key = String(value ?? '').trim().toLowerCase();
+            return key && (key === String(tournament.venue_id) || key === name);
+        })) return false;
+    }
     // Buy-in range
     const buyIn = tournament.buy_in ?? tournament.buyin;
     if ((prefs.minBuyin !== '' || prefs.maxBuyin !== '') && (buyIn == null || !String(buyIn).trim() || !Number.isFinite(Number(buyIn)))) return false;
@@ -129,6 +141,24 @@ const DELIVERY_LABELS = {
     sent:'Push Sent', processing:'Sending', pending:'Queued',
     failed:'Push Failed', skipped:'Push Skipped', unknown:'Push Status Unavailable',
 };
+
+function filtersFromDigest(row) {
+    return {
+        gameTypes: row.preferred_formats || [], days: row.days || [],
+        minBuyin: row.min_buyin ?? '', maxBuyin: row.max_buyin ?? '',
+        frequency: Object.hasOwn(CADENCE,row.digest_frequency) ? row.digest_frequency : 'earliest',
+    };
+}
+
+function describeFilters(prefs) {
+    return [
+        CADENCE[prefs.frequency]?.[0],
+        prefs.gameTypes?.join(', ') || 'Any Game',
+        prefs.days?.join(', ') || 'Any Day',
+        prefs.minBuyin === '' ? null : 'Min $' + prefs.minBuyin,
+        prefs.maxBuyin === '' ? null : 'Max $' + prefs.maxBuyin,
+    ].filter(Boolean).join(' · ');
+}
 
 function formatNoticeTime(value) {
     if (!value || !Number.isFinite(Date.parse(value))) return 'Time Unavailable';
@@ -184,9 +214,13 @@ function DigestHistory({ account, authToken, active, digest }) {
                                 {' · '}{item.digest.slice(0,6).toUpperCase()}
                             </strong>
                         </div>
+                        {item.frequency === 'weekly' && <div className="ta-match-details">Weekly Digest · 7 Days</div>}
                         {item.message && <div className="ta-match-details">{item.message}</div>}
                         <div className="ta-match-details">{DELIVERY_LABELS[item.status] || DELIVERY_LABELS.unknown}</div>
                         <div className="ta-match-details">{item.sent ? 'Sent' : 'Created'} · {formatNoticeTime(item.sent || item.created)}</div>
+                        {['failed','skipped'].includes(item.status) && <a className="pnm-console-cta" href="/hub/settings/notifications">
+                            Check Devices And Quiet Hours
+                        </a>}
                         {item.venue && <a className="pnm-console-cta" href={`/hub/venues/${item.venue}?pnm_digest=${item.digest}`}>
                             View Featured Venue
                         </a>}
@@ -229,7 +263,8 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
     useEffect(() => {
         let cancelled = false;
         const local = { ...DEFAULT_ALERT_PREFS, ...loadPrefs(account) };
-        if (!Object.hasOwn(CADENCE,local.frequency)) local.frequency = 'earliest';
+        if (!account || !Object.hasOwn(CADENCE,local.frequency)) local.frequency = 'earliest';
+        local.venues = [];
         const token = authToken || getAccessToken();
         setDigest(null);
         setLoaded(false);
@@ -267,13 +302,11 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                 restore({
                     ...local,
                     enabled: active || local.enabled,
-                    frequency: Object.hasOwn(CADENCE,sp.digest_frequency) ? sp.digest_frequency : 'earliest',
+                    ...filtersFromDigest(sp),
+                    venues: sp.venues_filter || [],
                     pushEnabled: !active && local.pushEnabled,
                     distanceMi: sp.distance_mi ?? local.distanceMi,
                     days: active ? (sp.days || []) : local.days,
-                    gameTypes: sp.preferred_formats || [],
-                    minBuyin: sp.min_buyin ?? '',
-                    maxBuyin: sp.max_buyin ?? '',
                 });
             })
             .catch(() => { if (!cancelled) setNotificationError('Could Not Load Saved Alerts. Reload To Retry.'); });
@@ -281,6 +314,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
     }, [authToken, account, refresh]);
 
     const [showHistory, setShowHistory] = useState(false);
+    const [expandedKey, setExpandedKey] = useState(null);
     const [showSetup, setShowSetup] = useState(false);
     const displayClaimed = useRef(false);
     const [notificationError, setNotificationError] = useState('');
@@ -298,7 +332,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
             const lat = v?.latitude ?? v?.lat;
             const lng = v?.longitude ?? v?.lng;
             if (v?.id != null && lat != null && lng != null) {
-                map.set(String(v.id), { lat, lng, timezone:v.timezone, state:v.state, venue_type:v.venue_type, is_private:v.is_private, is_home_game:v.is_home_game });
+                map.set(String(v.id), { lat, lng, name:v.name, timezone:v.timezone, state:v.state, venue_type:v.venue_type, is_private:v.is_private, is_home_game:v.is_home_game });
             }
         });
         return map;
@@ -329,7 +363,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
         const handler = e => {
             if (e.key !== storageKey(account) || !e.newValue) return;
             if (account) { setRefresh(n => n + 1); return; }
-            try { setPrefs({ ...DEFAULT_ALERT_PREFS, ...JSON.parse(e.newValue) }); } catch { /* invalid device data */ }
+            try { setPrefs({ ...DEFAULT_ALERT_PREFS, ...JSON.parse(e.newValue), frequency:'earliest', venues:[] }); } catch { /* invalid device data */ }
         };
         window.addEventListener('storage', handler);
         return () => window.removeEventListener('storage', handler);
@@ -344,6 +378,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
             recentArea.current = detail;
             version.current = detail.updated_at;
             setDigest(detail);
+            setPrefs(p => ({...p, venues:detail.venues_filter || []}));
         };
         window.addEventListener('pnm:alert-area-saved', saved);
         return () => window.removeEventListener('pnm:alert-area-saved', saved);
@@ -362,7 +397,8 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
     const radius = Number(searchRadius ?? prefs.distanceMi);
     const lat = center?.lat;
     const lng = center?.lng;
-    const dates = useMemo(() => alertDates(previewTime).join(','), [previewTime]);
+    const horizon = prefs.frequency === 'weekly' ? 'Next 7 Days' : 'Next 24 Hours';
+    const dates = useMemo(() => alertDates(previewTime,prefs.frequency).join(','), [previewTime,prefs.frequency]);
     const scheduleKey = loaded && prefs.enabled && center
         ? JSON.stringify([lat,lng,radius,dates,retry]) : null;
     useEffect(() => {
@@ -384,7 +420,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
         if (!loaded || !prefs.enabled || !center || !dailyTournaments.length) return EMPTY_LIST;
         const filters = searchRadius ? {...prefs, distanceMi:searchRadius} : prefs;
         const local = dailyTournaments.filter(t => matchesTournament(filters, t, center, venueCoords));
-        return upcomingAlertMatches(local, venueCoords, Math.max(previewTime, Date.now()));
+        return upcomingAlertMatches(local, venueCoords, Math.max(previewTime, Date.now()), prefs.frequency);
     }, [loaded, prefs, searchRadius, dailyTournaments, center, venueCoords, previewTime]);
 
     useEffect(() => {
@@ -462,6 +498,9 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
         } finally { setRequesting(false); }
     };
 
+    const savedFilters = digest && filtersFromDigest(digest);
+    const edited = savedFilters && describeFilters(savedFilters) !== describeFilters(prefs);
+    const expanded = !!scheduleKey && expandedKey === scheduleKey;
     const preset = useMemo(() => loaded ? areaPreset(account,center) : null, [loaded,account,center]);
     const snoozed = Date.parse(digest?.snoozed_until) > previewTime;
     const changeDelivery = async action => {
@@ -555,9 +594,21 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                     </div>
                     <p className="ta-no-matches__hint">
                         {CADENCE[prefs.frequency]?.[1]}. Quiet Hours Apply. Times Use Your Notification Time Zone (Central By Default).
-                        {prefs.frequency === 'weekly' && ' The Preview Below Covers Only The Next 24 Hours.'}
-                        {digest && prefs.frequency !== (digest.digest_frequency || 'earliest') && ' Save Changes To Apply This Frequency.'}
                     </p>
+                    {savedFilters && <div className="ta-match-card">
+                        <strong className="ta-match-name">Saved Push Filters</strong>
+                        <div className="ta-match-details">{describeFilters(savedFilters)}</div>
+                        {edited && <>
+                            <p className="ta-no-matches__hint" role="status">Preview Changes Only. Save Changes To Update Automatic Alerts.</p>
+                            <button type="button" className="ta-setup-toggle" disabled={requesting}
+                                onClick={() => setPrefs(p => ({...p,...savedFilters}))}>
+                                <PokerNearMeConsoleIcon name="back" /> Restore Saved Filters
+                            </button>
+                        </>}
+                    </div>}
+                    {Array.isArray(prefs.venues) && prefs.venues.length > 0 && <p className="ta-no-matches__hint">
+                        Limited To {prefs.venues.map(v => venueCoords.get(String(v))?.name || v).join(', ')}
+                    </p>}
                     {digest && <div className="ta-chips" role="group" aria-label="Pause Or Resume Automatic Alerts">
                         {digest.digest_paused || snoozed ? (
                             <button type="button" className="ta-chip" disabled={requesting} onClick={() => changeDelivery('resume')}>Resume Alerts</button>
@@ -600,7 +651,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                 <div className="ta-matches-banner">
                     <div className="ta-matches-pulse" />
                     <PokerNearMeConsoleIcon name="calendar" />
-                    <span><strong>{matches.length}</strong> {matches.length > 1 ? 'Matching Tournaments' : 'Matching Tournament'} · Next 24 Hours</span>
+                    <span><strong>{matches.length}</strong> {matches.length > 1 ? 'Matching Tournaments' : 'Matching Tournament'} · {horizon}</span>
                 </div>
             )}
 
@@ -677,7 +728,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                         {prefs.minBuyin !== '' && ' · Min $' + prefs.minBuyin}
                         {prefs.maxBuyin !== '' && ' · Max $' + prefs.maxBuyin}
                     </p>
-                    {matches.slice(0, 10).map((t, i) => (
+                    {matches.slice(0, expanded ? matches.length : 10).map((t, i) => (
                         <div key={i} className="ta-match-card">
                             <div className="ta-match-header">
                                 {t.venue_id ? (
@@ -694,14 +745,18 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                                     {matchDistance(center, t, venueCoords)}
                                     {t.venue_name && <span>{t.venue_name}</span>}
                                     {t.game_type && <span> · {t.game_type}</span>}
-                                    {t.start_time && <span> · {t.start_time}</span>}
-                                    {t.day_of_week && <span> · {t.day_of_week}</span>}
+                                    <span> · {MATCH_DAY.format(new Date(t.event_date + 'T12:00:00Z'))}</span>
+                                    {t.start_time && <span> · {t.start_time} Local</span>}
                                 </span>
                                 <MatchCalendarLinks event={t} />
                             </div>
                         </div>
                     ))}
-                    {matches.length > 10 && <div className="ta-more">+{matches.length - 10} More</div>}
+                    {matches.length > 10 && <button type="button" className="ta-setup-toggle" aria-expanded={expanded}
+                        onClick={() => setExpandedKey(expanded ? null : scheduleKey)}>
+                        <PokerNearMeConsoleIcon name="calendar" />
+                        {expanded ? 'Show First 10' : 'Show All ' + matches.length + ' Matches'}
+                    </button>}
                 </div>
             )}
 
@@ -715,7 +770,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, 
                 <div className="ta-no-matches">
                     <PokerNearMeConsoleIcon name="search" className="pnm-console-tool__state-icon" />
                     <p>{!center ? 'Choose A Search Area To Preview Matches.'
-                        : !currentSchedule ? 'Checking The Next 24 Hours…'
+                        : !currentSchedule ? 'Checking The ' + horizon + '…'
                         : currentSchedule.failed ? 'Could Not Load The Full Schedule.'
                         : dailyTournaments.length === 0 ? 'No Schedule Available To Preview.'
                         : 'No Tournaments Match Your Current Preferences.'}</p>
