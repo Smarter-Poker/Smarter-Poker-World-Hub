@@ -16,6 +16,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
@@ -65,7 +66,7 @@ export async function getServerSideProps(context) {
     originAirportCode: c.originAirportCode,
   }));
 
-  setPublicSeoHtmlCache(context.res);
+  setPublicSeoHtmlCache(context.res, { req: context.req });
   return {
     props: {
       corridor,
@@ -501,6 +502,15 @@ export default function PokerTravelCorridorDetailPage({ corridor, peerCorridors 
             variant="map"
             label="Regional Live Poker Rooms"
             redirectPath="/poker-rooms/corridors"
+          />
+          <NextStepSessionChain
+            heading={`Plan Your ${corridor.originCity} Poker Trip`}
+            steps={[
+              { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/poker-rooms', label: 'All Live U.S. Poker Rooms' },
+              { href: `/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=session-chain`, label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

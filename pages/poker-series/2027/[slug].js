@@ -9,6 +9,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
 import SmarterExitIntentOffer from '../../../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
@@ -25,7 +26,7 @@ export async function getServerSideProps({ params, res }) {
   if (!schedule) {
     return { notFound: true };
   }
-  setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
+  setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, req });
   return {
     props: {
       schedule,
@@ -370,6 +371,16 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
             { href: '/poker-series/2027', label: 'All 2027 Poker Series' },
             { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
             { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+          ]}
+        />
+
+        <NextStepSessionChain
+          heading={`Get Ready For ${schedule.shortName} On Smarter.Poker`}
+          steps={[
+            { href: '/poker-series/2027', label: 'All 2027 Poker Series' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight' },
+            { href: `/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=session-chain`, label: 'Free Account + 500 Diamonds' },
           ]}
         />
 

@@ -19,6 +19,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
@@ -71,7 +72,7 @@ export async function getServerSideProps(context) {
   }));
 
   const stats = await getVenueStats();
-  setPublicSeoHtmlCache(context.res);
+  setPublicSeoHtmlCache(context.res, { req: context.req });
   return {
     props: {
       gameVertical,
@@ -485,6 +486,15 @@ export default function PokerRoomsByGameDetailPage({ gameVertical, peerVerticals
             variant="map"
             label="Live Poker Rooms By Game Format"
             redirectPath="/poker-rooms/by-game"
+          />
+          <NextStepSessionChain
+            heading={`More ${gameVertical.shortTitle} Tools & Live Rooms`}
+            steps={[
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/poker-rooms', label: 'All Live U.S. Poker Rooms' },
+              { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              { href: `/auth/signup?redirect=${encodeURIComponent(canonicalPath)}&src=session-chain`, label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

@@ -12,6 +12,7 @@ import { createClient } from '../../lib/supabaseServerClient';
 import { requireServiceRoleKey } from '../../lib/server/serviceRoleKey';
 import { applyListedRoomFilter, isListedRoom } from '../../lib/poker-near-me/listedRooms.mjs';
 import { isServableDailyTournamentRow } from '../../lib/poker-near-me/dailyTournamentData.mjs';
+import { setPublicSeoHtmlCache } from '../../lib/seo/edgeCacheHeaders.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -268,8 +269,7 @@ export async function buildDailyTournamentFilterProps(filterKey, { req, res, que
   }
 
   if (res) {
-    res.setHeader('Vary', 'Accept');
-    res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+    setPublicSeoHtmlCache(res, { sMaxAge: 900, staleWhileRevalidate: 86400, req });
   }
 
   return {
