@@ -58,3 +58,17 @@
 .lesson[data-contrast=true] { --training-silver: white; --training-ice: white; background: black; color: white; }
 .lesson[data-contrast=true] :is(button,.scene,summary) { background: black; color: white; border: 2px solid white; }
 .lesson[data-contrast=true] button[aria-pressed=true] { background: white; color: black; }
+
+.lessonHeader.lessonHeader { gap: 8px; padding: 12px; overflow-wrap: anywhere; }
+.lessonHeader.lessonHeader h2 { font-size: clamp(18px, 5vw, 24px); }
+.language {
+  min-height: 46px;
+  min-width: 60px;
+  border: 1px solid #93b6d0;
+  border-radius: 8px;
+  background: #072342;
+  color: white;
+  font: 600 16px system-ui;
+  padding-inline: 6px;
+}
+.language:focus-visible { outline: 2px solid #b9e4ff; outline-offset: 2px; }

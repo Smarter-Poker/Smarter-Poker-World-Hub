@@ -2217,6 +2217,13 @@ jobs:
           node --experimental-vm-modules --test
           __tests__/training-approved-lobby-interactions.test.mjs
           __tests__/training-hand-what-if.test.mjs
+          __tests__/training-hand-mixed.test.mjs
+          __tests__/training-coach-check.test.mjs
+          __tests__/training-lesson-shelf-sync.test.mjs
+          __tests__/training-portuguese.test.mjs
+          __tests__/training-portuguese-advanced.test.mjs
+          __tests__/training-psychology-portuguese.test.mjs
+          __tests__/training-qa-opponent.test.mjs
           __tests__/training-films.test.mjs
           __tests__/training-skill-review.test.mjs
           __tests__/training-skill-trends.test.mjs

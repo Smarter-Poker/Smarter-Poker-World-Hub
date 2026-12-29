@@ -344,7 +344,7 @@ export default function CategoryPage() {
             )}
           </section>
 
-          <TrainingLessonDialog game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
+          <TrainingLessonDialog ownerId={authUser?.id} game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
           <TrainingFiltersSheet
             isOpen={filtersOpen}
             onClose={() => setFiltersOpen(false)}

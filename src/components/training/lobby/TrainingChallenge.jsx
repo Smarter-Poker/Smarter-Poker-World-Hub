@@ -7,6 +7,7 @@ import styles from './TrainingChallenge.module.css';
 
 function Challenge({ gameId, lang }) {
   const es = lang === 'es';
+  const pt = lang === 'pt';
   const [links, setLinks] = useState(null);
   const [rooms, setRooms] = useState(null);
   const [selected, setSelected] = useState('');
@@ -24,7 +25,7 @@ function Challenge({ gameId, lang }) {
     try {
       if (action === 'share') {
         const result = await shareOrCopy({
-          text: es ? '¿Jugamos las mismas 10 preguntas en Smarter.Poker?' : 'Try the same 10 questions with me on Smarter.Poker.',
+          text: pt ? 'Vamos jogar as mesmas 10 perguntas no Smarter.Poker?' : es ? '¿Jugamos las mismas 10 preguntas en Smarter.Poker?' : 'Try the same 10 questions with me on Smarter.Poker.',
           url: links.invite,
         });
         if (!result.cancelled && result.method !== 'native') setNotice(result.ok ? 'copied' : 'manual');
@@ -51,53 +52,53 @@ function Challenge({ gameId, lang }) {
   }
 
   return (
-    <details className={styles.challenge} lang={es ? 'es' : 'en'}>
-      <summary>{es ? 'Jugar con amigos' : 'Play With Friends'}</summary>
+    <details className={styles.challenge} lang={pt ? 'pt' : es ? 'es' : 'en'}>
+      <summary>{pt ? 'Jogar com amigos' : es ? 'Jugar con amigos' : 'Play With Friends'}</summary>
       <div className={styles.actions}>
         {!links ? (
           <button type="button" disabled={pending} onClick={() => run('duel')}>
-            {es ? 'Crear duelo de 10 preguntas' : 'Create 10-Question Duel'}
+            {pt ? 'Criar duelo de 10 perguntas' : es ? 'Crear duelo de 10 preguntas' : 'Create 10-Question Duel'}
           </button>
         ) : (
           <>
-            <p>{es ? 'El enlace muestra tu nombre e ID de jugador. Compártelo solo con tu rival.'
+            <p>{pt ? 'O link inclui seu nome e ID de jogador. Compartilhe apenas com seu rival.' : es ? 'El enlace muestra tu nombre e ID de jugador. Compártelo solo con tu rival.'
               : 'The link includes your player name and ID. Share it only with your opponent.'}</p>
             <button type="button" disabled={pending} onClick={() => run('share')}>
-              {es ? 'Invitar a un rival' : 'Invite Opponent'}
+              {pt ? 'Convidar rival' : es ? 'Invitar a un rival' : 'Invite Opponent'}
             </button>
-            <a href={links.play}>{es ? 'Jugar mi turno' : 'Play My Round'}</a>
-            <a href={links.scores}>{es ? 'Ver resultados' : 'View Scores'}</a>
+            <a href={links.play}>{pt ? 'Jogar minha rodada' : es ? 'Jugar mi turno' : 'Play My Round'}</a>
+            <a href={links.scores}>{pt ? 'Ver resultados' : es ? 'Ver resultados' : 'View Scores'}</a>
           </>
         )}
         {!rooms ? (
           <button type="button" disabled={pending} onClick={() => run('rooms')}>
-            {es ? 'Estudiar en grupo' : 'Study Together'}
+            {pt ? 'Estudar em grupo' : es ? 'Estudiar en grupo' : 'Study Together'}
           </button>
         ) : room ? (
           <>
-            <p>{es ? 'Abre el ejercicio en tu sala. Elige si quieres publicarlo allí.'
+            <p>{pt ? 'Confira o exercício na sala. Você decide se quer publicá-lo lá.' : es ? 'Abre el ejercicio en tu sala. Elige si quieres publicarlo allí.'
               : 'Preview the drill in your room. You choose whether to post it there.'}</p>
             {rooms.length > 1 && (
-              <select aria-label={es ? 'Grupo de estudio' : 'Study Group'} value={room.id}
+              <select aria-label={pt ? 'Grupo de estudo' : es ? 'Grupo de estudio' : 'Study Group'} value={room.id}
                 onChange={event => setSelected(event.target.value)}>
                 {rooms.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             )}
-            <a href={room.href}>{es ? 'Abrir' : 'Open'} {room.name}</a>
+            <a href={room.href}>{pt ? 'Abrir' : es ? 'Abrir' : 'Open'} {room.name}</a>
           </>
         ) : (
-          <a href="/hub/training/study-group-finder">{es ? 'Buscar grupo' : 'Find A Study Group'}</a>
+          <a href="/hub/training/study-group-finder">{pt ? 'Buscar grupo' : es ? 'Buscar grupo' : 'Find A Study Group'}</a>
         )}
         <div role="status">
-          {pending && (es ? 'Un momento…' : 'One moment…')}
-          {notice === 'copied' && (es ? 'Invitación copiada.' : 'Invitation copied.')}
-          {notice === 'manual' && <label>{es ? 'Copia el enlace' : 'Copy the link'}
+          {pending && (pt ? 'Um momento…' : es ? 'Un momento…' : 'One moment…')}
+          {notice === 'copied' && (pt ? 'Convite copiado.' : es ? 'Invitación copiada.' : 'Invitation copied.')}
+          {notice === 'manual' && <label>{pt ? 'Copie o link' : es ? 'Copia el enlace' : 'Copy the link'}
             <input readOnly value={links.invite} onFocus={event => event.target.select()} />
           </label>}
           {notice === 'login' && <a href={'/auth/login?redirect=' + encodeURIComponent('/hub/training?focus=' + gameId)}>
-            {es ? 'Inicia sesión para continuar' : 'Sign In To Continue'}
+            {pt ? 'Entre para continuar' : es ? 'Inicia sesión para continuar' : 'Sign In To Continue'}
           </a>}
-          {notice === 'error' && (es ? 'No se pudo abrir. Inténtalo de nuevo.' : 'Could not open this. Please try again.')}
+          {notice === 'error' && (pt ? 'Não foi possível abrir. Tente de novo.' : es ? 'No se pudo abrir. Inténtalo de nuevo.' : 'Could not open this. Please try again.')}
         </div>
       </div>
     </details>

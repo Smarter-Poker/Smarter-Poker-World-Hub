@@ -130,6 +130,7 @@ const TRAINING_WORKSPACES = Object.freeze([
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { mobileWarmup } from '../../src/lib/training/mobileWarmup.mjs';
+import { watchLanguage } from '../../src/lib/training/lessonLanguage.mjs';
 import TrainingSkillReview from '../../src/components/training/lobby/TrainingSkillReview';
 import TrainingLessonDialog from '../../src/components/training/lobby/TrainingLessonDialog';
 import { normalizeLaunchFormat } from '../../src/lib/training/customTrainingLaunchContract.mjs';
@@ -194,6 +195,9 @@ function formatSignedValue(value) {
 }
 
 export default function TrainingPage() {
+  const [trainingLang, setTrainingLang] = useState('en');
+  const pt = trainingLang === 'pt';
+  useEffect(() => watchLanguage(setTrainingLang), []);
   const router = useRouter();
   const [fragment, setFragment] = useState('');
   useEffect(() => {
@@ -765,7 +769,7 @@ export default function TrainingPage() {
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
             {tab === 'home' ? (
-              <TrainingFinderHome
+              <TrainingFinderHome pt={pt}
                 games={TRAINING_LIBRARY}
                 onGame={(game) => setPreviewItem({
                   game,
@@ -780,19 +784,19 @@ export default function TrainingPage() {
                 onBrowse={() => selectTab('games')}
                 onWarmup={() => fiveMinuteLeakFix && playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
               >
-                <TrainingFinderNav tab={tab} onTab={selectTab} />
+                <TrainingFinderNav pt={pt} tab={tab} onTab={selectTab} />
               </TrainingFinderHome>
             ) : (
               <>
-                <TrainingFinderNav tab={tab} onTab={selectTab} />
+                <TrainingFinderNav pt={pt} tab={tab} onTab={selectTab} />
                 <h1 className="sp-finder-subheading">
-                  {{ learn: 'Learn', games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
+                  {pt ? { learn: 'Aprender', games: 'Todos os jogos', tools: 'Ferramentas', plan: 'Meu plano', progress: 'Meu progresso' }[tab] : { learn: 'Learn', games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
                 </h1>
               </>
             )}
 
-            {tab === 'learn' && <TrainingLearn games={TRAINING_LIBRARY} first={sampleGame}
-              active={lessonGame} onLearn={setLessonGame} />}
+            {tab === 'learn' && <TrainingLearn key={authUser?.id || 'guest'} ownerId={authUser?.id} lang={trainingLang} games={TRAINING_LIBRARY} first={sampleGame}
+              onLearn={setLessonGame} />}
 
             {tab === 'plan' && (
               <section
@@ -1296,7 +1300,7 @@ export default function TrainingPage() {
               onConfigureGame={setPreviewItem}
             />
 
-            <TrainingLessonDialog game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
+            <TrainingLessonDialog ownerId={authUser?.id} shelfMounted={tab === 'learn'} game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
             <TrainingGamePreviewSheet
               onLearn={game => { setPreviewItem(null); setLessonGame(game); }}
               item={previewItem}
@@ -1446,7 +1450,7 @@ export default function TrainingPage() {
                 </div>
               )}
               {authUser?.id && !progressLoading && !progressError && (
-                <TrainingSkillReview key={authUser.id} sessions={lifetimeSessions} onLearn={setLessonGame} onPlay={playGame} />
+                <TrainingSkillReview lang={trainingLang} key={authUser.id} sessions={lifetimeSessions} onLearn={setLessonGame} onPlay={playGame} />
               )}
               <GradeCard
                 stats={stats}

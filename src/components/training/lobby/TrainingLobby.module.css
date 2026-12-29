@@ -474,3 +474,12 @@
 .moreOptions > summary { cursor: pointer; padding: 12px 4px; min-height: 44px; box-sizing: border-box; font: 600 15px/1.35 system-ui, sans-serif; border-bottom: 1px solid #405e79; }
 .moreOptions[open] > summary, .moreOptions .categoryGrid { margin-bottom: 10px; }
 .moreOptions > summary:focus-visible { outline: 2px solid #99dcff; }
+
+/* Keep the native dialog and its scrolling content between the device insets. */
+.dialog[data-guided-lesson] {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+.dialog[data-guided-lesson] > .dialogChrome {
+  max-height: calc(100dvh - 38px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}

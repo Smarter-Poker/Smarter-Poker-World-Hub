@@ -1,3 +1,4 @@
+import { portugueseReview } from '../../../src/lib/training/psychologyPortuguese.server.mjs';
 import { coachingForServedAnswer, measuredActionFrequencies, revealedTrainingContinuation } from '../../../src/lib/training/decisionCoaching.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
@@ -245,6 +246,7 @@ function buildRecordedAnswerResponse({
     feedback: {
       correctAnswer: servedQuestion.correctAnswer,
       ...coachingForServedAnswer(servedQuestion, verified, measuredMix),
+      ...portugueseReview(servedQuestion),
       brainEvaluation: canonicalScenario.brainEvaluation || servedQuestion.scenario?.brainEvaluation || null,
       plo8LowEvaluation:
         canonicalScenario.plo8LowEvaluation

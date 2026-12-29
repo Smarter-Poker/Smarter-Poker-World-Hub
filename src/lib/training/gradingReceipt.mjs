@@ -1,3 +1,4 @@
+import { withPortugueseText } from './psychologyPortuguese.server.mjs';
 import { isFixedFlopGame } from './pioV31GameIds.mjs';
 import {
   createHash,
@@ -534,7 +535,7 @@ export function createTrainingGradingReceiptService({ assertQuestionReviewed }) 
 }
 
 export function prepareTrainingQuestionForDelivery(input) {
-  return prepareQuestionWithReview(input, assertTrainingQuestionReviewed);
+  return withPortugueseText(prepareQuestionWithReview(input, assertTrainingQuestionReviewed));
 }
 
 export function verifyTrainingGradingReceipt(receipt, input) {

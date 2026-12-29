@@ -1,3 +1,4 @@
+import * as psychologyPortuguese from '../src/lib/training/psychologyPortuguese.server.mjs';
 import * as decisionCoaching from '../src/lib/training/decisionCoaching.mjs';
 import {
   classifyDecisionSeverityTier,
@@ -98,6 +99,7 @@ function loadRecordQuestionHandler({
   let authorizationCalls = 0;
   let idempotencyReads = 0;
   const dependencies = {
+    '../../../src/lib/training/psychologyPortuguese.server.mjs': psychologyPortuguese,
     '../../../src/lib/training/decisionCoaching.mjs': decisionCoaching,
     '../../../src/lib/serverAuth': {
       getServerUserWithFallback: async () => ({

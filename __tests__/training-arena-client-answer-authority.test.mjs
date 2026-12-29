@@ -35,6 +35,7 @@ async function loadPsychologyPresentation() {
     '../../utils/formatScenario': compile('src/utils/formatScenario.js', {}),
     '../../lib/training/formatQuestionPrompt.mjs': prompt,
     '../../lib/training/questionPresentation.mjs': presentation,
+    '../../lib/training/catalogPortuguese.mjs': await import('../src/lib/training/catalogPortuguese.mjs'),
     '../../lib/training/catalogCoach.mjs': await import('../src/lib/training/catalogCoach.mjs'),
     './TrainingQuestionReport': props => React.createElement('button', { 'data-report-question': props.question }, 'Report Question'),
   }).default;
@@ -44,6 +45,8 @@ async function loadPsychologyPresentation() {
     '../../poker/PlayingCard': compile('src/components/poker/PlayingCard.jsx', { react: React }).default,
     '../../../lib/clubArenaTheme': theme,
     '../../../lib/training/questionPresentation.mjs': presentation,
+    '../../../lib/training/lessonLanguage.mjs': await import('../src/lib/training/lessonLanguage.mjs'),
+    '../../../lib/training/catalogPortuguese.mjs': await import('../src/lib/training/catalogPortuguese.mjs'),
   }).default;
   const Router = compile('src/components/training/GameUIRouter.jsx', {
     react: React,
@@ -248,6 +251,7 @@ test('psychology reveal retains the submitted option across replacement, remount
     '../../utils/formatScenario': { formatScenario: () => '' },
     '../../lib/training/formatQuestionPrompt.mjs': formatPromptMod,
     '../../lib/training/questionPresentation.mjs': presentationMod,
+    '../../lib/training/catalogPortuguese.mjs': await import('../src/lib/training/catalogPortuguese.mjs'),
     '../../lib/training/catalogCoach.mjs': await import('../src/lib/training/catalogCoach.mjs'),
     './TrainingQuestionReport': () => null,
   };
@@ -1052,4 +1056,124 @@ test('cash and tournament math feedback preserves server text and clears the opt
     assert.equal(review().length, 0);
     act(() => view.unmount());
   }
+});
+
+test('Portuguese presentation preserves all 2,400 exercise inputs and only translates a supplied result', async () => {
+  const { lessons, buildCatalogExercise } = await import('../src/lib/training/catalogExercises.mjs');
+  const { catalogCoach } = await import('../src/lib/training/catalogCoach.mjs');
+  const { portugueseCatalog, portugueseOption, portugueseMethod, portugueseExplanation } =
+    await import('../src/lib/training/catalogPortuguese.mjs');
+  const numbers = text => text.replace(/(\d),(\d)/g, '$1.$2').match(/-?\d+(?:\.\d+)?%?/g);
+  let count = 0;
+  for (const [id, [title]] of Object.entries(lessons)) {
+    for (let slot = 0; slot < 30; slot++) {
+      const full = buildCatalogExercise(id, slot);
+      const { correctAnswer, correctAnswerText, explanation, ...question } = full;
+      const localized = portugueseCatalog(id, question);
+      assert.ok(localized?.title && localized.prompt, full.id);
+      assert.deepEqual(Object.keys(localized).sort(), ['prompt', 'title']);
+      assert.deepEqual(numbers(localized.prompt), numbers(question.question.slice(title.length + 2)), full.id);
+      assert.equal(localized.prompt.includes('Sem comissão nem novas apostas.'), question.question.includes('No Rake Or Further Betting.'));
+      assert.equal(localized.prompt.includes('Arredonde para duas casas decimais.'), question.question.includes('Round To Two Decimal Places.'));
+      for (const option of question.options) {
+        assert.deepEqual(numbers(portugueseOption(option.text)), numbers(option.text), full.id);
+      }
+      assert.equal(portugueseExplanation(question.explanation), null);
+      assert.equal(catalogCoach(id, question, correctAnswer), null);
+      assert.ok(portugueseMethod(catalogCoach(id, full, correctAnswer).method)?.reminder, full.id);
+      const translated = portugueseExplanation(explanation);
+      assert.ok(translated?.endsWith(' Resultado = ' + portugueseOption(correctAnswerText) + '.'), full.id);
+      assert.deepEqual(numbers(translated), numbers(explanation), full.id);
+      count++;
+    }
+  }
+  assert.equal(count, 2400);
+  const q = buildCatalogExercise('cash-003', 0);
+  assert.equal(portugueseCatalog('cash-003', { ...q, question: q.question + ' Other assumption.' }), null);
+  assert.equal(portugueseCatalog('cash-003', { ...q, scenario: {isConceptQuestion: true} }), null);
+  assert.equal(portugueseCatalog('mtt-001', q), null);
+  assert.equal(portugueseOption('Bet 20'), null);
+});
+
+test('Portuguese rendering never changes signed option labels, selected IDs, reports or replay', async t => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { buildCatalogExercise } = await import('../src/lib/training/catalogExercises.mjs');
+  const { portugueseCatalog, portugueseExplanation, portugueseOption } = await import('../src/lib/training/catalogPortuguese.mjs');
+  const { languageEvent } = await import('../src/lib/training/lessonLanguage.mjs');
+  const previous = globalThis.window;
+  globalThis.window = Object.assign(new EventTarget(), { localStorage: { getItem: () => 'pt' } });
+  let view;
+  t.after(() => {
+    if (view) act(() => view.unmount());
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const gameId = 'mtt-003';
+  const full = buildCatalogExercise(gameId, 2);
+  const { correctAnswer, correctAnswerText, explanation, ...question } = full;
+  question._gradingContext = { submissionId: 'pt-example', receipt: 'unchanged' };
+  const original = structuredClone(question);
+  const submitted = [];
+  const props = { gameId, question, onAnswer: id => submitted.push(id), onNextHand: next => submitted.push(next) };
+  act(() => { view = create(React.createElement(Router, props)); });
+  const displayed = () => view.root.findByProps({ 'data-training-question-text': 'true' }).children[0];
+  const buttons = () => view.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  const orderedIds = () => buttons().map(b => b.props['data-training-option-id']);
+  const order = orderedIds();
+  assert.equal(displayed(), portugueseCatalog(gameId, question).prompt);
+  assert.equal(view.root.findAllByProps({ 'data-training-feedback': 'explanation' }).length, 0);
+  const setLanguage = detail => act(() => { window.dispatchEvent(Object.assign(new Event(languageEvent), { detail })); });
+  setLanguage('en');
+  assert.equal(displayed(), question.question);
+  assert.deepEqual(orderedIds(), order);
+  setLanguage('pt');
+  const choice = buttons()[2];
+  assert.equal(choice.children.at(-1).children[0], portugueseOption(question.options.find(o => o.id === order[2]).text));
+  act(() => choice.props.onClick());
+  assert.deepEqual(submitted, [order[2]]);
+  assert.deepEqual(question, original);
+  const revealed = { ...question, correctAnswer, correctAnswerText, explanation };
+  act(() => view.update(React.createElement(Router, { ...props, showFeedback: true,
+    feedbackResult: correctAnswer === order[2] ? 'correct' : 'incorrect', question: revealed })));
+  assert.equal(view.root.findByProps({ 'data-training-feedback': 'explanation' }).children[0], portugueseExplanation(explanation));
+  assert.equal(view.root.findByProps({ 'data-report-question': revealed }).props['data-report-question'], revealed);
+  act(() => view.root.findByProps({ 'data-replay-current-hand': 'true' }).props.onClick());
+  assert.equal(submitted[1].retryQuestion, revealed);
+});
+
+test('a translated psychology scenario keeps the original option mapping and waits for server review', async t => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { getPsychologyQuestions } = await import('../src/data/psychologyQuestionBank.js');
+  const { withPortugueseText, portugueseReview } = await import('../src/lib/training/psychologyPortuguese.server.mjs');
+  const { toPublicTrainingQuestion } = await import('../src/lib/training/gradingReceipt.mjs');
+  const previous = globalThis.window;
+  globalThis.window = Object.assign(new EventTarget(), { localStorage: { getItem: () => 'pt' } });
+  let view;
+  t.after(() => {
+    if (view) act(() => view.unmount());
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const gameId = 'psy-001';
+  const [raw] = getPsychologyQuestions(gameId, 1, 1, []);
+  const question = withPortugueseText(toPublicTrainingQuestion(raw));
+  question._gradingContext = { submissionId: 'pt-psychology', receipt: 'unchanged' };
+  const submitted = [];
+  const props = { gameId, question, onAnswer: id => submitted.push(id) };
+  act(() => { view = create(React.createElement(Router, props)); });
+  assert.equal(view.root.findByProps({ 'data-training-question-text': 'true' }).children[0], question.ptText.prompt);
+  assert.equal(view.root.findByProps({ 'data-training-scenario-context': 'true' }).children[0], question.ptText.context);
+  assert.equal(view.root.findAllByProps({ 'data-training-feedback': 'explanation' }).length, 0);
+  const buttons = view.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  assert.equal(buttons.length, 4);
+  for (const button of buttons) {
+    const index = question.options.findIndex(option => option.id === button.props['data-training-option-id']);
+    assert.equal(button.children.at(-1).children[0], question.ptText.labels[index]);
+  }
+  act(() => buttons[1].props.onClick());
+  assert.deepEqual(submitted, [buttons[1].props['data-training-option-id']]);
+  const revealed = { ...question, ...portugueseReview(raw), correctAnswer: raw.correctAnswer, explanation: raw.explanation };
+  act(() => view.update(React.createElement(Router, { ...props, showFeedback: true,
+    feedbackResult: submitted[0] === raw.correctAnswer ? 'correct' : 'incorrect', question: revealed })));
+  assert.equal(view.root.findByProps({ 'data-training-feedback': 'explanation' }).children[0], revealed.ptReview);
 });

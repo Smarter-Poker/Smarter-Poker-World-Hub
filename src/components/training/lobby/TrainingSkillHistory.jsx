@@ -7,15 +7,15 @@ import { reviewedHandPresentation } from '../../../lib/training/reviewedHandPres
 import styles from './TrainingSkillReview.module.css';
 
 function foundation(game, focus) {
-  if (game.category === 'PSYCHOLOGY') return ['know-when-to-pause', 'When to pause', 'Cuándo parar'];
-  if (/Call|Pot Odds|Defense/.test(focus)) return ['price-of-a-call', 'Call price', 'Precio de igualar'];
-  if (/Stack/.test(focus)) return ['stacks-and-the-pot', 'Stacks and pot', 'Fichas y bote'];
-  if (/Outs|Combinations/.test(focus)) return ['count-helpful-cards', 'Count outs', 'Contar cartas favorables'];
-  if (['MTT', 'SPINS'].includes(game.category)) return ['tournament-stack', 'Tournament stacks', 'Fichas en torneos'];
-  return ['bet-with-a-purpose', 'Why bet?', '¿Por qué apostar?'];
+  if (game.category === 'PSYCHOLOGY') return ['know-when-to-pause', 'When to pause', 'Cuándo parar', 'Quando parar'];
+  if (/Call|Pot Odds|Defense/.test(focus)) return ['price-of-a-call', 'Call price', 'Precio de igualar', 'Preço para pagar'];
+  if (/Stack/.test(focus)) return ['stacks-and-the-pot', 'Stacks and pot', 'Fichas y bote', 'Fichas e pote'];
+  if (/Outs|Combinations/.test(focus)) return ['count-helpful-cards', 'Count outs', 'Contar cartas favorables', 'Contar outs'];
+  if (['MTT', 'SPINS'].includes(game.category)) return ['tournament-stack', 'Tournament stacks', 'Fichas en torneos', 'Fichas em torneios'];
+  return ['bet-with-a-purpose', 'Why bet?', '¿Por qué apostar?', 'Por que apostar?'];
 }
 
-function Replay({ miss, es }) {
+function Replay({ miss, es, pt }) {
   const op = useRef(null);
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -45,22 +45,22 @@ function Replay({ miss, es }) {
       {question && <>
         {hand.playable && <p>{hand.heroPosition} · {hand.hero.join(' ')} · {hand.heroRemaining} BB
           <br />{hand.villainPosition} · {hand.villainRemaining} BB
-          <br />{hand.board.join(' ')} · {es ? 'Bote' : 'Pot'} {hand.livePot} BB
-          {hand.toCall != null && <> · {es ? 'Igualar' : 'Call'} {hand.toCall} BB</>}</p>}
+          <br />{hand.board.join(' ')} · {pt ? 'Pote' : es ? 'Bote' : 'Pot'} {hand.livePot} BB
+          {hand.toCall != null && <> · {pt ? 'Pagar' : es ? 'Igualar' : 'Call'} {hand.toCall} BB</>}</p>}
         {typeof context === 'string' && context !== question.question && <p lang="en">{context}</p>}
         <p lang="en"><strong>{question.question}</strong></p>
       </>}
-      {busy && <p role="status">{es ? 'Verificando…' : 'Verifying…'}</p>}
+      {busy && <p role="status">{pt ? 'Verificando…' : es ? 'Verificando…' : 'Verifying…'}</p>}
       {result ? <div role="status">
-        <strong>{result.correct ? es ? 'Correcto' : 'Correct' : es ? 'Incorrecto' : 'Incorrect'}</strong>
+        <strong>{result.correct ? pt ? 'Correto' : es ? 'Correcto' : 'Correct' : pt ? 'Incorreto' : es ? 'Incorrecto' : 'Incorrect'}</strong>
         {typeof result.explanation === 'string' && <p lang="en">{result.explanation}</p>}
       </div> : error ? <>
-        <p role="alert">{es ? 'No se pudo verificar la práctica.' : 'Practice could not be verified.'}</p>
-        <button type="button" className="sd-button" disabled={busy} onClick={() => run(error.choice)}>{es ? 'Reintentar' : 'Retry'}</button>
+        <p role="alert">{pt ? 'Não foi possível verificar a prática.' : es ? 'No se pudo verificar la práctica.' : 'Practice could not be verified.'}</p>
+        <button type="button" className="sd-button" disabled={busy} onClick={() => run(error.choice)}>{pt ? 'Tentar novamente' : es ? 'Reintentar' : 'Retry'}</button>
       </> : question ? question.options.map(o => (
         <button key={o.id} type="button" lang="en" className="sd-button" disabled={busy} onClick={() => run(o.id)}>{o.text}</button>
       )) : <button className="sd-button" type="button" disabled={busy} onClick={() => run()}>
-        {es ? 'Repetir sin premios' : 'Replay without rewards'}
+        {pt ? 'Repetir sem prêmios' : es ? 'Repetir sin premios' : 'Replay without rewards'}
       </button>}
     </div>
   );
@@ -72,7 +72,7 @@ function score(value) {
   return <>{value.correct}/{value.total}<br />{Math.round(100 * value.correct / value.total)}%</>;
 }
 
-export default function TrainingSkillHistory({ game, es, focus }) {
+export default function TrainingSkillHistory({ game, es, pt, focus }) {
   const [data, setData] = useState(null);
   const [retry, setRetry] = useState(0);
   const [skill, setSkill] = useState('');
@@ -95,32 +95,32 @@ export default function TrainingSkillHistory({ game, es, focus }) {
     return () => controller.abort();
   }, [game.id, retry]);
 
-  if (data === null) return <p role="status">{es ? 'Cargando…' : 'Loading…'}</p>;
+  if (data === null) return <p role="status">{pt ? 'Carregando…' : es ? 'Cargando…' : 'Loading…'}</p>;
   if (!data) return <>
-    <p role="alert">{es ? 'Historial no disponible.' : 'History unavailable.'}</p>
+    <p role="alert">{pt ? 'Histórico indisponível.' : es ? 'Historial no disponible.' : 'History unavailable.'}</p>
     <button type="button" className="sd-button" onClick={() => { setData(null); setRetry(n => n + 1); }}>
-      {es ? 'Reintentar' : 'Retry'}
+      {pt ? 'Tentar novamente' : es ? 'Reintentar' : 'Retry'}
     </button>
   </>;
-  const [topic, enTitle, esTitle] = foundation(game, skill || focus);
+  const [topic, enTitle, esTitle, ptTitle] = foundation(game, skill || focus);
   const skills = [...new Set(data.periods.flatMap(p => p.skills.map(s => s.name)))];
   const misses = data.misses.filter(miss => !skill || miss.name === skill);
   const selected = misses[index];
   const label = miss => [
-    new Date(miss.at).toLocaleDateString(es ? 'es' : 'en'), '#' + miss.number, skillLabel(miss.name, es),
+    new Date(miss.at).toLocaleDateString(pt ? 'pt-BR' : es ? 'es' : 'en'), '#' + miss.number, skillLabel(miss.name, es, pt),
   ].filter(Boolean).join(' · ');
   return (
     <div className={styles.history}>
-      {skills.length > 0 && <select aria-label={es ? 'Habilidad' : 'Skill'} value={skill}
+      {skills.length > 0 && <select aria-label={pt ? 'Habilidade' : es ? 'Habilidad' : 'Skill'} value={skill}
         onChange={event => { setSkill(event.target.value); setIndex(0); }}>
-        <option value="">{es ? 'Todo el juego' : 'Whole game'}</option>
-        {skills.map(name => <option value={name} key={name}>{skillLabel(name, es)}</option>)}
+        <option value="">{pt ? 'Jogo inteiro' : es ? 'Todo el juego' : 'Whole game'}</option>
+        {skills.map(name => <option value={name} key={name}>{skillLabel(name, es, pt)}</option>)}
       </select>}
       {skills.length === 0 && !data.limited && !data.periods[2].recent?.total && !data.periods[2].prior?.total
-        ? <p>{es ? 'Sin decisiones en 180 días.' : 'No decisions in 180 days.'}</p> :
+        ? <p>{pt ? 'Sem decisões em 180 dias.' : es ? 'Sin decisiones en 180 días.' : 'No decisions in 180 days.'}</p> :
         <table>
-          <caption>{es ? 'Aciertos en la primera decisión · Último período frente al anterior' : 'First decisions correct · Latest vs previous period'}</caption>
-          <thead><tr><th>{es ? 'Días' : 'Days'}</th><th>{es ? 'Último' : 'Latest'}</th><th>{es ? 'Anterior' : 'Previous'}</th></tr></thead>
+          <caption>{pt ? 'Acertos na primeira decisão · Último período e anterior' : es ? 'Aciertos en la primera decisión · Último período frente al anterior' : 'First decisions correct · Latest vs previous period'}</caption>
+          <thead><tr><th>{pt ? 'Dias' : es ? 'Días' : 'Days'}</th><th>{pt ? 'Último' : es ? 'Último' : 'Latest'}</th><th>{pt ? 'Anterior' : es ? 'Anterior' : 'Previous'}</th></tr></thead>
           <tbody>{data.periods.map(period => {
             const row = skill ? period.skills.find(s => s.name === skill) : period;
             return <tr key={period.days}><th scope="row">{period.days}</th>
@@ -129,17 +129,17 @@ export default function TrainingSkillHistory({ game, es, focus }) {
             </tr>;
           })}</tbody>
         </table>}
-      {data.limited && <p>{es ? '… Período incompleto. Últimas 4000 decisiones.' : '… Incomplete period. Latest 4,000 decisions.'}</p>}
+      {data.limited && <p>{pt ? '… Período incompleto. Últimas 4000 decisões.' : es ? '… Período incompleto. Últimas 4000 decisiones.' : '… Incomplete period. Latest 4,000 decisions.'}</p>}
       <a href={lessonHrefForTopic(topic) + (es ? '&lang=es' : '&lang=en')}>
-        {es ? 'Repasa primero · ' + esTitle : 'Review first · ' + enTitle}
+        {pt ? 'Revise primeiro · ' + ptTitle + ' (EN)' : es ? 'Repasa primero · ' + esTitle : 'Review first · ' + enTitle}
       </a>
       {selected && <>
-        <strong>{es ? 'Fallos recientes · 90 días' : 'Recent misses · 90 days'}</strong>
-        {misses.length > 1 ? <select aria-label={es ? 'Elegir fallo' : 'Choose a miss'} value={index}
+        <strong>{pt ? 'Erros recentes · 90 dias' : es ? 'Fallos recientes · 90 días' : 'Recent misses · 90 days'}</strong>
+        {misses.length > 1 ? <select aria-label={pt ? 'Escolher erro' : es ? 'Elegir fallo' : 'Choose a miss'} value={index}
           onChange={event => setIndex(Number(event.target.value))}>
           {misses.map((miss, i) => <option key={miss.id} value={i}>{i + 1}. {label(miss)}</option>)}
         </select> : <p>{label(selected)}</p>}
-        <Replay key={selected.id} miss={selected} es={es} />
+        <Replay key={selected.id} miss={selected} es={es} pt={pt} />
       </>}
     </div>
   );

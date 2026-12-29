@@ -15,6 +15,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
+import { savedLanguage, watchLanguage } from '../../../lib/training/lessonLanguage.mjs';
+import { flopPromptPt, flopLabelPt, flopExplanationPt } from '../../../lib/training/flopPortuguese.mjs';
 import { flopFrequencyFeedback } from '../../../lib/training/reviewedHandPresentation.mjs';
 import {
     EXPLOIT_ARCHETYPES,
@@ -1364,6 +1366,7 @@ const RESULT_POPUP_DISPLAY_FONT = "var(--sd-type, var(--font-rajdhani, 'Arial Na
 const RESULT_POPUP_BODY_FONT = "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
 function TrainingResultPopupModal({
+    portugueseFlop = false,
     reduceMotion = false,
     verdictCorrect = false,
     selectedAnswer,
@@ -1774,7 +1777,7 @@ function TrainingResultPopupModal({
                         textTransform: 'uppercase',
                         whiteSpace: 'nowrap',
                     }}>
-                        {verdictCorrect ? 'Correct' : 'Incorrect'}
+                        {portugueseFlop ? (verdictCorrect ? 'Correto' : 'Incorreto') : verdictCorrect ? 'Correct' : 'Incorrect'}
                     </span>
                 </div>
                 <div data-training-feedback="explanation" style={{ display: 'none' }}>{coachingText}</div>
@@ -1798,7 +1801,7 @@ function TrainingResultPopupModal({
                             whiteSpace: 'nowrap',
                         }}
                     >
-                        Result
+                        {portugueseFlop ? 'Resultado' : 'Result'}
                     </button>
                     {onNextHand && (
                         <button
@@ -1826,7 +1829,7 @@ function TrainingResultPopupModal({
                                 whiteSpace: 'nowrap',
                             }}
                         >
-                            <span>{isMultiStreetActive ? 'Continue' : questionNumber >= totalQuestions ? 'See Results' : 'Next'}</span>
+                            <span>{portugueseFlop ? (questionNumber >= totalQuestions ? 'Ver resultados' : 'Próxima') : isMultiStreetActive ? 'Continue' : questionNumber >= totalQuestions ? 'See Results' : 'Next'}</span>
                             <ArrowRight size={15} aria-hidden="true" />
                         </button>
                     )}
@@ -1930,11 +1933,11 @@ function TrainingResultPopupModal({
                                 letterSpacing: 1.2,
                                 textTransform: 'uppercase',
                             }}>
-                                {verdictCorrect ? 'Correct' : 'Incorrect'}
+                                {portugueseFlop ? (verdictCorrect ? 'Correto' : 'Incorreto') : verdictCorrect ? 'Correct' : 'Incorrect'}
                             </div>
                             <div style={{ marginTop: 3, color: '#bfd4e6', fontSize: 12, fontWeight: 600 }}>
                                 {heroCards?.length > 0 && <QuestionCards cards={heroCards} compact />}
-                                <span>Question {questionNumber} Of {totalQuestions}</span>
+                                <span>{portugueseFlop ? 'Pergunta' : 'Question'} {questionNumber} {portugueseFlop ? 'de' : 'Of'} {totalQuestions}</span>
                             </div>
                             {(severityTier?.label || confidenceCalibration?.calibrationLabel || (hasMeasuredEV && stakesBigBlindDollars > 0)) && (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
@@ -2093,7 +2096,7 @@ function TrainingResultPopupModal({
                         <>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                                 <div className={presentationStyles.resultSummaryCard}>
-                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>Your Answer</div>
+                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>{portugueseFlop ? 'Sua resposta' : 'Your Answer'}</div>
                                     <div style={{
                                         marginTop: 4,
                                         color: accentColor,
@@ -2102,11 +2105,11 @@ function TrainingResultPopupModal({
                                         fontWeight: 800,
                                         lineHeight: 1.1,
                                     }}>
-                                        <QuestionCardText text={selectedText} />
+                                        <QuestionCardText text={portugueseFlop ? flopLabelPt(selectedText) : selectedText} />
                                     </div>
                                 </div>
                                 <div className={presentationStyles.resultSummaryCard}>
-                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>{frequencyFeedback?.heading || 'Reviewed Answer'}</div>
+                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>{portugueseFlop ? flopLabelPt(frequencyFeedback?.heading || 'Resposta revisada') : frequencyFeedback?.heading || 'Reviewed Answer'}</div>
                                     <div style={{
                                         marginTop: 4,
                                         color: '#4be89a',
@@ -2115,7 +2118,7 @@ function TrainingResultPopupModal({
                                         fontWeight: 800,
                                         lineHeight: 1.1,
                                     }}>
-                                        <QuestionCardText text={correctText} />
+                                        <QuestionCardText text={portugueseFlop ? flopLabelPt(correctText) : correctText} />
                                     </div>
                                 </div>
                             </div>
@@ -2133,11 +2136,11 @@ function TrainingResultPopupModal({
                                 {mixEntries.length > 0 && (
                                     <>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                                            <span style={{ color: '#9ec4df', fontSize: 12, fontWeight: 700 }}>Solver Frequency</span>
+                                            <span style={{ color: '#9ec4df', fontSize: 12, fontWeight: 700 }}>{portugueseFlop ? 'Frequência do solver' : 'Solver Frequency'}</span>
                                             <span style={{ color: '#dcebf8', fontSize: 12, fontWeight: 700, display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                                                 {mixEntries.map((e) => (
                                                     <span key={e.id} data-frequency-action={e.id} data-frequency-percent={e.freq}>
-                                                        {e.label} {e.freq}%
+                                                        {portugueseFlop ? flopLabelPt(e.label) : e.label} {e.freq}%
                                                     </span>
                                                 ))}
                                             </span>
@@ -2161,7 +2164,7 @@ function TrainingResultPopupModal({
 
                             {frequencyFeedback && (
                                 <div style={{ color: '#dcebf8', fontSize: 14, lineHeight: 1.4 }}>
-                                    {frequencyFeedback.verdict}.{hasMeasuredEV ? ' EV loss is measured separately.' : ''}
+                                    {portugueseFlop ? flopLabelPt(frequencyFeedback.verdict) : frequencyFeedback.verdict}.{hasMeasuredEV ? (portugueseFlop ? ' A perda de EV é medida separadamente.' : ' EV loss is measured separately.') : ''}
                                 </div>
                             )}
 
@@ -2185,7 +2188,8 @@ function TrainingResultPopupModal({
                                         lineHeight: 1.48,
                                     }}
                                 >
-                                    {typeof coachingText === 'string' && extractPokerGlossaryTerms(coachingText).length > 0
+                                    {portugueseFlop ? <QuestionCardText text={flopExplanationPt(coachingText)} />
+                                        : typeof coachingText === 'string' && extractPokerGlossaryTerms(coachingText).length > 0
                                         ? <ArenaGlossaryText text={coachingText} />
                                         : <QuestionCardText text={coachingText} />}
                                 </div>
@@ -3801,6 +3805,12 @@ function UniversalDynamicTable({
     const heroCards = rawParsedHeroCards;
 
     // ═══ ALL QUESTION DATA EXTRACTION (must be before any hooks that reference these) ═══
+    // Keep translated strings at the rendering boundary. Action classification,
+    // strategy, grading, reports and replay always see the signed source.
+    const [lessonLanguage, setLessonLanguage] = useState(savedLanguage);
+    useEffect(() => watchLanguage(setLessonLanguage), []);
+    const portugueseParagraphs = useMemo(() => lessonLanguage === 'pt'
+        ? flopPromptPt(gameId, question) : null, [lessonLanguage, gameId, question]);
     const rawQuestionText = question?.question || question?.text || 'Loading question...';
     const questionText = useMemo(
         () => (rawQuestionText && rawQuestionText !== 'Loading question...'
@@ -7300,7 +7310,7 @@ function UniversalDynamicTable({
                         <ChartDecisionPrompt key={questionNumber + ':' + (question?.id || questionText)}
                             table={chartTable} scenario={question?.scenario} cards={rawParsedHeroCards.slice(0, 2)}
                             history={rawQuestionText} />
-                    ) : <TrainingQuestionPrompt question={question} />}
+                    ) : <TrainingQuestionPrompt question={question} portugueseParagraphs={portugueseParagraphs} />}
                 </div>
             )}
 
@@ -10835,6 +10845,7 @@ function UniversalDynamicTable({
                 {displayOptions.slice(0, 9).map((option, index) => {
                     const optionId = option.id || String.fromCharCode(97 + index);
                     const text = typeof option === 'string' ? option : (option.text || option.label || 'Option');
+                    const displayLabel = portugueseParagraphs ? flopLabelPt(text) : text;
                     const freq = strategyMix?.[optionId] ?? null;
                     const actionType = detectActionType(text);
                     const shortcutKey = index + 1;
@@ -10937,9 +10948,9 @@ function UniversalDynamicTable({
                                     betlarge: 'bet', betsmall: 'bet',
                                 }[actionType] || 'bet'}
                                 size={sizeKey}
-                                label={<QuestionCardText text={text} />}
+                                label={<QuestionCardText text={displayLabel} />}
                                 data-training-option-id={optionId}
-                                ariaLabel={text.replace(/\bBB\b/g, 'big blinds')}
+                                ariaLabel={displayLabel.replace(/\bBB\b/g, 'big blinds')}
                                 onClick={() => handleAnswerWithGrouping(optionId)}
                                 disabled={showFeedback || selectedAnswer != null || answerSaveState !== 'ready'}
                                 fullWidth
@@ -11297,6 +11308,7 @@ function UniversalDynamicTable({
 
                 return (
                     <TrainingResultPopupModal
+                        portugueseFlop={lessonLanguage === 'pt' && !!flopPromptPt(gameId, fq)}
                         reduceMotion={reduceMotion}
                         verdictCorrect={verdictCorrect}
                         selectedAnswer={selectedAnswer}
