@@ -225,7 +225,10 @@ test('walkthrough creates only passwordless isolated accounts, proves private en
   let qa;
   try {
     Object.assign(process.env, env);
-    qa = await import('../scripts/ci/home-games-qa-identity.mjs?walkthrough');
+    // Instantiate the module separately from the scheduled fixtures above.
+    const fixtureModule = new URL('../scripts/ci/home-games-qa-identity.mjs', import.meta.url);
+    fixtureModule.searchParams.set('scenario', 'walkthrough');
+    qa = await import(fixtureModule.href);
   } finally {
     for (const key of Object.keys(env)) {
       if (saved[key] === undefined) delete process.env[key];
