@@ -22,48 +22,54 @@ const TableScanClient = dynamic(
   }
 );
 
+function sanitizeSsrClock(rawClock) {
+  if (!rawClock || typeof rawClock !== 'object') return null;
+  const copy = { ...rawClock };
+  delete copy.host_lead_id;
+  delete copy.host_pin_hash;
+  delete copy.assistant_pin_hash;
+  const cleanPayouts = [];
+  let embeddedMeta = null;
+  if (Array.isArray(copy.payout_structure)) {
+    for (const item of copy.payout_structure) {
+      if (item && typeof item === 'object' && item.__clockMeta === true) embeddedMeta = item;
+      else if (item && typeof item === 'object') cleanPayouts.push(item);
+    }
+  }
+  copy.payout_structure = cleanPayouts;
+  const srcMeta = (copy.metadata && typeof copy.metadata === 'object' ? copy.metadata : embeddedMeta) || null;
+  if (srcMeta) {
+    const safeMeta = { ...srcMeta };
+    delete safeMeta.__clockMeta;
+    delete safeMeta.host_pin_hash;
+    delete safeMeta.assistant_pin_hash;
+    copy.metadata = safeMeta;
+  }
+  return copy;
+}
+
 export async function getServerSideProps({ params, query }) {
   const rawCode = String(params?.code || '').trim().toUpperCase();
   const initialCode = CODE_RE.test(rawCode) ? rawCode : 'HG-LIVE01';
   const initialRsvpQuery = typeof query?.rsvp === 'string' ? query.rsvp.trim().toUpperCase() : '';
+  const initialRsvpToken = typeof query?.rt === 'string' ? query.rt.trim() : '';
   const defaultPlan = calculateHomeGamePlan({ players: 9, buyIn: 40 });
 
   const fallbackTable = {
     tableCode: initialCode,
     title: 'Live Tournament Clock And Seat Check-In',
     hostName: 'Smarter.Poker Live Table',
-    cobrandVendorName: null,
-    city: null,
-    state: null,
-    vertical: initialCode.startsWith('CH-')
-      ? 'charities'
-      : initialCode.startsWith('BL-')
-        ? 'bar_leagues'
-        : initialCode.startsWith('PC-')
-          ? 'poker_clubs'
-          : 'home_games',
-    preferredGame: 'NLH',
-    checkedInPlayers: 0,
-    seatsTaken: 0,
-    waitlistCount: 0,
-    maxSeats: 9,
+    cobrandVendorName: null, city: null, state: null,
+    vertical: initialCode.startsWith('CH-') ? 'charities' : initialCode.startsWith('BL-') ? 'bar_leagues' : initialCode.startsWith('PC-') ? 'poker_clubs' : 'home_games',
+    preferredGame: 'NLH', checkedInPlayers: 0, seatsTaken: 0, waitlistCount: 0, maxSeats: 9,
     blindLevels: defaultPlan.blindLevels,
   };
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-  const hasServerKey = Boolean(
-    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-  );
+  const hasServerKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   if (!supabaseUrl || !hasServerKey || !CODE_RE.test(rawCode)) {
-    return {
-      props: {
-        initialTable: fallbackTable,
-        initialClock: null,
-        initialCode,
-        initialRsvpQuery,
-      },
-    };
+    return { props: { initialTable: fallbackTable, initialClock: null, initialCode, initialRsvpQuery, initialRsvpToken } };
   }
 
   try {
@@ -109,46 +115,24 @@ export async function getServerSideProps({ params, query }) {
     ]);
 
     const safeClock = !clockErr && liveClock ? liveClock : null;
-    const publicClock = safeClock
-      ? (() => {
-          const copy = { ...safeClock };
-          delete copy.host_lead_id;
-          return copy;
-        })()
-      : null;
+    const publicClock = sanitizeSsrClock(safeClock);
 
     const safeConfirmed = confErr ? 0 : Number(confirmedCount || 0);
     const safeWaitlist = waitErr ? 0 : Number(waitlistCount || 0);
     const inboundSmsNumber = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
 
     if (!charErr && charity) {
-      const maxSeats =
-        publicClock?.max_seats ||
-        (!hostErr && hostLead?.max_seats) ||
-        charity.expected_players ||
-        60;
+      const maxSeats = publicClock?.max_seats || (!hostErr && hostLead?.max_seats) || charity.expected_players || 60;
       const seatsTaken = Math.max(Number(charity.rsvp_player_count || 0), safeConfirmed);
       return {
         props: {
-          initialCode,
-          initialRsvpQuery,
-          initialClock: publicClock,
+          initialCode, initialRsvpQuery, initialRsvpToken, initialClock: publicClock,
           initialTable: {
-            tableCode: charity.table_code,
-            title: charity.event_title,
-            hostName: charity.organization_name,
-            cobrandVendorName: charity.cobrand_vendor_name || null,
-            city: charity.city || null,
-            state: charity.state || null,
-            vertical: 'charities',
-            charitySlug: charity.slug,
-            prizeMode: charity.prize_mode || 'cash_split',
+            tableCode: charity.table_code, title: charity.event_title, hostName: charity.organization_name,
+            cobrandVendorName: charity.cobrand_vendor_name || null, city: charity.city || null, state: charity.state || null,
+            vertical: 'charities', charitySlug: charity.slug, prizeMode: charity.prize_mode || 'cash_split',
             sponsorSlots: Array.isArray(charity.sponsor_slots) ? charity.sponsor_slots : [],
-            checkedInPlayers: seatsTaken,
-            seatsTaken,
-            waitlistCount: safeWaitlist,
-            maxSeats,
-            inboundSmsNumber,
+            checkedInPlayers: seatsTaken, seatsTaken, waitlistCount: safeWaitlist, maxSeats, inboundSmsNumber,
             blindLevels:
               Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
                 ? publicClock.blind_structure
@@ -165,28 +149,14 @@ export async function getServerSideProps({ params, query }) {
       const maxSeats = publicClock?.max_seats || hostLead.max_seats || 9;
       return {
         props: {
-          initialCode,
-          initialRsvpQuery,
-          initialClock: publicClock,
+          initialCode, initialRsvpQuery, initialRsvpToken, initialClock: publicClock,
           initialTable: {
             tableCode: hostLead.table_code,
-            title:
-              publicClock?.event_title ||
-              hostLead.organization_name ||
-              (hostLead.display_name
-                ? `${hostLead.display_name} Poker Table`
-                : 'Verified Live Poker Table'),
+            title: publicClock?.event_title || hostLead.organization_name || (hostLead.display_name ? `${hostLead.display_name} Poker Table` : 'Verified Live Poker Table'),
             hostName: hostLead.display_name || hostLead.organization_name || 'Verified Host',
             cobrandVendorName: publicClock?.cobrand_vendor_name || cfg.cobrandVendorName || null,
-            city: null,
-            state: null,
-            vertical: hostLead.vertical || 'home_games',
-            preferredGame: hostLead.preferred_game || 'NLH',
-            checkedInPlayers: safeConfirmed,
-            seatsTaken: safeConfirmed,
-            waitlistCount: safeWaitlist,
-            maxSeats,
-            inboundSmsNumber,
+            city: null, state: null, vertical: hostLead.vertical || 'home_games', preferredGame: hostLead.preferred_game || 'NLH',
+            checkedInPlayers: safeConfirmed, seatsTaken: safeConfirmed, waitlistCount: safeWaitlist, maxSeats, inboundSmsNumber,
             blindLevels:
               Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
                 ? publicClock.blind_structure
@@ -201,18 +171,12 @@ export async function getServerSideProps({ params, query }) {
     const fallbackMax = publicClock?.max_seats || 9;
     return {
       props: {
-        initialCode,
-        initialRsvpQuery,
-        initialClock: publicClock,
+        initialCode, initialRsvpQuery, initialRsvpToken, initialClock: publicClock,
         initialTable: {
           ...fallbackTable,
           title: publicClock?.event_title || fallbackTable.title,
           cobrandVendorName: publicClock?.cobrand_vendor_name || null,
-          checkedInPlayers: safeConfirmed,
-          seatsTaken: safeConfirmed,
-          waitlistCount: safeWaitlist,
-          maxSeats: fallbackMax,
-          inboundSmsNumber,
+          checkedInPlayers: safeConfirmed, seatsTaken: safeConfirmed, waitlistCount: safeWaitlist, maxSeats: fallbackMax, inboundSmsNumber,
           blindLevels:
             Array.isArray(publicClock?.blind_structure) && publicClock.blind_structure.length > 0
               ? publicClock.blind_structure
@@ -221,14 +185,7 @@ export async function getServerSideProps({ params, query }) {
       },
     };
   } catch {
-    return {
-      props: {
-        initialTable: fallbackTable,
-        initialClock: null,
-        initialCode,
-        initialRsvpQuery,
-      },
-    };
+    return { props: { initialTable: fallbackTable, initialClock: null, initialCode, initialRsvpQuery, initialRsvpToken } };
   }
 }
 
@@ -250,7 +207,7 @@ export default function TableScanCheckInPage(props) {
   return (
     <>
       <Head>
-        <title>{ogTitle}</title>
+        <title>Table Check-In And Live Clock | Smarter.Poker</title>
         <meta name="description" content={ogDescription} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta property="og:title" content={ogTitle} />

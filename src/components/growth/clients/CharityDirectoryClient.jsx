@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import {
   CHARITY_COMPLIANCE_DISCLAIMER,
   STATE_CHARITY_GUIDES,
@@ -15,10 +16,21 @@ const EVENT_TYPE_TABS = [
 export default function CharityDirectoryClient({
   initialCharityEvents = [],
   initialBarLeagues = [],
+  initialStateFilter = '',
 }) {
-  const [selectedState, setSelectedState] = useState('');
+  const router = useRouter();
+  const [selectedState, setSelectedState] = useState(() =>
+    String(initialStateFilter || '').trim().toUpperCase().slice(0, 2)
+  );
   const [eventTypeFilter, setEventTypeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    if (typeof router.query.state === 'string') {
+      setSelectedState(router.query.state.trim().toUpperCase().slice(0, 2));
+    }
+  }, [router.isReady, router.query.state]);
 
   const activeStateGuide = useMemo(
     () => (selectedState ? getStateCharityGuide(selectedState) : null),
@@ -52,8 +64,29 @@ export default function CharityDirectoryClient({
     const q = searchQuery.trim().toLowerCase();
     return list.filter((row) => {
       if (!row || !row.table_code) return false;
+      if (row.is_public_league === false) return false;
+      const rowMeta = Array.isArray(row.payout_structure)
+        ? row.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+        : null;
+      if (rowMeta && (rowMeta.is_public_league === false || rowMeta.isPublicLeague === false)) {
+        return false;
+      }
+      if (selectedState) {
+        const barState = String(
+          row.league_state || row.state || rowMeta?.league_state || rowMeta?.leagueState || ''
+        )
+          .trim()
+          .toUpperCase();
+        if (barState !== selectedState.toUpperCase()) return false;
+      }
       if (q) {
-        const hay = [row.event_title, row.cobrand_vendor_name, row.table_code]
+        const hay = [
+          row.event_title,
+          row.cobrand_vendor_name,
+          row.table_code,
+          row.league_city,
+          row.league_state,
+        ]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
@@ -61,7 +94,7 @@ export default function CharityDirectoryClient({
       }
       return true;
     });
-  }, [initialBarLeagues, eventTypeFilter, searchQuery]);
+  }, [initialBarLeagues, eventTypeFilter, selectedState, searchQuery]);
 
   const stateGuidesToDisplay = useMemo(() => {
     if (activeStateGuide) return [activeStateGuide];

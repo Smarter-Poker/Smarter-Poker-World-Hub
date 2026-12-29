@@ -394,6 +394,7 @@ const EVENT_ALIASES = {
     follow_request: 'new_follow',
     club_member_left: 'club_announcement',
     club_security: 'system',
+    lead_sms_reply: 'system',
     ticket_cancelled: 'bonus',
     diamond_spin_owner_credit: 'cashier',
 };

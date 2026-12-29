@@ -13,12 +13,109 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
 import { isSmsOptOutMessage } from '../../../src/lib/sms/smsSafety.mjs';
+import {
+    ALLOWED_VERTICALS,
+    assignAndBalanceMultiTableSeats,
+    generateTableCode,
+    inferVerticalFromTableCode,
+    toDbGrowthVertical,
+} from '../../../src/lib/growth/pokerLeadEngine.mjs';
+import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
 const CARRIER_INFO_WORDS = new Set(['HELP', 'INFO']);
+const GROWTH_SEAT_CMD_RE = /^(JOIN|IN|OUT)\s+((?:HG|PC|CH|CP|OP|CV|VN|CC|CM|BL|CR)-[A-Z0-9]{4,16})\b/i;
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const REPLY_DEDUPE_WINDOW_MS = 15 * 60 * 1000;
+
+async function assignBalancedSeatForInboundSms(
+    sb,
+    { parentTableCode, excludeLeadId = null, playerKey, maxSeats = 9, persistTargetLeadId = null, nowIso }
+) {
+    const maxPerTable = maxSeats >= 2 && maxSeats <= 10 ? maxSeats : 9;
+    const { data: peers, error: peersErr } = await sb
+        .from('growth_captured_leads')
+        .select('id, contact_key, display_name, assigned_table_number, assigned_seat_number')
+        .eq('parent_table_code', parentTableCode)
+        .eq('seat_status', 'confirmed')
+        .order('created_at', { ascending: true })
+        .limit(500);
+
+    if (peersErr) {
+        return { assignedTableNumber: 1, assignedSeatNumber: 1 };
+    }
+
+    const otherPeers = (Array.isArray(peers) ? peers : []).filter(
+        (p) => p?.id && p.id !== excludeLeadId
+    );
+    let running = [];
+    const rowByKey = new Map();
+    for (const peer of otherPeers) {
+        const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
+        rowByKey.set(pKey, peer);
+        if (peer.assigned_table_number && peer.assigned_seat_number) {
+            running.push({
+                playerKey: pKey,
+                displayName: peer.display_name || 'Player',
+                tableNumber: peer.assigned_table_number,
+                seatNumber: peer.assigned_seat_number,
+            });
+        } else {
+            running = assignAndBalanceMultiTableSeats({
+                existingAssignments: running,
+                newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
+                maxPerTable,
+            }).assignments;
+        }
+    }
+
+    const normKey = String(playerKey).trim().toLowerCase();
+    const drawn = assignAndBalanceMultiTableSeats({
+        existingAssignments: running,
+        newPlayer: { playerKey: normKey, displayName: 'SMS Player' },
+        maxPerTable,
+    });
+
+    const assignedTableNumber = drawn.newlySeated?.tableNumber ?? 1;
+    const assignedSeatNumber = drawn.newlySeated?.seatNumber ?? 1;
+
+    for (const finalSeat of drawn.assignments) {
+        if (finalSeat.playerKey === normKey) continue;
+        const peer = rowByKey.get(finalSeat.playerKey);
+        if (
+            peer &&
+            (peer.assigned_table_number !== finalSeat.tableNumber ||
+                peer.assigned_seat_number !== finalSeat.seatNumber)
+        ) {
+            const { data: peerUpd, error: peerErr } = await sb
+                .from('growth_captured_leads')
+                .update({
+                    assigned_table_number: finalSeat.tableNumber,
+                    assigned_seat_number: finalSeat.seatNumber,
+                    updated_at: nowIso,
+                })
+                .eq('id', peer.id)
+                .select('id');
+            if (peerErr) void peerUpd;
+        }
+    }
+
+    if (persistTargetLeadId) {
+        const { data: selfUpd, error: selfErr } = await sb
+            .from('growth_captured_leads')
+            .update({
+                assigned_table_number: assignedTableNumber,
+                assigned_seat_number: assignedSeatNumber,
+                updated_at: nowIso,
+            })
+            .eq('id', persistTargetLeadId)
+            .select('id');
+        if (selfErr) void selfUpd;
+    }
+
+    return { assignedTableNumber, assignedSeatNumber };
+}
 
 export function twilioInboundCallbackUrl(req) {
     const explicit = (process.env.TWILIO_INBOUND_WEBHOOK_URL || '').trim();
@@ -56,7 +153,7 @@ export default async function handler(req, res) {
 
             const rows = Array.isArray(existingRows) ? existingRows : [];
             if (rows.length > 0) {
-                await sb
+                const { data: updSub, error: updSubErr } = await sb
                     .from('newsletter_subscribers')
                     .update({
                         is_active: !optingOut,
@@ -64,7 +161,9 @@ export default async function handler(req, res) {
                         source: optingOut ? 'sms_opt_out' : 'sms_opt_in',
                     })
                     // in-list: bounded sms:<phone> subscriber rows
-                    .in('id', rows.map((r) => r.id).slice(0, 20));
+                    .in('id', rows.map((r) => r.id).slice(0, 20))
+                    .select('id');
+                if (updSubErr) void updSub;
             } else {
                 const insertPayload = {
                     email: smsKey.toLowerCase(),
@@ -75,9 +174,34 @@ export default async function handler(req, res) {
                 if (!optingOut) {
                     insertPayload.subscribed_at = nowIso;
                 }
-                await sb
+                const { data: insSub, error: insSubErr } = await sb
                     .from('newsletter_subscribers')
-                    .insert(insertPayload);
+                    .insert(insertPayload)
+                    .select('id');
+                if (insSubErr) void insSub;
+            }
+
+            if (optingOut) {
+                const { data: gSup, error: gSupErr } = await sb
+                    .from('growth_suppressions')
+                    .upsert(
+                        {
+                            suppression_type: 'phone',
+                            normalized_value: phone,
+                            reason: 'sms_stop',
+                        },
+                        { onConflict: 'suppression_type,normalized_value' }
+                    )
+                    .select('id');
+                if (gSupErr) void gSup;
+            } else {
+                const { data: gDel, error: gDelErr } = await sb
+                    .from('growth_suppressions')
+                    .delete()
+                    .eq('suppression_type', 'phone')
+                    .eq('normalized_value', phone)
+                    .select('id');
+                if (gDelErr) void gDel;
             }
 
             // Proactively record a 21610 receipt in sms_delivery_receipts on STOP so
@@ -86,7 +210,7 @@ export default async function handler(req, res) {
             if (optingOut) {
                 const rawSid = String(params.MessageSid || params.SmsSid || '').trim();
                 const stopSid = (rawSid ? `inbound-stop-${rawSid}` : `inbound-stop-${crypto.randomBytes(8).toString('hex')}`).slice(0, 64);
-                await sb
+                const { data: recRow, error: recErr } = await sb
                     .from('sms_delivery_receipts')
                     .upsert(
                         {
@@ -98,7 +222,9 @@ export default async function handler(req, res) {
                             updated_at: nowIso,
                         },
                         { onConflict: 'sid' }
-                    );
+                    )
+                    .select('sid');
+                if (recErr) void recRow;
             }
 
             // Mirror handset SMS opt-out (STOP) or re-subscription (START) strictly onto
@@ -114,7 +240,7 @@ export default async function handler(req, res) {
                 .limit(20);
             for (const p of matchedProfiles || []) {
                 if (!p?.id) continue;
-                await sb
+                const { data: npRow, error: npErr } = await sb
                     .from('notification_preferences')
                     .upsert(
                         {
@@ -123,10 +249,231 @@ export default async function handler(req, res) {
                             updated_at: nowIso,
                         },
                         { onConflict: 'user_id' }
-                    );
+                    )
+                    .select('user_id');
+                if (npErr) void npRow;
             }
         } catch (err) {
             console.error('[twilio-inbound]', String(err?.message || err));
+        }
+    } else if (phone && GROWTH_SEAT_CMD_RE.test(String(params.Body || '').trim())) {
+        const seatMatch = GROWTH_SEAT_CMD_RE.exec(String(params.Body || '').trim());
+        const cmdVerb = String(seatMatch?.[1] || '').toUpperCase();
+        const targetCode = String(seatMatch?.[2] || '').toUpperCase();
+
+        try {
+            const sb = createClient();
+            const [clockCapRes, hostCapRes, charityCapRes] = await Promise.all([
+                Promise.resolve(
+                    sb.from('growth_live_clocks').select('max_seats, vertical').eq('table_code', targetCode).limit(1)
+                )
+                    .then((r) => ({ data: Array.isArray(r?.data) ? r.data[0] || null : null }))
+                    .catch(() => ({ data: null })),
+                Promise.resolve(
+                    sb.from('growth_captured_leads').select('id, vertical, max_seats, tool_config').eq('table_code', targetCode).limit(1)
+                )
+                    .then((r) => ({ data: Array.isArray(r?.data) ? r.data[0] || null : null }))
+                    .catch(() => ({ data: null })),
+                Promise.resolve(
+                    sb.from('growth_charity_events').select('expected_players').eq('table_code', targetCode).limit(1)
+                )
+                    .then((r) => ({ data: Array.isArray(r?.data) ? r.data[0] || null : null }))
+                    .catch(() => ({ data: null })),
+            ]);
+
+            const maxSeats = Math.max(
+                2,
+                Number(
+                    clockCapRes?.data?.max_seats ||
+                        hostCapRes?.data?.max_seats ||
+                        charityCapRes?.data?.expected_players ||
+                        9
+                )
+            );
+
+            if (cmdVerb === 'OUT') {
+                const { data: matchingRows, error: matchErr } = await sb
+                    .from('growth_captured_leads')
+                    .select('id, seat_status')
+                    .eq('phone_e164', phone)
+                    .eq('parent_table_code', targetCode)
+                    .limit(10);
+
+                if (!matchErr && Array.isArray(matchingRows) && matchingRows.length > 0) {
+                    const wasConfirmed = matchingRows.some((r) => r.seat_status === 'confirmed');
+                    const ids = matchingRows.map((r) => r.id).slice(0, 10);
+                    const { data: decRows, error: decErr } = await sb
+                        .from('growth_captured_leads')
+                        .update({
+                            seat_status: 'declined',
+                            assigned_table_number: null,
+                            assigned_seat_number: null,
+                            updated_at: nowIso,
+                        })
+                        // in-list: bounded max 10 seat rows for this phone and table code
+                        .in('id', ids)
+                        .select('id');
+                    if (decErr) void decRows;
+
+                    if (wasConfirmed) {
+                        let promoted = false;
+                        const { data: waitCandRows, error: waitErr } = await sb
+                            .from('growth_captured_leads')
+                            .select('id, contact_key')
+                            .eq('parent_table_code', targetCode)
+                            .eq('seat_status', 'waitlist')
+                            .order('created_at', { ascending: true })
+                            .limit(1);
+                        const waitCand = Array.isArray(waitCandRows) ? waitCandRows[0] || null : null;
+
+                        if (!waitErr && waitCand?.id) {
+                            const { data: promRows, error: promErr } = await sb
+                                .from('growth_captured_leads')
+                                .update({ seat_status: 'confirmed', updated_at: nowIso })
+                                .eq('id', waitCand.id)
+                                .eq('seat_status', 'waitlist')
+                                .select('id, contact_key')
+                                .limit(1);
+                            const promRow = Array.isArray(promRows) ? promRows[0] || null : null;
+                            if (!promErr && promRow?.id) {
+                                promoted = true;
+                                await assignBalancedSeatForInboundSms(sb, {
+                                    parentTableCode: targetCode,
+                                    excludeLeadId: promRow.id,
+                                    playerKey: promRow.contact_key || promRow.id,
+                                    maxSeats,
+                                    persistTargetLeadId: promRow.id,
+                                    nowIso,
+                                });
+                            }
+                        }
+
+                        if (!promoted && typeof sb.rpc === 'function') {
+                            const { data: cntData, error: cntErr } = await sb.rpc(
+                                'fn_growth_increment_event_counters',
+                                {
+                                    p_table_code: targetCode,
+                                    p_invite_delta: 0,
+                                    p_rsvp_delta: -1,
+                                    p_sponsor_delta: 0,
+                                    p_sponsor_slot: null,
+                                }
+                            );
+                            if (cntErr) void cntData;
+                        }
+                    }
+                }
+            } else {
+                const { data: clrRows, error: clrErr } = await sb
+                    .from('growth_suppressions')
+                    .delete()
+                    .eq('suppression_type', 'phone')
+                    .eq('normalized_value', phone)
+                    .select('id');
+                if (clrErr) void clrRows;
+
+                const hostRow = hostCapRes?.data || null;
+                const hostLogicalVert = hostRow
+                    ? (hostRow.tool_config?.verticalSubtype === 'creators' ? 'creators' : hostRow.vertical)
+                    : (clockCapRes?.data?.vertical || null);
+                const logicalVertical =
+                    hostLogicalVert && ALLOWED_VERTICALS.includes(hostLogicalVert)
+                        ? hostLogicalVert
+                        : inferVerticalFromTableCode(targetCode, 'home_games');
+                const dbVertical = toDbGrowthVertical(logicalVertical);
+                const scopedContactKey = `table:${targetCode}:phone:${phone}`;
+
+                const { data: existingPlayerRows } = await sb
+                    .from('growth_captured_leads')
+                    .select('id, table_code, seat_status, parent_table_code, tool_config')
+                    .eq('vertical', dbVertical)
+                    .eq('contact_key', scopedContactKey)
+                    .limit(1);
+                const existingPlayer = Array.isArray(existingPlayerRows) ? existingPlayerRows[0] || null : null;
+
+                let confQ = sb
+                    .from('growth_captured_leads')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('parent_table_code', targetCode)
+                    .eq('seat_status', 'confirmed');
+                if (existingPlayer?.id) confQ = confQ.neq('id', existingPlayer.id);
+                const { count: confirmedCount, error: cntErr } = await confQ;
+                const seatStatus =
+                    !cntErr && Number(confirmedCount || 0) >= maxSeats ? 'waitlist' : 'confirmed';
+
+                let assignedTableNumber = null;
+                let assignedSeatNumber = null;
+                if (seatStatus === 'confirmed') {
+                    const seatDraw = await assignBalancedSeatForInboundSms(sb, {
+                        parentTableCode: targetCode,
+                        excludeLeadId: existingPlayer?.id || null,
+                        playerKey: scopedContactKey,
+                        maxSeats,
+                        persistTargetLeadId: null,
+                        nowIso,
+                    });
+                    assignedTableNumber = seatDraw.assignedTableNumber;
+                    assignedSeatNumber = seatDraw.assignedSeatNumber;
+                }
+
+                const existingTc =
+                    existingPlayer?.tool_config &&
+                    typeof existingPlayer.tool_config === 'object' &&
+                    !Array.isArray(existingPlayer.tool_config)
+                        ? existingPlayer.tool_config
+                        : {};
+                const nextTc =
+                    logicalVertical === 'creators'
+                        ? { ...existingTc, verticalSubtype: 'creators' }
+                        : existingTc;
+
+                const { tokenHash } = issueProgressiveCaptureToken(scopedContactKey, dbVertical);
+                const { data: savedSeat, error: saveSeatErr } = await sb
+                    .from('growth_captured_leads')
+                    .upsert(
+                        {
+                            capture_token_hash: tokenHash,
+                            table_code: existingPlayer?.table_code || generateTableCode(logicalVertical),
+                            vertical: dbVertical,
+                            role_type: 'table_player',
+                            phone_e164: phone,
+                            contact_key: scopedContactKey,
+                            sms_opt_in: true,
+                            parent_table_code: targetCode,
+                            seat_status: seatStatus,
+                            assigned_table_number: assignedTableNumber,
+                            assigned_seat_number: assignedSeatNumber,
+                            step_completed: 1,
+                            tool_config: nextTc,
+                            landing_path: `/table-scan/${targetCode}`,
+                            updated_at: nowIso,
+                        },
+                        { onConflict: 'vertical,contact_key' }
+                    )
+                    .select('id');
+                if (saveSeatErr) void savedSeat;
+
+                const wasAlreadyConfirmed =
+                    Boolean(existingPlayer) &&
+                    existingPlayer.parent_table_code === targetCode &&
+                    existingPlayer.seat_status === 'confirmed';
+
+                if (!wasAlreadyConfirmed && seatStatus === 'confirmed' && typeof sb.rpc === 'function') {
+                    const { data: evCnt, error: evCntErr } = await sb.rpc(
+                        'fn_growth_increment_event_counters',
+                        {
+                            p_table_code: targetCode,
+                            p_invite_delta: 0,
+                            p_rsvp_delta: 1,
+                            p_sponsor_delta: 0,
+                            p_sponsor_slot: null,
+                        }
+                    );
+                    if (evCntErr) void evCnt;
+                }
+            }
+        } catch (seatErr) {
+            console.warn('[twilio-inbound] growth seat command failed:', String(seatErr?.message || seatErr));
         }
     } else if (phone && !CARRIER_INFO_WORDS.has(keyword)) {
         // Real human SMS reply to Smarter.Poker's Twilio number (e.g. a lead
@@ -148,7 +495,7 @@ export default async function handler(req, res) {
                 const dedupeKey = `sms_inbound_reply:${(phoneSha || phone).slice(0, 12)}:${bucket15m}`;
                 const phoneLast4 = phone.slice(-4);
 
-                const [profRes, leadRes, dupRes] = await Promise.all([
+                const [profRes, leadRes, growthLeadRes, dupRes] = await Promise.all([
                     sb
                         .from('profiles')
                         .select('id, username, display_name')
@@ -168,6 +515,14 @@ export default async function handler(req, res) {
                             .catch(() => ({ data: null }))
                         : Promise.resolve({ data: null }),
                     sb
+                        .from('growth_captured_leads')
+                        .select('id, table_code, vertical, display_name, organization_name')
+                        .eq('phone_e164', phone)
+                        .order('updated_at', { ascending: false })
+                        .limit(1)
+                        .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
+                        .catch(() => ({ data: null })),
+                    sb
                         .from('notifications')
                         .select('id')
                         .eq('user_id', OWNER_USER_ID)
@@ -182,18 +537,34 @@ export default async function handler(req, res) {
                 if (!alreadyAlerted && typeof notify === 'function') {
                     const prof = Array.isArray(profRes?.data) ? profRes.data[0] : null;
                     const lead = leadRes?.data || null;
+                    const growthLead = growthLeadRes?.data || null;
                     const profileLabel = prof?.display_name || prof?.username || '';
-                    const senderLabel = profileLabel || (lead?.leadgen_id ? `Meta Lead ...${phoneLast4}` : `SMS ...${phoneLast4}`);
+                    const growthLabel =
+                        growthLead?.organization_name ||
+                        growthLead?.display_name ||
+                        (growthLead?.table_code ? `Table ${growthLead.table_code}` : '');
+                    const senderLabel =
+                        profileLabel ||
+                        growthLabel ||
+                        (lead?.leadgen_id ? `Meta Lead ...${phoneLast4}` : `SMS ...${phoneLast4}`);
                     await notify(sb, {
                         userId: OWNER_USER_ID,
                         type: 'lead_sms_reply',
                         title: `Inbound SMS Reply From ${senderLabel}`,
                         body: `"...${phoneLast4}": ${cleanReply}`,
-                        url: '/admin/leads',
+                        ...(growthLead
+                            ? { url: `/admin/growth-leads?tab=captured&search=${encodeURIComponent(phone)}` }
+                            : { url: '/admin/leads' }),
                         tag: dedupeKey,
                         data: {
                             dedupe_key: dedupeKey,
                             phone_last4: phoneLast4,
+                            ...(growthLead?.id
+                                ? {
+                                      growth_lead_id: growthLead.id,
+                                      table_code: growthLead.table_code || null,
+                                  }
+                                : {}),
                             ...(lead?.leadgen_id ? { leadgen_id: lead.leadgen_id } : {}),
                             ...(prof?.id ? { profile_id: prof.id, username: prof.username || null } : {}),
                             source: 'twilio_inbound_reply_rescue',

@@ -3595,6 +3595,12 @@
       "sha256": "b38357b115277b795fc80a7b6bd63dd9a48fffef828f26eede94215bda0381c9",
       "installedVersion": "20261229170446",
       "installedName": "poker_growth_lead_engine_phase6"
+    },
+    {
+      "path": "supabase/migrations/20261229192656_poker_growth_lead_engine_phase7.sql",
+      "sha256": "def91692f88b4c9af4fbcd93380a053253c71a1326df5c6cd9f39b9505d50d17",
+      "installedVersion": "20261229192656",
+      "installedName": "poker_growth_lead_engine_phase7"
     }
   ]
 }

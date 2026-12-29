@@ -540,7 +540,7 @@ export function viewUrlFor(day) {
 }
 
 export const INTERNAL_AUDIT_RECIPIENTS = Object.freeze(['admin@smarter.poker', 'support@smarter.poker']);
-const EXPECTED_INTERNAL_SUBJECT_RE = /Daily Digest|Support Ticket|Bug Report/i;
+const EXPECTED_INTERNAL_SUBJECT_RE = /Daily Digest|Support Ticket|Bug Report|Whale Lead|Commander Demo|Returning Whale|Hourly Poker Lead Delta|Morning Poker Lead Playbook/i;
 
 /**
  * Live 24h Resend audit of emails delivered to internal owner/support mailboxes

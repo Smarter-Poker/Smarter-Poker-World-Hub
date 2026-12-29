@@ -111,8 +111,14 @@ const stripComments = (src) => src
   .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 /** Unconditional noindex on the page a crawler is sent to. Query-only and preview-only noindex stay allowed. */
+const stripMarkdownTwinAlternateNoindex = (code) =>
+  code.replace(
+    /if\s*\(\s*(?:wantsMd|wantsMarkdown)\b[^)]*\)\s*\{[\s\S]*?text\/markdown[\s\S]*?return\s*\{\s*props:\s*\{\s*\}\s*\}\s*;?\s*\}/g,
+    '',
+  );
+
 const declaresUnconditionalNoindex = (src) => {
-  const code = stripComments(src);
+  const code = stripMarkdownTwinAlternateNoindex(stripComments(src));
   return /(?:^|[\s<{])noindex(?:\s*=\s*\{\s*true\s*\})?(?:\s|\/|>|$)/m.test(code)
     || /content=["']noindex/i.test(code)
     || /X-Robots-Tag['"]?\s*,\s*['"][^'"]*noindex/i.test(code)

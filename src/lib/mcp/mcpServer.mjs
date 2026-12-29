@@ -4058,9 +4058,16 @@ export function buildA2AAgentCard(origin = SITE_ORIGIN, venueStats = null) {
   return {
     schemaVersion: '1.0',
     name: 'Smarter.Poker Quantitative Poker & GTO Intelligence Agent',
-    description: `Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/Chop solver, 169-hand GTO preflop range engine, 52 interactive calculators, ${MCP_TOOLS.length} MCP tools, 44 streamer bot commands, ${roomLabel} live cardroom directory, and TDA floor rules agent.`,
+    description: `Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, ${MCP_TOOLS.length} MCP tools, 44 streamer bot commands, ${roomLabel} live cardroom directory, public charity & bar poker events directory, public poker leagues & regional circuits directory (/leagues), live poker league season standings, zero-cookie iframe embed kit & transparent OBS stream overlays (?obs=1), creator & streamer affiliate kit, ?format=md Markdown twins across /start/*, /charity, /leagues & /league/[code], bilingual ES/PT hubs, and TDA floor rules agent.`,
+    version: '3.4.0',
+    packageVersion: MCP_SERVER_INFO.packageVersion,
     url: `${base}/api/mcp`,
     documentationUrl: `${base}/llms.txt`,
+    fullContextUrl: `${base}/llms-full.txt`,
+    openApiSpecUrl: `${base}/api/openapi.json`,
+    mcpManifestUrl: `${base}/.well-known/mcp.json`,
+    batchSolveUrl: `${base}/api/ai/batch-solve`,
+    solveQuestionUrl: `${base}/api/ai/solve-question`,
     provider: {
       organization: 'Smarter Software Inc.',
       url: base,
@@ -4074,12 +4081,76 @@ export function buildA2AAgentCard(origin = SITE_ORIGIN, venueStats = null) {
       mcpResources: MCP_RESOURCE_TEMPLATES.length,
       interactiveCalculators: 52,
       streamerBotCommands: 44,
+      growthOrganizersAndLeagues: true,
+      charityPokerStateGuides: 51,
+      zeroCookieEmbeds: true,
+      obsStreamOverlays: true,
+      markdownTwins: true,
     },
     authentication: {
       schemes: ['none'],
     },
     defaultInputModes: ['application/json', 'text/plain'],
     defaultOutputModes: ['application/json', 'text/markdown'],
+    authorityHubs: [
+      `${base}/tools`,
+      `${base}/learn/positions`,
+      `${base}/learn/stakes`,
+      `${base}/learn/famous-hands`,
+      `${base}/learn/roadmaps`,
+      `${base}/learn/player-types`,
+      `${base}/learn/board-textures`,
+      `${base}/learn/mental-game`,
+      `${base}/learn/poker-as-a-business`,
+      `${base}/learn/poker-math`,
+      `${base}/learn/formulas`,
+      `${base}/learn/tournament-stages`,
+      `${base}/learn/leaks`,
+      `${base}/learn/hud-stats`,
+      `${base}/learn/poker-myths-debunked`,
+      `${base}/learn/format-migration-guide`,
+      `${base}/learn/cheat-sheets`,
+      `${base}/learn/online-vs-live-poker`,
+      `${base}/learn/live-poker-tells`,
+      `${base}/learn/matchups`,
+      `${base}/learn/hands`,
+      `${base}/poker-rooms/states`,
+      `${base}/poker-rooms/international`,
+      `${base}/poker-rooms/corridors`,
+      `${base}/poker-rooms/by-game`,
+      `${base}/poker-rooms/security-and-disputes-guide`,
+      `${base}/poker-rooms/seasonal-calendar`,
+      `${base}/poker-rooms/comps-and-tipping-guide`,
+      `${base}/poker-rooms/guides`,
+      `${base}/poker-series/guides`,
+      `${base}/rules`,
+      `${base}/games`,
+      `${base}/research`,
+      `${base}/research/annual-state-of-poker-2026`,
+      `${base}/research/benchmarks`,
+      `${base}/authors`,
+      `${base}/compare/decision-matrix`,
+      `${base}/facts`,
+      `${base}/compare/best-free-gto-wizard-alternatives`,
+      `${base}/compare/finder`,
+      `${base}/hub/training/spot-lab`,
+      `${base}/es/herramientas-poker`,
+      `${base}/pt/ferramentas-poker`,
+      `${base}/charity`,
+      `${base}/charity?format=md`,
+      `${base}/leagues`,
+      `${base}/leagues?format=md`,
+      `${base}/start/hub`,
+      `${base}/start/hub?format=md`,
+      `${base}/start/bar-league`,
+      `${base}/start/bar-league?format=md`,
+      `${base}/start/creator`,
+      `${base}/start/creator?format=md`,
+      `${base}/league/BL-SEASON`,
+      `${base}/league/BL-SEASON?format=md`,
+      `${base}/embed/league-standings?code=BL-SEASON`,
+      `${base}/tv/BL-SEASON?obs=1`,
+    ],
     skills: [
       {
         id: 'poker-equity-and-matchups',
@@ -4104,6 +4175,12 @@ export function buildA2AAgentCard(origin = SITE_ORIGIN, venueStats = null) {
         name: 'US Live Cardroom & International Destination Guides, Travel Corridors, US State Law, Player Archetypes & Series Intelligence',
         description: `Search ${roomLabel} live poker rooms, 10 US airport/border travel corridors, 10 international poker destinations, US state legal/tax/rake guides, 8 player archetype exploits, 15 HUD stat benchmarks, 12 leak cures, and 10 major tournament series strategy guides.`,
         tags: ['venues', 'wsop', 'wpt', 'mspt', 'cardrooms', 'positions', 'states', 'international', 'corridors'],
+      },
+      {
+        id: 'charity-poker-bar-leagues-and-organizer-kits',
+        name: 'Charity Poker 51-State Fundraiser Planner, Bar/Campus/Creator Leagues, Standings Embeds, OBS Overlays & QR Table Kits',
+        description: 'Plan 501(c)(3) charity poker fundraisers with 51 US state & DC agency guides, discover public charity events (/charity) and bar/campus/creator poker leagues & circuits (/leagues), fetch live league season standings & zero-cookie iframe embeds, rebalance multi-table QR seats, settle home game ledgers/bounties, and launch transparent OBS stream clocks (?obs=1).',
+        tags: ['charity-poker', 'bar-leagues', 'leagues', 'home-games', 'standings', 'embeds', 'obs', 'creators'],
       },
     ],
   };
@@ -4671,21 +4748,65 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (!id) {
         throw new Error('Missing required parameter: id');
       }
-      const res = await ownApiFetch(base, `/api/poker/series?id=${encodeURIComponent(id)}`);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch series details: HTTP ${res.status}`);
+      let res = null;
+      let data = null;
+      let fetchError = null;
+      try {
+        res = await ownApiFetch(base, `/api/poker/series?id=${encodeURIComponent(id)}`);
+        if (res && res.ok) {
+          data = await res.json().catch(() => null);
+        }
+      } catch (err) {
+        fetchError = err?.message || 'network_unavailable';
       }
-      const data = await res.json();
       const series = data?.data;
-      if (!series) {
+      if (!res?.ok || !series) {
+        const cleanSlug = id.toLowerCase();
+        const matchedGuide =
+          getSeriesGuideBySlug(cleanSlug) ||
+          SERIES_GUIDES.find(
+            (g) => g.slug === cleanSlug || String(g.shortName || '').toLowerCase() === cleanSlug
+          ) ||
+          null;
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify({ error: `Series ID ${id} not found.` }),
+              text: JSON.stringify(
+                {
+                  id,
+                  found: false,
+                  fallback: true,
+                  http_status: res?.status || null,
+                  reason: fetchError
+                    ? `Live series endpoint unreachable (${fetchError}); returning structured directory fallback.`
+                    : `Series ID "${id}" was not found in active tournament series schedules (HTTP ${res?.status || 404}).`,
+                  events: [],
+                  ...(matchedGuide
+                    ? {
+                        matched_strategy_guide: {
+                          slug: matchedGuide.slug,
+                          name: matchedGuide.name || matchedGuide.shortName,
+                          canonical_url: `${base}/poker-series/guides/${matchedGuide.slug}`,
+                          markdown_url: `${base}/poker-series/guides/${matchedGuide.slug}.md`,
+                        },
+                      }
+                    : {}),
+                  series_directory_url: `${base}/hub/poker-series`,
+                  series_guides_url: `${base}/poker-series/guides`,
+                  canonical_url: `${base}/hub/poker-series`,
+                  markdown_url: `${base}/poker-series/guides.md`,
+                  recommended_next_tools: [
+                    'search_tournament_series',
+                    'get_us_poker_series_calendar',
+                    'get_poker_series_strategy_guide',
+                  ],
+                },
+                null,
+                2
+              ),
             },
           ],
-          isError: true,
         };
       }
 

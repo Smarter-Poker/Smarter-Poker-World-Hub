@@ -17,6 +17,41 @@ import {
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const OFFLINE_SCAN_QUEUE_KEY = 'sp_offline_table_scans_v1';
 
+function normalizeRsvpChoice(raw) {
+  const upper = String(raw || '').trim().toUpperCase();
+  if (upper === 'DECLINED' || upper === 'OUT') return 'OUT';
+  if (upper === 'CONFIRMED' || upper === 'IN') return 'IN';
+  return '';
+}
+
+function readStoredGuestCheckIn(code) {
+  if (typeof window === 'undefined' || !code) return null;
+  try {
+    const raw = window.localStorage.getItem(`sp_guest_checkin_${code}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      (parsed.captureToken || parsed.playerPassCode || parsed.leadId || parsed.checkedIn)
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredGuestCheckIn(code, record) {
+  if (typeof window === 'undefined' || !code || !record || typeof record !== 'object') return;
+  try {
+    window.localStorage.setItem(`sp_guest_checkin_${code}`, JSON.stringify(record));
+  } catch {
+    /* ignore restricted storage */
+  }
+}
+
 const LANG_OPTIONS = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Espanol' },
@@ -71,6 +106,7 @@ export default function TableScanCheckInPage({
   initialClock = null,
   initialCode = '',
   initialRsvpQuery = '',
+  initialRsvpToken = '',
 }) {
   const router = useRouter();
   const mountedAtRef = useRef(Date.now());
@@ -166,10 +202,16 @@ export default function TableScanCheckInPage({
   const [emailSuggestion, setEmailSuggestion] = useState('');
   const [checkInDone, setCheckInDone] = useState(null);
   const [queuedOfflineNotice, setQueuedOfflineNotice] = useState('');
-  const [rsvpState, setRsvpState] = useState(
-    initialRsvpQuery === 'OUT' ? 'OUT' : 'IN'
+  const [rsvpState, setRsvpState] = useState(() =>
+    normalizeRsvpChoice(initialRsvpQuery) === 'OUT' ? 'OUT' : 'IN'
   );
   const [rsvpUpdating, setRsvpUpdating] = useState(false);
+  const [rollCallContact, setRollCallContact] = useState('');
+  const [rollCallBusy, setRollCallBusy] = useState(false);
+  const [rollCallNotice, setRollCallNotice] = useState('');
+  const [rollCallError, setRollCallError] = useState('');
+  const [copiedBragShare, setCopiedBragShare] = useState(false);
+  const autoRollCallRef = useRef('');
 
   // 1-Tap Zero-Cost Web Push Alerts State
   const [pushSubscribing, setPushSubscribing] = useState(false);
@@ -323,12 +365,17 @@ export default function TableScanCheckInPage({
     async (codeStr, rawSrcParam = '') => {
       if (!codeStr) return;
       const cleanCode = String(codeStr).trim().toUpperCase();
+      const cleanSrc =
+        typeof rawSrcParam === 'string' && rawSrcParam.trim()
+          ? rawSrcParam.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'direct'
+          : 'direct';
+      const trackKey = `${cleanCode}_${cleanSrc}`;
       let shouldTrackScan = false;
-      if (trackedScanCodeRef.current !== cleanCode) {
+      if (trackedScanCodeRef.current !== trackKey) {
         shouldTrackScan = true;
         if (typeof window !== 'undefined') {
           try {
-            const storageKey = `sp_qr_scan_tracked_${cleanCode}`;
+            const storageKey = `sp_qr_scan_tracked_${cleanCode}_${cleanSrc}`;
             if (window.sessionStorage.getItem(storageKey) === '1') {
               shouldTrackScan = false;
             } else {
@@ -338,12 +385,8 @@ export default function TableScanCheckInPage({
             /* ignore restricted sessionStorage */
           }
         }
-        trackedScanCodeRef.current = cleanCode;
+        trackedScanCodeRef.current = trackKey;
       }
-      const cleanSrc =
-        typeof rawSrcParam === 'string' && rawSrcParam.trim()
-          ? rawSrcParam.trim().slice(0, 40)
-          : 'direct';
       const scanQueryUrl = shouldTrackScan
         ? `/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}&track=1&src=${encodeURIComponent(cleanSrc)}`
         : `/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`;
@@ -394,6 +437,25 @@ export default function TableScanCheckInPage({
     [applyIncomingClockState]
   );
 
+  // Restore Guest Check-In session from localStorage (`sp_guest_checkin_${activeCode}`)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !activeCode) return;
+    const savedGuest = readStoredGuestCheckIn(activeCode);
+    if (!savedGuest) return;
+    setCheckInDone((prev) => prev || savedGuest);
+    if (savedGuest.seatStatus === 'declined') {
+      setRsvpState((prev) => (normalizeRsvpChoice(router.query.rsvp || initialRsvpQuery) ? prev : 'OUT'));
+    }
+    if (typeof savedGuest.displayName === 'string' && savedGuest.displayName.trim()) {
+      setDisplayName((prev) => prev || savedGuest.displayName.trim());
+    }
+    const savedContact = savedGuest.email || savedGuest.phone || '';
+    if (typeof savedContact === 'string' && savedContact.trim()) {
+      setContactInput((prev) => prev || savedContact.trim());
+      setRollCallContact((prev) => prev || savedContact.trim());
+    }
+  }, [activeCode, initialRsvpQuery, router.query.rsvp]);
+
   // Hydrate Host Remote captureToken from `?host_token=` or `localStorage.getItem('sp_host_token_<code>')`
   useEffect(() => {
     if (typeof window === 'undefined' || !activeCode) return;
@@ -443,6 +505,12 @@ export default function TableScanCheckInPage({
         const body = await res.json().catch(() => ({}));
         if (res.ok && body.ok) {
           setCheckInDone(body);
+          saveStoredGuestCheckIn(item.tableCode || activeCode, {
+            ...body,
+            displayName: item.displayName || body.displayName,
+            email: item.email || undefined,
+            phone: item.phone || undefined,
+          });
           setQueuedOfflineNotice('');
         } else if (res.status >= 500) {
           remaining.push(item);
@@ -476,8 +544,8 @@ export default function TableScanCheckInPage({
     if (!router.isReady) return;
     setLang(normalizeGrowthLang(router.query.lang));
     if (typeof router.query.rsvp === 'string') {
-      const qRsvp = router.query.rsvp.trim().toUpperCase();
-      if (qRsvp === 'IN' || qRsvp === 'OUT') setRsvpState(qRsvp);
+      const normRsvp = normalizeRsvpChoice(router.query.rsvp);
+      if (normRsvp) setRsvpState(normRsvp);
     }
     if (rawCode) {
       const qSrc = typeof router.query.src === 'string' ? router.query.src : 'direct';
@@ -876,7 +944,14 @@ export default function TableScanCheckInPage({
         );
         return;
       }
-      setCheckInDone(body);
+      const enrichedCheckIn = {
+        ...body,
+        displayName: displayName.trim() || body.displayName || undefined,
+        email: parsedContact.email || undefined,
+        phone: parsedContact.phone || undefined,
+      };
+      setCheckInDone(enrichedCheckIn);
+      saveStoredGuestCheckIn(activeCode, enrichedCheckIn);
       if (Array.isArray(body.seatAssignments)) {
         setSeatAssignments(body.seatAssignments);
       }
@@ -894,6 +969,88 @@ export default function TableScanCheckInPage({
       setSubmitting(false);
     }
   };
+
+  const rawRollCallQuery =
+    typeof router.query.rsvp === 'string' && router.query.rsvp.trim()
+      ? router.query.rsvp
+      : initialRsvpQuery;
+  const rollCallTarget = normalizeRsvpChoice(rawRollCallQuery);
+  const activeRsvpToken =
+    typeof router.query.rt === 'string' && router.query.rt.trim()
+      ? router.query.rt.trim()
+      : initialRsvpToken;
+
+  const submitRollCallRsvp = useCallback(
+    async (targetChoice, tokenOverride) => {
+      if (!activeCode) return;
+      const choice = targetChoice === 'OUT' ? 'OUT' : 'IN';
+      const rsvpApiVal = choice === 'OUT' ? 'declined' : 'confirmed';
+      const rsvpTok =
+        (tokenOverride !== undefined ? tokenOverride : activeRsvpToken) || '';
+      const capTok = checkInDone?.captureToken || '';
+      const rawContact = (rollCallContact || contactInput).trim();
+      const emailVal = rawContact.includes('@') ? rawContact : '';
+      const phoneVal = !rawContact.includes('@') && rawContact ? rawContact : '';
+
+      if (!rsvpTok && !capTok && !emailVal && !phoneVal) {
+        setRollCallError(
+          'Enter Your Registered Email Address Or Mobile Number To Confirm Or Release Your Seat.'
+        );
+        return;
+      }
+
+      setRollCallBusy(true);
+      setRollCallError('');
+      try {
+        const res = await fetch('/api/growth/table-scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'rollcall_rsvp',
+            code: activeCode,
+            tableCode: activeCode,
+            rsvp: rsvpApiVal,
+            ...(rsvpTok ? { rt: rsvpTok } : {}),
+            ...(capTok ? { captureToken: capTok } : {}),
+            ...(emailVal ? { email: emailVal } : {}),
+            ...(phoneVal ? { phone: phoneVal } : {}),
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body?.ok === false) {
+          setRollCallError(
+            body?.error || 'Could Not Update Seat Roll-Call Status. Verify Your Email Or Phone.'
+          );
+          return;
+        }
+        setRsvpState(choice);
+        setRollCallNotice(
+          choice === 'OUT' ? 'Seat Released To Next Waitlisted Player' : 'Seat Confirmed'
+        );
+        if (checkInDone) {
+          const nextSaved = {
+            ...checkInDone,
+            seatStatus: choice === 'OUT' ? 'declined' : 'confirmed',
+          };
+          setCheckInDone(nextSaved);
+          saveStoredGuestCheckIn(activeCode, nextSaved);
+        }
+      } catch {
+        setRollCallError('Network Error Updating Roll-Call Seat Status. Please Tap Again.');
+      } finally {
+        setRollCallBusy(false);
+      }
+    },
+    [activeCode, activeRsvpToken, checkInDone, contactInput, rollCallContact]
+  );
+
+  useEffect(() => {
+    if (!activeCode || !rollCallTarget || !activeRsvpToken) return;
+    const autoKey = `${activeCode}:${activeRsvpToken}:${rollCallTarget}`;
+    if (autoRollCallRef.current === autoKey) return;
+    autoRollCallRef.current = autoKey;
+    void submitRollCallRsvp(rollCallTarget, activeRsvpToken);
+  }, [activeCode, activeRsvpToken, rollCallTarget, submitRollCallRsvp]);
 
   const handleRsvpToggle = async (nextRsvp) => {
     if (!activeCode || rsvpUpdating) return;
@@ -1458,25 +1615,75 @@ export default function TableScanCheckInPage({
                   </div>
                 ))}
               </div>
-              <Link
-                href={`/league/${encodeURIComponent(activeCode)}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: '10px',
-                  minHeight: '40px',
-                  padding: '0 14px',
-                  borderRadius: '10px',
-                  background: '#10b981',
-                  color: '#070b14',
-                  textDecoration: 'none',
-                  fontWeight: 900,
-                  fontSize: '13px',
-                }}
-              >
-                View Updated Season League Leaderboard
-              </Link>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginTop: '10px' }}>
+                <Link
+                  href={`/league/${encodeURIComponent(activeCode)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '40px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    background: '#10b981',
+                    color: '#060d1a',
+                    textDecoration: 'none',
+                    fontWeight: 900,
+                    fontSize: '13px',
+                  }}
+                >
+                  View Updated Season League Leaderboard
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bragShareUrl = `https://smarter.poker/table-scan/${encodeURIComponent(activeCode)}?src=brag_card`;
+                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                      navigator.clipboard
+                        .writeText(bragShareUrl)
+                        .then(() => {
+                          setCopiedBragShare(true);
+                          window.setTimeout(() => setCopiedBragShare(false), 2400);
+                        })
+                        .catch(() => {});
+                    }
+                  }}
+                  style={{
+                    minHeight: '40px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: '#1d4ed8',
+                    color: '#f8fafc',
+                    fontWeight: 900,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedBragShare ? 'Copied Brag Card Link' : 'Share Winner Brag Card'}
+                </button>
+
+                <Link
+                  href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '40px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: '#081121',
+                    color: '#38bdf8',
+                    textDecoration: 'none',
+                    fontWeight: 800,
+                    fontSize: '13px',
+                  }}
+                >
+                  Save Podium Stats To Free Account
+                </Link>
+              </div>
             </section>
           )}
 
@@ -1659,6 +1866,160 @@ export default function TableScanCheckInPage({
               ) : null}
             </div>
           </section>
+
+          {/* DEDICATED 24-HOUR SEAT ROLL-CALL BANNER */}
+          {rollCallTarget ? (
+            <section
+              aria-label="24-Hour Seat Roll-Call Confirmation"
+              data-testid="table-scan-rollcall-banner"
+              style={{
+                background: '#0c192e',
+                border:
+                  rollCallTarget === 'OUT'
+                    ? '2px solid #38bdf8'
+                    : '2px solid #10b981',
+                borderRadius: '18px',
+                padding: '18px',
+                marginBottom: '16px',
+                display: 'grid',
+                gap: '12px',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 900,
+                    color: rollCallTarget === 'OUT' ? '#38bdf8' : '#10b981',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  24-Hour Seat Roll-Call Confirmation
+                </div>
+                <h2 style={{ margin: '4px 0 4px', fontSize: '19px', fontWeight: 900, color: '#f8fafc' }}>
+                  {rollCallNotice ||
+                    (rollCallTarget === 'OUT'
+                      ? 'Confirm Seat Release So Next Waitlisted Player Can Join'
+                      : 'Confirm Your Reserved Seat For Upcoming Game Night')}
+                </h2>
+                <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                  {activeRsvpToken || checkInDone?.captureToken
+                    ? 'Tap Below In One Click To Confirm Or Release Your Table Seat Immediately.'
+                    : 'Enter Your Registered Email Or Mobile Number Below To Confirm Your Seat Or Release It To The Waitlist.'}
+                </p>
+              </div>
+
+              {rollCallNotice ? (
+                <div
+                  role="status"
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: 'rgba(16, 185, 129, 0.18)',
+                    border: '1px solid #10b981',
+                    color: '#10b981',
+                    fontSize: '13.5px',
+                    fontWeight: 900,
+                    textAlign: 'center',
+                  }}
+                >
+                  {rollCallNotice}
+                </div>
+              ) : null}
+
+              {rollCallError ? (
+                <div
+                  role="alert"
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: 'rgba(239, 68, 68, 0.14)',
+                    border: '1px solid #ef4444',
+                    color: '#fca5a5',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {rollCallError}
+                </div>
+              ) : null}
+
+              {!activeRsvpToken && !checkInDone?.captureToken ? (
+                <div>
+                  <label
+                    htmlFor="ts-rollcall-contact"
+                    style={{
+                      display: 'block',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      color: '#cbd5e1',
+                      marginBottom: '5px',
+                    }}
+                  >
+                    Registered Email Address Or Mobile Number
+                  </label>
+                  <input
+                    id="ts-rollcall-contact"
+                    type="text"
+                    value={rollCallContact}
+                    onChange={(e) => setRollCallContact(e.target.value)}
+                    placeholder="(555) 234-5678 Or Registered Email"
+                    style={{
+                      width: '100%',
+                      minHeight: '46px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(56, 189, 248, 0.42)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 14px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+              ) : null}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
+                <button
+                  type="button"
+                  disabled={rollCallBusy}
+                  onClick={() => void submitRollCallRsvp('IN')}
+                  style={{
+                    minHeight: '46px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    background: '#10b981',
+                    color: '#060d1a',
+                    fontWeight: 900,
+                    fontSize: '14px',
+                    cursor: rollCallBusy ? 'wait' : 'pointer',
+                  }}
+                >
+                  {rollCallBusy && rollCallTarget === 'IN' ? 'Confirming Seat...' : 'Confirm My Seat'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={rollCallBusy}
+                  onClick={() => void submitRollCallRsvp('OUT')}
+                  style={{
+                    minHeight: '46px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                    background: '#1d4ed8',
+                    color: '#f8fafc',
+                    fontWeight: 900,
+                    fontSize: '14px',
+                    cursor: rollCallBusy ? 'wait' : 'pointer',
+                  }}
+                >
+                  {rollCallBusy && rollCallTarget === 'OUT'
+                    ? 'Releasing Seat...'
+                    : 'Release My Seat To Waitlist'}
+                </button>
+              </div>
+            </section>
+          ) : null}
 
           {/* 1-TAP MOBILE PLAYER CHECK-IN + ASSIGNED TABLE/SEAT CARD + PUSH ALERTS */}
           <section
@@ -1937,6 +2298,25 @@ export default function TableScanCheckInPage({
                     );
                   })()}
 
+                  <Link
+                    href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: '46px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: '#1d4ed8',
+                      color: '#f8fafc',
+                      textDecoration: 'none',
+                      fontWeight: 900,
+                      fontSize: '14px',
+                    }}
+                  >
+                    Claim Free Player Stats Account
+                  </Link>
+
                   {table?.charitySlug && (
                     <Link
                       href={`/charity/${encodeURIComponent(table.charitySlug)}`}
@@ -2002,7 +2382,13 @@ export default function TableScanCheckInPage({
                   onFastUnlocked={(body, seed) => {
                     if (seed?.email && !contactInput) setContactInput(seed.email);
                     if (seed?.displayName && !displayName) setDisplayName(seed.displayName);
-                    setCheckInDone(body);
+                    const enriched = {
+                      ...body,
+                      displayName: seed?.displayName || displayName.trim() || body.displayName || undefined,
+                      email: seed?.email || undefined,
+                    };
+                    setCheckInDone(enriched);
+                    saveStoredGuestCheckIn(activeCode, enriched);
                     if (Array.isArray(body.seatAssignments)) {
                       setSeatAssignments(body.seatAssignments);
                     }
@@ -3652,6 +4038,28 @@ export default function TableScanCheckInPage({
                 }}
               >
                 Daily Online Freerolls
+              </Link>
+
+              <Link
+                href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
+                style={{
+                  gridColumn: '1 / -1',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 12px',
+                  borderRadius: '10px',
+                  background: '#1d4ed8',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#f8fafc',
+                  textDecoration: 'none',
+                  fontWeight: 900,
+                  fontSize: '13px',
+                  textAlign: 'center',
+                }}
+              >
+                Claim Lifetime Player Stats Account
               </Link>
             </div>
           </section>

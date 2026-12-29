@@ -156,7 +156,9 @@
     "calculate_staking_makeup",
     "calculate_iso_raise_sizing",
     "generate_home_game_kit",
-    "lookup_tournament_series_guide"
+    "lookup_tournament_series_guide",
+    "lookup_poker_academy_curriculum",
+    "lookup_bilingual_poker_lingo"
   ],
   "prompts": [
     "find_live_poker_near_city",

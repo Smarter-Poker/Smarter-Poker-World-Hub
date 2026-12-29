@@ -42,10 +42,9 @@ function buildPublicUrl(pathname) {
 
 async function isContactSuppressed(supabase, email, phoneE164) {
   if (!supabase || typeof supabase.from !== 'function') return false;
-  const values = [
-    email ? String(email).trim().toLowerCase() : null,
-    phoneE164 ? String(phoneE164).trim() : null,
-  ].filter(Boolean);
+  const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+  const cleanPhone = phoneE164 ? String(phoneE164).trim() : null;
+  const values = [cleanEmail, cleanPhone].filter(Boolean);
   if (values.length === 0) return false;
   try {
     const { data, error } = await supabase
@@ -54,11 +53,30 @@ async function isContactSuppressed(supabase, email, phoneE164) {
       // in-list: bounded max 2 contact values (email + E.164 phone)
       .in('normalized_value', values.slice(0, 2))
       .limit(1);
-    if (error) return false;
-    return Array.isArray(data) && data.length > 0;
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return true;
+    }
   } catch {
-    return false;
+    /* fail-soft suppression check */
   }
+
+  if (cleanPhone) {
+    try {
+      const { data: smsSup, error: smsErr } = await supabase
+        .from('sms_delivery_receipts')
+        .select('sid')
+        .eq('to_number', cleanPhone)
+        .eq('error_code', 21610)
+        .limit(1);
+      if (!smsErr && Array.isArray(smsSup) && smsSup.length > 0) {
+        return true;
+      }
+    } catch {
+      /* fail-soft when sms_delivery_receipts is absent in unit mocks */
+    }
+  }
+
+  return false;
 }
 
 export async function sendGrowthCaptureReceipt(
@@ -93,34 +111,39 @@ export async function sendGrowthCaptureReceipt(
       return { ok: false, emailSent: false, smsSent: false, reason: 'no_contact' };
     }
 
-    let priorReceiptAt = existingLead?.receipt_sent_at || null;
-    if (!priorReceiptAt && supabase && typeof supabase.from === 'function') {
-      try {
-        const { data: leadRow, error: leadReadErr } = await supabase
-          .from('growth_captured_leads')
-          .select('id, receipt_sent_at')
-          .eq('id', cleanLeadId)
-          .maybeSingle();
-        if (!leadReadErr && leadRow?.receipt_sent_at) {
-          priorReceiptAt = leadRow.receipt_sent_at;
-        }
-      } catch {
-        /* non-blocking cooldown check */
-      }
-    }
+    const cleanCharitySlug = typeof charitySlug === 'string' && charitySlug.trim() ? charitySlug.trim() : null;
+    const bypassStep2CharityCooldown = Number(step) === 2 && Boolean(cleanCharitySlug);
 
-    if (priorReceiptAt) {
-      const sentMs = Date.parse(String(priorReceiptAt));
-      if (Number.isFinite(sentMs) && nowMs - sentMs >= 0 && nowMs - sentMs < RECEIPT_COOLDOWN_MS) {
-        return {
-          ok: false,
-          emailSent: false,
-          smsSent: false,
-          sentEmail: false,
-          sentSms: false,
-          reason: 'cooldown_active',
-          skippedReason: 'cooldown_active',
-        };
+    if (!bypassStep2CharityCooldown) {
+      let priorReceiptAt = existingLead?.receipt_sent_at || null;
+      if (!priorReceiptAt && supabase && typeof supabase.from === 'function') {
+        try {
+          const { data: leadRow, error: leadReadErr } = await supabase
+            .from('growth_captured_leads')
+            .select('id, receipt_sent_at')
+            .eq('id', cleanLeadId)
+            .maybeSingle();
+          if (!leadReadErr && leadRow?.receipt_sent_at) {
+            priorReceiptAt = leadRow.receipt_sent_at;
+          }
+        } catch {
+          /* non-blocking cooldown check */
+        }
+      }
+
+      if (priorReceiptAt) {
+        const sentMs = Date.parse(String(priorReceiptAt));
+        if (Number.isFinite(sentMs) && nowMs - sentMs >= 0 && nowMs - sentMs < RECEIPT_COOLDOWN_MS) {
+          return {
+            ok: false,
+            emailSent: false,
+            smsSent: false,
+            sentEmail: false,
+            sentSms: false,
+            reason: 'cooldown_active',
+            skippedReason: 'cooldown_active',
+          };
+        }
       }
     }
 
@@ -137,10 +160,10 @@ export async function sendGrowthCaptureReceipt(
     const unsubscribeUrl = unsubUrlObj.href;
 
     const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
+    const tvClockUrl = buildPublicUrl(`/tv/${encodeURIComponent(cleanCode)}`);
     const clockUrl = buildPublicUrl(`${cfg.startPath}?code=${encodeURIComponent(cleanCode)}`);
     const tableTentUrl = buildPublicUrl(`/table-tent/${encodeURIComponent(cleanCode)}`);
     const tableScanUrl = buildPublicUrl(`/table-scan/${encodeURIComponent(cleanCode)}`);
-    const cleanCharitySlug = typeof charitySlug === 'string' && charitySlug.trim() ? charitySlug.trim() : null;
     const charityUrl = cleanCharitySlug
       ? buildPublicUrl(`/charity/${encodeURIComponent(cleanCharitySlug)}`)
       : null;
@@ -165,11 +188,12 @@ export async function sendGrowthCaptureReceipt(
         `<h1 style="font-size:22px;margin:12px 0 8px;color:#ffffff;">Table Code: ${escapeHtml(cleanCode)}</h1>`,
         `<p style="font-size:15px;line-height:1.55;color:#cbd5e1;margin:0 0 18px;">${greeting} your Smarter.Poker game preset and live QR table links are ready to open on any TV, laptop, tablet, or phone.</p>`,
         '<div style="background:#0b1629;border:1px solid #2b4663;padding:16px;margin-bottom:18px;">',
-        `<p style="margin:0 0 10px;font-size:14px;"><strong>1. Full-Screen TV Blind Clock &amp; Setup:</strong><br><a href="${escapeHtml(clockUrl)}" style="color:#38bdf8;">${escapeHtml(clockUrl)}</a></p>`,
-        `<p style="margin:0 0 10px;font-size:14px;"><strong>2. Printable QR Table-Tent Card:</strong><br><a href="${escapeHtml(tableTentUrl)}" style="color:#38bdf8;">${escapeHtml(tableTentUrl)}</a></p>`,
-        `<p style="margin:0${charityUrl ? ' 0 10px' : ''};font-size:14px;"><strong>3. Player Mobile Seat Check-In &amp; Pocket Clock:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#34d399;">${escapeHtml(tableScanUrl)}</a></p>`,
+        `<p style="margin:0 0 10px;font-size:14px;"><strong>1. Live 4K TV Blind Clock:</strong><br><a href="${escapeHtml(tvClockUrl)}" style="color:#38bdf8;">${escapeHtml(tvClockUrl)}</a></p>`,
+        `<p style="margin:0 0 10px;font-size:14px;"><strong>2. Saved Organizer Setup:</strong><br><a href="${escapeHtml(clockUrl)}" style="color:#38bdf8;">${escapeHtml(clockUrl)}</a></p>`,
+        `<p style="margin:0 0 10px;font-size:14px;"><strong>3. Printable QR Table-Tent Card:</strong><br><a href="${escapeHtml(tableTentUrl)}" style="color:#38bdf8;">${escapeHtml(tableTentUrl)}</a></p>`,
+        `<p style="margin:0${charityUrl ? ' 0 10px' : ''};font-size:14px;"><strong>4. Player Mobile Seat Check-In &amp; Pocket Clock:</strong><br><a href="${escapeHtml(tableScanUrl)}" style="color:#34d399;">${escapeHtml(tableScanUrl)}</a></p>`,
         charityUrl
-          ? `<p style="margin:0;font-size:14px;"><strong>4. Public Charity RSVP &amp; Table-Sponsor Page:</strong><br><a href="${escapeHtml(charityUrl)}" style="color:#34d399;">${escapeHtml(charityUrl)}</a></p>`
+          ? `<p style="margin:0;font-size:14px;"><strong>5. Public Charity RSVP &amp; Table-Sponsor Page:</strong><br><a href="${escapeHtml(charityUrl)}" style="color:#34d399;">${escapeHtml(charityUrl)}</a></p>`
           : '',
         '</div>',
         '<p style="font-size:12px;line-height:1.5;color:#94a3b8;border-top:1px solid #1e293b;padding-top:14px;margin:18px 0 0;">',
@@ -183,7 +207,8 @@ export async function sendGrowthCaptureReceipt(
         `Table Code: ${cleanCode}`,
         '',
         `${plainGreeting} your Smarter.Poker game preset and live QR table links are ready:`,
-        `- Full-Screen TV Blind Clock: ${clockUrl}`,
+        `- Live 4K TV Blind Clock: ${tvClockUrl}`,
+        `- Saved Organizer Setup: ${clockUrl}`,
         `- Printable QR Table-Tent: ${tableTentUrl}`,
         `- Mobile Seat Check-In & Pocket Clock: ${tableScanUrl}`,
       ];
@@ -197,7 +222,7 @@ export async function sendGrowthCaptureReceipt(
         subject,
         html,
         text: textLines.join('\n'),
-        idempotencyKey: `growth-receipt-${cleanLeadId}-s${Number(step) === 2 ? 2 : 1}`,
+        idempotencyKey: `growth-receipt-${cleanLeadId}-s${Number(step) === 2 ? 2 : 1}${cleanCharitySlug ? `-${cleanCharitySlug}` : ''}`,
         headers: {
           'List-Unsubscribe': `<${unsubscribeUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -209,10 +234,10 @@ export async function sendGrowthCaptureReceipt(
 
     const twilioSid = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
     const twilioToken = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
-    const twilioFrom = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
+    const twilioFrom = String(process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM_NUMBER || '').trim();
 
     if (cleanPhone && smsOptIn === true && twilioSid && twilioToken && twilioFrom && typeof fetchImpl === 'function') {
-      const callerKey = req ? durableCallerKey(req) : null;
+      const callerKey = req ? durableCallerKey(req) : `growth-receipt:${cleanLeadId}`;
       const guard = await guardSmsSend(supabase, {
         phone: cleanPhone,
         purpose: 'growth-receipt',

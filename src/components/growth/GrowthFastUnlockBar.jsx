@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
-import { supabase } from '../../lib/supabase';
 
 const GEO_CACHE_KEY = 'sp_growth_geo_ip_v1';
 
@@ -26,7 +25,10 @@ export default function GrowthFastUnlockBar({
   const tr = (enText, esText, ptText) => (isEs ? esText : isPt ? ptText || esText : enText);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return undefined;
+    let active = true;
+    let authSubscription = null;
+
     const currentUser = getAuthUser();
     if (currentUser && (currentUser.email || currentUser.id)) {
       setSessionUser(currentUser);
@@ -37,7 +39,38 @@ export default function GrowthFastUnlockBar({
       setSessionUser(refreshed && (refreshed.email || refreshed.id) ? refreshed : null);
     };
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('focus', handleStorage);
+
+    import('../../lib/supabase')
+      .then((mod) => {
+        if (!active || !mod?.supabase?.auth) return;
+        if (typeof mod.supabase.auth.onAuthStateChange === 'function') {
+          const subRes = mod.supabase.auth.onAuthStateChange((_event, session) => {
+            if (!active) return;
+            if (session?.user && (session.user.email || session.user.id)) {
+              setSessionUser(session.user);
+            } else {
+              const fallback = getAuthUser();
+              setSessionUser(fallback && (fallback.email || fallback.id) ? fallback : null);
+            }
+          });
+          authSubscription = subRes?.data?.subscription || subRes?.subscription || null;
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', handleStorage);
+      if (authSubscription && typeof authSubscription.unsubscribe === 'function') {
+        try {
+          authSubscription.unsubscribe();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -132,6 +165,26 @@ export default function GrowthFastUnlockBar({
 
       const extra =
         typeof buildExtraPayload === 'function' ? buildExtraPayload(sessionUser, geoInfo) : {};
+      let urlRef;
+      let urlDealer;
+      let urlCreator;
+      if (typeof window !== 'undefined') {
+        try {
+          const sp = new URLSearchParams(window.location.search || '');
+          const rawRef = (sp.get('ref') || '').trim();
+          const rawDealer = (sp.get('dealer') || '').trim().toUpperCase();
+          const rawCreator = (sp.get('creator') || '').trim().toUpperCase();
+          if (rawRef) urlRef = rawRef;
+          if (rawDealer) urlDealer = rawDealer;
+          if (rawCreator) urlCreator = rawCreator;
+        } catch {
+          /* ignore URL search parse errors */
+        }
+      }
+      const resolvedRef = extra?.ref || urlRef || undefined;
+      const resolvedDealer =
+        extra?.dealerReferralCode || urlDealer || urlCreator || undefined;
+      const resolvedCreator = extra?.creatorReferralCode || urlCreator || undefined;
       const bodyPayload = {
         step: 1,
         vertical,
@@ -146,6 +199,9 @@ export default function GrowthFastUnlockBar({
         fastSessionUnlock: true,
         elapsedMs: 1200,
         ...extra,
+        ...(resolvedRef ? { ref: resolvedRef } : {}),
+        ...(resolvedDealer ? { dealerReferralCode: resolvedDealer } : {}),
+        ...(resolvedCreator ? { creatorReferralCode: resolvedCreator } : {}),
       };
 
       const headers = { 'Content-Type': 'application/json' };
@@ -196,10 +252,18 @@ export default function GrowthFastUnlockBar({
     setOauthBusy(true);
     setBarError('');
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const mod = await import('../../lib/supabase');
+      const sb = mod?.supabase;
+      if (!sb?.auth?.signInWithOAuth) {
+        throw new Error('OAuth Unavailable');
+      }
+      const callbackUrl = `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(
+        `${window.location.pathname}${window.location.search || ''}`
+      )}`;
+      const { error } = await sb.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.href,
+          redirectTo: callbackUrl,
         },
       });
       if (error) {

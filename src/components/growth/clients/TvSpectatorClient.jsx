@@ -1334,6 +1334,25 @@ export default function BigScreenTvSpectatorPage({
             >
               Season Standings
             </Link>
+
+            <Link
+              href={`/auth/signup?table=${encodeURIComponent(activeCode)}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: '#1d4ed8',
+                color: '#f8fafc',
+                textDecoration: 'none',
+                fontWeight: 800,
+                fontSize: '13.5px',
+              }}
+            >
+              Claim Player Account
+            </Link>
           </div>
         </header>
 
@@ -1463,6 +1482,10 @@ export default function BigScreenTvSpectatorPage({
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>OBS Stream Overlay QR</span>
                     <strong>{Number(qrScansBySurface?.obs_overlay || 0)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Brag Cards</span>
+                    <strong>{Number(qrScansBySurface?.brag_card || 0)}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Direct Invite &amp; Group Links</span>

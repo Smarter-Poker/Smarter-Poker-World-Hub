@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
@@ -199,7 +200,14 @@ export default function StartPlayOnlinePage() {
 
   const [displayName, setDisplayName] = useState('');
   const [city, setCity] = useState('');
+  const [stateCode, setStateCode] = useState('');
   const [preferredGame, setPreferredGame] = useState('NLH');
+  const [rebookCode, setRebookCode] = useState('');
+  const [recurrenceRule, setRecurrenceRule] = useState('none');
+  const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
+  const [resetRosterLoading, setResetRosterLoading] = useState(false);
+  const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const hydratedCodeRef = useRef('');
   const [step2Loading, setStep2Loading] = useState(false);
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
@@ -215,7 +223,57 @@ export default function StartPlayOnlinePage() {
     if (typeof router.query.city === 'string' && router.query.city.trim()) {
       setCity(router.query.city.trim());
     }
-  }, [router.isReady, router.query.lang, router.query.city]);
+    if (typeof router.query.state === 'string' && /^[A-Za-z]{2}$/.test(router.query.state.trim())) {
+      setStateCode(router.query.state.trim().toUpperCase());
+    }
+    const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
+    const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+    const incomingCode = rawRebook || rawCode;
+    if (incomingCode && /^[A-Z0-9-]{4,20}$/i.test(incomingCode)) {
+      const cleanCode = incomingCode.toUpperCase();
+      if (rawRebook) setRebookCode(cleanCode);
+      setPlayerCode(cleanCode);
+      setPassUnlocked(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const savedToken = window.localStorage.getItem(`sp_host_token_${cleanCode}`);
+          if (savedToken) setCaptureToken(savedToken);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (hydratedCodeRef.current !== cleanCode) {
+        hydratedCodeRef.current = cleanCode;
+        fetch(`/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body) => {
+            if (!body || !body.ok) return;
+            const savedTitle = body.table?.title || body.liveClock?.event_title || '';
+            if (savedTitle) setDisplayName((prev) => prev || savedTitle);
+            if (body.table?.city) setCity((prev) => prev || body.table.city);
+            if (body.table?.state) {
+              setStateCode((prev) => prev || String(body.table.state).trim().toUpperCase().slice(0, 2));
+            }
+            if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            const blinds =
+              Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
+                ? body.table.blindLevels
+                : Array.isArray(body.liveClock?.blind_structure) && body.liveClock.blind_structure.length > 0
+                  ? body.liveClock.blind_structure
+                  : null;
+            if (blinds) setHydratedBlindLevels(blinds);
+          })
+          .catch(() => {});
+      }
+    }
+  }, [
+    router.isReady,
+    router.query.lang,
+    router.query.city,
+    router.query.state,
+    router.query.code,
+    router.query.rebook,
+  ]);
 
   const isEs = lang === 'es';
   const isPt = lang === 'pt';
@@ -230,7 +288,7 @@ export default function StartPlayOnlinePage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -262,6 +320,7 @@ export default function StartPlayOnlinePage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -279,10 +338,12 @@ export default function StartPlayOnlinePage() {
           onlineOptIn: true,
           ref,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
           city: city || undefined,
+          state: stateCode || undefined,
           language: lang,
           landingPath: router.asPath || '/start/play-online',
           ...utms,
@@ -308,6 +369,13 @@ export default function StartPlayOnlinePage() {
       }
       setCaptureToken(data.captureToken || '');
       setPlayerCode(data.tableCode || '');
+      if (typeof window !== 'undefined' && data.captureToken && data.tableCode) {
+        try {
+          window.localStorage.setItem(`sp_host_token_${data.tableCode}`, data.captureToken);
+        } catch {
+          /* ignore */
+        }
+      }
       const count = Number(data.inviteCount || 0);
       setInviteCount(count);
       setRewardUnlocked(count >= 2);
@@ -332,6 +400,7 @@ export default function StartPlayOnlinePage() {
     setStep2Error('');
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -341,8 +410,10 @@ export default function StartPlayOnlinePage() {
           roleType: 'online_player',
           displayName,
           city,
+          state: stateCode || undefined,
           preferredGame,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -368,6 +439,33 @@ export default function StartPlayOnlinePage() {
       );
     } finally {
       setStep2Loading(false);
+    }
+  };
+
+  const handleResetRecurringRoster = async () => {
+    if (!playerCode) return;
+    setResetRosterLoading(true);
+    setResetRosterMsg('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_recurring_roster',
+          tableCode: playerCode,
+          captureToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setResetRosterMsg(data.error || 'Could Not Reset Seat List On This Device.');
+        return;
+      }
+      setResetRosterMsg('Seat List Reset For Next Game Night!');
+    } catch {
+      setResetRosterMsg('Network Error Resetting Seat List.');
+    } finally {
+      setResetRosterLoading(false);
     }
   };
 
@@ -441,7 +539,7 @@ export default function StartPlayOnlinePage() {
 
   return (
     <>
-
+      <GrowthConversionBridge />
       <div
         style={{
           minHeight: '100vh',
@@ -805,6 +903,10 @@ export default function StartPlayOnlinePage() {
                   lang={lang}
                   buildExtraPayload={() => ({
                     city: city || undefined,
+                    state: stateCode || undefined,
+                    ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                    dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
+                    creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                     landingPath: router.asPath || '/start/play-online',
                     ...resolveGrowthAttributionUtms({
                       query: router.query,
@@ -816,12 +918,20 @@ export default function StartPlayOnlinePage() {
                       answers,
                     },
                   })}
-                  onGeoDetected={({ city: gCity }) => {
+                  onGeoDetected={({ city: gCity, state: gState }) => {
                     if (gCity) setCity((prev) => prev || gCity);
+                    if (gState) setStateCode((prev) => prev || gState);
                   }}
                   onFastUnlocked={(data, seed) => {
                     setCaptureToken(data.captureToken || '');
                     setPlayerCode(data.tableCode || '');
+                    if (typeof window !== 'undefined' && data.captureToken && data.tableCode) {
+                      try {
+                        window.localStorage.setItem(`sp_host_token_${data.tableCode}`, data.captureToken);
+                      } catch {
+                        /* ignore */
+                      }
+                    }
                     if (seed.email && !email) setEmail(seed.email);
                     if (seed.displayName && !displayName) setDisplayName(seed.displayName);
                     const count = Number(data.inviteCount || 0);
@@ -1024,6 +1134,51 @@ export default function StartPlayOnlinePage() {
                       'Seu Passe Para Freerolls Diarios E Mesas Online Esta Pronto!'
                     )}
                   </h2>
+
+                  {hydratedBlindLevels && hydratedBlindLevels.length > 0 && (
+                    <div
+                      style={{
+                        marginBottom: '12px',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        background: '#081121',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        color: '#38bdf8',
+                      }}
+                    >
+                      {`Saved Schedule Loaded (${hydratedBlindLevels.length} Blind Levels)`}
+                    </div>
+                  )}
+
+                  {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
+                    <div style={{ marginBottom: '14px', display: 'grid', gap: '6px' }}>
+                      <button
+                        type="button"
+                        disabled={resetRosterLoading}
+                        onClick={handleResetRecurringRoster}
+                        style={{
+                          width: '100%',
+                          minHeight: '46px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: '#1d4ed8',
+                          color: '#f8fafc',
+                          fontWeight: 900,
+                          fontSize: '14px',
+                          cursor: resetRosterLoading ? 'wait' : 'pointer',
+                        }}
+                      >
+                        {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                      </button>
+                      {resetRosterMsg && (
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                          {resetRosterMsg}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div style={{ display: 'grid', gap: '10px', marginBottom: '18px' }}>
                     <Link

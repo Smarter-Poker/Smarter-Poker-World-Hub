@@ -53,6 +53,7 @@ import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../src/content/aut
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../src/content/guides/corridors';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../src/content/guides/byGame';
 import { ALL_COURSES } from '../src/content/academy/curriculum';
+import { STATE_CHARITY_GUIDES } from '../src/lib/growth/stateCharityGuides.mjs';
 
 const SITE_URL = 'https://smarter.poker';
 const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -390,6 +391,24 @@ const staticPages = [
   { path: '/guides/how-to-find-home-poker-games', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-manage-a-poker-club', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-run-a-private-poker-club', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/charity-poker-by-state', priority: '0.9', changefreq: 'weekly' },
+  ...STATE_CHARITY_GUIDES.map((g) => ({
+    path: `/guides/charity-poker-by-state/${g.slug}`,
+    priority: '0.84',
+    changefreq: 'monthly',
+  })),
+  { path: '/start/hub', priority: '0.92', changefreq: 'weekly' },
+  { path: '/start/home-game', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/poker-club', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/charity-poker', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/play-online', priority: '0.9', changefreq: 'weekly' },
+  { path: '/start/casino-vendor', priority: '0.88', changefreq: 'weekly' },
+  { path: '/start/campus-league', priority: '0.88', changefreq: 'weekly' },
+  { path: '/start/bar-league', priority: '0.88', changefreq: 'weekly' },
+  { path: '/start/creator', priority: '0.88', changefreq: 'weekly' },
+  { path: '/charity', priority: '0.9', changefreq: 'daily' },
+  { path: '/leagues', priority: '0.9', changefreq: 'daily' },
+  { path: '/templates/charity-poker-blind-structure', priority: '0.88', changefreq: 'weekly' },
   { path: '/features/private-poker-clubs', priority: '0.9', changefreq: 'weekly' },
   { path: '/features/poker-reels-social-feed', priority: '0.9', changefreq: 'weekly' },
   { path: '/features/preflop-charts-matrix', priority: '0.9', changefreq: 'weekly' },
@@ -939,6 +958,8 @@ import {
   sendSitemapXmlResponse,
   buildWireEditionUrls,
   buildMagazineIssueUrls,
+  buildPublicCharityEventUrls,
+  buildPublicLeagueStandingsUrls,
 } from '../src/lib/seo/sitemapBuilders.mjs';
 import { createClient } from '../src/lib/supabaseServerClient';
 
@@ -950,12 +971,22 @@ export async function getServerSideProps({ req, res }) {
     supabase = null;
   }
 
-  const [homeGameUrls, pokerVenueUrls, pokerEventDetailUrls, wireEditionUrls, magazineIssueUrls] = await Promise.all([
+  const [
+    homeGameUrls,
+    pokerVenueUrls,
+    pokerEventDetailUrls,
+    wireEditionUrls,
+    magazineIssueUrls,
+    charityEventUrls,
+    leagueStandingsUrls,
+  ] = await Promise.all([
     buildHomeGameUrls(),
     buildPokerVenueUrls(),
     buildPokerEventDetailUrls(),
     buildWireEditionUrls(supabase),
     buildMagazineIssueUrls(supabase),
+    buildPublicCharityEventUrls(supabase),
+    buildPublicLeagueStandingsUrls(supabase),
   ]);
   // A page the release gate is currently redirecting is not a page. The
   // gate is read here, from the same functions the pages read, so the
@@ -984,6 +1015,8 @@ export async function getServerSideProps({ req, res }) {
     ...homeGameUrls,
     ...pokerVenueUrls,
     ...pokerEventDetailUrls,
+    ...charityEventUrls,
+    ...leagueStandingsUrls,
     ...wireEditionUrls,
     ...magazineIssueUrls,
   ]);

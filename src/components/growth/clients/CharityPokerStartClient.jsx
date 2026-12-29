@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
+import GrowthConversionBridge from '../GrowthConversionBridge';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
 import {
@@ -88,13 +89,24 @@ export default function StartCharityPokerPage() {
 
   // Opted-In Donor/Player Roster Importer State
   const [rosterText, setRosterText] = useState('');
+  const [optedInConfirmed, setOptedInConfirmed] = useState(true);
   const [rosterImporting, setRosterImporting] = useState(false);
   const [rosterResult, setRosterResult] = useState(null);
   const [rosterError, setRosterError] = useState('');
   const [showBoardPacket, setShowBoardPacket] = useState(false);
+  const [rebookCode, setRebookCode] = useState('');
+  const [recurrenceRule, setRecurrenceRule] = useState('none');
+  const [hydratedBlindLevels, setHydratedBlindLevels] = useState(null);
+  const [resetRosterLoading, setResetRosterLoading] = useState(false);
+  const [resetRosterMsg, setResetRosterMsg] = useState('');
+  const hydratedCodeRef = useRef('');
 
   const boardPacketQrSvg = useMemo(() => {
-    const targetUrl = charityEventUrl || (tableCode ? `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}` : 'https://smarter.poker/start/charity-poker');
+    const targetUrl =
+      charityEventUrl ||
+      (tableCode
+        ? `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}?src=qr_tent`
+        : 'https://smarter.poker/start/charity-poker');
     try {
       return renderQrSvgString(targetUrl, {
         margin: 3,
@@ -118,14 +130,78 @@ export default function StartCharityPokerPage() {
       setCity(router.query.city.trim());
     }
     if (typeof router.query.state === 'string' && router.query.state.trim()) {
-      const matched = getStateCharityGuide(router.query.state.trim());
+      const cleanState = router.query.state.trim().toUpperCase();
+      const matched = getStateCharityGuide(cleanState);
       if (matched) {
         setSelectedStateCode(matched.code);
         setStateCode(matched.code);
         setPrizeMode(matched.recommendedPrizeMode);
+      } else if (/^[A-Z]{2}$/.test(cleanState)) {
+        setStateCode(cleanState);
       }
     }
-  }, [router.isReady, router.query.lang, router.query.city, router.query.state]);
+    const rawRebook = typeof router.query.rebook === 'string' ? router.query.rebook.trim() : '';
+    const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+    const incomingCode = rawRebook || rawCode;
+    if (incomingCode && /^[A-Z0-9-]{4,20}$/i.test(incomingCode)) {
+      const cleanCode = incomingCode.toUpperCase();
+      if (rawRebook) setRebookCode(cleanCode);
+      setTableCode(cleanCode);
+      setStep1Done(true);
+      if (typeof window !== 'undefined') {
+        try {
+          const savedToken = window.localStorage.getItem(`sp_host_token_${cleanCode}`);
+          if (savedToken) setCaptureToken(savedToken);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (hydratedCodeRef.current !== cleanCode) {
+        hydratedCodeRef.current = cleanCode;
+        fetch(`/api/growth/table-scan?code=${encodeURIComponent(cleanCode)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body) => {
+            if (!body || !body.ok) return;
+            const savedTitle = body.table?.title || body.liveClock?.event_title || '';
+            if (savedTitle) {
+              setEventTitle(savedTitle);
+              setOrganizationName((prev) => prev || savedTitle);
+            }
+            const savedSeats = Number(body.maxSeats ?? body.table?.maxSeats ?? body.liveClock?.max_seats ?? 0);
+            if (Number.isFinite(savedSeats) && savedSeats >= 9) {
+              setExpectedPlayers(Math.min(360, savedSeats));
+            }
+            if (body.table?.city) setCity((prev) => prev || body.table.city);
+            if (body.table?.state) {
+              const matched = getStateCharityGuide(String(body.table.state).trim());
+              if (matched) {
+                setSelectedStateCode(matched.code);
+                setStateCode(matched.code);
+              }
+            }
+            if (body.table?.recurrenceRule) setRecurrenceRule(body.table.recurrenceRule);
+            const blinds =
+              Array.isArray(body.table?.blindLevels) && body.table.blindLevels.length > 0
+                ? body.table.blindLevels
+                : Array.isArray(body.liveClock?.blind_structure) && body.liveClock.blind_structure.length > 0
+                  ? body.liveClock.blind_structure
+                  : null;
+            if (blinds) {
+              setHydratedBlindLevels(blinds);
+              setSecondsLeft((blinds[0]?.minutes || 20) * 60);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [
+    router.isReady,
+    router.query.lang,
+    router.query.city,
+    router.query.state,
+    router.query.code,
+    router.query.rebook,
+  ]);
 
   const activeStateGuide = useMemo(
     () => getStateCharityGuide(selectedStateCode) || STATE_CHARITY_GUIDES[0],
@@ -155,6 +231,11 @@ export default function StartCharityPokerPage() {
     [expectedPlayers, buyIn, durationHours, rebuyRate, tableSponsorPrice, charityRetainPct, prizeMode]
   );
 
+  const activeBlindLevels =
+    hydratedBlindLevels && hydratedBlindLevels.length > 0
+      ? hydratedBlindLevels
+      : plan.blindLevels;
+
   // Local-only 1-second projector timer (zero network calls)
   useEffect(() => {
     if (!clockRunning) return undefined;
@@ -162,8 +243,8 @@ export default function StartCharityPokerPage() {
       setSecondsLeft((prev) => {
         if (prev > 1) return prev - 1;
         setCurrentLevelIdx((idx) => {
-          const nextIdx = Math.min(plan.blindLevels.length - 1, idx + 1);
-          const nextLvl = plan.blindLevels[nextIdx] || plan.blindLevels[plan.blindLevels.length - 1];
+          const nextIdx = Math.min(activeBlindLevels.length - 1, idx + 1);
+          const nextLvl = activeBlindLevels[nextIdx] || activeBlindLevels[activeBlindLevels.length - 1];
           setSecondsLeft((nextLvl?.minutes || 20) * 60);
           return nextIdx;
         });
@@ -171,19 +252,22 @@ export default function StartCharityPokerPage() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [clockRunning, plan.blindLevels]);
+  }, [clockRunning, activeBlindLevels]);
 
-  const activeLevel = plan.blindLevels[currentLevelIdx] || plan.blindLevels[0];
+  const activeLevel = activeBlindLevels[currentLevelIdx] || activeBlindLevels[0];
 
   const qrSvg = useMemo(() => {
     if (!tableCode) return '';
     try {
-      return renderQrSvgString(`https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}`, {
-        margin: 3,
-        pixelSize: 164,
-        darkColor: '#070b14',
-        lightColor: '#ffffff',
-      });
+      return renderQrSvgString(
+        `https://smarter.poker/table-scan/${encodeURIComponent(tableCode)}?src=qr_tent`,
+        {
+          margin: 3,
+          pixelSize: 164,
+          darkColor: '#070b14',
+          lightColor: '#ffffff',
+        }
+      );
     } catch {
       return '';
     }
@@ -203,7 +287,7 @@ export default function StartCharityPokerPage() {
   const preservedBackHref = useMemo(() => {
     const params = new URLSearchParams();
     if (router.isReady) {
-      for (const k of ['ref', 'city', 'venue', 'dealer']) {
+      for (const k of ['ref', 'city', 'state', 'lang', 'venue', 'dealer', 'creator']) {
         const val = router.query[k];
         if (typeof val === 'string' && val.trim()) params.set(k, val.trim());
       }
@@ -231,6 +315,7 @@ export default function StartCharityPokerPage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const utms = resolveGrowthAttributionUtms({
         query: router.query,
         firstTouch: firstTouchMetadata(),
@@ -248,11 +333,13 @@ export default function StartCharityPokerPage() {
           onlineOptIn: true,
           ref,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
           city: city || undefined,
           state: stateCode || selectedStateCode || undefined,
+          maxSeats: plan.expectedPlayers,
           language: lang,
           landingPath: router.asPath || '/start/charity-poker',
           ...utms,
@@ -265,7 +352,7 @@ export default function StartCharityPokerPage() {
             stateGuideCode: selectedStateCode,
             durationHours,
             cobrandVendorName: cobrandVendorName || null,
-            blindLevels: plan.blindLevels,
+            blindLevels: activeBlindLevels,
           },
         }),
       });
@@ -320,6 +407,7 @@ export default function StartCharityPokerPage() {
         eventTitle.trim() ||
         `${fallbackOrg} ${tr('Charity Poker Night', 'Noche De Poker Benefica', 'Noite De Poker Beneficente')}`;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -334,6 +422,7 @@ export default function StartCharityPokerPage() {
           city: city || undefined,
           state: stateCode || selectedStateCode || undefined,
           expectedPlayers: plan.expectedPlayers,
+          maxSeats: plan.expectedPlayers,
           tableCount: plan.tablesNeeded,
           buyIn: plan.buyIn,
           tableSponsorDollars: plan.tableSponsorPrice,
@@ -342,6 +431,7 @@ export default function StartCharityPokerPage() {
           cobrandVendorName: cobrandVendorName.trim() || undefined,
           onlineWarmupEnabled,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -353,7 +443,7 @@ export default function StartCharityPokerPage() {
             prizeMode: plan.prizeMode,
             durationHours,
             cobrandVendorName: cobrandVendorName.trim() || null,
-            blindLevels: plan.blindLevels,
+            blindLevels: activeBlindLevels,
           },
         }),
       });
@@ -380,14 +470,46 @@ export default function StartCharityPokerPage() {
     }
   };
 
+  const handleResetRecurringRoster = async () => {
+    if (!tableCode) return;
+    setResetRosterLoading(true);
+    setResetRosterMsg('');
+    try {
+      const res = await fetch('/api/growth/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_recurring_roster',
+          tableCode,
+          captureToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setResetRosterMsg(data.error || 'Host Token Required On This Device To Reset Seat List.');
+        return;
+      }
+      setResetRosterMsg('Seat List Reset For Next Game Night!');
+    } catch {
+      setResetRosterMsg('Network Error Resetting Seat List.');
+    } finally {
+      setResetRosterLoading(false);
+    }
+  };
+
   const handleImportRoster = async (e) => {
     e.preventDefault();
     if (!captureToken || !rosterText.trim()) return;
+    if (!optedInConfirmed) {
+      setRosterError('Please Confirm Contacts Opted In Before Importing.');
+      return;
+    }
     setRosterImporting(true);
     setRosterError('');
     setRosterResult(null);
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const creatorReferralCode = typeof router.query.creator === 'string' ? router.query.creator : '';
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -398,7 +520,9 @@ export default function StartCharityPokerPage() {
           vertical: 'charities',
           rosterText,
           rawText: rosterText,
+          optedInConfirmed: true,
           dealerReferralCode,
+          creatorReferralCode: creatorReferralCode || undefined,
           honeypot,
           website_url: honeypot,
           elapsedMs: Date.now() - mountedAtRef.current,
@@ -462,7 +586,7 @@ export default function StartCharityPokerPage() {
 
   return (
     <>
-
+      <GrowthConversionBridge />
       <div
         style={{
           minHeight: '100vh',
@@ -956,7 +1080,33 @@ export default function StartCharityPokerPage() {
                   >
                     Pre-Event Online Warmup Table
                   </a>
+
+                  {(Boolean(rebookCode) || (recurrenceRule !== 'none' && Boolean(captureToken))) && (
+                    <button
+                      type="button"
+                      disabled={resetRosterLoading}
+                      onClick={handleResetRecurringRoster}
+                      style={{
+                        minHeight: '48px',
+                        padding: '0 16px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        background: '#1d4ed8',
+                        color: '#f8fafc',
+                        fontWeight: 900,
+                        fontSize: '13.5px',
+                        cursor: resetRosterLoading ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {resetRosterLoading ? 'Resetting Seat List...' : 'Reset Seat List For Next Game Night'}
+                    </button>
+                  )}
                 </div>
+                {resetRosterMsg && (
+                  <div style={{ marginTop: '8px', fontSize: '12.5px', fontWeight: 800, color: '#38bdf8' }}>
+                    {resetRosterMsg}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', justifyContent: 'center' }}>
@@ -1175,7 +1325,7 @@ export default function StartCharityPokerPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {plan.blindLevels.map((lvl) => (
+                      {activeBlindLevels.map((lvl) => (
                         <tr key={lvl.level} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                           <td style={{ padding: '7px 12px', fontWeight: 800, color: '#34d399' }}>{lvl.level}</td>
                           <td style={{ padding: '7px 12px', fontWeight: 700 }}>
@@ -1258,6 +1408,10 @@ export default function StartCharityPokerPage() {
                     buildExtraPayload={() => ({
                       city: city || undefined,
                       state: stateCode || selectedStateCode || undefined,
+                      maxSeats: plan.expectedPlayers,
+                      ref: typeof router.query.ref === 'string' ? router.query.ref : undefined,
+                      dealerReferralCode: typeof router.query.dealer === 'string' ? router.query.dealer : '',
+                      creatorReferralCode: typeof router.query.creator === 'string' ? router.query.creator : undefined,
                       landingPath: router.asPath || '/start/charity-poker',
                       ...resolveGrowthAttributionUtms({
                         query: router.query,
@@ -1271,7 +1425,7 @@ export default function StartCharityPokerPage() {
                         prizeMode: plan.prizeMode,
                         stateGuideCode: selectedStateCode,
                         durationHours,
-                        blindLevels: plan.blindLevels,
+                        blindLevels: activeBlindLevels,
                       },
                     })}
                     onGeoDetected={({ city: gCity, state: gState }) => {
@@ -1799,10 +1953,33 @@ export default function StartCharityPokerPage() {
                       }}
                     />
 
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        background: '#081121',
+                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        fontSize: '12.5px',
+                        color: '#cbd5e1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={optedInConfirmed}
+                        onChange={(e) => setOptedInConfirmed(e.target.checked)}
+                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                      />
+                      <span>I Confirm Every Imported Donor Or Sponsor Contact Explicitly Opted In</span>
+                    </label>
+
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                       <button
                         type="submit"
-                        disabled={rosterImporting || !rosterText.trim()}
+                        disabled={rosterImporting || !rosterText.trim() || !optedInConfirmed}
                         style={{
                           flex: 1,
                           minHeight: '46px',
@@ -1994,7 +2171,7 @@ export default function StartCharityPokerPage() {
                   <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
                     <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Projected Net Charity Proceeds</div>
                     <div style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
-                      {`$${Number(plan.netToCharity || plan.grossProceeds || 0).toLocaleString()}`}
+                      {`$${Number(plan.netCharityRaise ?? plan.netToCharity ?? 0).toLocaleString()}`}
                     </div>
                     <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
                       {`${plan.expectedPlayers} Donors Across ${plan.tablesNeeded} Tables`}
@@ -2004,7 +2181,7 @@ export default function StartCharityPokerPage() {
                   <div style={{ background: '#081121', border: '1px solid rgba(148, 184, 224, 0.24)', borderRadius: '12px', padding: '14px' }}>
                     <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 700 }}>Table Sponsorship Revenue</div>
                     <div style={{ fontSize: '22px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
-                      {`$${Number(plan.totalSponsorRevenue || plan.tablesNeeded * tableSponsorPrice).toLocaleString()}`}
+                      {`$${Number(plan.sponsorDollars ?? plan.totalSponsorRevenue ?? 0).toLocaleString()}`}
                     </div>
                     <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
                       {`${plan.tablesNeeded} Tables At $${tableSponsorPrice} / Table`}

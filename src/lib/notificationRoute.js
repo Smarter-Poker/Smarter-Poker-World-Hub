@@ -411,6 +411,12 @@ export function resolveNotificationRoute(n) {
         return '/admin/newsletter';
     }
 
+    if (t === 'lead_sms_reply') {
+        return pick(d, 'growth_lead_id', 'growthLeadId')
+            ? '/admin/growth-leads?tab=captured'
+            : '/admin/leads';
+    }
+
     // ── 8. Generic payload shapes, for types we do not know by name ────
     const pageType = pick(d, 'page_type', 'pageType');
     const pageId = pick(d, 'page_id', 'pageId');
