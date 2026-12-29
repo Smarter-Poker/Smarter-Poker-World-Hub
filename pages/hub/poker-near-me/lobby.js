@@ -745,10 +745,11 @@ export default function PokerNearMeLobby() {
   }, [userId]);
 
   // ─── Fetch series (from actual tournament_series table via /api/poker/series) ───
+  // Geographic filtering happens locally via `localEvents(rawSeries, userLocation, nearbyRadius, venues)`
+  // below; /api/poker/series ignores lat/lng/radius, so omitting them keeps one shared CDN & client cache URL.
   const fetchSeries = useCallback(async () => {
     try {
-      let url = '/api/poker/series?upcoming=true&limit=200';
-      if (userLocation) url += `&lat=${userLocation.lat}&lng=${userLocation.lng}&radius=${Number(filtersRef.current.radius) || 50}`;
+      const url = '/api/poker/series?upcoming=true&limit=200';
       const data = await cachedFetch(url);
       const seriesData = data?.data || data?.series || (Array.isArray(data) ? data : []);
       setSeries(seriesData);
@@ -757,7 +758,7 @@ export default function PokerNearMeLobby() {
     } finally {
       setSeriesLoaded(true);
     }
-  }, [userLocation]);
+  }, []);
 
   const nearbyRadius = lobbyRadius(filters);
   // Direct panel links and the full pages must use the same exact host and area.

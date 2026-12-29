@@ -347,8 +347,8 @@ test('pages/api/poker/series.js eliminates select("*") on tournament_series, pok
     assert.ok(!evtCols.includes(excluded), `POKER_EVENTS_FULL_SELECT must omit internal column "${excluded}"`);
   }
 
-  assert.equal((src.match(/\.select\(TOURNAMENT_SERIES_SELECT\)/g) || []).length, 2);
-  assert.equal((src.match(/\.select\(POKER_SERIES_SELECT\)/g) || []).length, 3);
+  assert.equal((src.match(/\.select\(TOURNAMENT_SERIES_SELECT\)/g) || []).length, 3);
+  assert.equal((src.match(/\.select\(POKER_SERIES_SELECT\)/g) || []).length, 5);
   assert.match(src, /\.select\(includeEvents \? POKER_EVENTS_FULL_SELECT : 'id, series_uid, event_name, venue_name, start_date'\)/);
 });
 

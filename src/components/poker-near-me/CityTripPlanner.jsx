@@ -24,6 +24,7 @@ import {
   CITY_TRIP_MAX_DAYS,
 } from '../../lib/poker-near-me/discoverySearch.mjs';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
+import { fetchPokerSeriesJson } from '../../lib/poker-near-me/seriesClientCache.mjs';
 import { recordSearchGap } from '../../services/pokerNearMeSearchGaps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
@@ -104,7 +105,7 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
       const first = checked.dates[0];
       const last = checked.dates[checked.dates.length - 1];
       const [seriesJson, followed] = await Promise.all([
-        readJson(`/api/poker/series?${new URLSearchParams({ start_date: addDaysIso(first, -60), end_date: last, limit: '999' })}`),
+        fetchPokerSeriesJson(`/api/poker/series?${new URLSearchParams({ start_date: addDaysIso(first, -60), end_date: last, limit: '999' })}`),
         followedTargets(),
       ]);
       if (seq !== seqRef.current) return;

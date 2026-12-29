@@ -1,6 +1,103 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OperatorGlyph from './OperatorGlyph';
 import styles from './MerchCatalogAdmin.module.css';
+
+export const MERCH_PRINTFUL_BATCH_MAX_TASKS = 4;
+export const MERCH_PRINTFUL_BATCH_MAX_GROUPS = 8;
+export const MERCH_PRINTFUL_MIN_REQUEST_FLOOR_MS = 3200;
+
+export function packPrintfulReconcileBatches(tasks, {
+  maxTasks = MERCH_PRINTFUL_BATCH_MAX_TASKS,
+  maxGroups = MERCH_PRINTFUL_BATCH_MAX_GROUPS,
+} = {}) {
+  const chunks = [];
+  let current = [];
+  let currentGroups = 0;
+  for (const task of Array.isArray(tasks) ? tasks : []) {
+    const groupCount = Array.isArray(task?.groups) ? task.groups.length : 0;
+    if (groupCount <= 0) continue;
+    if (
+      current.length > 0
+      && (current.length >= maxTasks || currentGroups + groupCount > maxGroups)
+    ) {
+      chunks.push(current);
+      current = [];
+      currentGroups = 0;
+    }
+    current.push(task);
+    currentGroups += groupCount;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+function hasLocalPrintfulMapping(metadata) {
+  if (!metadata || typeof metadata !== 'object') return false;
+  for (const source of [metadata.printful, metadata]) {
+    if (!source || typeof source !== 'object') continue;
+    const syncId = Number(source.sync_variant_id ?? source.syncVariantId);
+    if (Number.isSafeInteger(syncId) && syncId > 0) return true;
+    const extId = source.external_variant_id ?? source.externalVariantId;
+    if (typeof extId === 'string' && extId.trim()) return true;
+  }
+  return false;
+}
+
+function shapeCatalogItemFulfillment(rawItem, printfulReady) {
+  const metadata = rawItem?.metadata && typeof rawItem.metadata === 'object' ? rawItem.metadata : {};
+  const variants = (Array.isArray(rawItem?.variants) ? rawItem.variants : []).map((v) => ({
+    ...v,
+    fulfillment_mapped: typeof v.fulfillment_mapped === 'boolean'
+      ? v.fulfillment_mapped
+      : hasLocalPrintfulMapping(v.metadata),
+  }));
+  if (variants.length > 0) {
+    const linked = new Set(variants.map((v) => v.metadata?.printful_product_id));
+    const productRefs = Object.values(metadata.printful_product_ids || {});
+    const allRefsLinked = productRefs.every((id) => linked.has(id));
+    const active = variants.filter((v) => v.is_active);
+    const fulfillmentMapped = productRefs.length > 0
+      ? (variants.every((v) => v.fulfillment_mapped) && allRefsLinked)
+      : (active.length > 0 && active.every((v) => v.fulfillment_mapped));
+    const fulfillmentReady = Boolean(
+      rawItem.is_active
+      && printfulReady
+      && metadata.fulfillment_provider === 'printful'
+      && active.length > 0
+      && active.every((v) => v.fulfillment_mapped),
+    );
+    return {
+      ...rawItem,
+      metadata,
+      variants,
+      fulfillment_mapped: fulfillmentMapped,
+      fulfillment_ready: fulfillmentReady,
+    };
+  }
+  const requiresOption = rawItem?.has_variants === true;
+  const itemMapped = !requiresOption && hasLocalPrintfulMapping(metadata);
+  return {
+    ...rawItem,
+    metadata,
+    variants: [],
+    fulfillment_mapped: itemMapped,
+    fulfillment_ready: Boolean(rawItem?.is_active && printfulReady && metadata.fulfillment_provider === 'printful' && itemMapped),
+  };
+}
+
+function sortCatalogItems(items) {
+  return [...items].sort((a, b) => (
+    (Number(a.sort_order || 0) - Number(b.sort_order || 0))
+    || String(a.name || '').localeCompare(String(b.name || ''))
+  ));
+}
+
+function sortCatalogVariants(variants) {
+  return [...variants].sort((a, b) => (
+    (Number(a.sort_order || 0) - Number(b.sort_order || 0))
+    || String(a.sku || '').localeCompare(String(b.sku || ''))
+  ));
+}
 
 const Archive = props => <OperatorGlyph kind="archive" {...props} />;
 const Box = props => <OperatorGlyph kind="box" {...props} />;
@@ -181,48 +278,59 @@ export default function MerchCatalogAdmin({ authFetch }) {
   const [category, setCategory] = useState('all');
   const [visibility, setVisibility] = useState('all');
   const [notice, setNotice] = useState(null);
+  const inFlightLoadRef = useRef(null);
+  const lastWriteStartedAtRef = useRef(0);
 
   const load = useCallback(async ({ keepSelection = true } = {}) => {
-    setLoading(true);
-    try {
-      const body = await authFetch('/api/horses/merch-catalog-admin');
-      const byId = new Map((body.items || []).map(item => [item.id, item]));
-      let more = body.more;
-      const ids = new Set((body.items || []).flatMap(i => i.variants.map(v => v.id)));
-      for (let offset = 500; more; offset += 500) {
-        const page = await authFetch('/api/horses/merch-catalog-admin?offset=' + offset);
-        for (const option of page.options) {
-          if (ids.has(option.id)) throw new Error('Catalog changed during loading. Refresh to continue.');
-          ids.add(option.id);
-          byId.get(option.item_id)?.variants.push(option);
+    if (inFlightLoadRef.current) return inFlightLoadRef.current;
+    const task = (async () => {
+      setLoading(true);
+      try {
+        const body = await authFetch('/api/horses/merch-catalog-admin');
+        const byId = new Map((body.items || []).map(item => [item.id, item]));
+        let more = body.more;
+        const ids = new Set((body.items || []).flatMap(i => i.variants.map(v => v.id)));
+        for (let offset = 500; more; offset += 500) {
+          const page = await authFetch('/api/horses/merch-catalog-admin?offset=' + offset);
+          for (const option of page.options) {
+            if (ids.has(option.id)) throw new Error('Catalog changed during loading. Refresh to continue.');
+            ids.add(option.id);
+            byId.get(option.item_id)?.variants.push(option);
+          }
+          more = page.more;
         }
-        more = page.more;
+        for (const item of byId.values()) {
+          if (!item.variants.length) continue;
+          const linked = new Set(item.variants.map(v => v.metadata?.printful_product_id));
+          item.fulfillment_mapped = item.variants.every(v => v.fulfillment_mapped) &&
+            Object.values(item.metadata?.printful_product_ids || {}).every(id => linked.has(id));
+          const active = item.variants.filter(v => v.is_active);
+          item.fulfillment_ready = Boolean(item.is_active && body.printfulReady &&
+            item.metadata?.fulfillment_provider === 'printful' && active.length && active.every(v => v.fulfillment_mapped));
+        }
+        setCatalog({
+          items: body.items || [], categories: body.categories || [], providers: body.providers || [],
+          fulfillmentStatuses: body.fulfillmentStatuses || [], printfulReady: body.printfulReady === true,
+        });
+        const nextId = keepSelection && selectedId && (body.items || []).some(item => item.id === selectedId)
+          ? selectedId
+          : body.items?.[0]?.id || null;
+        if (!creating) {
+          setSelectedId(nextId);
+          const next = (body.items || []).find(item => item.id === nextId);
+          if (next) setForm(toForm(next));
+        }
+      } catch (error) {
+        setNotice({ tone: 'error', message: error.message || 'Could Not Load The Merch Catalog' });
+      } finally {
+        setLoading(false);
       }
-      for (const item of byId.values()) {
-        if (!item.variants.length) continue;
-        const linked = new Set(item.variants.map(v => v.metadata?.printful_product_id));
-        item.fulfillment_mapped = item.variants.every(v => v.fulfillment_mapped) &&
-          Object.values(item.metadata?.printful_product_ids || {}).every(id => linked.has(id));
-        const active = item.variants.filter(v => v.is_active);
-        item.fulfillment_ready = Boolean(item.is_active && body.printfulReady &&
-          item.metadata?.fulfillment_provider === 'printful' && active.length && active.every(v => v.fulfillment_mapped));
-      }
-      setCatalog({
-        items: body.items || [], categories: body.categories || [], providers: body.providers || [],
-        fulfillmentStatuses: body.fulfillmentStatuses || [], printfulReady: body.printfulReady === true,
-      });
-      const nextId = keepSelection && selectedId && (body.items || []).some(item => item.id === selectedId)
-        ? selectedId
-        : body.items?.[0]?.id || null;
-      if (!creating) {
-        setSelectedId(nextId);
-        const next = (body.items || []).find(item => item.id === nextId);
-        if (next) setForm(toForm(next));
-      }
-    } catch (error) {
-      setNotice({ tone: 'error', message: error.message || 'Could Not Load The Merch Catalog' });
+    })();
+    inFlightLoadRef.current = task;
+    try {
+      return await task;
     } finally {
-      setLoading(false);
+      if (inFlightLoadRef.current === task) inFlightLoadRef.current = null;
     }
   }, [authFetch, creating, selectedId]);
 
@@ -264,29 +372,55 @@ export default function MerchCatalogAdmin({ authFetch }) {
       }
     }
     tasks.sort((a, b) => Number(a.existing) - Number(b.existing));
+    const batches = packPrintfulReconcileBatches(tasks);
     setBusy(true);
     let verified = 0;
     let inserted = 0;
     let complete = 0;
     const failures = [];
     try {
-      for (const task of tasks) {
+      for (let idx = 0; idx < batches.length; idx += 1) {
+        const chunk = batches[idx];
+        const chunkGroupCount = chunk.reduce((sum, t) => sum + t.groups.length, 0);
+        const minGap = Math.max(MERCH_PRINTFUL_MIN_REQUEST_FLOOR_MS, chunkGroupCount * 750);
+        const sinceLast = Date.now() - lastWriteStartedAtRef.current;
+        if (lastWriteStartedAtRef.current > 0 && sinceLast >= 0 && sinceLast < MERCH_PRINTFUL_MIN_REQUEST_FLOOR_MS) {
+          await new Promise(resolve => setTimeout(resolve, MERCH_PRINTFUL_MIN_REQUEST_FLOOR_MS - sinceLast));
+        }
         const started = Date.now();
-        setNotice({ tone: 'info', message: `Checking Printful · ${task.id} · ${complete} of ${tasks.length} batches verified · ${verified} options · ${failures.length} errors` });
+        lastWriteStartedAtRef.current = started;
+        const labelIds = chunk.map(t => t.id).join(', ');
+        setNotice({ tone: 'info', message: `Checking Printful · ${labelIds} · ${complete} of ${tasks.length} batches verified · ${verified} options · ${failures.length} errors` });
         try {
           const result = await authFetch('/api/horses/merch-catalog-admin', {
             method: 'POST', timeoutMs: 30000,
-            body: JSON.stringify({ entity: 'printful_options', item_id: task.id, groups: task.groups }),
+            body: JSON.stringify({
+              entity: 'printful_options',
+              tasks: chunk.map(t => ({ item_id: t.id, groups: t.groups })),
+            }),
           });
-          verified += result.verified;
-          inserted += result.inserted;
-          complete++;
+          verified += Number(result?.verified || 0);
+          inserted += Number(result?.inserted || 0);
+          if (Array.isArray(result?.results)) {
+            for (const outcome of result.results) {
+              if (outcome.ok === false) {
+                failures.push(outcome.item_id + ' ' + (outcome.groups || []).join(', ') + ' - ' + (outcome.error || 'Failed'));
+              } else {
+                complete += 1;
+              }
+            }
+          } else {
+            complete += chunk.length;
+          }
+          if (failures.length >= 5) break;
         } catch (error) {
-          failures.push(task.id + ' ' + task.groups.join(', ') + ' - ' + error.message);
+          failures.push(labelIds + ' - ' + error.message);
           if (!complete || failures.length >= 5 || error.status === 429) break;
         }
-        // Respect both the operator write budget and the store's read quota.
-        await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.max(2300, task.groups.length * 750) - (Date.now() - started))));
+        if (idx < batches.length - 1) {
+          // Enforce >= 3200ms start-to-start floor (mostCallsInWindow(3200, 60000) = 19/min < 24/min near-miss).
+          await new Promise(resolve => setTimeout(resolve, Math.max(0, minGap - (Date.now() - started))));
+        }
       }
       setNotice({ tone: failures.length ? 'error' : 'success',
         message: `Printful · ${complete} of ${tasks.length} batches verified · ${verified} options · ${inserted} new inactive mappings. ${failures.join(' · ')}` });
@@ -315,13 +449,117 @@ export default function MerchCatalogAdmin({ authFetch }) {
     ...current, metadata: { ...current.metadata, [field]: value },
   }));
 
+  const applyMutationPayload = useCallback((result) => {
+    if (!result || typeof result !== 'object') return false;
+
+    if (result.item && typeof result.item === 'object' && result.item.id) {
+      let createdItem = null;
+      setCatalog((prev) => {
+        const existing = prev.items.find((it) => it.id === result.item.id);
+        const shaped = shapeCatalogItemFulfillment(
+          { ...existing, ...result.item, variants: existing?.variants || [] },
+          prev.printfulReady,
+        );
+        createdItem = shaped;
+        const without = prev.items.filter((it) => it.id !== shaped.id);
+        return { ...prev, items: sortCatalogItems([...without, shaped]) };
+      });
+      if (createdItem) setForm(toForm(createdItem));
+      return true;
+    }
+
+    if (result.variant && typeof result.variant === 'object' && result.variant.item_id) {
+      let applied = false;
+      setCatalog((prev) => {
+        const idx = prev.items.findIndex((it) => it.id === result.variant.item_id);
+        if (idx === -1) return prev;
+        applied = true;
+        const parent = prev.items[idx];
+        const nextVariant = {
+          ...result.variant,
+          fulfillment_mapped: hasLocalPrintfulMapping(result.variant.metadata),
+        };
+        const nextVariants = sortCatalogVariants([
+          ...(parent.variants || []).filter((v) => v.id !== nextVariant.id),
+          nextVariant,
+        ]);
+        const nextHasVariants = typeof result.hasVariants === 'boolean'
+          ? result.hasVariants
+          : (parent.has_variants || nextVariants.length > 0);
+        const updatedParent = shapeCatalogItemFulfillment(
+          { ...parent, has_variants: nextHasVariants, variants: nextVariants },
+          prev.printfulReady,
+        );
+        const nextItems = [...prev.items];
+        nextItems[idx] = updatedParent;
+        return { ...prev, items: nextItems };
+      });
+      return applied;
+    }
+
+    if (result.record && typeof result.record === 'object' && result.record.id) {
+      if (result.record.item_id) {
+        let applied = false;
+        setCatalog((prev) => {
+          const idx = prev.items.findIndex((it) => it.id === result.record.item_id);
+          if (idx === -1) return prev;
+          const parent = prev.items[idx];
+          if (!(parent.variants || []).some((v) => v.id === result.record.id)) return prev;
+          applied = true;
+          const nextVariant = {
+            ...result.record,
+            fulfillment_mapped: hasLocalPrintfulMapping(result.record.metadata),
+          };
+          const nextVariants = sortCatalogVariants(
+            (parent.variants || []).map((v) => (v.id === nextVariant.id ? nextVariant : v)),
+          );
+          const nextHasVariants = typeof result.hasVariants === 'boolean'
+            ? result.hasVariants
+            : parent.has_variants;
+          const updatedParent = shapeCatalogItemFulfillment(
+            { ...parent, has_variants: nextHasVariants, variants: nextVariants },
+            prev.printfulReady,
+          );
+          const nextItems = [...prev.items];
+          nextItems[idx] = updatedParent;
+          return { ...prev, items: nextItems };
+        });
+        return applied;
+      }
+
+      let updatedItem = null;
+      setCatalog((prev) => {
+        const idx = prev.items.findIndex((it) => it.id === result.record.id);
+        if (idx === -1) return prev;
+        const existing = prev.items[idx];
+        const shaped = shapeCatalogItemFulfillment(
+          { ...existing, ...result.record, variants: existing.variants || [] },
+          prev.printfulReady,
+        );
+        updatedItem = shaped;
+        const nextItems = [...prev.items];
+        nextItems[idx] = shaped;
+        return { ...prev, items: sortCatalogItems(nextItems) };
+      });
+      if (updatedItem) {
+        if (selectedId === updatedItem.id) setForm(toForm(updatedItem));
+        return true;
+      }
+    }
+
+    return false;
+  }, [selectedId]);
+
   const mutate = async (url, options, successMessage) => {
     setBusy(true);
     setNotice(null);
     try {
-      await authFetch(url, options);
+      lastWriteStartedAtRef.current = Date.now();
+      const result = await authFetch(url, options);
       setNotice({ tone: 'success', message: successMessage });
-      await load();
+      if (!applyMutationPayload(result)) {
+        await load();
+      }
       return true;
     } catch (error) {
       setNotice({ tone: 'error', message: error.message || 'Catalog Update Failed' });

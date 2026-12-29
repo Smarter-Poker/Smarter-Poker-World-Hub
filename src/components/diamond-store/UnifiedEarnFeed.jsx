@@ -37,6 +37,7 @@ import {
 import { nativeAppRequestHeaders } from '../../lib/offerwall/nativeAppClient.mjs';
 import DeviceTestKit from './DeviceTestKit';
 import { readFeedCache, writeFeedCache } from '../../lib/offerwall/feedClientCache.mjs';
+import { createOfferwallViewBatcher } from '../../lib/offerwall/viewImpressionBatcher.mjs';
 import styles from './UnifiedEarnFeed.module.css';
 
 const SURVEYS_AGAIN_MS = 4000;
@@ -74,6 +75,7 @@ export default function UnifiedEarnFeed() {
   const deepLinkHandledRef = useRef(false);
   const surveysReadAgainRef = useRef(false);
   const viewedIdsRef = useRef(new Set());
+  const viewBatcherRef = useRef(null);
 
   const favoriteIds = Array.isArray(favorites) ? favorites : [];
   const started = Array.isArray(startedIds) ? startedIds : [];
@@ -148,6 +150,44 @@ export default function UnifiedEarnFeed() {
   }, [reloadKey]);
 
   useEffect(() => {
+    viewedIdsRef.current.clear();
+    if (viewBatcherRef.current) {
+      viewBatcherRef.current.dispose({ flush: true });
+      viewBatcherRef.current = null;
+    }
+    if (typeof window === 'undefined' || !creditUserId) return undefined;
+    const batcher = createOfferwallViewBatcher({
+      sendBatch: async (views, { unloading = false } = {}) => {
+        if (!Array.isArray(views) || views.length === 0) return;
+        const token = await readToken();
+        if (!token) return;
+        await fetch(ACTIVITY_PATH, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ event: VIEW_EVENT, views }),
+          ...(unloading ? { keepalive: true } : {}),
+        }).catch(() => {});
+      },
+    });
+    viewBatcherRef.current = batcher;
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        batcher.flushIfDue({ unloading: true });
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    return () => {
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      batcher.dispose({ flush: true });
+      if (viewBatcherRef.current === batcher) viewBatcherRef.current = null;
+    };
+  }, [creditUserId]);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function' || !creditUserId) return undefined;
     const cards = Array.from(document.querySelectorAll('[data-offer-id]'));
     if (!cards.length) return undefined;
@@ -160,20 +200,12 @@ export default function UnifiedEarnFeed() {
         seen.add(id);
         const offer = (state.feed?.offers || []).find((row) => row.id === id);
         if (!offer || isFeaturedPlayerSurvey(offer)) continue;
-        readToken().then((token) => {
-          if (!token) return;
-          fetch(ACTIVITY_PATH, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({
-              provider: offer.provider,
-              offerId: rawOfferIdOf(offer),
-              event: VIEW_EVENT,
-              title: offer.title,
-              category: offer.category,
-              listingProof: offer.listingProof || undefined,
-            }),
-          }).catch(() => {});
+        viewBatcherRef.current?.enqueue({
+          provider: offer.provider,
+          offerId: rawOfferIdOf(offer),
+          title: offer.title,
+          category: offer.category,
+          listingProof: offer.listingProof || undefined,
         });
       }
     }, { threshold: 0.5 });

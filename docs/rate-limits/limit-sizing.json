@@ -1238,7 +1238,7 @@
       "{ key: `pnm-search-gap:${callerKey}`, max: 20, windowSeconds: 600 }": "Sized for one caller (counted by hashed address in the database) reaching a database-counted allowance; typed cap { max: 20, windowSeconds: 600 }; route's timed caller, settled in the timed-callers law: one record per submitted search (Enter); the 10 ms timer is a focus delay, not a typing debounce (worst 12 a minute)"
     },
     "pages/api/poker/series.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: series page every 5 min (1); a shared road trip reads each of its series once, 8 stops at most (worst 9 a minute)"
+      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; route's timed caller, settled in the timed-callers law: series page every 5 min (1); a shared road trip reads all of its series in one ?ids= batch request (1) (worst 2 a minute)"
     },
     "pages/api/poker/tour-schedule.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

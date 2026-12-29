@@ -277,6 +277,57 @@ async function reconcileGarment(db, req, op, body) {
   return { verified: expected.length, inserted: additions.length };
 }
 
+const PRINTFUL_BATCH_MAX_TASKS = 4;
+const PRINTFUL_BATCH_MAX_GROUPS = 8;
+
+async function reconcileGarmentBatch(db, req, op, tasks) {
+  if (!Array.isArray(tasks) || tasks.length < 1 || tasks.length > PRINTFUL_BATCH_MAX_TASKS) {
+    throw new CatalogInputError('Printful option batch requires 1 to 4 garment tasks');
+  }
+  let totalGroups = 0;
+  for (const task of tasks) {
+    if (!task || typeof task !== 'object' || typeof task.item_id !== 'string' || !Array.isArray(task.groups) || !task.groups.length || task.groups.length > 4) {
+      throw new CatalogInputError('Invalid garment selection in batch');
+    }
+    totalGroups += task.groups.length;
+  }
+  if (totalGroups > PRINTFUL_BATCH_MAX_GROUPS) {
+    throw new CatalogInputError('Printful option batch allows at most 8 product groups per request');
+  }
+
+  const results = [];
+  let verified = 0;
+  let inserted = 0;
+  for (const task of tasks) {
+    try {
+      const outcome = await reconcileGarment(db, req, op, { item_id: task.item_id, groups: task.groups });
+      verified += outcome.verified;
+      inserted += outcome.inserted;
+      results.push({
+        item_id: task.item_id,
+        groups: task.groups,
+        ok: true,
+        verified: outcome.verified,
+        inserted: outcome.inserted,
+      });
+    } catch (err) {
+      if (err instanceof CatalogInputError) {
+        results.push({
+          item_id: task.item_id,
+          groups: task.groups,
+          ok: false,
+          error: err.message,
+          verified: 0,
+          inserted: 0,
+        });
+      } else {
+        throw err;
+      }
+    }
+  }
+  return { results, verified, inserted };
+}
+
 async function loadCatalog(supabase, offset) {
   const query = supabase.from('merchandise_item_variants').select('*')
     .order('sort_order').order('sku');
@@ -400,7 +451,13 @@ export async function handle({ req, res, op, db, method, body: rawBody }) {
 
   const body = rawBody && typeof rawBody === 'object' ? rawBody : {};
   const entity = body.entity;
-  if (method === 'POST' && entity === 'printful_options') return reconcileGarment(db, req, op, body);
+  if (method === 'POST' && entity === 'printful_options') {
+    if (Array.isArray(body.tasks)) return reconcileGarmentBatch(db, req, op, body.tasks);
+    return reconcileGarment(db, req, op, body);
+  }
+  if (method === 'POST' && entity === 'printful_options_batch') {
+    return reconcileGarmentBatch(db, req, op, body.tasks);
+  }
   if (!['item', 'variant'].includes(entity)) {
     throw new CatalogInputError('Entity Must Be Item Or Variant');
   }
