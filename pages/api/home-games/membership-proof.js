@@ -1,3 +1,4 @@
+import { createClient } from '../../../src/lib/supabaseServerClient';
 import { bridgeRequest, LIMITS } from '../../../src/lib/home-games/rpcBridge';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { checkMembership } from '../../../src/lib/home-games/membershipProof.server.mjs';
@@ -19,10 +20,12 @@ export default async function handler(req,res) {
         (action === 'issue' ? code !== undefined : typeof code !== 'string' || !/^[A-F0-9]{32}$/.test(code))) {
       return res.status(400).json({success:false});
     }
-    // Use the authenticated caller's RLS client for both checks. Derive the
-    // signing key separately from the server secret, never from a bearer.
+    // Caller visibility remains mandatory. Only the final eligibility filter
+    // needs the restricted roster columns, unavailable to signed-in users.
+    const secret = requireServiceRoleKey('home-games/membership-proof');
+    const authority = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,secret);
     const result = await checkMembership(access.supabase, access.user.id, groupId, membershipId, code,
-      requireServiceRoleKey('home-games/membership-proof'));
+      secret, authority);
     if (!result) return res.status(403).json({success:false});
     return res.status(200).json({success:true,...result});
   } catch (error) {
