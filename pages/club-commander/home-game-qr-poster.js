@@ -336,7 +336,7 @@ export default function HomeGameQrPosterPage() {
               const slugMatch = /\/hub\/home-games\/([^/?#]+)/i.exec(shareUrl);
               if (!slugMatch) return null;
               const webcalHref = `webcal://smarter.poker/api/public/home-games/${encodeURIComponent(slugMatch[1])}/calendar.ics`;
-              const shortHref = `https://smarter.poker/g/${encodeURIComponent(slugMatch[1])}`;
+              const shortHref = `https://smarter.poker/hg/${encodeURIComponent(slugMatch[1])}`;
               return (
                 <>
                   <a
@@ -349,7 +349,7 @@ export default function HomeGameQrPosterPage() {
                     href={shortHref}
                     style={{ minHeight: 40, padding: '8px 14px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' }}
                   >
-                    Short Table-Tent Link: smarter.poker/g/{slugMatch[1]}
+                    Short Table-Tent Link: smarter.poker/hg/{slugMatch[1]}
                   </a>
                 </>
               );

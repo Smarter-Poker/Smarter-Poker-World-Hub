@@ -1736,7 +1736,7 @@ function RoomProfile({ data, serverError, currentUserId }) {
             )}
             <PlayerPhase3Panel
               groupId={group?.id}
-              nextGame={Array.isArray(upcomingGames) ? upcomingGames[0] : null}
+              nextGame={Array.isArray(data?.upcoming_games) ? data.upcoming_games[0] : null}
               groupName={group?.name || page?.name || 'Home Game'}
               areaLabel={[group?.city, group?.state].filter(Boolean).join(', ')}
               roomTimezone={group?.timezone || 'America/Chicago'}

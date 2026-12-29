@@ -120,13 +120,13 @@ test('9:16 night recap SVG escapes XML & redacts addresses, Tonight Sheet format
   assert.deepEqual(loaded.payload.sideGames, ['bounty']);
 });
 
-test('short vanity URL route /g/[slug] redirects cleanly to /hub/home-games/[slug] with table_tent attribution', async () => {
-  const mod = await import('../pages/g/[slug].js');
+test('short vanity URL route /hg/[slug] redirects cleanly to /hub/home-games/[slug] with table_tent attribution', async () => {
+  const mod = await import('../pages/hg/[slug].js');
   const ok = await mod.getServerSideProps({ params: { slug: 'the-midway-club' } });
   assert.equal(ok.redirect.destination, '/hub/home-games/the-midway-club?utm_source=table_tent');
   const bad = await mod.getServerSideProps({ params: { slug: '!!!' } });
   assert.equal(bad.redirect.destination, '/hub/home-games');
 
-  const gSrc = fs.readFileSync(path.join(process.cwd(), 'pages/g/[slug].js'), 'utf8');
+  const gSrc = fs.readFileSync(path.join(process.cwd(), 'pages/hg/[slug].js'), 'utf8');
   assert.ok(gSrc.includes('utm_source=table_tent'));
 });
