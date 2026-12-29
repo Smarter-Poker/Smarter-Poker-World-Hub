@@ -12,7 +12,10 @@
 import React, { useMemo, useState } from 'react';
 import Head from 'next/head';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { calculateCharityPlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import {
+  buildPoweredByOrganizerUrl,
+  calculateCharityPlan,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 export async function getServerSideProps({ res }) {
   setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
@@ -42,6 +45,15 @@ export default function EmbedCharityCalculatorWidget() {
         prizeMode,
       }),
     [expectedPlayers, buyIn, tableSponsorPrice, charityRetainPct, prizeMode]
+  );
+
+  const poweredByHref = useMemo(
+    () =>
+      buildPoweredByOrganizerUrl({
+        surface: 'embed_charity_calculator',
+        vertical: 'charities',
+      }),
+    []
   );
 
   const handleCopyEmbed = () => {
@@ -384,14 +396,24 @@ export default function EmbedCharityCalculatorWidget() {
             {copiedEmbed ? 'Embed Code Copied' : 'Copy Free Embed Code'}
           </button>
 
-          <a
-            href="https://smarter.poker/guides/charity-poker-by-state"
-            target="_blank"
-            rel="noopener"
-            style={{ color: '#38bdf8', fontWeight: 800, textDecoration: 'none' }}
-          >
-            Check 50-State Charity Poker Organizer Guide On Smarter.Poker
-          </a>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'center' }}>
+            <a
+              href="https://smarter.poker/guides/charity-poker-by-state"
+              target="_blank"
+              rel="noopener"
+              style={{ color: '#38bdf8', fontWeight: 800, textDecoration: 'none' }}
+            >
+              51-State Charity Poker Guide
+            </a>
+            <a
+              href={poweredByHref}
+              target="_blank"
+              rel="noopener"
+              style={{ color: '#34d399', fontWeight: 800, textDecoration: 'none' }}
+            >
+              Powered By Smarter.Poker - Run Your Own Free Charity Poker Night
+            </a>
+          </div>
         </footer>
       </div>
     </>

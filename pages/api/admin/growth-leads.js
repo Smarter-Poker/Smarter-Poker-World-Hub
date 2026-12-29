@@ -51,7 +51,45 @@ const HOST_ROLES = new Set([
   'charity_organizer',
   'vendor_operator',
   'campus_organizer',
+  'bar_league_director',
+  'bar_owner',
 ]);
+
+const VERTICAL_INGEST_ALIASES = Object.freeze({
+  home_game: 'home_games',
+  'home-game': 'home_games',
+  poker_club: 'poker_clubs',
+  'poker-club': 'poker_clubs',
+  charity: 'charities',
+  'charity-poker': 'charities',
+  charity_poker: 'charities',
+  online_player: 'online_players',
+  'play-online': 'online_players',
+  casino_vendor: 'casino_vendors',
+  'casino-vendor': 'casino_vendors',
+  'campus-league': 'college_corporate',
+  campus_league: 'college_corporate',
+  bar_league: 'bar_leagues',
+  'bar-league': 'bar_leagues',
+  'bar-leagues': 'bar_leagues',
+  pub_leagues: 'bar_leagues',
+});
+
+function resolveValidVertical(rawVertical) {
+  if (rawVertical === undefined || rawVertical === null || String(rawVertical).trim() === '') {
+    return { ok: true, vertical: 'home_games' };
+  }
+  const norm = String(rawVertical).trim().toLowerCase();
+  const mapped = VERTICAL_INGEST_ALIASES[norm] || norm;
+  if (ALLOWED_VERTICALS.includes(mapped)) {
+    return { ok: true, vertical: mapped };
+  }
+  return {
+    ok: false,
+    vertical: null,
+    error: `Invalid Vertical "${norm}". Allowed Verticals: ${ALLOWED_VERTICALS.join(', ')}`,
+  };
+}
 
 function sha256HexOrEmpty(normalized) {
   if (!normalized) return '';
@@ -278,8 +316,11 @@ async function handler(req, res) {
           .order('created_at', { ascending: false })
           .limit(5000);
 
-        if (req.query.vertical && ALLOWED_VERTICALS.includes(req.query.vertical)) {
-          csvQuery = csvQuery.eq('vertical', req.query.vertical);
+        const requestedCsvVertical = req.query.vertical
+          ? resolveValidVertical(req.query.vertical)
+          : { ok: false, vertical: null };
+        if (requestedCsvVertical.ok && req.query.vertical) {
+          csvQuery = csvQuery.eq('vertical', requestedCsvVertical.vertical);
         }
 
         const { data: rows, error: csvErr } = await csvQuery;
@@ -303,8 +344,8 @@ async function handler(req, res) {
         }
 
         const vertSuffix =
-          req.query.vertical && ALLOWED_VERTICALS.includes(req.query.vertical)
-            ? `-${req.query.vertical}`
+          req.query.vertical && resolveValidVertical(req.query.vertical).ok
+            ? `-${resolveValidVertical(req.query.vertical).vertical}`
             : '';
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader(
@@ -322,8 +363,11 @@ async function handler(req, res) {
         .order('created_at', { ascending: false })
         .limit(limit);
 
-      if (req.query.vertical && ALLOWED_VERTICALS.includes(req.query.vertical)) {
-        q = q.eq('vertical', req.query.vertical);
+      if (req.query.vertical) {
+        const resolvedFilterVert = resolveValidVertical(req.query.vertical);
+        if (resolvedFilterVert.ok) {
+          q = q.eq('vertical', resolvedFilterVert.vertical);
+        }
       }
       if (req.query.status && ALLOWED_LEAD_STATUSES.includes(req.query.status)) {
         q = q.eq('status', req.query.status);
@@ -403,6 +447,10 @@ async function handler(req, res) {
           };
         }
       };
+
+      for (const v of ALLOWED_VERTICALS) {
+        ensureVertBucket(v);
+      }
 
       let socialMessaged = 0;
       let socialClicked = 0;
@@ -537,14 +585,19 @@ async function handler(req, res) {
 
       for (let idx = 0; idx < incoming.length; idx += 1) {
         const item = incoming[idx] || {};
-        const vertical = ALLOWED_VERTICALS.includes(item.vertical) ? item.vertical : 'home_games';
+        const authorHandle = String(item.authorHandle || item.author || '').trim().slice(0, 120);
+        const vertCheck = resolveValidVertical(item.vertical);
+        if (!vertCheck.ok) {
+          rejected.push({ index: idx, authorHandle, reason: vertCheck.error });
+          continue;
+        }
+        const vertical = vertCheck.vertical;
         const platform = ALLOWED_PLATFORMS.includes(item.platform) ? item.platform : 'web';
         const language = normalizeGrowthLang(item.language);
         const rawText = typeof item.rawText === 'string' ? item.rawText.trim() : typeof item.text === 'string' ? item.text.trim() : '';
         const rawPostUrl = typeof item.postUrl === 'string' ? item.postUrl.trim() : typeof item.url === 'string' ? item.url.trim() : '';
         const postUrl = sanitizeHttpUrl(rawPostUrl, 500);
         const authorUrl = typeof item.authorUrl === 'string' ? sanitizeHttpUrl(item.authorUrl, 300) : null;
-        const authorHandle = String(item.authorHandle || item.author || '').trim().slice(0, 120);
 
         if (!rawText || !postUrl || !authorHandle) {
           rejected.push({ index: idx, reason: 'Missing rawText, valid http(s) postUrl, or authorHandle' });

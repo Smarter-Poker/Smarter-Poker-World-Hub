@@ -21,7 +21,7 @@ test('MCP Server Protocol Engine initializes properly', async () => {
   assert.equal(res.result.serverInfo.name, MCP_SERVER_INFO.name);
   assert.equal(res.result.serverInfo.version, '2.2.0');
   assert.ok(typeof res.result.instructions === 'string' && res.result.instructions.includes('calculate_poker_odds'));
-  assert.equal(MCP_TOOLS.length, 81);
+  assert.equal(MCP_TOOLS.length, 83);
   for (const tool of MCP_TOOLS) {
     assert.ok(tool.annotations && typeof tool.annotations.title === 'string', `${tool.name} has annotations.title`);
     assert.equal(tool.annotations.readOnlyHint, true, `${tool.name} has readOnlyHint: true`);
@@ -295,4 +295,73 @@ test('MCP Server executes all 10 new tools (55 total), 12 prompts, and 18 resour
     const parsed = JSON.parse(res.result.content[0].text);
     assert.ok(parsed.citation_url.includes(expectedUrlPart), `${toolName} cites ${expectedUrlPart}`);
   }
+});
+
+test('MCP Server Phase 3 growth tools: rebalance_multi_table_poker_seats, plan_bar_poker_league_season, and dedicated state charity guide canonical URLs', async () => {
+  const rebalanceRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 8301,
+    method: 'tools/call',
+    params: {
+      name: 'rebalance_multi_table_poker_seats',
+      arguments: {
+        existing_assignments: [
+          { playerKey: 'p1', displayName: 'Player 1', tableNumber: 1, seatNumber: 1 },
+          { playerKey: 'p2', displayName: 'Player 2', tableNumber: 1, seatNumber: 2 },
+          { playerKey: 'p3', displayName: 'Player 3', tableNumber: 1, seatNumber: 3 },
+          { playerKey: 'p4', displayName: 'Player 4', tableNumber: 1, seatNumber: 4 },
+          { playerKey: 'p5', displayName: 'Player 5', tableNumber: 2, seatNumber: 1 },
+          { playerKey: 'p6', displayName: 'Player 6', tableNumber: 2, seatNumber: 2 },
+          { playerKey: 'p7', displayName: 'Player 7', tableNumber: 2, seatNumber: 3 },
+        ],
+        busted_player_keys: ['p7'],
+        max_per_table: 6,
+      },
+    },
+  });
+  assert.equal(rebalanceRes.result.isError, undefined);
+  const rebalanceData = JSON.parse(rebalanceRes.result.content[0].text);
+  assert.equal(rebalanceData.totalSeated, 6);
+  assert.equal(rebalanceData.activeTablesCount, 1);
+  assert.deepEqual(rebalanceData.brokenTables, [2]);
+  assert.ok(rebalanceData.moves.some((m) => m.fromTable === 2 && m.toTable === 1));
+
+  const barLeagueRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 8302,
+    method: 'tools/call',
+    params: {
+      name: 'plan_bar_poker_league_season',
+      arguments: {
+        venues_count: 2,
+        nights_per_week: 2,
+        avg_players_per_night: 27,
+        season_weeks: 10,
+        nightly_bar_gift_card: 75,
+        championship_prize_pool: 1000,
+        avg_patron_spend_usd: 30,
+      },
+    },
+  });
+  assert.equal(barLeagueRes.result.isError, undefined);
+  const barLeagueData = JSON.parse(barLeagueRes.result.content[0].text);
+  assert.equal(barLeagueData.canonical_url, 'https://smarter.poker/start/bar-league');
+  assert.equal(barLeagueData.tablesPerNight, 3);
+  assert.equal(barLeagueData.targetDurationHours, 2.5);
+  assert.equal(barLeagueData.levelMinutes, 15);
+  assert.equal(barLeagueData.estimatedSeasonBarRevenue, 32400);
+
+  const stateGuideRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 8303,
+    method: 'tools/call',
+    params: {
+      name: 'get_charity_poker_state_guide',
+      arguments: { state: 'TX' },
+    },
+  });
+  assert.equal(stateGuideRes.result.isError, undefined);
+  const stateGuideData = JSON.parse(stateGuideRes.result.content[0].text);
+  assert.equal(stateGuideData.canonical_url, 'https://smarter.poker/guides/charity-poker-by-state/texas');
+  assert.equal(stateGuideData.all_states_hub_url, 'https://smarter.poker/guides/charity-poker-by-state');
 });

@@ -11,6 +11,7 @@
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
+import { buildPoweredByOrganizerUrl } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 const SLUG_RE = /^[a-z0-9-]{2,80}$/;
 const SITE_ORIGIN = 'https://smarter.poker';
@@ -83,6 +84,12 @@ export function buildCharityEventIcs(event = {}) {
   const endParsed = addUtcDays(startParsed, 1);
 
   const eventUrl = new URL(`/charity/${encodeURIComponent(slug)}`, SITE_ORIGIN).href;
+  const tableCode = String(event.table_code || '').trim().toUpperCase();
+  const poweredByUrl = buildPoweredByOrganizerUrl({
+    surface: 'ics',
+    vertical: 'charities',
+    code: tableCode,
+  });
   const stamp = `${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
 
   const descriptionLines = [
@@ -91,6 +98,7 @@ export function buildCharityEventIcs(event = {}) {
     `Table Sponsorship Tier: $${sponsor}`,
     locationRaw ? `Location: ${locationRaw}` : '',
     `RSVP, Sponsor A Table & Live Schedule: ${eventUrl}`,
+    `Powered By Smarter.Poker - Run Your Own Free Fundraiser: ${poweredByUrl}`,
   ].filter(Boolean);
 
   const lines = [

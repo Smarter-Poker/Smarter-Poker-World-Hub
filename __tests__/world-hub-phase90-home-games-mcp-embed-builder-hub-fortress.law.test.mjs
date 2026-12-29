@@ -48,9 +48,9 @@ test('Phase 90 Law 3: Main /hub/home-games page emits unique RSS autodiscovery l
   assert.ok(src.includes('https://smarter.poker/api/feeds/home-games.xml'), 'pages/hub/home-games.js missing RSS href');
 });
 
-test('Phase 90 Law 4: MCP manifests and llms files stay synchronized at 81 tools and live audit tests get_home_game_host_kit', () => {
+test('Phase 90 Law 4: MCP manifests and llms files stay synchronized at 83 tools and live audit tests get_home_game_host_kit', () => {
   const reg = JSON.parse(read('public/.well-known/mcp-registry.json'));
-  assert.equal(reg.tools_count, 81);
+  assert.equal(reg.tools_count, 83);
   assert.ok(reg.tools.includes('plan_home_game_tournament'));
   assert.ok(reg.tools.includes('get_home_game_host_kit'));
 

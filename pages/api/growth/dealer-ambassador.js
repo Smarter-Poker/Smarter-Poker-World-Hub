@@ -74,6 +74,8 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         card: card || null,
+        sharePath: card ? `/start/hub?dealer=${encodeURIComponent(card.dealer_code)}` : null,
+        barLeagueSharePath: card ? `/start/bar-league?dealer=${encodeURIComponent(card.dealer_code)}` : null,
       });
     }
 
@@ -113,13 +115,15 @@ export default async function handler(req, res) {
           return res.status(200).json({
             ok: true,
             card: updated,
-            sharePath: `/start/home-game?dealer=${encodeURIComponent(updated.dealer_code)}`,
+            sharePath: `/start/hub?dealer=${encodeURIComponent(updated.dealer_code)}`,
+            barLeagueSharePath: `/start/bar-league?dealer=${encodeURIComponent(updated.dealer_code)}`,
           });
         }
         return res.status(200).json({
           ok: true,
           card: existing,
-          sharePath: `/start/home-game?dealer=${encodeURIComponent(existing.dealer_code)}`,
+          sharePath: `/start/hub?dealer=${encodeURIComponent(existing.dealer_code)}`,
+          barLeagueSharePath: `/start/bar-league?dealer=${encodeURIComponent(existing.dealer_code)}`,
         });
       }
 
@@ -163,7 +167,8 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         card: minted,
-        sharePath: `/start/home-game?dealer=${encodeURIComponent(minted.dealer_code)}`,
+        sharePath: `/start/hub?dealer=${encodeURIComponent(minted.dealer_code)}`,
+        barLeagueSharePath: `/start/bar-league?dealer=${encodeURIComponent(minted.dealer_code)}`,
       });
     }
 

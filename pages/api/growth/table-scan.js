@@ -1,11 +1,12 @@
 /**
  * GET & POST /api/growth/table-scan
  * ============================================================================
- * Viral B2B2C Table QR Scan & Synchronized Pocket Blind Clock Endpoint
+ * Viral B2B2C Table QR Scan, Synchronized Pocket Blind Clock & Guest VAPID Push API
  *
- * Powers both:
- *  - Live TV/Projector Tournament Clock QR scans
+ * Powers:
+ *  - Live TV/Projector Tournament & Cash/Bomb-Pot Clock QR scans (`/tv/[code]`)
  *  - Printable Physical QR Table-Tent scans (`/table-tent/[code]` -> `/table-scan/[code]`)
+ *  - Guest Pocket-Clock VAPID Web Push subscription enrollment (`subscribe_push` / `unsubscribe_push`)
  *
  * Privacy law: `GET` NEVER reads or exposes private host `city, state, email, phone_e164`
  * from `growth_captured_leads`. Public charity fundraiser locations come strictly
@@ -16,6 +17,7 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import {
+  assignAndBalanceMultiTableSeats,
   calculateHomeGamePlan,
   evaluateCaptureBotSignals,
   generateTableCode,
@@ -23,10 +25,28 @@ import {
   validateAndNormalizeContact,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import { vapidConfig } from '../../../src/lib/push/web-push.js';
+import { validatePushEndpoint, validatePushKeys } from '../../../src/lib/push/push-endpoint.js';
 
 const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PUBLIC_CLOCK_COLUMNS =
-  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, updated_at';
+  'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, updated_at';
+
+function buildClockExtraFields(safeClock, sponsorSlots = []) {
+  return {
+    gameMode: safeClock?.game_mode || 'tournament',
+    bombPotIntervalMinutes: safeClock?.bomb_pot_interval_minutes ?? 30,
+    bombPotRemainingSeconds: safeClock?.bomb_pot_remaining_seconds ?? 1800,
+    cashStakesLabel: safeClock?.cash_stakes_label || null,
+    rebuyCount: safeClock?.rebuy_count ?? 0,
+    bountyAmountDollars: safeClock?.bounty_amount_dollars ?? 0,
+    seatAssignments: Array.isArray(safeClock?.seat_assignments) ? safeClock.seat_assignments : [],
+    cashLedger: Array.isArray(safeClock?.cash_ledger) ? safeClock.cash_ledger : [],
+    sponsorBanners: Array.isArray(safeClock?.sponsor_banners) ? safeClock.sponsor_banners : [],
+    sponsorSlots,
+  };
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -89,6 +109,16 @@ export default async function handler(req, res) {
       const safeConfirmed = confErr ? 0 : Number(confirmedCount || 0);
       const safeWaitlist = waitErr ? 0 : Number(waitlistCount || 0);
       const inboundSmsNumber = String(process.env.TWILIO_PHONE_NUMBER || '').trim();
+      const vapidPublicKey = vapidConfig().publicKey || null;
+      const leagueUrl = `/league/${code}`;
+      const tvUrl = `/tv/${code}`;
+      const sponsorSlots =
+        !charErr && Array.isArray(charity?.sponsor_slots)
+          ? charity.sponsor_slots
+          : Array.isArray(safeClock?.sponsor_banners)
+            ? safeClock.sponsor_banners
+            : [];
+      const clockExtras = buildClockExtraFields(safeClock, sponsorSlots);
 
       if (!charErr && charity) {
         const maxSeats = safeClock?.max_seats || (!hostErr && hostLead?.max_seats) || charity.expected_players || 60;
@@ -100,6 +130,10 @@ export default async function handler(req, res) {
           waitlistCount: safeWaitlist,
           maxSeats,
           inboundSmsNumber,
+          vapidPublicKey,
+          leagueUrl,
+          tvUrl,
+          sponsorSlots,
           table: {
             tableCode: charity.table_code,
             title: charity.event_title,
@@ -110,11 +144,13 @@ export default async function handler(req, res) {
             vertical: 'charities',
             charitySlug: charity.slug,
             prizeMode: charity.prize_mode || 'cash_split',
-            sponsorSlots: Array.isArray(charity.sponsor_slots) ? charity.sponsor_slots : [],
             checkedInPlayers: seatsTaken,
             seatsTaken,
             waitlistCount: safeWaitlist,
             maxSeats,
+            leagueUrl,
+            tvUrl,
+            ...clockExtras,
             blindLevels:
               Array.isArray(safeClock?.blind_structure) && safeClock.blind_structure.length > 0
                 ? safeClock.blind_structure
@@ -137,6 +173,10 @@ export default async function handler(req, res) {
           waitlistCount: safeWaitlist,
           maxSeats,
           inboundSmsNumber,
+          vapidPublicKey,
+          leagueUrl,
+          tvUrl,
+          sponsorSlots,
           table: {
             tableCode: hostLead.table_code,
             title:
@@ -155,6 +195,9 @@ export default async function handler(req, res) {
             seatsTaken: safeConfirmed,
             waitlistCount: safeWaitlist,
             maxSeats,
+            leagueUrl,
+            tvUrl,
+            ...clockExtras,
             blindLevels:
               Array.isArray(safeClock?.blind_structure) && safeClock.blind_structure.length > 0
                 ? safeClock.blind_structure
@@ -167,6 +210,13 @@ export default async function handler(req, res) {
 
       // Ad-hoc live clock code fallback so physical/TV QR scans never 404 mid-game
       const fallbackMax = safeClock?.max_seats || 9;
+      const fallbackVertical = code.startsWith('CH-')
+        ? 'charities'
+        : code.startsWith('PC-')
+          ? 'poker_clubs'
+          : code.startsWith('BL-')
+            ? 'bar_leagues'
+            : 'home_games';
       return res.status(200).json({
         ok: true,
         liveClock: safeClock,
@@ -174,6 +224,10 @@ export default async function handler(req, res) {
         waitlistCount: safeWaitlist,
         maxSeats: fallbackMax,
         inboundSmsNumber,
+        vapidPublicKey,
+        leagueUrl,
+        tvUrl,
+        sponsorSlots,
         table: {
           tableCode: code,
           title: safeClock?.event_title || 'Live Tournament Clock And Seat Check-In',
@@ -181,12 +235,15 @@ export default async function handler(req, res) {
           cobrandVendorName: safeClock?.cobrand_vendor_name || null,
           city: null,
           state: null,
-          vertical: code.startsWith('CH-') ? 'charities' : code.startsWith('PC-') ? 'poker_clubs' : 'home_games',
+          vertical: fallbackVertical,
           preferredGame: 'NLH / PLO',
           checkedInPlayers: safeConfirmed,
           seatsTaken: safeConfirmed,
           waitlistCount: safeWaitlist,
           maxSeats: fallbackMax,
+          leagueUrl,
+          tvUrl,
+          ...clockExtras,
           blindLevels:
             Array.isArray(safeClock?.blind_structure) && safeClock.blind_structure.length > 0
               ? safeClock.blind_structure
@@ -195,9 +252,100 @@ export default async function handler(req, res) {
       });
     }
 
-    // POST: Player check-in from QR scan
+    // POST: Guest Web Push subscription enrollment or Player check-in from QR scan
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const code = String(body.tableCode || '').trim().toUpperCase();
+    const action = typeof body.action === 'string' ? body.action.trim() : '';
+
+    if (action === 'subscribe_push') {
+      const code = String(body.code || body.tableCode || '').trim().toUpperCase();
+      if (!CODE_RE.test(code)) {
+        return res.status(400).json({ error: 'Invalid Table Code.' });
+      }
+      const endpoint = String(body.endpoint || body.subscription?.endpoint || '').trim();
+      const p256dh = String(body.keys?.p256dh || body.p256dh || body.subscription?.keys?.p256dh || '').trim();
+      const auth = String(body.keys?.auth || body.auth || body.subscription?.keys?.auth || '').trim();
+
+      const endpointCheck = validatePushEndpoint(endpoint);
+      if (!endpointCheck.ok) {
+        return res.status(400).json({
+          error: 'Invalid Web Push Endpoint.',
+          reason: endpointCheck.reason,
+        });
+      }
+      const keysCheck = validatePushKeys(p256dh, auth);
+      if (!keysCheck.ok) {
+        return res.status(400).json({
+          error: 'Invalid Web Push Encryption Keys.',
+          reason: keysCheck.reason,
+        });
+      }
+
+      const rawLeadId = String(body.leadId || '').trim();
+      const validLeadId = UUID_RE.test(rawLeadId) ? rawLeadId : null;
+
+      const { data: subRow, error: subErr } = await adm
+        .from('growth_table_push_subscriptions')
+        .upsert(
+          {
+            table_code: code,
+            lead_id: validLeadId,
+            endpoint,
+            p256dh,
+            auth,
+            is_active: true,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'table_code,endpoint' }
+        )
+        .select('id, table_code, is_active')
+        .maybeSingle();
+
+      if (subErr || !subRow) {
+        return res.status(500).json({ error: 'Failed To Save Web Push Subscription.' });
+      }
+
+      return res.status(200).json({
+        ok: true,
+        subscribed: true,
+        subscriptionId: subRow.id,
+        tableCode: subRow.table_code,
+      });
+    }
+
+    if (action === 'unsubscribe_push') {
+      const code = String(body.code || body.tableCode || '').trim().toUpperCase();
+      if (!CODE_RE.test(code)) {
+        return res.status(400).json({ error: 'Invalid Table Code.' });
+      }
+      const endpoint = String(body.endpoint || body.subscription?.endpoint || '').trim();
+      const endpointCheck = validatePushEndpoint(endpoint);
+      if (!endpointCheck.ok) {
+        return res.status(400).json({
+          error: 'Invalid Web Push Endpoint.',
+          reason: endpointCheck.reason,
+        });
+      }
+
+      const { data: deactRows, error: deactErr } = await adm
+        .from('growth_table_push_subscriptions')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('table_code', code)
+        .eq('endpoint', endpoint)
+        .select('id');
+
+      if (deactErr) {
+        return res.status(500).json({ error: 'Failed To Unsubscribe Web Push Endpoint.' });
+      }
+
+      return res.status(200).json({
+        ok: true,
+        subscribed: false,
+        deactivatedCount: Array.isArray(deactRows) ? deactRows.length : 0,
+        tableCode: code,
+      });
+    }
+
+    const code = String(body.tableCode || body.code || '').trim().toUpperCase();
     if (!CODE_RE.test(code)) {
       return res.status(400).json({ error: 'Invalid Table Code.' });
     }
@@ -242,6 +390,7 @@ export default async function handler(req, res) {
     const [
       { data: hostRow, error: hostErr },
       { count: confirmedCount, error: confErr },
+      { data: confirmedPeers, error: peersErr },
     ] = await Promise.all([
       adm
         .from('growth_captured_leads')
@@ -249,10 +398,55 @@ export default async function handler(req, res) {
         .eq('table_code', code)
         .maybeSingle(),
       confirmedQuery,
+      adm
+        .from('growth_captured_leads')
+        .select('id, contact_key, display_name, assigned_table_number, assigned_seat_number')
+        .eq('parent_table_code', code)
+        .eq('seat_status', 'confirmed')
+        .order('created_at', { ascending: true })
+        .limit(500),
     ]);
 
     const maxSeats = !hostErr && hostRow?.max_seats ? Number(hostRow.max_seats) : 9;
     const seatStatus = !confErr && Number(confirmedCount || 0) >= maxSeats ? 'waitlist' : 'confirmed';
+    const cleanDisplayName = typeof body.displayName === 'string' && body.displayName.trim()
+      ? body.displayName.trim().slice(0, 120)
+      : null;
+
+    let assignedTableNumber = null;
+    let assignedSeatNumber = null;
+    if (seatStatus === 'confirmed') {
+      const maxPerTable = maxSeats >= 2 && maxSeats <= 10 ? maxSeats : 9;
+      let running = [];
+      for (const peer of !peersErr && Array.isArray(confirmedPeers) ? confirmedPeers : []) {
+        if (existingPlayer?.id && peer.id === existingPlayer.id) continue;
+        const pKey = String(peer.contact_key || peer.id).trim().toLowerCase();
+        if (peer.assigned_table_number && peer.assigned_seat_number) {
+          running.push({
+            playerKey: pKey,
+            displayName: peer.display_name || 'Player',
+            tableNumber: peer.assigned_table_number,
+            seatNumber: peer.assigned_seat_number,
+          });
+        } else {
+          running = assignAndBalanceMultiTableSeats({
+            existingAssignments: running,
+            newPlayer: { playerKey: pKey, displayName: peer.display_name || 'Player' },
+            maxPerTable,
+          }).assignments;
+        }
+      }
+      const drawn = assignAndBalanceMultiTableSeats({
+        existingAssignments: running,
+        newPlayer: {
+          playerKey: contact.contactKey.toLowerCase(),
+          displayName: cleanDisplayName || 'Player',
+        },
+        maxPerTable,
+      });
+      assignedTableNumber = drawn.newlySeated?.tableNumber ?? 1;
+      assignedSeatNumber = drawn.newlySeated?.seatNumber ?? 1;
+    }
 
     const { data: saved, error: saveErr } = await adm
       .from('growth_captured_leads')
@@ -266,7 +460,7 @@ export default async function handler(req, res) {
           email: contact.email,
           phone_e164: contact.phoneE164,
           contact_key: contact.contactKey,
-          display_name: typeof body.displayName === 'string' ? body.displayName.trim().slice(0, 120) : null,
+          display_name: cleanDisplayName,
           city: typeof body.city === 'string' ? body.city.trim().slice(0, 80) : null,
           preferred_game: typeof body.preferredGame === 'string' ? body.preferredGame.trim().slice(0, 60) : 'NLH',
           sms_opt_in: Boolean(body.smsOptIn),
@@ -274,12 +468,14 @@ export default async function handler(req, res) {
           step_completed: 2,
           parent_table_code: code,
           seat_status: seatStatus,
+          assigned_table_number: assignedTableNumber,
+          assigned_seat_number: assignedSeatNumber,
           landing_path: `/table-scan/${code}`,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'vertical,contact_key' }
       )
-      .select('id, table_code, seat_status')
+      .select('id, table_code, seat_status, assigned_table_number, assigned_seat_number')
       .maybeSingle();
 
     if (saveErr || !saved) {
@@ -300,9 +496,14 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       checkedIn: true,
+      leadId: saved.id,
       seatStatus: saved.seat_status || seatStatus,
+      assignedTableNumber: saved.assigned_table_number ?? assignedTableNumber,
+      assignedSeatNumber: saved.assigned_seat_number ?? assignedSeatNumber,
       captureToken,
       playerPassCode: saved.table_code,
+      leagueUrl: `/league/${code}`,
+      tvUrl: `/tv/${code}`,
       playOnlineUrl: `/start/play-online?ref=lf_qr_${code}`,
     });
   } catch (err) {

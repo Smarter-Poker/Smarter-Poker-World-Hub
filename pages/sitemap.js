@@ -16,9 +16,15 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { SITE_URL, ORGANIZATION_ID } from '../src/lib/learn/learnSite.js';
+import { STATE_CHARITY_GUIDES } from '../src/lib/growth/stateCharityGuides.mjs';
 
 const CANONICAL_PATH = '/sitemap';
 const CANONICAL_URL = `${SITE_URL}${CANONICAL_PATH}`;
+
+const CHARITY_STATE_GUIDE_LINKS = STATE_CHARITY_GUIDES.map((g) => ({
+  href: `/guides/charity-poker-by-state/${g.slug}`,
+  label: `${g.name} (${g.code}) Charity Poker Fundraiser Guide`,
+}));
 
 const CORE_HUB_LINKS = [
   { href: '/', label: 'Smarter.Poker Home' },
@@ -37,6 +43,7 @@ const CORE_HUB_LINKS = [
   { href: '/start/play-online', label: 'Private Online Poker Table Setup With Friends' },
   { href: '/start/casino-vendor', label: 'Casino Event Rental & Bar Poker League Partner Suite' },
   { href: '/start/campus-league', label: 'College, Campus & Corporate Poker Club League Suite' },
+  { href: '/start/bar-league', label: 'Free Bar And Pub Poker League Clock, QR Check-In & Season Leaderboard' },
   { href: '/templates/charity-poker-blind-structure', label: 'Printable 3.5-Hour Charity Poker Blind Structure Template' },
   { href: '/guides/charity-poker-by-state', label: '50-State & DC Charity Poker Fundraiser Organizer Guides' },
   { href: '/embed/home-game-clock', label: 'Embeddable Zero-Cookie Home Game TV Blind Clock Widget' },
@@ -308,6 +315,7 @@ export async function getStaticProps() {
   return {
     props: {
       academyCourses,
+      charityStateGuides: CHARITY_STATE_GUIDE_LINKS,
       handMatchups: TOOL_HAND_MATCHUPS.map(item => ({
         href: item.path, label: `${item.handA} Vs ${item.handB} Equity`,
       })),
@@ -373,6 +381,7 @@ function SitemapSection({ title, items }) {
 
 export default function HtmlSitemapPage({
   academyCourses = [],
+  charityStateGuides = CHARITY_STATE_GUIDE_LINKS,
   handMatchups = [],
   states = [],
   markets = [],
@@ -458,6 +467,7 @@ export default function HtmlSitemapPage({
         </p>
 
         <SitemapSection title="Core Platform & Live Directory Hubs" items={CORE_HUB_LINKS} />
+        <SitemapSection title="All 50 US States & DC Charity Poker Fundraiser Guides" items={charityStateGuides} />
         <SitemapSection title="Zero-To-Hero Poker Academy (Free 20-Course Interactive Curriculum)" items={academyCourses} />
         <SitemapSection title="All 50 US States & DC Poker Law & Tax Guides" items={states} />
         <SitemapSection title="US Regional Live Poker Market Guides" items={markets} />

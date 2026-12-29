@@ -98,6 +98,40 @@ export function getStateCharityGuide(codeOrSlug) {
   return BY_KEY.get(k) || null;
 }
 
+export function renderSingleStateCharityGuideMarkdown(codeOrSlug) {
+  const g = getStateCharityGuide(codeOrSlug);
+  if (!g) return null;
+  const modeLabel =
+    g.recommendedPrizeMode === 'prize_in_kind'
+      ? 'Non-Cash Donated Prize & Raffle Mode'
+      : 'Cash Prize Split Mode';
+  const lines = [
+    `# ${g.name} (${g.code}) Charity Poker Fundraiser Organizer Guide`,
+    '',
+    `Canonical URL: https://smarter.poker/guides/charity-poker-by-state/${g.slug}`,
+    'All 51 Jurisdictions Hub: https://smarter.poker/guides/charity-poker-by-state',
+    `Interactive ${g.name} Fundraiser Calculator: https://smarter.poker/start/charity-poker?state=${g.code}`,
+    '',
+    `> ${CHARITY_COMPLIANCE_DISCLAIMER}`,
+    '',
+    `## ${g.name} Charitable Gaming Overview`,
+    `- **State Code**: ${g.code}`,
+    `- **Official State Agency**: [${g.agencyName}](${g.agencyUrl})`,
+    `- **Recommended Fundraiser Calculator Mode**: ${modeLabel} (\`${g.recommendedPrizeMode}\`)`,
+    `- **Summary**: ${g.summary}`,
+    '',
+    `## ${g.name} Nonprofit Organizer Checklist`,
+    ...g.organizerChecklist.map((step, idx) => `${idx + 1}. ${step}`),
+    '',
+    `## Pre-Configured 3.5-Hour ${g.name} Charity Tournament Setup`,
+    `- Launch Interactive ${g.name} Calculator, TV Blind Clock & Public Sponsor Page: https://smarter.poker/start/charity-poker?state=${g.code}`,
+    '- 3.5-Hour Blind Structure & Chip Distribution Template: https://smarter.poker/templates/charity-poker-blind-structure',
+    '- Embed Zero-Cookie Charity Calculator On Your Nonprofit Site: https://smarter.poker/embed/charity-calculator',
+    '',
+  ];
+  return lines.join('\n');
+}
+
 export function renderStateCharityGuidesMarkdown() {
   const lines = [
     '# 50-State + DC Charity Poker Fundraiser Organizer Guide',

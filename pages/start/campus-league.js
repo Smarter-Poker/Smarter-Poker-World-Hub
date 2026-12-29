@@ -4,11 +4,13 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
+import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import {
   buildGroupChatInviteLinks,
   buildGrowthToolJsonLd,
   calculateHomeGamePlan,
   normalizeGrowthLang,
+  resolveGrowthAttributionUtms,
 } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const LANG_OPTIONS = [
@@ -135,6 +137,10 @@ export default function StartCampusLeaguePage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const utms = resolveGrowthAttributionUtms({
+        query: router.query,
+        firstTouch: firstTouchMetadata(),
+      });
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -157,10 +163,7 @@ export default function StartCampusLeaguePage() {
           maxSeats: fieldSize,
           language: lang,
           landingPath: router.asPath || '/start/campus-league',
-          utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
-          utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
-          utmCampaign: typeof router.query.utm_campaign === 'string' ? router.query.utm_campaign : undefined,
-          utmContent: typeof router.query.utm_content === 'string' ? router.query.utm_content : undefined,
+          ...utms,
           toolConfig: {
             fieldSize,
             semesterWeeks,
@@ -178,6 +181,13 @@ export default function StartCampusLeaguePage() {
       }
       setCaptureToken(data.captureToken || '');
       setTableCode(data.tableCode || '');
+      if (typeof window !== 'undefined' && data.captureToken && data.tableCode) {
+        try {
+          window.localStorage.setItem(`sp_host_token_${data.tableCode}`, data.captureToken);
+        } catch {
+          /* ignore */
+        }
+      }
       setUnlocked(true);
     } catch {
       setStep1Error('Network Error Unlocking Campus & Team League Kit.');

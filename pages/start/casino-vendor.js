@@ -3,10 +3,12 @@ import Head from 'next/head';
 import FaqSection from '../../src/components/seo/FaqSection';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import {
   buildGrowthToolJsonLd,
   calculateHomeGamePlan,
   normalizeGrowthLang,
+  resolveGrowthAttributionUtms,
 } from '../../src/lib/growth/pokerLeadEngine.mjs';
 import { renderQrSvgString } from '../../src/lib/growth/qrSvg.mjs';
 
@@ -151,6 +153,10 @@ export default function StartCasinoVendorPage() {
     try {
       const ref = typeof router.query.ref === 'string' ? router.query.ref : undefined;
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const utms = resolveGrowthAttributionUtms({
+        query: router.query,
+        firstTouch: firstTouchMetadata(),
+      });
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -172,10 +178,7 @@ export default function StartCasinoVendorPage() {
           state: stateCode || undefined,
           language: lang,
           landingPath: router.asPath || '/start/casino-vendor',
-          utmSource: typeof router.query.utm_source === 'string' ? router.query.utm_source : undefined,
-          utmMedium: typeof router.query.utm_medium === 'string' ? router.query.utm_medium : undefined,
-          utmCampaign: typeof router.query.utm_campaign === 'string' ? router.query.utm_campaign : undefined,
-          utmContent: typeof router.query.utm_content === 'string' ? router.query.utm_content : undefined,
+          ...utms,
           toolConfig: {
             fleetTables: fleetMetrics.tables,
             seatsPerTable: fleetMetrics.seatsPerTable,
@@ -194,6 +197,13 @@ export default function StartCasinoVendorPage() {
       }
       setCaptureToken(data.captureToken || '');
       setTableCode(data.tableCode || '');
+      if (typeof window !== 'undefined' && data.captureToken && data.tableCode) {
+        try {
+          window.localStorage.setItem(`sp_host_token_${data.tableCode}`, data.captureToken);
+        } catch {
+          /* ignore */
+        }
+      }
       setUnlocked(true);
     } catch {
       setStep1Error('Network Error Unlocking Partner Fleet Suite.');

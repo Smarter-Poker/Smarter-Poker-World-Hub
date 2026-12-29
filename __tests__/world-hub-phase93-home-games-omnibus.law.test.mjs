@@ -2,7 +2,7 @@
  * Phase 93 Omnibus Regression Fortress:
  *  - Fair Fisher-Yates Seat Draw & Multi-Table Balancer + CSV Cash Ledger Exporter
  *  - 2027 Home Game Benchmark Open Dataset API (/api/datasets/home-games-2027.json & ?format=csv)
- *  - 81st Zero-Auth MCP Tool (draw_home_game_seats) & exact manifest parity
+ *  - 81st+ Zero-Auth MCP Tool (draw_home_game_seats) & exact manifest parity
  *  - 4 New High-Intent Club Commander Home Games Pages (34/34 1:1 parity)
  *  - FR (/fr/parties-poker-maison) & DE (/de/poker-heimspiele) hubs + 5-language hrefLang reciprocity
  *  - Director Audio/Voice Alerts, localStorage Refresh Guard, Seat Draw UI, CSV Export,
@@ -61,9 +61,9 @@ test('Phase 93: formatCashLedgerCsv and formatBenchmark2027Csv produce valid RFC
   assert.ok(benchCsv.includes('2027-home-game-benchmark'));
 });
 
-test('Phase 93: 81 MCP tools parity including draw_home_game_seats RPC and updated host kit', async () => {
-  assert.equal(MCP_TOOLS_COUNT, 81);
-  assert.equal(MCP_TOOLS.length, 81);
+test('Phase 93: 83 MCP tools parity including draw_home_game_seats RPC and updated host kit', async () => {
+  assert.equal(MCP_TOOLS_COUNT, 83);
+  assert.equal(MCP_TOOLS.length, 83);
   assert.ok(MCP_TOOLS.some((t) => t.name === 'draw_home_game_seats'));
 
   const rpc = await handleMcpRpc({

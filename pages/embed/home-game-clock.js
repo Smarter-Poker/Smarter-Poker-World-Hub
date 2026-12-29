@@ -8,10 +8,17 @@
  * edge-cached SSR HTML, and canonical attribution to /start/home-game.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { calculateHomeGamePlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
+import {
+  buildPoweredByOrganizerUrl,
+  calculateHomeGamePlan,
+} from '../../src/lib/growth/pokerLeadEngine.mjs';
+import {
+  announceBlindLevel,
+  playBlindClockChime,
+} from '../../src/lib/growth/blindClockAudio.mjs';
 
 export async function getServerSideProps({ res }) {
   setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
@@ -35,7 +42,13 @@ export default function EmbedHomeGameClockWidget() {
   const [levelIdx, setLevelIdx] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(20 * 60);
   const [running, setRunning] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   const plan = useMemo(
     () =>
@@ -59,11 +72,24 @@ export default function EmbedHomeGameClockWidget() {
     if (!running) return undefined;
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
+        if (prev === 61 && soundEnabledRef.current) {
+          playBlindClockChime('warning_60s');
+        }
         if (prev > 1) return prev - 1;
         setLevelIdx((idx) => {
           const nextIdx = Math.min(plan.blindLevels.length - 1, idx + 1);
           const nextLvl = plan.blindLevels[nextIdx] || plan.blindLevels[plan.blindLevels.length - 1];
           setSecondsLeft((nextLvl?.minutes || 20) * 60);
+          if (soundEnabledRef.current && nextLvl) {
+            playBlindClockChime('level_up');
+            announceBlindLevel({
+              level: nextLvl.level,
+              smallBlind: nextLvl.smallBlind,
+              bigBlind: nextLvl.bigBlind,
+              ante: nextLvl.ante || 0,
+              lang: 'en',
+            });
+          }
           return nextIdx;
         });
         return 0;
@@ -71,6 +97,15 @@ export default function EmbedHomeGameClockWidget() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [running, plan.blindLevels]);
+
+  const poweredByHref = useMemo(
+    () =>
+      buildPoweredByOrganizerUrl({
+        surface: 'embed_home_game_clock',
+        vertical: 'home_games',
+      }),
+    []
+  );
 
   const activeLevel = plan.blindLevels[levelIdx] || plan.blindLevels[0];
   const nextLevel = plan.blindLevels[levelIdx + 1] || null;
@@ -247,6 +282,35 @@ export default function EmbedHomeGameClockWidget() {
             >
               Next Level
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next && activeLevel) {
+                  playBlindClockChime('level_up');
+                  announceBlindLevel({
+                    level: activeLevel.level,
+                    smallBlind: activeLevel.smallBlind,
+                    bigBlind: activeLevel.bigBlind,
+                    ante: activeLevel.ante || 0,
+                    lang: 'en',
+                  });
+                }
+              }}
+              style={{
+                minHeight: '42px',
+                padding: '0 12px',
+                borderRadius: '10px',
+                border: soundEnabled ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
+                background: soundEnabled ? 'rgba(16, 185, 129, 0.18)' : '#070b14',
+                color: soundEnabled ? '#34d399' : '#cbd5e1',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {soundEnabled ? 'Sound & Voice Alerts: On' : 'Sound & Voice Alerts: Off'}
+            </button>
           </div>
         </section>
 
@@ -392,12 +456,12 @@ export default function EmbedHomeGameClockWidget() {
           </button>
 
           <a
-            href="https://smarter.poker/start/home-game"
+            href={poweredByHref}
             target="_blank"
             rel="noopener"
             style={{ color: '#34d399', fontWeight: 800, textDecoration: 'none' }}
           >
-            Unlock Live Mobile Pocket Clock And Printable QR Table-Tents On Smarter.Poker
+            Powered By Smarter.Poker - Unlock Live Mobile Pocket Clock & Printable QR Table-Tents
           </a>
         </footer>
       </div>

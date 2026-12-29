@@ -13,6 +13,7 @@
 import React, { useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import FaqSection from '../../src/components/seo/FaqSection';
 import { calculateCharityPlan } from '../../src/lib/growth/pokerLeadEngine.mjs';
 
 const CANONICAL_PATH = '/templates/charity-poker-blind-structure';
@@ -240,11 +241,16 @@ export async function getServerSideProps({ req, res, query }) {
   if (wantsMarkdown) {
     const md = renderCharityTemplateMarkdown();
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${CANONICAL_URL}>; rel="canonical"`);
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     res.write(md);
     res.end();
     return { props: {} };
   }
+
+  res.setHeader('Vary', 'Accept');
 
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   return { props: {} };
@@ -412,7 +418,7 @@ export default function CharityPokerBlindStructureTemplatePage() {
           </div>
           <div style={S.metricCard}>
             <div style={S.metricLabel}>Table Sponsorships (100% Net)</div>
-            <div style={{ ...S.metricVal, color: '#fbbf24' }}>
+            <div style={{ ...S.metricVal, color: '#38bdf8' }}>
               {`$${BENCHMARK_PLAN.sponsorDollars.toLocaleString()}`}
             </div>
             <div style={S.metricSub}>{`${BENCHMARK_PLAN.tablesNeeded} Tables At $${BENCHMARK_PLAN.tableSponsorPrice} Each`}</div>
@@ -584,19 +590,9 @@ export default function CharityPokerBlindStructureTemplatePage() {
         </section>
 
         {/* FAQs */}
-        <section aria-labelledby="faq-heading" style={S.section}>
-          <h2 id="faq-heading" style={S.h2}>
-            Frequently Asked Questions
-          </h2>
-          <div style={S.stepsStack}>
-            {FAQS.map((faq) => (
-              <article key={faq.question} style={S.card}>
-                <h3 style={S.cardTitle}>{faq.question}</h3>
-                <p style={S.cardBody}>{faq.answer}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+        <div style={S.section}>
+          <FaqSection faqs={FAQS} />
+        </div>
 
         {/* Primary CTA */}
         <section aria-label="Launch Charity Night In A Box" style={S.bottomCta}>
@@ -792,7 +788,7 @@ const S = {
     letterSpacing: '0.05em',
   },
   trBreak: {
-    background: 'rgba(245, 158, 11, 0.14)',
+    background: 'rgba(56, 189, 248, 0.14)',
   },
   td: {
     padding: '10px 12px',

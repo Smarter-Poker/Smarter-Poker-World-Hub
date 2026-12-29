@@ -6320,6 +6320,9 @@
     "growth_captured_leads": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "assigned_seat_number",
+        "assigned_table_number",
+        "bounties_won",
         "capture_token_hash",
         "city",
         "contact_key",
@@ -6343,10 +6346,12 @@
         "phone_e164",
         "postal_code",
         "preferred_game",
+        "recap_sent_at",
         "receipt_sent_at",
         "recurrence_rule",
         "recurrence_weekday",
         "role_type",
+        "rollcall_reminded_at",
         "seat_status",
         "sms_opt_in",
         "source_ref_code",
@@ -6433,15 +6438,40 @@
         "user_id"
       ]
     },
+    "growth_league_standings": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "bounties_won",
+        "created_at",
+        "display_name",
+        "games_played",
+        "id",
+        "last_finish_place",
+        "last_played_at",
+        "league_code",
+        "player_key",
+        "podiums_count",
+        "season_label",
+        "season_points",
+        "updated_at",
+        "wins_count"
+      ]
+    },
     "growth_live_clocks": {
       "source": "live-supabase-gen-types",
       "columns": [
         "blind_structure",
+        "bomb_pot_interval_minutes",
+        "bomb_pot_remaining_seconds",
+        "bounty_amount_dollars",
+        "cash_ledger",
+        "cash_stakes_label",
         "club_arena_rescue_url",
         "cobrand_vendor_name",
         "created_at",
         "current_level",
         "event_title",
+        "game_mode",
         "host_lead_id",
         "is_paused",
         "level_started_at",
@@ -6449,11 +6479,28 @@
         "payout_structure",
         "players_remaining",
         "podium_winners",
+        "rebuy_count",
         "remaining_seconds",
+        "seat_assignments",
+        "sponsor_banners",
         "table_code",
         "total_entrants",
         "updated_at",
         "vertical"
+      ]
+    },
+    "growth_table_push_subscriptions": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "auth",
+        "created_at",
+        "endpoint",
+        "id",
+        "is_active",
+        "lead_id",
+        "p256dh",
+        "table_code",
+        "updated_at"
       ]
     },
     "growth_social_leads": {

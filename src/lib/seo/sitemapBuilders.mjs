@@ -70,6 +70,7 @@ import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.
 import { buildMagazineStorySitemapEntries } from '../magazine/magazineStoryPages.mjs';
 import { ALL_COURSES } from '../../content/academy/curriculum.js';
 import { PUBLIC_LESSONS_PATH, PUBLIC_LESSON_TOPICS, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
+import { STATE_CHARITY_GUIDES } from '../growth/stateCharityGuides.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -420,6 +421,11 @@ export const STATIC_PAGES = [
   { path: '/guides/how-to-manage-a-poker-club', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/how-to-run-a-private-poker-club', priority: '0.9', changefreq: 'weekly' },
   { path: '/guides/charity-poker-by-state', priority: '0.9', changefreq: 'weekly' },
+  ...STATE_CHARITY_GUIDES.map((g) => ({
+    path: `/guides/charity-poker-by-state/${g.slug}`,
+    priority: '0.84',
+    changefreq: 'monthly',
+  })),
   { path: '/start/hub', priority: '0.92', changefreq: 'weekly' },
   { path: '/start/home-game', priority: '0.9', changefreq: 'weekly' },
   { path: '/start/poker-club', priority: '0.9', changefreq: 'weekly' },
@@ -427,6 +433,7 @@ export const STATIC_PAGES = [
   { path: '/start/play-online', priority: '0.9', changefreq: 'weekly' },
   { path: '/start/casino-vendor', priority: '0.88', changefreq: 'weekly' },
   { path: '/start/campus-league', priority: '0.88', changefreq: 'weekly' },
+  { path: '/start/bar-league', priority: '0.88', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-meetup', priority: '0.88', changefreq: 'weekly' },
   { path: '/compare/club-commander-vs-pokeratlas', priority: '0.9', changefreq: 'weekly' },
   { path: '/templates/charity-poker-blind-structure', priority: '0.88', changefreq: 'weekly' },
@@ -1099,10 +1106,9 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
       }
       const { data, error } = await client
         .from('growth_charity_events')
-        .select('slug, updated_at, created_at, is_public')
+        .select('slug, updated_at')
         .eq('is_public', true)
-        .not('slug', 'is', null)
-        .order('created_at', { ascending: false })
+        .order('updated_at', { ascending: false })
         .limit(500);
       if (!error && Array.isArray(data)) {
         rows = data;
@@ -1123,6 +1129,7 @@ export async function buildPublicCharityEventUrls(supabaseOrRows = null) {
     seen.add(slug);
     const entry = {
       path: `/charity/${slug}`,
+      loc: `${SITE_URL}/charity/${slug}`,
       priority: '0.75',
       changefreq: 'weekly',
     };
@@ -1247,6 +1254,7 @@ export async function buildPokerEventDetailUrls() {
         orderBy: 'tour_code',
         applyFilters: (query) => query.eq('is_active', true),
       }),
+      buildPublicCharityEventUrls(supabase),
     ]);
 
     const claimedUids = new Set();
@@ -1284,6 +1292,13 @@ export async function buildPokerEventDetailUrls() {
       });
     } else {
       console.warn('[sitemap] tour detail URLs unavailable:', results[2].reason?.message);
+    }
+    if (results[3]?.status === 'fulfilled' && Array.isArray(results[3].value)) {
+      results[3].value.forEach((entry) => {
+        if (entry && entry.path) {
+          urls.set(entry.path, entry);
+        }
+      });
     }
   } catch (err) {
     console.warn('[sitemap] event detail URL build failed:', err.message);

@@ -161,6 +161,31 @@ const VERTICAL_CARDS = [
       pt: 'Abrir Suite Universitaria',
     },
   },
+  {
+    key: 'bar_leagues',
+    href: '/start/bar-league',
+    accent: 'cyan',
+    badge: {
+      en: 'Pub Poker + Season Points',
+      es: 'Ligas De Bar + Ranking',
+      pt: 'Ligas De Bar + Ranking',
+    },
+    title: {
+      en: 'Start A Free Bar Or Pub Poker League',
+      es: 'Inicia Una Liga De Poker En Bares',
+      pt: 'Crie Uma Liga De Poker Em Bares',
+    },
+    desc: {
+      en: 'Pitch Sports Bars With Nightly F&B Tab Revenue Projections, Run 2.5-Hour 4K Bar TV Clocks, And Track Multi-Week Season Points Standings.',
+      es: 'Presenta Proyecciones De Ventas A Bares, Proyecta Relojes De 2.5 Horas En TV 4K Y Calcula Rankings De Temporada Automaticamente.',
+      pt: 'Apresente Projecoes De Consumo A Bares, Rode Relogios De 2.5 Horas Em TV 4K E Acompanhe O Ranking De Temporada Automaticamente.',
+    },
+    cta: {
+      en: 'Open Bar League Planner',
+      es: 'Abrir Suite Para Bares',
+      pt: 'Abrir Suite Para Bares',
+    },
+  },
 ];
 
 const LANG_OPTIONS = [

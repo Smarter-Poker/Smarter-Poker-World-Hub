@@ -25,6 +25,7 @@ import { issueGrowthUnsubscribeToken } from './pokerLeadTokens.server.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const POSTAL_ADDRESS = `Smarter.Poker, ${CANONICAL_POSTAL_ADDRESS}`;
+const RECEIPT_COOLDOWN_MS = 5 * 60 * 1000;
 
 function escapeHtml(raw) {
   return String(raw ?? '')
@@ -74,6 +75,8 @@ export async function sendGrowthCaptureReceipt(
     tableCode,
     charitySlug = null,
     displayName = null,
+    existingLead = null,
+    nowMs = Date.now(),
     fetchImpl = globalThis.fetch,
   } = {}
 ) {
@@ -88,6 +91,37 @@ export async function sendGrowthCaptureReceipt(
     const cleanPhone = typeof phoneE164 === 'string' && phoneE164.trim() ? phoneE164.trim() : null;
     if (!cleanEmail && !cleanPhone) {
       return { ok: false, emailSent: false, smsSent: false, reason: 'no_contact' };
+    }
+
+    let priorReceiptAt = existingLead?.receipt_sent_at || null;
+    if (!priorReceiptAt && supabase && typeof supabase.from === 'function') {
+      try {
+        const { data: leadRow, error: leadReadErr } = await supabase
+          .from('growth_captured_leads')
+          .select('id, receipt_sent_at')
+          .eq('id', cleanLeadId)
+          .maybeSingle();
+        if (!leadReadErr && leadRow?.receipt_sent_at) {
+          priorReceiptAt = leadRow.receipt_sent_at;
+        }
+      } catch {
+        /* non-blocking cooldown check */
+      }
+    }
+
+    if (priorReceiptAt) {
+      const sentMs = Date.parse(String(priorReceiptAt));
+      if (Number.isFinite(sentMs) && nowMs - sentMs >= 0 && nowMs - sentMs < RECEIPT_COOLDOWN_MS) {
+        return {
+          ok: false,
+          emailSent: false,
+          smsSent: false,
+          sentEmail: false,
+          sentSms: false,
+          reason: 'cooldown_active',
+          skippedReason: 'cooldown_active',
+        };
+      }
     }
 
     if (await isContactSuppressed(supabase, cleanEmail, cleanPhone)) {
