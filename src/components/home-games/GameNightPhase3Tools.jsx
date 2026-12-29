@@ -119,9 +119,6 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
         supabase.rpc('hg_subhost_handoff', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
           if (live && !error && data?.ok) setSubhosts(data.active_subhosts || []);
         }, () => {});
-        supabase.rpc('hg_waitlist_offer', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data, error }) => {
-          if (live && !error && data?.ok) setWaitlistOffers(data.offers || []);
-        }, () => {});
         supabase.rpc('hg_guest_sponsor_manage', { p_game: gameId, p_action: 'list', p_data: {} }).then(({ data, error }) => {
           if (live && !error && data?.guests) setSponsoredGuests(data.guests || []);
         }, () => {});
@@ -167,9 +164,7 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
     const { data, error } = await supabase.rpc('hg_waitlist_cascade_sweep', { p_game: gameId });
     if (!error && data) {
       setStatusMsg(`Swept ${data.expired_count || 0} Expired Waitlist Offers (${data.waitlist_priority_mode || 'fifo'})`);
-      supabase.rpc('hg_waitlist_offer', { p_game: gameId, p_action: 'read', p_data: {} }).then(({ data: ref, error: e2 }) => {
-        if (!e2 && ref?.ok) setWaitlistOffers(ref.offers || []);
-      }, () => {});
+      setRefresh((v) => v + 1);
     }
   };
 
