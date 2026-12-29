@@ -62,6 +62,20 @@ export const SECONDARY_HUB_SESSION_CHAIN_PROBES = [
   '/hub/trivia/quiz',
 ];
 
+export const LONGTAIL_CLUSTER_PROBES = [
+  '/poker-rooms/guides/las-vegas',
+  '/learn/hud-stats/vpip',
+  '/compare/decision-matrix',
+  '/features',
+];
+
+export const HREFLANG_RECIPROCITY_PROBES = [
+  '/es/herramientas-poker',
+  '/pt/ferramentas-poker',
+  '/es/juegos-poker-casa',
+  '/pt/jogos-poker-casa',
+];
+
 export const NOINDEX_QUERY_PROBES = [
   '/tools/home-game-director?embed=1',
   '/tools/poker-odds-calculator?embed=1',
@@ -91,12 +105,14 @@ function validateJsonLdBlocks(html) {
 async function run() {
   if (process.argv.includes('--dry-run')) {
     console.log(
-      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${SECONDARY_HUB_SESSION_CHAIN_PROBES.length} secondary hub probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes configured.`
+      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${SECONDARY_HUB_SESSION_CHAIN_PROBES.length} secondary hub probes, ${LONGTAIL_CLUSTER_PROBES.length} longtail probes, ${HREFLANG_RECIPROCITY_PROBES.length} hreflang probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes, 3 crawl-infra checks configured.`
     );
     return;
   }
 
   let failures = 0;
+  const seenTitles = new Map();
+  const seenDescs = new Map();
   for (const rel of TOP_25_MONEY_PAGES) {
     const url = `${BASE}${rel}`;
     const t0 = Date.now();
@@ -109,8 +125,15 @@ async function run() {
       || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i);
     const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
 
-    const titleLen = titleMatch ? titleMatch[1].trim().length : 0;
-    const descLen = descMatch ? descMatch[1].trim().length : 0;
+    const titleText = titleMatch ? titleMatch[1].trim() : '';
+    const descText = descMatch ? descMatch[1].trim() : '';
+    const titleLen = titleText.length;
+    const descLen = descText.length;
+    const dupTitle = titleText && seenTitles.has(titleText);
+    const dupDesc = descText && seenDescs.has(descText);
+    if (titleText) seenTitles.set(titleText, rel);
+    if (descText) seenDescs.set(descText, rel);
+
     const needsChain = SESSION_CHAIN_REQUIRED_PATHS.has(rel);
     const hasChain = !needsChain || html.includes('next-step-session-chain');
     const jsonLd = validateJsonLdBlocks(html);
@@ -121,13 +144,15 @@ async function run() {
       titleLen <= 62 &&
       descLen >= 80 &&
       descLen <= 160 &&
+      !dupTitle &&
+      !dupDesc &&
       canonCount === 1 &&
       jsonLd.valid >= 1 &&
       jsonLd.invalid === 0 &&
       hasChain;
     if (!ok) failures += 1;
     console.log(
-      `${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (title=${titleLen}ch, desc=${descLen}ch, canon=${canonCount}, ld=${jsonLd.valid}/${jsonLd.invalid}${needsChain ? `, chain=${hasChain}` : ''})`
+      `${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (title=${titleLen}ch, desc=${descLen}ch, canon=${canonCount}, ld=${jsonLd.valid}/${jsonLd.invalid}${dupTitle ? ', DUP_TITLE' : ''}${dupDesc ? ', DUP_DESC' : ''}${needsChain ? `, chain=${hasChain}` : ''})`
     );
   }
 
@@ -157,6 +182,34 @@ async function run() {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
   }
 
+  // Verify Phase 100 long-tail cluster templates
+  for (const rel of LONGTAIL_CLUSTER_PROBES) {
+    const t0 = Date.now();
+    const res = await fetch(`${BASE}${rel}`, { headers: { 'User-Agent': 'SmarterPokerTop25Audit/1.0' } });
+    const html = await res.text();
+    const ms = Date.now() - t0;
+    const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
+    const hasChain = html.includes('next-step-session-chain');
+    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasChain;
+    if (!ok) failures += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
+  }
+
+  // Verify Phase 100 bilingual hreflang reciprocity (en, es, pt)
+  for (const rel of HREFLANG_RECIPROCITY_PROBES) {
+    const t0 = Date.now();
+    const res = await fetch(`${BASE}${rel}`, { headers: { 'User-Agent': 'SmarterPokerTop25Audit/1.0' } });
+    const html = await res.text();
+    const ms = Date.now() - t0;
+    const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
+    const hasEn = /hreflang=["']en["']/i.test(html);
+    const hasEs = /hreflang=["']es["']/i.test(html);
+    const hasPt = /hreflang=["']pt["']/i.test(html);
+    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasEn && hasEs && hasPt;
+    if (!ok) failures += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, hreflang=en:${hasEn}/es:${hasEs}/pt:${hasPt})`);
+  }
+
   // Verify ?embed=1 and ?print=1 emit X-Robots-Tag: noindex, follow for crawl-budget hygiene
   for (const probe of NOINDEX_QUERY_PROBES) {
     const probeRes = await fetch(`${BASE}${probe}`);
@@ -166,11 +219,35 @@ async function run() {
     console.log(`${probeOk ? 'PASS' : 'FAIL'} ${probeRes.status} ${probe} (x-robots-tag=${xRobots || 'MISSING'})`);
   }
 
+  // Verify live robots.txt, sitemap.xml, and llms.txt crawl infrastructure
+  const robotsRes = await fetch(`${BASE}/robots.txt`);
+  const robotsTxt = await robotsRes.text();
+  const robotsOk =
+    robotsRes.status === 200 &&
+    !/Disallow:\s*\/(?:tools|poker-rooms|daily-tournaments|club-commander|llms\.txt)\b/i.test(robotsTxt);
+  if (!robotsOk) failures += 1;
+  console.log(`${robotsOk ? 'PASS' : 'FAIL'} ${robotsRes.status} /robots.txt (ai-and-seo-paths-open=${robotsOk})`);
+
+  const sitemapRes = await fetch(`${BASE}/sitemap.xml`);
+  const sitemapXml = await sitemapRes.text();
+  const sitemapOk = sitemapRes.status === 200 && /<sitemapindex\b/i.test(sitemapXml);
+  if (!sitemapOk) failures += 1;
+  console.log(`${sitemapOk ? 'PASS' : 'FAIL'} ${sitemapRes.status} /sitemap.xml (sitemapindex=${sitemapOk})`);
+
+  const llmsRes = await fetch(`${BASE}/llms.txt`);
+  const llmsTxt = await llmsRes.text();
+  const llmsOk = llmsRes.status === 200 && llmsTxt.includes('https://smarter.poker');
+  if (!llmsOk) failures += 1;
+  console.log(`${llmsOk ? 'PASS' : 'FAIL'} ${llmsRes.status} /llms.txt (len=${llmsTxt.length})`);
+
   const totalChecks =
     TOP_25_MONEY_PAGES.length +
     TOOL_SHELL_SESSION_CHAIN_PROBES.length +
     SECONDARY_HUB_SESSION_CHAIN_PROBES.length +
-    NOINDEX_QUERY_PROBES.length;
+    LONGTAIL_CLUSTER_PROBES.length +
+    HREFLANG_RECIPROCITY_PROBES.length +
+    NOINDEX_QUERY_PROBES.length +
+    3;
   console.log(`[top-25-money-audit] Summary: ${totalChecks - failures}/${totalChecks} passed.`);
   if (failures > 0) process.exit(1);
 }

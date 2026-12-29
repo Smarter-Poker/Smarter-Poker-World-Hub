@@ -65,3 +65,41 @@ test('small clusters show distinct trusted venue marks only', () => {
   assert.equal(html.match(/<img /g)?.length,2);
   assert.doesNotMatch(html,/invalid.example/);
 });
+
+import { lobbyPreferences, lobbyProfileKey, prioritizeCash, pricedStarts } from '../src/lib/poker-near-me/lobbyGames.mjs';
+import { hostPoint, lobbyRadius, localEvents } from '../src/lib/poker-near-me/localDiscovery.mjs';
+
+test('profiles are isolated and only restore supported non-location preferences', () => {
+  const chosen = {game:'PLO',lead:60,cap:100,saved:true,open:true,live:true};
+  assert.deepEqual(lobbyPreferences({...chosen,lat:42, radius:150},'a'), chosen);
+  assert.equal(lobbyPreferences(chosen,null).saved,false);
+  assert.deepEqual(lobbyPreferences({game:'X',lead:-1,cap:99,saved:'yes',live:'false'},'a'), defaultLobbyChoices);
+  assert.notEqual(lobbyProfileKey('a'), lobbyProfileKey('b'));
+  assert.notEqual(lobbyProfileKey(), lobbyProfileKey('guest'));
+});
+test('confirmed cash tables surface first in distance order and live only excludes estimates', () => {
+  const rows = ['Listed','2 Live','Approx. 5','1 Live','0 Live'].map(status=>({status}));
+  assert.deepEqual(prioritizeCash(rows,true),[rows[1],rows[3]]);
+  assert.deepEqual(prioritizeCash(rows,false),[rows[1],rows[3],rows[0],rows[2],rows[4]]);
+});
+test('tournament price filters require a matching upcoming start with a real price',()=>{
+  const row = {venue_id:12,buy_in:100,event_date:'2027-01-15',start_time:'7:00 PM',timezone:'America/Chicago',game_type:'NLH'};
+  const now = Date.parse('2027-01-15T20:00:00Z');
+  const rows = [row,{...row,venue_id:13,buy_in:null},{...row,buy_in:101},{...row,start_time:'9:00 AM'},{...row,venue_id:14,game_type:'PLO'}];
+  assert.deepEqual(pricedStarts(rows,'','100','nlh',now),[row]);
+  assert.deepEqual(pricedStarts(rows,'110','100','all',now),[]);
+});
+test('actual stop outranks headquarters in both directions and at a radius boundary',()=>{
+  const center={lat:41,lng:-87};
+  const hq={id:1,latitude:41,longitude:-87,logo_url:'hq.png'};
+  const away={venue_id:1,latitude:36,longitude:-115};
+  assert.deepEqual(localEvents([away],center,10,[hq]),[]);
+  assert.equal(hostPoint(away,[hq]).logo_url,undefined);
+  assert.deepEqual(localEvents([away],{lat:36,lng:-115},10,[hq]),[away]);
+  const edge={venue_id:1,latitude:41.145,longitude:-87};
+  assert.deepEqual(localEvents([edge],center,10,[{...hq,latitude:41.144}]),[]);
+  assert.equal(lobbyRadius({radius:10,svRadius:100,nmRadius:50}),10);
+  assert.equal(lobbyRadius({nmRadius:'25'}),25);
+  assert.equal(lobbyRadius({radius:200}),150);
+  assert.equal(lobbyRadius({radius:'any'}),50);
+});

@@ -4,7 +4,7 @@
  * and extracts structured intent filters ("under $150", "24 hour", "PLO", "tonight").
  */
 
-import { normalizeUsStateCode } from './constants.mjs';
+import { normalizeUsStateCode, US_STATE_NAME_TO_CODE } from './constants.mjs';
 
 export const POKER_ROOM_NICKNAMES = {
   'bike': 'Parkwest Bicycle Casino',
@@ -134,18 +134,18 @@ export function parseSmartDiscoveryQuery(rawQuery) {
   const lower = original.toLowerCase();
 
   let maxBuyin = null;
-  const underMatch = lower.match(/\b(?:under|below|max|<=?)\s*\$?(\d{2,5})\b/);
+  const underMatch = lower.match(/(?:\b(?:under|below|max)|<=?)\s*\$?(\d{2,5})\b(?!\s*(?:gtd|guarantee(?:d)?)\b)/);
   if (underMatch) {
     const val = parseInt(underMatch[1], 10);
     if (val >= 10 && val <= 100000) maxBuyin = val;
   }
 
   let minGuaranteed = null;
-  const gtdMatch = lower.match(/\b\$?(\d+(?:\.\d+)?)\s*(k|m)?\s*\+?\s*(?:gtd|guaranteed)\b/i)
-    || lower.match(/\b(?:gtd|guaranteed)\s*\$?(\d+(?:\.\d+)?)\s*(k|m)?\+?\b/i);
+  const gtdMatch = lower.match(/(?:^|\s)\$?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(k|m)?\s*\+?\s*(?:gtd|guarantee(?:d)?)\b/i)
+    || lower.match(/\b(?:gtd|guarantee(?:d)?)\s*\$?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(k|m)?\+?\b/i);
   if (gtdMatch) {
     const mult = gtdMatch[2]?.toLowerCase() === 'm' ? 1_000_000 : gtdMatch[2]?.toLowerCase() === 'k' ? 1_000 : 1;
-    minGuaranteed = Math.round(parseFloat(gtdMatch[1]) * mult);
+    minGuaranteed = Math.round(parseFloat(gtdMatch[1].replace(/,/g, '')) * mult);
   }
 
   let gameFamily = null;
@@ -213,13 +213,15 @@ export function parseSmartDiscoveryQuery(rawQuery) {
   }
   if (!stateCode) {
     const stMatch = original.match(/\b(?:in|near)\s+([A-Z]{2})\b/);
-    if (stMatch) stateCode = stMatch[1];
+    if (stMatch && Object.values(US_STATE_NAME_TO_CODE).includes(stMatch[1])) stateCode = stMatch[1];
   }
   if (!stateCode) {
     const fullStMatch = lower.match(/\b(?:in|near)\s+([a-z]+)(?:\s+([a-z]+))?\b/);
     if (fullStMatch) {
       const twoWord = fullStMatch[2] ? `${fullStMatch[1]} ${fullStMatch[2]}` : null;
-      const resolvedSt = (twoWord && normalizeUsStateCode(twoWord)) || normalizeUsStateCode(fullStMatch[1]);
+      // Bare two-letter words such as “me” must never redirect nearby searches to Maine.
+      const resolvedSt = (twoWord && normalizeUsStateCode(twoWord))
+        || (fullStMatch[1].length > 2 && normalizeUsStateCode(fullStMatch[1]));
       if (resolvedSt) stateCode = resolvedSt;
     }
   }

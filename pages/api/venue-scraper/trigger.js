@@ -22,7 +22,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import allVenuesData from '../../../public/data/poker-venue-directory-snapshot.json';
+import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 // Pure, so the "did this run produce anything" rule is testable by running it.
 import { isTotalDispatchFailure } from '../../../src/lib/scraperRunOutcome.js';
 

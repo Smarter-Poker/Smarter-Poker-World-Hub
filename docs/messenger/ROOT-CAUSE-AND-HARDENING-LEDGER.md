@@ -606,3 +606,19 @@ that measurement and its existing bottom padding, so the inbox and conversation
 share the available space. The Build Safety Gate runs
 `__tests__/active-poker-seats.test.mjs`, which checks measurement, resizing,
 removal, remounting and the Messenger padding rule.
+
+## 2026-12-29 · Finding players and first deposit messages
+
+People search limited an unordered substring query before ranking, omitted
+player numbers, cleared the query on selection and accepted late responses.
+The page now fetches exact matches separately, scopes the debounce and
+result to the current workspace, retains the search on return and shows
+keyboard-selectable names, handles and player numbers with themed highlights.
+
+Ordinary inbox previews could not distinguish a first deposit request from
+a message claiming to be one. The personal inbox now reads authenticated
+recipient receipts, verifies the peer and original message and opens the
+existing conversation through its authorized resolver. Reply choices only
+fill an empty draft. Existing pins and read receipts remain authoritative.
+The Messenger deposit threads and typed text tests guard these boundaries,
+including spoofed metadata, blocked peers, duplicate requests and contrast.

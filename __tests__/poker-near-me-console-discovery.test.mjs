@@ -447,3 +447,95 @@ test('phone discovery keeps the active page title once, secondary headings and r
   assert.ok(calendar.includes('Events Within ${distance} Mi'));
   assert.doesNotMatch(calendar, /Events Across The Country/);
 });
+
+test('Events structure limits require matching published figures, preserve source order and exclude only listed formats', async () => {
+  const { selectDailyEvents, eventFee, eventStack } = await import('../src/lib/poker-near-me/tournamentPreferences.mjs');
+  const known = { tournament_name: 'Main Event $120+$30', buy_in: 150, fee_pct: 20, starting_stack: '30k', level_duration_minutes: '20', rebuy_addon: 'No rebuys or add-ons' };
+  const unknown = { tournament_name: 'Qualifier', starting_stack: '20k or 40k' };
+  const cheap = { tournament_name: 'HyperTurbo', buy_in: 100, is_commander_tournament: true, fee_pct: 10, starting_stack: '20,000', level_duration_minutes: 30 };
+  const rows = Object.freeze([unknown, known, cheap]);
+  assert.equal(eventStack(unknown), null);
+  assert.equal(eventStack(cheap), 20000);
+  assert.equal(eventFee({ ...known, buy_in: 200 }), null);
+  assert.equal(eventFee({ ...known, tournament_name: 'Bounty $120+$30' }), null);
+  assert.equal(eventFee({ ...known, tournament_name: '$120+$20+$10' }), null);
+  assert.deepEqual(selectDailyEvents(rows, { minStack: '30000', minLevels: '20', maxFee: '20' }, 'time'), [known]);
+  assert.deepEqual(selectDailyEvents(rows, { maxFee: '0' }, 'fee'), []);
+  assert.deepEqual(selectDailyEvents(rows, { maxFee: 0 }, 'fee'), []);
+  assert.deepEqual(selectDailyEvents(rows, { minStack: '-1' }, 'stack'), []);
+  assert.deepEqual(selectDailyEvents(rows, {}, 'buyin'), [cheap, known, unknown]);
+  assert.deepEqual(selectDailyEvents(rows, {}, 'stack'), [known, cheap, unknown]);
+  assert.deepEqual(selectDailyEvents(rows, {}, 'levels'), [cheap, known, unknown]);
+  assert.deepEqual(selectDailyEvents(rows, {}, 'fee'), [cheap, known, unknown]);
+  const extras = [{format:'Re-Entry'}, {rebuy_addon:'Rebuys'}, {format:'Add-on'}];
+  assert.deepEqual(selectDailyEvents([...rows, ...extras], { excluded: ['satellite','turbo','rebuy','reentry'] }, 'time'), [known]);
+});
+
+test('Events panel applies its filters to local rows, preserves radius on reset and never shows old results during failure', async () => {
+  const React = require('react');
+  const ts = require('typescript');
+  const renderer = require('react-test-renderer');
+  const code = ts.transpileModule(dailyTab, { compilerOptions: { esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  new Function('require','module','exports',code)(name => {
+    if (name.startsWith('react')) return require(name);
+    if (name.startsWith('../../lib/poker-near-me/')) return require(name.replace('../../lib/', '../src/lib/'));
+    if (name === './PokerNearMeConsole') return { PokerNearMePanelShell: ({children}) => children };
+    return () => null;
+  }, module, module.exports);
+  let filters = { selectedDay: 'Tuesday', radius: 10 };
+  const dailyTournaments = [{id:1, venue_name:'North', tournament_name:'Satellite'}, {id:2,venue_name:'Local',guaranteed:1950, starting_stack:'30k'}];
+  const Page = ({unavailable, pendingDay}) => {
+    const [current, setFilters] = React.useState(filters);
+    filters = current;
+    return React.createElement(module.exports.default, { dailyTournaments, filters, setFilters, unavailable, pendingDay });
+  };
+  let tree;
+  const click = async label => renderer.act(async () => tree.root.findAllByType('button').find(b => b.children.join('').includes(label)).props.onClick());
+  const output = () => JSON.stringify(tree.toJSON());
+  try {
+    await renderer.act(async () => { tree = renderer.create(React.createElement(Page)); });
+    assert.match(output(), /\$1,950/);
+    assert.match(output(), /Game TBD/);
+    await click('Structure');
+    await click('Hide Satellites');
+    assert.doesNotMatch(output(), /North/);
+    assert.match(output(), /Local/);
+    await click('Clear Daily Filters');
+    assert.equal(filters.radius, 10);
+    assert.match(output(), /North/);
+    await renderer.act(async () => tree.update(React.createElement(Page, { pendingDay: true })));
+    assert.doesNotMatch(output(), /North|No Daily Tournaments/);
+    await renderer.act(async () => tree.update(React.createElement(Page, { unavailable: true })));
+    assert.match(output(), /Try Again/);
+    assert.doesNotMatch(output(), /North|No Daily Tournaments/);
+  } finally { await renderer.act(async () => tree?.unmount()); }
+});
+
+test('Events ignores delayed failures and successes after a newer day request', async () => {
+  const page = read('pages/hub/poker-near-me/[pnmTab].js');
+  const fetchBody = page.slice(page.indexOf('const fetchDailyTournaments ='), page.indexOf('// Pre-compute venueId'));
+  const responses = [];
+  let stats = {};
+  let rows = [];
+  const load = new Function('cachedFetch','setDbStats','setDailyTournaments', `
+    const filters = {}, selectedCity = null, userLocation = null, searchQuery = '', fetchDailySeqRef = {current:0};
+    ${fetchBody}
+    return fetchDailyTournaments;
+  `)(() => new Promise((resolve, reject) => responses.push({resolve,reject})), update => { stats = update(stats); }, value => { rows = value; });
+  const stale = load('Sunday'), slow = load('Monday'), newest = load('Tuesday');
+  responses[2].resolve({tournaments:[{id:3}]});
+  await newest;
+  responses[1].reject(new Error('offline'));
+  responses[0].resolve({tournaments:[{id:1}]});
+  await Promise.all([slow,stale]);
+  assert.equal(stats.tournamentsDay, 'Tuesday');
+  assert.equal(stats.tournamentsUnavailable, false);
+  assert.deepEqual(rows, [{id:3}]);
+  const broken = load('Wednesday');
+  responses[3].resolve({error:'Unavailable'});
+  await broken;
+  assert.equal(stats.tournamentsPending, false);
+  assert.equal(stats.tournamentsUnavailable, true);
+  assert.deepEqual(rows, []);
+});

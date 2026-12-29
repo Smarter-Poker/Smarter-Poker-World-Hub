@@ -87,7 +87,7 @@ import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOri
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
 import useTourMapStops from '../../../src/hooks/useTourMapStops';
 import { tourCalendarToday } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
-import { localTours, localEvents, savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
+import { lobbyRadius, localRows, localTours, localEvents, savedDiscovery, discardDeniedGps } from '../../../src/lib/poker-near-me/localDiscovery.mjs';
 
 // Feature modules — loaded into the panel when a pod is clicked
 const ManualLocationModal = dynamic(() => import('../../../src/components/poker-near-me/modals/ManualLocationModal'), { ssr: false });
@@ -602,19 +602,8 @@ export default function PokerNearMeLobby() {
       const activeFilters = filtersRef.current;
 
       if (activeLoc) {
-        // STRICT RADIUS ENFORCEMENT: parse, cap at 150mi, default 50mi.
-        // Never trust raw filter string — stale URL params or sessions
-        // can carry old large values (100, 200, etc.) and bypass the 50mi default.
-        const rawRadius = activeFilters.radius;
-        const parsedRadius = rawRadius === 'any' ? null : parseInt(rawRadius, 10);
-        const safeRadius = (!parsedRadius || isNaN(parsedRadius))
-          ? 50
-          : Math.min(parsedRadius, 150);
-        if (rawRadius === 'any') {
-          url += `&lat=${activeLoc.lat}&lng=${activeLoc.lng}`;
-        } else {
-          url += `&lat=${activeLoc.lat}&lng=${activeLoc.lng}&radius=${safeRadius}`;
-        }
+        const safeRadius = lobbyRadius(activeFilters);
+        url += `&lat=${activeLoc.lat}&lng=${activeLoc.lng}&radius=${safeRadius}`;
       }
       // Apply filters.
       // `sort` and `stakes` were dropped: /api/poker/venues implements neither,
@@ -635,7 +624,7 @@ export default function PokerNearMeLobby() {
         setVenues(newVenues);
         setVenueBatch(activeLoc && manualOnly() && !query && !gameParam && !activeFilters.venueType &&
           (!activeFilters.selectedState || activeFilters.selectedState === 'all') ?
-          {lat:activeLoc.lat,lng:activeLoc.lng,radius:Number(activeFilters.radius || 50),at:Date.now(),rows:newVenues} : null);
+          {lat:activeLoc.lat,lng:activeLoc.lng,radius:lobbyRadius(activeFilters),at:Date.now(),rows:newVenues} : null);
         // This request now defines the visible list — it is not one of the wide
         // GPS/pod fetches, so the refresh path must stop replaying those.
         wideVenueFetchRef.current = null;
@@ -770,7 +759,7 @@ export default function PokerNearMeLobby() {
     }
   }, [userLocation]);
 
-  const nearbyRadius = Number(filters.radius || filters.nmRadius) || 50;
+  const nearbyRadius = lobbyRadius(filters);
   // Direct panel links and the full pages must use the same exact host and area.
   const pokerDay = tourCalendarToday();
   const tours = useMemo(() => localTours(rawTours, userLocation, nearbyRadius, venues, pokerDay),
@@ -1963,13 +1952,11 @@ export default function PokerNearMeLobby() {
             selectedState: prev.svState || 'all',
             venueType: prev.svVenueType === 'all' ? undefined : prev.svVenueType,
             gameType: prev.svGameType === 'all' ? undefined : prev.svGameType,
-            radius: prev.svRadius === 'any' ? undefined : prev.svRadius,
+            radius: nearbyRadius,
           }));
           const svState = filters.svState || 'all';
           const svVenueType = filters.svVenueType || 'all';
-          const rawSvRadius = manual ? filters.radius || '50' : filters.svRadius || '100';
-          const svRadius = rawSvRadius === 'any' ? 'any' : String(Math.min(parseInt(rawSvRadius) || 100, 150));
-          
+          const svRadius = String(nearbyRadius);
           const apiState = svState !== 'all' ? `&state=${svState}` : '';
           const apiVenueType = svVenueType !== 'all' ? `&venue_type=${svVenueType}` : '';
           const apiRadius = userLocation && svRadius !== 'any' ? `&radius=${svRadius}` : '';
@@ -2041,13 +2028,11 @@ export default function PokerNearMeLobby() {
             selectedState: prev.nmState || 'all',
             venueType: prev.nmVenueType === 'all' ? undefined : prev.nmVenueType,
             gameType: prev.nmGameType === 'all' ? undefined : prev.nmGameType,
-            radius: prev.nmRadius === 'any' ? undefined : prev.nmRadius,
+            radius: nearbyRadius,
           }));
           const nmState = filters.nmState || 'all';
           const nmVenueType = filters.nmVenueType || 'all';
-          const rawNmRadius = manual ? filters.radius || '50' : filters.nmRadius || '50';
-          const nmRadius = rawNmRadius === 'any' ? 'any' : String(Math.min(parseInt(rawNmRadius) || 50, 150));
-
+          const nmRadius = String(nearbyRadius);
           const apiState = nmState !== 'all' ? `&state=${nmState}` : '';
           const apiVenueType = nmVenueType !== 'all' ? `&venue_type=${nmVenueType}` : '';
           const apiRadius = userLocation && nmRadius !== 'any' ? `&radius=${nmRadius}` : '';
@@ -2092,7 +2077,8 @@ export default function PokerNearMeLobby() {
       }
 
       case 'livegames':
-        component = <LiveGamesFeed 
+        component = <LiveGamesFeed
+          globalFilters={{...filters, radius:nearbyRadius}} setGlobalFilters={setFilters}
           venues={venues} 
           userLocation={userLocation} 
           favorites={favorites} 
@@ -2627,6 +2613,7 @@ export default function PokerNearMeLobby() {
           <LobbyOverlay
             favorites={favorites}
             signedIn={Boolean(userId)}
+            account={userId}
             onPodSelect={handlePodClick}
             center={userLocation}
             areaReady={areaReady}
@@ -2826,7 +2813,7 @@ export default function PokerNearMeLobby() {
                   onSelectMarket={(preset) => {
                     if (!preset || !Number.isFinite(Number(preset.lat)) || !Number.isFinite(Number(preset.lng))) return;
                     const loc = { lat: Number(preset.lat), lng: Number(preset.lng) };
-                    const rad = preset.radius || 50;
+                    const rad = lobbyRadius(preset);
                     setPodSearchVenues(null);
                     travel.stop();
                     setGpsError(null);
@@ -2842,7 +2829,7 @@ export default function PokerNearMeLobby() {
                       nmState: 'all',
                       svSearched: true,
                       nmSearched: true,
-                      nmRadius: String(rad),
+                      radius: rad, nmRadius: String(rad),
                     }));
                     persistSharedGpsLocation(loc);
                     try {
@@ -2861,11 +2848,11 @@ export default function PokerNearMeLobby() {
                 <div className="pnm-sd-panel-intel">
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#86daff" strokeWidth="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <span className="pnm-sd-panel-intel__value">{venues.filter(v => v.distance_mi != null && v.distance_mi <= 50).length}</span> Venues Nearby
+                    <span className="pnm-sd-panel-intel__value">{localRows(venues,userLocation,nearbyRadius).length}</span> Venues Nearby
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#86daff" strokeWidth="2" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 010-5C7 4 7 7 7 7"/><path d="M18 9h1.5a2.5 2.5 0 000-5C17 4 17 7 17 7"/></svg>
-                    <span className="pnm-sd-panel-intel__value">{dailyTournaments.length.toLocaleString()}</span> Tournaments
+                    <span className="pnm-sd-panel-intel__value">{localRows(dailyTournaments,userLocation,nearbyRadius).length.toLocaleString()}</span> Tournaments
                   </span>
                   {locationCity && (
                     <span className="pnm-sd-panel-intel__place">

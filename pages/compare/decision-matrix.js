@@ -15,6 +15,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import GeoCitationCapsule, { geoClaimSchema } from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
@@ -597,6 +598,15 @@ export default function PokerDecisionMatrixPage() {
         <HubPageSummary page="compare-decision-matrix" />
 
         <div style={{ margin: '28px 0' }}>
+          <NextStepSessionChain
+            heading="Try Smarter.Poker Free Tools & Platform"
+            steps={[
+              { href: '/compare', label: 'All Software Comparisons' },
+              { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+              { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
+              { href: '/auth/signup?redirect=/compare/decision-matrix&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
+          />
           <SmarterAccountUnlockGate
             variant="dataset-export"
             context="compare-decision-matrix"
@@ -643,7 +653,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: {} };
 }
 
