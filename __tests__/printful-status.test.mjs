@@ -89,3 +89,34 @@ test('without a token it says so and calls nothing', async () => {
   assert.equal(out.tokenConfigured, false);
   assert.equal(calls.length, 0);
 });
+
+test('garment reconciliation uses store-bound GETs and maps each size without activating sales', async () => {
+  const { readGarmentOptions } = require('../src/lib/store/printfulStatus.js');
+  const item = { id: 'graphic-tee-r01', has_variants: true, price_usd: 39, price_diamonds: 3900,
+    metadata: { printful_store_id: 18845008, fulfillment_provider: 'printful', printful_product_ids: { performance: 777 } } };
+  const env = { ...ENV, PRINTFUL_STORE_ID: '18845008' };
+  const v = { sync_product_id: 777, synced: true, external_id: '6b336bd7ce6bf4',
+    name: 'Original Steel / Navy / L', retail_price: '39.00', currency: 'USD' };
+  const calls = [];
+  const fetchFor = (changes = {}, variants = 1, id = 777) => fakeFetch({
+    '/store/products/777': { result: { sync_product: { id, variants }, sync_variants: [{ ...v, ...changes }] } },
+  }, calls);
+  const read = (...args) => readGarmentOptions(item, 'performance', env, fetchFor(...args));
+  const [option] = await read();
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(calls[0].init.headers['X-PF-Store-Id'], '18845008');
+  assert.equal(option.color, 'Dry Fit - Navy');
+  assert.equal(option.size, 'L');
+  assert.equal(option.is_active, false);
+  assert.equal(option.stock, 0);
+  assert.equal(option.metadata.external_variant_id, v.external_id);
+  assert.equal(option.metadata.sync_variant_id, undefined);
+  for (const changes of [{ synced: false }, { is_ignored: true }, { external_id: '' }, { currency: 'CAD' },
+    { retail_price: '19' }, { sync_product_id: 999 }, { size: 'Unknown' }]) {
+    await assert.rejects(read(changes), /Conflicting/);
+  }
+  await assert.rejects(read({}, 2), /Incomplete/);
+  await assert.rejects(read({}, 1, 999), /Incomplete/);
+  await assert.rejects(readGarmentOptions(item, 'performance', ENV, fetchFor()), /Unverified/);
+  await assert.rejects(readGarmentOptions(item, 'unknown', env, fetchFor()), /Unverified/);
+});

@@ -198,3 +198,33 @@ test('all approved products fit the public read even with retired products sorte
     assert.ok(res.body.data.items.every(i => signatureMerch.isApprovedMerch(i.id)));
   }
 });
+
+test('Printful reconciliation reads only pinned products, preserves operator settings and is idempotent', async () => {
+  const localRequire = createRequire(new URL('../pages/api/horses/merch-catalog-admin.js', import.meta.url));
+  const variant = { item_id: 'graphic-tee-r01', sku: 'PF-0123456789', size: 'S', color: 'Classic - Navy',
+    price_usd: 39, stock: 0, is_active: false, metadata: { external_variant_id: '0123456789', printful_product_id: 123 } };
+  let audits = 0;
+  const context = createRouteContext({ console, require: path => path.endsWith('/printfulStatus')
+    ? { readGarmentOptions: async () => [variant] } : localRequire(path) });
+  const route = await loadModule('pages/api/horses/merch-catalog-admin.js', {
+    operatorRoute: { withOperatorRoute: (_spec, handler) => handler },
+    permissions: { PERMISSIONS: { CONSOLE_READ: 'r', CATALOG_WRITE: 'w' } },
+    apiEnvelope: { ...apiEnvelope }, operatorAudit: { auditOperatorAction: async () => { audits++; } },
+    dbErrors: { mapDbError: error => error }, validate: { ...validate },
+  }, context);
+  const item = { id: variant.item_id, is_active: false, metadata: { printful_product_ids: { Midnight: 123 } } };
+  const db = fakeSupabase({ tables: { merchandise_items: [item], merchandise_item_variants: [] } });
+  const run = (groups = ['Midnight']) => route.namespace.handle({ method: 'POST', db, req: {}, op: {},
+    body: { entity: 'printful_options', item_id: item.id, groups } });
+  await assert.rejects(run(['unknown']), /linked/);
+  assert.equal((await run()).inserted, 1);
+  assert.equal((await run()).inserted, 0);
+  assert.equal(audits, 1);
+  assert.equal(db.tables.merchandise_item_variants.length, 1);
+  assert.equal(db.tables.merchandise_item_variants[0].is_active, false);
+  db.tables.merchandise_item_variants[0].size = 'XL';
+  await assert.rejects(run(), /conflicting/);
+  item.is_active = true;
+  await assert.rejects(run(), /inactive/);
+  assert.equal(audits, 1);
+});

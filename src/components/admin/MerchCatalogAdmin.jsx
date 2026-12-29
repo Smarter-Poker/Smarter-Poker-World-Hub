@@ -186,6 +186,27 @@ export default function MerchCatalogAdmin({ authFetch }) {
     setLoading(true);
     try {
       const body = await authFetch('/api/horses/merch-catalog-admin');
+      const byId = new Map((body.items || []).map(item => [item.id, item]));
+      let more = body.more;
+      const ids = new Set((body.items || []).flatMap(i => i.variants.map(v => v.id)));
+      for (let offset = 500; more; offset += 500) {
+        const page = await authFetch('/api/horses/merch-catalog-admin?offset=' + offset);
+        for (const option of page.options) {
+          if (ids.has(option.id)) throw new Error('Catalog changed during loading. Refresh to continue.');
+          ids.add(option.id);
+          byId.get(option.item_id)?.variants.push(option);
+        }
+        more = page.more;
+      }
+      for (const item of byId.values()) {
+        if (!item.variants.length) continue;
+        const linked = new Set(item.variants.map(v => v.metadata?.printful_product_id));
+        item.fulfillment_mapped = item.variants.every(v => v.fulfillment_mapped) &&
+          Object.values(item.metadata?.printful_product_ids || {}).every(id => linked.has(id));
+        const active = item.variants.filter(v => v.is_active);
+        item.fulfillment_ready = Boolean(item.is_active && body.printfulReady &&
+          item.metadata?.fulfillment_provider === 'printful' && active.length && active.every(v => v.fulfillment_mapped));
+      }
       setCatalog({
         items: body.items || [], categories: body.categories || [], providers: body.providers || [],
         fulfillmentStatuses: body.fulfillmentStatuses || [], printfulReady: body.printfulReady === true,
@@ -228,6 +249,52 @@ export default function MerchCatalogAdmin({ authFetch }) {
     mapped: catalog.items.filter(item => item.fulfillment_mapped).length,
     ready: catalog.items.filter(item => item.fulfillment_ready).length,
   }), [catalog.items]);
+
+  const reconcile = async () => {
+    if (busy || loading) return;
+    const tasks = [];
+    for (const item of catalog.items) {
+      if (item.is_active || !item.id.startsWith('graphic-')) continue;
+      const refs = item.metadata?.printful_product_ids || {};
+      const groups = Object.keys(refs);
+      const seen = new Set(item.variants.map(v => v.metadata?.printful_product_id));
+      for (let i = 0; i < groups.length; i += 4) {
+        const batch = groups.slice(i, i + 4);
+        tasks.push({ id: item.id, groups: batch, existing: batch.every(g => seen.has(refs[g])) });
+      }
+    }
+    tasks.sort((a, b) => Number(a.existing) - Number(b.existing));
+    setBusy(true);
+    let verified = 0;
+    let inserted = 0;
+    let complete = 0;
+    const failures = [];
+    try {
+      for (const task of tasks) {
+        const started = Date.now();
+        setNotice({ tone: 'info', message: `Checking Printful · ${task.id} · ${complete} of ${tasks.length} batches verified · ${verified} options · ${failures.length} errors` });
+        try {
+          const result = await authFetch('/api/horses/merch-catalog-admin', {
+            method: 'POST', timeoutMs: 30000,
+            body: JSON.stringify({ entity: 'printful_options', item_id: task.id, groups: task.groups }),
+          });
+          verified += result.verified;
+          inserted += result.inserted;
+          complete++;
+        } catch (error) {
+          failures.push(task.id + ' ' + task.groups.join(', ') + ' — ' + error.message);
+          if (!complete || failures.length >= 5 || error.status === 429) break;
+        }
+        // Respect both the operator write budget and the store's read quota.
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.max(2300, task.groups.length * 750) - (Date.now() - started))));
+      }
+      setNotice({ tone: failures.length ? 'error' : 'success',
+        message: `Printful · ${complete} of ${tasks.length} batches verified · ${verified} options · ${inserted} new inactive mappings. ${failures.join(' · ')}` });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const selectItem = (item) => {
     setCreating(false);
@@ -326,6 +393,10 @@ export default function MerchCatalogAdmin({ authFetch }) {
           </span>
           <button className={styles.secondaryButton} onClick={() => load()} disabled={loading || busy}>
             <RefreshCw size={16} /> Refresh
+          </button>
+          <button className={styles.secondaryButton} onClick={reconcile} disabled={loading || busy || !catalog.items.length}
+            title="Read linked Printful products and save missing sizes as inactive options. Leaves prices, billing and visibility unchanged.">
+            Verify Printful Options
           </button>
           <button className={styles.primaryButton} onClick={startCreate} disabled={busy}>
             <PackagePlus size={16} /> Add Product

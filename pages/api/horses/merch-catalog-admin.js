@@ -227,16 +227,73 @@ function variantPayload(body, { creating = false } = {}) {
   return payload;
 }
 
-async function loadCatalog(supabase) {
+async function reconcileGarment(db, req, op, body) {
+  const { readGarmentOptions } = require('../../../src/lib/store/printfulStatus');
+  const { item_id: id, groups } = body;
+  if (typeof id !== 'string' || !/^graphic-(tee|pullover|full-zip)-[a-z]\d{2}$/.test(id) ||
+      !Array.isArray(groups) || !groups.length || groups.length > 4 ||
+      new Set(groups).size !== groups.length) throw new CatalogInputError('Invalid garment selection');
+  const { data: item, error } = await db.from('merchandise_items').select('*').eq('id', id).maybeSingle();
+  if (error) throw catalogWriteError(error);
+  const refs = item?.metadata?.printful_product_ids;
+  if (!item || item.is_active || !refs || !groups.every(g => typeof g === 'string' && Object.hasOwn(refs, g))) {
+    throw new CatalogInputError('Select a linked, inactive garment');
+  }
+  let expected;
+  try {
+    expected = (await Promise.all(groups.map(group => readGarmentOptions(item, group)))).flat();
+  } catch (e) {
+    const reason = /^(Printful read failed \d+|Conflicting Printful option|Incomplete Printful product|Unverified Printful product reference)$/.test(e.message)
+      ? e.message : 'Printful unavailable';
+    throw new CatalogInputError(reason + ' for ' + id);
+  }
+  const read = async () => {
+    const result = await db.from('merchandise_item_variants').select('*').eq('item_id', id).limit(901);
+    if (result.error) throw catalogWriteError(result.error);
+    if (!result.data || result.data.length > 900) throw new CatalogInputError('Check garment option count');
+    return result.data;
+  };
+  const missing = saved => expected.filter(option => {
+    const found = saved.find(v => v.sku === option.sku || (v.color === option.color && v.size === option.size));
+    if (!found) return true;
+    if (found.size !== option.size || found.color !== option.color ||
+        Number(found.price_usd) !== option.price_usd ||
+        resolvePrintfulMapping(null, found.metadata)?.external_variant_id !== option.metadata.external_variant_id ||
+        found.metadata.printful_product_id !== option.metadata.printful_product_id) {
+      throw new CatalogInputError('Review conflicting option for ' + id);
+    }
+    return false;
+  });
+  const additions = missing(await read());
+  if (additions.length) {
+    const inserted = await db.from('merchandise_item_variants').insert(additions);
+    if (inserted.error) throw catalogWriteError(inserted.error);
+    await auditOperatorAction(op, req, {
+      action: 'merchandise.variants_linked', targetType: 'merchandise_item', targetId: id,
+      details: { groups, count: additions.length, active: false },
+    });
+    if (missing(await read()).length) throw new CatalogInputError('Incomplete readback for ' + id);
+  }
+  return { verified: expected.length, inserted: additions.length };
+}
+
+async function loadCatalog(supabase, offset) {
+  const query = supabase.from('merchandise_item_variants').select('*')
+    .order('sort_order').order('sku');
+  if (offset) {
+    const page = await query.range(offset, offset + 500);
+    if (page.error) throw mapDbError(page.error, 'That Catalog Record');
+    return { options: page.data.slice(0, 500).map(v => ({ ...v, fulfillment_mapped: Boolean(resolvePrintfulMapping(null, v.metadata)) })), more: page.data.length > 500 };
+  }
   const [{ data: items, error: itemError }, { data: variants, error: variantError }] = await Promise.all([
     supabase.from('merchandise_items').select('*').order('sort_order').order('name').limit(500),
-    supabase.from('merchandise_item_variants').select('*').order('sort_order').order('sku').limit(5000),
+    query.limit(501),
   ]);
   if (itemError) throw mapDbError(itemError, 'That Catalog Record');
   if (variantError) throw mapDbError(variantError, 'That Catalog Record');
 
   const variantsByItem = new Map();
-  for (const variant of variants || []) {
+  for (const variant of (variants || []).slice(0, 500)) {
     if (!variantsByItem.has(variant.item_id)) variantsByItem.set(variant.item_id, []);
     const mapping = resolvePrintfulMapping(null, variant.metadata);
     variantsByItem.get(variant.item_id).push({ ...variant, fulfillment_mapped: Boolean(mapping) });
@@ -263,6 +320,7 @@ async function loadCatalog(supabase) {
   });
   return {
     items: shaped,
+    more: variants?.length > 500,
     categories: CATEGORIES,
     providers: PROVIDERS,
     fulfillmentStatuses: FULFILLMENT_STATUSES,
@@ -331,13 +389,18 @@ export async function handle({ req, res, op, db, method, body: rawBody }) {
   const supabase = db;
 
   if (method === 'GET') {
-    const catalog = await loadCatalog(supabase);
+    const offset = Number(req?.query?.offset || 0);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000 || offset % 500) {
+      throw new CatalogInputError('Invalid catalog offset');
+    }
+    const catalog = await loadCatalog(supabase, offset);
     res.setHeader('Cache-Control', 'no-store');
     return catalog;
   }
 
   const body = rawBody && typeof rawBody === 'object' ? rawBody : {};
   const entity = body.entity;
+  if (method === 'POST' && entity === 'printful_options') return reconcileGarment(db, req, op, body);
   if (!['item', 'variant'].includes(entity)) {
     throw new CatalogInputError('Entity Must Be Item Or Variant');
   }

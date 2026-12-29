@@ -165,3 +165,56 @@ async function readPrintfulStatus({
 }
 
 module.exports = { readPrintfulStatus, PRINTFUL_API_BASE };
+
+// Only accept the store and product pinned in the approved catalog. Never send
+// a caller-supplied URL, price, design or size to the fulfillment provider.
+async function readGarmentOptions(item, group, env = process.env, fetchImpl = globalThis.fetch) {
+  const info = item.metadata || {};
+  const product = info.printful_product_ids?.[group];
+  const token = clean(env.PRINTFUL_API_TOKEN);
+  if (!token || String(info.printful_store_id) !== '18845008' ||
+      (env.PRINTFUL_STORE_ID && String(env.PRINTFUL_STORE_ID) !== '18845008') ||
+      !Number.isSafeInteger(product) || product <= 0 || info.fulfillment_provider !== 'printful' ||
+      !/^graphic-(tee|pullover|full-zip)-[a-z]\d{2}$/.test(item.id) || !item.has_variants) {
+    throw new Error('Unverified Printful product reference');
+  }
+  const result = await printfulGet('/store/products/' + product, {
+    token, storeId: '18845008', fetchImpl, apiBase: PRINTFUL_API_BASE,
+  });
+  if (!result.ok) throw new Error('Printful read failed ' + result.status);
+  const { sync_product: parent, sync_variants: options } = result.payload?.result || {};
+  if (Number(parent?.id) !== product || !Array.isArray(options) ||
+      !options.length || options.length > 100 || Number(parent.variants) !== options.length) {
+    throw new Error('Incomplete Printful product');
+  }
+  const fit = group.startsWith('performance') ? 'Dry Fit' : group.startsWith('oversized') ? 'Oversized'
+    : ['full-zip', 'pullover', 'original'].includes(group) ? '' : 'Classic';
+  const ids = new Set();
+  const sizes = new Set();
+  return options.map(option => {
+    const parts = String(option.name || '').split(' / ');
+    const size = String(option.size || parts.at(-1) || '').trim();
+    const color = String(option.color || parts.at(-2) || '').trim();
+    const external = String(option.external_id || '');
+    const key = color + '/' + size;
+    if (Number(option.sync_product_id) !== product || option.synced !== true ||
+        option.is_ignored || !/^[0-9a-f]{10,24}$/.test(external) ||
+        !/^(XS|S|M|L|XL|[2-5]XL)$/.test(size) || !color || color.length > 60 ||
+        option.currency !== 'USD' || Number(option.retail_price) !== Number(item.price_usd) ||
+        ids.has(external) || sizes.has(key)) throw new Error('Conflicting Printful option');
+    ids.add(external);
+    sizes.add(key);
+    return {
+      item_id: item.id, sku: 'PF-' + external.toUpperCase(), size,
+      color: fit ? fit + ' - ' + color : color,
+      price_usd: Number(item.price_usd), price_diamonds: Number(item.price_diamonds),
+      stock: 0, is_active: false,
+      sort_order: ['XS','S','M','L','XL','2XL','3XL','4XL','5XL'].indexOf(size) + 1,
+      metadata: { fulfillment_provider: 'printful', fulfillment_status: 'mapped',
+        external_variant_id: external, printful_product_id: product,
+        printful_store_id: 18845008, fit, printful_color: color },
+    };
+  });
+}
+
+module.exports.readGarmentOptions = readGarmentOptions;
