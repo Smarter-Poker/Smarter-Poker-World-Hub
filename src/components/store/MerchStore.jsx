@@ -327,7 +327,7 @@ function PhotoPicker({ item, alternate, showAlternate, select }) {
 
 // Draw the selected garment and ink together. Original provider views remain available separately.
 function TeeStudio({ item }) {
-  const [fit, setFit] = useState('Classic');
+  const [fit, setFit] = useState(() => item.key.startsWith('graphic-tee-r') ? 'Dry Fit' : 'Classic');
   const [color, setColor] = useState('Black');
   const [failed, setFailed] = useState(false);
   const ref = useRef(null);
@@ -343,6 +343,12 @@ function TeeStudio({ item }) {
       if (!active) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) { setFailed(true); return; }
+      if (choice.photo !== null) {
+        ctx.clearRect(0, 0, 620, 620);
+        ctx.drawImage(image, choice.photo % 5 * 400, Math.floor(choice.photo / 5) * 400, 400, 400, 0, 0, 620, 620);
+        setFailed(false);
+        return;
+      }
       const tile = document.createElement('canvas');
       tile.width = tile.height = 440;
       const brush = tile.getContext('2d', { willReadFrequently: true });
@@ -384,7 +390,7 @@ function TeeStudio({ item }) {
       setFailed(false);
     };
     image.onerror = () => { if (active) setFailed(true); };
-    image.src = '/images/merch/printful/tee-studio.webp';
+    image.src = choice.photo !== null ? '/images/merch/printful/performance.webp' : '/images/merch/printful/tee-studio.webp';
     return () => { active = false; };
   }, [item.key, fit, choice]);
   if (!choice) return null;
@@ -417,7 +423,8 @@ function TeeStudio({ item }) {
       </div>
       <p>{fit === 'Dry Fit' ? 'A4 N3142 · Moisture-wicking polyester · DTF print' : fit === 'Oversized' ? 'AS Colour 5082 · Faded cotton' : 'Bella + Canvas 3001 · Jersey'}
         {' · '}{choice.light ? 'Dark' : 'White'} Sleeve Lettering{choice.unavailable ? ' · Out Of Stock' : ''}</p>
-      <p>Color Simulation Only. Fit, Print Size And Shade May Vary. Original Shows The Printful Mockup.</p>
+      <p>{choice.published ? '$39 · Listed On Printful · ' : 'Preview Only · '}
+        {choice.photo !== null ? 'Printful Mockup' : 'Color Simulation · Fit And Shade May Vary'}</p>
     </div>
   );
 }
