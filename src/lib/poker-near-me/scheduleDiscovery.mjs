@@ -65,6 +65,10 @@ export function scopeTourDirectory(tours, state, query, range, datesFor) {
         return dates && dates.end >= range.start && dates.start <= range.end;
       });
     }
+    if (Array.isArray(scoped.upcoming_series)) {
+      scoped.upcoming_series_total = scoped.upcoming_series.length;
+      scoped.has_schedule = scoped.upcoming_series_total > 0;
+    }
     scoped.areaStops = tourStopsInArea(scoped);
     return scoped.areaStops.length ? [scoped] : [];
   });

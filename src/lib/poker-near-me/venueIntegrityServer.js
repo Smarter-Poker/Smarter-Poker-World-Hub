@@ -1,5 +1,5 @@
 import usStates from '../../../public/data/us-states-simplified.json' with { type: 'json' };
-import { dedupeVenueRecords, summarizeVenueIntegrity } from './venueIntegrity.js';
+import { dedupeVenueRecords, isScheduleProfile, summarizeVenueIntegrity } from './venueIntegrity.js';
 
 const STATE_NAMES = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado',
@@ -16,7 +16,6 @@ const STATE_CODES = Object.fromEntries(Object.entries(STATE_NAMES).map(([code, n
 const FEATURES = new Map((usStates?.features || []).map((feature) => [feature?.properties?.name, feature]));
 const BORDER_TOLERANCE_DEGREES = 0.2;
 const US_COUNTRY_LABELS = new Set(['US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA']);
-const TRAVELING_VENUE_TYPES = new Set(['charity', 'series', 'tour']);
 
 function finiteCoordinate(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -97,9 +96,12 @@ export function assessVenueLocation(venue) {
   }
 
   const stateCode = normalizeState(venue?.state || venue?.location_state);
+  if (isScheduleProfile(venue)) {
+    return { status: 'unverified', mappable: false, reason: 'traveling_entity' };
+  }
   if (!stateCode) {
     const venueType = String(venue?.venue_type || '').trim().toLowerCase();
-    if (TRAVELING_VENUE_TYPES.has(venueType)) {
+    if (venueType === 'charity') {
       return { status: 'unverified', mappable: false, reason: 'traveling_entity' };
     }
     return { status: 'conflict', mappable: false, reason: 'state_unrecognized' };

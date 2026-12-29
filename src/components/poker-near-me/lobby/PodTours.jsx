@@ -1,3 +1,4 @@
+import { scopeTourDirectory } from '../../../lib/poker-near-me/scheduleDiscovery.mjs';
 import React from 'react';
 import TourCard from '../TourCard';
 import LobbyPodConsole, {
@@ -17,26 +18,10 @@ export default function PodTours({
 }) {
   const tourSearch = filters.tourSearch || '';
   const tourState = filters.tourState || 'all';
-  let filteredTours = tours;
-  if (tourSearch) {
-    const lower = tourSearch.toLowerCase();
-    filteredTours = filteredTours.filter(t => {
-      if ((t.tour_name || t.name || '').toLowerCase().includes(lower) || (t.tour_code || '').toLowerCase().includes(lower) || (t.headquarters || '').toLowerCase().includes(lower)) return true;
-      const allStops = [...(t.upcoming_series || []), ...(t.stops_2026 || []), ...(t.series_2026 || [])];
-      return allStops.some(s => (s.name || s.venue || s.location || s.city || '').toLowerCase().includes(lower));
-    });
-  }
-  if (tourState !== 'all') {
-    const stateRe = new RegExp(`\\b${tourState.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-    filteredTours = filteredTours.filter(t => {
-      if (String(t.state || '').toUpperCase() === tourState.toUpperCase()) return true;
-      if (stateRe.test(String(t.headquarters || ''))) return true;
-      if (Array.isArray(t.regions) && t.regions.some(r => stateRe.test(String(r || '')))) return true;
-      const allStops = [...(t.upcoming_series || []), ...(t.stops_2026 || []), ...(t.series_2026 || [])];
-      return allStops.some(s => String(s.state || '').toUpperCase() === tourState.toUpperCase() || stateRe.test(String(s.location || '')));
-    });
-  }
-  
+  // Match the stop itself. A national operating region or headquarters
+  // cannot prove that a particular event runs in this state.
+  const filteredTours = scopeTourDirectory(tours, tourState, tourSearch, null);
+
   return (
     <LobbyPodConsole className="pnm-lobby-pod--tours">
       <LobbyPodControlPanel

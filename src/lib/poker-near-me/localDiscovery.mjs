@@ -1,3 +1,4 @@
+import { tourCalendarToday, tourStopRange } from './tourStopCalendar.mjs';
 import { toLeafletLatLng } from './mapPoint.mjs';
 
 // Never compare the rounded distance printed on a card to a search boundary.
@@ -50,15 +51,20 @@ export function localEvents(rows, center, radius, rooms) {
   return rows.filter(row => milesFrom(center, hostPoint(row, rooms)) <= Number(radius));
 }
 
-export function localTours(tours, center, radius, rooms) {
+export function localTours(tours, center, radius, rooms, day = tourCalendarToday()) {
   if ((!center && radius == null) || radius === 'all' || radius === 'any') return tours;
   return tours.flatMap(tour => {
     const scoped = {...tour};
     let count = 0;
     for (const key of Object.keys(tour)) {
       if (!/^(stops|series)(_[0-9]{4})?$|^upcoming_series$/.test(key) || !Array.isArray(tour[key])) continue;
-      scoped[key] = localEvents(tour[key], center, radius, rooms);
+      const stops = tour[key].filter(stop => tourStopRange(stop)?.end >= day);
+      scoped[key] = localEvents(stops, center, radius, rooms);
       count += scoped[key].length;
+    }
+    if (Array.isArray(scoped.upcoming_series)) {
+      scoped.upcoming_series_total = scoped.upcoming_series.length;
+      scoped.has_schedule = scoped.upcoming_series_total > 0;
     }
     return count ? [scoped] : [];
   });

@@ -78,7 +78,8 @@ test('LocationEnableModal, MapTabPanel, FavoritesTabPanel, VenuesTabPanel, and L
 
   const podTours = read('src/components/poker-near-me/lobby/PodTours.jsx');
   assert.match(podTours, /const tourKey = t\.tour_code \|\| t\.id;/, 'PodTours uses canonical tour_code favorite key');
-  assert.match(podTours, /t\.regions/, 'PodTours checks regions for state filter');
+  assert.match(podTours, /scopeTourDirectory\(tours, tourState, tourSearch, null\)/, 'PodTours scopes each event to the state and query');
+  assert.doesNotMatch(podTours, /t\.(regions|headquarters)/, 'a brand address cannot qualify an event');
 
   const podSeries = read('src/components/poker-near-me/lobby/PodSeries.jsx');
   assert.match(podSeries, /s\.series_name/, 'PodSeries searches series_name & venue fields');
