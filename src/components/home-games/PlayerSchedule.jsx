@@ -3,7 +3,7 @@ import HomePlanner from './HomePlanner';
 import HomeGameLineup from './HomeGameLineup';
 import { calendarLinks, calendarFile, playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
 
-export default function PlayerSchedule({events,groups,userId,dashboard=false,focus}) {
+export default function PlayerSchedule({events,groups,userId,dashboard=false,focus,showGame}) {
   const [selected, select] = useState(null);
   const [planner,plan]=useState(null);
   useEffect(()=>{
@@ -35,6 +35,7 @@ export default function PlayerSchedule({events,groups,userId,dashboard=false,foc
         </>}
         {e.conflict && <p className="text-[#9ADFFF]">Overlaps Another Game You Accepted</p>}
         <div className="mt-2 flex flex-wrap gap-2" data-schedule-actions>
+          {showGame && e.conflictWith && <button type="button" className="cmd-btn" onClick={()=>showGame(e.conflictWith)}>Review Overlapping Game</button>}
           {userId && <button type="button" className="cmd-btn cmd-btn-primary" aria-expanded={selected===e.id} onClick={()=>select(selected===e.id?null:e.id)}>{selected===e.id?'Hide Seats':dashboard && e.spot?'Ticket And Check-In':dashboard && e.queue?'Review Waiting List':'RSVP And Pick A Seat'}</button>}
           {dashboard && <button type="button" className="cmd-btn" aria-expanded={planner===e.id}
             onClick={()=>plan(planner===e.id?null:e.id)}>{planner===e.id?'Hide Planner':'Game Planner'}</button>}

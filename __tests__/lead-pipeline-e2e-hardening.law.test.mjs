@@ -159,7 +159,8 @@ describe('Lead Pipeline Hardening: Admin Leads CRM & Cloud Watchdog', () => {
     const canaryRoute = readFileSync('pages/api/cron/meta-oauth-canary.js', 'utf8');
     assert.match(canaryRoute, /fn_service_lead_pipeline_health/);
     assert.match(canaryRoute, /mac_lead_watcher_silent_/);
-    assert.match(canaryRoute, /OPS_ALERT_EMAIL/);
+    assert.match(canaryRoute, /probe_heartbeats/);
+    assert.doesNotMatch(canaryRoute, /OPS_ALERT_EMAIL/);
     assert.match(canaryRoute, /lead_pipeline_health_rpc_error/);
   });
 

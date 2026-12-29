@@ -508,3 +508,21 @@ test('membership card and host checker clear the result on disconnect and discar
   assert.doesNotMatch(host.text(),/Roster Match/);
   await host.close();
 });
+
+test('expired and ready-only offers never confirm a seat, and a second tap cannot answer twice',async()=>{
+  for (const [body,expected] of [[{expired:true},/This Offer Expired/],[{ok:true,ready:true},/Wait For The Host/],[{},/Could Not Be Confirmed/]]) {
+    const offer={kind:'seat_offer',id:'offer',game:'game',until:new Date(Date.now()+600000).toISOString()};
+    let writes=0;
+    const env=world({server:({rpc})=>{
+      if (rpc==='hg_lineup_action') {writes++;return {status:200,body};}
+      return {status:200,body:{events:[],rooms:[],invitations:writes?[]:[offer,offer]}};
+    }});
+    const view=await mount(load('pages/hub/my-poker-nights.js',env).default,{},env);
+    const accept=view.button('Accept').props.onClick;
+    await view.do(()=>Promise.all([accept(),accept()]));
+    assert.equal(writes,1);
+    assert.match(view.text(),expected);
+    assert.doesNotMatch(view.text(),/Accepted\. Your Seat Is Updated/);
+    await view.close();
+  }
+});

@@ -77,3 +77,18 @@ export function vipCancelTerms(membership) {
     note: null,
   };
 }
+
+// One receipt for the Command Center and the member's notification inbox.
+export function vipCancellationReceipt(membership) {
+  if (membership?.cancelAtPeriodEnd !== true) return null;
+  const end = vipBillingDate(membership.expiresAt) || vipBillingDate(membership.currentPeriodEnd);
+  const outstanding = membership.paymentDue || membership.billingPending || membership.renewalFailed;
+  const access = membership.isVip
+    ? ' Your VIP Privileges Continue Until ' + (end || 'The End Of Your Paid Period') + '.'
+    : '';
+  return {
+    title: 'VIP Cancellation Confirmed',
+    message: 'Automatic Renewal Is Off. You Will Not Be Charged For Another Renewal.' + access +
+      (outstanding ? ' An Invoice That Is Already Open May Still Be Charged.' : ''),
+  };
+}

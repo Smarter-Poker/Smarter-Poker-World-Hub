@@ -1847,9 +1847,6 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
         if (activeTab === 'challenges') {
             return <FriendChallengePanel signedIn={signedIn} onSignIn={signIn} />;
         }
-        if (activeTab === 'club-nights') {
-            return <ClubTriviaNightsPanel signedIn={signedIn} onSignIn={signIn} />;
-        }
         if (activeTab === 'receipt') {
             return (
                 <TournamentReceipt
@@ -2002,6 +1999,9 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
     const dynamicOgBadge = isMatineeEvent ? '1+PM+CT+MATINEE' : '1+PM+%26+8+PM+CT';
     const dynamicOgImage = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=${dynamicOgBadge}&title=${encodeURIComponent(dynamicOgTitle)}&subtitle=${encodeURIComponent('First Event Free | 100 Diamonds Bracket | 1 PM Matinee & 8 PM Nightly CT')}`;
 
+    // Club Nights owns its own schedule and authorization. A public bracket
+    // loading, ending or failing must not cover a club invite or reset its run.
+    const showClubNights = activeTab === 'club-nights' && !activeQuestion;
     return (
         <TriviaErrorBoundary pageName="Tournaments">
             <PageTransition>
@@ -2015,6 +2015,15 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
                 <HubPageSummarySchema page="trivia-tournaments" />
                 <div ref={pageRootRef} className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
                     <UniversalHeader pageDepth={2} />
+                    {showClubNights ? (
+                        <main className="tt-shell" aria-labelledby="tt-club-nights-title">
+                            <ClubTriviaNightsPanel
+                                signedIn={signedIn}
+                                onSignIn={signIn}
+                                onTournaments={() => { setDetailsOpen(false); setActiveTab('run'); }}
+                            />
+                        </main>
+                    ) : (
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
                             <TriviaConsole eyebrow="Trivia Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="1 PM Matinee & 8 PM Nightly CT" pill="Loading" pillInk="muted" headerAction={tournamentHelpAction}>
@@ -2367,6 +2376,7 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
                             </TriviaConsole>
                         ) : null}
                     </main>
+                    )}
                 </div>
                 <ShareResultCardModal
                     open={shareCardOpen && canShareResult}
