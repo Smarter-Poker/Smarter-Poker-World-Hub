@@ -21,3 +21,12 @@
 .map {height:clamp(210px,39dvh,370px);border-radius:14px;isolation:isolate;background:#142842}
 .pin::before {content:'';display:block;width:22px;height:22px;border:2px solid #fff;border-radius:50% 50% 0;transform:rotate(45deg);background:radial-gradient(circle,#fff 19%,#63dcff 24%,#006aff 68%);box-shadow:3px 3px 8px #000b}
 .sheet output {display:block;margin-top:6px;font-variant-numeric:tabular-nums}
+
+.places {margin:12px 0;border-block:1px solid #8ac3ff35;overflow-wrap:anywhere}
+.places summary {padding:13px 2px;cursor:pointer;color:#9ed9ff;font-weight:700}
+.places p,.places small {font-size:13px;color:#b6d8f5;display:block;margin:0 0 8px}
+.places div {display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.places div>:first-child {min-width:0;flex:1;text-align:left;overflow-wrap:anywhere}
+.places small {margin:2px 0 0;font-weight:500}
+.sheet .places input {margin:0;letter-spacing:normal}
+.places label {display:grid;gap:7px}

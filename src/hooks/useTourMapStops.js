@@ -1,47 +1,25 @@
+import { tourCalendarToday, tourStopRange, formatTourStopDates } from '../lib/poker-near-me/tourStopCalendar.mjs';
 import { hostPoint, milesFrom } from '../lib/poker-near-me/localDiscovery.mjs';
 import { useMemo } from 'react';
 
 import { venueMatchesGameType, venueMatchesStakes } from '../components/poker-near-me/discoveryController.js';
 
 export default function useTourMapStops({ tours, allVenuesForMap, userLocation, selectedCity, filters }) {
+    const calendarDay = tourCalendarToday();
     return useMemo(() => { try {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = new Date(calendarDay + 'T00:00:00');
         const currentYear = today.getFullYear();
-        const MONTHS = { Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5, Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11 };
-
-        function parseStopDates(dateStr) {
-            if (!dateStr) return null;
-            const parts = dateStr.split(/\s*[-\u2013\u2014]\s*/);
-            function parseOne(s, fallbackMonth) {
-                if (!s) return null;
-                s = s.trim().replace(',', '');
-                const m = s.match(/^([A-Z][a-z]{2})\s+(\d{1,2})(?:\s+(\d{4}))?/);
-                if (m) {
-                    const month = MONTHS[m[1]];
-                    if (month === undefined) return null;
-                    return new Date(m[3] ? parseInt(m[3], 10) : currentYear, month, parseInt(m[2], 10));
-                }
-                const dayOnly = s.match(/^(\d{1,2})$/);
-                if (dayOnly && fallbackMonth !== undefined) return new Date(currentYear, fallbackMonth, parseInt(dayOnly[1], 10));
-                return null;
-            }
-            const start = parseOne(parts[0]);
-            if (!start) return null;
-            const end = parts.length >= 2 ? (parseOne(parts[parts.length - 1], start.getMonth()) || start) : start;
-            return { start, end };
-        }
 
         // ─── Resolve stop coordinates + host venue info by matching against real venue database ───
         function findStopCoords(stop) {
             const room = hostPoint(stop, allVenuesForMap);
             return room && {lat: room.latitude, lng: room.longitude,
-                hostLogo: room.logo_url || '', hostName: room.name || ''};
+                city: room.city, state: room.state, hostId: room.id, hostLogo: room.logo_url || stop.host_venue_logo_url || '', hostName: room.name || stop.host_venue_name || ''};
         }
 
         const tourPins = [];
         const seen = new Set();
-        const effRad = String(filters.radius).toLowerCase() === 'any' ? Infinity : Number(filters.radius || 50);
+        const effRad = String(filters.radius).toLowerCase() === 'any' ? Infinity : Number(filters.radius ?? 50);
         let centerLat = null, centerLng = null;
         if (userLocation) {
             centerLat = userLocation.lat; centerLng = userLocation.lng;
@@ -49,75 +27,50 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
             centerLat = selectedCity.latitude; centerLng = selectedCity.longitude;
         }
 
+        const origin = {lat:centerLat, lng:centerLng};
+        const inRange = row => {
+            if (!userLocation && !selectedCity) return effRad === Infinity;
+            if (!(effRad > 0)) return false;
+            const distance = milesFrom(origin, row);
+            return Number.isFinite(distance) && distance <= effRad;
+        };
+        const horizon = new Date(today);
+        horizon.setDate(horizon.getDate() + 30);
+        const horizonDay = [horizon.getFullYear(), String(horizon.getMonth()+1).padStart(2,'0'), String(horizon.getDate()).padStart(2,'0')].join('-');
+
         (tours || []).forEach(tour => {
             const allStops = [
-                ...(tour[`stops_${currentYear}`] || []),
-                ...(tour[`series_${currentYear}`] || []),
-                ...(currentYear !== 2026 ? (tour.stops_2026 || []) : []),
-                ...(currentYear !== 2026 ? (tour.series_2026 || []) : []),
-                ...(tour.stops || []),
+                ...[currentYear - 1, currentYear, currentYear + 1].flatMap(year =>
+                    [tour[`stops_${year}`], tour[`series_${year}`]].filter(Array.isArray).flat()),
+                ...[tour.upcoming_series, tour.series, tour.stops].filter(Array.isArray).flat(),
             ];
 
-            // ─── Find current running stop or next upcoming stop (ONE per tour) ───
-            let currentRunning = null;
-            let nextUpcoming = null;
-
+            // Rank only resolved, local stops. A distant active stop must not
+            // displace the next in-range stop of the same tour.
+            let candidate;
             for (const stop of allStops) {
-                const dates = parseStopDates(stop.dates);
-                if (!dates) continue;
-                if (dates.start <= today && dates.end >= today) {
-                    currentRunning = stop;
-                }
-                if (dates.start > today) {
-                    if (!nextUpcoming) {
-                        nextUpcoming = stop;
-                    } else {
-                        const existingDates = parseStopDates(nextUpcoming.dates);
-                        if (existingDates && dates.start < existingDates.start) {
-                            nextUpcoming = stop;
-                        }
-                    }
+                const dates = tourStopRange(stop);
+                if (!dates || dates.end < calendarDay || dates.start > horizonDay) continue;
+                const resolved = findStopCoords(stop);
+                if (!resolved || !inRange(resolved)) continue;
+                if (!candidate || dates.start < candidate.start) {
+                    candidate = {stop, resolved, start: dates.start, dates};
                 }
             }
-
-            const activeStop = currentRunning || nextUpcoming;
-            if (!activeStop) return; // No current or upcoming stop — skip this tour
-
-            // 30-day lookahead cap: if the tour isn't currently running,
-            // only show the next-upcoming stop if it starts within 30 days.
-            // Prevents events months out (e.g. August) from cluttering the map.
-            if (!currentRunning && nextUpcoming) {
-                const upcomingDates = parseStopDates(nextUpcoming.dates);
-                if (upcomingDates) {
-                    const daysAway = (upcomingDates.start - today) / (1000 * 60 * 60 * 24);
-                    if (daysAway > 30) return; // Too far out — don't show on map yet
-                }
-            }
-
-            // ─── Resolve the host or documented stop coordinates ───
-            let resolved = findStopCoords(activeStop);
-
-            if (!resolved) return; // Cannot resolve coordinates — skip
-
-            let lat = resolved.lat;
-            let lng = resolved.lng;
-
-            // DISTANCE FILTER — respect radius
-            let distanceMi = null;
-            if (centerLat !== null && centerLng !== null) {
-                distanceMi = milesFrom({lat:centerLat, lng:centerLng}, {lat,lng});
-                if (!(distanceMi <= effRad)) return;
-            }
+            if (!candidate) return;
+            const {stop: activeStop, resolved, start} = candidate;
+            const {lat, lng} = resolved;
+            const distanceMi = userLocation || selectedCity ? milesFrom(origin, resolved) : null;
 
             // Dedupe by tour code (ONE pin per tour)
             if (seen.has(tour.tour_code)) return;
             seen.add(tour.tour_code);
 
-            const isActive = !!currentRunning;
+            const isActive = start <= calendarDay;
             const location = activeStop.location || '';
             const locParts = location.split(',');
-            const city = locParts[0]?.trim() || '';
-            const state = locParts[1]?.trim() || '';
+            const city = resolved.city || activeStop.city || locParts[0]?.trim() || '';
+            const state = resolved.state || activeStop.state || locParts[1]?.trim() || '';
 
             // No offset — tour pin sits directly on the host venue.
             // The double-label pill + zIndexOffset: 500 ensures the tour takes visual precedence.
@@ -131,7 +84,7 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
                 tour_code: tour.tour_code,
                 tour_name: tour.tour_name || tour.tour_code,
                 logo_url: resolved.hostLogo || null,
-                // Host venue metadata for double-icon rendering
+                host_venue_id: resolved.hostId,
                 host_venue_logo_url: resolved.hostLogo || '',
                 host_venue_name: resolved.hostName || activeStop.venue || '',
                 latitude: lat,
@@ -139,7 +92,7 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
                 city,
                 state,
                 location,
-                dates: activeStop.dates || '',
+                dates: formatTourStopDates(candidate.dates),
                 buyin: activeStop.buyin,
                 distance_mi: distanceMi,
                 is_running: isActive,
@@ -165,26 +118,13 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
             });
         });
 
-        // ─── Map-only suppression: venues hosted by a tour stop are hidden on the MAP
-        // (so only the WSOP logo pin shows, not an overlapping plain venue dot) but they
-        // still appear as a VenueCard in the card list alongside the RichTourCard.
-        const consumedVenueNames = new Set();
-        const consumedVenueStems = new Set();
-        tourPins.forEach(tp => {
-            if (tp.host_venue_name) {
-                const n = tp.host_venue_name.toLowerCase();
-                consumedVenueNames.add(n);
-                const words = n.split(/\s+/).filter(Boolean);
-                if (words.length >= 2) consumedVenueStems.add(words.slice(0, 2).join(' '));
-                if (words.length >= 3) consumedVenueStems.add(words.slice(0, 3).join(' '));
-            }
-        });
+        const scopedRooms = allVenuesForMap.filter(inRange);
 
         // --- NEW: Deduplicate charity venues so they only show ONE pin (the "next" or primary event) ---
         const charityBestIds = new Set();
         const charityGroups = new Map();
 
-        allVenuesForMap.forEach(v => {
+        scopedRooms.forEach(v => {
             if (v.venue_type === 'charity' && v.name) {
                 let bn = v.name.replace(/\s*\(.*\)/g, ''); // Remove parentheticals like (CCG Poker)
                 bn = bn.split(' - ')[0]; // Em dash
@@ -229,51 +169,20 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
         });
         // -------------------------------------------------------------------------------------------------
 
-        // NOTE: never mutate the venue objects held in React state — they are the
-        // same references on every recompute, so a written flag (hideOnMap) or a
-        // stale distance would survive forever. Build shallow copies instead and
-        // recompute hideOnMap/distance_mi from scratch on every pass.
+        // Build copies so distance updates never mutate the shared directory.
         const filteredVenues = [];
-        allVenuesForMap.forEach(v => {
+        scopedRooms.forEach(v => {
             // Strip out parent tour/series metadata records (e.g. "Illinois Poker Championship")
             // These have coordinates but are NOT playable venues — they're tour containers
             if (v.venue_type === 'series' || v.venue_type === 'tour') return;
-
-            // Recomputed every pass — starts false so a venue reappears on the map
-            // as soon as its tour stop rolls past or leaves the radius.
-            let hideOnMap = false;
-
-            // MAP-ONLY: if this venue is the host of a tour stop, hide its plain dot on the map
-            // (the WSOP logo pin already appears there). The venue card still shows in the list.
-            if (v.name) {
-                const vName = v.name.toLowerCase();
-                const vWords = vName.split(/\s+/).filter(Boolean);
-                const nameMatch = consumedVenueNames.has(vName)
-                    || (vWords.length >= 2 && consumedVenueStems.has(vWords.slice(0, 2).join(' ')))
-                    || (vWords.length >= 3 && consumedVenueStems.has(vWords.slice(0, 3).join(' ')));
-                if (nameMatch) hideOnMap = true; // ← card stays, map pin removed
-            }
-            if (!hideOnMap && v.latitude && v.longitude) {
-                for (const tp of tourPins) {
-                    const dlat = (v.latitude - tp.latitude) * 69;
-                    const dlng = (v.longitude - tp.longitude) * 69 * Math.cos(v.latitude * Math.PI / 180);
-                    if (Math.sqrt(dlat * dlat + dlng * dlng) < 0.1) { hideOnMap = true; break; }
-                }
-            }
 
             // Charity deduplication (allow only ONE venue per charity brand)
             if (v.venue_type === 'charity' && v.id) {
                 if (!charityBestIds.has(v.id)) return;
             }
 
-            let distanceMi = v.distance_mi;
-
-            if (userLocation || selectedCity) {
-                distanceMi = milesFrom({lat:centerLat, lng:centerLng}, v);
-                if (!Number.isFinite(distanceMi) || !(distanceMi <= effRad)) return;
-            }
-
-            filteredVenues.push({ ...v, hideOnMap, distance_mi: distanceMi });
+            const distanceMi = userLocation || selectedCity ? milesFrom(origin, v) : v.distance_mi;
+            filteredVenues.push({ ...v, distance_mi: distanceMi });
         });
         const combined = [...filteredVenues, ...tourPins];
 
@@ -300,5 +209,5 @@ export default function useTourMapStops({ tours, allVenuesForMap, userLocation, 
         return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allVenuesForMap, tours, filters.radius, userLocation, selectedCity, filters.venueType, filters.gameType, filters.stakes]);
+    }, [calendarDay, allVenuesForMap, tours, filters.radius, userLocation, selectedCity, filters.venueType, filters.gameType, filters.stakes]);
 }

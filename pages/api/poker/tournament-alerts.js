@@ -78,7 +78,50 @@ function haversineMiles(lat1, lng1, lat2, lng2) {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-
+// The delivery ledger records in-app notices, even when quiet hours or a
+// delivery guard suppress the push. Only the outbox can confirm a send.
+// Query this bounded history on demand; area sync needs only preferences.
+async function readDigestHistory(db, userId) {
+    const [ledger, devices] = await Promise.all([
+        db.from('pnm_follow_alert_deliveries')
+            .select('delivered_at,notification_id,alert_key')
+            .eq('user_id',userId).like('alert_key','tournament-digest:%')
+            .order('delivered_at',{ascending:false}).limit(10),
+        db.from('push_subscriptions').select('id')
+            .eq('user_id',userId).eq('is_active',true).limit(1),
+    ]);
+    if (ledger.error || !Array.isArray(ledger.data)) return null;
+    const registered = devices.error ? null : Boolean(devices.data?.length);
+    const ids = ledger.data.map(item => item.notification_id).filter(Boolean);
+    if (!ids.length) return { registered, items:[] };
+    const [notices, pushes] = await Promise.all([
+        db.from('notifications')
+            .select('id,message,digest:data->>pnm_digest_id,venue:data->>venue_id,total:data->>total')
+            .eq('user_id',userId).eq('type','pnm_follow_update').in('id',ids),
+        db.from('push_outbox')
+            .select('related_entity_id,status,sent_at')
+            .eq('recipient_user_id',userId).eq('event','pnm_follow_update').in('related_entity_id',ids)
+            .order('created_at',{ascending:false}).limit(50),
+    ]);
+    if (notices.error || !Array.isArray(notices.data)) return null;
+    const items = [];
+    for (const entry of ledger.data) {
+        const notice = notices.data.find(row => row.id === entry.notification_id);
+        if (!notice || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(notice.digest)
+            || entry.alert_key !== 'tournament-digest:' + notice.digest) continue;
+        const attempts = pushes.error ? [] : (pushes.data || []).filter(row => row.related_entity_id === entry.notification_id);
+        const push = attempts.find(row => row.status === 'sent') || attempts[0];
+        const status = ['sent','processing','pending','failed','skipped'].includes(push?.status) ? push.status : 'unknown';
+        const total = Number(notice.total);
+        items.push({
+            message:typeof notice.message === 'string' ? notice.message.slice(0,500) : null,
+            created:entry.delivered_at, sent:status === 'sent' ? push.sent_at : null, status,
+            total:Number.isSafeInteger(total) && total > 0 ? total : null,
+            digest:notice.digest, venue:/^[1-9]\d{0,15}$/.test(notice.venue) ? notice.venue : null,
+        });
+    }
+    return { registered, items };
+}
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, DELETE, OPTIONS', headers: 'Content-Type, Authorization' })) return;
@@ -102,6 +145,11 @@ try {
       try {
           // GET: Fetch user's alert preferences
           if (req.method === 'GET') {
+              if (req.query.history === 'true') {
+                  const history = await readDigestHistory(getSupabase(), userId);
+                  if (!history) return res.status(503).json({success:false, error:'Could Not Load Alert History.'});
+                  return res.status(200).json({success:true, account:userId, ...history});
+              }
               const { match } = req.query;
 
               // If match=true, return matching tournaments

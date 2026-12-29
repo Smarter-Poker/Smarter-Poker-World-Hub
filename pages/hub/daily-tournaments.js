@@ -34,7 +34,8 @@ import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates, etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
-import { describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } from '../../src/lib/poker-near-me/tournamentValue.mjs';
+import TournamentFormatSelect from '../../src/components/poker-near-me/TournamentFormatSelect';
+import { TOURNAMENT_FORMATS, matchesTournamentFormat, describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
@@ -242,6 +243,7 @@ export default function DailyTournaments() {
     const [minGuaranteed, setMinGuaranteed] = useState('');
     const [sortBy, setSortBy] = useState('start_time');
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
+    const [formatFilter, setFormatFilter] = useState('all');
     const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
     const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
     const [valueOnly, setValueOnly] = useState(false);
@@ -293,7 +295,9 @@ export default function DailyTournaments() {
         setViewerNow(now);
         setSelectedDay(day => day || DAYS[now.getDay()]);
         setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
-        const tick = setInterval(() => setViewerNow(new Date()), 60000);
+        const refreshClock = () => setViewerNow(new Date());
+        const tick = setInterval(refreshClock, 60000);
+        document.addEventListener('visibilitychange', refreshClock);
         try {
             const urlParams = new URLSearchParams(window.location.search || '');
             const sharedPlanRaw = urlParams.get('plan');
@@ -307,6 +311,7 @@ export default function DailyTournaments() {
                         venue_name: String(p.venue_name || '').slice(0, 120),
                         tournament_name: String(p.tournament_name || 'Daily Tournament').slice(0, 140),
                         start_time: String(p.start_time || '').slice(0, 32),
+                        timezone: typeof p.timezone === 'string' ? p.timezone.slice(0, 80) : null,
                         event_date: p.event_date ? String(p.event_date).slice(0, 10) : null,
                         buy_in: Number(p.buy_in) || 0,
                         guaranteed: Number(p.guaranteed) || 0,
@@ -346,7 +351,10 @@ export default function DailyTournaments() {
             .catch(() => {
                 cloudPlanMetaRef.current.hydrated = true;
             });
-        return () => clearInterval(tick);
+        return () => {
+            clearInterval(tick);
+            document.removeEventListener('visibilitychange', refreshClock);
+        };
     }, []);
 
     const syncCloudPlan = useCallback((nextList) => {
@@ -403,6 +411,7 @@ export default function DailyTournaments() {
                     tournament_name: t.tournament_name || 'Daily Tournament',
                     start_time: t.start_time || '',
                     event_date: t.event_date || null,
+                    timezone: t.timezone || t.venue_timezone || null,
                     buy_in: Number(t.buy_in) || 0,
                     guaranteed: Number(t.guaranteed) || 0,
                     city: t.city || null,
@@ -542,6 +551,7 @@ export default function DailyTournaments() {
             const abbr = q.state.trim().toUpperCase();
             if (US_STATES_BY_CODE[abbr]) setSelectedState({ abbr, name: US_STATES_BY_CODE[abbr] });
         }
+        if (typeof q.format === 'string' && Object.hasOwn(TOURNAMENT_FORMATS, q.format)) setFormatFilter(q.format);
         if (typeof q.type === 'string' && q.type) setSelectedType(q.type);
         if (typeof q.game === 'string' && q.game) setSelectedGameType(q.game);
         if (typeof q.minGtd === 'string' && /^\d+$/.test(q.minGtd)) setMinGuaranteed(q.minGtd);
@@ -596,7 +606,7 @@ export default function DailyTournaments() {
     // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin', 'grade', 'slot', 'value'];
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'format', 'buyin', 'grade', 'slot', 'value'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -609,6 +619,7 @@ export default function DailyTournaments() {
         if (minGuaranteed) nextQuery.minGtd = minGuaranteed;
         if (sortBy && sortBy !== 'start_time') nextQuery.sort = sortBy;
         if (debouncedSearch) nextQuery.q = debouncedSearch;
+        if (formatFilter !== 'all') nextQuery.format = formatFilter;
         if (lateRegOpenOnly) nextQuery.lateReg = '1';
         if (gradeFilter && gradeFilter !== 'all') nextQuery.grade = gradeFilter;
         if (timeSlotFilter && timeSlotFilter !== 'all') nextQuery.slot = timeSlotFilter;
@@ -619,7 +630,7 @@ export default function DailyTournaments() {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, gradeFilter, timeSlotFilter, valueOnly]);
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
 
     // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
     const smartSearchParsed = useMemo(
@@ -868,6 +879,7 @@ export default function DailyTournaments() {
         setSelectedDate(null);
         setDistanceFilter(manualOnly() && savedDiscovery() ? String(savedDiscovery().radius) : 'all');
         setLateRegOpenOnly(false);
+        setFormatFilter('all');
         setGradeFilter('all');
         setTimeSlotFilter('all');
         setValueOnly(false);
@@ -926,6 +938,7 @@ export default function DailyTournaments() {
     // [DT5] Pre-compute distance Map once — avoids O(2N) haversine calls (filter pass + sort pass)
     const sortedTournaments = useMemo(() => {
         let list = [...tournaments];
+        if (formatFilter !== 'all') list = list.filter(t => matchesTournamentFormat(t, formatFilter));
         if (selectedGameType && selectedGameType !== 'all') {
             const gLower = selectedGameType.toLowerCase();
             list = list.filter(t => String(t.game_type || '').toLowerCase().includes(gLower));
@@ -938,8 +951,9 @@ export default function DailyTournaments() {
         }
         if (lateRegOpenOnly) {
             list = list.filter((t) => {
-                const win = describeLateRegWindow(t, t.timezone);
-                return win?.status === 'late_reg_open' || win?.status === 'open';
+                const win = describeLateRegWindow(t, t.timezone, viewerNow);
+                // Level-based windows cannot account for breaks or delays.
+                return !win?.estimated && (win?.status === 'late_reg_open' || win?.status === 'open');
             });
         }
         if (timeSlotFilter !== 'all') {
@@ -996,11 +1010,11 @@ export default function DailyTournaments() {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed, gradeFilter, timeSlotFilter, valueOnly]);
+    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, viewerNow, smartSearchParsed, formatFilter, gradeFilter, timeSlotFilter, valueOnly]);
 
     useEffect(() => {
         setVisibleCount(60);
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, formatFilter, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
 
     const top3CompareHref = useMemo(() => {
         const ids = [];
@@ -1361,6 +1375,7 @@ export default function DailyTournaments() {
                             ))}
                         </select>
 
+                        <TournamentFormatSelect className="pnm-filter-select" value={formatFilter} onChange={setFormatFilter} />
                         <label htmlFor="dt-buyin-filter" className="dt-sr-only">Buy-In Range</label>
                         <select id="dt-buyin-filter" className="pnm-filter-select" value={selectedBuyin.label} onChange={(e) => {
                             const range = BUYIN_RANGES.find(r => r.label === e.target.value);
@@ -1509,7 +1524,7 @@ export default function DailyTournaments() {
                             Subscribe Calendar
                         </a>
 
-                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly) ? (
+                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || formatFilter !== 'all' || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly) ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
                                 Clear
                             </button>
@@ -2893,9 +2908,10 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                                 ~{estimatedCashTables} Est. Cash {estimatedCashTables === 1 ? 'Table' : 'Tables'}
                             </span>
                         ) : null}
+                        {lateRegWin?.status === 'starting_soon' && <span className="tag">{lateRegWin.label}</span>}
                         {lateRegWin?.status === 'late_reg_open' && Number(lateRegWin.minutesRemaining) > 0 && (
-                            <span className="tag" data-testid="daily-latereg-countdown" style={{ borderColor: 'rgba(52, 211, 153, 0.5)', background: 'rgba(6, 78, 59, 0.45)', color: '#6ee7b7' }}>
-                                Late Reg Closes In {lateRegWin.minutesRemaining >= 60 ? `${Math.floor(lateRegWin.minutesRemaining / 60)}h ${lateRegWin.minutesRemaining % 60}m` : `${lateRegWin.minutesRemaining}m`}
+                            <span className="tag" data-testid="daily-latereg-countdown">
+                                {lateRegWin.estimated ? 'Est. Late Reg Closes In' : 'Late Reg Closes In'} {lateRegWin.minutesRemaining >= 60 ? `${Math.floor(lateRegWin.minutesRemaining / 60)}h ${lateRegWin.minutesRemaining % 60}m` : `${lateRegWin.minutesRemaining}m`}
                             </span>
                         )}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}

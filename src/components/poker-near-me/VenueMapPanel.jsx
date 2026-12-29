@@ -1,4 +1,4 @@
-import { localRows } from '../../lib/poker-near-me/localDiscovery.mjs';
+import { scopedMapRows } from '../../lib/poker-near-me/mapViewport.mjs';
 import { mapPoint, toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { useState, useEffect, useRef, useId, useMemo, useCallback } from 'react';
 import { radiusToZoom } from './pnm-utils';
@@ -86,7 +86,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
   // A state-only location has no coordinates: it filters the list, it is never a pin.
   const userLocation = mapPoint(requestedUserLocation);
   const [viewportVenues, setViewportVenues] = useState(null);
-  const activeVenues = viewportVenues || venues;
+  const activeVenues = useMemo(() => scopedMapRows(viewportVenues || venues, userLocation, radiusMiles), [viewportVenues, venues, userLocation, radiusMiles]);
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const mapSessionRef = useRef(null);
@@ -127,7 +127,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
   const integritySummary = useMemo(() => summarizeVenueIntegrity(activeVenues), [activeVenues]);
   const mappedVenueCount = integritySummary.mapped;
   const baseGeoSignature = venues
-    .map(v => `${v.id || v.name || ''}:${v.latitude || ''},${v.longitude || ''}`)
+    .map(v => `${v.id || v.name || ''}:${v.latitude ?? v.lat ?? ''},${v.longitude ?? v.lng ?? ''}`)
     .sort()
     .join('|');
 
@@ -297,7 +297,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
     const layer = markersLayerRef.current;
     if (!L || !map || !layer) return;
 
-    const validVenues = localRows(activeVenues, userLocation, radiusMiles ?? "any").filter(isVenueMapEligible);
+    const validVenues = activeVenues.filter(isVenueMapEligible);
 
     // Parents recompute the venues array inline on every render, so identity changes alone
     // must not rebuild markers or re-fit bounds — that would yank the viewport out from
@@ -402,7 +402,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         alt: 'Your location map marker',
       })
         .addTo(map)
-        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Your Location' }), { className: 'pnm-popup', maxWidth: 300, closeButton: true });
+        .bindPopup(buildPokerUserLocationPopupHtml({ title: 'Search Center' }), { className: 'pnm-popup', maxWidth: 300, closeButton: true });
       scheduleKeyboardTargetSync();
     }
 

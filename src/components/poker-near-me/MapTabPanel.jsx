@@ -10,6 +10,9 @@ import { MapErrorBoundary } from './VenueMap';
 
 // Helper: identify tour stops — these are MTT venues, NOT cash game venues
 const isTour = (v) => v.venue_type === 'tour_stop' || v.venue_type === 'poker_tour';
+// This is a temporary viewport, separate from persistent filter chips. A
+// symbol keeps coordinates out of the shared localStorage filter record.
+const AREA = Symbol('selectedViewport');
 const MAP_FILTER_OPTIONS = [
     ['cashGames', 'Cash Games'],
     ['tournaments', 'Tournaments'],
@@ -43,10 +46,11 @@ export default function MapTabPanel({
     setIframeModal,
     openVenueModal,
 }) {
-    const boundsFilter = mapFilters?.mapBounds || null;
+    const scope = [userLocation?.lat, userLocation?.lng, filters.radius].join('/');
+    const boundsFilter = mapFilters?.[AREA]?.scope === scope ? mapFilters[AREA].bounds : null;
     const setBoundsFilter = (bounds) => {
         if (typeof setMapFilters === 'function') {
-            setMapFilters((prev) => ({ ...prev, mapBounds: bounds || null }));
+            setMapFilters((prev) => ({ ...prev, mapBounds: null, [AREA]: bounds ? {scope, bounds} : null }));
         }
     };
     // Apply map-specific filter chips:
@@ -57,8 +61,8 @@ export default function MapTabPanel({
         let list = Array.isArray(allVenuesForMap) ? allVenuesForMap : [];
         if (boundsFilter) {
             list = list.filter((v) => {
-                const lat = Number(v?.latitude);
-                const lng = Number(v?.longitude);
+                const lat = Number(v?.latitude ?? v?.lat);
+                const lng = Number(v?.longitude ?? v?.lng);
                 if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
                 return (
                     lat >= boundsFilter.south &&
@@ -86,7 +90,7 @@ export default function MapTabPanel({
         }
         if (mapFilters.lowStakes) {
             // Low stakes chip: tours have no stakes — exclude them
-            list = list.filter(v => !isTour(v) && (v.stakes_cash && v.stakes_cash.some(s => {
+            list = list.filter(v => !isTour(v) && (Array.isArray(v.stakes_cash) && v.stakes_cash.some(s => {
                 const match = String(s).match(/\$?(\d+)/);
                 return match && parseInt(match[1], 10) <= 2;
             })));
@@ -129,6 +133,7 @@ export default function MapTabPanel({
                     <MapErrorBoundary>
                         <VenueMap
                             key="map-tab-main"
+                            rememberView
                             venues={filteredVenues}
                             userLocation={userLocation}
                             centerLocation={mapCenter}
@@ -139,8 +144,8 @@ export default function MapTabPanel({
                             mapEyebrow={userLocation ? 'Within ' + filters.radius + ' mi' : 'Choose A Location'}
                             mapTitle="Poker Discovery Map"
                             mapDetail={boundsFilter
-                                ? `${filteredVenues.length} venues in selected map area`
-                                : `${filteredVenues.length} filtered locations · drag to explore`}
+                                ? `${filteredVenues.length} listings in selected map area`
+                                : `${filteredVenues.length} matching listings · drag to explore`}
                             mapControls={(
                                 <>
                                     {boundsFilter && (

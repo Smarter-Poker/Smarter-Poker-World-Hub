@@ -175,7 +175,7 @@ test('lobby lists published stakes without guessing live tables or pairing unrel
   assert.deepEqual(cashPicks([room], '')[0], {room, labels:room.stakes_cash, status:'Listed'});
   assert.equal(cashPicks([room], 'PLO').length, 0);
   assert.equal(cashPicks([room], 'Rivers').length, 0);
-  const live_data = {games:[{canonical:{canonicalLabel:'$2/$5 NLH'}}],data_mode:'estimated',live_count_known:true,tables_running:2};
+  const live_data = {last_updated:new Date().toISOString(),games:[{tables_running:2,canonical:{canonicalLabel:'$2/$5 NLH'}}],data_mode:'estimated',live_count_known:true,tables_running:2};
   assert.equal(cashPicks([{...room,live_data}], 'NLH')[0].status, 'Approx. 2');
   assert.equal(cashPicks([{...room,live_data:{...live_data,is_stale:true}}], '')[0].status,'Listed');
   assert.equal(cashPicks([{...room,live_data:{...live_data,data_mode:'live'}}], '')[0].status,'2 Live');

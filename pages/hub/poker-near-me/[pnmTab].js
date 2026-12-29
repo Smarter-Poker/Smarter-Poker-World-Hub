@@ -1683,6 +1683,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     gpsStateRef.current = point.state || '';
     setGpsError(null);
     setUserLocation(point);
+    setFilters(prev => ({...prev,radius:point.radius}));
     setGpsLocationLabel(point.label);
     setHasSearched(true);
   }, filters.radius);

@@ -43,7 +43,7 @@ function venueLink(room) {
 }
 
 export default function LobbyOverlay({
-  manual, onPin, onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
+  areaReady = true, previewAt, manual, onPin, onPodSelect, liveGps, gpsLoading, onGpsClick, gpsError, locationCity, locationState,
   onManualLocation, savedLocation, savedLocationCity, onUseSavedLocation,
   onSearchBarClick, searchQuery, radius = 50, onRadiusChange, center, tournaments = [], rooms = [], status, roomsLoading, roomsError, onRetry, onClearSearch,
 }) {
@@ -52,10 +52,21 @@ export default function LobbyOverlay({
   const nearby = center ? localRows(rooms, center, radius)
     .sort((a,b) => milesFrom(center,a) - milesFrom(center,b)) : [];
   const distance = row => milesFrom(center,row).toFixed(row.is_home_game || row.venue_type === 'home_game' ? 0 : 1) + ' Mi';
-  const cash = cashPicks(nearby, searchQuery);
-  const picks = React.useMemo(() => upcomingPicks(events, searchQuery), [events, searchQuery]);
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    if (!center || typeof document === 'undefined') return;
+    const tick = () => { if (!document.hidden) setNow(Date.now()); };
+    tick();
+    const timer = setInterval(tick, 30000);
+    document.addEventListener('visibilitychange',tick);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange',tick); };
+  }, [center]);
+  const cash = cashPicks(nearby, searchQuery, now);
+  const picks = React.useMemo(() => upcomingPicks(events, searchQuery, now), [events, searchQuery, now]);
+  const expandTo = [10,25,50,100,150].find(value => value > Number(radius));
   const venues = nearby.filter(room => !searchQuery || [room.name, room.city, room.state].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const shortcuts = [['livegames','Cash',0],['calendar','Tournaments',1],['nearme','Venues',2]];
+  if (!areaReady) return <div className={styles.loading} role="status">Loading Nearby Poker…</div>;
   return (
     <div className="pnm-nearby">
       <div className="pnm-location-bar">
@@ -83,24 +94,30 @@ export default function LobbyOverlay({
         <strong>{gpsLoading ? 'Finding Games…' : 'Find Nearby Poker'}</strong>
         Use GPS Or Choose A City Above
       </button> : <>
+        {previewAt && <p role="status" className={styles.preview}>Saved Listings · {new Date(previewAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} · {roomsError || status === 'error' ? 'Offline Copy' : 'Refreshing'}</p>}
         <h2>Cash Games <a href="/hub/poker-near-me/live-games">All Cash</a></h2>
         {cash.slice(0,2).map(({room, labels, status: report}) =>
           <a className="pnm-pick pnm-game" key={room.id} href={venueLink(room)}>
             <PokerIdentityMark src={getVenueLogoUrl(room)} name={room.name} size={44}/>
             <span><strong>{labels.slice(0,2).join(' · ')}</strong>{room.name}</span>
-            <span className="pnm-facts"><b>{distance(room)}</b>{report}</span>
+            <span className="pnm-facts"><b>{distance(room)}</b>{report}
+              {report !== 'Listed' && <small style={{display:"block"}}>{Math.max(0,Math.floor((now-Date.parse(room.live_data.last_activity_updated || room.live_data.last_updated))/60000))} Min Ago</small>}</span>
           </a>)}
         {(!cash.length || roomsError) && <p role="status">{roomsLoading ? 'Checking Nearby Rooms…' : roomsError ? 'Cash Listings Unavailable' : 'No Matching Cash Listings Within '+radius+' Mi'}</p>}
         <h2>Next Tournaments <a href="/hub/events-calendar">Calendar</a></h2>
-        {picks.slice(0,3).map(({row, date, time}) =>
+        {picks.slice(0,3).map(({row, date, time, at}) =>
           <a key={row.id || [row.venue_id,date,time,row.tournament_name].join('-')} className="pnm-pick pnm-game"
             href={row.venue_id && !row.is_home_game ? '/hub/venues/'+encodeURIComponent(row.venue_slug || row.venue_id) : '/hub/events-calendar'}>
             <PokerIdentityMark src={getVenueLogoUrl(row)} name={row.venue_name} size={44}/>
             <span><strong>{Number(row.buy_in) > 0 && !String(row.tournament_name || '').includes('$'+row.buy_in) ? '$'+row.buy_in+' ' : ''}{row.tournament_name || row.game_type || 'Tournament'}</strong>
               {row.venue_name} · {distance(row)}</span>
-            <span className="pnm-facts"><b>{time}</b>{date}</span>
+            <span className="pnm-facts"><b>{time}</b>{at-now <= 7200000 ? 'In ' + Math.ceil((at-now)/60000) + ' Min' : date}</span>
           </a>)}
         {(!picks.length || status === 'error') && <p role="status">{status === 'loading' ? 'Checking Today’s Schedule…' : status === 'error' ? 'Schedule Unavailable' : 'No Upcoming Tournaments Within '+radius+' Mi'}</p>}
+        {expandTo && !roomsError && !roomsLoading && status === 'ready' && (!cash.length || !picks.length) &&
+          <button className={styles.expand} type="button" onClick={() => onRadiusChange(expandTo)}>
+            Expand Search To {expandTo} Mi
+          </button>}
         {(roomsError || status === 'error') && <button type="button" onClick={onRetry}>Retry Listings</button>}
         <h2>Closest Venues <a href="/hub/poker-near-me/map" data-tutorial="map"><DiscoveryArt index={5}/> Map</a></h2>
         {venues.slice(0,4).map(room => <a key={room.id} className="pnm-pick" href={venueLink(room)}>

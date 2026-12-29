@@ -81,7 +81,7 @@ import {
 
 // Dynamic import — 2D lobby background (client-only, no SSR)
 import LobbyOverlay from '../../../src/components/poker-near-me/lobby/LobbyOverlay';
-import { scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
+import { previewTime, loadPreview, storePreview, scheduleRows, upcomingPicks } from '../../../src/lib/poker-near-me/lobbyGames.mjs';
 import useOriginPicker from '../../../src/components/poker-near-me/useOriginPicker';
 import { manualOnly, manualArea } from '../../../src/lib/poker-near-me/manualOrigin.mjs';
 import { useTravelGps } from '../../../src/lib/poker-near-me/useTravelGps';
@@ -363,6 +363,14 @@ export default function PokerNearMeLobby() {
   const [seriesLoaded, setSeriesLoaded] = useState(false);
   const [weekLoading, setWeekLoading] = useState(false);
   const [lobbySchedule, setLobbySchedule] = useState([]);
+  const [areaReady, setAreaReady] = useState(false);
+  const [venueBatch, setVenueBatch] = useState(null);
+  const [eventBatch, setEventBatch] = useState(null);
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (manualOnly()) setPreview(loadPreview(manualArea()));
+    setAreaReady(true);
+  }, []);
   const [dailyTournaments, setDailyTournaments] = useState([]);
   const [podSearchVenues, setPodSearchVenues] = useState(null);
   const [podHomeGames, setPodHomeGames] = useState(null);
@@ -623,6 +631,9 @@ export default function PokerNearMeLobby() {
         setVenues(prev => [...prev, ...newVenues]);
       } else {
         setVenues(newVenues);
+        setVenueBatch(activeLoc && manualOnly() && !query && !gameParam && !activeFilters.venueType &&
+          (!activeFilters.selectedState || activeFilters.selectedState === 'all') ?
+          {lat:activeLoc.lat,lng:activeLoc.lng,radius:Number(activeFilters.radius || 50),at:Date.now(),rows:newVenues} : null);
         // This request now defines the visible list — it is not one of the wide
         // GPS/pod fetches, so the refresh path must stop replaying those.
         wideVenueFetchRef.current = null;
@@ -758,6 +769,20 @@ export default function PokerNearMeLobby() {
   }, [userLocation]);
 
   const nearbyRadius = Number(filters.radius || filters.nmRadius) || 50;
+  // Cache only successful default-area results. A preview never enters the
+  // canonical venue array, live feed, analytics or pagination.
+  const previewMatches = preview && preview.stamp === userLocation?.stamp &&
+    preview.radius === nearbyRadius && !searchQuery && !activePod;
+  const previewRooms = previewMatches && preview.rooms.length > 0 && (loading || fetchError) && !venues.length;
+  const previewEvents = previewMatches && preview.events.length > 0 && dailyCountStatus !== 'ready' && !lobbySchedule.length;
+  useEffect(() => {
+    if (!manualOnly() || !userLocation || activePod || searchQuery || loading || fetchError ||
+        weekLoading || dailyCountStatus !== 'ready') return;
+    const area = manualArea();
+    const at = previewTime(area,venueBatch,eventBatch);
+    if (at && area.radius === nearbyRadius && userLocation.lat === area.lat && userLocation.lng === area.lng)
+      storePreview(area,venueBatch.rows,lobbySchedule,at);
+  }, [userLocation,activePod,searchQuery,loading,fetchError,weekLoading,dailyCountStatus,nearbyRadius,venueBatch,eventBatch,lobbySchedule]);
   const fetchDaily = useCallback(async (dayFilter = '') => {
     const currentSeq = ++fetchDailySeqRef.current;
     setWeekLoading(false);
@@ -774,6 +799,7 @@ export default function PokerNearMeLobby() {
       const todayRows = scheduleRows(data);
       setDailyTournaments(todayRows);
       if (!dayFilter) {
+        setEventBatch({lat:userLocation.lat,lng:userLocation.lng,radius:nearbyRadius,at:Date.now()});
         setLobbySchedule(todayRows);
         // Today's complete schedule includes single-day sources missing from the
         // weekly feed. Add only later dates when today's next starts run short.
@@ -816,6 +842,7 @@ export default function PokerNearMeLobby() {
 
   useEffect(() => {
     setDailyTournaments([]);
+    setEventBatch(null);
     setLobbySchedule([]);
     setDailyCountStatus('loading');
     fetchDaily();
@@ -1477,6 +1504,7 @@ export default function PokerNearMeLobby() {
     setGpsError(null);
     setUserLocation(point);
     setGpsActive(true);
+    setFilters(prev => ({...prev,radius:point.radius,nmRadius:String(point.radius)}));
     setLocationCity(point.label);
     setLocationState(point.state || '');
     setSortBy('distance');
@@ -1611,7 +1639,7 @@ export default function PokerNearMeLobby() {
       const point = savedDiscovery();
       if (!point) return;
       gpsAutoRef.current = true;
-      setUserLocation(point);
+      setUserLocation({...point,stamp:manualArea()?.time});
       setGpsActive(true);
       setLocationCity(city);
       setLocationState(state || '');
@@ -2633,8 +2661,10 @@ export default function PokerNearMeLobby() {
           <LobbyOverlay
             onPodSelect={handlePodClick}
             center={userLocation}
-            tournaments={lobbySchedule}
-            rooms={venues}
+            areaReady={areaReady}
+            previewAt={previewRooms || previewEvents ? preview.at : null}
+            tournaments={previewEvents ? preview.events : lobbySchedule}
+            rooms={previewRooms ? preview.rooms : venues}
             roomsLoading={loading}
             roomsError={fetchError}
             onClearSearch={() => setSearchQuery('')}
