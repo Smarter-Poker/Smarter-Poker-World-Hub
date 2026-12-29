@@ -27,8 +27,17 @@ function normalizedPart(value) {
     .trim();
 }
 
+// A tour or series profile can carry a mailing address or headquarters.
+// Only its individual, resolved stops can represent playable locations.
+export function isScheduleProfile(venue) {
+  const type = String(venue?.venue_type || '').trim().toLowerCase();
+  return type === 'tour' || type === 'series';
+}
+
 export function venueLocationState(venue) {
   const supplied = venue?.location_quality?.status;
+  // Previously cached profiles may still say verified or border.
+  if (isScheduleProfile(venue) && !['conflict', 'missing'].includes(supplied)) return 'unverified';
   if (VALID_LOCATION_STATES.has(supplied)) return supplied;
   if (venue?.venue_type === 'home_game') return 'approximate';
   const latitude = coordinate(venue?.latitude ?? venue?.lat);
@@ -37,6 +46,7 @@ export function venueLocationState(venue) {
 }
 
 export function isVenueMapEligible(venue) {
+  if (isScheduleProfile(venue)) return false;
   const latitude = coordinate(venue?.latitude ?? venue?.lat);
   const longitude = coordinate(venue?.longitude ?? venue?.lng);
   if (latitude === null || longitude === null) return false;

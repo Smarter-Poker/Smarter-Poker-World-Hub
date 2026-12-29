@@ -110,3 +110,16 @@ test('published hours remain readable, conditional play stays unknown and Texas 
   check(canton,0,840,'open');
   assert.doesNotMatch(contacts,/\b(?:last_verified_at|last_scraped|schedule_last_scraped_at|scrape_status|logo_url)\s*=/);
 });
+
+test('midnight starts and door times never imply an unverified daily closing time', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229082605_pnm_local_poker_desk_hours.sql',import.meta.url),'utf8');
+  const hoursFor = id => room(sql.split('(' + id + ', ')[1].split('\n')[0].split("'").at(-2));
+  check(hoursFor(2862),4,0,'open');
+  check(hoursFor(2862),0,1350,'open_24h');
+  check(hoursFor(2862),1,179,'closing_soon');
+  check(hoursFor(2862),1,180,'closed');
+  check(hoursFor(3032),0,210,'closing_soon');
+  check(hoursFor(3032),1,90,'unknown');
+  check(hoursFor(2870),0,121,'closed');
+  for (const id of [2850,2953,3362,3078]) check(hoursFor(id),6,720,'unknown');
+});

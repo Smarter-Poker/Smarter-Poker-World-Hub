@@ -68,6 +68,28 @@ test('state polygons hold contradictory venue coordinates out of maps', () => {
   assert.equal(assessVenueLocation({ state: 'NV' }).status, 'missing');
 });
 
+test('a tour or series headquarters never becomes a verified room, even from a cached pin', () => {
+  const point = { city: 'Las Vegas', state: 'NV', latitude: 36.1238, longitude: -115.1683 };
+  const profiles = ['tour', 'series', ' TOUR '].map((venue_type, id) => ({
+    ...point, id, venue_type, location_quality: { status: id ? 'verified' : 'border', mappable: true },
+  }));
+  for (const profile of profiles) {
+    assert.deepEqual(assessVenueLocation(profile), {
+      status: 'unverified', mappable: false, reason: 'traveling_entity',
+    });
+    assert.equal(isVenueMapEligible(profile), false);
+    assert.equal(isVenueMapEligible({ ...profile, location_quality: undefined }), false);
+  }
+  const cached = summarizeVenueIntegrity(profiles);
+  assert.equal(cached.verified, 0);
+  assert.equal(cached.mapped, 0);
+  for (const venue_type of ['tour_stop', 'casino', 'charity']) {
+    const venue = { ...point, venue_type };
+    assert.equal(assessVenueLocation(venue).status, 'verified');
+    assert.equal(isVenueMapEligible(venue), true);
+  }
+});
+
 test('foreign and traveling identities cannot masquerade as fixed US map venues', () => {
   assert.deepEqual(assessVenueLocation({
     name: 'Club Montmartre',

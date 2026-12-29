@@ -625,10 +625,8 @@ export default async function handler(req, res) {
 
           tours = tours.map(tour => {
               const upcoming = seriesByTour[tour.tour_code] || [];
-              const fallbackStopCount = Array.isArray(tour.stops_2026) && tour.stops_2026.length > 0
-                  ? tour.stops_2026.length
-                  : (Array.isArray(tour.series_2026) ? tour.series_2026.length : 0);
-              const upcomingTotal = upcoming.length > 0 ? upcoming.length : fallbackStopCount;
+              // An empty upcoming window is meaningful even when historical editions exist.
+              const upcomingTotal = upcoming.length;
               if (include_series === 'true') {
                   return {
                       ...tour,

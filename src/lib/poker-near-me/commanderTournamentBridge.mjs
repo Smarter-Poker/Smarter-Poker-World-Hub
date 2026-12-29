@@ -112,7 +112,7 @@ export function mapCommanderTournamentRow(row, venue) {
     state: venue.state || null,
     latitude: venue.latitude ?? null,
     longitude: venue.longitude ?? null,
-    logo_url: venue.logo_url || venue.profile_photo_url || null,
+    logo_url: venue.logo_url || null,
     venueType: venue.venue_type || 'poker_club',
     timezone: tz,
     venue_timezone: tz,
@@ -211,7 +211,7 @@ export async function fetchCommanderTournamentsForPnm(supabase, {
     for (let i = 0; i < distinctVenueIds.length; i += 200) {
       let vq = supabase
         .from('poker_venues')
-        .select('id, name, slug, city, state, latitude, longitude, logo_url, profile_photo_url, venue_type, timezone, commander_enabled, is_active, is_suppressed, canonical_venue_id, source, data_quality')
+        .select('id, name, slug, city, state, latitude, longitude, logo_url, venue_type, timezone, commander_enabled, is_active, is_suppressed, canonical_venue_id, source, data_quality')
         // in-list: bounded chunk of <= 200 distinct venue IDs
         .in('id', distinctVenueIds.slice(i, i + 200))
         .eq('is_active', true);

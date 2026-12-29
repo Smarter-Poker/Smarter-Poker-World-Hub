@@ -34,7 +34,7 @@ test('daily schedules use complete paged queries, state-first filtering, and tru
   assert.match(api, /from\('poker_venues'\)/);
   assert.match(api, /query\.in\('venue_id', stateVenueIds\)/);
   assert.match(api, /fetchAllDailyTournamentRows\(\(\) => buildTournamentQuery\('dated'\)\)/);
-  assert.match(api, /fetchAllDailyTournamentRows\(\(\) => buildTournamentQuery\('recurring'\)\)/);
+  assert.doesNotMatch(api, /fetchAllDailyTournamentRows\(\(\) => buildTournamentQuery\('recurring'\)\)/);
   assert.match(api, /order\('id', \{ ascending: true \}\)/);
   assert.match(api, /rowsScanned: scheduleResult\.rows\.length/);
   assert.doesNotMatch(api, /fetchCeiling/);

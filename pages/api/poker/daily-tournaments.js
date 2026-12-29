@@ -3,7 +3,7 @@ import { locationQuery, localRows } from '../../../src/lib/poker-near-me/localDi
  * Daily Tournaments API
  *
  * Source: venue_daily_tournaments table (several hundred venues, several thousand served rows)
- * Live-scraped data by tournament-schedule-daemon (72h cycle)
+ * Live-scraped data by tournament-schedule-daemon (24h cycle)
  *
  * Endpoints:
  *   GET /api/poker/daily-tournaments - Get daily tournament schedules
