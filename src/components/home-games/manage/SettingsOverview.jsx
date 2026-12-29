@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { holidayRange, saveTemplate, readTemplates, gameDefaults, previousCashGame, defaultSnapshot, undoSnapshot, readSnapshot, recoverableChoices, interruptedChoices, changesFor, roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
+import { roomClock, holidayRange, saveTemplate, readTemplates, gameDefaults, previousCashGame, defaultSnapshot, undoSnapshot, readSnapshot, recoverableChoices, interruptedChoices, changesFor, roomHealth, impactSummary, historyLines, canShareGame, listingPreview, publicSeatSummary, restorableSettings, settingEffects, fields } from '../../../lib/home-games/hostSettings.mjs';
 import { gamesAhead, nextGame, gameStart } from '../../../lib/home-games/playerSchedule.mjs';
-import { scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
+import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
 import styles from './SettingsOverview.module.css';
 function dateLabel(game, zone) {
   const at = gameStart(game, zone);
@@ -161,13 +161,13 @@ export default function SettingsOverview({group, events, members, ownerActions, 
   const checks = [
     [!!group.name && !!group.description,'Profile','hg-setting-description'],
     [!!group.default_game_type && !!group.max_players,'Game Defaults','hg-setting-capacity'],
-    [!!group.timezone,'Time Zone','hg-setting-zone'],
+    [roomClock(group,venueTimeZone).ready,'Time Zone','hg-setting-zone'],
     [!!socialPageId,'Social Page','saves'],
     [!!upcoming.length,'Schedule','events'],
   ];
   if (!privateGroup && isGroupOwner) checks.push([listed,'Public Discovery','hg-listing']);
   const effectiveStatus = stale || previewBlocked || listingBusy ? 'Unconfirmed' : status;
-  const health = roomHealth(draft?.base || group,upcoming,members,effectiveStatus,stale,now);
+  const health = roomHealth(draft?.base || group,upcoming,members,effectiveStatus,stale,now,venueTimeZone);
   function visit(target) {
     if (target==='listing') target=isGroupOwner?'hg-listing':'saves';
     if (target==='profile') target='hg-setting-description';

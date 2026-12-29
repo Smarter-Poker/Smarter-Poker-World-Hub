@@ -10,10 +10,16 @@ import { safeCopyToClipboard } from '../../../lib/clipboard';
 import PublicCode from '../PublicListingCode';
 import HomeListing from '../HomeListing';
 import { ExportRoster, TransferGroup } from '../HostTools';
-import { calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
+import { roomClock, changesAutomaticSchedule, calendarView, calendarPatch, resolveConflict, settingEffects, changesFor, confirmedGroup, discoveryState, fields, rebaseDraft, settingsError } from '../../../lib/home-games/hostSettings.mjs';
 import { scheduleTimeZoneForVenue, venueTimeZone } from '../../../lib/poker-near-me/pnmToday.mjs';
 import SettingsOverview, { AutomaticScheduling, ConflictReview, useRoomRecovery } from './SettingsOverview';
 import styles from './SettingsOverview.module.css';
+async function copyRoomValue(value, setCopied, fallback) {
+  if (!value) return;
+  if (!await safeCopyToClipboard(value)) return toast.error(fallback);
+  setCopied(true);
+  setTimeout(() => setCopied(false), 2000);
+}
 export default function SettingsTab({
   id, schedule, group: incoming, history, draft, setDraft, listingDraft, setListingDraft, events, canEdit, stale, socialPageId,
   currentUserId, onGroupSaved, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
@@ -60,6 +66,10 @@ export default function SettingsTab({
   const group = { ...current, ...draft?.values };
   const changes = changesFor(base, draft?.values || {});
   const changed = Object.keys(changes);
+  const clock = roomClock(group, venueTimeZone);
+  const [confirmedDraft, confirmDraft] = useState(null);
+  const reviewClock = clock.mismatch && changesAutomaticSchedule(group,changes);
+  const clockPending = reviewClock && confirmedDraft !== draft;
   const conflict = current.updated_at !== base.updated_at;
   const status = discoveryState(current, listingBusy ? null : listing, pageSlug);
   const editable = canEdit && !stale && !saving && !listingBusy;
@@ -108,6 +118,7 @@ export default function SettingsTab({
     }
     const problem = settingsError(base, changes);
     if (problem) { setNotice(problem); return; }
+    if (clockPending) { setNotice('Confirm The Room Time Zone Before Scheduling.'); return; }
     lock.current = true;
     setSaving(true);
     setNotice('');
@@ -209,18 +220,17 @@ export default function SettingsTab({
           <datalist id="hg-formats">{['NLH','PLO','PLO5','PLO6','PLO8','Big O','HORSE','Stud','Short Deck','Mixed'].map(x=><option key={x} value={x}/>)}</datalist>
         </label>
         <label className="block">Home Game Time Zone
-          <input id="hg-setting-zone" className="cmd-input w-full" list="hg-timezones" value={group.timezone ?? scheduleTimeZoneForVenue(group)} required onChange={e=>edit('timezone',e.target.value)}/>
+          <input id="hg-setting-zone" className="cmd-input w-full" list="hg-timezones" value={group.timezone ?? ''} placeholder={scheduleTimeZoneForVenue(group)} required={group.auto_generate_games === true} onChange={e=>edit('timezone',e.target.value)}/>
           <datalist id="hg-timezones">{(Intl.supportedValuesOf?.('timeZone') || []).map(x=><option key={x} value={x}/>)}</datalist>
         </label>
-        {(() => {
-          const expectedZone = typeof venueTimeZone === 'function' && group?.state ? venueTimeZone({ state: group.state }) : null;
-          const selectedZone = group?.timezone ?? scheduleTimeZoneForVenue(group);
-          return expectedZone && selectedZone && expectedZone !== selectedZone ? (
-            <p role="status" className="text-xs text-[#86DAFF]">
-              The Usual Time Zone For {group.state} Is {expectedZone}. Verify Your Room Clock Before Scheduling.
-            </p>
-          ) : null;
-        })()}
+        {clock.suggested && !clock.ready && <div className="space-y-2">
+          <p role="status" className="text-sm text-[#86DAFF]">
+            The Usual Time Zone For {group.state} Is {clock.suggested}. Verify Your Room Clock Before Scheduling.
+          </p>
+          <button type="button" id="hg-use-area-zone" className="cmd-btn cmd-btn-secondary min-h-11"
+            onClick={()=>edit('timezone',clock.suggested)}>Use {clock.suggested}</button>
+          <p className="text-xs">Review Existing Dates Separately. This Changes The Room Default.</p>
+        </div>}
         {['typical_buyin_min','typical_buyin_max'].map(k=><label key={k} className="block">{fields[k]}
           <input className="cmd-input w-full" type="number" min="0" max="1000000" value={group[k] ?? ''} onChange={e=>edit(k,e.target.value)}/>
         </label>)}
@@ -234,7 +244,8 @@ export default function SettingsTab({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <label className="block">Schedule Cadence
-            <select id="hg-setting-frequency" className="cmd-input w-full" value={group?.frequency || 'weekly'} onChange={e=>edit('frequency',e.target.value)}>
+            <select id="hg-setting-frequency" className="cmd-input w-full" value={group?.frequency || ''} onChange={e=>edit('frequency',e.target.value)}>
+              <option value="" disabled>Choose A Cadence</option>
               <option value="weekly">Weekly</option>
               <option value="biweekly">Every Two Weeks</option>
               <option value="monthly">Monthly</option>
@@ -298,7 +309,12 @@ export default function SettingsTab({
         {draft && <button type="button" disabled={saving} onClick={()=>{forget();setDraft(null);setNotice('');}}>Discard Edits</button>}
         {conflict && <button type="button" disabled={!editable} onClick={review}>Review Latest</button>}
         <button type="button" disabled={saving} onClick={()=>void fetchData()}>Refresh</button>
-        <button type="submit" disabled={!editable || conflict || !!conflicts.length || !changed.length}>Save Settings</button>
+        {reviewClock && <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" id="hg-confirm-room-clock" checked={!clockPending} disabled={!editable || conflict}
+            onChange={e=>{ confirmDraft(e.target.checked ? draft : null); setNotice(''); }}/>
+          <span>Use {group.timezone} For Automatic Games In {group.state}</span>
+        </label>}
+        <button type="submit" disabled={!editable || clockPending || conflict || !!conflicts.length || !changed.length}>Save Settings</button>
         {draft && <div className="w-full">
           {!conflict && editable && <ConflictReview {...{conflicts,current,changes,decide}}/>}
           {!conflict && !conflicts.length && editable && copiedFields.length>0 && <div>
@@ -320,17 +336,7 @@ export default function SettingsTab({
             {group?.invite_code || 'N/A'}
           </code>
           <button
-            onClick={async () => {
-              const code = group?.invite_code;
-              if (!code) return;
-              const ok = await safeCopyToClipboard(code);
-              if (ok) {
-                setCopySuccess(true);
-                setTimeout(() => setCopySuccess(false), 2000);
-              } else {
-                toast.error('Could Not Copy. Select The Code To Copy It.');
-              }
-            }}
+            onClick={()=>copyRoomValue(group.invite_code,setCopySuccess,'Could Not Copy. Select The Code To Copy It.')}
             className="cmd-btn cmd-btn-primary px-4 py-3"
           >
             {copySuccess ? 'Copied!' : 'Copy'}
@@ -362,16 +368,8 @@ export default function SettingsTab({
                   Smarter.Poker/Hub/Home-Games/{pageSlug}
                 </code>
                 <button
-                  onClick={async () => {
-                    const url = `https://smarter.poker/hub/home-games/${pageSlug}`;
-                    const ok = await safeCopyToClipboard(url);
-                    if (ok) {
-                      setPageUrlCopied(true);
-                      setTimeout(() => setPageUrlCopied(false), 2000);
-                    } else {
-                      toast.error(`Couldn't Copy. URL: ${url}`);
-                    }
-                  }}
+                  onClick={()=>copyRoomValue(`https://smarter.poker/hub/home-games/${pageSlug}`,setPageUrlCopied,
+                    'Could Not Copy. Select The Link To Copy It.')}
                   className="cmd-btn cmd-btn-primary px-4 py-3 whitespace-nowrap"
                 >
                   {pageUrlCopied ? 'Copied!' : 'Copy URL'}
