@@ -46,18 +46,27 @@ export const SESSION_CHAIN_REQUIRED_PATHS = new Set(
   TOP_25_MONEY_PAGES.filter((p) => p !== '/')
 );
 
+export const TOOL_SHELL_SESSION_CHAIN_PROBES = [
+  '/tools/rake-calculator',
+  '/tools/push-fold-calculator',
+  '/tools/spr-calculator',
+  '/tools/outs-calculator',
+  '/tools/variance-calculator',
+];
+
 export const NOINDEX_QUERY_PROBES = [
   '/tools/home-game-director?embed=1',
   '/tools/poker-odds-calculator?embed=1',
   '/tools/home-game-kit?print=1',
   '/daily-spot?embed=1',
   '/club-commander/demo?embed=1',
+  '/tools/rake-calculator?embed=1',
 ];
 
 async function run() {
   if (process.argv.includes('--dry-run')) {
     console.log(
-      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes configured.`
+      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes configured.`
     );
     return;
   }
@@ -93,6 +102,19 @@ async function run() {
     );
   }
 
+  // Verify universal ToolPageShell session chaining on representative calculator pages
+  for (const rel of TOOL_SHELL_SESSION_CHAIN_PROBES) {
+    const t0 = Date.now();
+    const res = await fetch(`${BASE}${rel}`, { headers: { 'User-Agent': 'SmarterPokerTop25Audit/1.0' } });
+    const html = await res.text();
+    const ms = Date.now() - t0;
+    const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
+    const hasChain = html.includes('next-step-session-chain');
+    const ok = res.status === 200 && canonCount === 1 && hasChain;
+    if (!ok) failures += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
+  }
+
   // Verify ?embed=1 and ?print=1 emit X-Robots-Tag: noindex, follow for crawl-budget hygiene
   for (const probe of NOINDEX_QUERY_PROBES) {
     const probeRes = await fetch(`${BASE}${probe}`);
@@ -102,7 +124,8 @@ async function run() {
     console.log(`${probeOk ? 'PASS' : 'FAIL'} ${probeRes.status} ${probe} (x-robots-tag=${xRobots || 'MISSING'})`);
   }
 
-  const totalChecks = TOP_25_MONEY_PAGES.length + NOINDEX_QUERY_PROBES.length;
+  const totalChecks =
+    TOP_25_MONEY_PAGES.length + TOOL_SHELL_SESSION_CHAIN_PROBES.length + NOINDEX_QUERY_PROBES.length;
   console.log(`[top-25-money-audit] Summary: ${totalChecks - failures}/${totalChecks} passed.`);
   if (failures > 0) process.exit(1);
 }
