@@ -183,7 +183,7 @@ export default function HostRosterPhase3Tools({ groupId, groupCity = '', groupSt
           <div style={{ fontSize: 12, color: '#cbd5e1' }}>
             {localRequests.slice(0, 5).map((r) => (
               <div key={r.id} style={{ marginBottom: 4 }}>
-                • {r.city}, {r.state} — {r.game_type} ({r.stakes}) on {r.preferred_day}{r.notes ? `: ${r.notes}` : ''}
+                • {r.city}, {r.state} - {r.game_type} ({r.stakes}) on {r.preferred_day}{r.notes ? `: ${r.notes}` : ''}
               </div>
             ))}
           </div>

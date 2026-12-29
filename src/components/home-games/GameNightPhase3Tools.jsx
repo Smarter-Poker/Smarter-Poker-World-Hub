@@ -210,7 +210,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
 
       {quietNow && (
         <div style={{ padding: 8, marginBottom: 12, borderRadius: 8, background: 'rgba(15,39,68,0.8)', border: '1px solid rgba(148,163,184,0.35)', fontSize: 12, color: '#cbd5e1' }}>
-          Quiet Hours Active ({roomTz}, 10 PM – 8 AM): Non-urgent player nudges will be queued until morning.
+          Quiet Hours Active ({roomTz}, 10 PM - 8 AM): Non-urgent player nudges will be queued until morning.
         </div>
       )}
 

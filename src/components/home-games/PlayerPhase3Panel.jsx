@@ -144,7 +144,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
 
       {pendingOffer && offerState?.active && (
         <div style={{ padding: 10, marginBottom: 10, borderRadius: 8, background: 'rgba(2,132,199,0.2)', border: '1px solid #38bdf8' }}>
-          <div style={{ fontWeight: 800, fontSize: 13 }}>Seat Opened For You — {offerState.label}</div>
+          <div style={{ fontWeight: 800, fontSize: 13 }}>Seat Opened For You - {offerState.label}</div>
           <button
             type="button"
             onClick={handleClaimOffer}
