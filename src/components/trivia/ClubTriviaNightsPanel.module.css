@@ -1,0 +1,168 @@
+/* Only the club pane scrolls within the tournament frame. Keep both host
+   controls and the last event above the footer and the active seat dock. */
+.club, body:has(.club) [role="dialog"]:has(:global(.trivia-question-report-note)) {
+    --night-panel: linear-gradient(155deg, #0e2236, #020914 63%, #0a1829);
+    --night-rim: linear-gradient(155deg, #f2f7ff, #445e77 20%, #bdd0e2 43%, #243951 66%, #9ee3ff);
+    --night-action: linear-gradient(#1981ec, #1877f2 22%, #0c4ea9 75%, #1877f2);
+    --night-ink: #f2f7ff;
+    --night-silver: #bdd0e2;
+    --night-type: var(--font-inter), Arial, sans-serif;
+}
+.club {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: min(100%, 880px);
+    min-height: 0;
+    margin: 0 auto;
+    padding: 4px 5px 24px;
+    overflow-y: auto;
+    scroll-padding: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: #445e77 #040d18;
+    font: 500 16px/1.45 var(--night-type);
+    font-variant-numeric: tabular-nums;
+    color: var(--night-ink);
+    background: radial-gradient(ellipse at 50% 0%, #0e2236, #020914 60%);
+    overflow-wrap: anywhere;
+    color-scheme: dark;
+}
+.club *, .club { box-sizing: border-box; min-width: 0; }
+.club > * { flex-shrink: 0; }
+.club h2, .club h3, .club p { margin: 0; text-wrap: pretty; }
+.club h2, .club h3, .header :is(h1,h2) {
+    font: 850 clamp(21px, 5.6vw, 30px)/1.12 var(--night-type);
+    color: white;
+    margin: 0;
+    letter-spacing: -.04em;
+    text-shadow: 0 2px 4px #000;
+}
+.club p, .club :global(.trivia-console-copy) { color: var(--night-silver); font: 550 15px/1.45 var(--night-type); }
+.club :global(.tt-section-head) { align-items: center; flex-wrap: wrap; gap: 6px; }
+.club :global(.tt-section-head) > span { max-width: 100%; flex-shrink: 1; }
+.club :global(.tt-section-head) > strong { font: 800 20px/1.16 var(--night-type); letter-spacing: -.03em; color: white; }
+.club :is([role="tabpanel"],[role="region"],form,details,[data-club-invite-notice],:global(.tc-row)),
+.champion, body:has(.club) [role="dialog"]:has(:global(.trivia-question-report-note)) :is(button,textarea,[data-surface="smarterdesign"]),
+.header, .club [role="dialog"] [data-surface="smarterdesign"],
+.club :is(button:not(:global(.sd-header-help)),input,select,textarea) {
+    border: 2px solid transparent !important;
+    border-image: none !important;
+    border-radius: 14px !important;
+    background: var(--night-panel) padding-box, var(--night-rim) border-box !important;
+    box-shadow: inset 0 2px 6px rgba(134,218,255,.25), inset 0 -3px 7px rgba(0,0,0,.66), 0 7px 14px rgba(0,0,0,.5);
+}
+.header {
+    --sd-help-border: 2px;
+    --sd-help-rim: 2px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 48px 6px 8px;
+    background:
+        linear-gradient(to left,transparent 0,rgba(4,13,24,.5) 96px,#0a1829 118px,#0e2236 100%) padding-box,
+        url('/images/smarterdesign/headers/training-tournaments-scene.webp') right center / auto 100% no-repeat padding-box,
+        var(--night-rim) border-box !important;
+}
+.header > img { width: clamp(42px, 11vw, 58px); height: auto; border-radius: 50%; box-shadow: 0 2px 8px black; }
+.header :is(h1,h2) { font-size: clamp(18px, 5vw, 28px); }
+.intro { display: grid; align-items: center; gap: 10px; }
+.hero, .calendar, .podium, .medal, .chips, .buzzer, .clock, .club [data-night-status]::before {
+    display: block;
+    pointer-events: none;
+    background-image: url('/images/trivia/club-nights.webp');
+    background-repeat: no-repeat;
+}
+.hero { width: 100%; aspect-ratio: 1254/555; background-size: 100% auto; border-radius: 14px; }
+.headline { text-align: center; }
+.headline h2 { font-size: clamp(25px, 7vw, 36px); }
+.headline p { font-size: 16px; margin-top: 5px; font-weight: 650; }
+.club button:not(:global(.sd-header-help)), .club summary {
+    font: 750 15px/1.2 var(--night-type) !important;
+    letter-spacing: -.015em !important;
+    color: white !important;
+    white-space: normal;
+    text-shadow: 0 2px 3px rgba(0,0,0,.6);
+    cursor: pointer;
+    min-height: 48px;
+    max-width: 100%;
+    padding: 10px 12px;
+    touch-action: manipulation;
+}
+.club button:disabled { opacity: .58; cursor: not-allowed; }
+.club :is(button,summary,input,textarea,select):focus-visible { outline: 2px solid #86daff !important; outline-offset: 2px; }
+.club :is(.welcome button,button[data-ink="green"],button[aria-pressed="true"],:global(.selected),[role="dialog"] button[data-ink="blue"]) {
+    background: var(--night-action) padding-box, var(--night-rim) border-box !important;
+    border-color: #9ee3ff !important;
+    box-shadow: inset 0 1px 6px white, 0 0 12px rgba(25,129,236,.67);
+}
+.tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(6px,1.6vw,14px); }
+.club .tabs button[role="tab"] {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    place-items: center;
+    gap: 4px;
+    padding: 5px 3px 9px;
+    text-wrap: balance;
+    font-size: clamp(13px, 3.7vw, 20px) !important;
+    line-height: 1.1 !important;
+}
+.club .tabs button[aria-selected="true"] {
+    background: radial-gradient(ellipse at 50% 108%,#45adff,#0c4ea9 20%,#0a1829 52%,#243951) !important;
+    border-color: #9ee3ff !important;
+    box-shadow: inset 0 0 12px #1981ec, 0 0 12px rgba(25,129,236,.55);
+}
+.calendar, .podium, .medal, .chips, .buzzer, .clock, .club [data-night-status]::before {
+    width: min(100%,165px);
+    aspect-ratio: 418/322;
+    background-size: 300% auto;
+    mix-blend-mode: screen;
+}
+.calendar { background-position: 0 60%; }
+.podium { background-position: 50% 60%; }
+.medal { background-position: 100% 60%; }
+.chips { background-position: 0 95%; }
+.buzzer { background-position: 50% 95%; }
+.clock { background-position: 100% 95%; }
+.club .welcome, .stats { display: grid; grid-template-columns: 1fr 36%; align-items: center; gap: 10px; }
+.club .welcome, .tools { padding: clamp(12px, 3vw, 20px); }
+.welcome p, .stats p { margin-top: 6px; }
+.club .welcome button { grid-column: 1/-1; font-size: clamp(17px,4.6vw,22px) !important; width: 100%; min-height: 54px; }
+.stats span { order: 1; justify-self: end; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.actions > * { flex: 1 1 155px; }
+.club form :is(select,input), .club textarea { font: 600 16px/1.25 var(--night-type) !important; width: 100%; max-width: 100%; }
+.champion { padding: 10px 12px; }
+.club form :global(.tt-section-head) h3 { font: 800 18px/1.15 var(--night-type); color: white; }
+.club form label { font-size: 14px !important; }
+.club :global(.tc-rows) { margin: 0; padding: 0; list-style: none; }
+.club [data-night-status] { display: grid !important; grid-template-columns: minmax(0,1fr) min(24%,128px); }
+.club [data-night-status]::before { content: ''; grid-area: 1/2/4/3; align-self: center; background-position: 100% 95%; }
+.club [data-night-status="live"]::before { background-position: 50% 95%; }
+.club [data-night-status="settled"]::before { background-position: 100% 60%; }
+.club [data-night-status] > div { grid-column: 1; }
+.club [data-night-status] > div:last-child { grid-column: 1/-1; }
+.club [data-night-status] > div:last-child > div { width: 100%; }
+.club [data-night-status] button { flex: 1 1 122px; }
+.club [data-night-status] strong { font: 800 19px/1.17 var(--night-type) !important; color: white !important; }
+.club [data-invited-match] { border-color: #86daff !important; }
+.club [role="tabpanel"] :global(.tc-row) { flex-direction: column; align-items: flex-start !important; }
+.club [role="tabpanel"] :global(.tc-row):first-child { border-color: #86daff !important; }
+.club :is(:global(.tc-ink--green),:global(.tc-ink--blue)) { color: #86daff !important; }
+.club [role="region"] { scroll-margin-top: 12px; }
+.club details { padding: 8px; }
+.club summary { align-content: center; }
+.help { display: grid; gap: 12px; }
+@media (min-width: 740px) {
+    .intro { grid-template-columns: 54% minmax(0,1fr); }
+    .tabs button { width: 100%; }
+    .club .welcome { grid-template-columns: 1fr 22%; }
+    .club [data-night-status] button { flex-basis: 180px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .club button:not(:global(.sd-header-help)) { transition: transform .18s, filter .18s, box-shadow .18s; }
+    .club button:not(:global(.sd-header-help)):enabled:focus-visible { filter: brightness(1.14); }
+    .club button:not(:global(.sd-header-help)):enabled:active { transform: scale(.975); }
+    .hero, .club [role="tabpanel"], .club [role="region"] { animation: reveal .32s ease-out; }
+    @keyframes reveal { from { opacity: .4; transform: translateY(6px); } }
+}
