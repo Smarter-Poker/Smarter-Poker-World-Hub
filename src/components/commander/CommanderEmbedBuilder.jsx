@@ -63,7 +63,7 @@ export default function CommanderEmbedBuilder() {
         Select Your State And Optional City To Generate A Zero-Cookie Live Tournament &amp; Schedule Iframe For Your Poker Room Website.
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 14, marginBottom: 16 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: '#A9BDD1' }}>
           <span>Select State</span>
           <select

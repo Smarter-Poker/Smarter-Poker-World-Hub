@@ -451,6 +451,66 @@ export function normalizePromo1099MiscYtd(rawPromo, fallbackYear) {
   const progressPct = Math.min(100, Math.max(0, Math.round((totalUsd / thresholdUsd) * 1000) / 10));
   const remainingUsd = Math.max(0, Math.round((thresholdUsd - totalUsd) * 100) / 100);
 
+  const venues = [];
+  if (Array.isArray(src.venues)) {
+    src.venues.forEach((rawVenue, idx) => {
+      if (!rawVenue || typeof rawVenue !== 'object' || Array.isArray(rawVenue)) return;
+      const cleaned = { ...rawVenue };
+      for (const secretKey of SENSITIVE_TIN_KEYS) {
+        delete cleaned[secretKey];
+      }
+      const venueThresholdCentsRaw = Number(cleaned.threshold_cents);
+      const venueThresholdUsdRaw = Number(cleaned.threshold_usd);
+      const venueThresholdUsd =
+        Number.isFinite(venueThresholdCentsRaw) && venueThresholdCentsRaw > 0
+          ? venueThresholdCentsRaw / 100
+          : Number.isFinite(venueThresholdUsdRaw) && venueThresholdUsdRaw > 0
+            ? venueThresholdUsdRaw
+            : thresholdUsd;
+      const venueThresholdCents = Math.round(venueThresholdUsd * 100);
+
+      let venueYtdUsd = 0;
+      if (cleaned.ytd_cents !== undefined && cleaned.ytd_cents !== null && Number.isFinite(Number(cleaned.ytd_cents))) {
+        venueYtdUsd = Math.max(0, Number(cleaned.ytd_cents) / 100);
+      } else if (cleaned.total_cents !== undefined && cleaned.total_cents !== null && Number.isFinite(Number(cleaned.total_cents))) {
+        venueYtdUsd = Math.max(0, Number(cleaned.total_cents) / 100);
+      } else if (cleaned.ytd_usd !== undefined && cleaned.ytd_usd !== null && Number.isFinite(Number(cleaned.ytd_usd))) {
+        venueYtdUsd = Math.max(0, Number(cleaned.ytd_usd));
+      } else if (cleaned.total_usd !== undefined && cleaned.total_usd !== null && Number.isFinite(Number(cleaned.total_usd))) {
+        venueYtdUsd = Math.max(0, Number(cleaned.total_usd));
+      }
+      venueYtdUsd = Math.round(venueYtdUsd * 100) / 100;
+      const venueYtdCents = Math.round(venueYtdUsd * 100);
+      const venueTinOnFile = Boolean(cleaned.tin_on_file ?? cleaned.w9_on_file);
+      const requires1099Misc =
+        cleaned.requires_1099_misc !== undefined && cleaned.requires_1099_misc !== null
+          ? Boolean(cleaned.requires_1099_misc)
+          : venueYtdCents >= venueThresholdCents;
+      const venueIdVal = cleaned.venue_id ?? cleaned.id ?? `venue-${idx + 1}`;
+      const venueNameVal = sanitizeTaxAscii(
+        cleaned.venue_name || cleaned.name || `Venue ${venueIdVal}`
+      );
+
+      const safeVenueRow = {
+        venue_id: venueIdVal,
+        venue_name: venueNameVal,
+        ytd_cents: venueYtdCents,
+        ytd_usd: venueYtdUsd,
+        threshold_cents: venueThresholdCents,
+        threshold_usd: venueThresholdUsd,
+        requires_1099_misc: requires1099Misc,
+        tin_on_file: venueTinOnFile,
+        w9_badge_label: venueTinOnFile
+          ? 'W-9 Verified On File'
+          : 'W-9 Required At Cage Before $600 Payout',
+      };
+      for (const secretKey of SENSITIVE_TIN_KEYS) {
+        delete safeVenueRow[secretKey];
+      }
+      venues.push(safeVenueRow);
+    });
+  }
+
   return {
     year: Number(src.year ?? fallbackYear) || fallbackYear,
     total_usd: totalUsd,
@@ -465,6 +525,7 @@ export function normalizePromo1099MiscYtd(rawPromo, fallbackYear) {
       ? 'W-9 Verified On File'
       : 'W-9 Required At Cage Before $600 Payout',
     breakdown,
+    venues,
   };
 }
 
@@ -1485,6 +1546,60 @@ export default function PlayerTaxCenterPage() {
                           <p data-testid="promo-1099-empty-state" className="text-xs text-[#9FB3C8]">
                             {tr('tax_1099_empty', `No Reportable Promotional Awards Recorded In ${promo.year} Yet.`)}
                           </p>
+                        )}
+
+                        {/* Per-Venue 1099-MISC YTD & W-9 Status Breakdown (P9-16) */}
+                        {Array.isArray(promo.venues) && promo.venues.length > 0 && (
+                          <div
+                            data-testid="promo-1099-per-venue-breakdown"
+                            className="pt-2 border-t border-[#445E77]/60 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <h3 className="text-xs font-bold uppercase tracking-wide text-[#BDD0E2]">
+                                Per-Venue 1099-MISC Payer Threshold &amp; W-9 Status
+                              </h3>
+                              <span className="text-[11px] text-[#9FB3C8]">
+                                IRS $600.00 Threshold Tracked Per Payer Venue
+                              </span>
+                            </div>
+                            <div className="space-y-2">
+                              {promo.venues.map((vRow) => (
+                                <div
+                                  key={String(vRow.venue_id)}
+                                  data-testid={`promo-1099-venue-row-${vRow.venue_id}`}
+                                  className="cmd-inset rounded-xl p-3 flex items-center justify-between gap-3 flex-wrap"
+                                >
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="text-xs font-bold text-[#F2F7FF] truncate">
+                                      {vRow.venue_name}
+                                    </div>
+                                    <div className="text-[11px] text-[#9FB3C8]">
+                                      {vRow.requires_1099_misc
+                                        ? `${formatUsd(vRow.threshold_usd)} 1099-MISC Threshold Reached`
+                                        : `${formatUsd(Math.max(0, vRow.threshold_usd - vRow.ytd_usd))} Below ${formatUsd(vRow.threshold_usd)} Threshold`}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                                    <span className="text-sm font-extrabold text-[#F2F7FF] tabular-nums">
+                                      {formatUsd(vRow.ytd_usd)}
+                                    </span>
+                                    <span
+                                      data-testid={`promo-1099-venue-w9-${vRow.venue_id}`}
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                        vRow.tin_on_file
+                                          ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                                          : vRow.requires_1099_misc
+                                            ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-[#EF4444]'
+                                            : 'bg-[#1054AE]/25 border-[#1054AE] text-[#F2F7FF]'
+                                      }`}
+                                    >
+                                      {vRow.tin_on_file ? 'W-9 Verified On File' : 'W-9 Required At Cage'}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
                         )}
                       </div>
                     </section>

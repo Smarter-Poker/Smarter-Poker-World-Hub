@@ -284,6 +284,7 @@ export default function TournamentOverviewPage() {
                     <TournamentLiveMediaCard
                       tournamentId={cleanId}
                       tournamentName={eventTitle}
+                      t={t}
                     />
                   </div>
                 )}

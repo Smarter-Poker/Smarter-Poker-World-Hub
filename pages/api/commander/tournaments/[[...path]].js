@@ -33,6 +33,14 @@ const UPSTREAM_TIMEOUT_MS = 10_000;
 const SEGMENT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 export default async function handler(req, res) {
+  const existingCacheControl = typeof res.getHeader === 'function'
+    ? res.getHeader('Cache-Control')
+    : res.headers?.['cache-control'];
+  if (!existingCacheControl) {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  }
+  res.setHeader('Vary', 'Authorization, X-Staff-Session, X-Commander-Device-Credential');
+
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
 
   const rawPath = req.query?.path;
@@ -89,6 +97,12 @@ export default async function handler(req, res) {
   try {
     const headers = { 'Content-Type': req.headers?.['content-type'] || 'application/json' };
     if (req.headers?.authorization) headers.Authorization = req.headers.authorization;
+    const idemHeader = typeof req.headers?.['x-idempotency-key'] === 'string'
+      ? req.headers['x-idempotency-key'].trim()
+      : '';
+    if (idemHeader) {
+      headers['X-Idempotency-Key'] = idemHeader;
+    }
     if (isStaffOrDeviceRequest) {
       if (staffSessionHeader) headers['x-staff-session'] = staffSessionHeader;
       if (deviceCredentialHeader) headers['x-commander-device-credential'] = deviceCredentialHeader;
@@ -106,6 +120,7 @@ export default async function handler(req, res) {
       method: req.method,
       headers,
       body,
+      redirect: 'error',
       signal: controller.signal,
     });
 

@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
+import { usePlayerLocale } from '../../lib/commander/usePlayerLocale';
 
 export default function BragCardModal({
   isOpen = true,
@@ -25,6 +26,11 @@ export default function BragCardModal({
   referenceId,
   onClose,
 }) {
+  const { t } = usePlayerLocale();
+  const tr = (key, fallback) => {
+    const val = typeof t === 'function' ? t(key) : '';
+    return val && val !== key ? val : fallback;
+  };
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [bragData, setBragData] = useState(null);
@@ -159,7 +165,7 @@ export default function BragCardModal({
               id="brag-card-modal-title"
               className="text-xs font-extrabold tracking-wider uppercase text-[#86DAFF]"
             >
-              Verified By Club Commander
+              {tr('brag_verified_seal', 'Verified By Club Commander')}
             </span>
           </div>
           <button
@@ -178,7 +184,7 @@ export default function BragCardModal({
             <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
               <Loader2 className="w-7 h-7 animate-spin text-[#22D3EE]" aria-hidden="true" />
               <p className="text-sm font-semibold text-[#BDD0E2]">
-                Signing Cryptographic Floor Record...
+                {tr('brag_signing_record', 'Signing Cryptographic Floor Record...')}
               </p>
             </div>
           ) : error ? (
@@ -190,10 +196,10 @@ export default function BragCardModal({
               <button
                 type="button"
                 onClick={mintBragCard}
-                className="cmd-btn cmd-btn-secondary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                className="cmd-btn cmd-btn-secondary min-h-[44px] px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Try Again</span>
+                <span>{tr('brag_try_again', 'Try Again')}</span>
               </button>
             </div>
           ) : payload ? (
@@ -224,14 +230,18 @@ export default function BragCardModal({
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
                     <div className="cmd-inset rounded-lg p-3">
-                      <span className="text-[11px] text-[#9FB3C8] block">Verified Highlight</span>
+                      <span className="text-[11px] text-[#9FB3C8] block">
+                        {tr('brag_verified_highlight', 'Verified Highlight')}
+                      </span>
                       <span className="text-base font-extrabold text-[#86DAFF]">
                         {payload.statPrimary}
                       </span>
                     </div>
                     {payload.statSecondary && (
                       <div className="cmd-inset rounded-lg p-3">
-                        <span className="text-[11px] text-[#9FB3C8] block">Session Detail</span>
+                        <span className="text-[11px] text-[#9FB3C8] block">
+                          {tr('brag_session_detail', 'Session Detail')}
+                        </span>
                         <span className="text-sm font-bold text-[#F2F7FF]">
                           {payload.statSecondary}
                         </span>
@@ -245,10 +255,10 @@ export default function BragCardModal({
                   <div className="space-y-1 min-w-0">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#10B981]">
                       <CheckCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>HMAC-SHA256 Signed Proof</span>
+                      <span>{tr('brag_hmac_proof', 'HMAC-SHA256 Signed Proof')}</span>
                     </div>
                     <p className="text-[11px] text-[#9FB3C8]">
-                      Scan QR To View Live Room &amp; Verify Official Record
+                      {tr('brag_scan_qr_verify', 'Scan QR To View Live Room & Verify Official Record')}
                     </p>
                     {signatureTail && (
                       <p className="text-[10px] font-mono text-[#86DAFF]">
@@ -282,12 +292,12 @@ export default function BragCardModal({
                   {copied ? (
                     <>
                       <CheckCircle className="w-4 h-4" aria-hidden="true" />
-                      <span>Verified Link Copied</span>
+                      <span>{tr('brag_verified_link_copied', 'Verified Link Copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4" aria-hidden="true" />
-                      <span>Copy Verified Link</span>
+                      <span>{tr('brag_copy_verified_link', 'Copy Verified Link')}</span>
                     </>
                   )}
                 </button>
@@ -300,7 +310,7 @@ export default function BragCardModal({
                     className="cmd-btn cmd-btn-secondary h-11 px-4 text-xs font-extrabold flex items-center justify-center gap-1.5"
                   >
                     <Share2 className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
-                    <span>Share</span>
+                    <span>{tr('brag_share_btn', 'Share')}</span>
                   </button>
                 )}
               </div>

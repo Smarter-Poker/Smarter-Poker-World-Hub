@@ -195,13 +195,16 @@ export default function TournamentLivePage() {
 
     const startPolling = () => {
       if (interval) return;
-      interval = setInterval(() => fetchTournament(controller.signal), 15000);
+      interval = setInterval(() => {
+        if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) return;
+        fetchTournament(controller.signal);
+      }, 15000);
     };
     const stopPolling = () => {
       if (interval) { clearInterval(interval); interval = null; }
     };
     const onVisibility = () => {
-      if (document.hidden) {
+      if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) {
         stopPolling();
       } else {
         // Catch up immediately, then resume the 15s cadence.
@@ -214,12 +217,16 @@ export default function TournamentLivePage() {
     // Always do one load so the page renders even if it mounts hidden, but
     // only run the interval while the tab is actually visible.
     fetchTournament(controller.signal);
-    if (!document.hidden) startPolling();
-    document.addEventListener('visibilitychange', onVisibility);
+    if (typeof document === 'undefined' || (document.visibilityState !== 'hidden' && !document.hidden)) startPolling();
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
     return () => {
       controller.abort();
       stopPolling();
-      document.removeEventListener('visibilitychange', onVisibility);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
     };
   }, [id, fetchTournament]);
 
@@ -255,7 +262,10 @@ export default function TournamentLivePage() {
       ));
     };
     tick();
-    const timer = setInterval(tick, 500);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      tick();
+    }, 500);
     return () => clearInterval(timer);
   }, [clockState.isRunning, clockState.deadlineAt]);
 
@@ -442,7 +452,7 @@ export default function TournamentLivePage() {
           </div>
 
           <div className="max-w-4xl w-full mx-auto px-4 pb-8">
-            <TournamentLiveMediaCard tournamentId={id} tournamentName={tournament.name} />
+            <TournamentLiveMediaCard tournamentId={id} tournamentName={tournament.name} t={t} />
           </div>
         </main>
       </div>

@@ -442,7 +442,7 @@ export default function ClubCommanderSeoHubPage() {
               2027 Software Rankings
             </Link>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
             {COMMANDER_HUB.highlights.map((h) => (
               <div key={h.label} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: '12px 14px' }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -522,7 +522,7 @@ export default function ClubCommanderSeoHubPage() {
           <h2 id="commander-features" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
             Core Poker Room Management Modules
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14 }}>
             {featurePages.map((p) => (
               <Link
                 key={p.slug}
@@ -554,7 +554,7 @@ export default function ClubCommanderSeoHubPage() {
           <h2 id="commander-comparisons" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
             Compare Club Commander With Other Poker Room Systems
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
             {comparePages.map((p) => (
               <Link
                 key={p.slug}

@@ -146,7 +146,7 @@ export default function ClubCommanderBadgesPage() {
             Customize Your Poker Room Footer Badge
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14, marginBottom: 18 }}>
             <div>
               <label htmlFor="badge-room-name" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 6 }}>
                 Poker Room Or Club Name

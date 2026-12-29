@@ -532,6 +532,7 @@ export default function TournamentRegisterPage() {
               tournamentId={id}
               refreshKey={myEntry?.id || 'registered'}
               className="mt-6 cmd-panel p-4"
+              t={t}
             />
           )}
 

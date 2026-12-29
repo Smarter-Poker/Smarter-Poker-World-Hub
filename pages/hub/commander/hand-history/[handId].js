@@ -18,7 +18,7 @@ import {
   CheckCircle
 } from 'lucide-react';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
-import { getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
+import { getAccessToken, getFreshAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
@@ -316,8 +316,14 @@ function Hand({ handId, ready }) {
   const [retry, setRetry] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisData, setAnalysisData] = useState(null);
+  const [isDeterministicFallback, setIsDeterministicFallback] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const [shareResult, setShareResult] = useState('');
+
+  const resolveToken = async () =>
+    typeof getFreshAccessToken === 'function'
+      ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+      : getAccessToken();
 
   useEffect(() => {
     if (!ready || !handId) return;
@@ -326,8 +332,9 @@ function Hand({ handId, ready }) {
     async function load() {
       setLoading(true);
       try {
+        const token = await resolveToken();
         const res = await fetch(`/api/commander/hands/${handId}`, {
-          headers: { Authorization: `Bearer ${getAccessToken()}` }, signal,
+          headers: { Authorization: `Bearer ${token}` }, signal,
         });
         const data = await res.json();
         if (!signal.aborted) setHand(res.ok && data?.success === true ? data.data?.hand : null);
@@ -346,13 +353,63 @@ function Hand({ handId, ready }) {
     const origin = router.asPath;
     setAnalyzing(true);
     setAnalysisData(null);
+    setIsDeterministicFallback(false);
     setAnalysisError('');
     try {
-      const res = await fetch(`/api/commander/hands/${handId}/analyze`, {
+      const token = await resolveToken();
+      let res = await fetch(`/api/commander/hands/${handId}/analyze`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${getAccessToken()}` },
+        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
+      let data = await res.json().catch(() => ({}));
+
+      if (
+        res.status === 403
+        && (data?.error?.code === 'STREAM_DELAY_ACTIVE' || data?.code === 'STREAM_DELAY_ACTIVE')
+      ) {
+        if (origin === router.asPath) {
+          setAnalysisError(
+            sanitizeHandAscii(
+              data?.error?.message
+              || (typeof data?.error === 'string' ? data.error : '')
+              || 'RFID Broadcast Security Delay Active. Hand Analysis Unlocks After The 15-Minute Stream Embargo.'
+            )
+          );
+        }
+        return;
+      }
+
+      let usedDeterministic = Boolean(
+        data?.data?.deterministic_fallback || data?.deterministic_fallback
+      );
+      if (
+        res.status === 501
+        || data?.error?.code === 'NOT_CONFIGURED'
+        || data?.code === 'NOT_CONFIGURED'
+      ) {
+        res = await fetch(`/api/commander/hands/${handId}/analyze?allow_deterministic=1`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        data = await res.json().catch(() => ({}));
+        usedDeterministic = true;
+        if (
+          res.status === 403
+          && (data?.error?.code === 'STREAM_DELAY_ACTIVE' || data?.code === 'STREAM_DELAY_ACTIVE')
+        ) {
+          if (origin === router.asPath) {
+            setAnalysisError(
+              sanitizeHandAscii(
+                data?.error?.message
+                || (typeof data?.error === 'string' ? data.error : '')
+                || 'RFID Broadcast Security Delay Active. Hand Analysis Unlocks After The 15-Minute Stream Embargo.'
+              )
+            );
+          }
+          return;
+        }
+      }
+
       if (!res.ok || data?.success !== true || data.error) throw new Error();
       if (origin !== router.asPath) return;
       const result = data.data ?? data;
@@ -363,6 +420,7 @@ function Hand({ handId, ready }) {
       } else {
         const parsed = normalizeHandAnalysisPayload(result);
         if (!parsed) throw new Error();
+        setIsDeterministicFallback(usedDeterministic);
         setAnalysisData(parsed);
       }
     } catch {
@@ -606,11 +664,19 @@ function Hand({ handId, ready }) {
               className="cmd-panel p-4 space-y-3.5"
             >
               <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[#445E77]/60 pb-3">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <CheckCircle className="w-4 h-4 text-[#10B981] shrink-0" aria-hidden="true" />
                   <h3 id="hand-godmode-analysis-heading" className="text-sm font-bold text-[#F2F7FF]">
                     {tr('hh_godmode_analysis_title', 'GodMode Hand Analysis')}
                   </h3>
+                  {isDeterministicFallback && (
+                    <span
+                      data-testid="hand-analysis-deterministic-badge"
+                      className="px-2.5 py-0.5 rounded-full bg-[#0A192F] border border-[#1054AE] text-[11px] font-bold text-[#BDD0E2]"
+                    >
+                      {tr('hh_deterministic_badge', 'Deterministic Street-Math Analysis')}
+                    </span>
+                  )}
                 </div>
                 {analysisData.overall_grade && (
                   <span

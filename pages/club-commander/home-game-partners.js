@@ -302,7 +302,7 @@ export default function HomeGamesPartnersPage() {
             Customize Your League Or Home Game Name, Pick A Badge Style, And Paste The HTML Into Your Website Or The Markdown Into Reddit, Discord, Meetup, Or Poker Forums.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14, marginBottom: 18 }}>
             <div>
               <label htmlFor="hg-partner-name" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 6 }}>
                 Your Home Game Or League Name
@@ -389,7 +389,7 @@ export default function HomeGamesPartnersPage() {
             </a>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1', marginBottom: 6 }}>
                 HTML Snippet (Websites, WordPress, Wix, Squarespace)
@@ -429,7 +429,7 @@ export default function HomeGamesPartnersPage() {
           <h2 id="embed-tools-heading" style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>
             2. Free Home Game Tools To Share &amp; Link From Your Community
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 14 }}>
             {EMBED_TOOLS.map((tool) => (
               <div key={tool.href} style={{ background: '#06101f', border: '1px solid rgba(56,189,248,0.24)', padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
                 <div>
@@ -452,7 +452,7 @@ export default function HomeGamesPartnersPage() {
           <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
             Paste Either Zero-Cookie Iframe Below Into WordPress, Squarespace, Wix, Or Your Bar League Website To Give Players A Live Blind Clock Or Chip Calculator Powered By Smarter.Poker.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
             {[
               {
                 id: 'iframe-director',
@@ -517,7 +517,7 @@ export default function HomeGamesPartnersPage() {
           <h2 id="recruit-pack-heading" style={{ margin: '0 0 10px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>
             4. Copy-Paste &ldquo;Recruit Players&rdquo; Templates (Meetup, Discord, Facebook &amp; Reddit)
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
             {[
               {
                 id: 'share-meetup',
