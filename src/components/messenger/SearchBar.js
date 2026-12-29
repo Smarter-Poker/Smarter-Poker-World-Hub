@@ -75,9 +75,9 @@ export function SearchBar({
                         >
                             <Avatar src={user.avatar_url} name={user.display_name || user.username} size={40} theme={C} />
                             <div>
-                                <div style={{ fontWeight: 500 }}>{user.display_name || user.username}</div>
+                                <div style={{ fontWeight: 500, color: C.searchName }}>{user.display_name || user.username}</div>
                                 {user.username && user.display_name && user.display_name !== user.username && (
-                                    <div style={{ fontSize: 13, color: C.textSec }}>@{user.username}</div>
+                                    <div style={{ fontSize: 13, color: C.searchName }}>@{user.username}</div>
                                 )}
                             </div>
                         </div>
