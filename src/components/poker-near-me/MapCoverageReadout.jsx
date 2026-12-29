@@ -14,6 +14,7 @@ export default function MapCoverageReadout({
   areaScoped = false,
   onSearchArea,
   onReset,
+  onRecenter,
   overlay = true,
   verified = 0,
   approximate = 0,
@@ -55,11 +56,12 @@ export default function MapCoverageReadout({
           </div>
         )}
         <p role="status" aria-live="polite">
-          {error || (busy ? 'Scanning this map area' : clustering ? 'Nearby rooms grouped at this zoom' : gps ? 'Your location is active' : 'Venue signals ready')}
+          {error || (busy ? 'Scanning this map area' : clustering ? 'Nearby rooms grouped at this zoom' : gps ? 'Search area active' : 'Venue signals ready')}
         </p>
       </div>
-      {(areaSearchAvailable || areaScoped) && (
+      {(areaSearchAvailable || areaScoped || onRecenter) && (
         <div className="pnm-map-coverage__actions">
+          {onRecenter && <button type="button" onClick={onRecenter} aria-label="Recenter On Search Area" style={{minHeight:44}}>Recenter</button>}
           {areaSearchAvailable && (
             <button type="button" onClick={onSearchArea} disabled={busy}>
               {busy ? 'Scanning…' : 'Search this area'}

@@ -33,8 +33,12 @@ test('titles and details', () => {
 test('My Poker Nights shows the invitations from hg_my_nights', () => {
   const page = readFileSync(new URL('../pages/hub/my-poker-nights.js', import.meta.url), 'utf8');
   assert.match(page, /const \{events,rooms,invitations,error,offline,stale,refresh\}=usePokerNights\(userId\)/);
-  assert.match(page, /<Invitations list=\{invitations\} refresh=\{refresh\}\/>/);
+  assert.match(page, /<Invitations list=\{invitations\} refresh=\{refresh\} blocked=\{Boolean\(offline \|\| stale\)\} conflicts=/);
   assert.match(page, /supabase\.rpc\('hg_lineup_action',request\)/);
   const hook = readFileSync(new URL('../src/components/home-games/usePokerNights.js', import.meta.url), 'utf8');
   assert.match(hook, /invitations:Array\.isArray\(data\.invitations\)\?data\.invitations:\[\]/);
+});
+
+test('repeated invitations collapse by type and id with the nearest deadline first',()=>{
+  assert.deepEqual(openInvitations([oneTime,swap,{...offer,id:''},offer,swap],now),[offer,swap,oneTime]);
 });

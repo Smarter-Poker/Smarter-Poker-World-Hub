@@ -4,6 +4,7 @@
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
+import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
 import { normalizeGameName } from './normalize-game';
 import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
@@ -127,6 +128,90 @@ const DEFAULT_ALERT_PREFS = {
     pushEnabled: false,
 };
 
+const DELIVERY_LABELS = {
+    sent:'Push Sent', processing:'Sending', pending:'Queued',
+    failed:'Push Failed', skipped:'Push Skipped', unknown:'Push Status Unavailable',
+};
+
+function formatNoticeTime(value) {
+    if (!value || !Number.isFinite(Date.parse(value))) return 'Time Unavailable';
+    return new Date(value).toLocaleString(undefined, {
+        month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short',
+    });
+}
+
+function DigestHistory({ account, authToken, active }) {
+    const [history, setHistory] = useState(null);
+    const [request, setRequest] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const load = async () => {
+            const token = await getFreshAccessToken() || authToken;
+            if (signal.aborted) return;
+            if (!token) throw new Error();
+            const response = await fetch('/api/poker/tournament-alerts?history=true', {
+                headers:{Authorization:'Bearer ' + token}, cache:'no-store', signal,
+            });
+            if (!response.ok) throw new Error();
+            const json = await response.json();
+            if (String(json.account) !== String(account) || !Array.isArray(json.items)) throw new Error();
+            if (!signal.aborted) setHistory(json);
+        };
+        setHistory(null);
+        load().catch(() => { if (!signal.aborted) setHistory({error:true}); });
+        return () => controller.abort();
+    }, [account, authToken, request]);
+    const earliest = Date.parse(history?.items?.[0]?.created) + 24 * 60 * 60 * 1000;
+    if (!history) return <p role="status" className="ta-empty">Checking Recent Alerts…</p>;
+    return (
+        <div className="ta-match-list">
+            {history.error ? <p className="ta-empty" role="alert">Could Not Load Alert History.</p> : <>
+                {active && <p className="ta-no-matches__hint">
+                    {history.registered == null ? 'Device Registration Unavailable.'
+                        : history.registered ? 'Push Registered On Your Account.'
+                            : 'No Active Push Device. Check Notification Settings.'}
+                    {' '}Up To One Digest Every 24 Hours When Tournaments Qualify. Quiet Hours Apply.
+                </p>}
+                {active && earliest > Date.now() && <p className="ta-empty">
+                    Next Eligible Check After {formatNoticeTime(new Date(earliest).toISOString())}
+                </p>}
+                {!history.items.length && <p className="ta-empty">No Recent Tournament Alerts.</p>}
+                {history.items.map(item => (
+                    <div key={item.digest} className="ta-match-card">
+                        <div className="ta-match-header">
+                            <strong className="ta-match-name">
+                                {item.total ? item.total + (item.total === 1 ? ' Tournament' : ' Tournaments') : 'Daily Digest'}
+                                {' · '}{item.digest.slice(0,6).toUpperCase()}
+                            </strong>
+                        </div>
+                        {item.message && <div className="ta-match-details">{item.message}</div>}
+                        <div className="ta-match-details">{DELIVERY_LABELS[item.status] || DELIVERY_LABELS.unknown}</div>
+                        <div className="ta-match-details">{item.sent ? 'Sent' : 'Created'} · {formatNoticeTime(item.sent || item.created)}</div>
+                        {item.venue && <a className="pnm-console-cta" href={`/hub/venues/${item.venue}?pnm_digest=${item.digest}`}>
+                            View Featured Venue
+                        </a>}
+                    </div>
+                ))}
+                {history.items.length > 0 && <p className="ta-no-matches__hint">Past Alerts Use The Search Area At Send Time. Push Sent Does Not Confirm Display On A Device.</p>}
+            </>}
+            <button type="button" className="ta-setup-toggle" onClick={() => setRequest(n => n + 1)}>
+                <PokerNearMeConsoleIcon name="alert" /> Refresh History
+            </button>
+        </div>
+    );
+}
+
+function matchDistance(point, tournament, venues) {
+    const room = venues.get(String(tournament.venue_id ?? '')) ?? {
+        lat:tournament.latitude ?? tournament.venue_lat ?? tournament.lat,
+        lng:tournament.longitude ?? tournament.venue_lng ?? tournament.lng,
+    };
+    const miles = milesFrom(point, room);
+    if (!Number.isFinite(miles)) return null;
+    return <strong>{miles < 0.1 ? 'Under 0.1' : miles.toFixed(1)} Mi · </strong>;
+}
+
 export default function TournamentAlerts(props) {
     return <AccountAlerts key={props.userId || 'guest'} {...props} />;
 }
@@ -139,6 +224,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
     const [loaded, setLoaded] = useState(false);
     const [refresh, setRefresh] = useState(0);
     const version = useRef(null);
+    const recentArea = useRef(null);
     const inFlight = useRef(null);
     const account = userId || null;
     useEffect(() => {
@@ -148,6 +234,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
         setDigest(null);
         setLoaded(false);
         version.current = null;
+        recentArea.current = null;
         lastSyncedRef.current = null;
         setNotificationError('');
         const restore = (next) => {
@@ -168,18 +255,21 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
             })
             .then(json => {
                 if (cancelled) return;
-                const sp = json?.prefs || json?.preferences;
+                // A location update can commit while this preference read is in flight.
+                const fetched = json?.prefs || json?.preferences;
+                if (fetched && String(fetched.user_id) !== String(account)) throw new Error();
+                const sp = recentArea.current && (!fetched || Date.parse(recentArea.current.updated_at) > Date.parse(fetched.updated_at))
+                    ? recentArea.current : fetched;
                 if (!sp) return restore(local);
-                if (String(sp.user_id) !== String(account)) throw new Error();
                 version.current = sp.updated_at;
                 const active = sp.enabled === true && sp.notify_via_push === true;
-                if (active) setDigest(sp);
+                setDigest(active ? sp : null);
                 restore({
                     ...local,
                     enabled: active || local.enabled,
                     pushEnabled: !active && local.pushEnabled,
                     distanceMi: sp.distance_mi ?? local.distanceMi,
-                    days: active ? sp.days : local.days,
+                    days: active ? (sp.days || []) : local.days,
                     gameTypes: sp.preferred_formats || [],
                     minBuyin: sp.min_buyin ?? '',
                     maxBuyin: sp.max_buyin ?? '',
@@ -189,7 +279,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
         return () => { cancelled = true; };
     }, [authToken, account, refresh]);
 
-    const [matches, setMatches] = useState([]);
+    const [showHistory, setShowHistory] = useState(false);
     const [showSetup, setShowSetup] = useState(false);
     const displayClaimed = useRef(false);
     const [notificationError, setNotificationError] = useState('');
@@ -249,26 +339,24 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
     useEffect(() => {
         const saved = ({detail}) => {
             if (!account || detail?.user_id !== account || !detail.enabled || !detail.notify_via_push) return;
+            if (Date.parse(detail.updated_at) < Date.parse(version.current)) return;
+            recentArea.current = detail;
             version.current = detail.updated_at;
             setDigest(detail);
         };
         window.addEventListener('pnm:alert-area-saved', saved);
         return () => window.removeEventListener('pnm:alert-area-saved', saved);
     }, [account]);
-    // Match tournaments against prefs
-    useEffect(() => {
-        if (!prefs.enabled || dailyTournaments.length === 0) {
-            setMatches(previous => previous.length === 0 ? previous : EMPTY_LIST);
-            return;
-        }
-        // BUG FIX: userLocation was never threaded through, so the distanceMi
-        // preference (25/50/100/250 chips) had no effect on matching.
-        const matched = dailyTournaments.filter(t => matchesTournament(searchRadius ? {...prefs, distanceMi:searchRadius} : prefs, t, center, venueCoords));
-        setMatches(previous => (
-            previous.length === matched.length
-            && previous.every((item, index) => item === matched[index])
-        ) ? previous : matched);
+    // Keep the rendered list and the notification tied to the same area.
+    // Waiting for an effect here briefly exposed rows from the previous radius.
+    const matches = useMemo(() => {
+        if (!loaded || !prefs.enabled || !center || !dailyTournaments.length) return EMPTY_LIST;
+        const filters = searchRadius ? {...prefs, distanceMi:searchRadius} : prefs;
+        return dailyTournaments.filter(t => matchesTournament(filters, t, center, venueCoords));
+    }, [loaded, prefs, searchRadius, dailyTournaments, center, venueCoords]);
 
+    useEffect(() => {
+        const matched = matches;
         if (account || !loaded || digest || requesting || !matched.length || !prefs.pushEnabled || displayClaimed.current) return;
         if (window.Notification?.permission !== 'granted') {
             setNotificationError('Allow Notifications On This Device To Receive Tournament Alerts.');
@@ -286,7 +374,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
             if (!cancelled) setNotificationError('Could Not Show This Alert. Check Device Notifications And Try Again.');
         });
         return () => { cancelled = true; };
-    }, [prefs, dailyTournaments, center, venueCoords, digest, loaded, requesting, account, searchRadius]);
+    }, [matches, prefs.pushEnabled, digest, loaded, requesting, account]);
 
     const toggleGameType = (type) => {
         setPrefs(p => ({
@@ -412,12 +500,22 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
             {notificationError && <p className="ta-empty" role="alert">{notificationError}</p>}
             {notificationError && account && <button type="button" className="ta-setup-toggle" onClick={() => setRefresh(n => n + 1)}>Reload Alerts</button>}
 
+            {account && loaded && <>
+                <button type="button" className="ta-setup-toggle" aria-expanded={showHistory}
+                    onClick={() => setShowHistory(open => !open)}>
+                    <PokerNearMeConsoleIcon name="alert" />
+                    {showHistory ? 'Hide Alert History' : 'Alert History'}
+                    <PokerNearMeConsoleIcon name="back" className={'pnm-console-tool__disclosure' + (showHistory ? ' is-open' : '')} />
+                </button>
+                {showHistory && <DigestHistory account={account} authToken={authToken} active={!!digest} />}
+            </>}
+
             {/* Alert matches banner */}
             {prefs.enabled && matches.length > 0 && (
                 <div className="ta-matches-banner">
                     <div className="ta-matches-pulse" />
                     <PokerNearMeConsoleIcon name="calendar" />
-                    <span><strong>{matches.length}</strong> {matches.length > 1 ? 'tournaments' : 'tournament'} Match Your Alerts!</span>
+                    <span><strong>{matches.length}</strong> {matches.length > 1 ? 'Matching Tournaments' : 'Matching Tournament'} · Preview</span>
                 </div>
             )}
 
@@ -487,6 +585,13 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
             {prefs.enabled && matches.length > 0 && (
                 <div className="ta-match-list">
                     <h3>Matching Tournaments</h3>
+                    <p className="ta-no-matches__hint">
+                        Within {searchRadius ?? prefs.distanceMi} Mi
+                        {prefs.gameTypes?.length > 0 && ' · ' + prefs.gameTypes.join(', ')}
+                        {prefs.days?.length > 0 && ' · ' + prefs.days.join(', ')}
+                        {prefs.minBuyin !== '' && ' · Min $' + prefs.minBuyin}
+                        {prefs.maxBuyin !== '' && ' · Max $' + prefs.maxBuyin}
+                    </p>
                     {matches.slice(0, 10).map((t, i) => (
                         <div key={i} className="ta-match-card">
                             <div className="ta-match-header">
@@ -501,6 +606,7 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                             </div>
                             <div className="ta-match-details">
                                 <span>
+                                    {matchDistance(center, t, venueCoords)}
                                     {t.venue_name && <span>{t.venue_name}</span>}
                                     {t.game_type && <span> · {t.game_type}</span>}
                                     {t.start_time && <span> · {t.start_time}</span>}
@@ -529,11 +635,16 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                 </div>
             )}
 
-            {prefs.enabled && matches.length === 0 && dailyTournaments.length > 0 && (
+            {loaded && prefs.enabled && matches.length === 0 && (
                 <div className="ta-no-matches">
                     <PokerNearMeConsoleIcon name="search" className="pnm-console-tool__state-icon" />
-                    <p>No Tournaments Match Your Current Preferences.</p>
-                    <p className="ta-no-matches__hint">Try Broadening Your Filters.</p>
+                    <p>{!center ? 'Choose A Search Area To Preview Matches.'
+                        : dailyTournaments.length === 0 ? 'No Schedule Available To Preview.'
+                        : 'No Tournaments Match Your Current Preferences.'}</p>
+                    {center && <p className="ta-no-matches__hint">
+                        Within {searchRadius ?? prefs.distanceMi} Mi · Review Distance And Filters In Preferences.
+                    </p>}
+                    {!center && !account && <a className="pnm-console-cta" href="/hub/poker-near-me/lobby">Choose Location</a>}
                 </div>
             )}
 

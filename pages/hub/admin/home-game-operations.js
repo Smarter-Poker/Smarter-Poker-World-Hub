@@ -16,7 +16,7 @@ import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.mo
 import { buildAdminMfaHref, decodeJwtSub, resolveFreshAccessToken, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
 import { FEATURE_SWITCHES } from '../../../src/lib/home-games/featureSwitches.mjs';
 import { SAFETY_KINDS } from '../../../src/lib/home-games/safety.mjs';
-import { OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
+import { incompleteReport, OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
 
 const C = {
   bg: '#000000',
@@ -180,7 +180,8 @@ export default function HomeGameOperationsAdmin() {
   }
 
   const { report } = state;
-  const review = report?.review;
+  const review = Array.isArray(report?.review?.safety) && Array.isArray(report?.review?.ageFlags) ? report.review : null;
+  const incomplete = state.actionError || incompleteReport(report);
   const attention = report ? allAttentionCount(report) + (review ? review.safety.length + review.ageFlags.length : 0) : 0;
   let body;
   if (state.loading && !report) {
@@ -209,8 +210,9 @@ export default function HomeGameOperationsAdmin() {
             )}
           </div>
         )}
-        <p role="status" style={{ fontSize: 14, margin: '12px 0', color: attention > 0 ? C.red : C.dim }}>
-          {attention > 0 ? `${attention} Failure Or Support Items Need Review` : 'No Failures Or Open Support Items'}
+        <p role="status" style={{ fontSize: 14, margin: '12px 0', color: incomplete || attention > 0 ? C.red : C.dim }}>
+          {attention > 0 ? `${attention} Failure Or Support Items Need Review` : incomplete ? 'Review Incomplete' : 'No Failures Or Open Support Items'}
+          {incomplete && ' · Refresh To Confirm All Reports'}
           {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}
         </p>
         <section aria-label="Safety And Age Review" style={{ margin: '20px 0' }}>

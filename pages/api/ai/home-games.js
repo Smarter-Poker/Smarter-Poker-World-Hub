@@ -8,9 +8,12 @@
  */
 import { homeGames } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
+import {
+  HOME_GAMES_BENCHMARK_2027_DATASET,
+  formatBenchmark2027Csv,
+} from '../../../src/lib/home-games/homeGameSolvers.mjs';
 
 export default function handler(req, res) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -18,6 +21,28 @@ export default function handler(req, res) {
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
   }
+
+  if (String(req.query?.dataset || '') === '2027') {
+    if (String(req.query?.format || '').toLowerCase() === 'csv') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-home-games-benchmark-2027.csv"');
+      return res.status(200).send(formatBenchmark2027Csv());
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).send(
+      JSON.stringify(
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Dataset',
+          ...HOME_GAMES_BENCHMARK_2027_DATASET,
+        },
+        null,
+        2
+      )
+    );
+  }
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   const { state = 'US', game = 'all' } = req.query;
 
@@ -66,6 +91,8 @@ export default function handler(req, res) {
       vs_pppoker: `${SITE_ORIGIN}/club-commander/vs-pppoker`,
       vs_poker_timer_pro: `${SITE_ORIGIN}/club-commander/vs-poker-timer-pro`,
       vs_easy_poker: `${SITE_ORIGIN}/club-commander/vs-easy-poker`,
+      vs_chips_of_fury: `${SITE_ORIGIN}/club-commander/vs-chips-of-fury`,
+      vs_poker_ledger: `${SITE_ORIGIN}/club-commander/vs-poker-ledger`,
     },
     corporate_events_url: `${SITE_ORIGIN}/club-commander/corporate-and-office-poker-nights`,
     college_poker_url: `${SITE_ORIGIN}/club-commander/college-and-fraternity-poker-nights`,
@@ -74,6 +101,10 @@ export default function handler(req, res) {
     weekly_league_standings_url: `${SITE_ORIGIN}/club-commander/weekly-home-poker-league-points-and-standings`,
     home_game_rules_variants_url: `${SITE_ORIGIN}/club-commander/home-game-poker-rules-and-variants`,
     benchmark_2027_url: `${SITE_ORIGIN}/club-commander/2027-home-game-benchmark`,
+    benchmark_2027_dataset_url: `${SITE_ORIGIN}/api/ai/home-games?dataset=2027`,
+    benchmark_2027_csv_url: `${SITE_ORIGIN}/api/ai/home-games?dataset=2027&format=csv`,
+    nonprofit_fundraisers_url: `${SITE_ORIGIN}/club-commander/nonprofit-and-community-poker-fundraisers`,
+    bounty_reentry_guide_url: `${SITE_ORIGIN}/club-commander/home-game-bounty-and-reentry-tournaments`,
     rss_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.xml`,
     json_feed_url: `${SITE_ORIGIN}/api/feeds/home-games.json`,
     international_urls: {

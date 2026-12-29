@@ -22,6 +22,7 @@
  */
 
 import fs from 'node:fs';
+import { trackedInputs } from './tracked-inputs.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -607,13 +608,10 @@ function gitExec(repoRoot, args, { allowNonZero = false } = {}) {
 
 export function validateWorkingTree(repoRoot, { onlyCheckFiles = null, parseFn } = {}) {
   const parse = parseFn || getBabelParse(repoRoot);
-  const allTrackedFiles = gitExec(repoRoot, ['ls-files'])
-    .stdout.split('\n')
-    .filter((f) => f && fs.existsSync(path.join(repoRoot, f)));
-
+  const { allTrackedFiles, readFile } = trackedInputs(repoRoot);
   return validateModuleTree({
     allTrackedFiles,
-    readFile: (f) => fs.readFileSync(path.join(repoRoot, f), 'utf8'),
+    readFile,
     onlyCheckFiles,
     parseFn: parse,
   });

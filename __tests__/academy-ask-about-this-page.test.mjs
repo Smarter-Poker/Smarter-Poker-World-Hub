@@ -56,7 +56,7 @@ test('the tutor API passes only a whole-number page index through', () => {
 
 test('the reader shows Ask About This Page on teaching pages, in an accessible sheet', async () => {
   const canvas = fs.readFileSync('src/components/training/academy/LessonCanvas.jsx', 'utf8');
-  assert.match(canvas, /<AskAboutThisPage lessonId=\{lessonId\} pageIndex=\{pageNumber - 1\} pageKind=\{page\.kind\} pageTitle=\{page\.title\} \/>/);
+  assert.match(canvas, /<AskAboutThisPage lessonId=\{lessonId\} pageIndex=\{pageNumber - 1\} pageKind=\{page\.kind\} pageTitle=\{page\.title\} lang=\{courseLang\} \/>/);
   const ask = fs.readFileSync('src/components/training/academy/AskAboutThisPage.jsx', 'utf8');
   assert.match(ask, /pageKind !== 'teaching'/);
   assert.match(ask, /role="dialog" aria-modal="true" aria-labelledby="ask-about-page-title"/);

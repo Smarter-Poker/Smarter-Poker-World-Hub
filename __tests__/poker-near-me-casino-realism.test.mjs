@@ -234,8 +234,9 @@ test('tournament alerts keep stable defaults and receive venue coordinates witho
 
   assert.match(alerts, /const EMPTY_LIST = Object\.freeze\(\[\]\)/);
   assert.match(alerts, /dailyTournaments = EMPTY_LIST[\s\S]*?venues = EMPTY_LIST/);
-  assert.match(alerts, /setMatches\(previous => previous\.length === 0 \? previous : EMPTY_LIST\)/);
-  assert.match(alerts, /previous\.every\(\(item, index\) => item === matched\[index\]\)/);
+  assert.doesNotMatch(alerts, /setMatches\(/, 'derived rows cannot cause an effect-driven render loop');
+  assert.match(alerts, /const matches = useMemo\(\(\) => \{[\s\S]*?return EMPTY_LIST;[\s\S]*?dailyTournaments\.filter\(t => matchesTournament\(filters, t, center, venueCoords\)\)/);
+  assert.match(alerts, /\[loaded, prefs, searchRadius, dailyTournaments, center, venueCoords\]/);
   assert.match(more, /<TournamentAlerts[\s\S]*?venues=\{effectiveVenues\}[\s\S]*?userLocation=\{userLocation\}/);
 });
 

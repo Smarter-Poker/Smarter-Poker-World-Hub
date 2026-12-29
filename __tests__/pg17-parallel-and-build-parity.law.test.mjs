@@ -405,6 +405,11 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
   assert.ok(nextCacheStep, 'vercel-build-parity must cache .next/cache across runs');
   assert.equal(nextCacheStep.uses, pinned('actions/cache@v4'));
 
+  // A new application commit must still build, without writing another
+  // ~650 MB cache under the same PR. Never fall back across toolchains.
+  assert.equal(nextCacheStep.with.key, "next-wh-parity-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'next.config.js', 'scripts/patch-next.js') }}");
+  assert.equal(nextCacheStep.with['restore-keys'], undefined);
+
   const buildStep = job.steps.find((s) => typeof s.run === 'string' && s.run.includes('npm run build:vercel'));
   assert.ok(buildStep, 'vercel-build-parity must execute exact vercel.json buildCommand (npm run build:vercel)');
   const buildRun = buildStep.run.trim();

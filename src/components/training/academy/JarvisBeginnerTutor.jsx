@@ -9,6 +9,8 @@
  */
 
 import styles from './AcademyCourse.module.css';
+import pageStyles from './AskAboutThisPage.module.css';
+import TutorMath from './TutorMath';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bot,
@@ -188,9 +190,14 @@ export default function JarvisBeginnerTutor({
   // Asked from one reader page: the server explains that page.
   pageIndex = null,
   pagePrompts = null,
+  lang = 'en',
 }) {
   // Asked from one reader page: a focused sheet with no lesson header or topic bar.
   const compact = Number.isInteger(pageIndex);
+  const es = compact && lang === 'es';
+  const pageFollowUps = es
+    ? ['Más sencillo', 'Otro ejemplo', 'Explica el razonamiento', 'Ponme a prueba', 'Ver las cuentas']
+    : ['Explain more simply', 'Another example', 'Explain the reasoning', 'Quiz me', 'Show me the math'];
   const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey || compact));
   const [showQuickTopics, setShowQuickTopics] = useState(false);
   const toggleRef = useRef(null);
@@ -199,7 +206,7 @@ export default function JarvisBeginnerTutor({
   const [messages, setMessages] = useState([]);
   const [copiedId, setCopiedId] = useState(null);
   const [suggested, setSuggested] = useState(
-    DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]
+    pagePrompts || DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]
   );
   const copyTimerRef = useRef(null);
   const threadRef = useRef(null);
@@ -216,6 +223,8 @@ export default function JarvisBeginnerTutor({
       prevContextRef.current.phaseNumber !== phaseNumber;
     prevContextRef.current = { ...prevContextRef.current, lessonId, phaseNumber };
     if (changed && !autoSubmitKey) {
+      reqSeqRef.current += 1;
+      setLoading(false);
       setMessages([]);
       setQuestion('');
       setCopiedId(null);
@@ -227,6 +236,8 @@ export default function JarvisBeginnerTutor({
     if (!compact) return;
     if (Array.isArray(pagePrompts) && pagePrompts.length) setSuggested(pagePrompts);
     if (prevContextRef.current.pageIndex !== pageIndex) {
+      reqSeqRef.current += 1;
+      setLoading(false);
       prevContextRef.current = { ...prevContextRef.current, pageIndex };
       setMessages([]);
       setQuestion('');
@@ -278,7 +289,7 @@ export default function JarvisBeginnerTutor({
     return `${prefix}-${Date.now()}-${msgCounterRef.current}`;
   }
 
-  async function askJarvis(promptText, { force = false } = {}) {
+  async function askJarvis(promptText, { force = false, practiceChoice } = {}) {
     const text = String(promptText !== undefined ? promptText : question).trim();
     if (!text || (loading && !force)) return;
     const seq = ++reqSeqRef.current;
@@ -298,7 +309,7 @@ export default function JarvisBeginnerTutor({
       const res = await authedFetch('/api/training/academy/tutor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack, ...(Number.isInteger(pageIndex) ? { pageIndex } : {}) }),
+        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack, lang, practiceChoice, ...(Number.isInteger(pageIndex) ? { pageIndex } : {}) }),
       });
       let data = null;
       try {
@@ -314,15 +325,17 @@ export default function JarvisBeginnerTutor({
           text: data.reply,
           domain: data.domain || inferDomainLabel(text, data.phaseGuard, lessonTitle),
           meta: data.phaseGuard,
+          practiceOptions: data.practiceOptions,
+          calculator: data.calculator,
           timestamp: new Date().toISOString(),
         };
         setMessages((prev) => [...prev, replyEntry].slice(-MAX_THREAD_MESSAGES));
-        if (Array.isArray(data.suggestedPrompts) && data.suggestedPrompts.length > 0) {
+        if (!compact && Array.isArray(data.suggestedPrompts) && data.suggestedPrompts.length > 0) {
           setSuggested(data.suggestedPrompts);
         }
       } else {
         const fallbackError =
-          res.status === 429
+          es ? 'No pude cargar la explicación. Vuelve a intentarlo en unos segundos.' : res.status === 429
             ? 'Jarvis Coach Is Catching Up On Requests. Please Wait A Few Seconds And Try Again.'
             : data?.error || 'I Could Not Load That Explanation Right Now. Please Try Another Question.';
         setMessages((prev) =>
@@ -346,7 +359,7 @@ export default function JarvisBeginnerTutor({
           {
             id: nextMsgId('jarvis'),
             role: 'jarvis',
-            text: 'Connection Hiccup - Try Asking Again In A Moment.',
+            text: es ? 'Comprueba tu conexión y vuelve a intentarlo.' : 'Connection Hiccup - Try Asking Again In A Moment.',
             domain: 'Jarvis Coach',
             timestamp: new Date().toISOString(),
           },
@@ -402,7 +415,7 @@ export default function JarvisBeginnerTutor({
     <div
       className={`smarterdesign sd-panel ${styles.tutor}`}
       onKeyDown={event => {
-        if (event.key === 'Escape' && open) {
+        if (event.key === 'Escape' && open && !compact) {
           event.stopPropagation();
           setOpen(false);
           toggleRef.current?.focus();
@@ -458,7 +471,7 @@ export default function JarvisBeginnerTutor({
       )}
 
       {open && (
-        <div id="jarvis-beginner-tutor-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
+        <div id={compact ? 'jarvis-page-tutor-panel' : 'jarvis-beginner-tutor-panel'} style={{ padding: compact ? 10 : 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, overflowWrap: 'anywhere' }}>
           {!compact && (<>
           {/* 10 Quick Topics Bar */}
           <div
@@ -567,7 +580,7 @@ export default function JarvisBeginnerTutor({
 
           {/* Contextual Suggested Prompts */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {suggested.map((prompt) => (
+            {(compact ? [...suggested, ...pageFollowUps.slice(3)] : suggested).map((prompt) => (
               <button
                 key={prompt}
                 type="button"
@@ -599,7 +612,7 @@ export default function JarvisBeginnerTutor({
             <div
               ref={threadRef}
               role="log"
-              aria-label="Jarvis coaching conversation thread"
+              aria-label={es ? 'Conversación Con Jarvis' : 'Jarvis coaching conversation thread'}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -670,7 +683,7 @@ export default function JarvisBeginnerTutor({
                           ) : (
                             <User size={13} color="#BAE6FD" aria-hidden="true" />
                           )}
-                          <span>{isJarvis ? 'Jarvis Coach' : 'You'}</span>
+                          <span>{isJarvis ? 'Jarvis Coach' : es ? 'Tú' : 'You'}</span>
                           {isJarvis && m.domain && (
                             <span
                               style={{
@@ -694,6 +707,17 @@ export default function JarvisBeginnerTutor({
 
                       <div data-user-content={isJarvis ? undefined : true}>{renderFormattedText(m.text)}</div>
 
+                      {m.calculator && <TutorMath initialMode={m.calculator} es={es} />}
+                      {isLatestJarvis && m.practiceOptions && (
+                        <div className={pageStyles.practice} role="group" aria-label={es ? 'Elige Una Respuesta' : 'Choose An Answer'}>
+                          {m.practiceOptions.map((option, optionIndex) => (
+                            <button type="button" key={optionIndex} disabled={loading}
+                              onClick={() => askJarvis((es ? 'Mi respuesta es ' : 'My answer is ') + option, { practiceChoice: optionIndex })}>
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {isJarvis && (
                         <div
                           style={{
@@ -736,7 +760,7 @@ export default function JarvisBeginnerTutor({
                             ) : (
                               <Copy size={12} color="#38BDF8" aria-hidden="true" />
                             )}
-                            <span>{isCopied ? 'Copied!' : 'Copy'}</span>
+                            <span>{es ? (isCopied ? '¡Copiado!' : 'Copiar') : (isCopied ? 'Copied!' : 'Copy')}</span>
                           </button>
                         </div>
                       )}
@@ -746,7 +770,7 @@ export default function JarvisBeginnerTutor({
                     {isLatestJarvis && (
                       <div
                         role="group"
-                        aria-label="Contextual follow-up actions"
+                        aria-label={es ? 'Preguntas De Seguimiento' : 'Contextual follow-up actions'}
                         style={{
                           display: 'flex',
                           flexWrap: 'wrap',
@@ -754,12 +778,12 @@ export default function JarvisBeginnerTutor({
                           paddingTop: 2,
                         }}
                       >
-                        {FOLLOW_UP_CHIPS.map((chip) => (
+                        {(compact ? pageFollowUps.slice(0, 3).map(label => ({ id: label, label })) : FOLLOW_UP_CHIPS).map((chip) => (
                           <button
                             key={chip.id}
                             type="button"
                             disabled={loading}
-                            onClick={() => handleFollowUpChip(chip)}
+                            onClick={() => compact ? askJarvis(chip.label) : handleFollowUpChip(chip)}
                             style={{
                               minHeight: 44,
                               padding: '4px 12px',
@@ -799,7 +823,7 @@ export default function JarvisBeginnerTutor({
                     fontWeight: 600,
                   }}
                 >
-                  Jarvis Coach Is Thinking...
+                  {es ? 'Jarvis Está Pensando...' : 'Jarvis Coach Is Thinking...'}
                 </div>
               )}
             </div>
@@ -816,10 +840,12 @@ export default function JarvisBeginnerTutor({
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask Any Beginner Question About This Lesson..."
-              aria-label="Ask Jarvis A Poker Question"
+              maxLength={400}
+              placeholder={es ? 'Pregunta Sobre Esta Página...' : 'Ask Any Beginner Question About This Lesson...'}
+              aria-label={es ? 'Hazle Una Pregunta A Jarvis' : 'Ask Jarvis A Poker Question'}
               style={{
                 flex: 1,
+                minWidth: 0,
                 minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 8,
@@ -846,7 +872,7 @@ export default function JarvisBeginnerTutor({
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
-              aria-label="Send question to Jarvis"
+              aria-label={es ? 'Enviar Pregunta A Jarvis' : 'Send question to Jarvis'}
             >
               <Send size={16} aria-hidden="true" />
             </button>

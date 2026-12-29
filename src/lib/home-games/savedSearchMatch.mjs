@@ -10,7 +10,7 @@
 //
 // Everything here is pure and reads only what the public discovery API
 // returns. No address, exact coordinate or member identity passes through.
-import { playerSchedule } from './playerSchedule.mjs';
+import { gameStart } from './playerSchedule.mjs';
 import { matchesListingChoices } from './amenityFilters.mjs';
 
 export const SAVED_SEARCH_LIMIT = 8;
@@ -121,8 +121,8 @@ export function listingFields(g) {
     next_game_time: g.next_game_time,
     next_game_zone: g.next_game_zone,
     next_game_date: g.next_game_date || null,
-    start: g.next_game_date ? playerSchedule([{ status: 'scheduled', scheduled_date: g.next_game_date,
-      start_time: g.next_game_time, timezone: g.next_game_zone }])[0].start : null,
+    start: g.next_game_date ? gameStart({ scheduled_date: g.next_game_date,
+      start_time: g.next_game_time, timezone: g.next_game_zone }) : null,
     next_game_title: g.next_game_title || null,
     next_game_seats_left: g.next_game_rsvp_closed ? null : g.next_game_seats_left ?? null,
     distance_mi: g.distance_miles ?? null,

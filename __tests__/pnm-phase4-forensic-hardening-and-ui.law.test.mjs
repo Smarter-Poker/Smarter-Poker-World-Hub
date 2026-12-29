@@ -74,7 +74,7 @@ test('Phase 4 Law 4: Public home-game endpoints enforce club parity, private-gro
   assert.match(vouchSrc, /page\.is_public !== true/, 'vouch.js must reject unlisted pages with 404');
   assert.match(vouchSrc, /group\.is_private === true \|\| group\.is_active === false/, 'vouch.js GET must reject private/inactive groups');
   assert.match(slugSrc, /import \{ jitterCoord \} from/, '[slug].js must import shared geoPrivacy jitterCoord');
-  assert.match(slugSrc, /jitterCoord\(ev\.id \|\| group\.id, ev\.approximate_lat, ev\.approximate_lng\)/, '[slug].js must jitter event approximate coordinates');
+  assert.match(slugSrc, /jitterCoord\(group\.id, ev\.approximate_lat, ev\.approximate_lng\)/, '[slug].js must use one stable area per group across multiple events');
 });
 
 test('Phase 4 Law 5: profile-aggregate emits JSON-serializable nextBadge, tournament-alerts honors venues_filter, claim-page GET includes under_review', () => {

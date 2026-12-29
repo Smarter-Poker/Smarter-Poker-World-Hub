@@ -550,6 +550,7 @@ jobs:
           __tests__/world-hub-phase90-home-games-mcp-embed-builder-hub-fortress.law.test.mjs
           __tests__/world-hub-phase91-forensic-audit-hardening.law.test.mjs
           __tests__/world-hub-phase92-home-games-supercharge.law.test.mjs
+          __tests__/world-hub-phase93-home-games-omnibus.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -2799,10 +2800,10 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .next/cache
-          key: next-wh-parity-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: |
-            next-wh-parity-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-            next-wh-parity-${{ runner.os }}-
+          # PR caches are isolated by GitHub. Keep one webpack seed per toolchain
+          # in that scope instead of uploading ~650 MB on every new head.
+          # Only .next/cache is reused. The full build below always runs.
+          key: next-wh-parity-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'next.config.js', 'scripts/patch-next.js') }}
 
       - name: Apply .vercelignore for Vercel build parity
         run: node scripts/ci/apply-vercelignore-for-parity.mjs --confirm-ephemeral-ci

@@ -9,6 +9,8 @@ import { readAlongPlan, voiceHashFromUrl } from '../../../lib/academy/readAlong.
 import { loadFilmStudio } from './loadFilmStudio.mjs';
 import { masterUrl } from './masterUrl.mjs';
 import dynamic from 'next/dynamic';
+import FilmStudy from './FilmStudy';
+import { filmCues } from '../../../lib/academy/filmStudy.mjs';
 import styles from './PageFilm.module.css';
 
 const AcademySeatView = dynamic(() => import('./AcademySeatView'), { ssr: false });
@@ -16,6 +18,7 @@ const AcademySeatView = dynamic(() => import('./AcademySeatView'), { ssr: false 
 function LiveScene({ topic, page, index, lang }) {
   const canvas = useRef(null);
   const audio = useRef(null);
+  const [cues, setCues] = useState([]);
   const [diagram, setDiagram] = useState(null);
   const [beat, setBeat] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -69,6 +72,7 @@ function LiveScene({ topic, page, index, lang }) {
           if (signal.aborted || !loadFilmStudio) return;
           const { filmPlan, studio } = await loadFilmStudio();
           if (signal.aborted) return;
+          setCues(filmCues(page,language,url,track.duration,timings));
           const plan = filmPlan(page,language,url,track.duration,timings,topic);
           if (plan.seats) setDiagram({ seats: plan.seats, active: plan.active });
           draw = await studio(surface,plan,'/images/smarterdesign/headers/'+scenes[topic]+'-scene.webp',signal);
@@ -100,10 +104,12 @@ function LiveScene({ topic, page, index, lang }) {
       setFailed(false); setBeat(null); setAttempt(value=>value+1);
     }}>{es ? 'Reintentar vídeo' : 'Retry Video'}</button> : beat && <p>{beat.text}</p>}
     <audio ref={audio} preload="metadata" controls hidden={!beat || failed} aria-label={es ? 'Controles del vídeo' : 'Film controls'} />
+    {beat && !failed && <FilmStudy cues={cues} media={audio} language={language} topic={topic} index={index} />}
   </div>;
 }
 
-function Movie({url,page,lang,topic,index,onFallback}) {
+function Movie({url,page,lang,topic,index,onFallback,voice,timings}) {
+  const [cues,setCues]=useState([]);
   const video=useRef(null);
   useEffect(()=>{
     const track=video.current;
@@ -117,11 +123,14 @@ function Movie({url,page,lang,topic,index,onFallback}) {
     });
     const playing=()=>media.setPlaying(id,true);
     const paused=()=>media.setPlaying(id,false);
+    const ready=()=>setCues(filmCues(page,lang,voice,track.duration,timings));
+    track.addEventListener('loadedmetadata',ready);
     track.addEventListener('play',playing);
     track.addEventListener('pause',paused);
     track.addEventListener('error',onFallback);
     track.src=url+'#t=0.01';
     return ()=>{
+      track.removeEventListener('loadedmetadata',ready);
       track.removeEventListener('error',onFallback);
       track.removeEventListener('play',playing);
       track.removeEventListener('pause',paused);
@@ -130,10 +139,11 @@ function Movie({url,page,lang,topic,index,onFallback}) {
       track.removeAttribute('src');
       track.load();
     };
-  },[url,page,topic,index,onFallback]);
+  },[url,page,topic,index,onFallback,lang,voice,timings]);
   return <div className={styles.player}>
     <video ref={video} className={styles.movie} controls playsInline preload="metadata"
       aria-label={(lang==='es'?'Vídeo con subtítulos · ':'Captioned film · ')+page.title} />
+    <FilmStudy cues={cues} media={video} language={lang} topic={topic} index={index} />
   </div>;
 }
 
@@ -160,12 +170,13 @@ function PageScreen(props) {
       const voice=pageVoiceUrl(manifest,lesson,index,language);
       // Check that the current page still matches its recording.
       if (!voice || !readAlongPlan(page,language,voiceHashFromUrl(voice))) return fallback();
-      setFile(masterUrl(entries,index,language,voice));
+      const url=masterUrl(entries,index,language,voice);
+      setFile(url ? {url,voice,lang:language,timings:pageVoiceTimings(manifest,lesson,index,language)} : null);
     }).catch(()=>{if(!signal.aborted)fallback()});
     return ()=>controller.abort();
   },[topic,index,lang,page,fallback]);
   if(file===undefined)return <span role="status">{lang==='es'?'Preparando la escena…':'Preparing the scene…'}</span>;
-  return file?<Movie {...props} url={file} onFallback={fallback} />:<LiveScene {...props}/>;
+  return file?<Movie {...props} {...file} onFallback={fallback} />:<LiveScene {...props}/>;
 }
 
 export default function PageFilm(props){

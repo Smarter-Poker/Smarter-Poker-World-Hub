@@ -70,6 +70,43 @@ const premiumCrewnecks = [
   };
 });
 
+const travelFinishes = [
+  ['01', 'Steel Grey', 'Wordmark'],
+  ['02', 'Midnight Navy', 'Wordmark'],
+  ['03', 'Black', 'Wordmark'],
+  ['04', 'Steel Grey', 'Silver King'],
+  ['05', 'Midnight Navy', 'Silver King'],
+  ['06', 'Black', 'Silver King'],
+];
+
+const laptopSleeves = travelFinishes.map(([id, color, design]) => {
+  const key = 'laptop-' + id;
+  const motif = design === 'Wordmark' ? 'one-line Smarter.Poker wordmark' : 'Silver King crest';
+  return {
+    key,
+    name: `Smarter.Poker Laptop Sleeve · ${color} ${design}`,
+    category: 'accessories',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${color} neoprene sleeve with the ${motif} printed on the front and a black back. Choose 13″ or 15″. Both sizes have a soft faux fur lining and a padded zipper with two sliders. Printful mockup. Printed colors and placement may vary.`,
+    preview: true,
+    launchUsd: 49,
+  };
+});
+
+const duffelBags = travelFinishes.map(([id, color, design]) => {
+  const key = 'duffel-' + id;
+  const motif = design === 'Wordmark' ? 'one-line Smarter.Poker wordmark' : 'Silver King crest';
+  return {
+    key,
+    name: `Smarter.Poker Duffel Bag · ${color} ${design}`,
+    category: 'accessories',
+    image: `/images/merch/printful/${key}-front.webp`,
+    description: `${color} duffel with the ${motif} printed between the handles. The bag measures 22 × 11.5 × 11.5 inches and has a removable padded shoulder strap, an interior zip pocket and a mesh side pocket. Printful mockup. Printed colors and placement may vary.`,
+    preview: true,
+    launchUsd: 119,
+  };
+});
+
 const hustleBackpacks = [
   ['Black', 'Sapphire', 'blue', 'white and blue'],
   ['Castlerock', 'Onyx', 'black and white', 'black'],
@@ -210,7 +247,7 @@ export function alternateMerchPhoto(item) {
 
 // Discovery and the reviewed-art resolver must agree as each listing goes live.
 export const signatureMerch = [
-  ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
+  ...laptopSleeves, ...duffelBags, ...longSleeveTees, ...windbreakers, ...kingShorts, ...fleeceShorts, ...fleeceJoggers, ...quarterZips,
   ...warmupHoodies, ...hustleBackpacks, ...premiumCrewnecks, ...premiumPolos, ...fullZipHoodies,
   ...cuffedBeanies, ...spadeDecks, ...spadeDeskMats, ...spadeTumblers, ...signatureApparel, ...facetedSnapbacks,
 ];

@@ -359,6 +359,21 @@ export default function HomeGamesPage() {
         }
     }, [urlHydrated, filters.selectedState, filters.gameType, filters.format, filters.radius, sortBy, searchQuery]);
 
+    // Revalidate after a network outage or a restored tab. A background
+    // directory must not keep inviting players to a paused listing.
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const refresh = () => { if (!document.hidden) setLoadRevision(value=>value+1); };
+        const restored = event => { if (event.persisted) refresh(); };
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('online', refresh);
+        window.addEventListener('pageshow', restored);
+        return () => {
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('online', refresh);
+            window.removeEventListener('pageshow', restored);
+        };
+    }, []);
     // Load home games from the unified public discovery API. This hits
     // /api/public/home-games/discover which joins commander_home_groups
     // with their social_pages (auto-created by the unify migration).
@@ -395,14 +410,16 @@ export default function HomeGamesPage() {
                     { signal: ac.signal, credentials: 'omit', cache: 'no-store' },
                 );
                 const json = await response.json();
-                if (!response.ok || !json?.success) {
+                if (ac.signal.aborted) return;
+                if (!response.ok || json?.success !== true || !Array.isArray(json.groups)) {
                     throw new Error(json?.error || `Discover Failed (${response.status})`);
                 }
                 const pageRows = Array.isArray(json.groups) ? json.groups : [];
                 rows.push(...pageRows);
                 hasMore = json?.pagination?.has_more === true;
+                const previousOffset = offset;
                 offset = Number(json?.pagination?.next_offset);
-                if (hasMore && (!Number.isFinite(offset) || offset < 0)) {
+                if (hasMore && (!Number.isSafeInteger(offset) || offset <= previousOffset)) {
                     throw new Error('Discover Pagination Cursor Is Invalid');
                 }
                 pageCount += 1;
@@ -425,7 +442,7 @@ export default function HomeGamesPage() {
                 setLoadError('');
                 setLoading(false);
         })().catch((e) => {
-                if (e?.name === 'AbortError') return;
+                if (ac.signal.aborted || e?.name === 'AbortError') return;
                 console.warn('[home-games] discover load failed:', e);
                 setVenues([]);
                 setLoadError('Home Games Could Not Be Loaded. Please Try Again.');

@@ -11,3 +11,14 @@
 .player audio { width:100%; color-scheme:dark; }
 .player button { background:#163c74; border:1px solid #99cfff; padding:12px; color:white; border-radius:8px; }
 .movie { display:block; width:100%; aspect-ratio:16/9; background:#030912; border-radius:8px; }
+.study { display:grid; gap:8px; margin-top:10px; min-width:0; font:500 1rem/1.45 system-ui,sans-serif; }
+.study > * { min-width:0; overflow-wrap:anywhere; }
+.study .tools,.study label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.study .tools { justify-content:space-between; }
+.study select,.study button { min-height:44px; max-width:100%; border:1px solid #517aaa; border-radius:8px; background:#102745; padding:8px 10px; color:#f0f7ff; font:inherit; cursor:pointer; }
+.study summary { min-height:44px; padding:10px; cursor:pointer; color:#c7e8ff; }
+.study :is(button,select,summary):focus-visible { outline:2px solid #fbd375; outline-offset:2px; }
+.study .lines { list-style:none; padding:4px; margin:0; max-height:36vh; overflow:auto; }
+.study .lines button { display:grid; grid-template-columns:auto 1fr; gap:12px; width:100%; text-align:left; margin:3px 0; background:transparent; border-color:transparent; }
+.study .lines button span:first-child { color:#91d7ff; font-variant-numeric:tabular-nums; }
+.study .lines button[aria-current="time"] { background:#16365a; border-color:#fbd375; }

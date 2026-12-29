@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadPokerMapRuntime, createPokerMapSession } from '../../lib/poker-near-me/mapRuntime';
 import { getAuthUserId } from '../../lib/authUtils';
-import { saveManualPoint } from '../../lib/poker-near-me/manualOrigin.mjs';
+import { manualArea, savedAreas, editSavedArea, saveManualPoint } from '../../lib/poker-near-me/manualOrigin.mjs';
 import styles from './OriginPicker.module.css';
 
 function PinMap({ center, onPick }) {
@@ -35,6 +35,47 @@ function PinMap({ center, onPick }) {
     <div ref={container} className={styles.map} aria-label="Tap the map to place your pin" />
     {failure && <p role="alert">Map Unavailable. Try A ZIP Code.</p>}
   </>;
+}
+
+function AreaBookmarks({ busy, choose, report }) {
+  const [name, setName] = useState('');
+  const [account] = useState(getAuthUserId);
+  const [areas, setAreas] = useState(() => {
+    try { return savedAreas(window.localStorage, account); } catch { return []; }
+  });
+  const area = manualArea();
+  if (account !== getAuthUserId()) return null;
+  const canSave = area && (area.account == null || area.account === account);
+  if (!canSave && !areas.length) return null;
+
+  function edit(title, point) {
+    try {
+      if (account !== getAuthUserId()) return;
+      setAreas(editSavedArea(window.localStorage, account, title, point));
+      setName('');
+      report('');
+    } catch (error) {
+      report(error.name === 'Error' ? error.message : 'Check Site Storage And Retry.');
+    }
+  }
+  return <details className={styles.places}>
+    <summary>My Areas · {areas.length ? areas.length + ' Saved' : 'Save Current Area'}</summary>
+    <p>Saved On This Device. Switching Also Moves Your Active Tournament Alerts.</p>
+    {areas.map(item => <div key={item.name}>
+      <button type="button" disabled={busy} onClick={() => account === getAuthUserId() && choose(item,item.radius)}>
+        {item.name}<small>{item.label} · {item.radius} Mi</small>
+      </button>
+      <button type="button" disabled={busy} aria-label={'Remove ' + item.name} onClick={() => edit(item.name)}>Remove</button>
+    </div>)}
+    {canSave && <section><label htmlFor="pnm-area-name">Save {area.label} · {area.radius} Mi</label>
+      <div>
+        <input id="pnm-area-name" aria-label="Area Name" autoComplete="off" placeholder="Home Or Work" maxLength={32}
+          value={name} disabled={busy} onChange={e => setName(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (name.trim()) edit(name,area); } }}/>
+        <button type="button" disabled={busy || !name.trim()} onClick={() => edit(name,area)}>Save</button>
+      </div>
+    </section>}
+  </details>;
 }
 
 export default function OriginPicker({ center, initialMode, onClose, onSelect, radius }) {
@@ -72,9 +113,14 @@ export default function OriginPicker({ center, initialMode, onClose, onSelect, r
       } finally { setBusy(false); }
     }
     if (!point) return setError('Tap The Map To Drop A Pin.');
-    try { point = {...point, radius:saveManualPoint(point, window, getAuthUserId(), radius).radius}; }
+    choose(point,radius);
+  }
+  function choose(point, miles) {
+    if (busy && request.current?.signal.aborted) return;
+    const { source, label, state, lat, lng } = point;
+    try { point = saveManualPoint({ source, label, state, lat, lng }, window, getAuthUserId(), miles); }
     catch { return setError('Could Not Save This Location. Check Site Storage And Retry.'); }
-    onSelect(point);
+    onSelect({source, label, state, lat, lng, radius:point.radius});
     onClose();
   }
   return <dialog className={styles.sheet} ref={dialog} onCancel={onClose} aria-labelledby="pnm-choose">
@@ -92,6 +138,7 @@ export default function OriginPicker({ center, initialMode, onClose, onSelect, r
         <PinMap center={center} onPick={setPin} />
         {pin && <output>{pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}</output>}
       </>}
+      <AreaBookmarks busy={busy} choose={choose} report={setError}/>
       {error && <p role="alert">{error}</p>}
       <button className={styles.submit} disabled={busy || (mode === 'pin' && !pin)}>
         {busy ? 'Looking Up ZIP…' : mode === 'pin' ? 'Use This Pin' : 'Find Nearby Games'}

@@ -93,6 +93,12 @@ export default function PtHomeGamesPage() {
           title="Jogos De Poker Caseiros RSS - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Jogos De Poker Caseiros JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}

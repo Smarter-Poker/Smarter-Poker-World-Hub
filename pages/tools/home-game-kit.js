@@ -233,6 +233,12 @@ export default function HomeGameKitPage({
           title="Home Game Chip Set Calculator RSS - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
         />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Home Game Chip Set Calculator JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
+        />
       </Head>
 
       <ToolPageShell
@@ -492,6 +498,25 @@ export default function HomeGameKitPage({
           <h2 className="sd-section-title">
             Print-Ready Home Game House Rules &amp; Official Hand Rankings Reference Card
           </h2>
+          {!isEmbed && (
+            <div className="sd-tool-links">
+              <button
+                type="button"
+                data-testid="print-chip-values-table-tent"
+                className="sd-button sd-primary"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                    window.print();
+                  }
+                }}
+              >
+                Print Chip Values &amp; House Rules Table Tent
+              </button>
+              <span className="sd-tool-note">
+                Prints Your Exact Chip Denominations, Floor Rules &amp; Official Hand Rankings For The Felt
+              </span>
+            </div>
+          )}
           <div className={r3.cards}>
             <div className={r3.card}>
               <h3 className={r3.cardTitle}>

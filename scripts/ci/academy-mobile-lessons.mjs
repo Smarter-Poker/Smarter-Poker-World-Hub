@@ -108,7 +108,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
   const contents = [];
   await expect(teaching.getByRole('heading', { level: 1, name: insensitive(lesson.headline) })).toBeVisible();
   while (await topic.getAttribute('data-reader-screen') === 'teaching') {
-    const heading = await teaching.getByRole('heading', { level: 1 }).innerText();
+    const heading = await teaching.getByRole('heading', { level: 1 }).textContent();
     headings.push(heading.trim().toLowerCase());
     contents.push(await teaching.innerText());
     const pageNumber = Number(await topic.getAttribute('data-reader-page'));
@@ -119,13 +119,19 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
   if (topicForLessonId(lessonId) === 'meet-the-cards') {
     assert.deepEqual(headings, foundationPages.map(topic => topic.title.toLowerCase()));
   } else {
+    const authoredPages = buildLessonReaderPages(lesson).filter(item => item.kind === 'teaching');
+    assert.deepEqual(headings, authoredPages.map(item => (item.topicHeading || item.title).trim().toLowerCase()), lessonId);
+    // A multi-page section can show a distinct concept as every heading.
+    // Check all visible headings above, then validate the parent sequence.
+    const sections = authoredPages.map(item => item.title.toLowerCase());
     let position = 0;
     for (const section of lesson.sections) {
-      const found = headings.indexOf(section.heading.toLowerCase(), position);
+      const found = sections.indexOf(section.heading.toLowerCase(), position);
       assert.ok(found >= 0, `Missing ordered teaching section in ${lessonId}: ${section.heading}`);
       position = found + 1;
     }
-    const normalize = value => value.toLowerCase().replace(/\s+/g, ' ').trim();
+    // Card ranks and suits occupy separate lines in the accessible layout.
+    const normalize = value => value.toLowerCase().replace(/\s+/g, ' ').replace(/\s*([♠♥♦♣])\s*/gu, '$1').trim();
     const text = normalize(contents.join(' '));
     if (lesson.workedExample) assert.ok(text.includes(normalize(lesson.workedExample)), 'Missing worked example on the teaching path');
   }
@@ -213,16 +219,18 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   const options = check.locator('button[aria-pressed]');
   await expect(options).toHaveCount(lesson.quickCheck.options.length);
   const correct = lesson.quickCheck.answerIndex;
-  await options.nth((correct + 1) % lesson.quickCheck.options.length).tap();
+  // Answer order is randomized, but data-option-id is the authored identity.
+  const choice = index => check.locator(`button[data-option-id="${index}"]`);
+  await choice((correct + 1) % lesson.quickCheck.options.length).tap();
   const feedback = check.getByRole('status');
   // A wrong pick explains why that choice is wrong (2026-12-11, choiceWhy).
   // The earlier wording is still accepted, so the nightly live check holds
   // while the release that changed it is being published.
   await expect(feedback).toContainText(/Not Quite\. Here Is Why:|Let’s Look At The Answer\./);
   await expect(finish).toBeEnabled({ enabled: Boolean(complete) });
-  await options.nth(correct).tap();
+  await choice(correct).tap();
   await expect(feedback).toContainText('That’s Right.');
-  await expect(options.nth(correct)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice(correct)).toHaveAttribute('aria-pressed', 'true');
   await expect(finish).toBeEnabled();
   await mobileFits(page);
   record.check = { correct: true, correction: true, transfer: true, choices: lesson.quickCheck.options.length };

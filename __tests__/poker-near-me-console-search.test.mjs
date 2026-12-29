@@ -255,6 +255,24 @@ test('the actual submit callback refuses an older cached failure after a newer r
   pending.at(-1).resolve({ data: [{ id: 1828, games_offered: ['NLH'] }], has_more: false });
   await filterOnly;
   assert.equal(state.VenueResults[0].id, 1828);
+
+  scope.savedSearchRef.current = null;
+  scope.parseSmartDiscoveryQuery = () => ({openAfterMinutes:null});
+  await scope.submit(null,'NLH within 20 miles');
+  assert.equal(state.SearchError,'distance');
+  scope.userLocation = {lat:41.7143,lng:-87.7516};
+  for (const [miles,expected] of [[20,20],[100,50]]) {
+    const near = scope.submit(null,'$1/$3 NLH within '+miles+' MI');
+    const request = pending.at(-1);
+    const params = new URL(request.url,'https://smarter.poker').searchParams;
+    assert.equal(params.get('radius'),String(expected));
+    assert.equal(params.get('search'),null);
+    assert.equal(params.get('state'),null);
+    request.resolve({data:[{id:42,games_offered:['NLH'],stakes_cash:['$1/$3']}],has_more:false});
+    await near;
+    assert.equal(state.VenueResults[0].id,42);
+    assert.equal(state.NlIntent.openAfterMinutes,undefined);
+  }
 });
 
 test('saved search deep links preserve structured scope and open the actual search overlay', () => {

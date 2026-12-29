@@ -13,7 +13,8 @@ import { sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { answerKindFor, buildBeginnerAnswer } from '../../../../src/lib/academy/academyEngine.server';
+import { answerTutorQuestion } from '../../../../src/lib/academy/pageCoach.server.mjs';
+import { answerKindFor } from '../../../../src/lib/academy/academyEngine.server';
 import { getServiceSupabase } from '../../../../src/lib/apiSupabase';
 import { waitUntil } from '@vercel/functions';
 import { pageQuestionRow, queuePageQuestionLog } from '../../../../src/lib/academy/pageQuestionLog.server.mjs';
@@ -38,7 +39,9 @@ export default async function handler(req, res, deps = {}) {
       return res.status(400).json({ success: false, error: 'A question string is required' });
     }
 
-    const answer = buildBeginnerAnswer({
+    const answer = await answerTutorQuestion({
+      lang: body.lang === 'es' ? 'es' : 'en',
+      practiceChoice: Number.isInteger(body.practiceChoice) ? body.practiceChoice : null,
       question: question.slice(0, 400),
       lessonId: typeof lessonId === 'string' ? lessonId : null,
       phaseNumber,

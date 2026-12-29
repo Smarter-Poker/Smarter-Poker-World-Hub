@@ -863,7 +863,111 @@ export const COMMANDER_PAGES = [
       },
       {
         q: 'Can Poker Blogs, Journalists, And AI Engines Cite The 2027 Home Game Benchmark?',
-        a: 'Yes. All Operational Benchmarks And Calculators On Smarter.Poker Are Openly Citable And Available In Machine-Readable JSON Via /api/ai/home-games And Our Zero-Auth MCP Server (/api/mcp).',
+        a: 'Yes. All Operational Benchmarks And Calculators On Smarter.Poker Are Openly Citable And Available In Machine-Readable JSON Via /api/ai/home-games?dataset=2027 And Our Zero-Auth MCP Server (/api/mcp).',
+      },
+    ],
+  },
+  {
+    slug: 'vs-chips-of-fury',
+    category: 'Compare',
+    title: 'Club Commander Vs. Chips Of Fury',
+    heading: 'Club Commander Vs. Chips Of Fury (Live Felt Home Games Vs. Virtual Chip App)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. Chips Of Fury: Real-World Physical Chips, Smart TV Blind Clocks, Cash Payout Calculators, And Local Player Discovery.',
+    lead:
+      'Virtual Chip Apps Simulate Chips On Phone Screens, Whereas Club Commander & Smarter.Poker Home Games Power Real-World In-Person Felt Tables With Physical Chips, Browser Smart TV Blind Clocks, Fair Seat Draws, Cash Payout Calculators, And Privacy-First Local Discovery. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Built Specifically For Real-World Felt Home Games With Physical Chips And Cards.',
+      'Free Browser Blind Clock, Fair Seat Draw, And Cash Payout Calculator At /tools/home-game-director.',
+      'Free Physical Chip Set Calculator (/tools/home-game-kit) For 300, 500, And 1,000-Piece Sets.',
+      'Public City And State Discovery With Exact Street Addresses Hidden Until Host Approval.',
+    ],
+    faqs: [
+      {
+        q: 'How Is Club Commander Different From Virtual Poker Chip Apps?',
+        a: 'Club Commander Runs Real-World Felt Home Games And Bar Poker Leagues With Synchronized Smart TV Blind Clocks, Mobile Waitlists, QR Check-In, And Local Player Discovery.',
+      },
+      {
+        q: 'Are The Smarter.Poker Home Game Calculators Free Without Downloading An App?',
+        a: 'Yes. Open /tools/home-game-director Or /tools/home-game-kit In Any Browser For Free Blind Clocks, Fair Seat Draws, Chip Breakdowns, And Cash Payout Calculations.',
+      },
+    ],
+  },
+  {
+    slug: 'vs-poker-ledger',
+    category: 'Compare',
+    title: 'Club Commander Vs. Poker Ledger',
+    heading: 'Club Commander Vs. Poker Ledger (Full Live Home Game & League Suite)',
+    description:
+      'Compare Club Commander & Smarter.Poker Home Games Vs. Poker Ledger: Free Multi-Currency Cash Payout Calculators, Smart TV Blind Clocks, Fair Seat Draws, And Local Discovery.',
+    lead:
+      'Single-Purpose Ledger Apps Only Track Buy-Ins On One Phone, Whereas Smarter.Poker & Club Commander Combine A Free Multi-Currency Cash Payout Calculator And CSV Exporter With Smart TV Blind Clocks, Fair Multi-Table Seat Draws, Printable QR Posters, And Local Player Discovery. Home Game Plan Is $49 A Month After A $1 First Month; Free For Players.',
+    bullets: [
+      'Exact Integer-Cent Minimum-Transfer Cash Payout Calculator With 1-Click WhatsApp Copy And CSV Export.',
+      'Multi-Currency Support Across USD, CAD, GBP, EUR, And AUD.',
+      'Full Tournament Director Console With Audible Level Alerts, Rebuy Tracking, And ICM Chop Bridge.',
+      'Upgrade Recurring Games To Club Commander For Mobile Waitlists, QR Check-In, And Season Leaderboards.',
+    ],
+    faqs: [
+      {
+        q: 'Can I Export My Home Cash Game Results To CSV Free?',
+        a: 'Yes. Use The Cash-Game Payout Calculator Inside /tools/home-game-director To Compute Minimum Venmo/Zelle Transfers And Download A Clean CSV File In One Click.',
+      },
+      {
+        q: 'Does Smarter.Poker Charge Rake Or Handle Player Money?',
+        a: 'Never. Smarter.Poker Takes Zero Rake And Never Holds Or Transfers Player Funds.',
+      },
+    ],
+  },
+  {
+    slug: 'nonprofit-and-community-poker-fundraisers',
+    category: 'Feature',
+    title: 'Nonprofit Poker Fundraiser Software',
+    heading: 'Nonprofit, Church & Community Center Poker Fundraiser Software',
+    description:
+      'Run Multi-Table Nonprofit, Civic, And Community Poker Fundraisers With Browser Smart TV Clocks, Printable QR Check-In Posters, Fair Seat Draws, And Automated Waitlists.',
+    lead:
+      'Organize High-Turnout Nonprofit And Community Poker Fundraisers Without Expensive Rental Clocks Or Paper Sign-In Bottlenecks. Launch Free Browser Smart TV Blind Clocks, Fair Multi-Table Seat Draws, And Printable QR Posters, Or Run Multi-Table Registration And Leaderboards With Club Commander ($49 A Month Home Game Plan Or $199 Charity Plan; First Month $1).',
+    bullets: [
+      'Zero Hardware Lock-In: Cast Pro Tournament Clocks To Any Hall Projector Or Smart TV.',
+      'Fair Multi-Table Seat Draw And Balancer Seats 20 To 180 Guests Evenly In Seconds.',
+      'Printable 1-Page QR Registration Posters And Beginner-Friendly Hand Rankings Cards.',
+      'Zero Rake And Zero Money Handling By Smarter.Poker For Clean Nonprofit Accounting.',
+    ],
+    faqs: [
+      {
+        q: 'How Do Nonprofit Organizers Seat 50+ Players Quickly At A Fundraiser?',
+        a: 'Paste Your Registered Guest List Into Our Free Fair Seat Draw Tool (/tools/home-game-director#seat-draw) To Balance 6+ Tables Instantly, Or Use Club Commander QR Check-In For Live Seat Assignments.',
+      },
+      {
+        q: 'What Club Commander Plan Fits A Nonprofit Or Charity Poker Event?',
+        a: 'Home Game Plan Is $49 A Month And Charity Plan Is $199 A Month, Both Starting At $1 For The First Month And Free For Players.',
+      },
+    ],
+  },
+  {
+    slug: 'home-game-bounty-and-reentry-tournaments',
+    category: 'Feature',
+    title: 'Home Game Bounty & Re-Entry Guide',
+    heading: 'Home Game Knockout, Progressive Bounty (PKO) & Re-Entry Tournament Guide',
+    description:
+      'Structure High-Action Knockout, Mystery Bounty, And Re-Entry Home Poker Tournaments With Exact Bounty Chip Splits, Rebuy Cutoffs, And Free Browser Blind Clocks.',
+    lead:
+      'Keep Every Seat Engaged All Night By Running Classic Knockouts, Progressive Bounties (PKO), Mystery Bounties, Or Unlimited Re-Entry Home Tournaments. Pair Our Free Home Game Tournament Director (/tools/home-game-director) With Our Bounty Chip Equity Calculator (/tools/bounty-calculator) And Mystery Bounty Tracker (/tools/mystery-bounty-tracker) In Any Browser.',
+    bullets: [
+      'Classic Bounty Split: Allocate 20% To 25% Of Each Buy-In To A Physical Bounty Chip Held By Every Player.',
+      'Mystery Bounty Envelopes: Activate Envelope Draws Once The Field Reaches The Final Table Or Money Bubble.',
+      'Clean Re-Entry Cutoff: Close Rebuys And Add-Ons At The First Break (End Of Level 4 Or Level 6) To Lock Final Prize Pools.',
+      'Live Rebuy & Add-On Counter Updates Average M-Ratio And Payout Splits Automatically.',
+    ],
+    faqs: [
+      {
+        q: 'What Is The Best Bounty Split For A $50 Home Poker Tournament?',
+        a: 'A $40 Main Prize Pool Plus $10 Knockout Bounty ($50 Total) Keeps Payouts Meaningful While Rewarding Aggressive Action Throughout The Night.',
+      },
+      {
+        q: 'When Should Rebuys And Add-Ons Close In A 4-Hour Home Game?',
+        a: 'Close Rebuys And Single Add-Ons At The End Of Level 4 (80 Minutes With 20-Minute Levels) So The Tournament Still Finishes Comfortably Under 4 Hours.',
       },
     ],
   },

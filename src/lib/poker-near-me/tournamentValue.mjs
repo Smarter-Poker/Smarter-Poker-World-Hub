@@ -85,102 +85,118 @@ export function parseTimeToMinutes(timeStr) {
   return null;
 }
 
-/**
- * Extract local minutes-since-midnight and YYYY-MM-DD in an IANA time zone.
- */
-function nowInTimeZone(timeZone, now = new Date()) {
-  const tz = timeZone || 'America/Chicago';
+// Venue wall clocks can skip or repeat an hour. Resolve the actual instant,
+// refusing ambiguous starts rather than assuming an offset or a device zone.
+const formats = new Map();
+const starts = new Map();
+const DAY = 86400000;
+const MINUTE = 60000;
+const weekdays = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+
+function roomClock(zone, time) {
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(now);
-    const map = {};
-    for (const p of parts) map[p.type] = p.value;
-    const hour = Number.parseInt(map.hour, 10) % 24;
-    const minute = Number.parseInt(map.minute, 10);
-    return {
-      isoDate: `${map.year}-${map.month}-${map.day}`,
-      minutesOfDay: hour * 60 + minute,
-    };
-  } catch {
-    return null;
-  }
+    let format = formats.get(zone);
+    if (!format) {
+      format = new Intl.DateTimeFormat('en-US', {
+        timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit',
+        hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+      });
+      if (formats.size >= 64) formats.clear();
+      formats.set(zone, format);
+    }
+    const parts = {};
+    for (const {type,value} of format.formatToParts(time)) parts[type] = Number(value);
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  } catch { return NaN; }
 }
 
-/**
- * Estimate late-reg window status for a tournament running today in the venue's local time zone.
- * Uses explicit `late_reg_minutes` if present, otherwise computes from `late_reg_levels * blind_minutes`
- * or conservatively skips claiming an open late-reg window when no late-reg duration is published.
- */
-export function describeLateRegWindow(tournament, timeZone, now = new Date()) {
-  if (!tournament) return { status: 'unknown', label: null, minutesRemaining: null };
-  const startMin = parseTimeToMinutes(tournament.start_time);
-  if (startMin == null) return { status: 'unknown', label: null, minutesRemaining: null };
-
-  const localNow = nowInTimeZone(timeZone || tournament.timezone, now);
-  if (!localNow) return { status: 'unknown', label: null, minutesRemaining: null };
-
-  // If tournament carries an explicit event_date different from venue's local today, don't show today countdown.
-  const eventDate = tournament.event_date ? String(tournament.event_date).slice(0, 10) : null;
-  if (eventDate && eventDate !== localNow.isoDate) {
-    return { status: 'scheduled', label: null, minutesRemaining: null };
+function startInstant(zone, wall) {
+  const key = zone + ':' + wall;
+  if (starts.has(key)) return starts.get(key);
+  const options = new Set();
+  for (const probe of [wall - DAY, wall, wall + DAY]) {
+    const instant = wall + (probe - roomClock(zone, probe));
+    if (roomClock(zone, instant) === wall) options.add(instant);
   }
+  const instant = options.size === 1 ? [...options][0] : NaN;
+  if (starts.size >= 2048) starts.clear();
+  starts.set(key, instant);
+  return instant;
+}
 
-  const diffFromStart = startMin - localNow.minutesOfDay;
-  if (diffFromStart > 0 && diffFromStart <= 180) {
-    const hrs = Math.floor(diffFromStart / 60);
-    const mins = diffFromStart % 60;
-    const label = hrs > 0 ? `Starts In ${hrs}h ${mins}m` : `Starts In ${mins}m`;
-    return { status: 'starting_soon', label, minutesRemaining: diffFromStart };
+function publishedWindow(t) {
+  const text = String(t.late_registration ?? '').trim().toLowerCase();
+  if (t.late_reg_open === false || /\b(?:no|none|closed|disabled|unavailable)\b/.test(text)) return null;
+  const valid = n => Number.isInteger(n) && n > 0 && n <= 1440;
+  if (t.late_reg_minutes != null) {
+    const mins = Number(t.late_reg_minutes);
+    return valid(mins) ? {mins, estimate:false} : null;
   }
+  const rule = text.replace(/^(?:late )?reg(?:istration)?[: ]+/, '').trim();
+  const duration = rule.match(/^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/);
+  if (duration && rule) {
+    const mins = Number(duration[1] || 0) * 60 + Number(duration[2] || 0);
+    return valid(mins) ? {mins, estimate:false} : null;
+  }
+  const level = rule.match(/^(?:(?:through|thru|until|end of)\s+)?(?:level|lvl)\s*(\d{1,2})$/) || rule.match(/^(\d{1,2})\s*levels?$/);
+  const count = Number(t.late_reg_levels ?? level?.[1]);
+  const length = Number(t.level_duration_minutes ?? String(t.blind_levels || '').trim().match(/^(\d+)\s*(?:minutes?|mins?|m)$/i)?.[1]);
+  return valid(count) && valid(length) && valid(count * length) ? {mins:count*length, estimate:true} : null;
+}
 
-  // Only claim an active late-reg window when we have real late-reg duration evidence.
-  let lateRegMinutes = null;
-  if (Number.isFinite(Number(tournament.late_reg_minutes)) && Number(tournament.late_reg_minutes) > 0) {
-    lateRegMinutes = Number(tournament.late_reg_minutes);
-  } else {
-    const levelDurationFromCol = Number(tournament.level_duration_minutes);
-    const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
-    const levelMins = (Number.isFinite(levelDurationFromCol) && levelDurationFromCol > 0)
-      ? levelDurationFromCol
-      : (blindMatch ? Number.parseInt(blindMatch[1], 10) : null);
+function inactive(status = 'unknown') {
+  return { status, label:null, minutesRemaining:null };
+}
 
-    let levels = Number(tournament.late_reg_levels);
-    if (!(Number.isFinite(levels) && levels > 0) && typeof tournament.late_registration === 'string') {
-      const lvlMatch = tournament.late_registration.match(/(?:level|lvl)\s*(\d+)/i);
-      if (lvlMatch) levels = Number.parseInt(lvlMatch[1], 10);
+function durationLabel(minutes) {
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+export function describeLateRegWindow(t, timeZone, now = new Date(), { allowUndated = false } = {}) {
+  if (!t || !Number.isFinite(now?.getTime?.()) || /^(?:cancelled|canceled|completed|ended|postponed|suspended|closed)$/i.test(String(t.status || '').trim()) || t.cancelled || t.canceled) return inactive();
+  const zone = t.timezone || t.venue_timezone || t.venue?.timezone || timeZone;
+  const minutes = parseTimeToMinutes(t.start_time);
+  if (!zone || minutes == null || /^\d{1,2}:\d\d:(?!00$)/.test(String(t.start_time).trim())) return inactive();
+  const local = roomClock(zone, now);
+  if (!Number.isFinite(local)) return inactive();
+  const today = Math.floor(local / DAY) * DAY;
+  const weekday = String(t.day_of_week || '').trim().toLowerCase();
+  const raw = t.event_date || t.start_date || (/^\d{4}-/.test(weekday) ? weekday : null);
+  let date = today;
+  if (raw && raw !== '1970-01-01') {
+    const iso = String(raw).slice(0, 10);
+    date = Date.parse(iso + 'T00:00:00Z');
+    if (!Number.isFinite(date) || new Date(date).toISOString().slice(0,10) !== iso) return inactive();
+    if (date > today || date < today - DAY) return inactive('scheduled');
+  } else if (weekday && !['daily','everyday','every day'].includes(weekday)) {
+    const day = weekdays.findIndex(d => d === weekday || d.slice(0,3) === weekday);
+    if (day < 0) return inactive();
+    if (new Date(today).getUTCDay() !== day) {
+      if (new Date(today - DAY).getUTCDay() !== day) return inactive('scheduled');
+      date -= DAY;
     }
-    if (Number.isFinite(levels) && levels > 0 && levelMins && levelMins > 0) {
-      lateRegMinutes = levels * levelMins;
-    } else if (typeof tournament.late_registration === 'string') {
-      const hrMatch = tournament.late_registration.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h\b)/i);
-      const minMatch = tournament.late_registration.match(/(\d+)\s*(?:minutes?|mins?|m\b)/i);
-      if (hrMatch) {
-        lateRegMinutes = Math.round(Number(hrMatch[1]) * 60);
-      } else if (minMatch) {
-        lateRegMinutes = Number.parseInt(minMatch[1], 10);
-      }
-    }
   }
-
-  if (diffFromStart <= 0 && lateRegMinutes != null) {
-    const remaining = lateRegMinutes + diffFromStart;
-    if (remaining > 0) {
-      const hrs = Math.floor(remaining / 60);
-      const mins = remaining % 60;
-      const label = hrs > 0 ? `Late Reg Open · ${hrs}h ${mins}m Left` : `Late Reg Open · ${mins}m Left`;
-      return { status: 'late_reg_open', label, minutesRemaining: remaining };
-    }
-    return { status: 'closed', label: 'Late Reg Closed', minutesRemaining: 0 };
+  if (!raw && !weekday) {
+    // A standalone clock-only lookup explicitly requests the nearest occurrence.
+    // A public listing needs an actual date or weekday before claiming urgency.
+    if (!allowUndated) return inactive();
+    const delta = (today + minutes * MINUTE - local) / MINUTE;
+    if (delta > 720) date -= DAY;
+    if (delta < -720) date += DAY;
   }
-
-  return { status: diffFromStart > 0 ? 'upcoming' : 'started', label: null, minutesRemaining: null };
+  const start = startInstant(zone, date + minutes * MINUTE);
+  if (!Number.isFinite(start)) return inactive();
+  const until = Math.ceil((start - now.getTime()) / MINUTE);
+  if (until > 0) return until <= 180
+    ? {status:'starting_soon',label:'Starts In ' + durationLabel(until),minutesRemaining:until}
+    : {status:'upcoming',label:null,minutesRemaining:until};
+  const registration = publishedWindow(t);
+  if (registration && until + registration.mins > 0) {
+    const remaining = until + registration.mins;
+    return {status:'late_reg_open', label:'Late Reg Open · ' + durationLabel(remaining) + ' Left',
+      minutesRemaining:remaining, estimated:registration.estimate, closesAt:new Date(start + registration.mins * MINUTE).toISOString()};
+  }
+  return inactive(date === today ? 'started' : 'scheduled');
 }
 
 /**
@@ -194,19 +210,16 @@ export function findNextStartingTournament(tournaments = [], timeZone = null, no
 
   for (const t of list) {
     if (!t || !t.start_time) continue;
-    const tz = timeZone || t.timezone || 'America/New_York';
-    const win = describeLateRegWindow(t, tz, now);
+    const win = describeLateRegWindow(t, timeZone, now);
     if (win.status === 'late_reg_open') {
       if (!bestLateReg || (win.minutesRemaining ?? 9999) < (bestLateReg.minutesRemaining ?? 9999)) {
-        bestLateReg = { tournament: t, ...win };
+        bestLateReg = { tournament: t, ...win, label: win.estimated
+          ? 'Est. Late Reg · ' + durationLabel(win.minutesRemaining) + ' Left' : win.label };
       }
       continue;
     }
     if (win.status === 'starting_soon' || win.status === 'upcoming') {
-      const startMin = parseTimeToMinutes(t.start_time);
-      const localNow = nowInTimeZone(tz, now);
-      if (startMin == null || !localNow) continue;
-      const minsUntil = startMin - localNow.minutesOfDay;
+      const minsUntil = win.minutesRemaining;
       if (minsUntil <= 0) continue;
       if (!bestUpcoming || minsUntil < bestUpcoming.minutesRemaining) {
         const hrs = Math.floor(minsUntil / 60);
@@ -804,4 +817,35 @@ export function findBustOutBackups(plannedEvents = [], allTournaments = [], maxR
     })
     .sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || ((parseTimeToMinutes(a.start_time) || 0) - (parseTimeToMinutes(b.start_time) || 0)))
     .slice(0, maxResults);
+}
+
+// Match published descriptors only. A chip stack or a short blind level
+// does not establish a format. A single event may match several filters.
+export const TOURNAMENT_FORMATS = Object.freeze({
+  freezeout:'Freezeout', reentry:'Re-Entry', bounty:'Bounty', mystery:'Mystery Bounty',
+  turbo:'Turbo', deepstack:'Deep Stack', satellite:'Satellite',
+});
+
+export function matchesTournamentFormat(t, filter) {
+  if (!filter || filter === 'all') return true;
+  const text = [t.tournament_name, t.event_name, t.format, t.structure_speed, t.rebuy_addon]
+    .filter(value => typeof value === 'string').join(' ').toLowerCase()
+    .replace(/[-_‐‑–—]+/g, ' ').replace(/\s+/g, ' ');
+  const freeze = /\b(?:freeze ?out|no re ?entr(?:y|ies)|single entry)\b/.test(text);
+  switch (filter) {
+    case 'freezeout': return freeze;
+    case 'reentry': return !freeze && /\bre ?entr(?:y|ies)\b/.test(text);
+    case 'bounty': return Number(t.bounty_amount) > 0 || /\b(?:bounty|bounties|pko|knock ?out)\b/.test(text);
+    case 'mystery': return /\bmystery (?:bounty|bounties|knock ?out)\b/.test(text);
+    case 'turbo': return /\b(?:turbo|hyper|superturbo)\b/.test(text);
+    case 'deepstack': return /\bdeep ?stack(?:ed)?\b/.test(text);
+    case 'satellite': return /\b(?:satellite|satty|qualifier)\b/.test(text);
+    default: return false;
+  }
+}
+
+export function registrationLabel(win) {
+  if (!win?.label) return null;
+  if (win.status !== 'late_reg_open') return win.label;
+  return (win.estimated ? 'Est. Late Reg · ' : 'Late Reg · ') + durationLabel(win.minutesRemaining) + ' Left';
 }

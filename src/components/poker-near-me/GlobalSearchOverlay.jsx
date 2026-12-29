@@ -252,6 +252,14 @@ function parseNaturalLanguageQuery(raw) {
   const result = { location: null, stateCode: null, timeWindow: null, gameType: null, tournament: false, stakes: null, buyIn: null, isNaturalLanguage: false, cleanQuery: raw };
   if (!q) return result;
 
+  // Strip the distance before interpreting two-letter state codes (MI).
+  const distance = q.match(/\bwithin\s+(\d+(?:\.\d+)?)\s*(?:mi|miles?)\b/i);
+  if (distance) {
+    const rest = String(raw).trim().slice(0,distance.index) + ' ' + String(raw).trim().slice(distance.index+distance[0].length);
+    const parsed = parseNaturalLanguageQuery(rest.trim());
+    return {...parsed, miles:Math.min(parsed.miles ?? Infinity, Number(distance[1])), isNaturalLanguage:true};
+  }
+
   // Detect game type intent
   if (/\bplo8?\b|\bomaha\b/.test(q)) { result.gameType = 'PLO'; result.isNaturalLanguage = true; }
   else if (/\bnlh?\b|\b(?:texas\s+)?hold\s*'?\s*em\b|\bno[\s-]?limit\b/.test(q)) { result.gameType = 'NLH'; result.isNaturalLanguage = true; }
@@ -899,8 +907,8 @@ export default function GlobalSearchOverlay({
   }, [isOpen]);
 
   // In-memory fuzzy match tours
-  const matchTours = useCallback((q, limit = 8) => {
-    const candidates = localTours(allTours, userLocation, radius, rooms);
+  const matchTours = useCallback((q, limit = 8, miles = radius) => {
+    const candidates = localTours(allTours, userLocation, miles, rooms);
     if (!q.trim()) return candidates.slice(0, limit);
     return candidates
       .map(t => {
@@ -919,8 +927,8 @@ export default function GlobalSearchOverlay({
   }, [allTours, userLocation, radius, rooms]);
 
   // In-memory fuzzy match series
-  const matchSeries = useCallback((q, limit = 8) => {
-    const candidates = localEvents(allSeries, userLocation, radius, rooms);
+  const matchSeries = useCallback((q, limit = 8, miles = radius) => {
+    const candidates = localEvents(allSeries, userLocation, miles, rooms);
     if (!q.trim()) return candidates.slice(0, limit);
     return candidates
       .map(s => {
@@ -968,6 +976,11 @@ export default function GlobalSearchOverlay({
       return;
     }
 
+    // A literal distance must not briefly show broader results while typing.
+    if (/\bwithin\s+\d+(?:\.\d+)?\s*(?:mi|miles?)\b/i.test(val)) {
+      setVenueResults([]); setTourResults([]); setSeriesResults([]); setCitySuggestions([]);
+      return;
+    }
     // Immediate: city typeahead
     const lower = val.toLowerCase();
     setCitySuggestions(POPULAR_CITIES.filter(c => c.toLowerCase().includes(lower)).slice(0, 4));
@@ -1080,11 +1093,11 @@ export default function GlobalSearchOverlay({
         intent.open24h = true;
         intent.isNaturalLanguage = true;
       }
-      if (smartParsed.openNow) {
+      if (smartParsed.openNow && (!intent.tournament || /\b(?:open|running) now\b/i.test(rawQuery))) {
         intent.openNow = true;
         intent.isNaturalLanguage = true;
       }
-      if (Number.isFinite(Number(smartParsed.openAfterMinutes))) {
+      if (smartParsed.openAfterMinutes != null && Number.isFinite(Number(smartParsed.openAfterMinutes))) {
         intent.openAfterMinutes = Number(smartParsed.openAfterMinutes);
         intent.isNaturalLanguage = true;
       }
@@ -1093,7 +1106,7 @@ export default function GlobalSearchOverlay({
         intent.isNaturalLanguage = true;
       }
       if (intent.minGuaranteed || intent.open24h || intent.openNow || intent.openAfterMinutes != null || intent.sortBy) {
-        intent.cleanQuery = String(intent.cleanQuery || rawQuery)
+        intent.cleanQuery = String(intent.cleanQuery ?? rawQuery)
           .replace(/\$\d[\d,]*(?:\.\d+)?\s*k?\+?\s*(?:gtd|guaranteed|guarantee)\b|\b(?:gtd|guaranteed|guarantee)\s*\$\d[\d,]*(?:\.\d+)?\s*k?\+?/gi, '')
           .replace(/\bopen\s+now\b|\bopen\s+late\b|\bopen\s*24\s*(?:\/\s*7|hours?|hrs?)\b|\b24\s*\/\s*7\b|\b24\s*hours?\b/gi, '')
           .replace(/\b(?:open\s+)?after\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, '')
@@ -1126,6 +1139,16 @@ export default function GlobalSearchOverlay({
     }
     setNlIntent(null);
     setSelectedIndex(-1);
+    // A text request can narrow, but never expand, the player's selected area.
+    const hasCenter = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng)
+      && !!(userLocation.lat || userLocation.lng);
+    const searchRadius = intent.miles == null ? radius : Math.min(Number(radius) || 150,intent.miles,150);
+    if (intent.miles != null && (!hasCenter || searchRadius < 1 || !Number.isInteger(searchRadius))) {
+      setVenueResults([]); setSeriesResults([]); setTourResults([]); setIsLoading(false);
+      setSearchError('distance');
+      return;
+    }
+    if (intent.miles != null) intent.miles = searchRadius;
     const apiQuery = intent.isNaturalLanguage ? intent.cleanQuery : rawQuery;
 
     // Track which detected intents actually shaped the results — only those get a chip,
@@ -1153,10 +1176,10 @@ export default function GlobalSearchOverlay({
     if (saved?.filters.type === 'home-games') params.set('type', 'home_game');
     // The venues API supports tournaments=true — honour a "tournaments" intent server-side
     if (intent.tournament) { params.set('tournaments', 'true'); applied.tournament = true; if (intent.gameType === 'tournament') applied.gameType = true; }
-    if (userLocation?.lat && userLocation?.lng) {
+    if (hasCenter) {
       params.set('lat', userLocation.lat);
       params.set('lng', userLocation.lng);
-            params.set('radius', String(radius));
+            params.set('radius', String(searchRadius));
     }
     const venueUrl = `/api/poker/venues?${params.toString()}`;
 
@@ -1292,7 +1315,7 @@ export default function GlobalSearchOverlay({
     // For tours/series, filter-only queries are not literal event names.
     const range = timeWindowRange(intent.timeWindow);
     const keyword = apiQuery || '';
-    let matchedSeries = matchSeries(keyword, Infinity);
+    let matchedSeries = matchSeries(keyword, Infinity, searchRadius);
     if (intent.stateCode) matchedSeries = matchedSeries.filter(s => s.state === intent.stateCode);
     if (range) {
       matchedSeries = matchedSeries.filter(s => overlapsWindow(s, range));
@@ -1300,7 +1323,7 @@ export default function GlobalSearchOverlay({
     }
     const category = saved?.filters.type || 'all';
     if (saved?.location?.city) matchedSeries = matchedSeries.filter((item) => String(item.city || '').toLowerCase() === saved.location.city.toLowerCase());
-    setTourResults(['all', 'tours'].includes(category) ? matchTours(keyword, Infinity).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range) && (!saved?.location?.city || String(t.city || '').toLowerCase() === saved.location.city.toLowerCase())) : []);
+    setTourResults(['all', 'tours'].includes(category) ? matchTours(keyword, Infinity, searchRadius).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range) && (!saved?.location?.city || String(t.city || '').toLowerCase() === saved.location.city.toLowerCase())) : []);
     setSeriesResults(['all', 'series', 'tournaments'].includes(category) ? matchedSeries : []);
     // Daily tournaments: "daily tournaments under $100 this weekend". One
     // read per date in the window (today when none was named), scoped to the
@@ -1316,7 +1339,7 @@ export default function GlobalSearchOverlay({
             if (userLocation) {
               qs.set('lat', userLocation.lat);
               qs.set('lng', userLocation.lng);
-              qs.set('radius', radius);
+              qs.set('radius', searchRadius);
             }
             if (intent.stateCode) qs.set('state', intent.stateCode);
             if (intent.buyIn?.minBuyIn != null) qs.set('minBuyin', String(intent.buyIn.minBuyIn));
@@ -1366,7 +1389,7 @@ export default function GlobalSearchOverlay({
 
     // A search that found nothing is coverage demand: record it with a coarse
     // place only (named state, or the page's "City, ST" label).
-    const tourCount = ['all', 'tours'].includes(category) ? matchTours(keyword, Infinity).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range)).length : 0;
+    const tourCount = ['all', 'tours'].includes(category) ? matchTours(keyword, Infinity, searchRadius).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range)).length : 0;
     const totalMatches = venueCount + seriesCount + tourCount + dailyCount;
     if (totalMatches === 0) {
       setLastNoResultKind(intent.tournament ? 'tournament' : 'cash');
@@ -1568,6 +1591,7 @@ export default function GlobalSearchOverlay({
   // Only intents that were actually applied are printed.
   const appliedIntentLabels = nlIntent
     ? [
+      nlIntent.miles != null && ('Within ' + nlIntent.miles + ' Mi'),
       nlIntent.applied?.gameType && (GAME_TYPE_LABELS[nlIntent.gameType] || nlIntent.gameType),
       nlIntent.applied?.tournament && nlIntent.gameType !== 'tournament' && 'Tournament Venues',
       nlIntent.applied?.timeWindow && `Series Dates: ${TIME_WINDOW_LABELS[nlIntent.timeWindow] || nlIntent.timeWindow}`,
@@ -1820,7 +1844,7 @@ export default function GlobalSearchOverlay({
               {!isLoading && searchError && (
                 <div className="gso-empty gso-empty--error" role="alert">
                   <PokerNearMeConsoleIcon name="alert" className="gso-empty__icon" />
-                  <p className="gso-empty__title">Venue Search Unavailable</p>
+                  <p className="gso-empty__title">{searchError === 'distance' ? 'Choose An Area And Use Whole Miles From 1 To 150' : 'Venue Search Unavailable'}</p>
                   <p className="gso-empty__copy">
                     {hasResults
                       ? 'Venues Could Not Be Loaded. The Tours And Series Below Still Match.'

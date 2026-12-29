@@ -600,3 +600,25 @@ test('expanded group branding and schedule settings validate residential leaks, 
   assert.equal(cohostView.field('visibility').props.disabled, true);
   assert.match(cohostView.text(), /Only The Group Owner Can Change Group Visibility/);
 });
+
+test('only an owner can submit a revision-checked calendar with sibling settings intact',async()=>{
+  const group={...base,settings:{other:true},auto_generate_games:false,frequency:'biweekly',typical_day:'Friday',typical_time:'19:00:00'};
+  let sent;
+  const p=await mount(async(url,req)=>{
+    sent=JSON.parse(req.body);
+    return {ok:true,json:async()=>({success:true,group:{...group,...sent,updated_at:'v2'}})};
+  },{group});
+  await act(async()=>p.field('automatic').props.onChange({target:{checked:true}}));
+  await act(async()=>p.submit());
+  assert.equal(sent,undefined);
+  await act(async()=>p.field('anchor').props.onChange({target:{value:'2027-01-01'}}));
+  await act(async()=>p.submit());
+  assert.deepEqual(sent,{expected_updated_at:'v1',auto_generate_games:true,settings:{other:true,home_calendar_v1:{anchor:'2027-01-01'}}});
+  assert.match(p.text(),/Settings Saved/);
+  const other=await mount(()=>assert.fail(),{group,isGroupOwner:false});
+  assert.throws(()=>other.field('automatic'));
+  assert.equal(rules.confirmedGroup({success:true,group},group.id,{calendar_skip:null}),false);
+  assert.ok(rules.settingsError(group,{auto_generate_weeks_ahead:13}));
+  assert.ok(rules.settingsError(group,{calendar_skip:'2027-02-30'}));
+  assert.equal(rules.calendarProblem({...group,frequency:'irregular'},{auto_generate_games:false}), '');
+});

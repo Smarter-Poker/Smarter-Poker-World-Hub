@@ -456,3 +456,96 @@ test('a new level retains its verified prefetch and clears the previous level’
   assert.match(reset, /mistakeQuestionsRef.current = \[\]/);
   assert.match(reset, /gtowScoring.resetScore\(\)/);
 });
+
+// Run the production preload callback without mounting the Arena. Substitute
+// its browser, network and state boundaries, retaining its actual branching,
+// launch identity, request construction and signed envelope checks.
+async function runPreload(config, { status = 200, offline = false, length = 10, kind = 'custom', stale = false } = {}) {
+  const hook = read('src/hooks/useGTOTrainer.js');
+  const helpers = hook.slice(hook.indexOf('function trainingApiResponseError('), hook.indexOf('function assertRecordedAnswerAcknowledgement('));
+  const marker = 'const preloadAllQuestions = useCallback(';
+  const start = hook.indexOf(marker) + marker.length;
+  const preload = hook.slice(start, hook.indexOf('\n  }, [', start) + 4);
+  const trace = { urls: [], cache: 0, resume: 0, fallback: 0, saves: 0 };
+  const sessionId = 'session-123', attemptId = 'attempt-1', gameId = 'cash-022';
+  const questions = Array.from({ length }, (_, index) => ({
+    id: 'q' + index, policyChecksum: 'a'.repeat(64),
+    _gradingContext: {
+      sessionId, attemptId, sessionKind: kind, sessionTargetHands: length, submissionId: 'sub' + index,
+      snapshotKey: 'key' + index, receipt: 'test', decisionOrdinal: 1, handOrdinal: index + 1,
+      countsTowardCompletion: true, practiceOnly: false, expiresAt: '2099-01-01T00:00:00Z',
+    },
+  }));
+  const payload = status === 200 ? {
+    sessionId, attemptId, gameId, sessionKind: kind, targetHands: length, questions,
+    ...(config.syncedHandId ? { syncedHand: {
+      handId: stale ? 'stale' : config.syncedHandId, participantVerified: true, gameId, sessionId,
+    } } : {}),
+  } : { error: 'Access denied', code: 'PARTICIPANT_ACCESS_DENIED' };
+  const { isCustomTrainerConfig } = await import('../src/lib/training/trainerConfigMode.mjs');
+  const scope = {
+    gameId, selectedLevel: 1, trainerConfig: { difficulty: 'standard', ...config }, trainingSessionId: sessionId,
+    effectiveQuestionsPerLevel: 20, QUESTIONS_PER_LEVEL: 20, questionNumber: 1, userId: 'user',
+    isCustomTrainerConfig, navigator: { onLine: !offline }, console: { warn() {} }, window: undefined,
+    captureTrainingLease: () => ({ sessionId }), isTrainingLeaseActive: () => true,
+    setLoading() {}, setPreloadComplete() {}, setError: error => { trace.error = error?.message || error; },
+    resumeKey: 'same-launch', launchFamily: 'family', trainingAttemptBrowserStorage: () => ({}),
+    readTrainingAttemptResume: () => { trace.resume++; return null; },
+    rememberTrainingAttempt: () => { trace.saves++; }, terminalRecoveryBudgetRef: {}, getWeakSpots: () => [],
+    offlineCacheContract: 'shared', getOfflineQuestions: async () => { trace.cache++; return []; },
+    setOfflineQuestions: async () => { trace.cache++; }, sendQuestionPreload: send => send(),
+    trainingFetch: async url => {
+      trace.urls.push(url);
+      if (offline) throw new Error('Connection lost');
+      return { status, ok: status === 200, text: async () => JSON.stringify(payload) };
+    },
+    RECOVERABLE_ATTEMPT_START_CODES: new Set(), fetchSingleQuestion: () => { trace.fallback++; },
+    applyStreetFilter: rows => rows, setPreloadedQuestions: rows => { trace.loaded = rows.length; },
+    setEffectiveQuestionsPerLevel() {}, activateNewTrainingQuestion: q => { trace.first = q.id; },
+  };
+  const { load, family } = Function(...Object.keys(scope), helpers +
+    '\nreturn { load: ' + preload + ', family: createDeliveryFamilyKey(gameId, 1, trainerConfig) };')(...Object.values(scope));
+  await load();
+  return { ...trace, family };
+}
+
+test('bound drills never resume, cache or fall back to a different campaign after denial or lost connectivity', async () => {
+  for (const config of [{ configType: 'catalog-preset', questionsCount: 10 }, { syncedHandId: 'hand-1' }, { duelToken: 'token' }]) {
+    for (const failure of [{ status: 403 }, { offline: true }, { length: 20, kind: 'campaign' }]) {
+      const result = await runPreload(config, failure);
+      assert.ok(result.error, JSON.stringify(result));
+      assert.equal(result.loaded, undefined);
+      assert.equal(result.first, undefined);
+      assert.equal(result.urls.length, 1);
+      assert.deepEqual([result.resume, result.cache, result.fallback, result.saves], [0, 0, 0, 0]);
+    }
+    const served = await runPreload(config);
+    assert.equal(served.error, null);
+    assert.equal(served.loaded, 10);
+    assert.equal(served.first, 'q0');
+    const url = new URL(served.urls[0], 'https://example.test');
+    assert.equal(url.pathname, '/api/training/batch-preload');
+    assert.equal(url.searchParams.get('count'), '10');
+    for (const key of ['duelToken', 'syncedHandId']) assert.equal(url.searchParams.get(key), config[key] || null);
+    assert.deepEqual([served.resume, served.cache, served.fallback, served.saves], [0, 0, 0, 0]);
+  }
+  const stale = await runPreload({ syncedHandId: 'hand-1' }, { stale: true });
+  assert.ok(stale.error);
+  assert.equal(stale.first, undefined);
+});
+
+test('a 20-hand campaign keeps its own identity, signed delivery, resume, cache and independent fallback', async () => {
+  const preset = { configType: 'catalog-preset', questionsCount: 20 };
+  const campaign = await runPreload(preset, { length: 20, kind: 'campaign' });
+  const warmup = await runPreload({ ...preset, questionsCount: 10 });
+  assert.notEqual(campaign.family, warmup.family);
+  assert.equal(campaign.error, null);
+  assert.equal(campaign.loaded, 20);
+  assert.deepEqual([campaign.resume, campaign.cache, campaign.saves], [1, 1, 1]);
+  assert.equal((await runPreload(preset, { status: 503 })).fallback, 1);
+  assert.equal((await runPreload(preset, { offline: true })).fallback, 1);
+
+  // A signed linked pack has its own endpoint even if it also lists ten hands.
+  const linked = await runPreload({ drillPackToken: 'signed-pack', questionsCount: 10 });
+  assert.deepEqual([linked.urls.length, linked.fallback], [0, 1]);
+});

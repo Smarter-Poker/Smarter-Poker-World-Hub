@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 92);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 92);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 92);
+  assert.equal(signatureMerch.length, 104);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 104);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 104);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -40,6 +40,46 @@ test('premium crewnecks use three approved Printful fronts at $69', () => {
     images.add(bytes.toString('base64'));
   }
   assert.equal(images.size, 3);
+});
+
+test('all six $49 laptop sleeves offer both sizes and have separate Printful fronts under Accessories', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('laptop-'));
+  const finishes = ['Steel Grey Wordmark', 'Midnight Navy Wordmark', 'Black Wordmark',
+    'Steel Grey Silver King', 'Midnight Navy Silver King', 'Black Silver King'];
+  assert.deepEqual(items.map(item => item.name), finishes.map(finish => 'Smarter.Poker Laptop Sleeve · ' + finish));
+  const images = new Set();
+  for (const [index, item] of items.entries()) {
+    assert.equal(item.key, 'laptop-0' + (index + 1));
+    assert.equal(item.launchUsd, 49);
+    assert.equal(item.category, 'accessories');
+    assert.match(item.description, index < 3 ? /one-line Smarter\.Poker wordmark/ : /Silver King crest/);
+    assert.match(item.description, /neoprene.*printed on the front.*black back.*13″ or 15″.*Printful mockup/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 6);
+});
+
+test('all six $119 duffels have separate Printful fronts under Accessories', () => {
+  const items = signatureMerch.filter(item => item.key.startsWith('duffel-'));
+  const finishes = ['Steel Grey Wordmark', 'Midnight Navy Wordmark', 'Black Wordmark',
+    'Steel Grey Silver King', 'Midnight Navy Silver King', 'Black Silver King'];
+  assert.deepEqual(items.map(item => item.name), finishes.map(finish => 'Smarter.Poker Duffel Bag · ' + finish));
+  const images = new Set();
+  for (const [index, item] of items.entries()) {
+    assert.equal(item.key, 'duffel-0' + (index + 1));
+    assert.equal(item.launchUsd, 119);
+    assert.equal(item.category, 'accessories');
+    assert.match(item.description, index < 3 ? /one-line Smarter\.Poker wordmark/ : /Silver King crest/);
+    assert.match(item.description, /printed between the handles.*22 × 11.5 × 11.5 inches.*Printful mockup/);
+    assert.equal(item.image, `/images/merch/printful/${item.key}-front.webp`);
+    const bytes = readFileSync(new URL('../public' + item.image, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    images.add(bytes.toString('base64'));
+  }
+  assert.equal(images.size, 6);
 });
 
 test('Hustle backpacks pair the three approved fronts with the $99 Accessories previews', () => {
@@ -193,7 +233,7 @@ test('Silver King prints and embroidered Champion windbreakers use their own app
 test('sort by displayed prices within sections, leaving unpriced concepts last', () => {
   const concept = { preview: true, priceUsd: 1 };
   const rows = [concept, ...signatureMerch, { priceUsd: 60 }, { priceUsd: 30 }];
-  for (const [mode, prices] of [['price-low', [30, 60, 25, 99]], ['price-high', [60, 30, 99, 25]]]) {
+  for (const [mode, prices] of [['price-low', [30, 60, 25, 119]], ['price-high', [60, 30, 119, 25]]]) {
     const sorted = sortMerch(rows, mode);
     assert.equal(sorted.at(-1), concept);
     assert.deepEqual([sorted[0].priceUsd, sorted[1].priceUsd, sorted[2].launchUsd, sorted.at(-2).launchUsd], prices);

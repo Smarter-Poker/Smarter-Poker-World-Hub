@@ -32,6 +32,8 @@ import {
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
 import { phaseTableHandoff } from '../../../../src/lib/academy/phaseTableHandoff.mjs';
 
+const RiverDecisionLab = dynamic(() => import('../../../../src/components/training/academy/labs/RiverDecisionLab'), { ssr: false });
+
 const FeltLabChampionRun = dynamic(() => import('../../../../src/components/training/academy/labs/FeltLabChampionRun'), { ssr: false });
 
 const FoundationPractice = dynamic(() => import('../../../../src/components/training/academy/labs/AcademyFoundationPractice'));
@@ -59,6 +61,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
   const arenaTheme = useClubArenaTableTheme('NLH');
   const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
   const freePractice = router.query.mode === 'free';
+  const decisionLab = router.query.mode === 'decision';
   const championRun = router.query.mode === 'champion';
   const initialTier = freePractice ? 6 : Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
   // Deep links: ?pack=<nine-max|multiway|plo|bubble|live-rules> opens a practice pack and
@@ -134,7 +137,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
               pageTitle="Practice Table"
               helpContent={<><p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p><AcademySpotReport label="Practice Table" includeLab /></>}
             />
-            {guided ? <FoundationPractice /> : <>
+            {guided ? <FoundationPractice /> : decisionLab ? <RiverDecisionLab /> : <>
               <div className={styles.practiceEntries}>
                 {freePractice && <p><strong>Free Practice</strong> · Play At Your Own Pace With Practice Chips.</p>}
                 {sessionId && (
@@ -150,6 +153,9 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
                     Champion Run: Earn The Felt Lab Champion Badge
                   </Link>
                 )}
+                {!championRun && !sessionId && <Link className="sd-button" href="/hub/training/academy/felt-lab?mode=decision">
+                  River Decision Lab
+                </Link>}
                 <details className={`guided-practice-option sd-panel ${styles.guided}`}>
                   <summary>Want A Guided Hand? <span>Optional Step-By-Step Practice</span></summary>
                   <p>Choose A Sample Hand And Get A Coach Explanation After Each Decision.</p>
