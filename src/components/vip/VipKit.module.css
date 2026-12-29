@@ -302,6 +302,7 @@
 /* ── Inline upgrade prompt ──────────────────────────────────────────── */
 .prompt {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   width: 100%;
   max-width: 460px;
@@ -317,7 +318,7 @@
   gap: 12px;
   text-align: left;
 }
-/* Crown centred on top, the title on one line under it. */
+/* Keep the crown centred and let longer offers wrap inside the card. */
 .promptHeadStacked {
   --vk-seal: 64px;
   grid-template-columns: minmax(0, 1fr);
@@ -327,7 +328,8 @@
 }
 .promptHeadStacked .promptTitle {
   font-size: clamp(18px, 5.9vw, 24px);
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .promptTitle {
