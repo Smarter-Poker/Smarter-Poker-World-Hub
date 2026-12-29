@@ -1,3 +1,4 @@
+import TrainingLessonDialog from '../../../../src/components/training/lobby/TrainingLessonDialog';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -80,6 +81,7 @@ export default function CategoryPage() {
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
   const [categoryFilters, setCategoryFilters] = useState(DEFAULT_LOBBY_FILTERS);
   const [viewMode, setViewMode] = useState('grid');
+  const [lessonGame, setLessonGame] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const { query, favoritesOnly, variant } = categoryFilters;
   const advancedCount = countAdvancedFilters(categoryFilters);
@@ -277,6 +279,8 @@ export default function CategoryPage() {
               </div>
             </div>
 
+            <details className={lobbyStyles.moreOptions}>
+              <summary>Sort And Practice Options</summary>
             <TrainingSortBar
               filters={categoryFilters}
               filteredCount={favoritesOnly && favoritesUnavailable ? null : items.length}
@@ -306,6 +310,7 @@ export default function CategoryPage() {
               favoriteCount={favoriteCount}
             />
 
+            </details>
             <TrainingFavoritesNotice
               loading={favoritesOnly && favoritesLoading}
               error={favoritesError}
@@ -317,6 +322,7 @@ export default function CategoryPage() {
                 sections={[{ id: categoryId, label: category.title, items }]}
                 filters={{ ...categoryFilters, category: categoryId }}
                 viewMode={viewMode}
+                onLearn={setLessonGame}
                 onStart={playGame}
                 favoritesUnavailable={favoritesUnavailable}
                 onToggleFavorite={toggleFavorite}
@@ -338,6 +344,7 @@ export default function CategoryPage() {
             )}
           </section>
 
+          <TrainingLessonDialog game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
           <TrainingFiltersSheet
             isOpen={filtersOpen}
             onClose={() => setFiltersOpen(false)}

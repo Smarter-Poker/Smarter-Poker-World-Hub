@@ -478,3 +478,62 @@ for (const [route, invoke, count] of routes) {
     }
   });
 }
+
+test('mobile warmup ranks reviewed games by completed scores without leaking seat filters or opening VIP games', async () => {
+  const { mobileWarmup } = await import('../src/lib/training/mobileWarmup.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const games = TRAINING_LIBRARY;
+  const invalid = [{ id: 'under-review' }, ...games.filter(game => game.vipOnly)];
+  assert.equal(mobileWarmup(invalid, null), null);
+  assert.equal(mobileWarmup([], []), null);
+  const cold = mobileWarmup(games, null);
+  assert.equal(cold.basis, 'daily-warmup');
+  assert.equal(cold.game.id, 'cash-002');
+  const history = [
+    { game_id: 'under-review', hands_played: 20, correct_count: 0 },
+    { game_id: 'cash-025', hands_played: 20, correct_count: 0 },
+    { game_id: 'cash-002', hands_played: 20, correct_count: 9 },
+    { game_id: 'cash-005', hands_played: 20, correct_count: 4 },
+    { game_id: 'cash-005', hands_played: 10, correct_count: 10 },
+    { game_id: 'psy-001', hands_played: 20, correct_count: null },
+  ];
+  const review = mobileWarmup(games, history);
+  assert.equal(review.game.id, 'cash-002');
+  assert.equal(review.basis, 'recent-score');
+  assert.match(review.subtitle, /9 Of 20/);
+  const perfect = mobileWarmup(games, [{ game_id: 'cash-002', hands_played: 10, correct_count: 10 }]);
+  assert.equal(perfect.basis, 'daily-warmup');
+  assert.notEqual(perfect.game.id, 'cash-002');
+  for (const game of games.filter(item => !item.vipOnly)) {
+    const choice = mobileWarmup(games, [{ game_id: game.id, hands_played: 20, correct_count: 0 }]);
+    assert.equal(choice.game.id, game.id);
+    assert.equal(choice.basis, 'recent-score');
+    assert.deepEqual(choice.overrides, { questionsCount: 10 });
+  }
+});
+
+test('mobile warmup signs ten distinct questions across reviewed bank types', async () => {
+  const { mobileWarmup } = await import('../src/lib/training/mobileWarmup.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  for (const gameId of ['cash-002', 'cash-005', 'mtt-001', 'adv-002', 'adv-006', 'psy-001']) {
+    const { game, overrides } = mobileWarmup(TRAINING_LIBRARY, [{ game_id: gameId, hands_played: 20, correct_count: 8 }]);
+    assert.equal(game.id, gameId);
+    const db = database(structuredClone(allRows.filter(row => row.game_id === gameId)));
+    const query = { ...browserQuery(resolveArenaPresetForGame(game)), gameId, count: String(overrides.questionsCount) };
+    const { response, serverLog } = await invokeBatchPreload({ db, query, authUserId: userId, editorialServices,
+      env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
+    assert.equal(response.statusCode, 200, JSON.stringify({ gameId, body: response.body, serverLog }));
+    assert.equal(response.body.sessionKind, 'custom');
+    assert.equal(response.body.targetHands, 10);
+    assert.equal(response.body.questions.length, 10);
+    assert.equal(new Set(response.body.questions.map(q => q.id)).size, 10);
+    for (const q of response.body.questions) {
+      const row = sourceRows.get(q.id);
+      assert.equal(row.game_id, gameId);
+      assert.equal(q.correctAnswer, undefined);
+      runtimeReceipts.verifyTrainingGradingReceipt(q._gradingContext.receipt, {
+        userId, canonicalQuestion: cacheQuestionFromRow(row), secret,
+      });
+    }
+  }
+});

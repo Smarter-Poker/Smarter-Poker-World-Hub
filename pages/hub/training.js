@@ -126,7 +126,8 @@ const TRAINING_WORKSPACES = Object.freeze([
 ]);
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
-import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
+import { mobileWarmup } from '../../src/lib/training/mobileWarmup.mjs';
+import TrainingLessonDialog from '../../src/components/training/lobby/TrainingLessonDialog';
 import { normalizeLaunchFormat } from '../../src/lib/training/customTrainingLaunchContract.mjs';
 import { scrollLockCount, clearBodyScrollLockIfUnheld } from '../../src/lib/scrollLock';
 import { FIRST_LESSON_HREF } from '../../src/content/academy/lessonRegistry.mjs';
@@ -247,6 +248,7 @@ export default function TrainingPage() {
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
+  const [lessonGame, setLessonGame] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
   const libraryHeadingRef = useRef(null);
   const controlsRef = useRef(null);
@@ -363,7 +365,7 @@ export default function TrainingPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onLobbyKeyDown = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target?.closest?.('dialog')) return;
       const tag = String(e.target?.tagName || '').toLowerCase();
       const isEditing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
       if (e.key === '/' && !isEditing && searchInputRef.current) {
@@ -503,8 +505,6 @@ export default function TrainingPage() {
   }, [authUser?.id, filters, haptic, metaMap, paLaunchContext, progressById, requireOnline, router, tab, viewMode]);
 
   const heroGame = canStartTrainingGame(jarvisPick) ? jarvisPick : TRAINING_LIBRARY.find(canStartTrainingGame);
-  const topWarmupGameId = canStartTrainingGame(biggestLeak?.recommendedGame) && !usesFixedPracticeBank(biggestLeak.recommendedGame) ? biggestLeak.recommendedGame.id : null;
-
   const weeklyDigest = useMemo(() => {
     const sessions = Array.isArray(lifetimeSessions) ? lifetimeSessions : [];
     const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -543,62 +543,8 @@ export default function TrainingPage() {
     };
   }, [resumableSession, lifetimeSessions]);
 
-  const fiveMinuteLeakFix = useMemo(() => {
-    const verifiedReport = analyzeVerifiedTrainingWeaknesses({ sessions: lifetimeSessions || [] });
-    const topSpot = verifiedReport?.topSpotLeak || verifiedReport?.spotLeaks?.[0] || null;
-    if (topSpot && TRAINING_LIBRARY.some(g => g.id === topSpot.gameId && !usesFixedPracticeBank(g) && canStartTrainingGame(g))) {
-      const targetGame = TRAINING_LIBRARY.find((g) => g.id === topSpot.gameId) || heroGame;
-      return {
-        title: `Today's 5-Minute Leak Fix: ${topSpot.area}`,
-        subtitle: `Verified History: ${topSpot.acc}% accuracy across ${topSpot.sample} decisions (-${topSpot.evLossBb} BB). Target ≥85% over 10 focused hands.`,
-        game: targetGame,
-        overrides: {
-          variant: topSpot.variant || 'nlh',
-          targetStreet: topSpot.street || 'flop',
-          targetPositions: topSpot.position || 'BTN',
-          scope: 'spot',
-          questionsCount: 10,
-        },
-        basis: 'verified-history',
-      };
-    }
-    if (canStartTrainingGame(biggestLeak?.recommendedGame) && !usesFixedPracticeBank(biggestLeak.recommendedGame)) {
-      const targetGame = biggestLeak.recommendedGame || heroGame;
-      return {
-        title: `Today's 5-Minute Leak Fix: ${biggestLeak.name}`,
-        subtitle: `${biggestLeak.spotLabel ? `${biggestLeak.spotLabel} · ` : ''}10-hand rapid corrective drill to seal your top detected EV leak.`,
-        game: targetGame,
-        overrides: {
-          scope: 'spot',
-          questionsCount: 10,
-        },
-        basis: 'active-leak',
-      };
-    }
-    if (!heroGame) return null;
-    if (usesFixedPracticeBank(heroGame)) {
-      return {
-        title: `${heroGame.name} Warmup`,
-        game: heroGame,
-        overrides: { questionsCount: 10 },
-        basis: 'daily-warmup',
-      };
-    }
-    const fallbackGame = heroGame;
-    const preset = resolvePresetForGame(fallbackGame);
-    return {
-      title: `Today's 5-Minute Warmup: ${fallbackGame?.name || '6-Max Cash Blueprint'}`,
-      subtitle: `${preset.summary} · Complete a focused 10-hand sprint to calibrate your daily GTO baseline.`,
-      game: fallbackGame,
-      overrides: {
-        variant: preset.variant,
-        bettingStructure: preset.bettingStructure,
-        format: preset.format,
-        questionsCount: 10,
-      },
-      basis: 'daily-warmup',
-    };
-  }, [lifetimeSessions, biggestLeak, heroGame]);
+  const fiveMinuteLeakFix = useMemo(() => mobileWarmup(TRAINING_LIBRARY, lifetimeSessions), [lifetimeSessions]);
+  const sampleGame = TRAINING_LIBRARY.find(game => game.id === 'cash-003');
 
   // Leak Finder And Sandbox Both Deep-Link Into The Training Center. These
   // Query Parameters Previously Had No Consumer, So The Promised Focused Game
@@ -811,7 +757,7 @@ export default function TrainingPage() {
 
           {/* Pull down at the top to re-read the dashboard. Off while a filter
               or preview sheet is open so a drag inside it cannot fire a reload. */}
-          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || placementModalOpen || Boolean(previewItem)}>
+          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || placementModalOpen || Boolean(previewItem || lessonGame)}>
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
             {tab === 'home' ? (
@@ -822,6 +768,11 @@ export default function TrainingPage() {
                   meta: metaMap.get(game.id),
                   progress: progressById[game.id] || 0,
                 })}
+                sampleGame={sampleGame}
+                onLearn={setLessonGame}
+                firstLessonHref={FIRST_LESSON_HREF}
+                warmup={fiveMinuteLeakFix}
+                signedIn={Boolean(authUser?.id)}
                 onBrowse={() => selectTab('games')}
                 onWarmup={() => fiveMinuteLeakFix && playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
               >
@@ -836,43 +787,21 @@ export default function TrainingPage() {
               </>
             )}
 
-            {(tab === 'home' || tab === 'plan') && (
+            {tab === 'plan' && (
               <section
                 data-training-daily-warmup="true"
                 aria-labelledby="daily-warmup-rituals-h"
                 className="sd-panel sp-training-section"
                 style={{ display: 'grid', gap: 12, padding: '14px 16px' }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'grid', gap: 2 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                      Daily GTO Rituals
-                    </span>
-                    <h2 id="daily-warmup-rituals-h" className="sp-section-title" style={{ margin: 0 }}>
-                      Daily 5-Minute SM-2 Warmup &amp; Rituals
-                    </h2>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {topWarmupGameId ? <>
-                    <Link
-                      href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=5&ritual=warmup`}
-                      className="sd-button sd-primary"
-                      data-warmup-five-min-cta="true"
-                      style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      5-Minute Mistake Warmup
-                    </Link>
-                    <Link
-                      href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=6&ritual=warmup`}
-                      className="sd-button"
-                      data-warmup-calibration-cta="true"
-                      style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      2-Min A-Game Calibration
-                    </Link>
-                    </> : <span>Adaptive Drills Under Review</span>}
-                  </div>
-                </div>
+                <h2 id="daily-warmup-rituals-h" className="sp-section-title">Daily Practice</h2>
+                {fiveMinuteLeakFix && <>
+                  <p style={{ margin: 0 }}>{fiveMinuteLeakFix.subtitle}</p>
+                  <button type="button" className="sd-button sd-primary"
+                    onClick={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}>
+                    {fiveMinuteLeakFix.game.name} · 10 Questions
+                  </button>
+                </>}
 
                 {/* Weekly EV-Saved Digest & Earned Streak Shield + Collapsible Push Alerts */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
@@ -1132,7 +1061,7 @@ export default function TrainingPage() {
 
             </>}
 
-            {!starterTrackDismissed && (
+            {tab === 'plan' && !starterTrackDismissed && (
               <section
                 data-lobby-starter-track="true"
                 aria-label="Pick Your Starter Training Track"
@@ -1152,12 +1081,12 @@ export default function TrainingPage() {
                 <div style={{ display: 'grid', gap: 2 }}>
                   <strong style={{ fontSize: 14, color: '#f8fafc' }}>Pick Your Track</strong>
                   <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                    Jump Straight Into A Calibrated Drill Matched To Your Game.
+                    Start With A Guided Lesson.
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <Link className="sd-button" href={FIRST_LESSON_HREF}>New To Poker</Link>
                   {[
-                    { id: 'cash-001', label: 'New To Poker' },
                     { id: 'cash-002', label: 'Cash Game Grinder' },
                     { id: 'mtt-001', label: 'Tournament Player' },
                   ].map((track) => {
@@ -1167,7 +1096,7 @@ export default function TrainingPage() {
                       <button
                         key={track.id}
                         type="button"
-                        onClick={() => playGame(targetGame, { source: 'starter-track' })}
+                        onClick={() => setLessonGame(targetGame)}
                         style={{
                           padding: '6px 12px',
                           borderRadius: 6,
@@ -1238,6 +1167,8 @@ export default function TrainingPage() {
                 headingRef={libraryHeadingRef}
               />
 
+              <details className={lobbyStyles.moreOptions}>
+              <summary>Sort And Practice Options{filters.truthClassification && filters.truthClassification !== 'ALL' ? ' · Source Filtered' : ''}</summary>
               <TrainingSortBar
                 filters={filters}
                 filteredCount={filters.favoritesOnly && favoritesUnavailable ? null : filtered.length}
@@ -1282,7 +1213,7 @@ export default function TrainingPage() {
                       aria-pressed={active}
                       onClick={() => updateFilters({ truthClassification: opt.code })}
                       style={{
-                        padding: '5px 10px',
+                        minHeight: 44, padding: '5px 10px',
                         borderRadius: 6,
                         border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.28)',
                         background: active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.65)',
@@ -1298,6 +1229,7 @@ export default function TrainingPage() {
                 })}
               </div>
 
+              </details>
               <TrainingFavoritesNotice
                 loading={filters.favoritesOnly && favoritesLoading}
                 error={favoritesError}
@@ -1311,6 +1243,7 @@ export default function TrainingPage() {
                   filters={filters}
                   viewMode={viewMode}
                   onUpdateFilters={updateFilters}
+                  onLearn={setLessonGame}
                   onStart={handleRowStart}
                   favoritesUnavailable={favoritesUnavailable}
                   onToggleFavorite={toggleFavorite}
@@ -1356,7 +1289,9 @@ export default function TrainingPage() {
               onConfigureGame={setPreviewItem}
             />
 
+            <TrainingLessonDialog game={lessonGame} onClose={() => setLessonGame(null)} onPlay={playGame} />
             <TrainingGamePreviewSheet
+              onLearn={game => { setPreviewItem(null); setLessonGame(game); }}
               item={previewItem}
               isFavorite={favoriteIds.has(previewItem?.game.id)}
               onClose={() => setPreviewItem(null)}
@@ -1483,7 +1418,7 @@ export default function TrainingPage() {
                   <div className="sp-arena-quickbar__copy">
                     <span className="sp-arena-quickbar__tag">
                       <Zap size={12} aria-hidden="true" />
-                      {fiveMinuteLeakFix.basis === 'active-leak' ? '5-Min Leak Fix' : '5-Min Warmup'}
+                      {fiveMinuteLeakFix.basis === 'daily-warmup' ? 'Daily Warmup' : 'Practice Again'}
                     </span>
                     <span className="sp-arena-quickbar__text">{fiveMinuteLeakFix.title}</span>
                   </div>
@@ -1499,7 +1434,7 @@ export default function TrainingPage() {
                     }}
                     onClick={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
                   >
-                    {fiveMinuteLeakFix.basis === 'daily-warmup' ? '10-Question Warmup' : '10-Hand Fix'}
+                    {fiveMinuteLeakFix.basis === 'daily-warmup' ? '10-Question Warmup' : '10-Question Review'}
                   </button>
                 </div>
               )}

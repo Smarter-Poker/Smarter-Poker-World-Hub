@@ -35,6 +35,7 @@ async function loadPsychologyPresentation() {
     '../../utils/formatScenario': compile('src/utils/formatScenario.js', {}),
     '../../lib/training/formatQuestionPrompt.mjs': prompt,
     '../../lib/training/questionPresentation.mjs': presentation,
+    '../../lib/training/catalogCoach.mjs': await import('../src/lib/training/catalogCoach.mjs'),
     './TrainingQuestionReport': props => React.createElement('button', { 'data-report-question': props.question }, 'Report Question'),
   }).default;
   const Psychology = compile('src/components/training/games/PsychologyTiltControlUI.jsx', {
@@ -247,6 +248,7 @@ test('psychology reveal retains the submitted option across replacement, remount
     '../../utils/formatScenario': { formatScenario: () => '' },
     '../../lib/training/formatQuestionPrompt.mjs': formatPromptMod,
     '../../lib/training/questionPresentation.mjs': presentationMod,
+    '../../lib/training/catalogCoach.mjs': await import('../src/lib/training/catalogCoach.mjs'),
     './TrainingQuestionReport': () => null,
   };
   Function('require', 'module', 'exports', compiled)(name => deps[name] ?? require(name), cardModule, cardModule.exports);
@@ -995,4 +997,59 @@ test('every math lesson renders all three prompt types, submits shuffled IDs and
     }
   }
   assert.deepEqual(themeCalls, []);
+});
+
+
+test('every catalog exercise has a teaching cue only after the matching reveal', async () => {
+  const { lessons, buildCatalogExercise } = await import('../src/lib/training/catalogExercises.mjs');
+  const { catalogCoach } = await import('../src/lib/training/catalogCoach.mjs');
+  for (const gameId of Object.keys(lessons)) {
+    for (let slot = 0; slot < 30; slot += 1) {
+      const question = buildCatalogExercise(gameId, slot);
+      const result = catalogCoach(gameId, question, question.correctAnswer);
+      assert.ok(result?.method && result.reminder, question.id);
+      assert.equal(result.comparison, null);
+      assert.equal(catalogCoach(gameId, { ...question, correctAnswer: null }), null);
+      assert.equal(catalogCoach(gameId, { ...question, explanation: 'Stale Answer' }), null);
+      assert.equal(catalogCoach(gameId, { ...question, id: question.id.replace('_v1', '_v2') }), null);
+      assert.equal(catalogCoach('psy-001', question), null);
+      for (const option of question.options) {
+        const { comparison } = catalogCoach(gameId, question, option.id);
+        if (comparison) {
+          assert.deepEqual(comparison.map(row => row.label), [option.text, question.correctAnswerText]);
+          assert.ok(comparison.every(row => row.value >= 0 && row.value <= 100));
+        }
+      }
+    }
+  }
+});
+
+test('cash and tournament math feedback preserves server text and clears the optional review on retry', async (t) => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { buildCatalogExercise } = await import('../src/lib/training/catalogExercises.mjs');
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  for (const [gameId, method] of [['cash-001', 'Small Blind'], ['mtt-001', 'Call ÷ Final Pot']]) {
+    const question = buildCatalogExercise(gameId, 0);
+    const selected = question.options.find(option => option.id !== question.correctAnswer);
+    const render = (revealed) => React.createElement(Router, {
+      gameId, question: revealed ? { ...question, selectedAnswer: selected.id } : question,
+      showFeedback: revealed, feedbackResult: revealed ? 'wrong' : null,
+    });
+    const review = () => view.root.findAllByProps({ 'data-training-math-review': 'true' });
+    act(() => { view = create(render(false)); });
+    assert.equal(review().length, 0);
+    act(() => view.update(render(true)));
+    assert.equal(review().length, 1);
+    assert.equal(review()[0].type, 'details');
+    assert.ok(renderedText(review()[0]).includes(method));
+    assert.equal(view.root.findByProps({ 'data-training-feedback': 'explanation' }).children.join(''), question.explanation);
+    if (gameId === 'mtt-001') {
+      assert.ok(renderedText(review()[0]).includes(selected.text));
+      assert.ok(renderedText(review()[0]).includes('20%'));
+    }
+    act(() => view.update(render(false)));
+    assert.equal(review().length, 0);
+    act(() => view.unmount());
+  }
 });

@@ -466,7 +466,7 @@ test('Finder opens only populated categories, preserving catalog, warmup and Lea
   assert.equal(handlers.onBrowse.mock.callCount(), 1);
   assert.deepEqual(handlers.onTab.mock.calls[0].arguments, ['games']);
   const warmup = root.findByProps({ 'data-start-training-cta': 'true' });
-  assert.ok(warmup.props.children.some(child => typeof child === 'string' && child.includes('10-Hand Warmup')));
+  assert.match(text(warmup), /10-Question Warmup/);
   act(() => warmup.props.onClick());
   assert.equal(handlers.onWarmup.mock.callCount(), 1);
   const leaks = root.findAllByType('a').find(link => link.props['data-personal-assistant-leaks']);
@@ -625,4 +625,22 @@ test('each math preview uses its reviewed preset and rejects incompatible varian
     act(() => button(preview, 'Play Drill').props.onClick());
     assert.deepEqual(onLaunch.mock.calls[0].arguments, [game, {}]);
   }
+});
+
+test('guest lesson is independent of scored play and recent reviews disclose the game', t => {
+  const sampleGame = TRAINING_LIBRARY.find(game => game.id === 'cash-003');
+  const onLearn = t.mock.fn();
+  const onWarmup = t.mock.fn();
+  const props = { games: TRAINING_LIBRARY, sampleGame, onLearn, onWarmup, firstLessonHref: '/first' };
+  const tree = render(t, Home, props);
+  act(() => tree.root.findByProps({ 'data-training-sample': 'true' }).props.onClick());
+  assert.equal(onLearn.mock.calls[0].arguments[0], sampleGame);
+  assert.equal(onWarmup.mock.callCount(), 0);
+  assert.equal(tree.root.findByProps({ href: '/first' }).props.children, 'New To Poker? Start Here');
+  act(() => tree.update(React.createElement(Home, { ...props, signedIn: true, warmup: { basis: 'recent-score', title: sampleGame.name } })));
+  const start = tree.root.findByProps({ 'data-start-training-cta': 'true' });
+  assert.match(text(start), /10-Question Review/);
+  assert.ok(text(start).includes(sampleGame.name));
+  act(() => start.props.onClick());
+  assert.equal(onWarmup.mock.callCount(), 1);
 });

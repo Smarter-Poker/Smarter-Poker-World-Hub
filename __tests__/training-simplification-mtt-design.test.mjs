@@ -1477,17 +1477,17 @@ test('Phase 24 optimizations & enhancements: Horse Brain LRU cache, demand-drive
     'UniversalDynamicTable unified keyboard handler must support R for Practice Again and K / Shift+C for Customize toggle',
   );
 
-  // The existing measured ten-hand fix stays separate from the new PA navigation button.
+  // The scored review stays separate from Personal Assistant navigation.
   const headerSrc = read('src/components/training/lobby/TrainingLobbyHeader.jsx');
   const sortBarSrc = read('src/components/training/lobby/TrainingSortBar.jsx');
   const trainingPageSrc = read('pages/hub/training.js');
   assert.ok(
     sortBarSrc.includes("data-top-detected-leak-cta={detected ? 'true' : undefined}") &&
-      sortBarSrc.includes("detected ? '10-Hand Leak Fix' : '10-Hand Warmup'") &&
+      sortBarSrc.includes("detected ? '10-Question Review' : '10-Question Warmup'") &&
       sortBarSrc.includes('onPlayGame?.(warmupGame, fiveMinuteLeakFix?.overrides)') &&
       headerSrc.includes('data-personal-assistant-leaks="true"') &&
       trainingPageSrc.includes('fiveMinuteLeakFix={fiveMinuteLeakFix}'),
-    'The utility action must preserve the measured ten-hand leak fix while the Jarvis button opens Personal Assistant',
+    'The utility action must preserve the scored ten-question review while the Jarvis button opens Personal Assistant',
   );
 });
 

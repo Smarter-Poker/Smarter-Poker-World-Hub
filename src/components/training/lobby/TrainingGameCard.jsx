@@ -10,6 +10,7 @@ const TrainingGameCard = memo(function TrainingGameCard({
   item,
   index = 0,
   onStart,
+  onLearn,
   onToggleFavorite,
   favoritesUnavailable,
   onOpenPreview,
@@ -119,6 +120,12 @@ const TrainingGameCard = memo(function TrainingGameCard({
             </button>
           ) : (
             <span className={styles.reviewStatus}>Under Review</span>
+          )}
+          {available && onLearn && (
+            <button type="button" className={styles.chromeButton} aria-haspopup="dialog"
+              aria-label={`Learn ${game.name}`} data-learn-game={game.id} onClick={() => onLearn(game)}>
+              Learn
+            </button>
           )}
           {onOpenPreview && (
             <button
