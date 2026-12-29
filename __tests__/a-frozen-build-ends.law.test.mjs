@@ -94,3 +94,20 @@ test('it runs once per merge, on no timer, and can only cancel', () => {
   assert.deepEqual(source.match(/'(?:POST|PUT|PATCH|DELETE)'/g), ["'PATCH'"]);
   assert.match(source, /\/cancel`, 'PATCH'\)/);
 });
+
+test('a stalled checkout cannot consume the frozen build check or poison its second index', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/frozen-build-gives-way.yml', import.meta.url), 'utf8');
+  const steps = workflow.split(/^      - /m).filter(step => step.includes('actions/checkout@'));
+  assert.equal(steps.length, 2);
+  for (const step of steps) {
+    assert.match(step, /sparse-checkout: \/scripts\/ci\/frozen-build-gives-way\.mjs\n/);
+    assert.match(step, /sparse-checkout-cone-mode: false/);
+    assert.match(step, /persist-credentials: false/);
+    assert.match(step, /timeout-minutes: [23]\n/);
+  }
+  assert.match(steps[0], /id: source\n +continue-on-error: true/);
+  assert.match(steps[1], /if: steps.source.outcome != 'success'/);
+  assert.match(steps[1], /path: fresh\n/);
+  assert.doesNotMatch(steps[1], /continue-on-error/);
+  assert.ok(workflow.includes("working-directory: ${{ steps.source.outcome == 'success' && '.' || 'fresh' }}"));
+});
