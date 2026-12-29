@@ -317,7 +317,7 @@ function NightTools({ groupId, gameId, game, row, board, events, userId, members
           Draw Random Seats
         </button>
         <button type="button" disabled={!roster} onClick={handleCopySheet} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
-          Copy Tonight&apos;s Sheet
+          Copy Tonight’s Sheet
         </button>
         <button type="button" onClick={handleDownloadRecap} style={{ minHeight: 40, padding: '0 12px', background: '#0f2744', color: '#e2e8f0', border: '1px solid rgba(56,189,248,0.4)', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>
           Download 9:16 Night Recap
