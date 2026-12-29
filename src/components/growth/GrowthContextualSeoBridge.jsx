@@ -87,8 +87,8 @@ export function resolveContextualToolBridgeMeta(slug, title) {
     return {
       vertical: 'charities',
       roleType: 'charity_organizer',
-      eyebrow: 'Free Tournament, Charity & Home Game Organizer Kit',
-      headline: `Save Your ${cleanTitle} Setup With A Free Live TV Blind Clock & Donor QR Table-Tent`,
+      eyebrow: 'No-Cost Tournament, Charity & Home Game Organizer Kit',
+      headline: `Save Your ${cleanTitle} Setup With A Live TV Blind Clock & Donor QR Table-Tent`,
       subcopy:
         'Send Your Configured Payouts, Bounty Numbers, And Printable QR Seat Check-In Card Straight To Your Inbox Or Phone With Zero Login Required.',
     };
@@ -98,7 +98,7 @@ export function resolveContextualToolBridgeMeta(slug, title) {
     return {
       vertical: 'home_games',
       roleType: 'host',
-      eyebrow: 'Free Home Game, Bar League & Tournament Host Kit',
+      eyebrow: 'No-Cost Home Game, Bar League & Tournament Host Kit',
       headline: `Turn This ${cleanTitle} Preset Into A Live TV Blind Clock & Printable QR Table-Tent`,
       subcopy:
         'Lock In Your Exact Stacks, Levels, Or Deal Numbers And Unlock Your Synchronized Smart-TV Display And Mobile Player Seat Check-In Link Instantly.',
@@ -109,8 +109,8 @@ export function resolveContextualToolBridgeMeta(slug, title) {
     return {
       vertical: 'online_players',
       roleType: 'online_player',
-      eyebrow: 'Free Saved Study Preset & Private Table Host Kit',
-      headline: `Save This Exact ${cleanTitle} Spot + Unlock Your Free Live TV Clock & Private Table Kit`,
+      eyebrow: 'Saved Study Preset & Private Table Host Kit',
+      headline: `Save This Exact ${cleanTitle} Spot + Unlock Your Live TV Clock & Private Table Kit`,
       subcopy:
         'Email Or Text Yourself A Permanent Link To These Exact Parameters Plus A Ready-To-Run Home Game TV Clock And Printable QR Table-Tent.',
     };
@@ -119,8 +119,8 @@ export function resolveContextualToolBridgeMeta(slug, title) {
   return {
     vertical: 'home_games',
     roleType: 'host',
-    eyebrow: 'Free Live Poker Host & Calculator Preset Kit',
-    headline: `Save Your ${cleanTitle} Preset + Launch A Free Live TV Blind Clock & QR Table-Tent`,
+    eyebrow: 'No-Cost Live Poker Host & Calculator Preset Kit',
+    headline: `Save Your ${cleanTitle} Preset + Launch A Live TV Blind Clock & QR Table-Tent`,
     subcopy:
       'Keep Your Current Calculator Parameters Saved And Unlock An Instant Smart-TV Blind Timer And Mobile QR Player Check-In Code.',
   };
@@ -201,9 +201,9 @@ export default function GrowthContextualSeoBridge({
         fallbackPath: safeStateSlug ? `/poker-rooms/states/${safeStateSlug}` : '/poker-rooms/states',
         eyebrow: `${safeStateName} (${safeStateCode}) Charity, League & Club Organizer Suite`,
         headline: `Running A Charity Fundraiser, Pub Poker League, Or Club Room In ${safeStateName}?`,
-        subcopy: `Access The Free ${safeStateName} Charitable Poker Guide, Public Event Directory, Table Sponsor Calculator, And Smart-TV Tournament Clock In Seconds.`,
-        formLabel: `Send Me The Free ${safeStateName} Organizer & TV Clock Kit`,
-        submitLabel: `Unlock ${safeStateCode || 'Free'} Organizer Kit`,
+        subcopy: `Access The No-Cost ${safeStateName} Charitable Poker Guide, Public Event Directory, Table Sponsor Calculator, And Smart-TV Tournament Clock In Seconds.`,
+        formLabel: `Send Me The ${safeStateName} Organizer & TV Clock Kit`,
+        submitLabel: `Unlock ${safeStateCode || 'Live'} Organizer Kit`,
         secondaryLinks: [
           {
             href: `/guides/charity-poker-by-state/${encodedSlug}`,
@@ -234,18 +234,18 @@ export default function GrowthContextualSeoBridge({
         utmContent: safeRuleSlug || 'tda_rule',
         fallbackPath: safeRuleSlug ? `/rules/${safeRuleSlug}` : '/rules',
         eyebrow: 'Official Table Enforcement & Live Tournament Director Kit',
-        headline: 'Enforce Official Floor Rules With A Free Live TV Blind Clock & QR Seat Check-In',
+        headline: 'Enforce Official Floor Rules With A Live TV Blind Clock & QR Seat Check-In',
         subcopy: `Run Clean, Dispute-Free Tables For ${safeRuleTitle} Using Printable QR Table-Tents, TDA Rule Reference Placards, And A Synchronized Smart-TV Blind Timer.`,
-        formLabel: 'Send Me The Free QR Table-Tent, TDA Placard & Live TV Clock Kit',
-        submitLabel: 'Get Free Table-Tent & TV Clock',
+        formLabel: 'Send Me The QR Table-Tent, TDA Placard & Live TV Clock Kit',
+        submitLabel: 'Get Table-Tent & TV Clock',
         secondaryLinks: [
           {
             href: `/start/home-game?utm_source=seo_tda_rule&utm_content=${encodedRule}`,
-            label: 'Launch Free Home Game TV Clock & QR Kit',
+            label: 'Launch Home Game TV Clock & QR Kit',
           },
           {
             href: `/start/bar-league?utm_source=seo_tda_rule&utm_content=${encodedRule}`,
-            label: 'Run A Free Bar Or Pub Poker League',
+            label: 'Run A Pub Or Bar Poker League',
           },
           {
             href: '/templates/charity-poker-blind-structure',
@@ -265,10 +265,10 @@ export default function GrowthContextualSeoBridge({
       eyebrow: toolMeta.eyebrow,
       headline: toolMeta.headline,
       subcopy: toolMeta.subcopy,
-      formLabel: 'Email Or Text Me This Exact Preset + Free Live TV Clock & QR Table-Tent',
+      formLabel: 'Email Or Text Me This Exact Preset + Live TV Clock & QR Table-Tent',
       submitLabel: 'Send My Preset & TV Clock',
       secondaryLinks: [
-        { href: '/start/home-game', label: 'Free Home Game TV Clock & Chip Kit' },
+        { href: '/start/home-game', label: 'Home Game TV Clock & Chip Kit' },
         { href: '/start/charity-poker', label: 'Charity Fundraiser & Sponsor Planner' },
         { href: '/start/bar-league', label: 'Bar & Pub Poker League Suite' },
       ],
@@ -409,7 +409,7 @@ export default function GrowthContextualSeoBridge({
             </p>
           )}
           <p className={styles.helperNote}>
-            100% Free Instant Access. Zero Password Required. Unsubscribe Or Reply STOP Anytime.
+            Instant No-Cost Access. Zero Password Required. Unsubscribe Or Reply STOP Anytime.
           </p>
         </form>
       ) : (

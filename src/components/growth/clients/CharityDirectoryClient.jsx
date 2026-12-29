@@ -267,8 +267,16 @@ export default function CharityDirectoryClient({
 
           <input
             type="search"
+            autoComplete="off"
+            spellCheck={false}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setSearchQuery('');
+              }
+            }}
             placeholder="Search Nonprofit, Event Title, Bar League, Or City"
             aria-label="Search Events Or Cities"
             style={{
@@ -280,7 +288,7 @@ export default function CharityDirectoryClient({
               background: '#060d1a',
               color: '#f8fafc',
               padding: '0 14px',
-              fontSize: '15px',
+              fontSize: '16px',
             }}
           />
         </section>

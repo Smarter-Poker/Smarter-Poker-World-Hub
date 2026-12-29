@@ -1030,3 +1030,34 @@ test('Phase 4 creators vertical, B2B domain scoring, governance-safe drafts, VIP
     assert.ok(String(vcfRes.rawBody || vcfRes.body || '').includes('JOIN CR-778899'));
   }
 });
+
+test('Phase 4 hardening: SSR page shells stay thin (ssr: false), .vercelignore retains build:vercel fs-read targets, and SEO/directory inputs pass UX & claim gates', () => {
+  for (const rel of ['pages/start/creator.js', 'pages/charity/index.js', 'pages/start/poker-club.js']) {
+    const src = readFileSync(join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.split('\n').length <= 240, `${rel} must remain a thin <= 240-line SSR shell`);
+    assert.match(src, /ssr:\s*false/, `${rel} must load interactive UI behind ssr: false`);
+  }
+
+  const vercelIgnoreSrc = readFileSync(join(REPO_ROOT, '.vercelignore'), 'utf8');
+  assert.match(vercelIgnoreSrc, /!\/scripts\/openclaw-cron-dispatcher\.py/);
+  for (const forbiddenDirExclusion of [
+    '/scripts/render-marketplace/',
+    '/scripts/preflop-deep/',
+    '/scripts/harness/',
+    '/scripts/solver/',
+  ]) {
+    assert.ok(
+      !vercelIgnoreSrc.split('\n').some((l) => l.trim() === forbiddenDirExclusion),
+      `.vercelignore must not exclude ${forbiddenDirExclusion} read by build:vercel tests`
+    );
+  }
+
+  const bridgeSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/GrowthContextualSeoBridge.jsx'), 'utf8');
+  assert.doesNotMatch(bridgeSrc, /100%\s+Free/i);
+  assert.doesNotMatch(bridgeSrc, /style=\{\{/);
+
+  const dirSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/CharityDirectoryClient.jsx'), 'utf8');
+  assert.match(dirSrc, /autoComplete="off"/);
+  assert.match(dirSrc, /spellCheck=\{false\}/);
+  assert.match(dirSrc, /e\.key\s*===\s*'Escape'/);
+});
