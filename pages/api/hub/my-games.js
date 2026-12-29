@@ -1,7 +1,39 @@
-/** GET /api/hub/my-games - the signed-in player's seat, club, live tables and next free buy. */
+/** GET /api/hub/my-games - the signed-in player's seat, club, cash games and next event. */
 import { applyRateLimit } from '../../../src/lib/apiRateLimit.js';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
+
+const KINGS = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
+
+// Only verified active memberships reach these service-role queries. A game
+// can have multiple tables and one player can occupy more than one seat.
+async function clubActivity(db, id) {
+  const unions = await db.from('union_clubs').select('union_id').eq('club_id', id);
+  if (unions.error || !unions.data) return {};
+  const scope = ['club_id.eq.' + id, ...unions.data.map(row => 'union_id.eq.' + row.union_id)].join(',');
+  const [cash, event] = await Promise.all([
+    db.from('cash_games')
+      .select('id,tables!tables_cluster_id_fkey(lifecycle,table_seats!table_seats_table_id_fkey(user_id))')
+      .eq('enabled', true).eq('state', 'live').or(scope)
+      .not('tables.is_deleted', 'is', true)
+      .is('tables.table_seats.left_at', null)
+      .not('tables.table_seats.leave_pending', 'is', true),
+    db.from('tournaments').select('id,start_time').or(scope)
+      .in('status', ['REGISTERING', 'ANNOUNCED']).eq('tournament_type', 'MTT')
+      .or('is_private.is.null,is_private.eq.false').or('is_vip_only.is.null,is_vip_only.eq.false')
+      .gt('start_time', new Date().toISOString()).order('start_time').order('id').limit(1),
+  ]);
+  const result = {};
+  if (!cash.error && cash.data) {
+    const games = cash.data.map(game => game.tables.filter(table => table.lifecycle !== 'closed')).filter(tables => tables.length);
+    result.cashGames = games.length;
+    result.players = new Set(games.flatMap(tables => tables.flatMap(table =>
+      table.table_seats.map(seat => seat.user_id))).filter(Boolean)).size;
+  }
+  const next = event.data?.[0];
+  if (!event.error && next) result.nextEvent = { id: next.id, startsAt: next.start_time };
+  return result;
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -20,12 +52,29 @@ export default async function handler(req, res) {
     // The account always comes from the verified session, never from the request.
     const { data, error } = await db.rpc('hub_my_games', { p_user_id: session.user.id });
     if (error || !data || typeof data !== 'object') return res.status(503).end();
+    // Keep the club list and its default in sync. A club the player left
+    // cannot be selected by a stale shortcut or supplied through the URL.
+    const clubs = data.clubs ?? [];
+    const kings = clubs.find(club => club.id === KINGS);
+    if (kings) {
+      data.club = { id: kings.id, name: kings.name };
+      data.clubs = [kings, ...clubs.filter(club => club !== kings)];
+    }
+    const shown = clubs.filter(club => club.id === data.club?.id ||
+      club.id === req.query?.left || club.id === req.query?.right);
+    const activity = Promise.all(shown.map(async ({ id }) =>
+      [id, await clubActivity(db, id).catch(() => ({}))]));
+    // The older RPC's open seats and Free Buy belong to the last-played club.
+    delete data.freeBuy;
+    delete data.tables;
+    delete data.seats;
     // Only somebody in a club with nothing going on can be owed a first game, and it
     // is an extra: the rest of the answer never waits for it to be readable.
     if (data.club && !data.seat && !data.entered) {
       const first = await Promise.resolve(db.rpc('hub_first_game', { p_user_id: session.user.id })).catch(() => null);
       if (first?.data) data.firstGame = first.data;
     }
+    data.live = Object.fromEntries(await activity);
     return res.status(200).json(data);
   } catch {
     return res.status(503).end();

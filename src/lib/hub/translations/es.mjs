@@ -181,8 +181,8 @@ cutTitle|Personalizar mis accesos
 cutBoxes|Cuadros azules
 cutLeft|Cuadro izquierdo
 cutRight|Cuadro derecho
-cutAutoLeft|Automático: el último club donde jugaste
-cutAutoRight|Automático: tu torneo o el próximo Free Buy
+cutAutoLeft|Automático: KINGS CLUB si eres miembro
+cutAutoRight|Automático: tu torneo o el próximo evento
 cutNone|Nada
 cutSeat|El cuadro izquierdo te lleva a tu mesa mientras tengas asiento, y a tu torneo cuando está por empezar.
 cutRow|Fila de abajo ({0} de {1} fijados)
@@ -224,17 +224,10 @@ toolCarousel|Vista de carrusel
 toolGrid|Vista de cuadrícula
 toolCards|Todas las tarjetas del Hub
 toolExplore|Ver todas las funciones
-gTables1|{0} mesa
-gTables|{0} mesas
-gUnion1|{0} mesa de la unión
-gUnion|{0} mesas de la unión
-gUnionShort|{0} unión
-gSeats1|{0} asiento libre
-gSeats|{0} asientos libres
-gOpen1|{0} libre
-gOpen|{0} libres
-gWait|Lista de espera abierta
-gWaitShort|Lista de espera
+gCash1|{0} mesa de cash
+gCash|{0} mesas de cash
+gPlayers1|{0} jugador
+gPlayers|{0} jugadores
 gLobby|Abre el lobby de tu club
 gMinutes1|En {0} minuto
 gMinutes|En {0} minutos
@@ -254,7 +247,7 @@ gFirstHint|Tienes {0} fichas · {1}
 gMyClub|Mi club
 gJoin|Únete a tu primer club
 gJoinHint|¿Tienes un código? Empieza aquí
-gFree|Próximo Free Buy
+gEvent|Próximo evento
 gPage|Ver página
 gRoom|Ver sala
 gProfile|Ver perfil

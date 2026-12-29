@@ -3,10 +3,8 @@ import { countNavigation } from '../lib/hub/navigationCounts.mjs';
 import styles from './HubGames.module.css';
 
 const Half = ({ item, target }) => {
-    // One of the two is shown: a phone gets the shorter count, never a cut one.
     const inside = <><strong>{item.title}</strong>
-        <span className={item.brief ? styles.full : undefined}>{item.detail}</span>
-        {item.brief && <span className={styles.brief}>{item.brief}</span>}
+        <span className={item.counts ? styles.counts : undefined}>{item.detail}</span>
     </>;
     const common = {
         href: item.href, className: 'sp-no-press',
