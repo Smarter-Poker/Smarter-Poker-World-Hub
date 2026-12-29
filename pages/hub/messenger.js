@@ -103,7 +103,11 @@ import { encodeMessageMedia, extractSharedThreadMedia, formatReplyQuote, isStruc
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../src/lib/messenger/mediaUpload';
 import { SignedAttachmentImage, SignedAttachmentVideo, SignedMediaViewer } from '../../src/components/messenger/SignedAttachment';
 import { messengerPreviewText } from '../../src/lib/messengerPreview.mjs';
-import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../src/lib/messengerDisplayName.mjs';
+import useDepositThreads from '../../src/hooks/useDepositThreads';
+import { DepositCard, DepositFilter, DepositList } from '../../src/components/messenger/DepositThreads';
+import { threadReceipt } from '../../src/lib/messenger/depositThreads.mjs';
+import { isPersonalDirect, peopleNeedle, rankPeople } from '../../src/lib/messenger/peopleSearch.mjs';
+import { MESSENGER_PROFILE_COLUMNS } from '../../src/lib/messengerDisplayName.mjs';
 
 // Default light theme (overridden at component level)
 let C = getTheme(false);
@@ -436,7 +440,8 @@ function MessengerPage() {
     const [hasMoreMessages, setHasMoreMessages] = useState(true);
     const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState([]);
+    const [people, setPeople] = useState(null);
+    const [peopleDismissed, setPeopleDismissed] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [showSidebar, setShowSidebar] = useState(true);
     const [composing, setComposing] = useState(false);
@@ -545,6 +550,8 @@ function MessengerPage() {
     // ever wrote it - the only writer was the in-game table messenger - so the
     // table was empty platform-wide and blocking did nothing here.
     const [blockedUserIds, setBlockedUserIds] = useState([]);
+    const depositInbox = useDepositThreads(supabase, user?.id,
+        !workspaceSelection.clubId && workspaceSelection.folder === 'messages' ? workspaceKey : null, blockedUserIds);
     // Account-scoped tombstones also protect cached and already-running reads.
     const deletedMessageIdsRef = useRef(new Map());
     const legacyDeletionOwnerRef = useRef(null);
@@ -680,7 +687,6 @@ function MessengerPage() {
     const lastGlobalMessengerUnreadRef = useRef(null);
 
     const messagesEndRef = useRef(null);
-    const searchTimeout = useRef(null);
     const searchInputRef = useRef(null);
     const typingTimeout = useRef(null);
     const activeConversationRef = useRef(null);
@@ -796,6 +802,8 @@ function MessengerPage() {
         messageCacheRef.current.clear();
         setConversations([]);
         setSearchQuery('');
+        setPeople(null);
+        setPeopleDismissed(false);
         setShowMessageSearch(false);
         setShowUserInfo(false);
         setInboxError(null);
@@ -1422,7 +1430,7 @@ function MessengerPage() {
 
     const sidebarSearch = useMessengerSearch({
         query: searchQuery,
-        scope: user?.id ? workspaceKey : null,
+        scope: user?.id && !depositInbox.filtered ? workspaceKey : null,
         url: '/api/messenger/global-search',
         payload: { workspace: workspaceSelection.clubId ? 'club' : 'social', ...workspaceSelection },
         request: authedFetch,
@@ -1487,6 +1495,7 @@ function MessengerPage() {
                 filter: `conversation_id=eq.${activeConversation.id}`,
             }, async (payload) => {
                 const newMsg = payload.new;
+                if (newMsg.media_metadata?.source === 'promo_deposit_request') void depositInbox.refresh();
                 if (newMsg.is_deleted || getHiddenMessageIds().has(newMsg.id)) return;
                 if (newMsg.message_type === 'invoice') {
                     // Realtime data is not proof of an issued financial record.
@@ -1792,6 +1801,7 @@ function MessengerPage() {
                 noticeBoardUnread: result.noticeBoardUnread ?? null,
             };
             if (convUnreadChanged || countsChanged) {
+                void depositInbox.refresh();
                 announceMessengerActivity();
             }
             setConnectionStatus('connected');
@@ -1871,6 +1881,7 @@ function MessengerPage() {
             // DEEP SWEEP FIX: Push native global unread sync event to clear badges on other tabs
             broadcastSync('smarter_poker_unread_sync', 'refresh_unread');
             if (typeof window !== 'undefined') {
+                if (depositInbox.index.byThread.get(conversationId)?.unread) void depositInbox.refresh();
                 window.dispatchEvent(new CustomEvent('sp:messenger-read-updated', { detail: { conversationId, throughMessageId } }));
             }
             return true;
@@ -3038,40 +3049,42 @@ function MessengerPage() {
         });
     };
 
-    const handleSearchUser = useCallback((query) => {
-        if (searchTimeout.current) clearTimeout(searchTimeout.current);
-        if (!query || query.length < 2) {
-            setSearchResults([]);
+    const peopleQuery = peopleNeedle(searchQuery.replace(/[,()]/g, ' ').replace(/["*]/g, ' ')).slice(0, 80);
+    useEffect(() => {
+        if (!user?.id || depositInbox.filtered || peopleQuery.length < 2) {
+            setPeople(null);
             return;
         }
-
-        searchTimeout.current = setTimeout(async () => {
+        let current = true;
+        const timer = setTimeout(async () => {
+            const escaped = peopleQuery.replace(/[%_\\]/g, '\\$&');
+            const fields = ['username', 'display_name'];
+            if (/^\d+$/.test(peopleQuery)) fields.push('player_number');
+            const find = (pattern, count) => supabase.from('profiles')
+                .select(MESSENGER_PROFILE_COLUMNS)
+                .or(fields.map(field => field + '.ilike.' + pattern).join(','))
+                .neq('id', user.id).limit(count);
             try {
-                const sanitized = query.replace(/[,()]/g, ' ').trim();
-                if (!sanitized) {
-                    setSearchResults([]);
-                    return;
-                }
-                const escaped = sanitized.replace(/[%_\\]/g, '\\$&');
-                const { data } = await supabase
-                    .from('profiles')
-                    .select(MESSENGER_PROFILE_COLUMNS)
-                    .or(`username.ilike.%${escaped}%,display_name.ilike.%${escaped}%`)
-                    .neq('id', user?.id)
-                    .limit(10);
-
-                setSearchResults((data || []).map(withMessengerDisplayName).filter(Boolean));
-            } catch (e) {
-                console.warn('Search error:', e);
+                // Run exact matches separately so a common substring cannot crowd them out.
+                const [exact, partial] = await Promise.all([find(escaped, 10), find('%' + escaped + '%', 30)]);
+                if (exact.error || partial.error) throw new Error('People Unavailable');
+                if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: [...exact.data, ...partial.data] });
+            } catch {
+                if (current) setPeople({ scope: workspaceKey, query: peopleQuery, rows: [], error: true });
             }
         }, 300);
-    }, [user]);
+        return () => { current = false; clearTimeout(timer); };
+    }, [peopleQuery, workspaceKey, user?.id, depositInbox.filtered]);
+    const visiblePeople = people && !depositInbox.filtered && !peopleDismissed &&
+        people?.scope === workspaceKey && people.query === peopleQuery ? people : null;
+    const searchResults = useMemo(() => visiblePeople
+        ? rankPeople(visiblePeople.rows, conversations, peopleQuery, user?.id, blockedUserIds)
+        : [], [visiblePeople, conversations, peopleQuery, user?.id, blockedUserIds]);
 
     const handleStartConversation = async (otherUser, prefillText = '', welcomeNotice) => {
         if (!user) return;
         const generation = authGenerationRef.current;
-        setSearchQuery('');
-        setSearchResults([]);
+
 
         try {
             // Route through API — fn_get_or_create_conversation requires service role (no GRANT to authenticated)
@@ -3622,6 +3635,7 @@ function MessengerPage() {
                 display: 'flex',
                 height: router.query.hideHeader === 'true' ? 'calc(100dvh - var(--sp-footer-height, 0px))' : 'calc(100dvh - var(--sp-header-height, 54px) - var(--sp-footer-height, 56px))',
                 background: C.bg,
+                color: C.text,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
             }}>
                 {/* ════════════════════════════════════════════════════════
@@ -3638,7 +3652,8 @@ function MessengerPage() {
                     flexShrink: 0,
                 }}>
                     <div data-messenger-inbox-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}>
-                    <div style={{ padding: '8px 16px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 16px' }}>
+                        <DepositFilter inbox={depositInbox} theme={C} />
                         <button type="button" aria-label="Saved Messages" onClick={() => { setShowSavedMessages(value => !value); if (!showSavedMessages) void continuity.read(); }}
                             style={continuityButtonStyle}>
                             Saved Messages
@@ -3684,6 +3699,7 @@ function MessengerPage() {
                         </div>
                         <button
                             onClick={() => {
+                                if (depositInbox.filtered) depositInbox.toggle();
                                 setComposing(true);
                                 setTimeout(() => searchInputRef.current?.focus(), 100);
                             }}
@@ -3702,15 +3718,21 @@ function MessengerPage() {
                     {/* Search */}
                     <SearchBar
                         value={searchQuery}
-                        onChange={setSearchQuery}
-                        onSearchUser={handleSearchUser}
+                        onChange={value => { setSearchQuery(value); setPeopleDismissed(false); }}
+                        onFocus={() => setPeopleDismissed(false)}
+                        error={visiblePeople?.error}
                         searchResults={searchResults}
-                        onSelectUser={(user) => {
-                            handleStartConversation(user);
+                        onSelectUser={(person) => {
+                            const existing = !workspaceSelection.clubId && conversations.find(conv =>
+                                isPersonalDirect(conv) && conv.otherUser.id === person.id);
+                            if (existing) void handleSelectConversation(existing);
+                            else void handleStartConversation(person);
+                            if (!isMobile) setPeopleDismissed(true);
                             setComposing(false);
                         }}
                         inputRef={searchInputRef}
                         composing={composing}
+                        filteringDeposits={depositInbox.filtered}
                         theme={C}
                     />
 
@@ -3772,7 +3794,12 @@ function MessengerPage() {
                     {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicesFolder key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
-                        {loading || inboxError ? null : conversations.length === 0 ? (
+                        {depositInbox.filtered ? (
+                            <DepositList inbox={depositInbox} theme={C} pins={pinnedConvoIds}
+                                query={searchQuery} unreadOnly={router.query.filter === 'unread'}
+                                onPin={handleTogglePin} onOpen={row => resolveConversationRef.current(
+                                    row.conversation_id, '', { messageId: row.message_id })} />
+                        ) : loading || inboxError ? null : conversations.length === 0 ? (
                             <div key="inbox-empty" style={{ padding: 40, textAlign: 'center' }}>
                                 <div style={{ fontSize: 48, marginBottom: 12 }}></div>
                                 {/* An empty CLUB inbox is not the same as an empty
@@ -3821,6 +3848,7 @@ function MessengerPage() {
                                         onClick={() => handleSelectConversation(conv)}
                                         currentUserId={user.id}
                                         onlineUsers={mergedOnlineUsers}
+                                        depositRequest={threadReceipt(depositInbox.index, conv)}
                                         isPinned={pinnedConvoIds.includes(conv.id)}
                                         isBlocked={blockedUserIds.includes(
                                             conv.otherUser?.id
@@ -3917,11 +3945,11 @@ function MessengerPage() {
                                                     type="button"
                                                     onClick={() => {
                                                         if (conv) {
-                                                            setSearchQuery('');
+                                                            if (!isMobile) setPeopleDismissed(true);
                                                             explicitAnchorRef.current = { conversationId: conv.id, messageId: hit.id };
                                                             handleSelectConversation(conv);
                                                         } else if (openable) {
-                                                            setSearchQuery('');
+                                                            if (!isMobile) setPeopleDismissed(true);
                                                             resolveConversationRef.current(hit.conversation_id, '', { messageId: hit.id })
                                                                 .then(() => loadConversationsRef.current?.(user.id, { invalidate: true }));
                                                         }
@@ -4642,6 +4670,17 @@ function MessengerPage() {
                                                             ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' }
                                                             : undefined}
                                                     >
+                                                    <DepositCard receipt={threadReceipt(depositInbox.index, activeConversation, msg)}
+                                                        theme={C} onDraft={text => {
+                                                            if (activeConversationRef.current?.id !== activeConversation.id) return;
+                                                            const draft = continuity.state(activeConversation.id).draft;
+                                                            if (editingMessage || draft.text || draft.replyToId) {
+                                                                setToast({ type: 'info', message: 'Finish Your Current Draft First' });
+                                                                return;
+                                                            }
+                                                            editContinuity(activeConversation.id, 'draft', { text, replyToId: msg.id });
+                                                            setComposeFocus(true);
+                                                        }} />
                                                     <MessageBubble
                                                         message={msg}
                                                         rewardCard={card && <ArenaRewardMessage key="arena-reward" card={card} messageId={msg.id} />}
