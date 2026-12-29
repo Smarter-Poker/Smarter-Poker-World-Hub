@@ -106,7 +106,7 @@ test('a room url is its own website, never a listing or social page', () => {
 });
 
 test('opening hours are published only where the stored hours say exactly when', () => {
-  assert.equal(openingHoursSpecification({ hours_weekday: '24/7' })[0].opens, '00:00');
+  assert.equal(openingHoursSpecification({ hours: '24/7' })[0].opens, '00:00');
   assert.equal(openingHoursSpecification({ hours_weekday: '10:00am - 2:00am', hours_weekend: '10:00am - 4:00am' }), undefined);
   assert.equal(openingHoursSpecification({ hours_weekday: '24/7', hours_weekend: '10:00am - 4:00am' }), undefined);
   assert.equal(openingHoursSpecification({}), undefined);
@@ -154,7 +154,7 @@ test('the daily schedule, weekend page, series pages and venue page use the shar
     '@graph': [{ '@type': 'Casino', '@id': 'https://smarter.poker/hub/venues/3362#venue', name: 'MGM Grand', url: 'https://smarter.poker/hub/venues/3362' }],
   }, {
     id: 3362, name: 'MGM Grand', venue_type: 'casino', address: '3799 Las Vegas Boulevard South', city: 'Las Vegas', state: 'NV',
-    phone: '(702) 891-7434', website: 'https://mgmgrand.mgmresorts.com/', hours_weekday: '24/7', timezone: 'America/Los_Angeles',
+    phone: '(702) 891-7434', website: 'https://mgmgrand.mgmresorts.com/', hours: '24/7', timezone: 'America/Los_Angeles',
     daily_tournaments: [{ schedules: [{ tournament_name: "No Limit Hold'em", event_date: '2026-12-18', start_time: '11:10 AM', buy_in: 120 }, { tournament_name: 'Unposted Time', event_date: '2026-12-18' }] }],
   });
   const room = venueLd['@graph'][0];

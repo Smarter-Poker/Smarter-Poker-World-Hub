@@ -2,6 +2,7 @@
  * VenueCompare.jsx — Side-by-side venue comparison panel
  * Allows users to compare 2-3 venues across key metrics.
  */
+import { formatVenueHours } from '../../lib/poker-near-me/venueHours.mjs';
 import React, { useState, useMemo, useEffect } from 'react';
 import ResponsiveTable from '../ui/ResponsiveTable';
 import { haversineMiles } from './pnm-utils';
@@ -81,16 +82,7 @@ function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading
     case 'venue_type': return (venue.venue_type || 'casino').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     case 'games_offered':
       return (venue.games_offered || []).join(', ') || '-';
-    // BUG FIX: hours_of_operation is not a column any migration or the venues API
-    // select defines — the row was always '—'. The real fields are hours_weekday /
-    // hours_weekend (see pages/api/poker/venues.js select list).
-    case 'hours': {
-      const weekday = venue.hours_weekday || venue.hours || venue.hours_of_operation;
-      const weekend = venue.hours_weekend;
-      if (!weekday && !weekend) return '-';
-      if (weekday && weekend && weekday !== weekend) return `Wkdy ${weekday} / Wknd ${weekend}`;
-      return weekday || weekend;
-    }
+    case 'hours': return formatVenueHours(venue) || '-';
     case 'phone': return venue.phone || '-';
     default: return '-';
   }

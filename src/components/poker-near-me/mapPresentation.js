@@ -90,7 +90,7 @@ installPokerMapImageFallbacks();
 const SIGNATURE_FIELDS = Object.freeze([
   'id', 'name', 'latitude', 'longitude', 'lat', 'lng', 'venue_type', 'tour_code', 'tour_name', 'is_running',
   'logo_url', 'avatar_url', 'profile_photo_url', 'cover_photo_url', 'image_url', 'trust_score',
-  'hours', 'hours_weekday', 'address', 'city', 'state', 'phone', 'website', 'detailUrl',
+  'hours', 'hours_weekday', 'hours_weekend', 'timezone', 'address', 'city', 'state', 'phone', 'website', 'detailUrl',
   'stop_name', 'stop_venue', 'dates', 'host_venue_name', 'host_venue_logo_url', 'social_page_id',
 ]);
 
