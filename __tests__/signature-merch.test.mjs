@@ -381,3 +381,19 @@ test('38 graphic shirts and four fleece listings retain their prices and placeme
     }
   }
 });
+
+test('featured order ranks all short-sleeve tees independently of provider order and keeps availability first', () => {
+  const shirts = signatureMerch.filter(i => /^(graphic|signature)-tee-/.test(i.key));
+  assert.equal(shirts.length, 48);
+  const ranked = sortMerch(signatureMerch, 'featured');
+  assert.deepEqual(ranked.slice(0, 48).map(i => i.key).sort(), shirts.map(i => i.key).sort());
+  assert.deepEqual(ranked.slice(0, 6).map(i => i.key), [
+    'graphic-tee-a01', 'graphic-tee-k08', 'graphic-tee-a07',
+    'graphic-tee-a06', 'graphic-tee-k01', 'graphic-tee-a09',
+  ]);
+  assert.deepEqual(ranked.slice(48), signatureMerch.filter(i => !shirts.includes(i)));
+  const published = [...shirts].reverse().map(i => ({ ...i, preview: false }));
+  assert.deepEqual(sortMerch(published, 'featured').map(i => i.key), ranked.slice(0, 48).map(i => i.key));
+  assert.equal(sortMerch([ranked[0], published[0]], 'featured')[0], published[0]);
+  assert.deepEqual(sortMerch(shirts, 'name'), [...shirts].sort((a, b) => a.name.localeCompare(b.name)));
+});
