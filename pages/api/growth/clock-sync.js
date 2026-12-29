@@ -20,20 +20,182 @@ import {
   VERTICAL_CONFIG,
   assignAndBalanceMultiTableSeats,
   calculateLeaguePoints,
+  inferVerticalFromTableCode,
+  normalizeTableCode,
   toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
-import { hashProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
+import {
+  generateSeatRequestId,
+  hashHostPin,
+  hashProgressiveCaptureToken,
+  verifyHostPin,
+} from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 import {
   broadcastTableWebPush,
   sendInstantOwnerWhaleAlert,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
 import { settleHomeGameCashLedger } from '../../../src/lib/home-games/homeGameSolvers.mjs';
 
-const CODE_RE = /^[A-Z0-9-]{4,20}$/i;
 const HOT_RETURN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const REENGAGE_BUMP_COOLDOWN_MS = 10 * 60 * 1000;
+const SEAT_ACTION_DEDUPE_WINDOW_MS = 60 * 1000;
+const ALLOWED_SEAT_REQUEST_TYPES = new Set(['rebuy', 'addon', 'bounty_claim']);
 const PUBLIC_CLOCK_COLUMNS =
   'table_code, vertical, event_title, cobrand_vendor_name, current_level, remaining_seconds, is_paused, level_started_at, players_remaining, total_entrants, max_seats, blind_structure, payout_structure, podium_winners, club_arena_rescue_url, game_mode, bomb_pot_interval_minutes, bomb_pot_remaining_seconds, cash_stakes_label, rebuy_count, bounty_amount_dollars, seat_assignments, cash_ledger, sponsor_banners, updated_at';
+
+function stripControlChars(raw, maxLen = 60) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function normalizeSeatRequestEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const id = stripControlChars(String(entry.id || ''), 64);
+  const requestType = String(entry.requestType || '').trim();
+  const playerName = stripControlChars(String(entry.playerName || ''), 60);
+  if (!id || !ALLOWED_SEAT_REQUEST_TYPES.has(requestType) || playerName.length < 2) return null;
+  const status =
+    entry.status === 'approved'
+      ? 'approved'
+      : entry.status === 'dismissed'
+        ? 'dismissed'
+        : 'pending';
+  return {
+    id,
+    requestType,
+    playerName,
+    seatLabel: entry.seatLabel ? stripControlChars(String(entry.seatLabel), 32) || null : null,
+    targetPlayerName: entry.targetPlayerName
+      ? stripControlChars(String(entry.targetPlayerName), 60) || null
+      : null,
+    note: entry.note ? stripControlChars(String(entry.note), 140) || null : null,
+    status,
+    createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString(),
+    ...(entry.resolvedAt ? { resolvedAt: String(entry.resolvedAt) } : {}),
+  };
+}
+
+function capSeatRequestsQueue(list) {
+  const valid = (Array.isArray(list) ? list : []).map(normalizeSeatRequestEntry).filter(Boolean);
+  const pending = valid.filter((r) => r.status === 'pending').slice(-25);
+  const resolved = valid.filter((r) => r.status !== 'pending').slice(-15);
+  return [...resolved, ...pending].slice(-40);
+}
+
+function unpackClockPayoutAndMeta(clockRow, hostRow = null) {
+  const cleanPayouts = [];
+  let embeddedMeta = null;
+
+  if (Array.isArray(clockRow?.payout_structure)) {
+    for (const item of clockRow.payout_structure) {
+      if (item && typeof item === 'object' && item.__clockMeta === true) {
+        embeddedMeta = item;
+      } else if (item && typeof item === 'object') {
+        cleanPayouts.push(item);
+      }
+    }
+  }
+
+  const directClockMeta =
+    clockRow && typeof clockRow === 'object' && clockRow.metadata && typeof clockRow.metadata === 'object' && !Array.isArray(clockRow.metadata)
+      ? clockRow.metadata
+      : null;
+
+  const hostTc =
+    hostRow?.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
+      ? hostRow.tool_config
+      : null;
+  const hostClockMeta =
+    hostTc?.clockMetadata && typeof hostTc.clockMetadata === 'object' && !Array.isArray(hostTc.clockMetadata)
+      ? hostTc.clockMetadata
+      : null;
+
+  const sourceMeta = directClockMeta || embeddedMeta || hostClockMeta || {};
+  const seatRequests = capSeatRequestsQueue(sourceMeta.seat_requests || []);
+  const rebuyCount = Math.max(
+    0,
+    Number.isFinite(Number(sourceMeta.rebuy_count))
+      ? Math.round(Number(sourceMeta.rebuy_count))
+      : Number(clockRow?.rebuy_count || 0)
+  );
+  const addonCount = Math.max(0, Math.round(Number(sourceMeta.addon_count) || 0));
+  const bountyClaimsApproved = Math.max(0, Math.round(Number(sourceMeta.bounty_claims_approved) || 0));
+  const rawPlayerBounties =
+    sourceMeta.player_bounties && typeof sourceMeta.player_bounties === 'object' && !Array.isArray(sourceMeta.player_bounties)
+      ? sourceMeta.player_bounties
+      : {};
+  const playerBounties = {};
+  for (const [pName, cnt] of Object.entries(rawPlayerBounties)) {
+    const cleanName = stripControlChars(pName, 60);
+    const num = Math.max(0, Math.round(Number(cnt) || 0));
+    if (cleanName && num > 0) playerBounties[cleanName] = num;
+  }
+
+  const hostPinHash =
+    (typeof sourceMeta.host_pin_hash === 'string' && sourceMeta.host_pin_hash) ||
+    (typeof hostTc?.hostPinHash === 'string' && hostTc.hostPinHash) ||
+    hashHostPin(hostTc?.hostPin);
+
+  const meta = {
+    seat_requests: seatRequests,
+    rebuy_count: rebuyCount,
+    addon_count: addonCount,
+    bounty_claims_approved: bountyClaimsApproved,
+    player_bounties: playerBounties,
+    ...(hostPinHash ? { host_pin_hash: hostPinHash } : {}),
+  };
+
+  return { cleanPayouts, meta };
+}
+
+function packPayoutWithMeta(cleanPayouts, meta) {
+  const base = Array.isArray(cleanPayouts)
+    ? cleanPayouts.filter((p) => p && typeof p === 'object' && !p.__clockMeta)
+    : [];
+  const hasMetaState =
+    (Array.isArray(meta?.seat_requests) && meta.seat_requests.length > 0) ||
+    Number(meta?.addon_count || 0) > 0 ||
+    Number(meta?.bounty_claims_approved || 0) > 0 ||
+    (meta?.player_bounties && Object.keys(meta.player_bounties).length > 0) ||
+    Boolean(meta?.host_pin_hash);
+  if (!hasMetaState && Number(meta?.rebuy_count || 0) === 0) {
+    return base;
+  }
+  return [
+    ...base,
+    {
+      __clockMeta: true,
+      seat_requests: capSeatRequestsQueue(meta.seat_requests || []),
+      rebuy_count: Math.max(0, Math.round(Number(meta.rebuy_count) || 0)),
+      addon_count: Math.max(0, Math.round(Number(meta.addon_count) || 0)),
+      bounty_claims_approved: Math.max(0, Math.round(Number(meta.bounty_claims_approved) || 0)),
+      player_bounties: meta.player_bounties || {},
+      ...(meta.host_pin_hash ? { host_pin_hash: meta.host_pin_hash } : {}),
+    },
+  ];
+}
+
+function formatClockForResponse(clockRow, hostRow = null) {
+  if (!clockRow || typeof clockRow !== 'object') return null;
+  const { cleanPayouts, meta } = unpackClockPayoutAndMeta(clockRow, hostRow);
+  const publicMeta = {
+    seat_requests: meta.seat_requests,
+    rebuy_count: Math.max(Number(clockRow.rebuy_count || 0), meta.rebuy_count),
+    addon_count: meta.addon_count,
+    bounty_claims_approved: meta.bounty_claims_approved,
+    player_bounties: meta.player_bounties,
+  };
+  return {
+    ...clockRow,
+    rebuy_count: publicMeta.rebuy_count,
+    payout_structure: cleanPayouts,
+    metadata: publicMeta,
+  };
+}
 
 async function recordHostHotReturnBestEffort(adm, hostRow) {
   if (!adm || !hostRow?.id || hostRow.converted_user_id) return;
@@ -145,11 +307,14 @@ function sanitizeBlindLevels(raw) {
 
 function sanitizePayoutStructure(raw) {
   if (!Array.isArray(raw)) return undefined;
-  return raw.slice(0, 20).map((p, idx) => ({
-    place: cleanInt(p?.place, 1, 100) || idx + 1,
-    pct: cleanInt(p?.pct, 0, 100) ?? 0,
-    amount: cleanInt(p?.amount, 0, 100000000) ?? 0,
-  }));
+  return raw
+    .filter((p) => p && typeof p === 'object' && !p.__clockMeta)
+    .slice(0, 20)
+    .map((p, idx) => ({
+      place: cleanInt(p?.place, 1, 100) || idx + 1,
+      pct: cleanInt(p?.pct, 0, 100) ?? 0,
+      amount: cleanInt(p?.amount, 0, 100000000) ?? 0,
+    }));
 }
 
 function sanitizeSponsorBanners(raw) {
@@ -241,7 +406,7 @@ async function loadConfirmedRosterAssignments(adm, tableCode, maxPerTable = 9) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -256,8 +421,8 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
-      const code = String(req.query.code || '').trim().toUpperCase();
-      if (!CODE_RE.test(code)) {
+      const code = normalizeTableCode(req.query.code);
+      if (!code) {
         return res.status(400).json({ error: 'Invalid Table Code.' });
       }
       const includeLeague = req.query.include === 'league' || req.query.league === '1';
@@ -307,33 +472,46 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'Failed To Load Live Clock.' });
       }
 
-      if (!hostMetaRes?.error && hostMetaRes?.data) {
-        await recordHostHotReturnBestEffort(adm, hostMetaRes.data);
+      const hostData = !hostMetaRes?.error ? hostMetaRes?.data : null;
+      if (hostData) {
+        await recordHostHotReturnBestEffort(adm, hostData);
       }
+
+      const formattedClock = formatClockForResponse(clock, hostData);
+      const { meta: extractedMeta } = unpackClockPayoutAndMeta(clock, hostData);
+      const seatRequests = extractedMeta.seat_requests;
+      const pendingSeatRequestsCount = seatRequests.filter((r) => r.status === 'pending').length;
+      const effectiveRebuyCount = formattedClock
+        ? formattedClock.rebuy_count
+        : extractedMeta.rebuy_count;
 
       const responseBody = {
         ok: true,
-        clock: clock || null,
+        clock: formattedClock,
         seatsTaken: confErr ? 0 : Number(confirmedCount || 0),
         waitlistCount: waitErr ? 0 : Number(waitlistCount || 0),
+        seatRequests,
+        pendingSeatRequestsCount,
+        rebuyCount: Number(effectiveRebuyCount || 0),
+        addonCount: Number(extractedMeta.addon_count || 0),
+        playerBounties: extractedMeta.player_bounties || {},
       };
 
       if (includeLeague) {
-        const hostMeta = !hostMetaRes?.error ? hostMetaRes?.data : null;
         const standings = !leagueQueryRes?.error && Array.isArray(leagueQueryRes?.data)
           ? leagueQueryRes.data
           : [];
         const eventTitle =
-          clock?.event_title ||
-          hostMeta?.organization_name ||
-          (hostMeta?.display_name ? `${hostMeta.display_name}'s Poker League` : 'Smarter.Poker Season League');
+          formattedClock?.event_title ||
+          hostData?.organization_name ||
+          (hostData?.display_name ? `${hostData.display_name}'s Poker League` : 'Smarter.Poker Season League');
         const vertical =
-          clock?.vertical ||
-          hostMeta?.vertical ||
-          (code.startsWith('BL-') ? 'bar_leagues' : 'home_games');
+          formattedClock?.vertical ||
+          hostData?.vertical ||
+          inferVerticalFromTableCode(code, 'home_games');
         const cobrandVendorName =
-          clock?.cobrand_vendor_name ||
-          hostMeta?.tool_config?.cobrandVendorName ||
+          formattedClock?.cobrand_vendor_name ||
+          hostData?.tool_config?.cobrandVendorName ||
           null;
         responseBody.standings = standings;
         responseBody.eventTitle = eventTitle;
@@ -345,9 +523,366 @@ export default async function handler(req, res) {
       return res.status(200).json(responseBody);
     }
 
-    // POST: Host updates live blind clock, cash ledger, seat rebalancer, bounties, or league night points
+    // POST: Seat-Phone Rebuy/Add-On/Bounty Requests OR Host Clock & Approval Queue Mutations
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const tokenHash = hashProgressiveCaptureToken(body.captureToken);
+    const action = typeof body.action === 'string' ? body.action.trim() : '';
+
+    // ── Public Player Action: Seat-Phone Rebuy / Add-On / Knockout Bounty Request ──
+    if (action === 'request_seat_action') {
+      const cleanCode = normalizeTableCode(body.code || body.tableCode);
+      if (!cleanCode) {
+        return res.status(400).json({ error: 'Invalid Table Code.' });
+      }
+      const playerName = stripControlChars(body.playerName || body.displayName || '', 60);
+      if (playerName.length < 2 || playerName.length > 60) {
+        return res.status(400).json({ error: 'Player Name (2-60 Characters) Is Required.' });
+      }
+      const requestType = String(body.requestType || '').trim().toLowerCase();
+      if (!ALLOWED_SEAT_REQUEST_TYPES.has(requestType)) {
+        return res.status(400).json({
+          error: 'Invalid requestType. Expected rebuy, addon, Or bounty_claim.',
+        });
+      }
+
+      const [
+        { data: existingClock, error: exClockErr },
+        { data: hostRow, error: hostReadErr },
+      ] = await Promise.all([
+        adm
+          .from('growth_live_clocks')
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .eq('table_code', cleanCode)
+          .maybeSingle(),
+        adm
+          .from('growth_captured_leads')
+          .select('id, table_code, vertical, organization_name, max_seats, tool_config')
+          .eq('table_code', cleanCode)
+          .maybeSingle(),
+      ]);
+
+      if (exClockErr) {
+        return res.status(500).json({ error: 'Failed To Load Live Clock State.' });
+      }
+      if (!existingClock && (hostReadErr || !hostRow)) {
+        return res.status(404).json({ error: 'Live Table Not Found For Seat Request.' });
+      }
+
+      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock, hostRow);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const lowerPlayer = playerName.toLowerCase();
+
+      const duplicatePending = meta.seat_requests.find((item) => {
+        if (item.status !== 'pending' || item.requestType !== requestType) return false;
+        if (item.playerName.toLowerCase() !== lowerPlayer) return false;
+        const createdMs = Date.parse(item.createdAt || '');
+        return Number.isFinite(createdMs) && nowMs - createdMs >= 0 && nowMs - createdMs < SEAT_ACTION_DEDUPE_WINDOW_MS;
+      });
+
+      if (duplicatePending) {
+        const pendingCount = meta.seat_requests.filter((r) => r.status === 'pending').length;
+        return res.status(200).json({
+          ok: true,
+          deduplicated: true,
+          request: duplicatePending,
+          seatRequests: meta.seat_requests,
+          pendingCount,
+          rebuyCount: meta.rebuy_count,
+          addonCount: meta.addon_count,
+          playerBounties: meta.player_bounties,
+        });
+      }
+
+      const newRequest = {
+        id: generateSeatRequestId(nowMs),
+        requestType,
+        playerName,
+        seatLabel: stripControlChars(body.seatLabel || '', 32) || null,
+        targetPlayerName: stripControlChars(body.targetPlayerName || '', 60) || null,
+        note: stripControlChars(body.note || '', 140) || null,
+        status: 'pending',
+        createdAt: nowIso,
+      };
+
+      const nextSeatRequests = capSeatRequestsQueue([...meta.seat_requests, newRequest]);
+      const nextMeta = {
+        ...meta,
+        seat_requests: nextSeatRequests,
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
+
+      if (existingClock) {
+        const { data: updClock, error: updClockErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            payout_structure: packedPayouts,
+            updated_at: nowIso,
+          })
+          .eq('table_code', cleanCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (updClockErr || !updClock) {
+          return res.status(500).json({ error: 'Failed To Record Seat Request.' });
+        }
+      } else if (hostRow) {
+        const dbVert = toDbGrowthVertical(
+          hostRow.vertical || inferVerticalFromTableCode(cleanCode, 'home_games')
+        );
+        const { data: insClock, error: insClockErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: cleanCode,
+              host_lead_id: hostRow.id,
+              vertical: dbVert,
+              event_title: hostRow.organization_name || 'Poker Night',
+              max_seats: hostRow.max_seats || 9,
+              payout_structure: packedPayouts,
+              rebuy_count: nextMeta.rebuy_count,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (insClockErr || !insClock) {
+          return res.status(500).json({ error: 'Failed To Initialize Live Clock Seat Queue.' });
+        }
+      }
+
+      if (hostRow?.id) {
+        const existingHostTc =
+          hostRow.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
+            ? hostRow.tool_config
+            : {};
+        const { data: hostUpd, error: hostUpdErr } = await adm
+          .from('growth_captured_leads')
+          .update({
+            tool_config: { ...existingHostTc, clockMetadata: nextMeta },
+            updated_at: nowIso,
+          })
+          .eq('id', hostRow.id)
+          .select('id');
+        if (hostUpdErr) void hostUpd;
+      }
+
+      const pendingCount = nextSeatRequests.filter((r) => r.status === 'pending').length;
+      return res.status(200).json({
+        ok: true,
+        deduplicated: false,
+        request: newRequest,
+        seatRequests: nextSeatRequests,
+        pendingCount,
+        rebuyCount: nextMeta.rebuy_count,
+        addonCount: nextMeta.addon_count,
+        playerBounties: nextMeta.player_bounties,
+      });
+    }
+
+    // ── Host 1-Tap Approval Queue Resolution (/tv/[code] or Host Remote) ──
+    if (action === 'resolve_seat_action') {
+      const cleanCode = normalizeTableCode(body.code || body.tableCode);
+      const requestId = stripControlChars(body.requestId || '', 64);
+      const rawResolution = String(body.resolution || '').trim().toLowerCase();
+      const resolution =
+        rawResolution === 'approve' || rawResolution === 'approved'
+          ? 'approve'
+          : rawResolution === 'dismiss' || rawResolution === 'dismissed'
+            ? 'dismiss'
+            : null;
+
+      if (!requestId || !resolution) {
+        return res.status(400).json({
+          error: 'Valid requestId And resolution (approve | dismiss) Are Required.',
+        });
+      }
+
+      const rawToken = body.captureToken || body.leadToken || body.hostToken || '';
+      const tokenHash = rawToken ? hashProgressiveCaptureToken(rawToken) : null;
+      const rawHostPin = typeof body.hostPin === 'string' ? body.hostPin.trim() : '';
+
+      if (!tokenHash && !rawHostPin) {
+        return res.status(403).json({ error: 'Host Authorization Is Required.' });
+      }
+
+      let authedHost = null;
+      if (tokenHash) {
+        const { data: tokenHost, error: tokErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, table_code, vertical, organization_name, max_seats, converted_user_id, created_at, tool_config')
+          .eq('capture_token_hash', tokenHash)
+          .maybeSingle();
+        if (!tokErr && tokenHost) {
+          if (cleanCode && String(tokenHost.table_code || '').toUpperCase() !== cleanCode) {
+            return res.status(403).json({ error: 'Host Token Does Not Match This Table Code.' });
+          }
+          authedHost = tokenHost;
+        }
+      }
+
+      const targetCode = cleanCode || (authedHost?.table_code ? String(authedHost.table_code).toUpperCase() : null);
+      if (!targetCode) {
+        return res.status(403).json({ error: 'Unauthorized Host Seat Resolution.' });
+      }
+
+      const [
+        { data: existingClock, error: exClockErr },
+        hostByCodeRes,
+      ] = await Promise.all([
+        adm
+          .from('growth_live_clocks')
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .eq('table_code', targetCode)
+          .maybeSingle(),
+        authedHost
+          ? Promise.resolve({ data: authedHost, error: null })
+          : adm
+              .from('growth_captured_leads')
+              .select('id, table_code, vertical, organization_name, max_seats, converted_user_id, created_at, tool_config')
+              .eq('table_code', targetCode)
+              .maybeSingle(),
+      ]);
+
+      if (exClockErr) {
+        return res.status(500).json({ error: 'Failed To Load Live Clock State.' });
+      }
+
+      const hostRow = !hostByCodeRes?.error ? hostByCodeRes?.data : null;
+      const { cleanPayouts, meta } = unpackClockPayoutAndMeta(existingClock, hostRow);
+
+      if (!authedHost) {
+        if (!rawHostPin || !verifyHostPin(rawHostPin, meta.host_pin_hash)) {
+          return res.status(403).json({ error: 'Invalid Host PIN Or Capture Token.' });
+        }
+        authedHost = hostRow;
+      }
+
+      const targetIdx = meta.seat_requests.findIndex((r) => r.id === requestId);
+      if (targetIdx === -1) {
+        return res.status(404).json({ error: 'Seat Request Not Found.' });
+      }
+
+      const targetReq = meta.seat_requests[targetIdx];
+      if (targetReq.status !== 'pending') {
+        const pendingCount = meta.seat_requests.filter((r) => r.status === 'pending').length;
+        return res.status(200).json({
+          ok: true,
+          idempotent: true,
+          resolvedRequest: targetReq,
+          seatRequests: meta.seat_requests,
+          pendingCount,
+          rebuyCount: meta.rebuy_count,
+          addonCount: meta.addon_count,
+          playerBounties: meta.player_bounties,
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const resolvedStatus = resolution === 'approve' ? 'approved' : 'dismissed';
+      const resolvedRequest = {
+        ...targetReq,
+        status: resolvedStatus,
+        resolvedAt: nowIso,
+      };
+
+      const nextSeatRequests = meta.seat_requests.map((r, i) => (i === targetIdx ? resolvedRequest : r));
+      let nextRebuyCount = Math.max(Number(existingClock?.rebuy_count || 0), meta.rebuy_count);
+      let nextAddonCount = meta.addon_count;
+      let nextBountyClaimsApproved = meta.bounty_claims_approved;
+      const nextPlayerBounties = { ...meta.player_bounties };
+
+      if (resolvedStatus === 'approved') {
+        if (targetReq.requestType === 'rebuy') {
+          nextRebuyCount += 1;
+        } else if (targetReq.requestType === 'addon') {
+          nextAddonCount += 1;
+        } else if (targetReq.requestType === 'bounty_claim') {
+          nextBountyClaimsApproved += 1;
+          nextPlayerBounties[targetReq.playerName] =
+            (Number(nextPlayerBounties[targetReq.playerName]) || 0) + 1;
+        }
+      }
+
+      const nextMeta = {
+        ...meta,
+        seat_requests: capSeatRequestsQueue(nextSeatRequests),
+        rebuy_count: nextRebuyCount,
+        addon_count: nextAddonCount,
+        bounty_claims_approved: nextBountyClaimsApproved,
+        player_bounties: nextPlayerBounties,
+      };
+      const packedPayouts = packPayoutWithMeta(cleanPayouts, nextMeta);
+
+      if (existingClock) {
+        const { data: updClock, error: updClockErr } = await adm
+          .from('growth_live_clocks')
+          .update({
+            payout_structure: packedPayouts,
+            rebuy_count: nextRebuyCount,
+            updated_at: nowIso,
+          })
+          .eq('table_code', targetCode)
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (updClockErr || !updClock) {
+          return res.status(500).json({ error: 'Failed To Persist Seat Request Resolution.' });
+        }
+      } else if (hostRow) {
+        const { data: insClock, error: insClockErr } = await adm
+          .from('growth_live_clocks')
+          .upsert(
+            {
+              table_code: targetCode,
+              host_lead_id: hostRow.id,
+              vertical: toDbGrowthVertical(
+                hostRow.vertical || inferVerticalFromTableCode(targetCode, 'home_games')
+              ),
+              event_title: hostRow.organization_name || 'Poker Night',
+              max_seats: hostRow.max_seats || 9,
+              payout_structure: packedPayouts,
+              rebuy_count: nextRebuyCount,
+              updated_at: nowIso,
+            },
+            { onConflict: 'table_code' }
+          )
+          .select(PUBLIC_CLOCK_COLUMNS)
+          .maybeSingle();
+        if (insClockErr || !insClock) {
+          return res.status(500).json({ error: 'Failed To Persist Seat Request Resolution.' });
+        }
+      }
+
+      if (hostRow?.id) {
+        const existingHostTc =
+          hostRow.tool_config && typeof hostRow.tool_config === 'object' && !Array.isArray(hostRow.tool_config)
+            ? hostRow.tool_config
+            : {};
+        const { data: hostUpd, error: hostUpdErr } = await adm
+          .from('growth_captured_leads')
+          .update({
+            tool_config: { ...existingHostTc, clockMetadata: nextMeta },
+            updated_at: nowIso,
+          })
+          .eq('id', hostRow.id)
+          .select('id');
+        if (hostUpdErr) void hostUpd;
+      }
+
+      const pendingCount = nextMeta.seat_requests.filter((r) => r.status === 'pending').length;
+      return res.status(200).json({
+        ok: true,
+        resolvedRequest,
+        seatRequests: nextMeta.seat_requests,
+        pendingCount,
+        rebuyCount: nextRebuyCount,
+        addonCount: nextAddonCount,
+        playerBounties: nextPlayerBounties,
+      });
+    }
+
+    const tokenHash = hashProgressiveCaptureToken(
+      body.captureToken || body.leadToken || body.hostToken
+    );
     if (!tokenHash) {
       return res.status(400).json({ error: 'Valid Host Capture Token Is Required.' });
     }
@@ -376,8 +911,11 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Failed To Read Existing Clock State.' });
     }
 
-    const action = typeof body.action === 'string' ? body.action.trim() : '';
     const nowIso = new Date().toISOString();
+    const { cleanPayouts: existingCleanPayouts, meta: existingMeta } = unpackClockPayoutAndMeta(
+      existingClock,
+      host
+    );
 
     // Optional action: Record Bounty Knockout Delta on matching player lead
     let bountyRecord = null;
@@ -506,10 +1044,9 @@ export default async function handler(req, res) {
       sanitizeBlindLevels(body.blindStructure || body.blindLevels) ??
       existingClock?.blind_structure ??
       (Array.isArray(host.tool_config?.blindLevels) ? sanitizeBlindLevels(host.tool_config.blindLevels) : []);
-    const payoutStructure =
+    const cleanPayoutStructure =
       sanitizePayoutStructure(body.payoutStructure || body.payouts) ??
-      existingClock?.payout_structure ??
-      [];
+      existingCleanPayouts;
     const podiumWinners =
       sanitizePodiumWinners(body.podiumWinners) ??
       existingClock?.podium_winners ??
@@ -545,13 +1082,23 @@ export default async function handler(req, res) {
       existingClock?.bounty_amount_dollars ??
       0;
 
-    let nextRebuyCount = existingClock?.rebuy_count ?? 0;
-    if (body.rebuyCount !== undefined) {
-      nextRebuyCount = cleanInt(body.rebuyCount, 0, 10000) ?? nextRebuyCount;
+    let nextRebuyCount = Math.max(existingClock?.rebuy_count ?? 0, existingMeta.rebuy_count);
+    if (body.rebuyCount !== undefined || body.rebuysCount !== undefined) {
+      nextRebuyCount =
+        cleanInt(body.rebuyCount ?? body.rebuysCount, 0, 10000) ?? nextRebuyCount;
     } else if (body.rebuyDelta !== undefined) {
       const rebuyDelta = cleanInt(body.rebuyDelta, -10, 50) ?? 0;
       nextRebuyCount = Math.max(0, nextRebuyCount + rebuyDelta);
     }
+
+    const nextHostPinHash = hashHostPin(body.hostPin) || existingMeta.host_pin_hash;
+
+    const syncedMeta = {
+      ...existingMeta,
+      rebuy_count: nextRebuyCount,
+      ...(nextHostPinHash ? { host_pin_hash: nextHostPinHash } : {}),
+    };
+    const payoutStructure = packPayoutWithMeta(cleanPayoutStructure, syncedMeta);
 
     let nextPlayersRemaining =
       body.playersRemaining !== undefined
@@ -623,7 +1170,7 @@ export default async function handler(req, res) {
 
     // Finalize season league night standings when requested
     let standings = undefined;
-    if (action === 'finalize_league_night') {
+    if (action === 'finalize_league_night' || body.recordLeaguePoints === true) {
       const seasonLabel = cleanStr(body.seasonLabel, 60) || '2027 Season 1';
       const rawResults = Array.isArray(body.results) && body.results.length > 0
         ? body.results
@@ -700,9 +1247,16 @@ export default async function handler(req, res) {
         ? settleHomeGameCashLedger({ players: savedClock.cash_ledger })
         : undefined;
 
+    const formattedSavedClock = formatClockForResponse(savedClock, host);
+
     return res.status(200).json({
       ok: true,
-      clock: savedClock,
+      clock: formattedSavedClock,
+      seatRequests: syncedMeta.seat_requests,
+      pendingSeatRequestsCount: syncedMeta.seat_requests.filter((r) => r.status === 'pending').length,
+      rebuyCount: nextRebuyCount,
+      addonCount: syncedMeta.addon_count,
+      playerBounties: syncedMeta.player_bounties,
       ...(cashSettlement ? { cashSettlement } : {}),
       ...(seatRebalance ? { seatRebalance } : {}),
       ...(bountyRecord ? { bountyRecord } : {}),

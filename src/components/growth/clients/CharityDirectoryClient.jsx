@@ -253,7 +253,7 @@ export default function CharityDirectoryClient({
               background: '#060d1a',
               color: '#f8fafc',
               padding: '0 14px',
-              fontSize: '14px',
+              fontSize: '16px',
               fontWeight: 700,
             }}
           >

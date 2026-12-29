@@ -349,11 +349,14 @@ export default function AdminGrowthLeadsConsole() {
 
   const [loading, setLoading] = useState(true);
   const [exportingCsv, setExportingCsv] = useState(false);
+  const [exportingCapturedCsv, setExportingCapturedCsv] = useState(false);
+  const [coalescingKey, setCoalescingKey] = useState('');
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
   const [leads, setLeads] = useState([]);
   const [capturedLeads, setCapturedLeads] = useState([]);
+  const [duplicateGroups, setDuplicateGroups] = useState([]);
   const [venueDemand, setVenueDemand] = useState([]);
   const [orphanedVenues, setOrphanedVenues] = useState([]);
   const [cohortTelemetry, setCohortTelemetry] = useState(DEFAULT_COHORT_TELEMETRY);
@@ -452,6 +455,7 @@ export default function AdminGrowthLeadsConsole() {
 
       setLeads(Array.isArray(json.leads) ? json.leads : []);
       setCapturedLeads(Array.isArray(json.capturedLeads) ? json.capturedLeads : []);
+      setDuplicateGroups(Array.isArray(json.duplicateGroups) ? json.duplicateGroups : []);
       setVenueDemand(Array.isArray(json.venueDemand) ? json.venueDemand : []);
       setOrphanedVenues(Array.isArray(json.orphanedVenues) ? json.orphanedVenues : []);
       setAnalytics(nextAnalytics);
@@ -583,6 +587,116 @@ export default function AdminGrowthLeadsConsole() {
       });
     } finally {
       setExportingCsv(false);
+    }
+  };
+
+  const handleExportCapturedCsv = async () => {
+    setExportingCapturedCsv(true);
+    setFeedback(null);
+    try {
+      const verticalFilter = vertical || '';
+      const exportUrl = `/api/admin/growth-leads?export=captured_csv&vertical=${encodeURIComponent(verticalFilter)}`;
+      const res = await fetch(exportUrl, {
+        method: 'GET',
+        credentials: 'include',
+        headers: buildAuthHeaders(),
+      });
+      if (res.status === 403) {
+        const json = await res.json().catch(() => ({}));
+        if (json?.requiresMfa) {
+          setFeedback({
+            type: 'error',
+            text: json.error || 'Second-Factor Verification Required.',
+            actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+            actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+          });
+          return;
+        }
+      }
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Export Captured Leads CSV (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const csvText = await res.text();
+      if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute(
+          'download',
+          `smarter-poker-captured-leads-${verticalFilter || 'all'}.csv`
+        );
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(blobUrl);
+      }
+      setFeedback({
+        type: 'ok',
+        text: 'Downloaded Captured Organizer Leads CSV.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Exporting Captured Leads CSV.',
+      });
+    } finally {
+      setExportingCapturedCsv(false);
+    }
+  };
+
+  const handleCoalesceDuplicateGroup = async (grp, groupKey) => {
+    if (!grp?.primaryId || !Array.isArray(grp.duplicateIds) || grp.duplicateIds.length === 0) return;
+    setCoalescingKey(groupKey);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/growth-leads', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildAuthHeaders(),
+        },
+        body: JSON.stringify({
+          action: 'coalesce_duplicate_leads',
+          primaryId: grp.primaryId,
+          duplicateIds: grp.duplicateIds,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required.',
+          actionHref: buildMfaStepUpHref(Boolean(json.requiresEnrollment)),
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json?.error || `Failed To Coalesce Duplicate Contacts (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      setFeedback({
+        type: 'ok',
+        text: `Coalesced ${grp.duplicateIds.length} Duplicate Lead Row(s) Into Primary Contact.`,
+      });
+      await loadDashboard();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Coalescing Duplicate Contacts.',
+      });
+    } finally {
+      setCoalescingKey('');
     }
   };
 
@@ -935,6 +1049,27 @@ export default function AdminGrowthLeadsConsole() {
     ];
   }, [pipelineHealth, capturedLeads, leads]);
 
+  const filteredLeads = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return leads;
+    return leads.filter((lead) => {
+      const hay = [
+        lead.author_handle,
+        lead.city,
+        lead.state,
+        lead.matched_venue_name,
+        lead.raw_text,
+        lead.platform,
+        lead.vertical,
+        lead.lead_tier,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [leads, searchQuery]);
+
   const approvalDraftLeads = useMemo(() => {
     return filteredLeads.filter((l) => {
       const plat = String(l.platform || '').toLowerCase();
@@ -995,27 +1130,6 @@ export default function AdminGrowthLeadsConsole() {
       url: `https://smarter.poker${basePath}?utm_source=${encodeURIComponent(ch.key)}&utm_medium=bio_link&utm_campaign=${encodeURIComponent(`growth_p4_${campaignSlug}`)}`,
     }));
   }, [socialBioLinks, bioTargetVertical]);
-
-  const filteredLeads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return leads;
-    return leads.filter((lead) => {
-      const hay = [
-        lead.author_handle,
-        lead.city,
-        lead.state,
-        lead.matched_venue_name,
-        lead.raw_text,
-        lead.platform,
-        lead.vertical,
-        lead.lead_tier,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [leads, searchQuery]);
 
   const platformRows = useMemo(() => {
     return Object.entries(analytics.byPlatform || {}).map(([platform, counts]) => {
@@ -1162,6 +1276,16 @@ export default function AdminGrowthLeadsConsole() {
                 </button>
               ) : null}
             </form>
+
+            <button
+              type="button"
+              onClick={handleExportCapturedCsv}
+              disabled={exportingCapturedCsv}
+              data-testid="export-captured-csv-btn"
+              style={S.btnPrimary}
+            >
+              {exportingCapturedCsv ? 'Exporting Captured CSV...' : 'Export Captured Leads CSV'}
+            </button>
 
             <button
               type="button"
@@ -1700,6 +1824,87 @@ export default function AdminGrowthLeadsConsole() {
           </div>
         </section>
 
+        {/* DUPLICATE CONTACTS ACROSS VERTICALS PANEL */}
+        {duplicateGroups.length > 0 ? (
+          <section
+            aria-label="Duplicate Contacts Across Verticals"
+            data-testid="duplicate-contacts-panel"
+            style={{ ...S.panel, marginBottom: 18, borderColor: 'rgba(56, 189, 248, 0.45)' }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <div>
+                <div style={S.eyebrow}>Cross-Vertical Identity Deduplication</div>
+                <h2 style={{ ...S.h2, margin: 0 }}>
+                  {`Duplicate Contacts Across Verticals (${duplicateGroups.length})`}
+                </h2>
+              </div>
+              <span style={S.channelStandbyPill}>1-Click Contact Coalesce Ready</span>
+            </div>
+
+            <div style={{ display: 'grid', gap: 10 }}>
+              {duplicateGroups.map((grp, idx) => {
+                const groupKey = String(grp.contactKey || grp.primaryId || `dup-${idx}`);
+                const verticalsList = Array.isArray(grp.verticals)
+                  ? grp.verticals
+                  : Array.isArray(grp.leads)
+                    ? [...new Set(grp.leads.map((l) => l?.vertical).filter(Boolean))]
+                    : [];
+                const codesList = Array.isArray(grp.tableCodes)
+                  ? grp.tableCodes
+                  : Array.isArray(grp.leads)
+                    ? [...new Set(grp.leads.map((l) => l?.table_code || l?.tableCode).filter(Boolean))]
+                    : [];
+                const dupCount = Array.isArray(grp.duplicateIds) ? grp.duplicateIds.length : 0;
+                const isCoalescing = coalescingKey === groupKey;
+
+                return (
+                  <div
+                    key={groupKey}
+                    style={{
+                      background: '#060d1a',
+                      border: '1px solid rgba(148, 184, 224, 0.26)',
+                      padding: '12px 14px',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
+                        {grp.displayName || grp.organizationName || grp.contactKey || grp.email || grp.phone || `Contact Group #${idx + 1}`}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {verticalsList.map((v) => (
+                          <span key={v} style={S.verticalBadge}>
+                            {formatVerticalLabel(v)}
+                          </span>
+                        ))}
+                        {codesList.map((tc) => (
+                          <span key={tc} style={S.qrSourceBadge}>
+                            {`Code: ${tc}`}
+                          </span>
+                        ))}
+                        <span style={S.tierBadge}>{`${dupCount + 1} Rows`}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isCoalescing || dupCount === 0}
+                      onClick={() => void handleCoalesceDuplicateGroup(grp, groupKey)}
+                      style={S.btnPrimary}
+                    >
+                      {isCoalescing ? 'Coalescing...' : 'Coalesce Contact'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
         {/* View Tabs */}
         <nav aria-label="CRM Workspace Views" style={S.viewTabsBar}>
           {VIEW_TABS.map((tab) => {
@@ -2050,7 +2255,19 @@ export default function AdminGrowthLeadsConsole() {
         {/* VIEW 2: Captured Funnel & QR Leads */}
         {activeView === 'captured' ? (
           <section aria-label="Captured Funnel And QR Leads" style={S.panel}>
-            <h2 style={S.h2}>Captured Funnel &amp; QR Leads (B2B Enrichment &amp; 1-Click Triage)</h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <h2 style={{ ...S.h2, margin: 0 }}>
+                Captured Funnel &amp; QR Leads (B2B Enrichment, Founder Follow-Up &amp; 1-Click Triage)
+              </h2>
+              <button
+                type="button"
+                onClick={handleExportCapturedCsv}
+                disabled={exportingCapturedCsv}
+                style={S.btnPrimary}
+              >
+                {exportingCapturedCsv ? 'Exporting CSV...' : 'Export Captured Leads CSV'}
+              </button>
+            </div>
             <div style={S.tableWrap}>
               <table style={S.table}>
                 <thead>
@@ -2061,7 +2278,7 @@ export default function AdminGrowthLeadsConsole() {
                     <th style={S.th}>Signals (Hot Return / Demo)</th>
                     <th style={S.th}>Table &amp; QR Source</th>
                     <th style={S.th}>Step / Invites</th>
-                    <th style={S.th}>1-Click Operator Triage</th>
+                    <th style={S.th}>Founder Follow-Up &amp; Triage</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2101,6 +2318,23 @@ export default function AdminGrowthLeadsConsole() {
                         row.triage_status || row.triageStatus || 'new'
                       ).toLowerCase();
                       const rowBusy = Boolean(triageBusyIds[row.id]);
+                      const hostLabel =
+                        row.organization_name || row.display_name || matchedVenue || 'Poker Host';
+                      const tableCode = String(row.table_code || row.parent_table_code || 'HG-LIVE01').trim();
+                      const tvLink = `https://smarter.poker/tv/${encodeURIComponent(tableCode)}`;
+                      const rawEmail = String(row.email || '').trim();
+                      const rawPhone = String(row.phone_e164 || row.phone || '').trim();
+                      const phoneDigits = rawPhone.replace(/\D/g, '');
+                      const followUpSubject = `Your Smarter.Poker Live TV Clock (${tableCode}) For ${hostLabel}`;
+                      const followUpNote = `Hi ${hostLabel}, saw you set up table ${tableCode} on Smarter.Poker. Your 4K Smart-TV blind clock is ready at ${tvLink} - let me know if you want custom sponsor signage or help before game night!`;
+                      const mailtoHref = `mailto:${encodeURIComponent(rawEmail)}?subject=${encodeURIComponent(followUpSubject)}&body=${encodeURIComponent(followUpNote)}`;
+                      const smsHref = rawPhone
+                        ? `sms:${rawPhone}?&body=${encodeURIComponent(followUpNote)}`
+                        : '';
+                      const waHref = phoneDigits
+                        ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(followUpNote)}`
+                        : '';
+                      const followUpCopyKey = `fup-${row.id}`;
 
                       return (
                         <tr key={row.id}>
@@ -2175,25 +2409,61 @@ export default function AdminGrowthLeadsConsole() {
                           </td>
 
                           <td style={S.td}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                              {TRIAGE_PILLS.map((pill) => {
-                                const isSel = activeTriage === pill.key;
-                                return (
-                                  <button
-                                    key={pill.key}
-                                    type="button"
-                                    disabled={rowBusy}
-                                    onClick={() => handleTriageCapturedLead(row, pill.key)}
-                                    style={
-                                      isSel
-                                        ? { ...S.pillActive, padding: '4px 8px', fontSize: 11 }
-                                        : { ...S.pill, padding: '4px 8px', fontSize: 11 }
-                                    }
+                            <div style={{ display: 'grid', gap: 6 }}>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                <a
+                                  href={mailtoHref}
+                                  style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
+                                >
+                                  Email Host
+                                </a>
+                                {smsHref ? (
+                                  <a
+                                    href={smsHref}
+                                    style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
                                   >
-                                    {pill.label}
-                                  </button>
-                                );
-                              })}
+                                    SMS Host
+                                  </a>
+                                ) : null}
+                                {waHref ? (
+                                  <a
+                                    href={waHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ ...S.btnActionLink, padding: '4px 8px', fontSize: 11 }}
+                                  >
+                                    WhatsApp
+                                  </a>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(followUpCopyKey, followUpNote, 'Founder Follow-Up Note')}
+                                  style={{ ...S.btnActionPrimary, padding: '4px 8px', fontSize: 11 }}
+                                >
+                                  {copiedKey === followUpCopyKey ? 'Copied' : 'Copy Follow-Up'}
+                                </button>
+                              </div>
+
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                {TRIAGE_PILLS.map((pill) => {
+                                  const isSel = activeTriage === pill.key;
+                                  return (
+                                    <button
+                                      key={pill.key}
+                                      type="button"
+                                      disabled={rowBusy}
+                                      onClick={() => handleTriageCapturedLead(row, pill.key)}
+                                      style={
+                                        isSel
+                                          ? { ...S.pillActive, padding: '4px 8px', fontSize: 11 }
+                                          : { ...S.pill, padding: '4px 8px', fontSize: 11 }
+                                      }
+                                    >
+                                      {pill.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -2553,7 +2823,7 @@ const S = {
     border: '1px solid #334155',
     borderRadius: 0,
     padding: '7px 10px',
-    fontSize: 13,
+    fontSize: 16,
     width: 195,
   },
   webhookBar: {
@@ -2712,7 +2982,7 @@ const S = {
     cursor: 'pointer',
   },
   pillActive: {
-    background: '#0284c7',
+    background: '#1d4ed8',
     color: '#ffffff',
     border: '1px solid #38bdf8',
     borderRadius: 0,
@@ -2777,7 +3047,7 @@ const S = {
     border: '1px solid #334155',
     borderRadius: 0,
     padding: '7px 10px',
-    fontSize: 13,
+    fontSize: 16,
   },
   searchInput: {
     background: '#06101e',
@@ -2838,7 +3108,7 @@ const S = {
     borderRadius: 0,
     padding: 12,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: 12,
+    fontSize: 16,
   },
   importSummaryBox: {
     background: 'rgba(16, 185, 129, 0.1)',
@@ -3048,7 +3318,7 @@ const S = {
     border: '1px solid #264063',
     borderRadius: 0,
     padding: '8px 10px',
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 1.45,
   },
   assetPreviewRow: {
@@ -3070,7 +3340,7 @@ const S = {
     borderTop: '1px solid #1e293b',
   },
   btnPrimary: {
-    background: '#0284c7',
+    background: '#1d4ed8',
     color: '#ffffff',
     border: '1px solid #38bdf8',
     borderRadius: 0,
@@ -3080,7 +3350,7 @@ const S = {
     cursor: 'pointer',
   },
   btnPrimaryActive: {
-    background: '#0369a1',
+    background: '#1e40af',
     color: '#ffffff',
     border: '1px solid #7dd3fc',
     borderRadius: 0,
@@ -3100,7 +3370,7 @@ const S = {
     cursor: 'pointer',
   },
   btnPrimaryLink: {
-    background: '#0284c7',
+    background: '#1d4ed8',
     color: '#ffffff',
     border: '1px solid #38bdf8',
     borderRadius: 0,
@@ -3151,7 +3421,7 @@ const S = {
     cursor: 'pointer',
   },
   btnActionPrimary: {
-    background: '#0284c7',
+    background: '#1d4ed8',
     color: '#ffffff',
     border: '1px solid #38bdf8',
     borderRadius: 0,

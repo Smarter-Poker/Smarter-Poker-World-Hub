@@ -63,7 +63,7 @@ function cleanStr(val, max = 120) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
   if (req.method !== 'GET' && req.method !== 'POST') {

@@ -677,7 +677,7 @@ export default function StartCharityPokerPage() {
                     background: '#070b14',
                     color: '#ffffff',
                     padding: '0 14px',
-                    fontSize: '15.5px',
+                    fontSize: '16px',
                     fontWeight: 700,
                   }}
                 >
@@ -1623,7 +1623,7 @@ export default function StartCharityPokerPage() {
                               background: '#070b14',
                               color: '#ffffff',
                               padding: '0 10px',
-                              fontSize: '15px',
+                              fontSize: '16px',
                               boxSizing: 'border-box',
                             }}
                           />
@@ -1793,7 +1793,7 @@ export default function StartCharityPokerPage() {
                         background: '#111827',
                         color: '#ffffff',
                         padding: '10px 12px',
-                        fontSize: '14px',
+                        fontSize: '16px',
                         boxSizing: 'border-box',
                         fontFamily: 'inherit',
                       }}

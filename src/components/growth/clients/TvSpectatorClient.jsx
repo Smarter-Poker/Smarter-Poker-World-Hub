@@ -32,16 +32,21 @@ function formatClock(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', initialLang = 'en' }) {
+export default function BigScreenTvSpectatorPage({
+  initialCode = 'HG-LIVE01',
+  initialLang = 'en',
+  initialEventTitle = 'Live Poker Tournament & Seat Display',
+  initialVertical = 'home_games',
+}) {
   const router = useRouter();
   const [lang, setLang] = useState(initialLang);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const soundEnabledRef = useRef(false);
   const langRef = useRef(initialLang);
 
-  const [eventTitle, setEventTitle] = useState('Live Poker Tournament & Seat Display');
+  const [eventTitle, setEventTitle] = useState(initialEventTitle || 'Live Poker Tournament & Seat Display');
   const [hostName, setHostName] = useState('Smarter.Poker Live Floor');
-  const [vertical, setVertical] = useState('home_games');
+  const [vertical, setVertical] = useState(initialVertical || 'home_games');
   const [blindLevels, setBlindLevels] = useState(
     () => calculateHomeGamePlan({ players: 27, buyIn: 50, smallestChip: 100 }).blindLevels
   );
@@ -59,12 +64,20 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
   const [playersRemaining, setPlayersRemaining] = useState(9);
   const [totalEntrants, setTotalEntrants] = useState(9);
   const [rebuysCount, setRebuysCount] = useState(0);
+  const [addonCount, setAddonCount] = useState(0);
   const [bountiesCount, setBountiesCount] = useState(0);
   const [knockoutBountyDollars, setKnockoutBountyDollars] = useState(0);
   const [maxSeats, setMaxSeats] = useState(27);
   const [seatsTaken, setSeatsTaken] = useState(0);
 
   const [seatAssignments, setSeatAssignments] = useState([]);
+  const [seatRequests, setSeatRequests] = useState([]);
+  const [playerBounties, setPlayerBounties] = useState({});
+  const [directorControlsOpen, setDirectorControlsOpen] = useState(false);
+  const [leadToken, setLeadToken] = useState('');
+  const [hostPin, setHostPin] = useState('');
+  const [resolvingReqId, setResolvingReqId] = useState('');
+  const [directorStatus, setDirectorStatus] = useState('');
   const [sponsorBanners, setSponsorBanners] = useState([]);
   const [sponsorIdx, setSponsorIdx] = useState(0);
   const [podiumWinners, setPodiumWinners] = useState([]);
@@ -160,13 +173,56 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
     const tEnt = Number(rawClock.total_entrants ?? rawClock.totalEntrants);
     if (Number.isFinite(tEnt) && tEnt >= 1) setTotalEntrants(tEnt);
 
-    const rebuys = Number(rawClock.rebuys_count ?? rawClock.rebuysCount);
+    const embeddedClockMeta = Array.isArray(rawClock.payout_structure)
+      ? rawClock.payout_structure.find((x) => x && typeof x === 'object' && x.__clockMeta === true)
+      : null;
+
+    const rebuys = Number(
+      rawClock.rebuy_count ??
+        rawClock.rebuys_count ??
+        rawClock.rebuyCount ??
+        rawClock.rebuysCount ??
+        rawClock.metadata?.rebuy_count ??
+        embeddedClockMeta?.rebuy_count
+    );
     if (Number.isFinite(rebuys) && rebuys >= 0) setRebuysCount(rebuys);
+
+    const addons = Number(
+      rawClock.addon_count ??
+        rawClock.addons_count ??
+        rawClock.addonCount ??
+        rawClock.addonsCount ??
+        rawClock.metadata?.addon_count ??
+        embeddedClockMeta?.addon_count
+    );
+    if (Number.isFinite(addons) && addons >= 0) setAddonCount(addons);
 
     const bounties = Number(rawClock.bounties_count ?? rawClock.bountiesCount);
     if (Number.isFinite(bounties) && bounties >= 0) setBountiesCount(bounties);
 
-    const bountyUsd = Number(rawClock.knockout_bounty_dollars ?? rawClock.knockoutBountyDollars);
+    const incomingReqs =
+      rawClock.seatRequests ??
+      rawClock.seat_requests ??
+      rawClock.metadata?.seat_requests ??
+      rawClock.metadata?.seatRequests ??
+      embeddedClockMeta?.seat_requests;
+    if (Array.isArray(incomingReqs)) {
+      setSeatRequests(incomingReqs);
+    }
+
+    const incomingBountyMap =
+      rawClock.playerBounties ??
+      rawClock.player_bounties ??
+      rawClock.metadata?.player_bounties ??
+      rawClock.metadata?.playerBounties ??
+      embeddedClockMeta?.player_bounties;
+    if (incomingBountyMap && typeof incomingBountyMap === 'object') {
+      setPlayerBounties(incomingBountyMap);
+    }
+
+    const bountyUsd = Number(
+      rawClock.bounty_amount_dollars ?? rawClock.knockout_bounty_dollars ?? rawClock.knockoutBountyDollars
+    );
     if (Number.isFinite(bountyUsd) && bountyUsd >= 0) setKnockoutBountyDollars(bountyUsd);
 
     const mSeats = Number(rawClock.max_seats ?? rawClock.maxSeats);
@@ -228,11 +284,25 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
           }
         }
 
-        if (syncRes.ok && syncBody?.ok && syncBody.clock) {
+        if (syncRes.ok && syncBody?.ok) {
           if (Number.isFinite(Number(syncBody.seatsTaken))) {
             setSeatsTaken(Number(syncBody.seatsTaken));
           }
-          applyClockPayload(syncBody.clock);
+          if (syncBody.clock) {
+            applyClockPayload(syncBody.clock);
+          }
+          if (Array.isArray(syncBody.seatRequests)) {
+            setSeatRequests(syncBody.seatRequests);
+          }
+          if (Number.isFinite(Number(syncBody.rebuyCount))) {
+            setRebuysCount(Number(syncBody.rebuyCount));
+          }
+          if (Number.isFinite(Number(syncBody.addonCount))) {
+            setAddonCount(Number(syncBody.addonCount));
+          }
+          if (syncBody.playerBounties && typeof syncBody.playerBounties === 'object') {
+            setPlayerBounties(syncBody.playerBounties);
+          }
         }
       } catch {
         /* keep local defaults offline */
@@ -240,6 +310,107 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
     },
     [applyClockPayload]
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !activeCode) return;
+    const qToken = typeof router.query.host_token === 'string' ? router.query.host_token.trim() : '';
+    const qPin = typeof router.query.pin === 'string' ? router.query.pin.trim() : '';
+    if (qPin) setHostPin(qPin);
+    if (qToken) {
+      setLeadToken(qToken);
+      try {
+        window.localStorage.setItem(`sp_host_token_${activeCode}`, qToken);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    try {
+      const savedTok = window.localStorage.getItem(`sp_host_token_${activeCode}`);
+      if (savedTok && savedTok.trim()) {
+        setLeadToken(savedTok.trim());
+        return;
+      }
+      const hgRaw = window.localStorage.getItem('sp_hg_clock_v2');
+      if (hgRaw) {
+        const parsed = JSON.parse(hgRaw);
+        if (parsed?.tableCode === activeCode && parsed?.captureToken) {
+          setLeadToken(String(parsed.captureToken));
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [activeCode, router.query.host_token, router.query.pin]);
+
+  const pendingSeatRequests = useMemo(
+    () =>
+      (Array.isArray(seatRequests) ? seatRequests : []).filter(
+        (r) => String(r?.status || 'pending').toLowerCase() === 'pending'
+      ),
+    [seatRequests]
+  );
+
+  const bountyLeaders = useMemo(() => {
+    if (Array.isArray(playerBounties)) {
+      return playerBounties
+        .map((item) => ({
+          name: String(item?.playerName || item?.displayName || item?.name || ''),
+          count: Number(item?.bounties ?? item?.count ?? 0),
+        }))
+        .filter((x) => x.name && x.count > 0)
+        .sort((a, b) => b.count - a.count);
+    }
+    if (playerBounties && typeof playerBounties === 'object') {
+      return Object.entries(playerBounties)
+        .map(([name, count]) => ({ name: String(name), count: Number(count || 0) }))
+        .filter((x) => x.name && x.count > 0)
+        .sort((a, b) => b.count - a.count);
+    }
+    return [];
+  }, [playerBounties]);
+
+  const handleResolveSeatAction = async (requestId, resolution) => {
+    if (!activeCode || !requestId || resolvingReqId) return;
+    setResolvingReqId(requestId);
+    setDirectorStatus('');
+    try {
+      const res = await fetch('/api/growth/clock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'resolve_seat_action',
+          code: activeCode,
+          tableCode: activeCode,
+          hostPin: hostPin.trim() || undefined,
+          leadToken: leadToken.trim() || undefined,
+          captureToken: leadToken.trim() || undefined,
+          requestId,
+          resolution,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body?.ok) {
+        if (body.clock) applyClockPayload(body.clock);
+        if (Array.isArray(body.seatRequests)) setSeatRequests(body.seatRequests);
+        if (Number.isFinite(Number(body.rebuyCount))) setRebuysCount(Number(body.rebuyCount));
+        if (Number.isFinite(Number(body.addonCount))) setAddonCount(Number(body.addonCount));
+        if (body.playerBounties && typeof body.playerBounties === 'object') {
+          setPlayerBounties(body.playerBounties);
+        }
+        setDirectorStatus(
+          resolution === 'approve' ? 'Request Approved & Applied To Live Floor Totals.' : 'Request Dismissed.'
+        );
+      } else {
+        setDirectorStatus(body?.error || 'Enter Host Token Or PIN In Director Controls To Resolve Requests.');
+        setDirectorControlsOpen(true);
+      }
+    } catch {
+      setDirectorStatus('Network Error Resolving Seat Request.');
+    } finally {
+      setResolvingReqId('');
+    }
+  };
 
   useEffect(() => {
     if (router.isReady && router.query.lang) {
@@ -484,6 +655,58 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {rebuysCount > 0 ? (
+              <span
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  fontSize: '13px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Rebuys: ${rebuysCount}`}
+              </span>
+            ) : null}
+
+            {addonCount > 0 ? (
+              <span
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  color: '#10b981',
+                  fontSize: '13px',
+                  fontWeight: 900,
+                }}
+              >
+                {`Add-Ons: ${addonCount}`}
+              </span>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setDirectorControlsOpen((v) => !v)}
+              style={{
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: pendingSeatRequests.length > 0 ? '2px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
+                background: directorControlsOpen ? '#1d4ed8' : '#081121',
+                color: '#f8fafc',
+                fontWeight: 800,
+                fontSize: '13.5px',
+                cursor: 'pointer',
+              }}
+            >
+              {pendingSeatRequests.length > 0
+                ? `Director Queue (${pendingSeatRequests.length})`
+                : 'Director Controls'}
+            </button>
+
             <button
               type="button"
               onClick={handleToggleSound}
@@ -540,6 +763,174 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
             </Link>
           </div>
         </header>
+
+        {/* PENDING SEAT REBUY & BOUNTY REQUESTS + HOST DIRECTOR CONTROLS */}
+        {(pendingSeatRequests.length > 0 || directorControlsOpen) ? (
+          <section
+            aria-label="Pending Seat Rebuy And Bounty Requests"
+            style={{
+              background: '#081121',
+              border: '1.5px solid rgba(56, 189, 248, 0.48)',
+              borderRadius: '18px',
+              padding: '16px 20px',
+              display: 'grid',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  Host Mobile Remote &amp; Floor Approval Queue
+                </div>
+                <h2 style={{ margin: '2px 0 0', fontSize: '18px', fontWeight: 900, color: '#f8fafc' }}>
+                  {`Pending Seat Rebuy & Bounty Requests (${pendingSeatRequests.length})`}
+                </h2>
+              </div>
+
+              {directorControlsOpen ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={hostPin}
+                    onChange={(e) => setHostPin(e.target.value)}
+                    placeholder="Host PIN (Optional)"
+                    aria-label="Host PIN"
+                    style={{
+                      minHeight: '40px',
+                      width: '155px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.32)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={leadToken}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setLeadToken(v);
+                      try {
+                        if (v.trim()) window.localStorage.setItem(`sp_host_token_${activeCode}`, v.trim());
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                    placeholder="Host Token"
+                    aria-label="Host Capture Token"
+                    style={{
+                      minHeight: '40px',
+                      width: '190px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(148, 184, 224, 0.32)',
+                      background: '#060d1a',
+                      color: '#f8fafc',
+                      padding: '0 12px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            {directorStatus ? (
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#10b981' }}>
+                {directorStatus}
+              </div>
+            ) : null}
+
+            {pendingSeatRequests.length === 0 ? (
+              <div style={{ fontSize: '13.5px', color: '#cbd5e1' }}>
+                No Pending Seat Rebuy, Add-On, Or Knockout Bounty Requests Right Now.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+                {pendingSeatRequests.map((reqItem) => {
+                  const rawType = String(reqItem?.requestType || reqItem?.request_type || 'rebuy').toLowerCase();
+                  const typeLabel =
+                    rawType === 'addon'
+                      ? 'Add-On'
+                      : rawType === 'bounty_claim'
+                        ? 'Knockout Bounty'
+                        : 'Rebuy';
+                  const pName = reqItem?.playerName || reqItem?.player_name || 'Seated Player';
+                  const sLabel = reqItem?.seatLabel || reqItem?.seat_label || 'Table Seat';
+                  const oppName = reqItem?.targetPlayerName || reqItem?.target_player_name || '';
+                  return (
+                    <div
+                      key={reqItem.id}
+                      style={{
+                        background: '#060d1a',
+                        border: '1px solid rgba(148, 184, 224, 0.26)',
+                        borderRadius: '12px',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '15px', fontWeight: 900, color: '#f8fafc' }}>
+                          {`${pName} · ${sLabel}`}
+                        </div>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#38bdf8', marginTop: '2px' }}>
+                          {`${typeLabel}${oppName ? ` (KO: ${oppName})` : ''}`}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          disabled={resolvingReqId === reqItem.id}
+                          onClick={() => void handleResolveSeatAction(reqItem.id, 'approve')}
+                          style={{
+                            minHeight: '40px',
+                            padding: '0 14px',
+                            borderRadius: '9px',
+                            border: 'none',
+                            background: '#1d4ed8',
+                            color: '#ffffff',
+                            fontWeight: 900,
+                            fontSize: '13px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resolvingReqId === reqItem.id}
+                          onClick={() => void handleResolveSeatAction(reqItem.id, 'dismiss')}
+                          style={{
+                            minHeight: '40px',
+                            padding: '0 12px',
+                            borderRadius: '9px',
+                            border: '1px solid rgba(148, 184, 224, 0.28)',
+                            background: '#081121',
+                            color: '#cbd5e1',
+                            fontWeight: 800,
+                            fontSize: '13px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         {/* ROTATING TABLE-SPONSOR TV SIGNAGE BANNER */}
         <section
@@ -819,10 +1210,10 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
             }}
           >
             <div style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
-              Rebuys Recorded
+              {addonCount > 0 ? 'Rebuys / Add-Ons' : 'Rebuys Recorded'}
             </div>
             <div style={{ fontSize: '26px', fontWeight: 900, color: '#38bdf8', marginTop: '4px' }}>
-              {rebuysCount}
+              {addonCount > 0 ? `${rebuysCount} / ${addonCount}` : rebuysCount}
             </div>
           </div>
 
@@ -878,6 +1269,11 @@ export default function BigScreenTvSpectatorPage({ initialCode = 'HG-LIVE01', in
                 ? `${bountiesCount} ($${knockoutBountyDollars} KO)`
                 : `${bountiesCount} KOs`}
             </div>
+            {bountyLeaders.length > 0 ? (
+              <div style={{ fontSize: '12px', color: '#10b981', fontWeight: 800, marginTop: '3px' }}>
+                {`Leader: ${bountyLeaders[0].name} (${bountyLeaders[0].count})`}
+              </div>
+            ) : null}
           </div>
         </section>
 
