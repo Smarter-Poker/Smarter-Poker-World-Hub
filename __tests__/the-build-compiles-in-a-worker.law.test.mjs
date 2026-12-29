@@ -206,7 +206,7 @@ test('production server compilation caps concurrent module work and preserves lo
   }
 });
 
-test('only the production Node compiler avoids scope hoisting across server routes', () => {
+test('only the production Node compiler avoids scope hoisting and retaining a cache pack', () => {
   const source = read('next.config.js');
   const start = source.indexOf('webpack: (config,');
   const end = source.indexOf('if (!dev && !isServer)', start);
@@ -220,7 +220,9 @@ test('only the production Node compiler avoids scope hoisting across server rout
     [true, true, 'nodejs', true],
   ]) {
     const optimization = { concatenateModules: true, usedExports: true };
-    const actual = configure({ optimization }, { dev, isServer, nextRuntime });
+    const cache = { type: 'filesystem', name: 'original' };
+    const actual = configure({ optimization, cache }, { dev, isServer, nextRuntime });
+    assert.equal(actual.cache, expected ? cache : false);
     assert.deepEqual(actual.optimization, { concatenateModules: expected, usedExports: true });
   }
 });
