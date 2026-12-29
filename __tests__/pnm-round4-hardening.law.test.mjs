@@ -173,7 +173,12 @@ test('Round 4 APIs, UI wiring, offline read, itinerary, passport, ops health & E
   const alerts = read('src/components/poker-near-me/TournamentAlerts.jsx');
   assert.match(alerts, /fetch\('\/api\/poker\/tournament-alerts'/);
   assert.match(alerts, /\[10, 25, 50, 100, 150\]/);
-  assert.match(alerts, /\/api\/poker\/calendar-feed\?venue_id=/);
+  assert.match(alerts, /href=\{t\.calendarLink\}/);
+  assert.match(alerts, /buildWebcalFeedUrl\(t\.calendarLink\)/);
+  const alertWindow = read('src/lib/poker-near-me/alertWindow.mjs');
+  assert.match(alertWindow, /tournamentSelectionQuery\(\[event\]\)/);
+  assert.match(alertWindow, /\/api\/poker\/calendar-feed\?day=all&/);
+  assert.doesNotMatch(alerts, /calendar-feed\?venue_id=/, 'a single match must never subscribe the entire room');
 
   const healthUi = read('src/components/poker-near-me/ScraperHealthDashboard.jsx');
   assert.match(healthUi, /document\.hidden/);

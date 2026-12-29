@@ -430,9 +430,12 @@ test('a venue calendar starts on the venue date and refuses an unlisted room', a
 
 test('tournament alerts only match listed rooms on dates that are not over', async () => {
   const db = fakeDb({
-    poker_venues: VENUES,
-    venue_daily_tournaments: SCHEDULE,
-    tournament_alert_preferences: [{ id: 'p', user_id: 'u1', min_buyin: null, max_buyin: null, preferred_formats: [] }],
+    poker_venues: VENUES.map(v=>({...v,latitude:v.id===20 ? 39 : 36,longitude:-115})),
+    venue_daily_tournaments: [...SCHEDULE,
+      row('outside',20,{event_date:'2026-11-30',start_time:'1:00PM'}),
+      row('removed',10,{event_date:'2026-11-30',flags:{cancelled:true}}),
+    ].map(r=>({...r,pnm_reader_static_servable:true})),
+    tournament_alert_preferences: [{ id: 'p', user_id: 'u1', center_lat:36,center_lng:-115,distance_mi:25, min_buyin: null, max_buyin: null, preferred_formats: [] }],
   });
   const api = await compiled('pages/api/poker/tournament-alerts.js', {
     '../../../src/lib/requestPace/pacedRouteBudget.mjs': pacedRouteBudget,
@@ -442,7 +445,8 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
     '../../../src/lib/cors': { applyCors: () => true },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
-    '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/alertWindow.mjs': await import('../src/lib/poker-near-me/alertWindow.mjs'),
+    '../../../src/lib/poker-near-me/localDiscovery.mjs': await import('../src/lib/poker-near-me/localDiscovery.mjs'),
     '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   });
   const res = fakeRes();
@@ -452,6 +456,12 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
   assert.ok(ids.length > 0);
   assert.ok(!ids.includes('closed-mon'), 'a retired room never triggers an alert');
   assert.ok(!ids.includes('strip-sat-past') && !ids.includes('shore-sun-now'), 'no date that is over');
+  assert.ok(ids.includes('strip-tpl-late'));
+  assert.ok(!ids.some(id=>['outside','removed','strip-sun-now','strip-sun-next'].includes(id)));
+  assert.equal(res.body.distance_applied,true);
+  const bad = fakeRes();
+  await api.default({method:'GET',query:{match:'true',lat:36},headers:{authorization:'Bearer t'}},bad);
+  assert.equal(bad.statusCode,400);
 });
 
 test('daily API changes location before pagination and never reuses a national result for GPS', async () => {
