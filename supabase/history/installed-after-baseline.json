@@ -3445,6 +3445,18 @@
       "sha256": "f352488cba814d1da6b7ebbbe692690f248a0681ed1aa4a98acbeab8cdf6e167",
       "installedVersion": "20261228211835",
       "installedName": "poker_growth_lead_engine_phase2"
+    },
+    {
+      "path": "supabase/migrations/20261229025000_home_game_recipient_invitations.sql",
+      "sha256": "ede9231b47ab3ac2ccaf2d04d022358e6ea3bd2cebcda12577840f0df0848c25",
+      "installedVersion": "20261229030412",
+      "installedName": "home_game_recipient_invitations"
+    },
+    {
+      "path": "supabase/migrations/20261229025100_home_game_emergency_pause.sql",
+      "sha256": "bc40cc247512ae777a54f90da465c410c977b727df1e2a6a24e864371856e16c",
+      "installedVersion": "20261229030422",
+      "installedName": "home_game_emergency_pause"
     }
   ]
 }
