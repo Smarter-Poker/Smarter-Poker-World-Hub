@@ -39,7 +39,7 @@ function weekdayIso(iso) {
 const MONEY = String.raw`\$?\s*(\d{1,6}(?:,\d{3})*(?:\.\d+)?)\s*(k)?`;
 function money(value, k) {
   const n = Number(String(value).replace(/,/g, '')) * (k ? 1000 : 1);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
 }
 
 /**
@@ -49,7 +49,8 @@ function money(value, k) {
  * Returns { minBuyIn, maxBuyIn, matched } or null. Stakes ("2/5") never match.
  */
 export function parseBuyInBounds(raw) {
-  const q = String(raw || '').toLowerCase();
+  const q = String(raw || '').toLowerCase()
+    .replace(/(?:\b(?:at least|over|above|under|below|min(?:imum)?|max(?:imum)?)\s+)?\$\s*\d[\d,.]*\s*[km]?\+?\s*(?:gtd|guarantee(?:d)?)\b/g, ' ');
   if (!q.trim()) return null;
   let m = q.match(new RegExp(String.raw`\bbetween\s+${MONEY}\s+and\s+${MONEY}`));
   if (!m) m = q.match(new RegExp(String.raw`(?:^|\s)\$\s*(\d{1,6}(?:,\d{3})*)\s*(k)?\s*(?:-|to)\s*\$?\s*(\d{1,6}(?:,\d{3})*)\s*(k)?\b`));
@@ -76,16 +77,29 @@ export function parseBuyInBounds(raw) {
     if (v != null) return { minBuyIn: v, maxBuyIn: null, matched: m[0].trim() };
   }
   m = q.match(/(?:^|\s)\$\s*(\d{1,6}(?:,\d{3})*)\s*(k)?\s*\+/);
-  if (m && !/\b(?:gtd|guaranteed|guarantee)\b/i.test(q)) {
+  if (m && !/\b(?:gtd|guaranteed|guarantee)\s*$/i.test(q.slice(0, m.index))) {
     const v = money(m[1], m[2]);
     if (v != null) return { minBuyIn: v, maxBuyIn: null, matched: m[0].trim() };
+  }
+  const exact = q.match(/(?:^|\s)\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(k)?\s+(?:buy[- ]?in|tournaments?|tourneys?|mtt)\b/);
+  if (exact && !/\b(?:gtd|guarantee(?:d)?)\s*$/.test(q.slice(0, exact.index))) {
+    const amount = money(exact[1], exact[2]);
+    if (amount > 0) return { minBuyIn: amount, maxBuyIn: amount, matched: exact[0].trim() };
   }
   return null;
 }
 
+// Keep the literal parsed endpoints for the API and distinguish strict wording
+// from inclusive controls when filtering the returned records.
+const exclusiveMaximum = text => /^(?:under|below|less\s+than|cheaper\s+than)\b/i.test(text);
+const exclusiveMinimum = text => /^(?:over|above|more\s+than)\b/i.test(text);
+
 export function buyInLabel(bounds) {
   if (!bounds) return '';
   const fmt = (n) => '$' + Number(n).toLocaleString('en-US');
+  if (bounds.minBuyIn != null && bounds.maxBuyIn === bounds.minBuyIn) return 'Buy-In ' + fmt(bounds.minBuyIn);
+  if (bounds.maxBuyIn != null && exclusiveMaximum(bounds.matched)) return 'Buy-In Under ' + fmt(bounds.maxBuyIn);
+  if (bounds.minBuyIn != null && exclusiveMinimum(bounds.matched)) return 'Buy-In Over ' + fmt(bounds.minBuyIn);
   if (bounds.minBuyIn != null && bounds.maxBuyIn != null) return `Buy-In ${fmt(bounds.minBuyIn)} To ${fmt(bounds.maxBuyIn)}`;
   if (bounds.maxBuyIn != null) return `Buy-In Up To ${fmt(bounds.maxBuyIn)}`;
   return `Buy-In ${fmt(bounds.minBuyIn)} Or More`;
@@ -173,8 +187,8 @@ export function flattenDailyTournamentPayload(payload) {
 }
 
 const TOURNAMENT_GAME_PATTERNS = {
-  NLH: /hold\s*'?\s*em|holdem|nlh|no[\s-]?limit/i,
-  PLO: /omaha|plo/i,
+  NLH: /\b(?:hold\s*'?\s*em|nlhe?|nl|no[\s-]?limit)\b/i,
+  PLO: /\b(?:omaha|plo[4568]?)\b/i,
   Mixed: /mixed|horse|h\.o\.r\.s\.e|stud|dealer/i,
 };
 
@@ -183,7 +197,7 @@ const TOURNAMENT_GAME_PATTERNS = {
  * Rows with no published buy-in (or game) under an active filter are counted
  * in `unknown`, never returned as matches.
  */
-export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = null, minGuaranteed = null, gameType = null, venueIds = null, city = null } = {}) {
+export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = null, matched = null, dates = null, afterMinutes = null, minGuaranteed = null, gameType = null, venueIds = null, city = null } = {}) {
   const matches = [];
   let unknown = 0;
   const pattern = TOURNAMENT_GAME_PATTERNS[gameType] || null;
@@ -191,12 +205,18 @@ export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = nu
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row) continue;
     if (venueIds && !venueIds.has(String(row.venue_id))) continue;
+    if (dates && !dates.includes(row.event_date)) continue;
+    if (afterMinutes != null) {
+      const start = minutesOfDay(row.start_time);
+      if (start >= 1440) { unknown += 1; continue; }
+      if (start <= afterMinutes) continue;
+    }
     if (cityKey && String(row.city || '').trim().toLowerCase() !== cityKey) continue;
     const needsBuyIn = minBuyIn != null || maxBuyIn != null;
     const buyIn = row.buy_in == null || row.buy_in === '' ? null : Number(row.buy_in);
     if (needsBuyIn && !(Number.isFinite(buyIn) && buyIn > 0)) { unknown += 1; continue; }
-    if (minBuyIn != null && buyIn < minBuyIn) continue;
-    if (maxBuyIn != null && buyIn > maxBuyIn) continue;
+    if (minBuyIn != null && (buyIn < minBuyIn || (buyIn === minBuyIn && exclusiveMinimum(matched)))) continue;
+    if (maxBuyIn != null && (buyIn > maxBuyIn || (buyIn === maxBuyIn && exclusiveMaximum(matched)))) continue;
     if (minGuaranteed != null && Number(minGuaranteed) > 0) {
       const gtd = row.guaranteed == null || row.guaranteed === '' ? null : Number(row.guaranteed);
       if (!(Number.isFinite(gtd) && gtd > 0)) { unknown += 1; continue; }
@@ -205,7 +225,10 @@ export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = nu
     if (pattern) {
       const text = `${row.game_type || ''} ${row.tournament_name || ''}`;
       if (!String(row.game_type || '').trim() && !pattern.test(text)) { unknown += 1; continue; }
-      if (!pattern.test(text)) continue;
+      // A game field such as PLO outranks incidental text in the title.
+      const evidence = Object.values(TOURNAMENT_GAME_PATTERNS).some(p => p.test(row.game_type || ''))
+        ? row.game_type : text;
+      if (!pattern.test(evidence) || !matchesCanonicalGameFilter(evidence, { family: gameType })) continue;
     }
     matches.push(row);
   }
@@ -218,10 +241,11 @@ export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = nu
 /** "7:00PM" / "19:00" / "7 PM" -> minutes after midnight; unknown sorts last. */
 export function minutesOfDay(value) {
   const m = String(value || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m?\.?$/i)
-    || String(value || '').trim().match(/^(\d{1,2}):(\d{2})()$/);
+    || String(value || '').trim().match(/^(\d{1,2}):(\d{2})(?::[0-5]\d)?()$/);
   if (!m) return 24 * 60;
-  let h = Number(m[1]) % 24;
+  let h = Number(m[1]);
   const min = Number(m[2] || 0);
+  if (min > 59 || (m[3] ? h < 1 || h > 12 : h > 23)) return 1440;
   if (m[3]) {
     const pm = m[3].toLowerCase() === 'p';
     if (h === 12) h = pm ? 12 : 0;
@@ -235,7 +259,7 @@ import { parseCanonicalCashGame, matchesCanonicalGameFilter } from './gameTaxono
 /* ─── Cash games from the live-tables catalog ───────────────────────────── */
 
 const CASH_GAME_PATTERNS = {
-  NLH: /hold\s*'?\s*em|holdem|nlh|no[\s-]?limit(?!.*omaha)/i,
+  NLH: /\b(?:hold\s*'?\s*em|nlhe?|nl|no[\s-]?limit)\b/i,
   PLO: /omaha|plo/i,
   Mixed: /mixed|horse|stud|dealer/i,
 };
@@ -250,21 +274,31 @@ export function stakesOfGame(name) {
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 
+function confirmedTables(game) {
+  if (game.observation_kind !== 'observed' || game.live_count_known === false
+    || game.is_simulated || game.is_stale || game.data_quality === 'modeled_estimate'
+    || /^(?:catalog|pokeratlas)$/i.test(game.source || '')) return 0;
+  return Number.isSafeInteger(game.tables_running) && game.tables_running > 0 ? game.tables_running : 0;
+}
+
 /**
  * Games on one live-tables entry (liveCashGameData.buildLiveCashGameEntry)
  * that match the requested stakes and game. `catalog` rows are listed games
  * with an unknown table count; `observed` rows carry a real count.
  */
-export function matchingCashGames(entry, { stakes = null, gameType = null } = {}) {
+export function matchingCashGames(entry, { stakes = null, gameType = null, liveOnly = false } = {}) {
+  if (entry?.is_stale || (liveOnly && entry?.live_count_known === false)) return [];
   const games = Array.isArray(entry?.games) ? entry.games : [];
   const pattern = CASH_GAME_PATTERNS[gameType] || null;
   return games.filter((g) => {
-    if (!g || g.is_simulated === true) return false;
+    if (!g || g.is_simulated || g.is_stale || g.data_quality === 'modeled_estimate'
+      || /^(estimated|modeled|modelled|simulated)$/i.test(g.observation_kind || '')
+      || (liveOnly && !confirmedTables(g))) return false;
     const name = String(g.game || '');
     if (gameType && gameType !== 'all') {
       const patternMatched = pattern ? pattern.test(name) : false;
       const canonicalMatched = matchesCanonicalGameFilter(g.canonical || name, { family: gameType });
-      if (!patternMatched && !canonicalMatched) return false;
+      if (!canonicalMatched || (!patternMatched && !g.canonical?.family)) return false;
     }
     if (stakes) {
       const s = stakesOfGame(name);
@@ -277,7 +311,7 @@ export function matchingCashGames(entry, { stakes = null, gameType = null } = {}
 export function cashGameEvidenceLabel(games) {
   const list = Array.isArray(games) ? games : [];
   if (!list.length) return '';
-  const running = list.reduce((sum, g) => sum + (g.live_count_known !== false && Number.isFinite(Number(g.tables_running)) ? Number(g.tables_running) : 0), 0);
+  const running = list.reduce((sum, g) => sum + confirmedTables(g), 0);
   const names = [...new Set(list.map((g) => String(g.game || '').trim()).filter(Boolean))].slice(0, 2).join(', ');
   if (running > 0) return `${names}: ${running} ${running === 1 ? 'Table' : 'Tables'} Reported`;
   return `${names}: Listed, Live Count Unknown`;

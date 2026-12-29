@@ -3,6 +3,7 @@
  * Daily tournament listing with day selector, game type chips, and filters.
  */
 import React, { useEffect, useState } from 'react';
+import { EVENT_EXCLUSIONS, eventFee, eventStack, selectDailyEvents } from '../../lib/poker-near-me/tournamentPreferences.mjs';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import NextStartingEventBanner from './NextStartingEventBanner';
@@ -12,22 +13,10 @@ import { matchesTournamentFormat, registrationLabel, computeEntriesToCover, desc
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PAGE_SIZE = 50;
 
-// Guarantees are the number players drive on — never round them UP.
-// toFixed(0) turned a $1,500 GTD into "$2K" and a $1.5M GTD into "$2M".
-// One decimal is kept whenever the value is not a clean multiple.
+// Keep the full published guarantee. Abbreviating $1,950 as $2K overstates it.
 function formatMoney(amount) {
-    if (!amount) return '';
     const num = Number(amount);
-    if (!Number.isFinite(num)) return '';
-    if (num >= 1000000) {
-        const m = num / 1000000;
-        return '$' + (num % 1000000 === 0 ? m.toFixed(0) : m.toFixed(1)) + 'M';
-    }
-    if (num >= 1000) {
-        const k = num / 1000;
-        return '$' + (num % 1000 === 0 ? k.toFixed(0) : k.toFixed(1)) + 'K';
-    }
-    return '$' + num.toLocaleString();
+    return Number.isFinite(num) && num > 0 ? '$' + num.toLocaleString('en-US') : '';
 }
 
 // Buy-in can arrive null/empty/non-numeric from the scrapers — never render a bare '$'
@@ -39,11 +28,11 @@ function formatBuyIn(amount) {
 }
 
 function formatGameType(raw) {
-    if (!raw) return 'NLH';
+    if (!raw) return 'Game TBD';
     const lower = raw.toLowerCase();
     if (lower === 'holdem' || lower === 'hold\'em' || lower === 'texas hold\'em') return 'Hold\'em';
     if (lower === 'nlh' || lower === 'no limit holdem' || lower === 'no limit hold\'em') return 'NLH';
-    if (lower === 'plo' || lower === 'omaha') return 'PLO';
+    if (lower === 'plo') return 'PLO';
     if (lower === 'horse') return 'HORSE';
     if (lower === 'mixed') return 'Mixed';
     if (lower === 'stud') return 'Stud';
@@ -56,12 +45,31 @@ export default function DailyTournamentsTabPanel({
     filters,
     setFilters,
     fetchDailyTournaments,
+    pendingDay,
+    unavailable,
 }) {
     const dtGameType = filters.hubDailyGameType || 'all';
     const dtMinBuyin = filters.hubDailyMinBuyin || '';
     const dtMaxBuyin = filters.hubDailyMaxBuyin || '';
     const dtMinGtd = filters.hubDailyMinGtd || '';
-    const [formatFilter, setFormatFilter] = useState('all');
+    const formatFilter = filters.hubDailyFormat || 'all';
+    const setFormatFilter = value => setFilters(f => ({ ...f, hubDailyFormat: value }));
+    const preferences = filters.hubDailyStructure || {};
+    const excluded = Array.isArray(preferences.excluded)
+        ? Object.keys(EVENT_EXCLUSIONS).filter(key => preferences.excluded.includes(key)) : [];
+    const structureFields = [
+        ['minStack', 'Min Stack', 'Chips'],
+        ['minLevels', 'Min Level', 'Minutes'],
+        ['maxFee', 'Max Fee', 'Percent'],
+    ];
+    const preferenceCount = excluded.length + structureFields.filter(([key]) => preferences[key]).length;
+    const setPreference = (key, value) => setFilters(f => ({ ...f, hubDailyStructure: { ...f.hubDailyStructure, [key]: value } }));
+    const clearDaily = () => {
+        setFormatFilter('all');
+        setFilters(f => ({ ...f, hubDailyGameType: 'all', hubDailyMinBuyin: '', hubDailyMaxBuyin: '',
+            hubDailyMinGtd: '', hubDailySort: 'time', hubDailyStructure: {} }));
+    };
+    const [expanded, setExpanded] = useState(false);
     const dtSort = filters.hubDailySort || 'time';
     const [nowTick, setNowTick] = useState(null);
     useEffect(() => {
@@ -79,49 +87,12 @@ export default function DailyTournamentsTabPanel({
     // while the counter above advertised the full (unsliced) total.
     const [renderLimit, setRenderLimit] = React.useState(PAGE_SIZE);
 
-    // UX FIX: switching days fires an async fetch with no loading signal, so the panel
-    // showed the previous day's rows (silently attributed to the new day) or flashed
-    // "No daily tournaments match your filters". Track the pending day locally and show
-    // skeletons until fresh data lands (or the safety timeout fires).
-    const [pendingDay, setPendingDay] = React.useState(null);
-    const pendingTimerRef = React.useRef(null);
-
-    const clearPending = React.useCallback(() => {
-        if (pendingTimerRef.current) {
-            clearTimeout(pendingTimerRef.current);
-            pendingTimerRef.current = null;
-        }
-        setPendingDay(null);
-    }, []);
-
-    // Fresh data arrived — drop the pending flag and start the list from the top again.
-    React.useEffect(() => {
-        clearPending();
-        setRenderLimit(PAGE_SIZE);
-    }, [dailyTournaments, clearPending]);
-
-    React.useEffect(() => () => {
-        if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
-    }, []);
-
-    // Filter changes re-slice the list from the top
     React.useEffect(() => {
         setRenderLimit(PAGE_SIZE);
-    }, [formatFilter, dtGameType, dtMinBuyin, dtMaxBuyin, dtMinGtd, dtSort]);
+    }, [filters.selectedDay, filters.hubDailyStructure, formatFilter, dtGameType, dtMinBuyin, dtMaxBuyin, dtMinGtd, dtSort]);
 
-    const selectDay = (day) => {
-        // Re-tapping the day already on screen refetches the same URL, which the PNM API
-        // cache answers with the SAME array instance — React bails out of that state update,
-        // so the [dailyTournaments] effect never re-runs and the skeletons would sit there
-        // until the 10s safety timeout. Only show them for an actual day change.
-        const isNewDay = day !== filters.selectedDay;
+    const selectDay = day => {
         setFilters(f => ({ ...f, selectedDay: day }));
-        if (isNewDay) {
-            setPendingDay(day);
-            if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
-            // Safety net: a failed/short-circuited fetch must never strand the skeletons
-            pendingTimerRef.current = setTimeout(() => setPendingDay(null), 10000);
-        }
         fetchDailyTournaments(day);
     };
 
@@ -142,9 +113,8 @@ export default function DailyTournamentsTabPanel({
     if (dtMaxBuyin) filtered = filtered.filter(t => Number(t.buy_in) > 0 && Number(t.buy_in) <= Number(dtMaxBuyin));
     if (dtMinGtd) filtered = filtered.filter(t => Number(t.guaranteed) >= Number(dtMinGtd));
 
-    // Sort
-    if (dtSort === 'buyin') filtered = [...filtered].sort((a, b) => (a.buy_in || 0) - (b.buy_in || 0));
-    else if (dtSort === 'guaranteed') filtered = [...filtered].sort((a, b) => (b.guaranteed || 0) - (a.guaranteed || 0));
+    filtered = selectDailyEvents(filtered, { ...preferences, excluded }, dtSort);
+    if (pendingDay || unavailable) filtered = [];
 
     const shown = filtered.slice(0, renderLimit);
 
@@ -160,6 +130,7 @@ export default function DailyTournamentsTabPanel({
                     <button
                         key={day}
                         className={'day-btn' + (filters.selectedDay === day ? ' active' : '')}
+                        aria-pressed={filters.selectedDay === day}
                         onClick={() => selectDay(day)}
                     >
                         {day.slice(0, 3)}
@@ -185,32 +156,65 @@ export default function DailyTournamentsTabPanel({
 
             {/* Buy-in range + GTD + Sort */}
             <div className="daily-filter-fields">
-                <input type="number" placeholder="Min $" value={dtMinBuyin}
+                <input type="number" min="0" aria-label="Minimum Buy-In" placeholder="Min $" value={dtMinBuyin}
                     onChange={(e) => setFilters(f => ({ ...f, hubDailyMinBuyin: e.target.value }))}
                     className="daily-filter-input" />
                 <span className="daily-filter-separator">To</span>
-                <input type="number" placeholder="Max $" value={dtMaxBuyin}
+                <input type="number" min="0" aria-label="Maximum Buy-In" placeholder="Max $" value={dtMaxBuyin}
                     onChange={(e) => setFilters(f => ({ ...f, hubDailyMaxBuyin: e.target.value }))}
                     className="daily-filter-input" />
-                <input type="number" placeholder="Min GTD" value={dtMinGtd}
+                <input type="number" min="0" aria-label="Minimum Guarantee" placeholder="Min GTD" value={dtMinGtd}
                     onChange={(e) => setFilters(f => ({ ...f, hubDailyMinGtd: e.target.value }))}
                     className="daily-filter-input daily-filter-input--gtd" />
-                <select value={dtSort}
+                <select aria-label="Sort Tournaments" value={dtSort}
                     onChange={(e) => setFilters(f => ({ ...f, hubDailySort: e.target.value }))}
-                    className="sort-select" style={{ fontSize: 12 }}>
+                    className="sort-select" style={{ flex: '1 1 154px' }}>
                     <option value="time">Start Time</option>
                     <option value="buyin">Buy-In</option>
                     <option value="guaranteed">Guaranteed</option>
+                    <option value="fee">Lowest Fee %</option>
+                    <option value="stack">Largest Stack</option>
+                    <option value="levels">Longest Levels</option>
                 </select>
             </div>
 
+            <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}
+                className={'daily-filter-chip' + (preferenceCount ? ' active' : '')} style={{ width: '100%', cursor: 'pointer', minHeight: 44 }}>
+                    {expanded ? 'Close' : 'Show'} Structure &amp; Exclusions{preferenceCount ? ' · ' + preferenceCount : ''}
+            </button>
+            {expanded && <>
+                <div className="daily-filter-fields" style={{ marginTop: 10 }}>
+                    {structureFields.map(([key, label, unit]) => (
+                        <label key={key} style={{ flex: '1 1 118px', minWidth: 0, display: 'flex', flexDirection: 'column', fontWeight: 700, color: '#eef5fb' }}>
+                            {label}
+                            <input className="daily-filter-input" style={{ minWidth: 0, flex: 'none', marginTop: 4 }}
+                                type="number" min={key === 'maxFee' ? 0 : 1} max={key === 'maxFee' ? 100 : undefined}
+                                step={key === 'maxFee' ? '0.1' : '1'} placeholder={unit} value={preferences[key] ?? ''}
+                                onChange={event => setPreference(key, event.target.value)} />
+                        </label>
+                    ))}
+                </div>
+                <div className="daily-filter-fields" role="group" aria-label="Exclude Tournament Formats">
+                    {Object.entries(EVENT_EXCLUSIONS).map(([key, label]) => (
+                        <button type="button" key={key} style={{ flex: '1 1 132px', whiteSpace: 'normal' }} aria-pressed={excluded.includes(key)}
+                            className={'daily-filter-chip' + (excluded.includes(key) ? ' active' : '')}
+                            onClick={() => setPreference('excluded', excluded.includes(key)
+                                ? excluded.filter(value => value !== key) : [...excluded, key])}>
+                            Hide {label}
+                        </button>
+                    ))}
+                </div>
+                <p style={{ color: '#bed6ec', fontSize: 13 }}>Limits require published figures. Exclusions hide matching listings only.</p>
+                <button type="button" className="daily-filter-chip" style={{ width: '100%' }} onClick={clearDaily}>Clear Daily Filters</button>
+            </>}
+
             {/* Result count */}
-            <div className="results-bar" style={{ marginBottom: 8 }}>
+            {!pendingDay && !unavailable && <div className="results-bar" role="status" style={{ marginBlock: 8 }}>
                 <span className="results-count"><span style={{ color: '#ffffff', fontWeight: 800 }}>{filtered.length}</span> {filtered.length !== 1 ? 'tournaments' : 'tournament'}</span>
                 {!pendingDay && filtered.length > shown.length && (
                     <span className="results-showing">Showing {shown.length} Of {filtered.length}</span>
                 )}
-            </div>
+            </div>}
             </PokerNearMePanelShell>
 
             {pendingDay ? (
@@ -225,13 +229,15 @@ export default function DailyTournamentsTabPanel({
                         </PokerNearMePanelShell>
                     ))}
                 </div>
+            ) : unavailable ? (
+                <div className="empty-state" role="alert">
+                    <p>Schedule Unavailable For {filters.selectedDay}</p>
+                    <button type="button" className="daily-filter-chip" onClick={() => fetchDailyTournaments(filters.selectedDay)}>Try Again</button>
+                </div>
             ) : filtered.length === 0 ? (
                 <div className="empty-state">
                     <p>No Daily Tournaments Match Your Filters For {filters.selectedDay}</p>
-                    <button onClick={() => {
-                        setFormatFilter('all');
-                        setFilters(f => ({ ...f, hubDailyGameType: 'all', hubDailyMinBuyin: '', hubDailyMaxBuyin: '', hubDailyMinGtd: '' }));
-                    }}>Clear Daily Filters</button>
+                    <button type="button" className="daily-filter-chip" style={{ width: '100%' }} onClick={clearDaily}>Clear Daily Filters</button>
                     <DiscoveryNextSteps kind="tournament" context="empty" title="No Tournament That Fits? Play One Online Now" />
                 </div>
             ) : (
@@ -239,6 +245,8 @@ export default function DailyTournamentsTabPanel({
                 <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />
                 <div className="card-grid daily-grid">
                     {shown.map((t, i) => {
+                        const fee = eventFee(t);
+                        const chips = eventStack(t);
                         const valueInfo = computeEntriesToCover(t.guaranteed, t.buy_in);
                         const regWindow = describeLateRegWindow(t, t.timezone, nowTick);
                         const structHref = t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim())
@@ -262,10 +270,11 @@ export default function DailyTournamentsTabPanel({
                             <div className="card-tags">
                                 <span className="tag buyin">{formatBuyIn(t.buy_in)}</span>
                                 {t.guaranteed > 0 && <span className="tag gtd">{formatMoney(t.guaranteed)} GTD</span>}
-                                {valueInfo && <span className="tag format">{valueInfo.label}</span>}
+                                {fee != null && <span className="tag format">{fee}% Fee</span>}
+                                {valueInfo && <span className="tag format">At Least {valueInfo.label}</span>}
                                 {regWindow?.label && <span className="tag format">{registrationLabel(regWindow)}</span>}
                                 {t.structure_speed && <span className="tag format">{t.structure_speed}</span>}
-                                {Number(t.starting_stack) > 0 && <span className="tag format">{Number(t.starting_stack).toLocaleString()} Chips</span>}
+                                {chips && <span className="tag format">{chips.toLocaleString()} Chips</span>}
                                 {Number(t.level_duration_minutes) > 0 && <span className="tag format">{t.level_duration_minutes}m Levels</span>}
                                 {t.late_registration && <span className="tag format">Late Reg: {t.late_registration}</span>}
                                 {t.rebuy_addon && <span className="tag format">{t.rebuy_addon}</span>}
