@@ -4165,6 +4165,24 @@ def rotating_record(venue, batch_id, day, clock, amount, game, name, url, digest
                     url, "website", digest, state="IL", buyin_labelled=True)
 
 
+def ccg_calendar_document(rendered):
+    """EventON moves data-sc into JS and empties the DOM attribute on load."""
+    if not re.search(r"""class=["']evo_cal_data["']\s+data-sc=(?:""|'')""", rendered):
+        return rendered
+    # Only use a complete response from the fixed original URL. Never splice
+    # filter settings from one snapshot into event cards from another.
+    request = urllib.request.Request(CCG_EVENTS, headers={"User-Agent":"PokerNearMe/1.0 (+https://smarter.poker)"})
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            if response.status == 200 and response.url == CCG_EVENTS:
+                body = response.read(2000001)
+                if len(body) <= 2000000:
+                    return body.decode("utf-8")
+    except (OSError, ValueError):
+        pass
+    return ""
+
+
 def ccg_other_hosts_window(venue, page, today):
     """Recognize only the unfiltered EventON list with every card accounted for."""
     settings = re.findall(r"""<div\b[^>]*\bclass=["']evo_cal_data["'][^>]*>""", page, re.I)
@@ -4516,6 +4534,7 @@ def rotating_schedule(venue,session,batch_id,result=None):
     if not rows and not seen and page and result is not None:
         window = None
         if vid == 3479:
+            page = ccg_calendar_document(page)
             window = ccg_other_hosts_window(venue,page,today)
         elif (observation.get("window") and rotating_address(venue, ROTATING_IL[2803][1])
                 and "Windy City Poker - Tournaments" in page and 'class="fc-list-empty-cushion">No event found.' in page
