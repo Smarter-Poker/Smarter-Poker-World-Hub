@@ -250,7 +250,7 @@ function upcomingIsoDates(now, days = 7) {
     return out;
 }
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DIGEST_QUALITIES = ['scraped_verified', 'scraped_inferred', 'manual_research'];
 
 export function selectNearbyDigestRows({
     venues = [],
@@ -263,7 +263,6 @@ export function selectNearbyDigestRows({
     now = new Date(),
 } = {}) {
     const dates = upcomingIsoDates(now, 7);
-    const dateOf = (weekday) => dates.find((iso) => WEEKDAYS[new Date(`${iso}T00:00:00.000Z`).getUTCDay()] === weekday);
     const venueById = new Map();
     for (const venue of venues) {
         if (!isListedRoom(venue)) continue;
@@ -280,12 +279,9 @@ export function selectNearbyDigestRows({
         if (!isServableDailyTournamentRow(row, now.getTime())) continue;
         const venue = venueById.get(String(row.venue_id));
         if (!venue) continue;
-        const eventDate = String(row.event_date || '').slice(0, 10);
-        const dayName = String(row.day_of_week || '').trim();
-        const undated = !eventDate || eventDate === '1970-01-01';
-        const date = !undated && dates.includes(eventDate) ? eventDate
-            : (undated || row.is_recurring === true) ? dateOf(dayName) : null;
-        if (!date) continue;
+        // A published occurrence in another week cannot be moved by its weekday.
+        const date = row.event_date;
+        if (!dates.includes(date) || !DIGEST_QUALITIES.includes(row.data_quality)) continue;
         tournamentRows.push({
             kind: 'tournament',
             venueName: venue.name || row.venue_name || 'Poker Room',
@@ -756,11 +752,15 @@ export function createWeeklyGamesStore(sb) {
             if (venueIds.length) {
                 const t = await sb
                     .from('venue_daily_tournaments')
-                    .select('id, venue_id, venue_name, tournament_name, buy_in, start_time, day_of_week, event_date, is_active, is_suppressed, is_recurring, last_scraped, scrape_timestamp, flags')
+                    .select('id, venue_id, venue_name, tournament_name, buy_in, start_time, data_quality, event_date, is_active, is_suppressed, is_recurring, last_scraped, scrape_timestamp, flags')
                     .in('venue_id', venueIds.slice(0, 200))
                     .eq('is_active', true)
-                    // Rooms list months of dates; without this the 800 rows were not this week's.
-                    .or(`event_date.is.null,event_date.eq.1970-01-01,is_recurring.eq.true,and(event_date.gte.${week[0]},event_date.lte.${week[6]})`)
+                    // in-list: bounded by the three public tournament quality values
+                    .in('data_quality', DIGEST_QUALITIES)
+                    .or('is_suppressed.is.null,is_suppressed.eq.false')
+                    .gte('event_date', week[0])
+                    .lte('event_date', week[6])
+                    .order('event_date', { ascending: true })
                     .order('id', { ascending: true })
                     .limit(800);
                 if (t.error) throw t.error;
