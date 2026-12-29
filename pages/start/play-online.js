@@ -49,7 +49,7 @@ export default function StartPlayOnlinePage() {
   return (
     <div style={{ background: '#070b14', color: '#f8fafc', minHeight: '100vh' }}>
       <Head>
-        <title>3-Hand EV Quiz &amp; Free Daily Freerolls | Smarter.Poker</title>
+        <title>3-Hand EV Quiz &amp; Daily Freerolls | Smarter.Poker</title>
         <meta name="description" content={PAGE_DESC} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="canonical" href="https://smarter.poker/start/play-online" />

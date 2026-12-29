@@ -49,7 +49,7 @@ export default function StartHomeGamePage() {
   return (
     <div style={{ background: '#070b14', color: '#f8fafc', minHeight: '100vh' }}>
       <Head>
-        <title>Home Poker Chip Calculator &amp; Live TV Blind Clock | Smarter.Poker</title>
+        <title>Home Game Chip &amp; TV Blind Clock | Smarter.Poker</title>
         <meta name="description" content={PAGE_DESC} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="canonical" href="https://smarter.poker/start/home-game" />

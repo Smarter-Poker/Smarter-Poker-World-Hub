@@ -49,7 +49,7 @@ export default function StartCharityPokerPage() {
   return (
     <div style={{ background: '#070b14', color: '#f8fafc', minHeight: '100vh' }}>
       <Head>
-        <title>Charity Poker Fundraiser Planner &amp; Sponsor Suite | Smarter.Poker</title>
+        <title>Charity Poker Fundraiser Planner | Smarter.Poker</title>
         <meta name="description" content={PAGE_DESC} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="canonical" href="https://smarter.poker/start/charity-poker" />

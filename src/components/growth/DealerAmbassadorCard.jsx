@@ -169,7 +169,7 @@ export default function DealerAmbassadorCard() {
 
   const dealerCode = card?.dealerCode || '';
   const referralPath = dealerCode ? `/start/hub?dealer=${dealerCode}` : '/start/hub';
-  const referralFullUrl = dealerCode ? `https://smarter.poker/start/hub?dealer=${dealerCode}` : 'https://smarter.poker/start';
+  const referralFullUrl = dealerCode ? `https://smarter.poker/start/hub?dealer=${dealerCode}` : 'https://smarter.poker/start/hub';
 
   const qrSvgMarkup = useMemo(() => {
     if (!dealerCode || !SAFE_DEALER_CODE_RE.test(dealerCode)) return '';
