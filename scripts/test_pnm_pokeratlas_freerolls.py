@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """A source-confirmed, dated freeroll is distinct from an unknown buy-in."""
-import os
-import sys
-import unittest
-from datetime import date
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import offline_test_network  # noqa: E402
 offline_test_network.install()
+
+import unittest
+from datetime import date
 from test_tournament_schedule_daemon import DAEMON as daemon  # noqa: E402
 
 ROOM = "seat-open-at-the-korner-klub-bozeman"
