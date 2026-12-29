@@ -201,17 +201,17 @@ function Rewards({ playerId }) {
 
   async function redeem(category) {
     if (submitting.current || !valid || !target || error || active !== category.id) return;
-    const token = await resolveToken();
-    const authUser = getAuthUser();
-    if (!token || (authUser?.id && authUser.id !== playerId)) {
-      setNotice({ id: category.id, text: 'Sign In Again To Redeem' });
-      return;
-    }
     submitting.current = true;
-    setSaving(true);
-    setNotice(null);
-    setCageRedemptionPass(null);
     try {
+      const token = await resolveToken();
+      const authUser = getAuthUser();
+      if (!token || (authUser?.id && authUser.id !== playerId)) {
+        setNotice({ id: category.id, text: 'Sign In Again To Redeem' });
+        return;
+      }
+      setSaving(true);
+      setNotice(null);
+      setCageRedemptionPass(null);
       const kioskCred = readPairedKioskCredential();
       const redeemHeaders = {
         'Content-Type': 'application/json',

@@ -479,13 +479,20 @@ test('P9-14: rewards/index.js uses getFreshAccessToken, forwards paired x-device
     0
   );
 
-  // 2. Paired kiosk browser forwards x-device-credential and succeeds on 200
+  // 2. Paired kiosk browser forwards x-device-credential and succeeds on 200 even under synchronous double-tap
   kioskCredentialValue = '  kiosk-cred-venue-1828  ';
   redeemScenario = 'kiosk_ok';
   await renderer.act(async () => {
-    await tree.root.findByType('form').props.onSubmit({ preventDefault() {} });
+    const activeForm = tree.root.findByType('form');
+    const firstTap = activeForm.props.onSubmit({ preventDefault() {} });
+    const secondTap = activeForm.props.onSubmit({ preventDefault() {} });
+    await Promise.all([firstTap, secondTap]);
   });
-  assert.equal(redeemRequests.length, 2);
+  assert.equal(
+    redeemRequests.length,
+    2,
+    'Synchronous double-tap during async token resolution must lock submitting.current immediately and emit only 1 POST'
+  );
   assert.equal(redeemRequests[1].headers['x-device-credential'], 'kiosk-cred-venue-1828');
 });
 
