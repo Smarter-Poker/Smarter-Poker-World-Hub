@@ -275,7 +275,8 @@ export default function PlayerWaitlistPage() {
       const controller = new AbortController();
       fetchData(controller.signal);
       const interval = setInterval(() => {
-        if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         fetchData(controller.signal);
       }, 30000); // fallback - real-time sync handles instant updates
       const handleVisibilityChange = () => {

@@ -90,7 +90,7 @@ export default function ClubCommanderQrPostersPage() {
         ogImage="https://smarter.poker/api/og/club-commander?title=Lobby%20Waitlist%20QR%20Posters&category=Print-Ready%20Signage"
         jsonLd={jsonLd}
       />
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           body { background: #ffffff !important; color: #04101d !important; margin: 0 !important; }
           [data-no-print="true"], nav, header:not([data-poster-sheet-header]), footer { display: none !important; }
@@ -98,7 +98,7 @@ export default function ClubCommanderQrPostersPage() {
           #commander-qr-poster-section { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; }
           #commander-qr-poster-sheet { margin: 0 !important; page-break-inside: avoid; break-inside: avoid; }
         }
-      `}</style>
+      ` }} />
       <div data-no-print="true">
         <UniversalHeader pageDepth={2} />
       </div>

@@ -259,6 +259,18 @@ function evalTranspiledModule(relPath, customMocks = {}, globals = {}) {
       if (spec.includes('seoFunnelTelemetry')) {
         return { trackSeoFunnelEvent: () => {} };
       }
+      if (spec.startsWith('@smarter-poker/commander-shared/')) {
+        const sub = spec.slice('@smarter-poker/commander-shared/'.length);
+        for (const cand of [
+          `vendor/commander-shared/src/${sub}`,
+          `vendor/commander-shared/src/${sub}.jsx`,
+          `vendor/commander-shared/src/${sub}.js`,
+        ]) {
+          if (fs.existsSync(path.join(ROOT, cand))) {
+            return evalTranspiledModule(cand, customMocks, globals);
+          }
+        }
+      }
       return require(spec);
     },
   });
@@ -1011,34 +1023,33 @@ test('P9-17b: BragCardModal and ExpressDoorPassModal are code-split via next/dyn
 
 // ── 5. P9-18: 5-Locale Child Parity, 320px B2B Clamping, Stepper A11y & QR Print
 
-test('P9-18a: src/ and vendor/commander-shared/ playerLocaleCatalog.js are byte-identical across all 5 locales with all Phase 9 keys and zero en/em-dashes', () => {
-  const srcBytes = fs.readFileSync(
-    path.join(ROOT, 'src/lib/commander/playerLocaleCatalog.js')
+test('P9-18a: src/ re-exports vendor/commander-shared/ single-source-of-truth across all 5 locales with all Phase 9 keys, zero duplicate AST bloat, and zero en/em-dashes', async () => {
+  const srcCatalogText = read('src/lib/commander/playerLocaleCatalog.js');
+  assert.match(
+    srcCatalogText,
+    /from '\.\.\/\.\.\/\.\.\/vendor\/commander-shared\/src\/lib\/commander\/playerLocaleCatalog\.js'/,
+    'src/lib/commander/playerLocaleCatalog.js must stay a single-source-of-truth re-export shim to avoid duplicating AST weight in webpack'
   );
-  const vendorBytes = fs.readFileSync(
-    path.join(ROOT, 'vendor/commander-shared/src/lib/commander/playerLocaleCatalog.js')
+  const compBalText = read('src/components/commander/comps/CompBalanceCard.jsx');
+  assert.match(
+    compBalText,
+    /from '@smarter-poker\/commander-shared\/components\/commander\/comps\/CompBalanceCard'/,
+    'src/components/commander/comps/CompBalanceCard.jsx must stay a single-source-of-truth re-export shim'
   );
+  const compTxText = read('src/components/commander/comps/CompTransactionList.jsx');
+  assert.match(
+    compTxText,
+    /from '@smarter-poker\/commander-shared\/components\/commander\/comps\/CompTransactionList'/,
+    'src/components/commander/comps/CompTransactionList.jsx must stay a single-source-of-truth re-export shim'
+  );
+
+  const srcCatalogMod = await import('../src/lib/commander/playerLocaleCatalog.js');
+  const vendorCatalogMod = await import('../vendor/commander-shared/src/lib/commander/playerLocaleCatalog.js');
   assert.equal(
-    Buffer.compare(srcBytes, vendorBytes),
-    0,
-    'src/lib/commander/playerLocaleCatalog.js and vendor/commander-shared/src/lib/commander/playerLocaleCatalog.js must be 100% byte-identical'
+    srcCatalogMod.getPlayerLocaleCatalog,
+    vendorCatalogMod.getPlayerLocaleCatalog,
+    'src and vendor playerLocaleCatalog exports must resolve to the exact same runtime function'
   );
-
-  const compBalSrc = fs.readFileSync(
-    path.join(ROOT, 'src/components/commander/comps/CompBalanceCard.jsx')
-  );
-  const compBalVendor = fs.readFileSync(
-    path.join(ROOT, 'vendor/commander-shared/src/components/commander/comps/CompBalanceCard.jsx')
-  );
-  assert.equal(Buffer.compare(compBalSrc, compBalVendor), 0, 'CompBalanceCard twins must stay byte-identical');
-
-  const compTxSrc = fs.readFileSync(
-    path.join(ROOT, 'src/components/commander/comps/CompTransactionList.jsx')
-  );
-  const compTxVendor = fs.readFileSync(
-    path.join(ROOT, 'vendor/commander-shared/src/components/commander/comps/CompTransactionList.jsx')
-  );
-  assert.equal(Buffer.compare(compTxSrc, compTxVendor), 0, 'CompTransactionList twins must stay byte-identical');
 
   const PHASE9_REQUIRED_KEYS = [
     'hh_deterministic_badge',
