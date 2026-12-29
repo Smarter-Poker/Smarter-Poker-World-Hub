@@ -6,9 +6,9 @@ import { premiumPolos } from '../src/data/signatureApparel.mjs';
 import { sortMerch } from '../src/lib/store/sortMerch.mjs';
 
 test('each reviewed design has one distinct listing with artwork and no checkout identifiers', () => {
-  assert.equal(signatureMerch.length, 179);
-  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 179);
-  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 179);
+  assert.equal(signatureMerch.length, 202);
+  assert.equal(new Set(signatureMerch.map(i => i.key)).size, 202);
+  assert.equal(new Set(signatureMerch.map(i => i.image)).size, 202);
   const art = new Set();
   assert.deepEqual(spadeDecks.map(i => i.key), ['sapphire', 'platinum', 'onyx'].flatMap(color => ['poker-deck-' + color, 'poker-deck-' + color + '-wordmark']));
   for (const item of signatureMerch) {
@@ -358,10 +358,10 @@ test('the 90 sleeve designs have two real, product-specific WebP views with trut
   assert.equal(fronts.size, 90);
 });
 
-test('71 graphic shirts and four fleece listings retain their prices and placement photos', () => {
+test('71 graphic shirts and 27 fleece listings retain their prices and placement photos', () => {
   const items = signatureMerch.filter(i => i.key.startsWith('graphic-'));
   const tees = items.filter(i => i.key.startsWith('graphic-tee-'));
-  assert.equal(items.length, 75);
+  assert.equal(items.length, 98);
   assert.equal(tees.length, 71);
   assert.equal(items.filter(i => i.backImage).length, 2);
   for (const item of items) {
@@ -442,7 +442,10 @@ test('performance photos and published colors stay tied to the verified tee desi
   }
   assert.equal(slots.size, 23);
   assert.equal(teeChoice('graphic-tee-k01', 'Dry Fit', 'Black').photo, null);
-  for (const item of signatureMerch.filter(i => i.key.startsWith('graphic-pullover-'))) {
-    assert.match(item.description, /full 12-inch height/);
+  const pullovers = signatureMerch.filter(i => i.key.startsWith('graphic-pullover-'));
+  assert.equal(pullovers.length, 25);
+  assert.equal(new Set(pullovers.map(item => readFileSync(new URL('../public' + item.image, import.meta.url)).toString('base64'))).size, 25);
+  for (const item of pullovers) {
+    assert.match(item.description, /12-inch print area in width or height above the pocket without cropping/);
   }
 });
