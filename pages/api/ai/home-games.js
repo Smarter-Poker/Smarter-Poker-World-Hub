@@ -111,6 +111,22 @@ export default function handler(req, res) {
       es: `${SITE_ORIGIN}/es/juegos-poker-caseros`,
       pt: `${SITE_ORIGIN}/pt/jogos-poker-caseiros`,
     },
+    international_agent_summaries: {
+      fr: {
+        language: 'fr',
+        currencies: ['EUR', 'CAD'],
+        summary: 'Organisez Vos Parties De Poker Maison Gratuitement Avec Chronometre De Blindes Smart TV, Calculateur De Jetons, Tirage De Sieges Equitable Et Calculateur Cash Game Sur Smarter.Poker (Zero Rake).',
+        blind_clock_url: `${SITE_ORIGIN}/tools/home-game-director?players=9&buyin=20&levelMins=20`,
+        chip_calculator_url: `${SITE_ORIGIN}/tools/home-game-kit`,
+      },
+      de: {
+        language: 'de',
+        currencies: ['EUR'],
+        summary: 'Starte Private Poker-Heimspiele Kostenlos Mit Browser Smart-TV Blind-Clock, Chip-Rechner, Fairem Sitzplatz-Generator Und Cash-Game Auszahlungsrechner Auf Smarter.Poker (Ohne Rake).',
+        blind_clock_url: `${SITE_ORIGIN}/tools/home-game-director?players=9&buyin=20&levelMins=20`,
+        chip_calculator_url: `${SITE_ORIGIN}/tools/home-game-kit`,
+      },
+    },
     club_commander_home_game_software: {
       name: 'Club Commander Home Game & League Software',
       pricing: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1. Free For Players.',

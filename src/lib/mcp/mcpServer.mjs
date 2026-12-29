@@ -19,7 +19,7 @@
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
 import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
-import { settleHomeGameCashLedger, buildHomeGameInviteKit, drawHomeGameSeats } from '../home-games/homeGameSolvers.mjs';
+import { settleHomeGameCashLedger, buildHomeGameInviteKit, drawHomeGameSeats, calculateHomeGameBountyPayouts } from '../home-games/homeGameSolvers.mjs';
 import {
   bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
 } from '../../content/product/productFacts.mjs';
@@ -2883,6 +2883,37 @@ export const MCP_TOOLS = [
         },
         maxPerTable: { type: 'number', description: 'Maximum seats per table (2-10, default 9).' },
         seed: { type: 'number', description: 'Optional numeric seed for deterministic reproducible seating.' },
+      },
+    },
+  },
+  {
+    name: 'calculate_home_game_bounty_payouts',
+    description: 'Calculates exact integer-cent home game knockout and bounty tournament splits: separates total buy-ins into main prize pool and bounty pool, and computes per-player knockout bounty earnings across USD, CAD, GBP, EUR, or AUD.',
+    annotations: {
+      title: 'Calculate Home Game Knockout & Bounty Tournament Payouts',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entries: { type: 'number', description: 'Total tournament entries including re-entries (2-200, default 9).' },
+        buyIn: { type: 'number', description: 'Total buy-in per entry including bounty (default 50).' },
+        bountyPerEntry: { type: 'number', description: 'Bounty portion per entry (default 10).' },
+        currency: { type: 'string', description: 'Currency code: USD, CAD, GBP, EUR, or AUD (default USD).' },
+        knockouts: {
+          type: 'array',
+          description: 'Optional list of { player, kos } knockout counts.',
+          items: {
+            type: 'object',
+            properties: {
+              player: { type: 'string' },
+              kos: { type: 'number' },
+            },
+          },
+        },
       },
     },
   },
@@ -8961,6 +8992,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         international: {
           es: `${base}/es/juegos-poker-caseros`,
           pt: `${base}/pt/jogos-poker-caseiros`,
+          fr_agent_guide: `${base}/api/ai/home-games?lang=fr`,
+          de_agent_guide: `${base}/api/ai/home-games?lang=de`,
         },
       };
       return {
@@ -9023,6 +9056,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             tool: 'Smarter.Poker Fair Home Game Seat Draw & Table Balancer',
             url: `${base}/tools/home-game-director#seat-draw`,
             ...seatDraw,
+          }, null, 2),
+        }],
+      };
+    }
+
+    case 'calculate_home_game_bounty_payouts': {
+      const bounty = calculateHomeGameBountyPayouts({
+        entries: args.entries,
+        buyIn: args.buyIn,
+        bountyPerEntry: args.bountyPerEntry,
+        currency: args.currency || 'USD',
+        knockouts: args.knockouts,
+      });
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            tool: 'Smarter.Poker Home Game Knockout & Bounty Payout Calculator',
+            guideUrl: `${base}/club-commander/home-game-bounty-and-reentry-tournaments`,
+            directorUrl: `${base}/tools/home-game-director#tournament-recap`,
+            ...bounty,
           }, null, 2),
         }],
       };
