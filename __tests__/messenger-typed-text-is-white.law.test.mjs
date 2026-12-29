@@ -30,3 +30,11 @@ test('the edit-message field follows the theme on a dark background', () => {
     assert.ok(src.includes("color: C.inputText, caretColor: C.inputText"));
     assert.ok(!/padding: '8px 16px', background: '#E7F3FF',/.test(src), 'edit bar must not force a light background in dark mode');
 });
+
+test('search names and handles stay legible even under a white page text color', () => {
+    const src = readFileSync(new URL('../src/components/messenger/SearchBar.js', import.meta.url), 'utf8');
+    assert.equal(getTheme(false).searchName, '#000000');
+    assert.equal(getTheme(true).searchName, '#FFFFFF');
+    assert.match(src, /color: C\.searchName[^>]*>\{user\.display_name \|\| user\.username\}/);
+    assert.match(src, /color: C\.searchName[^>]*>@\{user\.username\}/);
+});
