@@ -146,7 +146,7 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
           <p>Choose Learn For A Guided Example Or Play For A Scored Drill. Sign In To Record Your Answers.</p>
           <p>Warmups Use Ten Questions. Your Recent Scores Help Choose A Game To Practice.</p>
           <p>Choose A Category To See All Of Its Games. Search By Game Name Or Poker Topic To Find A Specific Drill.</p>
-          <p>All Games Opens The Full Catalog. Tools Has Preflop Charts And Labs. Study Plan Shows Your Next Practice Blocks. Progress Shows Your Results.</p>
+          <p>Train Opens The Game Finder. Learn Includes Lessons, Tools And Your Study Plan. Progress Shows Your Results.</p>
           <p>Fix My Leaks Opens Your Personal Assistant For A Post-Session Review.</p>
         </div>
         <footer className={dialogStyles.dialogFooter}>

@@ -15,6 +15,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { runTrainingPersistenceQuery } from '../../../src/lib/training/trainingPersistence.mjs';
 import {
     projectTrainingLevelHistory,
+    projectSkillTrends,
     projectTrainingSessionEvidence,
 } from '../../../src/lib/training/sessionEvidence.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
@@ -59,6 +60,51 @@ export default async function handler(req, res) {
       const gameId = rawGameId ? sanitizeParam(rawGameId, 100) : null;
       const sessionId = rawSessionId ? sanitizeParam(rawSessionId, 100) : null;
       const { limit: boundedLimit } = clampPagination(rawLimit, 1);
+
+      // Compare adjacent 90-day windows without averaging rounded session scores.
+      if (req.query.scope === 'skill-trends') {
+          if (rawGameId !== gameId || !/^[a-z0-9-]{1,64}$/.test(gameId || '') || rawSessionId) {
+              return res.status(400).json({ success: false, error: 'Choose one game.' });
+          }
+          const now = Date.now();
+          const from = new Date(now - 180 * 86400000).toISOString();
+          const until = new Date(now).toISOString();
+          const rows = [];
+          const pageSize = 500;
+          try {
+              let expected;
+              for (let i = 0; i < 8; i++) {
+                  const page = await runTrainingPersistenceQuery(
+                      () => callerSupabase(req).from('training_answers')
+                          .select('attempt_id, question_id, hand_ordinal, is_correct, answered_at, training_attempts!training_answers_attempt_fk!inner(level)', i ? {} : { count: 'exact' })
+                          .eq('user_id', user.id)
+                          .eq('training_attempts.user_id', user.id)
+                          .eq('training_attempts.status', 'completed')
+                          .eq('training_attempts.practice_only', false)
+                          .eq('training_attempts.game_id', gameId)
+                          .eq('game_id', gameId)
+                          .eq('decision_ordinal', 1)
+                          .gte('answered_at', from).lte('answered_at', until)
+                          .order('answered_at', { ascending: false }).order('id', { ascending: false })
+                          .range(rows.length, rows.length + pageSize - 1),
+                      { label: 'TrainingSessions.skillTrends' },
+                  );
+                  if (!i) expected = page?.count;
+                  if (!Number.isSafeInteger(expected) || expected < 0 || !Array.isArray(page?.data)
+                      || (!page.data.length && expected > rows.length)) throw new Error('Incomplete skill history');
+                  rows.push(...page.data);
+                  if (rows.length >= expected) break;
+              }
+              if (rows.length !== Math.min(expected, 4000)) throw new Error('Skill history changed during read');
+              return res.status(200).json({
+                  success: true, gameId, ...projectSkillTrends(rows, now, expected > rows.length),
+              });
+          } catch (error) {
+              reportApiError(error, req);
+              return res.status(503).json({ success: false, unavailable: true, code: 'TRAINING_SKILL_HISTORY_UNAVAILABLE' });
+          }
+      }
+
 
       try {
           // ●●● PHASE 15: Session detail mode — return full hand_history for replay ●●●

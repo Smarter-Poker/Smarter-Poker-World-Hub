@@ -82,6 +82,9 @@ import {
   buildLobbySections,
 } from '../../src/lib/training/trainingLobbyFilter.mjs';
 import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
+const TrainingLearn = dynamic(() => import('../../src/components/training/TrainingLearn'), {
+  loading: ({ error, retry }) => error ? <button type="button" onClick={retry}>Retry Lessons</button> : <p role="status">Loading Lessons</p>,
+});
 import TrainingFinderHome from '../../src/components/training/TrainingFinderHome';
 import TrainingFinderNav from '../../src/components/training/TrainingFinderNav';
 import { resolveTrainingFinderTab } from '../../src/lib/training/trainingFinderTabs.mjs';
@@ -783,10 +786,13 @@ export default function TrainingPage() {
               <>
                 <TrainingFinderNav tab={tab} onTab={selectTab} />
                 <h1 className="sp-finder-subheading">
-                  {{ games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
+                  {{ learn: 'Learn', games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
                 </h1>
               </>
             )}
+
+            {tab === 'learn' && <TrainingLearn games={TRAINING_LIBRARY} first={sampleGame}
+              active={lessonGame} onLearn={setLessonGame} />}
 
             {tab === 'plan' && (
               <section

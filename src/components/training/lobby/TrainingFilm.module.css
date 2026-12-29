@@ -1,0 +1,39 @@
+.player {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: 16px;
+  color: #f4f8ff;
+  overflow-wrap: anywhere;
+}
+.player video { width: 100%; display: block; }
+.player summary {
+  cursor: pointer;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 0;
+  color: #b9e4ff;
+}
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  gap: 8px;
+}
+.player button {
+  box-sizing: border-box;
+  cursor: pointer;
+  color: #f4f8ff;
+  background: #0b233d;
+  border-radius: 8px;
+  border: 1px solid #799bb9;
+  min-width: 0;
+  min-height: 46px;
+  font: inherit;
+  padding: 8px;
+  white-space: normal;
+}
+.player .choice, .player button[aria-pressed="true"] { background: #154b9a; border-color: #b8e6ff; }
+.player :is(button, summary, video):focus-visible { outline: 2px solid #b9e4ff; outline-offset: 2px; }
+.player p + p { margin-top: 8px; }
+.decision { display: grid; gap: 8px; scroll-margin-block: 12px; }
