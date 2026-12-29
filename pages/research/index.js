@@ -13,6 +13,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { SITE_URL, ORGANIZATION_ID } from '../../src/lib/learn/learnSite.js';
@@ -402,6 +403,15 @@ function ResearchIndexPage() {
             variant="learn"
             label="Smarter.Poker Research Hub"
             redirectPath="/research"
+          />
+          <NextStepSessionChain
+            heading="Turn Poker Research Into Table Results"
+            steps={[
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+              { href: '/poker-rooms', label: 'Browse Live U.S. Poker Rooms' },
+              { href: '/auth/signup?redirect=/research&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="dataset-export"

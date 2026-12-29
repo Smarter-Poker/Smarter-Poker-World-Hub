@@ -1968,7 +1968,7 @@ export default function StartHomeGamePage() {
                             background: '#111827',
                             color: '#ffffff',
                             padding: '0 10px',
-                            fontSize: '14px',
+                            fontSize: '16px',
                             boxSizing: 'border-box',
                           }}
                         />
@@ -1997,7 +1997,7 @@ export default function StartHomeGamePage() {
                             background: '#111827',
                             color: '#ffffff',
                             padding: '0 10px',
-                            fontSize: '14px',
+                            fontSize: '16px',
                             boxSizing: 'border-box',
                           }}
                         />
@@ -2017,13 +2017,13 @@ export default function StartHomeGamePage() {
                             aria-label={`Player ${idx + 1} Name`}
                             placeholder="Player Name"
                             style={{
-                              minHeight: '38px',
+                              minHeight: '40px',
                               borderRadius: '8px',
                               border: '1px solid rgba(255, 255, 255, 0.16)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
-                              fontSize: '13px',
+                              fontSize: '16px',
                             }}
                           />
                           <input
@@ -2037,13 +2037,13 @@ export default function StartHomeGamePage() {
                             aria-label={`Player ${idx + 1} Buy-In`}
                             placeholder="Buy-In $"
                             style={{
-                              minHeight: '38px',
+                              minHeight: '40px',
                               borderRadius: '8px',
                               border: '1px solid rgba(255, 255, 255, 0.16)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
-                              fontSize: '13px',
+                              fontSize: '16px',
                             }}
                           />
                           <input
@@ -2057,13 +2057,13 @@ export default function StartHomeGamePage() {
                             aria-label={`Player ${idx + 1} Cash-Out`}
                             placeholder="Cash-Out $"
                             style={{
-                              minHeight: '38px',
+                              minHeight: '40px',
                               borderRadius: '8px',
                               border: '1px solid rgba(16, 185, 129, 0.35)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
-                              fontSize: '13px',
+                              fontSize: '16px',
                             }}
                           />
                         </div>
@@ -2182,13 +2182,13 @@ export default function StartHomeGamePage() {
                             }}
                             aria-label={`Chop Seat ${idx + 1} Chips`}
                             style={{
-                              minHeight: '36px',
+                              minHeight: '40px',
                               borderRadius: '8px',
                               border: '1px solid rgba(255,255,255,0.16)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
-                              fontSize: '13px',
+                              fontSize: '16px',
                             }}
                           />
                           <input
@@ -2201,13 +2201,13 @@ export default function StartHomeGamePage() {
                             }}
                             aria-label={`Chop Place ${idx + 1} Prize`}
                             style={{
-                              minHeight: '36px',
+                              minHeight: '40px',
                               borderRadius: '8px',
                               border: '1px solid rgba(16,185,129,0.35)',
                               background: '#111827',
                               color: '#ffffff',
                               padding: '0 8px',
-                              fontSize: '13px',
+                              fontSize: '16px',
                             }}
                           />
                         </div>
@@ -2906,7 +2906,7 @@ export default function StartHomeGamePage() {
                                 background: '#070b14',
                                 color: '#ffffff',
                                 padding: '0 10px',
-                                fontSize: '15px',
+                                fontSize: '16px',
                               }}
                             >
                               {RECURRENCE_OPTIONS.map((opt) => (
@@ -2934,7 +2934,7 @@ export default function StartHomeGamePage() {
                                 background: '#070b14',
                                 color: '#ffffff',
                                 padding: '0 10px',
-                                fontSize: '15px',
+                                fontSize: '16px',
                                 opacity: recurrenceRule === 'none' ? 0.5 : 1,
                               }}
                             >
@@ -3021,7 +3021,7 @@ export default function StartHomeGamePage() {
                               background: '#070b14',
                               color: '#ffffff',
                               padding: '0 10px',
-                              fontSize: '15px',
+                              fontSize: '16px',
                             }}
                           >
                             {GAME_OPTIONS.map((g) => (
@@ -3093,7 +3093,7 @@ export default function StartHomeGamePage() {
                           background: '#111827',
                           color: '#ffffff',
                           padding: '10px 12px',
-                          fontSize: '14px',
+                          fontSize: '16px',
                           boxSizing: 'border-box',
                           fontFamily: 'inherit',
                         }}

@@ -26,12 +26,14 @@ import { signatureValid } from '../../../src/lib/sms/twilioSignature.mjs';
 import {
   ALLOWED_VERTICALS,
   generateTableCode,
+  inferVerticalFromTableCode,
   normalizePhoneE164,
+  toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
 import { issueProgressiveCaptureToken } from '../../../src/lib/growth/pokerLeadTokens.server.mjs';
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
-const TABLE_CODE_FIND_RE = /\b([A-Z]{2}-[A-Z0-9]{4,12})\b/;
+const TABLE_CODE_FIND_RE = /\b([A-Z]{2,4}-[A-Z0-9]{4,16})\b/;
 const SITE_ORIGIN = 'https://smarter.poker';
 
 function escXml(raw) {
@@ -58,7 +60,7 @@ export function growthSmsCallbackUrl(req) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'POST');
 
   if (req.method !== 'POST') {
@@ -106,7 +108,9 @@ export default async function handler(req, res) {
         )
         .select('id')
         .maybeSingle();
-      if (supErr) void supRow;
+      if (supErr || !supRow) {
+        return res.status(500).json({ error: 'Could Not Record SMS Opt-Out Suppression.' });
+      }
 
       return sendTwiml(
         res,
@@ -156,12 +160,16 @@ export default async function handler(req, res) {
         .from('growth_captured_leads')
         .update({
           seat_status: 'declined',
+          assigned_table_number: null,
+          assigned_seat_number: null,
           updated_at: new Date().toISOString(),
         })
         // in-list: bounded max 10 rows for this phone + table_code
         .in('id', ids)
         .select('id');
-      if (decErr) void declinedRows;
+      if (decErr || !Array.isArray(declinedRows) || declinedRows.length === 0) {
+        return res.status(500).json({ error: 'Could Not Release Seat Reservation.' });
+      }
 
       let promoted = false;
       if (wasConfirmed) {
@@ -219,25 +227,26 @@ export default async function handler(req, res) {
 
       const { data: hostRow, error: hostErr } = await adm
         .from('growth_captured_leads')
-        .select('id, vertical, max_seats')
+        .select('id, vertical, max_seats, tool_config')
         .eq('table_code', tableCode)
         .maybeSingle();
 
-      const vertical =
-        !hostErr && hostRow?.vertical && ALLOWED_VERTICALS.includes(hostRow.vertical)
-          ? hostRow.vertical
-          : tableCode.startsWith('CH-')
-            ? 'charities'
-            : tableCode.startsWith('PC-')
-              ? 'poker_clubs'
-              : 'home_games';
+      const hostLogicalVert =
+        !hostErr && hostRow
+          ? (hostRow.tool_config?.verticalSubtype === 'creators' ? 'creators' : hostRow.vertical)
+          : null;
+      const logicalVertical =
+        hostLogicalVert && ALLOWED_VERTICALS.includes(hostLogicalVert)
+          ? hostLogicalVert
+          : inferVerticalFromTableCode(tableCode, 'home_games');
+      const dbVertical = toDbGrowthVertical(logicalVertical);
       const maxSeats = !hostErr && hostRow?.max_seats ? Number(hostRow.max_seats) : 9;
       const contactKey = `phone:${fromPhone}`;
 
       const { data: existingPlayer, error: exErr } = await adm
         .from('growth_captured_leads')
-        .select('id, table_code')
-        .eq('vertical', vertical)
+        .select('id, table_code, seat_status, parent_table_code, tool_config')
+        .eq('vertical', dbVertical)
         .eq('contact_key', contactKey)
         .maybeSingle();
       if (exErr) {
@@ -255,14 +264,23 @@ export default async function handler(req, res) {
       const { count: confirmedCount, error: cntErr } = await confirmedQuery;
       const seatStatus = !cntErr && Number(confirmedCount || 0) >= maxSeats ? 'waitlist' : 'confirmed';
 
-      const { tokenHash } = issueProgressiveCaptureToken(contactKey, vertical);
+      const existingTc =
+        existingPlayer?.tool_config && typeof existingPlayer.tool_config === 'object' && !Array.isArray(existingPlayer.tool_config)
+          ? existingPlayer.tool_config
+          : {};
+      const nextTc =
+        logicalVertical === 'creators'
+          ? { ...existingTc, verticalSubtype: 'creators' }
+          : existingTc;
+
+      const { tokenHash } = issueProgressiveCaptureToken(contactKey, dbVertical);
       const { data: savedRow, error: saveErr } = await adm
         .from('growth_captured_leads')
         .upsert(
           {
             capture_token_hash: tokenHash,
-            table_code: existingPlayer?.table_code || generateTableCode(vertical),
-            vertical,
+            table_code: existingPlayer?.table_code || generateTableCode(logicalVertical),
+            vertical: dbVertical,
             role_type: 'table_player',
             phone_e164: fromPhone,
             contact_key: contactKey,
@@ -270,19 +288,25 @@ export default async function handler(req, res) {
             parent_table_code: tableCode,
             seat_status: seatStatus,
             step_completed: 1,
+            tool_config: nextTc,
             landing_path: `/table-scan/${tableCode}`,
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'vertical,contact_key' }
         )
-        .select('id, seat_status')
+        .select('id, table_code, seat_status')
         .maybeSingle();
 
       if (saveErr || !savedRow) {
         return res.status(500).json({ error: 'Could Not Record SMS Check-In.' });
       }
 
-      if (!existingPlayer && seatStatus === 'confirmed') {
+      const wasAlreadyConfirmedHere =
+        Boolean(existingPlayer) &&
+        existingPlayer.parent_table_code === tableCode &&
+        existingPlayer.seat_status === 'confirmed';
+
+      if (!wasAlreadyConfirmedHere && seatStatus === 'confirmed') {
         const { data: evCnt, error: evCntErr } = await adm.rpc('fn_growth_increment_event_counters', {
           p_table_code: tableCode,
           p_invite_delta: 0,

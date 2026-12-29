@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { trainingSampleSpanish } from '../../../lib/training/trainingSampleSpanish.mjs';
 import { useAcademyPrefs, resolveCourseLang } from '../../../lib/academy/academyPrefs';
 import Link from 'next/link';
+import { readShelf, saveExample, offlineLesson } from '../../../lib/training/lessonShelf.mjs';
 import TrainingFilm from './TrainingFilm';
 import TrainingHandLab from './TrainingHandLab';
 import TrainingChallenge from './TrainingChallenge';
@@ -26,19 +27,69 @@ function LessonContent({ sample: original, gameId, lang }) {
   const feedback = useRef(null);
   const [choice, setChoice] = useState(null);
   const [watch, setWatch] = useState(null);
-  const [index, setIndex] = useState(0);
+  const [initial] = useState(() => readShelf().saved[gameId]);
+  const [index, setIndex] = useState(() => initial <= extraCount(gameId) ? initial : 0);
+  const [saved, setSaved] = useState(initial !== undefined);
+  const [saveError, setSaveError] = useState(false);
+  const [large, setLarge] = useState(false);
+  const [contrast, setContrast] = useState(false);
+  const [recall, setRecall] = useState(false);
+  const [guessed, setGuessed] = useState(false);
+  const [retry, setRetry] = useState([]);
+  const [reviewing, setReviewing] = useState(false);
+  const fromFilm = useRef(false);
+  function bookmark(next) {
+    const ok = saveExample(gameId, next);
+    setSaveError(!ok);
+    if (ok) setSaved(next !== null);
+  }
+  function download() {
+    const samples = [original, ...Array.from({ length: extraCount(gameId) }, (_, i) => trainingExtraExample(gameId, lang, i))];
+    const file = new Blob([offlineLesson(original.principle, samples, lang)], { type: 'text/html;charset=utf-8' });
+    const link = document.createElement('a');
+    link.download = gameId + '-' + lang + '.html';
+    link.href = URL.createObjectURL(file);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  function advance() {
+    const end = reviewing || index === extraCount(gameId);
+    const next = end ? retry[0] ?? 0 : index + 1;
+    if (end) {
+      setReviewing(retry.length > 0);
+      setRetry(retry.slice(1));
+    }
+    setChoice(null);
+    setWatch(null);
+    setGuessed(false);
+    setIndex(next);
+    if (saved) bookmark(next);
+    top.current?.focus();
+    top.current?.scrollIntoView?.({ block: 'start' });
+  }
   const top = useRef(null);
   const sample = index ? trainingExtraExample(gameId, lang, index - 1) : original;
+  function answer(item, video = false) {
+    if (!reviewing && !choice && (guessed || item !== sample.answer)) {
+      setRetry(previous => previous.includes(index) ? previous : [...previous, index]);
+    }
+    fromFilm.current = video;
+    setChoice(item);
+  }
   const spanish = es && relatedSpanish[original.clipSlug];
   useEffect(() => {
-    if (choice) feedback.current?.scrollIntoView?.({ block: 'nearest' });
+    if (choice && !fromFilm.current) feedback.current?.scrollIntoView?.({ block: 'nearest' });
+    fromFilm.current = false;
   }, [choice]);
   const clip = clips.find((item) => item.slug === original.clipSlug);
   const media = useMemo(() => clip ? workedExampleMedia(clip) : null, [clip]);
 
   return (
-    <div lang={lang} className={styles.lesson}>
-      <p ref={top} tabIndex={-1}>{es ? sample.principle : formatTrainingQuestionPrompt(sample.principle)}</p>
+    <div lang={lang} className={styles.lesson} data-large={large} data-contrast={contrast}>
+      <div ref={top} tabIndex={-1}>
+        <span>{es ? 'Ejemplo' : 'Example'} {index + 1} / {extraCount(gameId) + 1}</span>
+      </div>
+      {(!recall || choice) && <p>{es ? sample.principle : formatTrainingQuestionPrompt(sample.principle)}</p>}
       <ul className={styles.scene} aria-label={es ? 'Situación de práctica' : 'Practice Situation'}>
         {sample.facts.map((fact) => (
           <li key={fact}><QuestionCardText text={fact} /></li>
@@ -48,7 +99,7 @@ function LessonContent({ sample: original, gameId, lang }) {
       <div className={lobby.filterOptions} role="group" aria-labelledby="training-sample-prompt">
         {sample.choices.map((item) => (
           <button className={lobby.chromeButton} key={item} type="button"
-            aria-pressed={choice === item} onClick={() => setChoice(item)}>
+            aria-pressed={choice === item} onClick={() => answer(item)}>
             {item}
           </button>
         ))}
@@ -62,19 +113,29 @@ function LessonContent({ sample: original, gameId, lang }) {
         )}
       </div>
       {choice && extraCount(gameId) > 0 && (
-        <button type="button" className={lobby.chromeButton} onClick={() => {
-          setChoice(null);
-          setWatch(null);
-          setIndex((index + 1) % (1 + extraCount(gameId)));
-          top.current?.focus();
-          top.current?.scrollIntoView?.({ block: 'start' });
-        }}>
-          {index === extraCount(gameId) ? (es ? 'Volver al inicio' : 'First Example') : (es ? 'Otro ejemplo' : 'Next Example')}
+        <button type="button" className={lobby.chromeButton} onClick={advance}>
+          {reviewing || index === extraCount(gameId) ? (retry.length ? (es ? 'Repasar' : 'Review Again') : (es ? 'Volver al inicio' : 'First Example')) : (es ? 'Otro ejemplo' : 'Next Example')}
         </button>
       )}
-      {index === 0 && <TrainingFilm id={gameId} lang={lang} active={watch} select={setWatch}
+      {index === 0 && <TrainingFilm sample={original} onAnswer={item => answer(item, true)} id={gameId} lang={lang} active={watch} select={setWatch}
         title={es ? 'Ver explicación' : 'Watch Explanation'}
         transcript={[original.principle, ...original.facts, original.question, original.answer, original.why]} />}
+      <details className={styles.options}>
+        <summary>{es ? 'Opciones de estudio' : 'Study Options'}</summary>
+        <label><input type="checkbox" checked={saved} onChange={() => bookmark(saved ? null : index)} />
+          {es ? 'Guardar en este dispositivo' : 'Bookmark On This Device'}</label>
+        {saveError && <p role="alert">{es ? 'No se pudo guardar.' : 'Could Not Save Changes'}</p>}
+        <label><input type="checkbox" checked={recall} onChange={() => setRecall(!recall)} />
+          {es ? 'Ocultar pista hasta responder' : 'Hide Hint Until Answered'}</label>
+        <label><input type="checkbox" checked={large} onChange={() => setLarge(!large)} />
+          {es ? 'Texto grande' : 'Large Text'}</label>
+        <label><input type="checkbox" checked={contrast} onChange={() => setContrast(!contrast)} />
+          {es ? 'Alto contraste' : 'High Contrast'}</label>
+        <button type="button" className={lobby.chromeButton} onClick={download}>
+          {es ? 'Descargar ejemplos sin conexión' : 'Download Offline Examples'}</button>
+        {!choice && <label><input type="checkbox" checked={guessed} onChange={() => setGuessed(!guessed)} />
+          {es ? 'No estoy seguro' : 'I Am Guessing'}</label>}
+      </details>
       {choice && <TrainingHandLab gameId={gameId} lang={lang} />}
       {choice && <TrainingWhiteboard gameId={gameId} lang={lang} />}
       {spanish ? (

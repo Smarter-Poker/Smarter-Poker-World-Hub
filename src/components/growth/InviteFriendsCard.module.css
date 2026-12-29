@@ -21,7 +21,7 @@
 .link {
     box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 12px;
     border: 1px solid #7d99a6; border-radius: 6px; background: #081923; color: #a4edff;
-    font: inherit; font-size: .95rem;
+    font: inherit; font-size: 16px;
 }
 .copy {
     width: 100%; margin: 12px 0 0; min-height: 53px; padding: .6em 1.1em .8em; border: 0;

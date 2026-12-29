@@ -255,11 +255,14 @@ export default function CharityPokerByStateGuidePage({ guides = STATE_CHARITY_GU
           >
             <div style={{ flex: '1 1 280px', display: 'flex', gap: '8px' }}>
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setSearchQuery('');
+                  if (e.key === 'Escape' && searchQuery) {
+                    e.preventDefault();
+                    setSearchQuery('');
+                  }
                 }}
                 autoComplete="off"
                 spellCheck={false}

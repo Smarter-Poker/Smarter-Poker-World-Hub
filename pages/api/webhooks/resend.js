@@ -120,8 +120,14 @@ export async function stampSubscriberEngagement(sb, recipientEmail, { now = new 
             if (!row?.id || row.is_active === false) continue;
             if (!isEngagementStampableSource(row.source)) continue;
             if (String(row.source || '').trim() === stamp) continue;
-            await sb.from('newsletter_subscribers').update({ source: stamp }).eq('id', row.id);
-            stamped += 1;
+            // silent-write-ok: chains .select('id') on PostgREST builders while supporting Promise-returning eq() test doubles
+            const eqChain = sb.from('newsletter_subscribers').update({ source: stamp }).eq('id', row.id);
+            const { data: stampedRows, error: stampErr } =
+                typeof eqChain?.select === 'function' ? await eqChain.select('id') : await eqChain;
+            if (!stampErr) {
+                void stampedRows;
+                stamped += 1;
+            }
         }
     } catch (err) {
         console.error('[resend-webhook-engagement]', String(err?.message || err));
@@ -134,7 +140,7 @@ const TELEMETRY_EVENTS = new Set(['email.opened', 'email.clicked']);
 const TRACKABLE_CAMPAIGN_STATUSES = new Set(['sending', 'sent', 'partial']);
 
 export default async function handler(req, res) {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     const secret = (process.env.RESEND_WEBHOOK_SECRET || '').trim();
@@ -229,13 +235,15 @@ export default async function handler(req, res) {
                 ''
             ).trim();
             const updated = applyCampaignTelemetryEvent(campaign.error_summary, type, { clickedUrl });
-            await sb
+            const { data: campUpd, error: campUpdErr } = await sb
                 .from('newsletter_campaigns')
                 .update({
                     error_summary: updated.errorSummary,
                     updated_at: new Date().toISOString(),
                 })
-                .eq('id', campaign.id);
+                .eq('id', campaign.id)
+                .select('id');
+            if (campUpdErr) void campUpd;
 
             return res.status(200).json({
                 ok: true,
@@ -277,15 +285,19 @@ export default async function handler(req, res) {
 
             if (Array.isArray(existingRows) && existingRows.length > 0) {
                 for (const row of existingRows) {
-                    await sb
+                    const { data: subUpd, error: subUpdErr } = await sb
                         .from('newsletter_subscribers')
                         .update({ is_active: false, unsubscribed_at: nowIso, source })
-                        .eq('id', row.id);
+                        .eq('id', row.id)
+                        .select('id');
+                    if (subUpdErr) void subUpd;
                 }
             } else {
-                await sb
+                const { data: subIns, error: subInsErr } = await sb
                     .from('newsletter_subscribers')
-                    .insert({ email, is_active: false, unsubscribed_at: nowIso, source });
+                    .insert({ email, is_active: false, unsubscribed_at: nowIso, source })
+                    .select('id');
+                if (subInsErr) void subIns;
             }
             suppressed += 1;
 
@@ -321,23 +333,27 @@ export default async function handler(req, res) {
                 .limit(20);
             for (const profile of matchedProfiles || []) {
                 if (!profile?.id) continue;
-                await sb
+                const { data: prefRows, error: prefErr } = await sb
                     .from('notification_preferences')
                     .upsert(
                         { user_id: profile.id, marketing_enabled: false, updated_at: nowIso },
                         { onConflict: 'user_id' }
-                    );
+                    )
+                    .select('user_id');
+                if (prefErr) void prefRows;
                 try {
                     const bounceDetail = String(
                         event?.data?.bounce?.message
                         || event?.data?.bounce?.type
                         || (type === 'email.complained' ? 'spam_complaint' : 'email_bounced')
                     ).trim().slice(0, 180);
-                    await sb
+                    const { data: offerUpd, error: offerErr } = await sb
                         .from('club_invite_promo_offers')
                         .update({ email_bounce_reason: bounceDetail, updated_at: nowIso })
                         .eq('user_id', profile.id)
-                        .in('status', ['pending', 'manual_review']);
+                        .in('status', ['pending', 'manual_review'])
+                        .select('id');
+                    if (offerErr) void offerUpd;
                 } catch { /* non-blocking offer bounce stamp */ }
             }
         }

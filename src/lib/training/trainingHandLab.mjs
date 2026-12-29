@@ -15,7 +15,7 @@ function stackFor(id, index) {
   return [200, 160, 240][index];
 }
 
-function deal(id, number) {
+function deal(id, number, variant) {
   // Reproducible shuffle for these ungraded examples only.
   let seed = number;
   for (const c of id) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) >>> 0;
@@ -28,7 +28,14 @@ function deal(id, number) {
     const j = Math.floor(next() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
+  // Keep both original pockets and the runout fixed. Draw any additional
+  // Omaha cards from the unused tail so a variant switch never moves the board.
   const n = id === 'cash-005' ? 4 : 2;
+  const count = variant === 'plo5' ? 5 : variant === 'plo' ? 4 : 2;
+  const extra = deck.slice(2 * n + 5);
+  const pocket = (offset, parity) => [
+    ...deck.slice(offset, offset + n), ...extra.filter((_, i) => i % 2 === parity),
+  ].slice(0, count);
   const leads = [0, ...Array.from({ length: 3 }, () => [0, 0, 0.5, 1][Math.floor(next() * 4)])];
   if (id === 'cash-011') leads[1] = 0.5;
   if (id === 'cash-002') leads[1] = 0;
@@ -38,14 +45,14 @@ function deal(id, number) {
   if (['cash-004', 'mtt-024'].includes(id)) leads[3] = 0;
   if (id === 'mtt-024') leads[1] = leads[2] = 0;
   return {
-    stack: stackFor(id, number % 3), hero: deck.slice(0, n), rival: deck.slice(n, 2 * n),
+    stack: stackFor(id, number % 3), hero: pocket(0, 0), rival: pocket(n, 1),
     board: deck.slice(2 * n, 2 * n + 5), leads, loose: next() < 0.5,
   };
 }
 
 export function bestPracticeHand(hole, board, lang) {
   if (board.length < 3) return null;
-  const result = hole.length === 4
+  const result = hole.length >= 4
     ? evaluator.evaluateOmaha(hole, board)
     : evaluator.evaluateHoldem([...hole, ...board]);
   return {
@@ -55,19 +62,20 @@ export function bestPracticeHand(hole, board, lang) {
   };
 }
 
-function options({ street, pot, price, left, plo, shove }, es) {
+function options({ street, pot, price, left, maxCost, committed, plo, shove }, es) {
   const actions = [];
-  const committed = street === 0 ? 1 : 0;
   if (price) {
     actions.push({ id: 'fold', cost: 0, label: es ? 'Retirarse' : 'Fold' });
     actions.push({ id: 'call', cost: price, label: (es ? 'Pagar ' : 'Call ') + price });
   } else {
     actions.push({ id: 'check', cost: 0, label: es ? 'Pasar' : 'Check' });
   }
-  if (left > price) {
+  // Only the shorter stack may itself make an incomplete all-in raise.
+  const minAdditional = price + Math.max(2, price);
+  if (maxCost > price && (maxCost >= minAdditional || maxCost === left)) {
     const potCost = pot + 2 * price;
-    const target = shove ? left : plo || !street ? potCost : price ? price * 2 : Math.ceil(pot / 2);
-    const cost = Math.min(left, target);
+    const target = shove && !plo ? maxCost : plo || !street ? potCost : price ? price * 2 : Math.ceil(pot / 2);
+    const cost = Math.min(maxCost, target);
     const label = cost === left ? (es ? 'Todo ' : 'All In ')
       : price ? (es ? 'Subir a ' : 'Raise to ') : (es ? 'Apostar ' : 'Bet ');
     actions.push({ id: price ? 'raise' : 'bet', cost, label: label + (cost + committed) });
@@ -100,11 +108,18 @@ function feedback(step, es) {
 
 // Closed betting rounds always have equal contributions. There are no side
 // pots, antes, rake or prizes. After an all-in call, run out the remaining board.
-export function practiceTable(id, number = 0, moves = [], lang = 'en') {
-  if (!id || !Number.isSafeInteger(number) || number < 0 || !Array.isArray(moves)) return null;
+export function practiceTable(id, number = 0, moves = [], lang = 'en', setup = {}) {
+  if (typeof id !== 'string' || !id || !Number.isSafeInteger(number) || number < 0 || !Array.isArray(moves)) return null;
   const es = lang === 'es';
-  const { stack, hero, rival, board, leads, loose } = deal(id, number);
-  const plo = hero.length === 4;
+  if (!setup || typeof setup !== 'object' || Array.isArray(setup)) return null;
+  const { seat = 'button', variant = id === 'cash-005' ? 'plo' : 'holdem' } = setup;
+  if (!['button', 'bb'].includes(seat) || !['holdem', 'plo', 'plo5'].includes(variant)) return null;
+  const { stack: initial, hero, rival, board, leads, loose } = deal(id, number, variant);
+  const { stack = initial, opponentStack = initial } = setup;
+  if (![stack, opponentStack].every(size => Number.isInteger(size) && size >= 4 && size <= 1000)) return null;
+  const effective = Math.min(stack, opponentStack);
+  const bb = seat === 'bb';
+  const plo = hero.length >= 4;
   const history = [];
   let matched = 0;
   let street = 0;
@@ -112,17 +127,25 @@ export function practiceTable(id, number = 0, moves = [], lang = 'en') {
   let change = 0;
   let pot = 0;
   let left = stack;
-  let opponentLeft = stack;
+  let opponentLeft = opponentStack;
   let choices = [];
   let price = 0;
   while (street < 4) {
-    const prior = street ? 0 : 1;
-    const lead = street ? Math.min(stack - matched, Math.max(leads[street] ? 2 : 0, Math.ceil(2 * matched * leads[street]))) : 2;
+    // In the big blind you face a button open to four, then act first
+    // postflop. This opponent checks back if given the option.
+    const prior = street ? 0 : bb ? 2 : 1;
+    const canLead = !bb && (effective - matched >= 2 || effective === opponentStack);
+    const fraction = canLead ? Math.min(leads[street], plo ? 1 : Infinity) : 0;
+    const lead = street === 0 ? (bb ? 4 : 2)
+      : fraction ? Math.min(effective - matched, Math.max(2, Math.ceil(2 * matched * fraction))) : 0;
     price = lead - prior;
     pot = matched * 2 + lead + prior;
     left = stack - matched - prior;
-    opponentLeft = stack - matched - lead;
-    choices = options({ street, pot, price, left, plo, shove: !street && ['mtt-001','mtt-016'].includes(id) }, es);
+    opponentLeft = opponentStack - matched - lead;
+    choices = options({
+      street, pot, price, left, committed: prior, maxCost: effective - matched - prior,
+      plo, shove: !street && ['mtt-001', 'mtt-016'].includes(id),
+    }, es);
     if (moves.length === street) break;
     const action = moves[street];
     const choice = choices.find(item => item.id === action);
@@ -133,9 +156,10 @@ export function practiceTable(id, number = 0, moves = [], lang = 'en') {
     // high card to a postflop bet or raise. Never inspect the next street.
     const releases = street > 0 && extra > 0 && !loose
       && bestPracticeHand(rival, board.slice(0, SHOWN[street]), lang).category === 1;
+    const checksBack = bb ? action === 'check' : street === 0 && action === 'call';
     const step = {
       street: STREETS[street], action, label: choice.label, cost, pot, price,
-      response: releases ? 'fold' : extra > 0 ? 'call' : street === 0 && action === 'call' ? 'check' : null,
+      response: releases ? 'fold' : extra > 0 ? 'call' : checksBack ? 'check' : null,
     };
     history.push({ ...step, feedback: feedback(step, es) });
     if (action === 'fold' || releases) {
@@ -144,7 +168,7 @@ export function practiceTable(id, number = 0, moves = [], lang = 'en') {
       break;
     }
     matched += prior + cost;
-    street = matched === stack ? 4 : street + 1;
+    street = matched === effective ? 4 : street + 1;
   }
   if (moves.length !== history.length) return null;
   const showdown = street === 4;
@@ -158,12 +182,12 @@ export function practiceTable(id, number = 0, moves = [], lang = 'en') {
   }
   return {
     street: showdown ? (es ? 'Manos finales' : 'Showdown') : STREETS[street],
-    stack, plo, hero: hero.map(cards.cardToString), board: shown.map(cards.cardToString),
+    seat, variant, stack, opponentStack, effective, plo, hero: hero.map(cards.cardToString), board: shown.map(cards.cardToString),
     rival: showdown ? rival.map(cards.cardToString) : null, made, other,
     history, outcome, change, choices: outcome ? [] : choices,
     pot: outcome ? 0 : pot, price: outcome ? 0 : price,
     left: outcome ? stack + change : left,
-    opponentLeft: outcome ? stack - change : opponentLeft,
+    opponentLeft: outcome ? opponentStack - change : opponentLeft,
   };
 }
 
@@ -178,7 +202,8 @@ export function practiceQuestion(table, number, lang = 'en') {
   if (price) {
     const total = pot + price;
     const ratio = (a, b) => (100 * a / b).toFixed(1) + '%';
-    variations.push([
+    // A tiny call into a large pot can make both ratios round identically.
+    if (ratio(price, total) !== ratio(price, pot)) variations.push([
       es ? '¿Qué porcentaje del bote tras pagar representa tu pago?' : 'What Share of the Pot After Calling Is Your Call?',
       ratio(price, total), ratio(price, pot), price + ' ÷ (' + pot + ' + ' + price + ') × 100',
     ]);

@@ -1,4 +1,4 @@
-export const TRAINING_FINDER_TABS = Object.freeze(['home', 'games', 'tools', 'plan', 'progress']);
+export const TRAINING_FINDER_TABS = Object.freeze(['home', 'learn', 'games', 'tools', 'plan', 'progress']);
 
 // Old bookmarks, arena returns and Personal Assistant links predate the tab menu.
 const FRAGMENT_TABS = new Map([

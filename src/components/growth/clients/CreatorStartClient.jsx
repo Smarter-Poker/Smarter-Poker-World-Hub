@@ -621,7 +621,7 @@ export default function CreatorStartClient() {
                         background: '#060d1a',
                         color: '#f8fafc',
                         padding: '0 10px',
-                        fontSize: '14px',
+                        fontSize: '16px',
                       }}
                     >
                       {BLIND_SPEED_OPTIONS.map((opt) => (
@@ -652,7 +652,7 @@ export default function CreatorStartClient() {
                           background: '#060d1a',
                           color: '#f8fafc',
                           padding: '0 8px',
-                          fontSize: '14px',
+                          fontSize: '16px',
                         }}
                       >
                         <option value="NLH">NLH</option>
@@ -1437,7 +1437,7 @@ export default function CreatorStartClient() {
                         background: '#060d1a',
                         color: '#f8fafc',
                         padding: '0 10px',
-                        fontSize: '15px',
+                        fontSize: '16px',
                         boxSizing: 'border-box',
                       }}
                     />
@@ -1455,7 +1455,7 @@ export default function CreatorStartClient() {
                         background: '#060d1a',
                         color: '#f8fafc',
                         padding: '0 10px',
-                        fontSize: '15px',
+                        fontSize: '16px',
                         boxSizing: 'border-box',
                       }}
                     />
@@ -1473,7 +1473,7 @@ export default function CreatorStartClient() {
                         background: '#060d1a',
                         color: '#f8fafc',
                         padding: '0 10px',
-                        fontSize: '15px',
+                        fontSize: '16px',
                         boxSizing: 'border-box',
                       }}
                     />

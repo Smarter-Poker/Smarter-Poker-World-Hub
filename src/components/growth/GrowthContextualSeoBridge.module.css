@@ -5,6 +5,9 @@
 .panel {
   box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
   margin: 20px 0;
   padding: 20px 22px;
   background: #081121;
@@ -13,18 +16,25 @@
   box-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.18), 0 10px 24px rgba(2, 8, 18, 0.55);
   color: #f8fafc;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 .headerBlock {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 6px;
 }
 
 .eyebrow {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 3px 10px;
   background: rgba(56, 189, 248, 0.12);
   border: 1px solid rgba(56, 189, 248, 0.42);
@@ -37,6 +47,8 @@
 
 .headline {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #f8fafc;
   font-size: clamp(1.08rem, 2.2vw, 1.32rem);
   font-weight: 800;
@@ -45,13 +57,19 @@
 
 .subcopy {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #cbd5e1;
   font-size: 0.92rem;
   line-height: 1.55;
 }
 
 .captureBox {
+  box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: 10px;
   padding: 14px 16px;
   background: #060d1a;
@@ -61,6 +79,8 @@
 .formLabel {
   display: block;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #38bdf8;
   font-size: 0.88rem;
   font-weight: 700;
@@ -71,6 +91,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
   gap: 10px;
 }
 
@@ -88,7 +110,9 @@
 
 .contactInput {
   box-sizing: border-box;
-  flex: 1 1 240px;
+  flex: 1 1 200px;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: 46px;
   padding: 10px 14px;
@@ -96,7 +120,7 @@
   border: 1px solid rgba(148, 184, 224, 0.36);
   border-radius: 0;
   color: #f8fafc;
-  font-size: 0.95rem;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -177,7 +201,11 @@
 }
 
 .unlockedBox {
+  box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: 10px;
   padding: 14px 16px;
   background: #0b1930;
@@ -282,11 +310,21 @@
 
 @media (max-width: 560px) {
   .panel {
-    padding: 16px;
+    padding: 14px;
+  }
+
+  .captureBox,
+  .unlockedBox {
+    padding: 12px;
+  }
+
+  .contactInput {
+    flex: 1 1 100%;
   }
 
   .primaryBtn {
     flex: 1 1 100%;
+    max-width: 100%;
   }
 }
 

@@ -12,7 +12,7 @@
 .lesson strong { font-weight: 700; }
 .lesson summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 0;
   box-sizing: border-box;
   color: var(--training-ice);
@@ -44,8 +44,17 @@
 .academy {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   color: var(--training-ice);
   text-underline-offset: 3px;
 }
 .film { display: block; width: 100%; max-height: 54dvh; aspect-ratio: 1; background: #031327; }
+
+.options label { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.options input { width: 20px; height: 20px; accent-color: #1684ff; }
+.lesson button { min-height: 48px; }
+
+.lesson[data-large=true], .lesson[data-large=true] :is(button,summary,label) { font-size: 1.3rem; }
+.lesson[data-contrast=true] { --training-silver: white; --training-ice: white; background: black; color: white; }
+.lesson[data-contrast=true] :is(button,.scene,summary) { background: black; color: white; border: 2px solid white; }
+.lesson[data-contrast=true] button[aria-pressed=true] { background: white; color: black; }

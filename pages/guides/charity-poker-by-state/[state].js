@@ -157,7 +157,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
   return (
     <>
       <Head>
-        <title>{pageTitle}</title>
+        <title>State Charity Poker Guide | Smarter.Poker</title>
         <meta name="description" content={pageDesc} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="canonical" href={canonicalUrl} />
@@ -540,7 +540,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                     background: '#070b14',
                     color: '#ffffff',
                     padding: '0 12px',
-                    fontSize: '15px',
+                    fontSize: '16px',
                     boxSizing: 'border-box',
                   }}
                 />
@@ -565,7 +565,7 @@ export default function SingleStateCharityPokerGuidePage({ guide, relatedStates 
                     background: '#070b14',
                     color: '#ffffff',
                     padding: '0 12px',
-                    fontSize: '15px',
+                    fontSize: '16px',
                     boxSizing: 'border-box',
                   }}
                 />

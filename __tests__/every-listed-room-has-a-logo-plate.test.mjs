@@ -54,12 +54,17 @@ test('a gap entry is for a listed room that really has no plate, with a reason',
   }
 });
 
-test('every reviewed source is the venue\'s own site or its PokerAtlas listing, and is in use', () => {
+test('every reviewed venue mark has a verified source and is in use', () => {
   const entries = Object.entries(sources);
   assert.ok(entries.length > 0, 'the source list is read');
   const byId = new Map(listed.map((v) => [String(v.id), v]));
   for (const [id, s] of entries) {
-    assert.ok(['official website', 'PokerAtlas listing image'].includes(s.kind), `${id}: unknown source kind ${s.kind}`);
+    if (s.kind === 'chamber member listing') {
+      assert.equal(id, '3651');
+      assert.equal(byId.get(id)?.website, 'https://www.rimrocklodgemontana.com/poker');
+      assert.equal(s.found_on, 'https://sanderscochamber.org/memberinfo');
+      assert.equal(s.source_url, 'https://images.squarespace-cdn.com/content/v1/69420b85a09699586d04fdaa/9cc640d5-ff78-47d4-b77d-0b5ce1085c7c/ezgif-5e93d3ccadfe7baa.jpg');
+    } else assert.ok(['official website', 'PokerAtlas listing image'].includes(s.kind), `${id}: unknown source kind ${s.kind}`);
     assert.match(s.source_url, /^https:\/\//, `${id}: source must be an https URL`);
     assert.match(s.reviewed, /^\d{4}-\d{2}-\d{2}$/, `${id}: record the day it was checked by eye`);
     if (s.kind === 'PokerAtlas listing image') {

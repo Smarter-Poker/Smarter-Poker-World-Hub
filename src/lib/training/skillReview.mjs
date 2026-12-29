@@ -179,8 +179,12 @@ export function pokerDNA(sessions, { games = TRAINING_LIBRARY, now = Date.now() 
   // a missed delayed repeat, then a due review before unspaced practice.
   const available = new Set(games.map(game => game.id));
   const choices = reviews.filter(row => available.has(row.game.id));
-  const suggested = ['repeat', 'recall', 'due', 'practice']
-    .map(reason => choices.find(row => row.reason === reason)).find(Boolean) ?? null;
+  const overdue = row => row.review.days - row.review.interval;
+  const due = choices.filter(row => row.reason === 'due')
+    .sort((left, right) => overdue(right) - overdue(left));
+  const suggested = choices.find(row => row.reason === 'repeat')
+    ?? choices.find(row => row.reason === 'recall') ?? due[0]
+    ?? choices.find(row => row.reason === 'practice') ?? null;
   return { reviews, suggested, domains: [...domains.values()] };
 }
 
@@ -189,3 +193,76 @@ export function pokerDNA(sessions, { games = TRAINING_LIBRARY, now = Date.now() 
 export const placementGames = ['cash-002', 'mtt-001', 'spins-001', 'psy-001', 'adv-013']
   .map(id => TRAINING_LIBRARY.find(game => game.id === id))
   .filter(game => game && !game.vipOnly && reviewedGameId(game.id));
+
+// Keep translated labels keyed to the same reviewed topic IDs. They do
+// not participate in ranking, scoring, or question identity.
+const spanishLabels = {
+  jam: 'Precio de igualar un all-in', steal: 'Umbral de robo', jamEV: 'Valor de igualar un all-in',
+  first: 'Primer puesto', second: 'Segundo puesto', prize: 'Valor de los premios',
+  risk: 'Umbral de premios', satellite: 'Eliminaciones', premium: 'Prima de riesgo',
+  ladder: 'Saltos de premios', bounty: 'Reparto de recompensas', cover: 'Cobertura de fichas',
+  knockout: 'Premios por eliminación', short: 'Fichas restantes', orbit: 'Coste de una vuelta',
+  depth: 'Fichas efectivas', spr: 'Relación fichas/bote', deep: 'Relación con muchas fichas',
+  resteal: 'Ganancia del contrarrobo', squeeze: 'Ganancia del squeeze', threeBet: 'Botes con resubida',
+  ante: 'Ciegas y antes', blind: 'Igualar desde las ciegas', headsUp: 'Premios mano a mano',
+  huLimp: 'Igualar la ciega mano a mano', call: 'Precio de igualar', side: 'Botes secundarios',
+  defend: 'Defensa de ciegas', raise: 'Bote tras una subida', clock: 'Manos por nivel',
+  levels: 'Aumento de ciegas', fees: 'Comisiones de entrada', entry: 'Premio garantizado adicional',
+  barrel: 'Apuestas en tres calles', bluff: 'Umbral del farol', size: 'Tamaño de la apuesta',
+  open: 'Bote de apertura', combos: 'Combinaciones', ev: 'Valor de igualar en el river',
+  called: 'Valor adicional al recibir un pago', value: 'Valor cuando igualan', plo: 'Subidas con límite de bote',
+  ploRaise: 'Igualar una subida del tamaño del bote', ploHands: 'Pares de cartas en Omaha', fourBet: 'Botes con cuarta apuesta',
+  lead: 'Igualar en el flop', outs: 'Cartas favorables en el river', catch: 'Detectar faroles',
+  probe: 'Tamaño de la apuesta de prueba', price: 'Igualar una subida', over: 'Tamaño de la sobreapuesta',
+  overCall: 'Igualar una sobreapuesta', overFold: 'Retiradas ante sobreapuestas', multi: 'Botes con varios rivales',
+  rake: 'Comisión máxima', net: 'Ganancia neta por mano', rakedCall: 'Precio tras la comisión',
+  limp: 'Igualar tras un limp', straddle: 'Ganancia del straddle', straddleDepth: 'Fichas en straddles',
+  straddleCall: 'Igualar el straddle', sample: 'Frecuencia de subida', denial: 'Negar equity',
+  check: 'Relación fichas/bote tras pasar', jackpot: 'Premios del bote especial', topTwo: 'Dos primeros puestos',
+  mix: 'Apuestas esperadas', weighted: 'Equity ponderada', lock: 'Cambios en las retiradas',
+  bluffEV: 'Valor del farol', range: 'Eliminación de cartas', nut: 'Combinaciones máximas',
+  rate: 'Frecuencia de apuesta', mdf: 'Defensa mínima', gap: 'Diferencia de equity',
+};
+const translations = new Map([
+  ...Object.entries(topics).map(([id, name]) => [name, spanishLabels[id]]),
+  ['Cash', 'Dinero'], ['Tournaments', 'Torneos'], ['Mental Game', 'Juego mental'], ['Strategy', 'Estrategia'],
+]);
+export const skillLabel = (label, es) => es ? translations.get(label) || label : label;
+
+export function skillTrends(data, gameId) {
+  if (data?.success !== true || data.gameId !== gameId || !reviewedGameId(gameId)
+    || !Array.isArray(data.questions) || !Array.isArray(data.windows) || data.windows.length !== 3) return null;
+  const misses = [];
+  const skills = new Map();
+  const totals = [7, 30, 90].map(() => [0, 0, 0, 0]);
+  for (const question of data.questions) {
+    const name = topicName(gameId, question?.id);
+    if (typeof question?.id !== 'string' || !question.id || !Array.isArray(question.counts) || question.counts.length !== 3) return null;
+    if (name && !skills.has(name)) skills.set(name, totals.map(() => [0, 0, 0, 0]));
+    for (const [i, counts] of question.counts.entries()) {
+      if (!Array.isArray(counts) || counts.length !== 4 || !counts.every(n => Number.isSafeInteger(n) && n >= 0)
+        || counts[0] > counts[1] || counts[2] > counts[3]) return null;
+      counts.forEach((value, index) => {
+        totals[i][index] += value;
+        if (name) skills.get(name)[i][index] += value;
+      });
+    }
+    if (question.miss?.parentAttemptId && Number.isFinite(question.miss.at) && question.counts[2][0] < question.counts[2][1]) {
+      misses.push({ ...question.miss, gameId, id: question.id, name });
+    }
+  }
+  const periods = [];
+  for (const [i, days] of [7, 30, 90].entries()) {
+    const window = data.windows[i];
+    if (window?.days !== days || typeof window.complete !== 'boolean' || typeof window.priorComplete !== 'boolean') return null;
+    const score = ([correct, total, previous, prior]) => ({
+      recent: window.complete ? { correct, total } : null,
+      prior: window.priorComplete ? { correct: previous, total: prior } : null,
+    });
+    periods.push({ days, ...score(totals[i]),
+      skills: [...skills].map(([name, counts]) => ({ name, ...score(counts[i]) }))
+        .filter(row => row.recent?.total || row.prior?.total),
+    });
+  }
+  return { periods, misses, limited: data.limited === true };
+}

@@ -147,3 +147,21 @@ export function verifyOwnerLeadTriageToken(token) {
     return null;
   }
 }
+
+export function hashHostPin(rawPin) {
+  const clean = typeof rawPin === 'string' ? rawPin.trim() : '';
+  if (clean.length < 4 || clean.length > 32) return null;
+  return crypto.createHash('sha256').update(clean, 'utf8').digest('hex');
+}
+
+export function verifyHostPin(candidatePin, expectedSha256Hex) {
+  const candDigest = hashHostPin(candidatePin);
+  if (!candDigest || typeof expectedSha256Hex !== 'string' || !expectedSha256Hex) return false;
+  const a = Buffer.from(candDigest, 'utf8');
+  const b = Buffer.from(expectedSha256Hex, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function generateSeatRequestId(nowMs = Date.now()) {
+  return `req_${Number(nowMs).toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+}

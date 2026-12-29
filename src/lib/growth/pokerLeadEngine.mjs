@@ -1,7 +1,7 @@
 /**
  * Authoritative Multi-Vertical Poker Growth Lead Engine (Phase 1 + Phase 2)
  * ============================================================================
- * Single isomorphic source of truth (zero node:* imports, zero process.env) for:
+ * Single isomorphic source of truth (pure browser-safe ESM, zero server imports or secrets) for:
  *  - 6 Poker Acquisition Verticals + Tri-Lingual (EN/ES/PT) Search & Keyword Packs
  *  - Verbatim Word-For-Word Social & App-Store Review Quote Verification
  *  - Deterministic 0-100 Whale / Organizer Multiplier Lead Scoring
@@ -54,6 +54,8 @@ export const ALLOWED_PLATFORMS = Object.freeze([
   'instagram',
   'tiktok',
   'youtube',
+  'twitch',
+  'kick',
   'reddit',
   'meetup',
   'eventbrite',
@@ -248,7 +250,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Eventos De Casino Y Ligas De Bar',
     labelPt: 'Aluguel De Mesas E Ligas De Bar',
     keyword: 'PARTNER',
-    altKeywords: ['VENDOR', 'LEAGUE', 'EVENTOS'],
+    altKeywords: ['VENDOR', 'RENTALS', 'RENTAL', 'LEAGUE', 'EVENTOS'],
     startPath: '/start/casino-vendor',
     codePrefix: 'VN',
     baseWhaleScore: 95,
@@ -276,7 +278,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Clubes Universitarios Y Corporativos',
     labelPt: 'Clubes Universitarios E Corporativos',
     keyword: 'CAMPUS',
-    altKeywords: ['COLLEGE', 'TEAM', 'LIGA', 'FACULDADE'],
+    altKeywords: ['COLLEGE', 'TEAM', 'LIGA', 'FACULDADE', 'ATLETICA'],
     startPath: '/start/campus-league',
     codePrefix: 'CC',
     baseWhaleScore: 80,
@@ -333,7 +335,7 @@ export const VERTICAL_CONFIG = Object.freeze({
     labelEs: 'Creadores Y Streamers De Poker',
     labelPt: 'Criadores E Streamers De Poker',
     keyword: 'CREATOR',
-    altKeywords: ['STREAM', 'VLOG', 'YOUTUBE', 'TWITCH'],
+    altKeywords: ['STREAM', 'VLOG', 'YOUTUBE', 'TWITCH', 'CRIADOR', 'CREADOR'],
     startPath: '/start/creator',
     codePrefix: 'CR',
     baseWhaleScore: 84,
@@ -409,10 +411,49 @@ export function normalizeHandle(rawHandle) {
     .trim()
     .toLowerCase()
     .replace(/^@+/, '')
-    .replace(/^https?:\/\/(www\.)?(instagram|tiktok|facebook|youtube|reddit|linkedin|x|twitter)\.com\/(u\/|user\/|in\/|company\/|@)?/i, '')
+    .replace(/^https?:\/\/(www\.)?(instagram|tiktok|facebook|youtube|twitch|kick|reddit|linkedin|x|twitter)\.com\/(u\/|user\/|in\/|company\/|@)?/i, '')
+    .replace(/^https?:\/\/(www\.)?kick\.com\//i, '')
     .replace(/[/?#].*$/, '')
     .replace(/[^a-z0-9._-]/g, '');
   return clean.slice(0, 80) || 'unknown_author';
+}
+
+const TABLE_CODE_NORMALIZE_RE = /^[A-Z]{2,4}-[A-Z0-9]{3,16}$/;
+
+const PREFIX_TO_VERTICAL = Object.freeze({
+  HG: 'home_games',
+  PC: 'poker_clubs',
+  CH: 'charities',
+  OP: 'online_players',
+  CV: 'casino_vendors',
+  VN: 'casino_vendors',
+  CC: 'college_corporate',
+  BL: 'bar_leagues',
+  CR: 'creators',
+});
+
+export function normalizeTableCode(rawCode) {
+  const clean = String(rawCode || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '');
+  if (!clean || clean.length < 4 || clean.length > 20) return null;
+  if (TABLE_CODE_NORMALIZE_RE.test(clean) || /^[A-Z0-9-]{4,20}$/.test(clean)) {
+    return clean;
+  }
+  return null;
+}
+
+export function inferVerticalFromTableCode(rawCode, fallback = 'home_games') {
+  const clean = String(rawCode || '').trim().toUpperCase();
+  const dashIdx = clean.indexOf('-');
+  if (dashIdx > 0) {
+    const prefix = clean.slice(0, dashIdx);
+    if (PREFIX_TO_VERTICAL[prefix]) {
+      return PREFIX_TO_VERTICAL[prefix];
+    }
+  }
+  return ALLOWED_VERTICALS.includes(fallback) ? fallback : 'home_games';
 }
 
 export function normalizePhoneE164(rawPhone) {
@@ -1614,16 +1655,21 @@ const ORGANIZER_ROLE_TYPES = new Set([
   'sponsor',
 ]);
 
-export function classifyB2BDomainAndScore({
-  email = '',
-  vertical = 'home_games',
-  roleType = 'player',
-  organizationName = '',
-  expectedPlayers = null,
-  tableCount = null,
-  stepCompleted = 1,
-  matchedVenue = null,
-} = {}) {
+const B2B_TIER_RANKS = Object.freeze({
+  freemail: 0,
+  corporate_custom: 1,
+  b2b_club: 1,
+  education_edu: 2,
+  nonprofit_edu: 2,
+  nonprofit_org: 3,
+  government_gov: 4,
+});
+
+export function rankB2BDomainTier(tier) {
+  return B2B_TIER_RANKS[String(tier || '').trim().toLowerCase()] ?? 0;
+}
+
+export function classifyEmailDomainTier(email = '') {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const atIdx = cleanEmail.lastIndexOf('@');
   const emailDomain =
@@ -1646,6 +1692,20 @@ export function classifyB2BDomainAndScore({
       b2bDomainTier = 'corporate_custom';
     }
   }
+  return { emailDomain, b2bDomainTier };
+}
+
+export function classifyB2BDomainAndScore({
+  email = '',
+  vertical = 'home_games',
+  roleType = 'player',
+  organizationName = '',
+  expectedPlayers = null,
+  tableCount = null,
+  stepCompleted = 1,
+  matchedVenue = null,
+} = {}) {
+  const { emailDomain, b2bDomainTier } = classifyEmailDomainTier(email);
 
   const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
   let score = cfg.baseWhaleScore || 55;
@@ -1856,8 +1916,11 @@ export function toDbGrowthRoleType(roleType, vertical = 'home_games') {
 }
 
 export function toDbSocialPlatform(platform) {
-  if (platform === 'linkedin' || platform === 'x') return 'web';
-  if (DB_ALLOWED_PLATFORMS.has(platform)) return platform;
+  const clean = String(platform || '').trim().toLowerCase();
+  if (clean === 'linkedin' || clean === 'x' || clean === 'twitter' || clean === 'twitch' || clean === 'kick') {
+    return 'web';
+  }
+  if (DB_ALLOWED_PLATFORMS.has(clean)) return clean;
   return 'web';
 }
 
@@ -1885,7 +1948,26 @@ export function parseSocialLeadMeta(adminNotesRaw) {
       /* treat non-JSON string as plain operator note */
     }
   }
-  return { note: raw };
+  let verticalSubtype = null;
+  let originalPlatform = null;
+  let cleanedNote = raw;
+  if (/\[CREATORS\]/i.test(cleanedNote)) {
+    verticalSubtype = 'creators';
+    cleanedNote = cleanedNote.replace(/\[CREATORS\]\s*/gi, '').trim();
+  }
+  const platTag = /\[PLATFORM:\s*([a-z0-9_-]+)\]/i.exec(cleanedNote);
+  if (platTag) {
+    const candidatePlat = platTag[1].toLowerCase() === 'twitter' ? 'x' : platTag[1].toLowerCase();
+    if (ALLOWED_PLATFORMS.includes(candidatePlat)) {
+      originalPlatform = candidatePlat;
+    }
+    cleanedNote = cleanedNote.replace(platTag[0], '').trim();
+  }
+  return {
+    note: cleanedNote,
+    ...(verticalSubtype ? { verticalSubtype } : {}),
+    ...(originalPlatform ? { originalPlatform } : {}),
+  };
 }
 
 export function serializeSocialLeadMeta(existingAdminNotes, patch = {}) {
@@ -1946,7 +2028,452 @@ export function projectCapturedLeadRow(row) {
     last_reengaged_at: tc.lastReengagedAt ?? null,
     reengage_count: Number(tc.reengageCount || 0),
     reengage_alerted_at: tc.reengageAlertedAt ?? null,
+    first_touch_utm: tc.firstTouchUtm ?? null,
+    merged_into_lead_id: tc.mergedIntoLeadId ?? null,
+    merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
+    merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
   };
+}
+
+export function calculateCasinoVendorPlan({
+  tablesInFleet = 10,
+  eventsPerMonth = 6,
+  avgGuestsPerTable = 9,
+  eventDurationHours = 3.5,
+  rentalRatePerTableUsd = 275,
+} = {}) {
+  const safeTables = Math.max(1, Math.min(200, Math.round(Number(tablesInFleet) || 10)));
+  const safeEvents = Math.max(1, Math.min(120, Math.round(Number(eventsPerMonth) || 6)));
+  const safeGuestsPerTable = Math.max(4, Math.min(10, Math.round(Number(avgGuestsPerTable) || 9)));
+  const safeHours = Math.max(2, Math.min(8, Number(eventDurationHours) || 3.5));
+  const safeRate = Math.max(50, Math.min(5000, Math.round(Number(rentalRatePerTableUsd) || 275)));
+
+  const playersPerEvent = safeTables * safeGuestsPerTable;
+  const dealersNeededPerEvent = safeTables + Math.max(1, Math.floor(safeTables / 5));
+  const monthlyPlayerScans = playersPerEvent * safeEvents;
+  const estimatedMonthlyRentalGrossUsd = safeTables * safeRate * safeEvents;
+  const basePlan = calculateHomeGamePlan({
+    players: Math.min(180, playersPerEvent),
+    buyIn: 100,
+    durationHours: safeHours,
+    smallestChip: 100,
+    rebuysExpected: 0,
+  });
+
+  return {
+    tablesInFleet: safeTables,
+    eventsPerMonth: safeEvents,
+    playersPerEvent,
+    dealersNeededPerEvent,
+    monthlyPlayerScans,
+    rentalRatePerTableUsd: safeRate,
+    estimatedMonthlyRentalGrossUsd,
+    eventDurationHours: safeHours,
+    levelMinutes: basePlan.levelMinutes,
+    startingStack: basePlan.startingStack,
+    blindLevels: basePlan.blindLevels,
+  };
+}
+
+export function calculateCampusLeaguePlan({
+  activeMembers = 36,
+  eventsPerSemester = 8,
+  durationHours = 2.5,
+  championshipSeats = 9,
+} = {}) {
+  const safeMembers = Math.max(6, Math.min(1000, Math.round(Number(activeMembers) || 36)));
+  const safeEvents = Math.max(2, Math.min(40, Math.round(Number(eventsPerSemester) || 8)));
+  const safeHours = Math.max(1.5, Math.min(6, Number(durationHours) || 2.5));
+  const safeFinalSeats = Math.max(2, Math.min(27, Math.round(Number(championshipSeats) || 9)));
+
+  const tablesPerEvent = Math.max(1, Math.ceil(safeMembers / 9));
+  const totalSemesterEntries = safeMembers * safeEvents;
+  const firstPlaceSamplePoints = Math.round(100 * Math.sqrt(safeMembers / 1));
+  const thirdPlaceSamplePoints = Math.round(100 * Math.sqrt(safeMembers / 3));
+  const basePlan = calculateHomeGamePlan({
+    players: Math.min(180, safeMembers),
+    buyIn: 20,
+    durationHours: safeHours,
+    smallestChip: 25,
+    rebuysExpected: 0,
+  });
+
+  return {
+    activeMembers: safeMembers,
+    tablesPerEvent,
+    eventsPerSemester: safeEvents,
+    totalSemesterEntries,
+    championshipSeats: safeFinalSeats,
+    pointsFormula: '100 * sqrt(Field / Finish)',
+    firstPlaceSamplePoints,
+    thirdPlaceSamplePoints,
+    durationHours: safeHours,
+    levelMinutes: basePlan.levelMinutes,
+    startingStack: basePlan.startingStack,
+    blindLevels: basePlan.blindLevels,
+  };
+}
+
+const MARKDOWN_PAGE_KEY_ALIASES = Object.freeze({
+  hub: 'hub',
+  '/start/hub': 'hub',
+  home_games: 'home_games',
+  'home-game': 'home_games',
+  '/start/home-game': 'home_games',
+  poker_clubs: 'poker_clubs',
+  'poker-club': 'poker_clubs',
+  '/start/poker-club': 'poker_clubs',
+  charities: 'charities',
+  'charity-poker': 'charities',
+  '/start/charity-poker': 'charities',
+  online_players: 'online_players',
+  'play-online': 'online_players',
+  '/start/play-online': 'online_players',
+  casino_vendors: 'casino_vendors',
+  'casino-vendor': 'casino_vendors',
+  '/start/casino-vendor': 'casino_vendors',
+  college_corporate: 'college_corporate',
+  'campus-league': 'college_corporate',
+  '/start/campus-league': 'college_corporate',
+  bar_leagues: 'bar_leagues',
+  'bar-league': 'bar_leagues',
+  '/start/bar-league': 'bar_leagues',
+  creators: 'creators',
+  creator: 'creators',
+  '/start/creator': 'creators',
+  charity_directory: 'charity_directory',
+  charity: 'charity_directory',
+  '/charity': 'charity_directory',
+  league_standings: 'league_standings',
+  league: 'league_standings',
+  '/league': 'league_standings',
+});
+
+function sanitizeMdText(raw) {
+  return String(raw ?? '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/100%\s*free/gi, 'No-Cost')
+    .replace(/\|/g, '/')
+    .replace(/\r?\n+/g, ' ')
+    .trim();
+}
+
+export function renderGrowthPageMarkdown({
+  pageKey = 'hub',
+  lang = 'en',
+  events = [],
+  stateFilter = '',
+  leagueCode = '',
+  leagueTitle = '',
+  standings = [],
+} = {}) {
+  const normLang = normalizeGrowthLang(lang);
+  const rawKey = String(pageKey || 'hub').trim().toLowerCase();
+  const resolvedKey = MARKDOWN_PAGE_KEY_ALIASES[rawKey] || 'hub';
+  const site = 'https://smarter.poker';
+  const tr = (enStr, esStr, ptStr) => (normLang === 'es' ? esStr : normLang === 'pt' ? ptStr : enStr);
+
+  if (resolvedKey === 'hub') {
+    const title = tr(
+      'Smarter.Poker Organizer & Player Growth Suite Directory',
+      'Directorio De Herramientas Sin Costo Smarter.Poker Para Organizadores Y Jugadores',
+      'Diretorio De Ferramentas Sem Custo Smarter.Poker Para Organizadores E Jogadores'
+    );
+    const intro = tr(
+      'No-Cost browser-based poker calculators, 4K Smart TV tournament and bomb-pot clocks, printable QR table-tent cards, season points leaderboards, and live room demand tools across all 8 poker verticals.',
+      'Calculadoras de poker sin costo en el navegador, relojes 4K para TV, tarjetas QR imprimibles, rankings de temporada y demanda de salas en vivo en 8 verticales.',
+      'Calculadoras de poker sem custo no navegador, relogios 4K para Smart TV, cartoes QR de mesa, rankings de temporada e demanda de clubes ao vivo em 8 verticais.'
+    );
+    const rows = ALLOWED_VERTICALS.map((vKey) => {
+      const cfg = VERTICAL_CONFIG[vKey];
+      const vLabel = normLang === 'es' ? cfg.labelEs : normLang === 'pt' ? cfg.labelPt : cfg.label;
+      const hook = normLang === 'es' ? cfg.offerHookEs : normLang === 'pt' ? cfg.offerHookPt : cfg.offerHookEn;
+      const prefix = vKey === 'casino_vendors' ? 'VN- / CV-' : `${cfg.codePrefix}-`;
+      const keywords = [cfg.keyword, ...cfg.altKeywords.slice(0, 3)].join(', ');
+      return `| ${sanitizeMdText(vLabel)} | ${site}${cfg.startPath} | \`${prefix}\` | \`${keywords}\` | ${sanitizeMdText(hook)} |`;
+    });
+
+    const lines = [
+      `# ${title}`,
+      '',
+      `Canonical URL: ${site}/start/hub`,
+      `AI & Developer 86-Tool MCP Endpoint: ${site}/api/mcp`,
+      `Language: ${normLang.toUpperCase()}`,
+      '',
+      intro,
+      '',
+      `## ${tr('All 8 Smarter.Poker Organizer & Player Verticals', 'Las 8 Verticales De Smarter.Poker', 'As 8 Verticais Do Smarter.Poker')}`,
+      '',
+      '| Vertical | Canonical Funnel URL | Table Code Prefix | Comment-DM Keywords | No-Cost Capability Summary |',
+      '| --- | --- | --- | --- | --- |',
+      ...rows,
+      '',
+      `## ${tr('Live QR Table Check-In, Two-Way SMS & MCP Integration', 'Check-In QR En Mesa, SMS Bidireccional E Integracion MCP', 'Check-In QR Na Mesa, SMS Bidirecional E Integracao MCP')}`,
+      '',
+      `- **4K TV Spectator Display**: \`${site}/tv/<code>\` synchronizes tournament blind levels, cash bomb-pot timers, table-sponsor signage, and seat assignments.`,
+      `- **Mobile Pocket Clock & Seat Check-In**: \`${site}/table-scan/<code>\` delivers 1-tap player check-in, balanced multi-table seat draws, rebuy/add-on/bounty requests, and VAPID Web Push blind alerts.`,
+      `- **Two-Way SMS Commands**: Players can text \`JOIN <code>\`, \`IN <code>\`, \`OUT <code>\`, or \`STOP\` across all 8 prefixes (\`HG-\`, \`PC-\`, \`CH-\`, \`OP-\`, \`CV-\`, \`CC-\`, \`BL-\`, \`CR-\`).`,
+      `- **Model Context Protocol (MCP)**: Connect LLM agents directly to \`${site}/api/mcp\` (86 deterministic poker math, tournament structure, seat-rebalancing, and charity planning tools).`,
+      '',
+      `## ${tr('Frequently Asked Questions', 'Preguntas Frecuentes', 'Perguntas Frequentes')}`,
+      '',
+      `### ${tr('Do hosts or players need to download an app to use the TV blind clock or QR seat check-in?', 'Se necesita descargar una aplicacion para usar el reloj de TV o el check-in QR?', 'Precisa baixar aplicativo para usar o relogio de TV ou check-in QR?')}`,
+      tr(
+        'No. Every Smarter.Poker organizer clock, printable QR table-tent, pocket blind timer, and season standings page runs at No-Cost in any mobile, tablet, laptop, or Smart TV browser.',
+        'No. Todos los relojes de torneo, tarjetas QR de mesa y rankings de temporada funcionan sin costo directamente en cualquier navegador movil o Smart TV.',
+        'Nao. Todos os relogios de torneio, cartoes QR de mesa e rankings de temporada funcionam sem custo direto no navegador do celular ou Smart TV.'
+      ),
+      '',
+      `### ${tr('How do multi-table seat balancing and waitlist promotions work?', 'Como funcionan el balanceo de mesas y la lista de espera?', 'Como funcionam o balanceamento de mesas e a fila de espera?')}`,
+      tr(
+        'When confirmed seats reach the host seat cap, additional RSVPs enter the ordered waitlist and are automatically promoted with a balanced Table and Seat assignment whenever a player replies OUT.',
+        'Cuando se llena el cupo de asientos, los registros adicionales entran en lista de espera y suben automaticamente cuando un jugador libera su asiento.',
+        'Quando a capacidade de assentos lota, novos check-ins entram na fila de espera e sao promovidos automaticamente quando uma vaga abre.'
+      ),
+      '',
+    ];
+    return lines.join('\n').replace(/[\u2013\u2014]/g, '-');
+  }
+
+  if (resolvedKey === 'charity_directory') {
+    const cleanState = String(stateFilter || '').trim().toUpperCase();
+    const list = (Array.isArray(events) ? events : []).filter((ev) => {
+      if (!ev || typeof ev !== 'object') return false;
+      if (!cleanState) return true;
+      return String(ev.state || '').trim().toUpperCase() === cleanState;
+    });
+
+    const heading = cleanState
+      ? `${tr('Upcoming Public Charity Poker Fundraisers & Pub League Nights', 'Proximos Torneos Beneficos Y Ligas De Bar', 'Proximos Torneios Beneficentes E Ligas De Bar')} (${cleanState})`
+      : tr(
+          'Upcoming Public Charity Poker Fundraisers & No-Cost Bar Poker League Directory',
+          'Directorio De Torneos De Poker Beneficos Y Ligas De Bar Sin Costo',
+          'Diretorio De Torneios De Poker Beneficentes E Ligas De Bar Sem Custo'
+        );
+
+    const eventLines =
+      list.length > 0
+        ? [
+            '| Event Title | Organization / Host | Location | Date | Format / Buy-In | Public RSVP URL |',
+            '| --- | --- | --- | --- | --- | --- |',
+            ...list.slice(0, 100).map((ev) => {
+              const title = sanitizeMdText(ev.event_title || ev.title || 'Charity Poker Night');
+              const org = sanitizeMdText(ev.organization_name || ev.hostName || 'Community Organizer');
+              const loc = sanitizeMdText([ev.city, ev.state].filter(Boolean).join(', ') || 'United States');
+              const dt = sanitizeMdText(ev.event_date || 'Upcoming');
+              const fmt =
+                ev.prize_mode === 'prize_in_kind'
+                  ? 'Non-Cash Donated Prizes'
+                  : ev.suggested_buyin_dollars
+                    ? `$${Number(ev.suggested_buyin_dollars)} Suggested Donation`
+                    : 'No-Cost Pub League / RSVP';
+              const url = ev.slug
+                ? `${site}/charity/${encodeURIComponent(String(ev.slug))}`
+                : ev.table_code
+                  ? `${site}/table-scan/${encodeURIComponent(String(ev.table_code))}`
+                  : `${site}/charity`;
+              return `| ${title} | ${org} | ${loc} | ${dt} | ${sanitizeMdText(fmt)} | ${url} |`;
+            }),
+          ]
+        : [
+            tr(
+              'No public charity fundraisers or bar league nights are currently listed for this filter. Organizers can publish a No-Cost public RSVP and table-sponsor page in 60 seconds below.',
+              'No hay torneos beneficos publicos listados para este filtro actualmente. Los organizadores pueden publicar una pagina de RSVP sin costo abajo.',
+              'Nenhum torneio beneficente publico listado para este filtro no momento. Organizadores podem publicar uma pagina de RSVP sem custo abaixo.'
+            ),
+          ];
+
+    return [
+      `# ${heading}`,
+      '',
+      `Canonical URL: ${site}/charity${cleanState ? `?state=${encodeURIComponent(cleanState)}` : ''}`,
+      `50-State Charity Poker Compliance Guide: ${site}/guides/charity-poker-by-state`,
+      '',
+      ...eventLines,
+      '',
+      '## Host A Charity Poker Fundraiser Or Bar League Night',
+      '',
+      `- **Charity Poker Night-In-A-Box (No-Cost)**: ${site}/start/charity-poker`,
+      `- **No-Cost Bar & Pub Poker League Suite**: ${site}/start/bar-league`,
+      `- **50-State + DC Charity Poker Regulatory Directory**: ${site}/guides/charity-poker-by-state`,
+      '',
+    ]
+      .join('\n')
+      .replace(/[\u2013\u2014]/g, '-');
+  }
+
+  if (resolvedKey === 'league_standings') {
+    const cleanCode = normalizeTableCode(leagueCode) || 'BL-SEASON';
+    const cleanTitle = sanitizeMdText(leagueTitle || `Smarter.Poker Season League (${cleanCode})`);
+    const rows = Array.isArray(standings) ? standings : [];
+    const scaleLine = BAR_LEAGUE_POINTS_SCALE.map((pts, idx) => `#${idx + 1}: ${pts}`).join(', ');
+
+    const tableLines =
+      rows.length > 0
+        ? [
+            '| Rank | Player | Season Points | Wins | Podiums | Bounties | Games |',
+            '| --- | --- | --- | --- | --- | --- | --- |',
+            ...rows.slice(0, 200).map((r, idx) => {
+              const rank = Number(r.rank) > 0 ? Number(r.rank) : idx + 1;
+              const player = sanitizeMdText(r.display_name || r.displayName || r.player_key || `Player ${rank}`);
+              const pts = Number(r.season_points ?? r.seasonPoints ?? 0);
+              const wins = Number(r.wins_count ?? r.winsCount ?? 0);
+              const podiums = Number(r.podiums_count ?? r.podiumsCount ?? 0);
+              const bounties = Number(r.bounties_won ?? r.bountiesWon ?? 0);
+              const games = Number(r.games_played ?? r.gamesPlayed ?? 0);
+              return `| ${rank} | ${player} | ${pts} | ${wins} | ${podiums} | ${bounties} | ${games} |`;
+            }),
+          ]
+        : [
+            '| Rank | Player | Season Points | Wins | Podiums | Bounties | Games |',
+            '| --- | --- | --- | --- | --- | --- | --- |',
+            '| - | Season Standings Open - First Game Night Pending | 0 | 0 | 0 | 0 | 0 |',
+          ];
+
+    return [
+      `# ${cleanTitle} - Season Points Standings`,
+      '',
+      `Canonical URL: ${site}/league/${encodeURIComponent(cleanCode)}`,
+      `Live Seat Check-In & Pocket Blind Clock: ${site}/table-scan/${encodeURIComponent(cleanCode)}`,
+      `4K TV Spectator Display: ${site}/tv/${encodeURIComponent(cleanCode)}`,
+      `Embeddable League Standings Widget: ${site}/embed/league-standings?code=${encodeURIComponent(cleanCode)}`,
+      '',
+      '## Season Standings Leaderboard',
+      '',
+      ...tableLines,
+      '',
+      '## Points Scale & Multiplier Formula (`BAR_LEAGUE_POINTS_SCALE`)',
+      '',
+      `- **Base Top-10 Placement Scale**: ${scaleLine} points.`,
+      '- **Field-Size Multiplier**: 1.0x for 2-19 entrants, 1.1x for 20-35 entrants, and 1.25x for 36+ entrants (top half outside top 10 earns 15 placement points).',
+      '- **Total Nightly Score**: `Total Points = Participation Points (10) + round(Base Placement * Field Multiplier) + (Bounties Won * 5)`.',
+      '',
+    ]
+      .join('\n')
+      .replace(/[\u2013\u2014]/g, '-');
+  }
+
+  // Individual Vertical Reference Twin (all 8 verticals)
+  const cfg = VERTICAL_CONFIG[resolvedKey] || VERTICAL_CONFIG.home_games;
+  const vLabel = normLang === 'es' ? cfg.labelEs : normLang === 'pt' ? cfg.labelPt : cfg.label;
+  const offerHook = sanitizeMdText(
+    normLang === 'es' ? cfg.offerHookEs : normLang === 'pt' ? cfg.offerHookPt : cfg.offerHookEn
+  );
+  const canonicalUrl = `${site}${cfg.startPath}`;
+  const sampleCode = `${cfg.codePrefix}-SAMPLE`;
+
+  let calcSection = [];
+  if (resolvedKey === 'home_games') {
+    const sample = calculateHomeGamePlan({ players: 18, buyIn: 40, durationHours: 3.5, smallestChip: 25, rebuysExpected: 5 });
+    calcSection = [
+      '## Concrete Sample Calculation (`calculateHomeGamePlan` - 18 Players, $40 Buy-In, 3.5 Hours)',
+      '',
+      `- **Tables Needed**: ${sample.tablesNeeded} (9-max balanced)`,
+      `- **Starting Stack**: ${sample.startingStack.toLocaleString()} chips (${sample.chipsPerPlayer.map((c) => `${c.count}x ${c.denom}`).join(', ')})`,
+      `- **Blind Interval**: ${sample.levelMinutes}-minute levels (${sample.blindLevels.length} scheduled levels starting at ${sample.blindLevels[0].smallBlind}/${sample.blindLevels[0].bigBlind})`,
+      `- **Projected Prize Pool (With ${sample.rebuysExpected} Rebuys)**: $${sample.totalPrizePool} (${sample.payouts.map((p) => `#${p.place}: $${p.amount} [${p.pct}%]`).join(', ')})`,
+    ];
+  } else if (resolvedKey === 'charities') {
+    const sample = calculateCharityPlan({ expectedPlayers: 72, buyIn: 100, durationHours: 3.5, tableSponsorPrice: 300, charityRetainPct: 55, prizeMode: 'cash_split' });
+    calcSection = [
+      '## Concrete Sample Calculation (`calculateCharityPlan` - 72 Players, $100 Donation, $300 Table Sponsors)',
+      '',
+      `- **Tables & Recommended Dealers**: ${sample.tablesNeeded} tables / ${sample.dealersRecommended} dealers`,
+      `- **Table Sponsorship Revenue**: $${sample.sponsorDollars.toLocaleString()} (${sample.tablesNeeded} tables x $${sample.tableSponsorPrice})`,
+      `- **Gross Entry & Rebuy Pool**: $${sample.grossEntryDollars.toLocaleString()} (Est. ${sample.estimatedRebuys} rebuys at $${sample.rebuyPrice})`,
+      `- **Projected Net Charity Proceeds**: $${sample.netCharityRaise.toLocaleString()} (supports both \`cash_split\` and 100% donated \`prize_in_kind\` state compliance modes; see ${site}/guides/charity-poker-by-state)`,
+    ];
+  } else if (resolvedKey === 'bar_leagues') {
+    const sample = calculateBarLeaguePlan({ venuesCount: 2, nightsPerWeek: 2, avgPlayersPerNight: 28, seasonWeeks: 10, nightlyBarGiftCard: 75, championshipPrizePool: 1000, avgPatronSpendUsd: 28 });
+    calcSection = [
+      '## Concrete Sample Calculation (`calculateBarLeaguePlan` - 2 Venues, 2 Nights/Week, 10-Week Season)',
+      '',
+      `- **Tables Per Night**: ${sample.tablesPerNight} tables (${sample.avgPlayersPerNight} avg players, ${sample.targetDurationHours}-hour pub turbo clock at ${sample.levelMinutes}m levels)`,
+      `- **Total Season Check-Ins**: ${sample.totalPlayerCheckIns.toLocaleString()} across ${sample.totalGamesInSeason} league nights`,
+      `- **Estimated Bar Food & Tab Revenue**: $${sample.estimatedNightlyBarSales.toLocaleString()}/night ($${sample.estimatedSeasonBarRevenue.toLocaleString()} per season at $${sample.avgPatronSpendUsd} avg tab)`,
+      `- **Points Scale**: Top-10 base points \`${BAR_LEAGUE_POINTS_SCALE.join('/')}\` + 10 participation + 5 per knockout bounty`,
+    ];
+  } else if (resolvedKey === 'casino_vendors') {
+    const sample = calculateCasinoVendorPlan({ tablesInFleet: 12, eventsPerMonth: 8, avgGuestsPerTable: 9, eventDurationHours: 3.5, rentalRatePerTableUsd: 275 });
+    calcSection = [
+      '## Concrete Sample Calculation (`calculateCasinoVendorPlan` - 12-Table Fleet, 8 Events/Month)',
+      '',
+      `- **Seated Capacity Per Event**: ${sample.playersPerEvent} guests (${sample.dealersNeededPerEvent} dealers recommended including break rotation)`,
+      `- **Monthly Co-Branded QR Player Scans**: ${sample.monthlyPlayerScans.toLocaleString()} guest check-ins`,
+      `- **Estimated Monthly Fleet Rental Gross**: $${sample.estimatedMonthlyRentalGrossUsd.toLocaleString()} ($${sample.rentalRatePerTableUsd}/table across ${sample.eventsPerMonth} events)`,
+      `- **Standard Event Structure**: ${sample.startingStack.toLocaleString()} starting stack with ${sample.levelMinutes}-minute blind levels`,
+    ];
+  } else if (resolvedKey === 'college_corporate') {
+    const sample = calculateCampusLeaguePlan({ activeMembers: 45, eventsPerSemester: 8, durationHours: 2.5, championshipSeats: 9 });
+    calcSection = [
+      '## Concrete Sample Calculation (`calculateCampusLeaguePlan` - 45 Active Members, 8-Event Semester)',
+      '',
+      `- **Tables Per Meeting**: ${sample.tablesPerEvent} balanced 9-max tables (${sample.totalSemesterEntries} semester entries)`,
+      `- **Points Formula**: \`${sample.pointsFormula}\` (1st place in 45-runner field = ${sample.firstPlaceSamplePoints} pts; 3rd place = ${sample.thirdPlaceSamplePoints} pts)`,
+      `- **Championship Final Table**: Top ${sample.championshipSeats} semester point earners qualify automatically`,
+      `- **Campus Evening Structure**: ${sample.startingStack.toLocaleString()} chips, ${sample.levelMinutes}-minute levels (${sample.durationHours}-hour target finish)`,
+    ];
+  } else if (resolvedKey === 'poker_clubs') {
+    const sample = calculateHomeGamePlan({ players: 54, buyIn: 150, durationHours: 4.5, smallestChip: 100, rebuysExpected: 16 });
+    calcSection = [
+      '## Concrete Sample Floor Structure (6-Table Daily Club Guaranteed Tournament, $150 Entry)',
+      '',
+      `- **Active Floor Footprint**: ${sample.tablesNeeded} tables (54 seats + automated SMS overflow waitlist)`,
+      `- **Starting Stack & Blind Pace**: ${sample.startingStack.toLocaleString()} chips with ${sample.levelMinutes}-minute levels`,
+      `- **Projected Prize Pool (With ${sample.rebuysExpected} Re-Entries)**: $${sample.totalPrizePool.toLocaleString()}`,
+      `- **Live Directory & Club Commander Floor Sandbox**: Real-time local player demand signals, iPad waitlist paging, and 4K lobby TV display`,
+    ];
+  } else if (resolvedKey === 'creators') {
+    const sample = calculateHomeGamePlan({ players: 36, buyIn: 25, durationHours: 2.5, smallestChip: 25, rebuysExpected: 9 });
+    calcSection = [
+      '## Concrete Sample Viewer Sub-Game Structure (4 Private Tables, 2.5-Hour Stream Sprint)',
+      '',
+      `- **Seated Capacity**: 36 active seats across ${sample.tablesNeeded} tables + automatic viewer waitlist queue`,
+      `- **Stream-Friendly Blind Pace**: ${sample.levelMinutes}-minute levels, ${sample.startingStack.toLocaleString()} starting stack`,
+      `- **Live Chat Bot Commands**: Nightbot and StreamElements endpoints for \`!poker\`, \`!odds\`, \`!hand\`, and \`!join\``,
+      `- **Partner Attribution**: Dedicated \`CREATOR-XXXXXX\` lifetime referral card and \`/tv/CR-XXXXXX\` 4K OBS browser-source overlay`,
+    ];
+  } else {
+    const sample = calculateHomeGamePlan({ players: 9, buyIn: 25, durationHours: 2.0, smallestChip: 25, rebuysExpected: 2 });
+    calcSection = [
+      '## Concrete Sample Private Online & Home Hybrid Structure (9-Max Table, 2-Hour Sprint)',
+      '',
+      `- **Table Capacity**: 9-max NLH or PLO4/PLO5 private table (${sample.startingStack.toLocaleString()} starting stack, ${sample.levelMinutes}-minute levels)`,
+      `- **Rainout Rescue Bridge**: 1-click transition to \`${site}/hub/club-arena\` when live crews move online`,
+      `- **Daily Freerolls & GTO Spot Training**: Instant browser access to EV spot quizzes, preflop charts, and bankroll tracking`,
+    ];
+  }
+
+  return [
+    `# Smarter.Poker - ${sanitizeMdText(vLabel)} Suite`,
+    '',
+    `Canonical URL: ${canonicalUrl}`,
+    `All-Vertical Hub: ${site}/start/hub`,
+    `Table Code Prefix: \`${cfg.codePrefix}-\` (Sample: \`${sampleCode}\`)`,
+    `Comment-DM Trigger Keywords: \`${[cfg.keyword, ...cfg.altKeywords].join('`, `')}\``,
+    '',
+    `**No-Cost Organizer Offer**: ${offerHook}.`,
+    '',
+    ...calcSection,
+    '',
+    '## QR Table Check-In, 4K TV Clock & Pocket Sync Architecture',
+    '',
+    `- **Full-Screen 4K TV & Projector Display**: \`${site}/tv/${sampleCode}\` with Web Audio level chimes, spoken blind callouts (EN/ES/PT), and rotating sponsor banners.`,
+    `- **Printable QR Table-Tent Card**: \`${site}/table-tent/${sampleCode}\` for instant smartphone camera seat check-in.`,
+    `- **Player Mobile Pocket Clock & Seat Pass**: \`${site}/table-scan/${sampleCode}\` with balanced \`Table # - Seat #\`, 1-tap rebuy/add-on/knockout bounty requests, ICM chop calculator, and \`.vcf\` VIP contact card.`,
+    `- **Season League Standings & Embeds**: \`${site}/league/${sampleCode}\` and \`${site}/embed/league-standings?code=${sampleCode}\`.`,
+    '',
+    '## Frequently Asked Questions',
+    '',
+    `### How do players join a ${sanitizeMdText(vLabel)} table without installing an app?`,
+    `Players scan the table QR code (\`${site}/table-scan/${sampleCode}\`) or text \`JOIN ${sampleCode}\` via SMS to claim a confirmed seat or automatic waitlist spot and open the live synchronized pocket blind clock.`,
+    '',
+    '### Can organizers run both tournament blind schedules and cash-game bomb-pot timers?',
+    'Yes. Every Smarter.Poker live clock switches seamlessly between multi-level tournament blinds (with big blind antes, rebuys, add-ons, and knockout bounties) and cash-game recurring bomb-pot countdowns.',
+    '',
+  ]
+    .join('\n')
+    .replace(/[\u2013\u2014]/g, '-');
 }
 
 export function projectSocialLeadRow(row) {

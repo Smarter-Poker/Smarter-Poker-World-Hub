@@ -38,21 +38,41 @@ export function buildPodiumCardModel(searchParams) {
     return Array.isArray(v) ? v[0] : (v ?? null);
   };
 
-  const title = cleanCardText(get('title'), 'Poker Night Official Results', 64);
-  const first = cleanCardText(get('first'), 'Champion', 44);
-  const second = cleanCardText(get('second'), 'Runner-Up', 44);
-  const third = cleanCardText(get('third'), 'Third Place', 44);
-  const players = cleanPlayersInt(get('players'), 9);
-  const code = cleanCardText(get('code'), 'HG-LIVE01', 20).toUpperCase();
+  const isLeague = cleanCardText(get('mode'), '', 20).toLowerCase() === 'league';
+  const mode = isLeague ? 'league' : 'podium';
+  const title = cleanCardText(
+    get('title'),
+    isLeague ? 'Season Poker League Standings' : 'Poker Night Official Results',
+    64
+  );
+  const first = cleanCardText(get('first') || get('leader'), isLeague ? 'Season Points Leader' : 'Champion', 44);
+  const second = cleanCardText(get('second'), isLeague ? '2nd In Season Points' : 'Runner-Up', 44);
+  const third = cleanCardText(get('third'), isLeague ? '3rd In Season Points' : 'Third Place', 44);
+  const players = cleanPlayersInt(get('players'), isLeague ? 28 : 9);
+  const code = cleanCardText(get('code'), isLeague ? 'BL-SEASON' : 'HG-LIVE01', 20).toUpperCase();
+  const season = cleanCardText(get('season'), 'Active Season', 32);
 
   return {
+    mode,
+    isLeague,
     title,
     first,
     second,
     third,
     players,
     code,
-    hostedLine: `Hosted On Smarter.Poker - Table Code: ${code}`,
+    season,
+    badgeLabel: isLeague ? 'SEASON STANDINGS' : 'OFFICIAL PODIUM',
+    subHeadline: isLeague
+      ? `${players} Ranked Players | ${season} Points Leaderboard`
+      : `${players} Entrants | Verified Tournament Clock Finish`,
+    firstLabel: isLeague ? '1ST IN SEASON POINTS' : '1ST PLACE CHAMPION',
+    firstPill: isLeague ? '#1 LEADER' : '#1 WINNER',
+    secondLabel: isLeague ? '2ND IN SEASON POINTS' : '2ND PLACE RUNNER-UP',
+    thirdLabel: isLeague ? '3RD IN SEASON POINTS' : '3RD PLACE PODIUM',
+    hostedLine: isLeague
+      ? `Smarter.Poker/League/${code} - League Code: ${code}`
+      : `Hosted On Smarter.Poker - Table Code: ${code}`,
   };
 }
 
@@ -121,16 +141,16 @@ export default async function handler(req) {
                   display: 'flex',
                   padding: '10px 20px',
                   borderRadius: 0,
-                  background: 'rgba(52,211,153,0.14)',
-                  border: '2px solid rgba(52,211,153,0.55)',
-                  color: '#34D399',
+                  background: 'rgba(16,185,129,0.16)',
+                  border: '2px solid #10b981',
+                  color: '#10b981',
                   fontSize: 20,
                   fontWeight: 800,
                   letterSpacing: 1.5,
                   textTransform: 'uppercase',
                 }}
               >
-                OFFICIAL PODIUM
+                {model.badgeLabel}
               </div>
             </div>
 
@@ -152,13 +172,13 @@ export default async function handler(req) {
                 display: 'flex',
                 fontSize: 28,
                 fontWeight: 700,
-                color: '#86DAFF',
+                color: '#38bdf8',
                 marginTop: 18,
                 letterSpacing: 1,
                 textTransform: 'uppercase',
               }}
             >
-              {`${model.players} Entrants | Verified Tournament Clock Finish`}
+              {model.subHeadline}
             </div>
           </div>
 
@@ -180,7 +200,7 @@ export default async function handler(req) {
                 width: '100%',
                 padding: '44px 48px',
                 background: 'linear-gradient(135deg, #0f2642 0%, #0b1a2e 100%)',
-                border: '3px solid #34D399',
+                border: '3px solid #10b981',
                 borderRadius: 0,
                 marginBottom: 28,
               }}
@@ -198,25 +218,25 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 22,
                     fontWeight: 900,
-                    color: '#34D399',
+                    color: '#10b981',
                     letterSpacing: 2,
                     textTransform: 'uppercase',
                   }}
                 >
-                  1ST PLACE CHAMPION
+                  {model.firstLabel}
                 </div>
                 <div
                   style={{
                     display: 'flex',
                     padding: '6px 16px',
-                    background: 'rgba(52,211,153,0.16)',
-                    border: '1px solid rgba(52,211,153,0.5)',
-                    color: '#34D399',
+                    background: 'rgba(16,185,129,0.16)',
+                    border: '1px solid #10b981',
+                    color: '#10b981',
                     fontSize: 18,
                     fontWeight: 800,
                   }}
                 >
-                  #1 WINNER
+                  {model.firstPill}
                 </div>
               </div>
               <div
@@ -240,7 +260,7 @@ export default async function handler(req) {
                 width: '100%',
                 padding: '36px 44px',
                 background: '#0d192b',
-                border: '2px solid #38BDF8',
+                border: '2px solid #38bdf8',
                 borderRadius: 0,
                 marginBottom: 24,
               }}
@@ -250,12 +270,12 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 20,
                   fontWeight: 800,
-                  color: '#38BDF8',
+                  color: '#38bdf8',
                   letterSpacing: 1.8,
                   textTransform: 'uppercase',
                 }}
               >
-                2ND PLACE RUNNER-UP
+                {model.secondLabel}
               </div>
               <div
                 style={{
@@ -278,7 +298,7 @@ export default async function handler(req) {
                 width: '100%',
                 padding: '34px 44px',
                 background: '#0a1424',
-                border: '2px solid #355270',
+                border: '2px solid #1d4ed8',
                 borderRadius: 0,
               }}
             >
@@ -287,19 +307,19 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: 20,
                   fontWeight: 800,
-                  color: '#86DAFF',
+                  color: '#38bdf8',
                   letterSpacing: 1.8,
                   textTransform: 'uppercase',
                 }}
               >
-                3RD PLACE PODIUM
+                {model.thirdLabel}
               </div>
               <div
                 style={{
                   display: 'flex',
                   fontSize: 44,
                   fontWeight: 800,
-                  color: '#CBD5E1',
+                  color: '#cbd5e1',
                   marginTop: 10,
                 }}
               >
