@@ -31,12 +31,10 @@ function withEnv(vars, fn) {
     });
 }
 
-test('21211 guard: fictional 555 area codes, 555-01xx, invalid NPA/NXX, and junk are rejected across all formatters', () => {
+test('21211 guard: fictional 555 area codes, invalid NPA/NXX, and junk are rejected across all formatters', () => {
     const bad = [
         '+15552001005',
         '555-200-1031',
-        '+13125550100',
-        '+13125550199',
         '+10125551234',
         '+11125551234',
         '+13120551234',

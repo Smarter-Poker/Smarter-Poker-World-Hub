@@ -265,10 +265,8 @@ export function formatPhoneNumber(phone) {
     if (normalized.length !== 12) return null;
     const npa = normalized.slice(2, 5);
     const nxx = normalized.slice(5, 8);
-    const line = normalized.slice(8, 12);
     if (npa[0] < '2' || nxx[0] < '2') return null;
     if (npa === '555') return null;
-    if (nxx === '555' && line >= '0100' && line <= '0199') return null;
     if (/^(\d)\1{9}$/.test(normalized.slice(2))) return null;
   }
 
