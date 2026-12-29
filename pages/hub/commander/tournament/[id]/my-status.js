@@ -7,14 +7,15 @@
  * - Self-report their chip count (WSOP+ feature)
  * - See tournament info (current level, blinds, players remaining)
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { supabase } from '../../../../../src/lib/supabase';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import TournamentStoryCard from '../../../../../src/components/social/TournamentStoryCard';
 import { Trophy, Users, Loader2, CheckCircle2, ChevronLeft, Coins, TrendingUp, Hash, Bell, Share2, Camera, ShieldCheck } from 'lucide-react';
 import useTournamentRealtime from '../../../../../src/hooks/useTournamentRealtime';
-import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
@@ -22,6 +23,16 @@ import TournamentCheckInCard from '../../../../../src/components/commander/tourn
 import TournamentLiveMediaCard from '../../../../../src/components/commander/player/TournamentLiveMediaCard';
 import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
+
+const TournamentSatisfactionPulseCard = dynamic(
+  () => import('../../../../../src/components/commander/player/TournamentSatisfactionPulseCard'),
+  { ssr: false }
+);
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 export function normalizeStakingSplitsPayload(sJson) {
   const root = sJson?.data && typeof sJson.data === 'object' ? sJson.data : sJson;
@@ -103,6 +114,8 @@ export default function MyTournamentStatus() {
     const [storyShared, setStoryShared] = useState(false);
     const [showStoryPreview, setShowStoryPreview] = useState(false);
     const [stakingSplits, setStakingSplits] = useState(null);
+    const sharingStoryRef = useRef(false);
+    const updatingChipsRef = useRef(false);
 
     const fetchData = useCallback(async () => {
         if (!id || !authUserId) return;
@@ -181,7 +194,7 @@ export default function MyTournamentStatus() {
             let position = null;
             let ahead = null;
             try {
-                const token = getAccessToken();
+                const token = await resolveToken();
                 if (token) {
                     const [res, stakingRes] = await Promise.all([
                         fetch(`/api/commander/tournaments/${id}/my-chips`, {
@@ -284,11 +297,12 @@ export default function MyTournamentStatus() {
     };
 
     const handleShareStory = async (storyType = 'chip_update') => {
-        if (sharingStory) return;
+        if (sharingStoryRef.current || sharingStory) return;
+        sharingStoryRef.current = true;
         setSharingStory(true);
         setStoryShared(false);
         try {
-            const token = getAccessToken();
+            const token = await resolveToken();
             if (!token) return;
 
             const res = await fetch(`/api/commander/tournaments/${id}/story`, {
@@ -312,18 +326,20 @@ export default function MyTournamentStatus() {
         } catch (err) {
             console.warn('Share story error:', err);
         } finally {
+            sharingStoryRef.current = false;
             setSharingStory(false);
         }
     };
 
     const handleUpdateChips = async () => {
-        if (!chipValue || saving) return;
+        if (!chipValue || updatingChipsRef.current || saving) return;
+        updatingChipsRef.current = true;
         setSaving(true);
         setSaved(false);
         setError(null);
 
         try {
-            const token = getAccessToken();
+            const token = await resolveToken();
             const res = await fetch(`/api/commander/tournaments/${id}/my-chips`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -341,7 +357,10 @@ export default function MyTournamentStatus() {
                 setError(errText || 'Failed To Update');
             }
         } catch (err) { setError('Network Error'); }
-        finally { setSaving(false); }
+        finally {
+            updatingChipsRef.current = false;
+            setSaving(false);
+        }
     };
 
     const formatChips = (n) => {
@@ -765,6 +784,13 @@ export default function MyTournamentStatus() {
                     className="mx-4 mt-4"
                     t={tLocale}
                 />
+
+                {id && (
+                    <TournamentSatisfactionPulseCard
+                        tournamentId={id}
+                        className="mx-4 mt-4"
+                    />
+                )}
 
                 {/* Branding */}
                 <div className="mt-8 text-center">

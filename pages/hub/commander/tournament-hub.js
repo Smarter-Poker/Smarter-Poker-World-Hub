@@ -7,6 +7,7 @@
  * Chip Counts, and Dinner Pre-Order in Cobalt / Satin `#SMARTERDESIGN`.
  */
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -28,7 +29,19 @@ import TournamentLiveMediaCard from '../../../src/components/commander/player/To
 import CalendarSubscribeButton from '../../../src/components/commander/CalendarSubscribeButton';
 import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
-import { getAccessToken } from '../../../src/lib/authUtils';
+import { getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
+
+const TournamentSatisfactionPulseCard = dynamic(
+  () => import('../../../src/components/commander/player/TournamentSatisfactionPulseCard'),
+  { ssr: false }
+);
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || (typeof getAccessToken === 'function' ? getAccessToken() : null)
+    : typeof getAccessToken === 'function'
+      ? getAccessToken()
+      : null;
 
 function sanitizeAscii(value) {
   return String(value ?? '').replace(/[\u2012\u2013\u2014\u2015]/g, '-').trim();
@@ -45,7 +58,7 @@ export default function TournamentOverviewPage() {
   const loadTournament = useCallback(async (signal) => {
     if (!id) return;
     try {
-      const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+      const token = await resolveToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const res = await fetch(`/api/commander/tournaments/${encodeURIComponent(String(id))}`, {
         headers,
@@ -280,12 +293,13 @@ export default function TournamentOverviewPage() {
                 )}
 
                 {cleanId && (
-                  <div id="tournament-live-media-section">
+                  <div id="tournament-live-media-section" className="space-y-4">
                     <TournamentLiveMediaCard
                       tournamentId={cleanId}
                       tournamentName={eventTitle}
                       t={t}
                     />
+                    <TournamentSatisfactionPulseCard tournamentId={cleanId} />
                   </div>
                 )}
               </>

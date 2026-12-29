@@ -12,7 +12,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Trophy, Newspaper, Spade, Share2, CheckCircle, Loader2, Users, Download, Award } from 'lucide-react';
-import { getAccessToken } from '../../../lib/authUtils';
+import { getAccessToken, getFreshAccessToken } from '../../../lib/authUtils';
 
 function cleanCopy(str) {
   return String(str || '').replace(/[\u2012\u2013\u2014\u2015]/g, '-').trim();
@@ -197,7 +197,11 @@ export default function TournamentLiveMediaCard({
       return;
     }
     try {
-      const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+      const token =
+        (typeof getFreshAccessToken === 'function'
+          ? await getFreshAccessToken().catch(() => null)
+          : null)
+        || (typeof getAccessToken === 'function' ? getAccessToken() : null);
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const res = await fetch(
         `/api/commander/tournaments/${encodeURIComponent(String(tournamentId))}/media-feed`,

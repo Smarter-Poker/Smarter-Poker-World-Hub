@@ -25,6 +25,7 @@ import { useRouter } from 'next/router';
 import UniversalHeader from '../ui/UniversalHeader';
 import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
 import { optimizedSrcSet } from '../../lib/images/optimizedSrcSet.mjs';
+import { installVersionSkewRecovery } from '../../lib/commander/versionSkew';
 
 const HEADER_SCENE_SIZES = '(max-width: 800px) 57vw, 57vw';
 
@@ -117,6 +118,15 @@ function CommanderPageShellFrame({ children }) {
     const sceneSrc = `/images/smarterdesign/headers/${scene}-scene.webp`;
     const [header, setHeader] = useState(null);
     const [pageTitle, setPageTitle] = useState('This Page');
+
+    useEffect(() => {
+        return installVersionSkewRecovery({
+            currentVersion: 'local',
+            disablePolling: true,
+            routerEvents: router?.events || null,
+            healthPath: '/api/health',
+        });
+    }, [router?.events]);
 
     // The page renders its own header (sometimes only after data loads);
     // follow it so the painted "?" always sits in the current one.

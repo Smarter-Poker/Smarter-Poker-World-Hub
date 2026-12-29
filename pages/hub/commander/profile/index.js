@@ -4,13 +4,14 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { User, Clock, DollarSign, MapPin, Calendar, TrendingUp, Award, Star, ChevronRight, Settings, Bell, History, Gift, Edit2, Globe, FileText } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
-import { getAuthUser, getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, getFreshAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -18,6 +19,16 @@ import PlayerSeatPreferencesCard from '../../../../src/components/commander/play
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import LeagueTrophyCase from '../../../../src/components/profile/LeagueTrophyCase';
 import { openPageOverlay } from '../../../../src/stores/pageOverlayStore';
+
+const LinkedClubAccountsAndPrefsCard = dynamic(
+  () => import('../../../../src/components/commander/player/LinkedClubAccountsAndPrefsCard'),
+  { ssr: false }
+);
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 function StatCard({ icon: Icon, label, value, subtext, color = '#22D3EE' }) {
   return (
@@ -95,7 +106,7 @@ export default function PlayerProfilePage() {
   // '/api/commander/profile' with different shapes) and null until auth ready
   // so swrLocalStorageProvider never mismatches SSR on repeat visits.
   const { data: swrData, isLoading: loading, mutate: refreshProfile } = useSWR(authChecking ? null : 'commander:profile:overview', async () => {
-    const token = getAccessToken();
+    const token = await resolveToken();
     if (!token) return null;
     const h = { Authorization: `Bearer ${token}` };
     const [profileRes, statsRes, sessionsRes] = await Promise.all([
@@ -182,13 +193,13 @@ export default function PlayerProfilePage() {
       try {
         const user = getAuthUser();
         if (user) {
-          const token = getAccessToken();
-          const res = await fetch(`/api/social/pages?owner_id=${user.id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+          const token = await resolveToken();
+          const res = await fetch(`/api/social/pages?owner_id=${user.id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: _c.signal });
           if (!res.ok) throw new Error(`Request failed (${res.status})`);
           const json = await res.json();
           setHasClubPage(json.success && json.data && json.data.length > 0 ? json.data[0].id : false);
         }
-      } catch (e) { setHasClubPage(false); }
+      } catch (e) { if (!_c.signal.aborted) setHasClubPage(false); }
     })();
     return () => _c.abort();
   }, []);
@@ -296,6 +307,8 @@ export default function PlayerProfilePage() {
           </div>
 
           <PlayerSeatPreferencesCard />
+
+          <LinkedClubAccountsAndPrefsCard />
 
           {/* Stats Grid */}
           <section>

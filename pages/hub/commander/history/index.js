@@ -21,6 +21,7 @@ import {
   CheckCircle,
   Loader2,
   AlertCircle,
+  Printer,
 } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
@@ -31,11 +32,48 @@ import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
+import { tPlayer } from '../../../../src/lib/commander/playerLocaleCatalog';
 import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
 
 const BragCardModal = dynamic(() => import('../../../../src/components/commander/BragCardModal'), {
   ssr: false,
 });
+const PlayerReceiptWalletAndVerifierCard = dynamic(
+  () => import('../../../../src/components/commander/player/PlayerReceiptWalletAndVerifierCard'),
+  { ssr: false }
+);
+
+const HISTORY_LEDGER_PRINT_CSS = `
+@media print {
+  @page { margin: 12mm; }
+  html, body, .cmd-page, .cmd-panel, .cmd-inset, header.cmd-header-full, header.cmd-header-bar {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .cmd-page *, .cmd-panel *, .cmd-inset * {
+    color: #000000 !important;
+    border-color: #999999 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .cmd-panel, .cmd-inset, [data-testid^="commander-session-card-"], [data-testid^="signed-receipt-row-"], tr {
+    border: 1px solid #999999 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  nav, footer, .cmd-back-row, .sd-header-help, .sd-header-scene-img, [data-no-print="true"], .print\\:hidden, button {
+    display: none !important;
+  }
+  [class*="overflow-"], [class*="max-h-"], .cmd-page, .cmd-panel, main {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+`;
 import {
   buildBankrollSessionImportPayload,
   extractSyncedCommanderSessionIds,
@@ -263,7 +301,7 @@ function SessionCard({
 
 export default function PlayerHistoryPage() {
   const router = useRouter();
-  const { t } = usePlayerLocale();
+  const { locale, t } = usePlayerLocale();
   const tr = (key, fallback) => {
     const res = typeof t === 'function' ? t(key) : '';
     return res && res !== key ? res : fallback;
@@ -317,7 +355,7 @@ export default function PlayerHistoryPage() {
   const { data: swrData, isLoading: loading } = useSWR(
     authChecking ? null : `/api/commander/sessions?status=all&period=${encodeURIComponent(selectedPeriod)}`,
     async (url) => {
-      const token = getAccessToken();
+      const token = await resolveBearer();
       if (!token) return null;
       return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
         .then((r) => r.json())
@@ -417,6 +455,7 @@ export default function PlayerHistoryPage() {
           description="Smarter.Poker - The Future Of The Game."
           noindex={true}
         />
+        <style dangerouslySetInnerHTML={{ __html: HISTORY_LEDGER_PRINT_CSS }} />
 
         <div className="cmd-page">
           {/* Header */}
@@ -452,11 +491,36 @@ export default function PlayerHistoryPage() {
           </header>
 
           <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-2 flex-wrap print:hidden">
+              <button
+                type="button"
+                data-testid="print-session-ledger-btn"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                    window.print();
+                  }
+                }}
+                className="cmd-btn cmd-btn-secondary min-h-[44px] print:hidden px-3.5 py-2.5 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Printer className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                <span>{tPlayer('print_session_ledger', locale)}</span>
+              </button>
               <PlayerLocaleSwitcher />
             </div>
 
-            <PostSessionGtoFlywheelCard session={sessions[0] || null} />
+            <div className="print:hidden">
+              <PostSessionGtoFlywheelCard session={sessions[0] || null} />
+            </div>
+
+            <PlayerReceiptWalletAndVerifierCard
+              defaultVenueId={sessions[0]?.venue_id || null}
+              venues={sessions
+                .filter((s) => s?.venue_id != null)
+                .map((s) => ({
+                  id: s.venue_id,
+                  name: s.venue_name || s.poker_venues?.name || `Venue ${s.venue_id}`,
+                }))}
+            />
 
             {/* Certified Win/Loss & W-2G Tax Center Link */}
             <button

@@ -4,11 +4,12 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import { useState, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Bell, Eye, Shield, Save, Loader2, RefreshCw } from 'lucide-react';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -16,6 +17,16 @@ import PlayerLocaleSwitcher from '../../../../src/components/commander/player/Pl
 import PlayerSeatPreferencesCard from '../../../../src/components/commander/player/PlayerSeatPreferencesCard';
 import VerifiedCommanderSeal from '../../../../src/components/bankroll/VerifiedCommanderSeal';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
+
+const LinkedClubAccountsAndPrefsCard = dynamic(
+  () => import('../../../../src/components/commander/player/LinkedClubAccountsAndPrefsCard'),
+  { ssr: false }
+);
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 function ToggleSetting({ label, description, value, onChange }) {
   return (
@@ -50,6 +61,7 @@ function Settings({ playerId }) {
   const { t } = usePlayerLocale();
   const [failure, setFailure] = useState(false);
   const busy = useRef(false);
+  const autoSyncSubmittingRef = useRef(false);
   const [changes, setChanges] = useState({});
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -64,7 +76,7 @@ function Settings({ playerId }) {
   };
 
   const { data, error, isLoading: loading, mutate } = useSWR(playerId ? ['commander:profile:settings', playerId] : null, async () => {
-    const token = getAccessToken();
+    const token = await resolveToken();
     if (!token) throw new Error('Sign In Required');
     const res = await fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } });
     const body = await res.json();
@@ -81,7 +93,7 @@ function Settings({ playerId }) {
     setSuccess(false);
     setSaving(true);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const res = await fetch('/api/commander/profile', {
         method: 'PATCH',
         headers: {
@@ -108,7 +120,7 @@ function Settings({ playerId }) {
   const { data: autoSyncData, mutate: mutateAutoSync } = useSWR(
     playerId ? ['commander:bankroll:auto-sync', playerId] : null,
     async () => {
-      const token = getAccessToken();
+      const token = await resolveToken();
       if (!token) return null;
       const res = await fetch('/api/bankroll/auto-sync-commander', {
         headers: { Authorization: `Bearer ${token}` },
@@ -119,11 +131,12 @@ function Settings({ playerId }) {
   );
 
   async function handleToggleBankrollAutoSync(nextEnabled) {
-    if (autoSyncBusy) return;
+    if (autoSyncSubmittingRef.current || autoSyncBusy) return;
+    autoSyncSubmittingRef.current = true;
     setAutoSyncBusy(true);
     setAutoSyncNotice(null);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       if (!token) throw new Error('Sign In Required');
       const res = await fetch('/api/bankroll/auto-sync-commander', {
         method: 'POST',
@@ -140,16 +153,18 @@ function Settings({ playerId }) {
     } catch (err) {
       setAutoSyncNotice(err?.message || 'Could Not Update Auto-Sync');
     } finally {
+      autoSyncSubmittingRef.current = false;
       setAutoSyncBusy(false);
     }
   }
 
   async function handleSyncCommanderSessionsNow() {
-    if (autoSyncBusy) return;
+    if (autoSyncSubmittingRef.current || autoSyncBusy) return;
+    autoSyncSubmittingRef.current = true;
     setAutoSyncBusy(true);
     setAutoSyncNotice(null);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       if (!token) throw new Error('Sign In Required');
       const res = await fetch('/api/bankroll/auto-sync-commander', {
         method: 'POST',
@@ -171,6 +186,7 @@ function Settings({ playerId }) {
     } catch (err) {
       setAutoSyncNotice(err?.message || 'Could Not Sync Sessions');
     } finally {
+      autoSyncSubmittingRef.current = false;
       setAutoSyncBusy(false);
     }
   }
@@ -217,6 +233,8 @@ function Settings({ playerId }) {
           </div>
 
           <PlayerSeatPreferencesCard />
+
+          <LinkedClubAccountsAndPrefsCard />
 
           {/* Verified Bankroll Auto-Sync (P5-24) */}
           <section className="cmd-panel p-4 space-y-3" data-testid="bankroll-auto-sync-card">

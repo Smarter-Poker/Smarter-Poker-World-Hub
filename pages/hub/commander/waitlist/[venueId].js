@@ -11,7 +11,7 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Users, MapPin, Loader2, ChevronDown, ChevronUp, X, Globe, CheckCircle, Navigation, Clock, Zap } from 'lucide-react';
 import { useCommanderSync } from '../../../../src/lib/commander/useCommanderSync';
 import { supabase } from '../../../../src/lib/supabase';
-import { getAccessToken } from '../../../../src/lib/authUtils';
+import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { captureInboundPnmReferral } from '../../../../src/lib/poker-near-me/attribution';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import GameStarterInterestPoolsCard from '../../../../src/components/commander/player/GameStarterInterestPoolsCard';
@@ -178,6 +178,8 @@ export default function PlayerWaitlistPage() {
   const [geofenceVerified, setGeofenceVerified] = useState(false);
   const [geofenceBusy, setGeofenceBusy] = useState(false);
   const [callActionBusy, setCallActionBusy] = useState(null);
+  const callActionRef = useRef(false);
+  const geofenceRef = useRef(false);
   const [ackedEntryMap, setAckedEntryMap] = useState({});
   const [holdNowMs, setHoldNowMs] = useState(() => Date.now());
   const debounceRef = useRef(null);
@@ -270,6 +272,7 @@ export default function PlayerWaitlistPage() {
       setLoading(true); setResults([]); setWaitlistColumns([]); setWaitPredictions({}); setMyEntries([]); setVenue(null); setArrived(false);
       setEtaPayload(null); setActiveYield(null);
       setGeofenceVerified(false); setGeofenceBusy(false); setCallActionBusy(null);
+      callActionRef.current = false; geofenceRef.current = false;
       setSuccess(null); setError(null); setJoiningAll(false); joiningRef.current = false;
       pendingAction.current = null; setActionBusy(false);
       const controller = new AbortController();
@@ -366,7 +369,8 @@ export default function PlayerWaitlistPage() {
   }, [myEntries, venueId]);
 
   async function handleAcknowledgeSeatCallOnly(entry) {
-    if (!entry?.id || callActionBusy) return;
+    if (!entry?.id || callActionRef.current || callActionBusy) return;
+    callActionRef.current = true;
     const key = `${entry.id}:ack`;
     setCallActionBusy(key);
     setError(null);
@@ -392,6 +396,7 @@ export default function PlayerWaitlistPage() {
     } catch (err) {
       setError(err?.message || 'Could Not Acknowledge Seat Call');
     } finally {
+      callActionRef.current = false;
       setCallActionBusy(null);
     }
   }
@@ -408,7 +413,8 @@ export default function PlayerWaitlistPage() {
   }
 
   async function handleSeatCallAction(entry, action) {
-    if (!entry?.id || callActionBusy || pendingAction.current) return;
+    if (!entry?.id || callActionRef.current || callActionBusy || pendingAction.current) return;
+    callActionRef.current = true;
     const key = `${entry.id}:${action}`;
     setCallActionBusy(key);
     setSuccess(null);
@@ -464,6 +470,7 @@ export default function PlayerWaitlistPage() {
         setError(err?.message || 'Could Not Send Seat Call Response');
       }
     } finally {
+      callActionRef.current = false;
       if (activeVenue.current === venueId) {
         setCallActionBusy(null);
       }
@@ -471,7 +478,8 @@ export default function PlayerWaitlistPage() {
   }
 
   async function handleGeofenceArrival(targetEntry) {
-    if (geofenceBusy || actionBusy || pendingAction.current) return;
+    if (geofenceRef.current || geofenceBusy || actionBusy || pendingAction.current) return;
+    geofenceRef.current = true;
     setGeofenceBusy(true);
     setSuccess(null);
     setError(null);
@@ -574,6 +582,7 @@ export default function PlayerWaitlistPage() {
         setError(err?.message || 'Could Not Verify Venue Arrival');
       }
     } finally {
+      geofenceRef.current = false;
       if (activeVenue.current === venueId) {
         setGeofenceBusy(false);
       }
@@ -581,7 +590,17 @@ export default function PlayerWaitlistPage() {
   }
 
   async function getAuthToken() {
-    // 1. Fast path: smarter-poker-auth (primary key, set by supabase.ts storageKey config)
+    // 1. Fresh SDK-managed access token (decodes JWT exp locally; refreshes under Web Lock near expiry)
+    if (typeof getFreshAccessToken === 'function') {
+      const fresh = await getFreshAccessToken().catch(() => null);
+      if (fresh) return fresh;
+    }
+
+    // 2. Synchronous access token fallback
+    const _authToken = typeof getAccessToken === 'function' ? getAccessToken() : null;
+    if (_authToken) return _authToken;
+
+    // 3. Storage fallback: smarter-poker-auth & legacy sb-*-auth-token keys
     try {
       const cached = localStorage.getItem('smarter-poker-auth');
       if (cached) {
@@ -590,11 +609,6 @@ export default function PlayerWaitlistPage() {
       }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
 
-    // 2. Auth token path: session token refresh (handles token refresh, slower on first call)
-    const _authToken = getAccessToken();
-    if (_authToken) return _authToken;
-
-    // 3. Legacy fallback: sb-*-auth-token keys (backwards compat)
     const sbKeys = Object.keys(localStorage || {}).filter(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
     if (sbKeys.length > 0) {
       try {

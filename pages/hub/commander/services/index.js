@@ -4,7 +4,8 @@
  * or submit quick floor/chip/table-change/cashout requests.
  * Dark industrial #SMARTERDESIGN theme
  */
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -17,6 +18,11 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../src/compone
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import InSeatServiceAndTransferPanel from '../../../../src/components/commander/player/InSeatServiceAndTransferPanel.jsx';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
+
+const PlayerTableConciergeCard = dynamic(
+  () => import('../../../../src/components/commander/player/PlayerTableConciergeCard'),
+  { ssr: false }
+);
 import { normalizeServiceRequestRecord } from '@smarter-poker/commander-shared/lib/commander/playerApiContracts';
 import {
   formatServiceRequestDetails,
@@ -1200,6 +1206,7 @@ export default function ServicesPage() {
   const [queryTournamentId, setQueryTournamentId] = useState('');
   const [errorMessage, setErrorMessage] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
+  const submittingRef = useRef(false);
 
   const { user, checking: authChecking } = useRequireAuth('/hub/commander/services');
   useTrainingBus('services');
@@ -1305,6 +1312,8 @@ export default function ServicesPage() {
   }, [user?.id, refreshServices]);
 
   async function handleSubmitRequest(request) {
+    if (submittingRef.current) return false;
+    submittingRef.current = true;
     try {
       const token = await resolveBearer();
       const res = await fetch('/api/commander/services/request', {
@@ -1347,10 +1356,14 @@ export default function ServicesPage() {
       setErrorMessage('Could Not Send Request. Please Try Again.');
       setTimeout(() => setErrorMessage(null), 4000);
       return false;
+    } finally {
+      submittingRef.current = false;
     }
   }
 
   async function handleCancelRequest(requestId) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
       const token = await resolveBearer();
       const res = await fetch(`/api/commander/services/${requestId}`, {
@@ -1364,6 +1377,8 @@ export default function ServicesPage() {
       console.warn('Cancel failed:', err);
       setErrorMessage('Could Not Cancel Request. Please Try Again.');
       setTimeout(() => setErrorMessage(null), 4000);
+    } finally {
+      submittingRef.current = false;
     }
   }
 
@@ -1422,6 +1437,11 @@ export default function ServicesPage() {
               <InSeatServiceAndTransferPanel
                 venueId={activeVenueId}
                 initialRequests={requests}
+              />
+
+              <PlayerTableConciergeCard
+                venueId={activeVenueId}
+                venues={availableVenues}
               />
 
               {availableVenues.length > 0 && (
@@ -1515,6 +1535,13 @@ export default function ServicesPage() {
               defaultTableNumber={session.table_number}
               defaultSeatNumber={session.seat_number}
               initialRequests={requests}
+            />
+
+            <PlayerTableConciergeCard
+              venueId={session.venue_id}
+              venues={availableVenues}
+              defaultTableNumber={session.table_number}
+              defaultSeatNumber={session.seat_number}
             />
             {/* Active Requests + Live KDS Pipeline */}
             {activeRequests.length > 0 && (

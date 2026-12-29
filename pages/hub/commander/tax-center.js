@@ -5,6 +5,7 @@
  * Certified CSV Export, Print View, Statement Code Verifier, & Online-to-Live SAT-ARENA-* / SAT-* Vouchers
  */
 import { useState, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -28,6 +29,44 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../src/lib/commander/usePlayerLocale';
+import { tPlayer } from '../../../src/lib/commander/playerLocaleCatalog';
+
+const PlayerReceiptWalletAndVerifierCard = dynamic(
+  () => import('../../../src/components/commander/player/PlayerReceiptWalletAndVerifierCard'),
+  { ssr: false }
+);
+
+const TAX_CENTER_PRINT_CSS = `
+@media print {
+  @page { margin: 12mm; }
+  html, body, .cmd-page, .cmd-panel, .cmd-inset, header.cmd-header-full, header.cmd-header-bar {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .cmd-page *, .cmd-panel *, .cmd-inset * {
+    color: #000000 !important;
+    border-color: #999999 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .cmd-panel, .cmd-inset, [data-testid^="tracked-cash-session-row-"], [data-testid^="w2g-event-card-"], [data-testid^="satellite-voucher-card-"], [data-testid^="promo-1099-venue-row-"], [data-testid^="signed-receipt-row-"], tr {
+    border: 1px solid #999999 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  nav, footer, .cmd-back-row, .sd-header-help, .sd-header-scene-img, [data-no-print="true"], .print\\:hidden, button {
+    display: none !important;
+  }
+  [class*="overflow-"], [class*="max-h-"], .cmd-page, .cmd-panel, main {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+`;
 
 const SENSITIVE_TIN_KEYS = [
   'tin',
@@ -797,7 +836,7 @@ export function buildTaxVerifySearchParams({ year, code, statement }) {
 
 export default function PlayerTaxCenterPage() {
   const router = useRouter();
-  const { t } = usePlayerLocale();
+  const { locale, t } = usePlayerLocale();
   const tr = (key, fallback) => {
     const res = typeof t === 'function' ? t(key) : '';
     return res && res !== key ? res : fallback;
@@ -1029,6 +1068,7 @@ export default function PlayerTaxCenterPage() {
           description="Smarter.Poker Certified Annual Win/Loss Statements, W-2G Tax Records, And Satellite Vouchers"
           noindex={true}
         />
+        <style dangerouslySetInnerHTML={{ __html: TAX_CENTER_PRINT_CSS }} />
 
         <div className="cmd-page min-h-screen">
           <div className="cmd-back-row print:hidden">
@@ -1101,10 +1141,10 @@ export default function PlayerTaxCenterPage() {
                     type="button"
                     data-testid="print-cpa-statement-btn"
                     onClick={handlePrintStatement}
-                    className="cmd-btn cmd-btn-secondary px-3.5 py-2.5 text-xs font-bold flex items-center gap-1.5"
+                    className="cmd-btn cmd-btn-secondary min-h-[44px] print:hidden px-3.5 py-2.5 text-xs font-bold flex items-center gap-1.5"
                   >
-                    <Printer className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
-                    <span>Print CPA Statement</span>
+                    <Printer className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                    <span>{tPlayer('print_cpa_statement', locale)}</span>
                   </button>
                 </div>
               </div>
@@ -1835,6 +1875,11 @@ export default function PlayerTaxCenterPage() {
                 </section>
 
                 {/* Verify Any Statement Code Lookup Form */}
+                <PlayerReceiptWalletAndVerifierCard
+                  defaultVenueId={activeStatement.venues[0]?.id || null}
+                  venues={activeStatement.venues}
+                />
+
                 <section
                   className="cmd-panel p-4 sm:p-5 space-y-3 print:hidden"
                   aria-labelledby="verify-statement-code-heading"

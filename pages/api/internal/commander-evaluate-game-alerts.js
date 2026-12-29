@@ -26,6 +26,31 @@ import {
 
 export const config = { maxDuration: 30 };
 
+export const ALERT_PAGE_SIZE = 500;
+export const MAX_PAGED_ALERT_ROWS = 10_000;
+
+export async function fetchAllAlertPages(
+  buildQuery,
+  { pageSize = ALERT_PAGE_SIZE, maxRows = MAX_PAGED_ALERT_ROWS } = {}
+) {
+  const rows = [];
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const baseQuery = buildQuery();
+    const supportsRange = typeof baseQuery?.range === 'function';
+    const pageQuery = supportsRange
+      ? baseQuery.range(offset, offset + pageSize - 1)
+      : typeof baseQuery?.limit === 'function'
+        ? baseQuery.limit(pageSize)
+        : baseQuery;
+    const { data, error } = await pageQuery;
+    if (error) return { data: null, error };
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (!supportsRange || batch.length < pageSize) break;
+  }
+  return { data: rows.slice(0, maxRows), error: null };
+}
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -138,14 +163,16 @@ export default async function handler(req, res) {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
-    const { data: alerts, error: alertsErr } = await supabase
-      .from('commander_game_start_alerts')
-      .select(
-        'id, user_id, venue_id, alert_kind, game_type, stakes, min_players, friend_user_id, is_active, last_triggered_at'
-      )
-      .eq('is_active', true)
-      .order('created_at', { ascending: true })
-      .limit(500);
+    const { data: alerts, error: alertsErr } = await fetchAllAlertPages(() => {
+      const q = supabase
+        .from('commander_game_start_alerts')
+        .select(
+          'id, user_id, venue_id, alert_kind, game_type, stakes, min_players, friend_user_id, is_active, last_triggered_at'
+        )
+        .eq('is_active', true)
+        .order('created_at', { ascending: true });
+      return typeof q?.order === 'function' ? q.order('id', { ascending: true }) : q;
+    });
 
     if (alertsErr) {
       return res.status(500).json({ ok: false, error: 'Unable To Load Active Game Alerts' });
@@ -185,12 +212,13 @@ export default async function handler(req, res) {
       const batch = venueIds.slice(i, i + 100);
       if (batch.length === 0) continue;
       // in-list: bounded to 100 venues per batch
-      const { data: gamesBatch } = await supabase
-        .from('commander_games')
-        .select('id, venue_id, game_type, stakes, status, current_players, max_players')
-        .in('venue_id', batch.slice(0, 100))
-        .in('status', ['running', 'active', 'open', 'waiting', 'seating'])
-        .limit(500);
+      const { data: gamesBatch } = await fetchAllAlertPages(() =>
+        supabase
+          .from('commander_games')
+          .select('id, venue_id, game_type, stakes, status, current_players, max_players')
+          .in('venue_id', batch.slice(0, 100))
+          .in('status', ['running', 'active', 'open', 'waiting', 'seating'])
+      );
       if (Array.isArray(gamesBatch)) liveGames.push(...gamesBatch);
     }
 
@@ -202,19 +230,21 @@ export default async function handler(req, res) {
       if (batch.length === 0) continue;
       const [exclRes, memRes] = await Promise.all([
         // in-list: bounded to 100 alert subscribers per batch
-        supabase
-          .from('commander_self_exclusions')
-          .select('id, player_id, scope, venue_id, expires_at, lifted_at')
-          .in('player_id', batch.slice(0, 100))
-          .is('lifted_at', null)
-          .limit(500),
+        fetchAllAlertPages(() =>
+          supabase
+            .from('commander_self_exclusions')
+            .select('id, player_id, scope, venue_id, expires_at, lifted_at')
+            .in('player_id', batch.slice(0, 100))
+            .is('lifted_at', null)
+        ),
         // in-list: bounded to 100 alert subscribers per batch
-        supabase
-          .from('commander_members')
-          .select('user_id, venue_id, membership_status')
-          .in('user_id', batch.slice(0, 100))
-          .eq('membership_status', 'self_excluded')
-          .limit(500),
+        fetchAllAlertPages(() =>
+          supabase
+            .from('commander_members')
+            .select('user_id, venue_id, membership_status')
+            .in('user_id', batch.slice(0, 100))
+            .eq('membership_status', 'self_excluded')
+        ),
       ]);
       if (Array.isArray(exclRes?.data)) exclusions.push(...exclRes.data);
       if (Array.isArray(memRes?.data)) restrictedMemberships.push(...memRes.data);
@@ -239,12 +269,13 @@ export default async function handler(req, res) {
         const batch = liveGameIds.slice(i, i + 100);
         if (batch.length === 0) continue;
         // in-list: bounded to 100 live games per batch
-        const { data: seatsBatch } = await supabase
-          .from('commander_seats')
-          .select('game_id, player_id, status')
-          .in('game_id', batch.slice(0, 100))
-          .eq('status', 'seated')
-          .limit(500);
+        const { data: seatsBatch } = await fetchAllAlertPages(() =>
+          supabase
+            .from('commander_seats')
+            .select('game_id, player_id, status')
+            .in('game_id', batch.slice(0, 100))
+            .eq('status', 'seated')
+        );
         for (const seat of Array.isArray(seatsBatch) ? seatsBatch : []) {
           if (!seat?.game_id || !seat?.player_id) continue;
           const vKey = gameVenueById.get(String(seat.game_id));
@@ -279,7 +310,7 @@ export default async function handler(req, res) {
     let alertsUpdated = 0;
 
     if (triggered.length > 0) {
-      const notificationRows = triggered.slice(0, 500).map((t) => ({
+      const notificationRows = triggered.slice(0, MAX_PAGED_ALERT_ROWS).map((t) => ({
         user_id: t.user_id,
         type: 'commander_game_alert',
         title: t.title,
