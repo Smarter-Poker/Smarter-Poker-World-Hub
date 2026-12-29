@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import GrowthFastUnlockBar from '../GrowthFastUnlockBar';
 import { supabase } from '../../../lib/supabase';
 import { isClubArenaHref } from '../../../lib/clubArenaNav.mjs';
 import { firstTouchMetadata } from '../../../lib/acquisition/firstTouch.mjs';
@@ -2553,6 +2554,61 @@ export default function StartHomeGamePage() {
                         'Informe Seu Email Ou Celular Para Salvar Sua Estrutura, Ativar O Modo Offline E Gerar O Codigo QR Da Mesa.'
                       )}
                     </p>
+
+                    <GrowthFastUnlockBar
+                      vertical="home_games"
+                      roleType="host"
+                      lang={lang}
+                      buildExtraPayload={() => ({
+                        city: city || undefined,
+                        state: stateCode || undefined,
+                        maxSeats,
+                        landingPath: router.asPath || '/start/home-game',
+                        ...resolveGrowthAttributionUtms({
+                          query: router.query,
+                          firstTouch: firstTouchMetadata(),
+                        }),
+                        toolConfig: {
+                          players: plan.players,
+                          buyIn: plan.buyIn,
+                          durationHours,
+                          smallestChip,
+                          rebuysExpected: plan.rebuysExpected,
+                          blindLevels: plan.blindLevels,
+                          maxSeats,
+                          gameMode,
+                          cashStakes,
+                          bombPotIntervalMinutes,
+                        },
+                      })}
+                      onGeoDetected={({ city: gCity, state: gState }) => {
+                        if (gCity) setCity((prev) => prev || gCity);
+                        if (gState) setStateCode((prev) => prev || gState);
+                      }}
+                      onFastUnlocked={(data, seed) => {
+                        const nextToken = data.captureToken || '';
+                        const nextCode = data.tableCode || '';
+                        const initSecs =
+                          gameMode === 'cash'
+                            ? bombPotIntervalMinutes * 60
+                            : (plan.blindLevels[0]?.minutes || 20) * 60;
+                        setCaptureToken(nextToken);
+                        setTableCode(nextCode);
+                        if (seed.email && !email) setEmail(seed.email);
+                        if (seed.displayName && !displayName) setDisplayName(seed.displayName);
+                        setMaxSeats(plan.players);
+                        setCurrentLevelIdx(0);
+                        setSecondsLeft(initSecs);
+                        setClockUnlocked(true);
+                        if (typeof window !== 'undefined' && nextToken && nextCode) {
+                          try {
+                            window.localStorage.setItem(`sp_host_token_${nextCode}`, nextToken);
+                          } catch {
+                            /* ignore */
+                          }
+                        }
+                      }}
+                    />
 
                     {step1Error && (
                       <div

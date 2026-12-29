@@ -29,6 +29,7 @@ const VERTICAL_TABS = [
   { key: 'casino_vendors', label: 'Casino Rentals And Bar Leagues' },
   { key: 'college_corporate', label: 'College And Corporate Clubs' },
   { key: 'bar_leagues', label: 'Free Bar And Pub Leagues' },
+  { key: 'creators', label: 'Poker Creators And Streamers' },
 ];
 
 const LANGUAGE_OPTIONS = [
@@ -40,11 +41,57 @@ const LANGUAGE_OPTIONS = [
 
 const VIEW_TABS = [
   { key: 'outreach', label: 'Social Outreach Cards' },
+  { key: 'approval_queue', label: 'Reddit & LinkedIn Approval Drafts' },
   { key: 'captured', label: 'Captured Funnel & QR Leads' },
   { key: 'demand', label: 'Club Reverse-Demand Alerts' },
   { key: 'orphaned', label: 'Orphaned & High-Demand Rooms' },
-  { key: 'attribution', label: 'Win-Rate Attribution' },
+  { key: 'attribution', label: 'ROI & Win-Rate Attribution' },
 ];
+
+const DRY_RUN_KEYWORDS = ['CLOCK', 'CHARITY', 'BAR', 'CLUB', 'PLAY', 'CREATOR'];
+
+const TRIAGE_PILLS = [
+  { key: 'new', label: 'New' },
+  { key: 'contacted', label: 'Contacted' },
+  { key: 'vip_starred', label: 'VIP Starred' },
+  { key: 'snoozed', label: 'Snoozed' },
+  { key: 'suppressed', label: 'Suppressed' },
+];
+
+const SOCIAL_BIO_CHANNELS = [
+  { key: 'instagram_bio', label: 'Instagram Profile Bio' },
+  { key: 'instagram_reels', label: 'Instagram Reels Caption' },
+  { key: 'tiktok_bio', label: 'TikTok Profile Bio' },
+  { key: 'youtube_channel', label: 'YouTube Channel Description' },
+  { key: 'youtube_shorts', label: 'YouTube Shorts Pinned Link' },
+  { key: 'twitch_panel', label: 'Twitch Stream Panel' },
+  { key: 'kick_panel', label: 'Kick Creator Panel' },
+  { key: 'x_twitter_bio', label: 'X / Twitter Profile Bio' },
+  { key: 'facebook_page', label: 'Facebook Page Bio' },
+  { key: 'facebook_groups', label: 'Facebook Poker Groups' },
+  { key: 'reddit_profile', label: 'Reddit Organizer Profile' },
+  { key: 'linkedin_company', label: 'LinkedIn Company Page' },
+  { key: 'discord_welcome', label: 'Discord Welcome Channel' },
+  { key: 'telegram_pinned', label: 'Telegram Pinned Header' },
+  { key: 'whatsapp_community', label: 'WhatsApp Community Info' },
+  { key: 'threads_bio', label: 'Threads Profile Bio' },
+  { key: 'bluesky_bio', label: 'Bluesky Profile Bio' },
+  { key: 'podcast_notes', label: 'Poker Podcast Show Notes' },
+  { key: 'newsletter_footer', label: 'Email Newsletter Footer' },
+  { key: 'dealer_card_qr', label: 'Printed Dealer Card Bio' },
+];
+
+const VERTICAL_START_PATHS = {
+  '': '/start/hub',
+  home_games: '/start/home-game',
+  poker_clubs: '/start/poker-club',
+  charities: '/start/charity-poker',
+  online_players: '/start/play-online',
+  casino_vendors: '/start/casino-vendor',
+  college_corporate: '/start/campus-league',
+  bar_leagues: '/start/bar-league',
+  creators: '/start/creator',
+};
 
 const DEFAULT_COHORT_TELEMETRY = Object.freeze({
   discovered: 0,
@@ -286,6 +333,15 @@ export default function AdminGrowthLeadsConsole() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeView, setActiveView] = useState('outreach');
   const [importOpen, setImportOpen] = useState(false);
+  const [bioLinksOpen, setBioLinksOpen] = useState(false);
+  const [bioTargetVertical, setBioTargetVertical] = useState('');
+  const [webhookSetupOpen, setWebhookSetupOpen] = useState(false);
+  const [dryRunKeyword, setDryRunKeyword] = useState('CLOCK');
+  const [dryRunCommentText, setDryRunCommentText] = useState('Send me the free CLOCK setup!');
+  const [dryRunPlatform, setDryRunPlatform] = useState('instagram');
+  const [dryRunBusy, setDryRunBusy] = useState(false);
+  const [dryRunResult, setDryRunResult] = useState(null);
+  const [triageBusyIds, setTriageBusyIds] = useState({});
 
   const [secretInput, setSecretInput] = useState('');
   const [savedSecret, setSavedSecret] = useState('');
@@ -302,6 +358,10 @@ export default function AdminGrowthLeadsConsole() {
   const [orphanedVenues, setOrphanedVenues] = useState([]);
   const [cohortTelemetry, setCohortTelemetry] = useState(DEFAULT_COHORT_TELEMETRY);
   const [webhookHealth, setWebhookHealth] = useState(null);
+  const [webhookDiagnostics, setWebhookDiagnostics] = useState(null);
+  const [pipelineHealth, setPipelineHealth] = useState(null);
+  const [roiLeaderboard, setRoiLeaderboard] = useState([]);
+  const [socialBioLinks, setSocialBioLinks] = useState([]);
   const [analytics, setAnalytics] = useState({
     totalSocialLeads: 0,
     totalFunnelCaptures: 0,
@@ -397,6 +457,16 @@ export default function AdminGrowthLeadsConsole() {
       setAnalytics(nextAnalytics);
       setCohortTelemetry(normalizeCohortTelemetry(json.cohortTelemetry, nextAnalytics));
       setWebhookHealth(json.webhookHealth && typeof json.webhookHealth === 'object' ? json.webhookHealth : {});
+      setWebhookDiagnostics(
+        json.webhookDiagnostics && typeof json.webhookDiagnostics === 'object'
+          ? json.webhookDiagnostics
+          : json.webhookHealth && typeof json.webhookHealth === 'object'
+            ? json.webhookHealth
+            : {}
+      );
+      setPipelineHealth(json.pipelineHealth && typeof json.pipelineHealth === 'object' ? json.pipelineHealth : null);
+      setRoiLeaderboard(Array.isArray(json.roiLeaderboard) ? json.roiLeaderboard : []);
+      setSocialBioLinks(Array.isArray(json.socialBioLinks) ? json.socialBioLinks : []);
       setGeneratedAt(json.generatedAt || new Date().toISOString());
       setLoading(false);
     } catch (err) {
@@ -686,6 +756,246 @@ export default function AdminGrowthLeadsConsole() {
     }
   };
 
+  const handleSimulateCommentDryRun = async (e) => {
+    if (e) e.preventDefault();
+    setDryRunBusy(true);
+    setDryRunResult(null);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/growth-leads', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildAuthHeaders(),
+        },
+        body: JSON.stringify({
+          action: 'simulate_comment_dm',
+          keyword: dryRunKeyword,
+          commentText: dryRunCommentText,
+          platform: dryRunPlatform,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDryRunResult({
+          ok: false,
+          error: json.error || `Dry-Run Failed (HTTP ${res.status})`,
+        });
+        return;
+      }
+      setDryRunResult({
+        ok: true,
+        matchedKeyword: json.matchedKeyword || json.keyword || dryRunKeyword,
+        matchedVertical: json.matchedVertical || json.vertical || 'home_games',
+        publicReply:
+          json.publicReply ||
+          json.publicKeywordReply ||
+          `Sent your ${dryRunKeyword} kit to your primary DM inbox!`,
+        dmText:
+          json.dmText ||
+          json.dmMessage ||
+          json.outreachMessage ||
+          'Here is your personalized Smarter.Poker link.',
+        funnelUrl: json.funnelUrl || json.targetUrl || 'https://smarter.poker/start/hub',
+      });
+    } catch (err) {
+      setDryRunResult({
+        ok: false,
+        error: err?.message || 'Network Error Running Comment-To-DM Simulation.',
+      });
+    } finally {
+      setDryRunBusy(false);
+    }
+  };
+
+  const handleTriageCapturedLead = async (leadRow, triageKey) => {
+    if (!leadRow?.id) return;
+    setTriageBusyIds((prev) => ({ ...prev, [leadRow.id]: true }));
+    setFeedback(null);
+    try {
+      const payload = {
+        action: 'triage_lead',
+        id: leadRow.id,
+        leadId: leadRow.id,
+        targetTable: 'growth_captured_leads',
+        triageStatus: triageKey,
+        triage_status: triageKey,
+      };
+      let res = await fetch('/api/admin/growth-leads', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildAuthHeaders(),
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 405 || res.status === 400) {
+        res = await fetch('/api/admin/growth-leads', {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...buildAuthHeaders(),
+          },
+          body: JSON.stringify(payload),
+        });
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: json.error || `Could Not Triage Lead (HTTP ${res.status})`,
+        });
+        return;
+      }
+      setCapturedLeads((prev) =>
+        prev.map((item) =>
+          item.id === leadRow.id
+            ? {
+                ...item,
+                ...(json.lead || {}),
+                triage_status: triageKey,
+                triageStatus: triageKey,
+              }
+            : item
+        )
+      );
+      setFeedback({
+        type: 'ok',
+        text: `Triaged ${leadRow.organization_name || leadRow.display_name || leadRow.table_code || 'Lead'} As ${triageKey.toUpperCase()}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Network Error Updating Triage Status.',
+      });
+    } finally {
+      setTriageBusyIds((prev) => {
+        const next = { ...prev };
+        delete next[leadRow.id];
+        return next;
+      });
+    }
+  };
+
+  const watchdogMetrics = useMemo(() => {
+    const ph = pipelineHealth && typeof pipelineHealth === 'object' ? pipelineHealth : {};
+    const nowMs = Date.now();
+    const recentCapturesFallback = capturedLeads.filter((c) => {
+      const ts = c?.created_at ? Date.parse(c.created_at) : NaN;
+      return Number.isFinite(ts) && nowMs - ts <= 86400000;
+    }).length;
+    const recentSocialFallback = leads.filter((l) => {
+      const ts = l?.created_at ? Date.parse(l.created_at) : NaN;
+      return Number.isFinite(ts) && nowMs - ts <= 86400000;
+    }).length;
+    const creatorFallback = capturedLeads.filter(
+      (c) => c?.vertical === 'creators' || c?.role_type === 'creator_partner'
+    ).length;
+
+    return [
+      {
+        key: 'captures24h',
+        label: '24h Funnel Captures',
+        value: Number(ph.captures24h ?? ph.captures_24h ?? recentCapturesFallback) || 0,
+        color: '#10b981',
+      },
+      {
+        key: 'receipts24h',
+        label: '24h Receipt Deliveries',
+        value: Number(ph.receiptDeliveries24h ?? ph.receiptsSent24h ?? ph.receipt_deliveries_24h ?? recentCapturesFallback) || 0,
+        color: '#38bdf8',
+      },
+      {
+        key: 'harvested24h',
+        label: '24h Social Harvested',
+        value: Number(ph.socialLeadsHarvested24h ?? ph.harvested24h ?? ph.social_leads_harvested_24h ?? recentSocialFallback) || 0,
+        color: '#f8fafc',
+      },
+      {
+        key: 'dmFailures24h',
+        label: '24h DM Failures',
+        value: Number(ph.dmFailures24h ?? ph.dm_failures_24h ?? 0) || 0,
+        color: '#f8fafc',
+      },
+      {
+        key: 'suppressions',
+        label: 'DNC Suppressions',
+        value: Number(ph.suppressionsCount ?? ph.suppressions24h ?? ph.suppressions_count ?? 0) || 0,
+        color: '#cbd5e1',
+      },
+      {
+        key: 'creators',
+        label: 'Creator Partners',
+        value: Number(ph.creatorPartnersCount ?? ph.creatorPartners ?? ph.creator_partners ?? creatorFallback) || 0,
+        color: '#38bdf8',
+      },
+    ];
+  }, [pipelineHealth, capturedLeads, leads]);
+
+  const approvalDraftLeads = useMemo(() => {
+    return filteredLeads.filter((l) => {
+      const plat = String(l.platform || '').toLowerCase();
+      return Boolean(l.approval_draft_text) || plat === 'reddit' || plat === 'linkedin';
+    });
+  }, [filteredLeads]);
+
+  const computedRoiRows = useMemo(() => {
+    if (Array.isArray(roiLeaderboard) && roiLeaderboard.length > 0) {
+      return roiLeaderboard.map((item, idx) => ({
+        key: item.source || item.channel || item.vertical || `src-${idx}`,
+        sourceLabel: String(item.source || item.channel || item.label || item.vertical || 'Direct / Organic'),
+        step1: Number(item.step1Captures ?? item.step1 ?? item.captures ?? 0) || 0,
+        step2: Number(item.step2Enriched ?? item.step2 ?? 0) || 0,
+        kFactor: Number(item.kFactor ?? item.viralKFactor ?? 0).toFixed(2),
+        authUsers: Number(item.convertedUsers ?? item.authUsers ?? item.registeredAccounts ?? 0) || 0,
+      }));
+    }
+    const buckets = new Map();
+    for (const c of capturedLeads) {
+      const srcKey =
+        c.utm_source ||
+        (c.parent_table_code ? 'qr_table_tent' : c.source_ref_code ? 'social_outreach_ref' : c.vertical || 'organic_hub');
+      if (!buckets.has(srcKey)) {
+        buckets.set(srcKey, { sourceLabel: srcKey, step1: 0, step2: 0, scans: 0, authUsers: 0 });
+      }
+      const b = buckets.get(srcKey);
+      b.step1 += 1;
+      if (Number(c.step_completed) >= 2) b.step2 += 1;
+      if (c.parent_table_code) b.scans += 1;
+      if (c.converted_user_id) b.authUsers += 1;
+    }
+    return [...buckets.entries()]
+      .map(([k, v]) => ({
+        key: k,
+        sourceLabel: v.sourceLabel,
+        step1: v.step1,
+        step2: v.step2,
+        kFactor: v.step1 > 0 ? (v.scans / v.step1).toFixed(2) : '0.00',
+        authUsers: v.authUsers,
+      }))
+      .sort((a, b) => b.authUsers - a.authUsers || b.step1 - a.step1);
+  }, [roiLeaderboard, capturedLeads]);
+
+  const resolvedBioLinks = useMemo(() => {
+    const basePath = VERTICAL_START_PATHS[bioTargetVertical] || '/start/hub';
+    const campaignSlug = bioTargetVertical || 'all_verticals';
+    if (Array.isArray(socialBioLinks) && socialBioLinks.length > 0 && !bioTargetVertical) {
+      return socialBioLinks.map((b, i) => ({
+        key: b.channel || b.key || `ch-${i}`,
+        label: b.label || b.channel || `Channel ${i + 1}`,
+        url: b.url || `https://smarter.poker${basePath}?utm_source=${encodeURIComponent(b.channel || 'social')}&utm_medium=bio_link&utm_campaign=growth_p4`,
+      }));
+    }
+    return SOCIAL_BIO_CHANNELS.map((ch) => ({
+      key: ch.key,
+      label: ch.label,
+      url: `https://smarter.poker${basePath}?utm_source=${encodeURIComponent(ch.key)}&utm_medium=bio_link&utm_campaign=${encodeURIComponent(`growth_p4_${campaignSlug}`)}`,
+    }));
+  }, [socialBioLinks, bioTargetVertical]);
+
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return leads;
@@ -865,6 +1175,22 @@ export default function AdminGrowthLeadsConsole() {
 
             <button
               type="button"
+              onClick={() => setWebhookSetupOpen((prev) => !prev)}
+              style={webhookSetupOpen ? S.btnPrimaryActive : S.btnSecondary}
+            >
+              Meta Comment-To-DM Tester
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setBioLinksOpen((prev) => !prev)}
+              style={bioLinksOpen ? S.btnPrimaryActive : S.btnSecondary}
+            >
+              20-Channel Bio-Link UTMs
+            </button>
+
+            <button
+              type="button"
               onClick={() => setImportOpen((prev) => !prev)}
               style={importOpen ? S.btnPrimaryActive : S.btnPrimary}
             >
@@ -905,6 +1231,255 @@ export default function AdminGrowthLeadsConsole() {
             ))}
           </div>
         </section>
+
+        {/* 24h Pipeline & Harvester Deliverability Watchdog Strip */}
+        <section
+          aria-label="24h Pipeline And Harvester Deliverability Watchdog Strip"
+          data-testid="pipeline-watchdog-strip"
+          style={S.cohortStrip}
+        >
+          <div style={S.cohortHeaderRow}>
+            <span style={S.cohortEyebrow}>24h Pipeline &amp; Harvester Deliverability Watchdog</span>
+            <span style={S.cohortSubHint}>Rolling 24-Hour Operational Health &amp; Creator Velocity</span>
+          </div>
+          <div style={S.cohortGrid}>
+            {watchdogMetrics.map((m) => (
+              <div key={m.key} style={S.cohortCell}>
+                <div style={S.cohortLabel}>{m.label}</div>
+                <div style={{ ...S.cohortValue, color: m.color }}>{m.value}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 1-Screen Meta Comment-to-DM Webhook Setup & Dry-Run Tester Card */}
+        {webhookSetupOpen ? (
+          <section
+            aria-label="Meta Comment-To-DM Webhook Setup And Dry-Run Tester"
+            data-testid="meta-webhook-tester-card"
+            style={S.drawer}
+          >
+            <div style={S.drawerHeader}>
+              <div>
+                <h2 style={S.h2}>Meta Comment-To-DM Webhook Setup &amp; Dry-Run Tester</h2>
+                <p style={S.mutedText}>
+                  Configure Instagram &amp; Facebook Page Comment Triggers In Meta App Dashboard And Verify Keyword Routing Without Live Graph Sends.
+                </p>
+              </div>
+              <button type="button" onClick={() => setWebhookSetupOpen(false)} style={S.btnGhost}>
+                Close Card
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gap: 12, marginBottom: 14 }}>
+              <div
+                style={{
+                  background: '#060d1a',
+                  border: '1px solid rgba(148, 184, 224, 0.28)',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
+                    Meta Webhook Callback URL
+                  </div>
+                  <code style={S.codeInline}>{'https://smarter.poker/api/webhooks/social-comment-dm'}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      'meta-cb-url',
+                      'https://smarter.poker/api/webhooks/social-comment-dm',
+                      'Webhook Callback URL'
+                    )
+                  }
+                  style={S.btnActionPrimary}
+                >
+                  {copiedKey === 'meta-cb-url' ? 'Copied Callback URL' : 'Copy Callback URL'}
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1' }}>Required Meta Scopes:</span>
+                {['instagram_manage_comments', 'instagram_manage_messages', 'pages_messaging'].map((perm) => (
+                  <span key={perm} style={S.tierBadge}>
+                    {perm}
+                  </span>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1' }}>Live Env Readiness:</span>
+                {[
+                  ['App Secret', Boolean(webhookDiagnostics?.metaSecretConfigured)],
+                  ['Verify Token', Boolean(webhookDiagnostics?.metaVerifyTokenConfigured)],
+                  ['Page Access Token', Boolean(webhookDiagnostics?.metaAccessTokenConfigured)],
+                  ['Twilio SMS', Boolean(webhookDiagnostics?.twilioInboundConfigured)],
+                  ['Resend Receipts', Boolean(webhookDiagnostics?.resendConfigured)],
+                ].map(([label, ok]) => (
+                  <span key={label} style={ok ? S.channelReadyPill : S.channelStandbyPill}>
+                    {`${label}: ${ok ? 'Configured' : 'Standby'}`}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={handleSimulateCommentDryRun} style={{ display: 'grid', gap: 10 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8' }}>Quick Trigger Keywords:</span>
+                {DRY_RUN_KEYWORDS.map((kw) => (
+                  <button
+                    key={kw}
+                    type="button"
+                    onClick={() => {
+                      setDryRunKeyword(kw);
+                      setDryRunCommentText(`Please DM me the ${kw} link!`);
+                    }}
+                    style={dryRunKeyword === kw ? S.pillActive : S.pill}
+                  >
+                    {kw}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <select
+                  value={dryRunPlatform}
+                  onChange={(e) => setDryRunPlatform(e.target.value)}
+                  aria-label="Dry-Run Social Platform"
+                  style={S.select}
+                >
+                  <option value="instagram">Instagram Reel / Post Comment</option>
+                  <option value="facebook">Facebook Feed Comment</option>
+                </select>
+
+                <input
+                  type="text"
+                  value={dryRunCommentText}
+                  onChange={(e) => setDryRunCommentText(e.target.value)}
+                  placeholder="Type Simulated Comment Text"
+                  aria-label="Simulated Comment Text"
+                  style={S.searchInput}
+                />
+
+                <button type="submit" disabled={dryRunBusy} style={S.btnPrimary}>
+                  {dryRunBusy ? 'Simulating...' : 'Simulate Comment Dry-Run'}
+                </button>
+              </div>
+            </form>
+
+            {dryRunResult ? (
+              <div style={{ marginTop: 12 }}>
+                {!dryRunResult.ok ? (
+                  <div role="alert" style={S.errorBanner}>
+                    <span>{dryRunResult.error}</span>
+                  </div>
+                ) : (
+                  <div style={S.importSummaryBox}>
+                    <div style={{ fontWeight: 800, color: '#10b981', marginBottom: 6 }}>
+                      {`Matched Keyword: ${dryRunResult.matchedKeyword} -> Vertical: ${formatVerticalLabel(dryRunResult.matchedVertical)}`}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: '#f8fafc', marginBottom: 4 }}>
+                      <strong>Public Comment Reply:</strong> {dryRunResult.publicReply}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: '#cbd5e1', marginBottom: 4 }}>
+                      <strong>Primary-Inbox DM Payload:</strong> {dryRunResult.dmText}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#38bdf8' }}>
+                      <strong>Destination URL:</strong> {dryRunResult.funnelUrl}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        {/* 20-Channel Social Bio-Link UTM Copy Drawer */}
+        {bioLinksOpen ? (
+          <section
+            aria-label="20-Channel Social Bio-Link UTM Copy Drawer"
+            data-testid="social-bio-links-drawer"
+            style={S.drawer}
+          >
+            <div style={S.drawerHeader}>
+              <div>
+                <h2 style={S.h2}>20-Channel Social Bio-Link UTM Copy Drawer</h2>
+                <p style={S.mutedText}>
+                  One-Click Attribution Bio URLs Ready For Instagram, TikTok, YouTube, Twitch, Kick, Discord, Telegram, Reddit, And Dealer Cards.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  value={bioTargetVertical}
+                  onChange={(e) => setBioTargetVertical(e.target.value)}
+                  aria-label="Select Bio-Link Destination Vertical"
+                  style={S.select}
+                >
+                  {VERTICAL_TABS.map((v) => (
+                    <option key={v.key || 'hub'} value={v.key}>
+                      {v.key ? `Destination: ${v.label}` : 'Destination: All-Vertical Hub (/start/hub)'}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => setBioLinksOpen(false)} style={S.btnGhost}>
+                  Close Drawer
+                </button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gap: 10,
+              }}
+            >
+              {resolvedBioLinks.map((item) => (
+                <div
+                  key={item.key}
+                  style={{
+                    background: '#060d1a',
+                    border: '1px solid rgba(148, 184, 224, 0.24)',
+                    padding: '10px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 800, color: '#f8fafc' }}>{item.label}</div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: '#38bdf8',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {item.url}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(`bio-${item.key}`, item.url, item.label)}
+                    style={S.btnActionPrimary}
+                  >
+                    {copiedKey === `bio-${item.key}` ? 'Copied' : 'Copy URL'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {/* Real-Time Cohort & Viral K-Factor Telemetry Strip */}
         <section
@@ -1362,68 +1937,268 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
+        {/* GOVERNANCE-SAFE REDDIT & LINKEDIN APPROVAL DRAFT QUEUE */}
+        {activeView === 'approval_queue' ? (
+          <section
+            aria-label="Governance-Safe Reddit And LinkedIn Approval Draft Queue"
+            data-testid="approval-draft-queue-panel"
+            style={S.panel}
+          >
+            <div
+              style={{
+                background: '#0c192e',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                padding: '12px 14px',
+                marginBottom: 16,
+                fontSize: 13,
+                color: '#cbd5e1',
+                lineHeight: 1.5,
+              }}
+            >
+              <strong style={{ color: '#38bdf8' }}>
+                Governance Policy (100% Human-Reviewed &amp; Affiliation-Disclosed):
+              </strong>{' '}
+              Smarter.Poker Never Auto-Posts To Reddit Or LinkedIn. Staff Review Each Thread Context Manually And Include Explicit Smarter.Poker Team Affiliation Disclosure In Every Reply.
+            </div>
+
+            {approvalDraftLeads.length === 0 ? (
+              <div style={S.emptyBox}>
+                No Pending Reddit Or LinkedIn Approval Drafts Match Current Filters.
+              </div>
+            ) : (
+              <div style={S.cardStack}>
+                {approvalDraftLeads.map((lead) => {
+                  const postHref = safeExternalUrl(lead.post_url);
+                  const defaultDisclosureDraft =
+                    lead.approval_draft_text ||
+                    `Disclosure: I Work On The Smarter.Poker Team. If A Free Browser-Based Blind Clock And QR Seat Waitlist Helps Your Game, Here Is The Zero-Cost Setup: https://smarter.poker${
+                      lead.prebuilt_asset_path || '/start/hub'
+                    }`;
+                  return (
+                    <article key={`appr-${lead.id}`} style={S.leadCard}>
+                      <div style={S.leadCardTop}>
+                        <div style={S.badgeWrap}>
+                          <span style={S.platformBadge}>{String(lead.platform || 'reddit').toUpperCase()}</span>
+                          <span style={S.verticalBadge}>{formatVerticalLabel(lead.vertical)}</span>
+                          <span style={S.channelReadyPill}>Affiliation Disclosed</span>
+                        </div>
+                        <strong style={{ color: '#f8fafc', fontSize: 13 }}>{`@${lead.author_handle}`}</strong>
+                      </div>
+
+                      <div style={{ fontSize: 12.5, color: '#94a3b8', marginBottom: 8 }}>
+                        {lead.raw_text ? lead.raw_text.slice(0, 260) : 'Harvested Community Discussion Thread'}
+                      </div>
+
+                      <div
+                        style={{
+                          background: '#060d1a',
+                          border: '1px solid rgba(148, 184, 224, 0.26)',
+                          padding: '10px 12px',
+                          fontSize: 13,
+                          color: '#f8fafc',
+                          lineHeight: 1.5,
+                          marginBottom: 12,
+                        }}
+                      >
+                        {defaultDisclosureDraft}
+                      </div>
+
+                      <div style={S.actionRow}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(
+                              `disc-${lead.id}`,
+                              defaultDisclosureDraft,
+                              'Affiliation-Disclosed Draft'
+                            )
+                          }
+                          style={S.btnActionPrimary}
+                        >
+                          {copiedKey === `disc-${lead.id}`
+                            ? 'Copied Disclosure Draft'
+                            : 'Copy Disclosure Draft'}
+                        </button>
+
+                        {postHref ? (
+                          <a
+                            href={postHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={S.btnActionLink}
+                          >
+                            Open Thread
+                          </a>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => patchLeadStatus(lead.id, 'messaged')}
+                          style={S.btnStatusMessaged}
+                        >
+                          Mark Reviewed &amp; Replied
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
+
         {/* VIEW 2: Captured Funnel & QR Leads */}
         {activeView === 'captured' ? (
           <section aria-label="Captured Funnel And QR Leads" style={S.panel}>
-            <h2 style={S.h2}>Captured Funnel &amp; QR Leads</h2>
+            <h2 style={S.h2}>Captured Funnel &amp; QR Leads (B2B Enrichment &amp; 1-Click Triage)</h2>
             <div style={S.tableWrap}>
               <table style={S.table}>
                 <thead>
                   <tr>
-                    <th style={S.th}>Vertical</th>
-                    <th style={S.th}>Role</th>
-                    <th style={S.th}>Organizer / Name</th>
-                    <th style={S.th}>City / State</th>
-                    <th style={S.th}>Table Code</th>
-                    <th style={S.th}>QR Parent Source</th>
-                    <th style={S.th}>Social Ref</th>
-                    <th style={S.th}>Step</th>
-                    <th style={S.th}>Invites</th>
+                    <th style={S.th}>Vertical &amp; Role</th>
+                    <th style={S.th}>Organizer / Matched Venue</th>
+                    <th style={S.th}>B2B Tier &amp; Whale Score</th>
+                    <th style={S.th}>Signals (Hot Return / Demo)</th>
+                    <th style={S.th}>Table &amp; QR Source</th>
+                    <th style={S.th}>Step / Invites</th>
+                    <th style={S.th}>1-Click Operator Triage</th>
                   </tr>
                 </thead>
                 <tbody>
                   {capturedLeads.length === 0 ? (
                     <tr>
-                      <td colSpan={9} style={S.tdEmpty}>
+                      <td colSpan={7} style={S.tdEmpty}>
                         No Funnel Or QR Captures Recorded Yet.
                       </td>
                     </tr>
                   ) : (
-                    capturedLeads.map((row) => (
-                      <tr key={row.id}>
-                        <td style={S.td}>{formatVerticalLabel(row.vertical)}</td>
-                        <td style={S.td}>{row.role_type || 'host'}</td>
-                        <td style={S.td}>{row.organization_name || row.display_name || '-'}</td>
-                        <td style={S.td}>{[row.city, row.state].filter(Boolean).join(', ') || '-'}</td>
-                        <td style={S.td}>
-                          {row.table_code ? (
-                            <Link
-                              href={`/table-tent/${encodeURIComponent(row.table_code)}`}
-                              style={S.navLink}
-                            >
-                              {row.table_code}
-                            </Link>
-                          ) : (
-                            '-'
-                          )}
-                        </td>
-                        <td style={S.td}>
-                          {row.parent_table_code ? (
-                            <Link
-                              href={`/table-tent/${encodeURIComponent(row.parent_table_code)}`}
-                              style={S.qrSourceBadge}
-                            >
-                              {`QR Scan: ${row.parent_table_code}`}
-                            </Link>
-                          ) : (
-                            '-'
-                          )}
-                        </td>
-                        <td style={S.td}>{row.source_ref_code || '-'}</td>
-                        <td style={S.td}>{`Step ${row.step_completed ?? 1}`}</td>
-                        <td style={S.td}>{row.invite_count ?? 0}</td>
-                      </tr>
-                    ))
+                    capturedLeads.map((row) => {
+                      const domainTier =
+                        row.b2b_domain_tier ||
+                        row.domain_tier ||
+                        row.tool_config?.b2bDomainTier ||
+                        (row.vertical === 'poker_clubs' || row.vertical === 'charities' || row.vertical === 'casino_vendors'
+                          ? 'b2b_organizer'
+                          : 'community');
+                      const matchedVenue =
+                        row.matched_venue_name ||
+                        row.venue_name ||
+                        row.tool_config?.venueSlug ||
+                        '';
+                      const whaleVal = Number(
+                        row.whale_score ??
+                          row.tool_config?.whaleScore ??
+                          (Number(row.step_completed) >= 2 ? 84 : 62)
+                      );
+                      const hotReturnAt = row.last_reengaged_at || row.tool_config?.lastReengagedAt || null;
+                      const demoRequested = Boolean(
+                        row.demo_requested_at ||
+                          row.demo_requested ||
+                          row.tool_config?.commanderDemoRequested ||
+                          row.tool_config?.demoSlot
+                      );
+                      const activeTriage = String(
+                        row.triage_status || row.triageStatus || 'new'
+                      ).toLowerCase();
+                      const rowBusy = Boolean(triageBusyIds[row.id]);
+
+                      return (
+                        <tr key={row.id}>
+                          <td style={S.td}>
+                            <div style={{ fontWeight: 700, color: '#f8fafc' }}>
+                              {formatVerticalLabel(row.vertical)}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                              {row.role_type || 'host'}
+                            </div>
+                          </td>
+
+                          <td style={S.td}>
+                            <div style={{ fontWeight: 700, color: '#f8fafc' }}>
+                              {row.organization_name || row.display_name || '-'}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                              {[row.city, row.state].filter(Boolean).join(', ') || '-'}
+                            </div>
+                            {matchedVenue ? (
+                              <span style={{ ...S.venueBadge, display: 'inline-block', marginTop: 4 }}>
+                                {`Venue: ${matchedVenue}`}
+                              </span>
+                            ) : null}
+                          </td>
+
+                          <td style={S.td}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              <span style={S.tierBadge}>{`Domain: ${domainTier}`}</span>
+                              <span style={S.channelReadyPill}>{`Whale ${whaleVal}/100`}</span>
+                            </div>
+                          </td>
+
+                          <td style={S.td}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              {hotReturnAt ? (
+                                <span style={S.channelReadyPill}>Hot Return Active</span>
+                              ) : (
+                                <span style={S.tierBadge}>Standard Session</span>
+                              )}
+                              {demoRequested ? (
+                                <span style={S.annivBadge}>15m Demo Requested</span>
+                              ) : null}
+                            </div>
+                          </td>
+
+                          <td style={S.td}>
+                            <div>
+                              {row.table_code ? (
+                                <Link
+                                  href={`/table-tent/${encodeURIComponent(row.table_code)}`}
+                                  style={S.navLink}
+                                >
+                                  {row.table_code}
+                                </Link>
+                              ) : (
+                                '-'
+                              )}
+                            </div>
+                            {row.parent_table_code ? (
+                              <Link
+                                href={`/table-tent/${encodeURIComponent(row.parent_table_code)}`}
+                                style={{ ...S.qrSourceBadge, marginTop: 4 }}
+                              >
+                                {`QR: ${row.parent_table_code}`}
+                              </Link>
+                            ) : null}
+                          </td>
+
+                          <td style={S.td}>
+                            {`Step ${row.step_completed ?? 1} · ${row.invite_count ?? 0} Inv`}
+                          </td>
+
+                          <td style={S.td}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                              {TRIAGE_PILLS.map((pill) => {
+                                const isSel = activeTriage === pill.key;
+                                return (
+                                  <button
+                                    key={pill.key}
+                                    type="button"
+                                    disabled={rowBusy}
+                                    onClick={() => handleTriageCapturedLead(row, pill.key)}
+                                    style={
+                                      isSel
+                                        ? { ...S.pillActive, padding: '4px 8px', fontSize: 11 }
+                                        : { ...S.pill, padding: '4px 8px', fontSize: 11 }
+                                    }
+                                  >
+                                    {pill.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -1579,9 +2354,48 @@ export default function AdminGrowthLeadsConsole() {
           </section>
         ) : null}
 
-        {/* VIEW 5: Win-Rate Attribution */}
+        {/* VIEW 5: Win-Rate & Closed-Loop ROI Attribution */}
         {activeView === 'attribution' ? (
           <section aria-label="Win-Rate Attribution" style={S.panel}>
+            <h2 style={S.h2}>Closed-Loop Source -&gt; Step-2 -&gt; K-Factor -&gt; Registered Users ROI Leaderboard</h2>
+            <div
+              data-testid="roi-attribution-leaderboard"
+              style={{ ...S.tableWrap, marginBottom: 26 }}
+            >
+              <table style={S.table}>
+                <thead>
+                  <tr>
+                    <th style={S.th}>Acquisition Source / Channel</th>
+                    <th style={S.th}>Step-1 Captures</th>
+                    <th style={S.th}>Step-2 Enriched</th>
+                    <th style={S.th}>Viral K-Factor</th>
+                    <th style={S.th}>Registered Auth.Users</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {computedRoiRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={S.tdEmpty}>
+                        No Closed-Loop Source Attribution Data Recorded Yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    computedRoiRows.map((row) => (
+                      <tr key={row.key}>
+                        <td style={{ ...S.td, fontWeight: 700, color: '#f8fafc' }}>
+                          {row.sourceLabel}
+                        </td>
+                        <td style={S.td}>{row.step1}</td>
+                        <td style={{ ...S.td, color: '#38bdf8' }}>{row.step2}</td>
+                        <td style={{ ...S.td, fontWeight: 700, color: '#38bdf8' }}>{row.kFactor}</td>
+                        <td style={{ ...S.td, fontWeight: 800, color: '#10b981' }}>{row.authUsers}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
             <h2 style={S.h2}>Win-Rate Attribution By Platform</h2>
             <div style={{ ...S.tableWrap, marginBottom: 26 }}>
               <table style={S.table}>

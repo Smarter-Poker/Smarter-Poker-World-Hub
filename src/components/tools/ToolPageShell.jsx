@@ -31,6 +31,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isEmbedQuery } from '../../lib/seo/embedMode.mjs';
 import BankrollImageHeader from '../bankroll/BankrollImageHeader';
+import GrowthContextualSeoBridge from '../growth/GrowthContextualSeoBridge';
 import { toolHeaderArtFor } from '../../content/tools/toolHeaderArt.mjs';
 import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
 import styles from './ToolPageShell.module.css';
@@ -118,6 +119,9 @@ export default function ToolPageShell({
           {intro}
         </section>
         {children}
+        {!embed && !isToolsIndex && (
+          <GrowthContextualSeoBridge kind="tool" slug={slug} title={headerTitle} />
+        )}
       </main>
     </div>
   );

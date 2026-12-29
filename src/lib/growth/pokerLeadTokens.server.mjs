@@ -74,3 +74,76 @@ export function verifyGrowthUnsubscribeToken(token) {
     return null;
   }
 }
+
+const ALLOWED_TRIAGE_TABLES = new Set(['captured', 'social']);
+const ALLOWED_TRIAGE_ACTIONS = new Set(['contacted', 'vip_starred', 'snooze_7d', 'suppressed']);
+const DEFAULT_TRIAGE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function issueOwnerLeadTriageToken({
+  leadTable,
+  leadId,
+  action,
+  ttlMs = DEFAULT_TRIAGE_TTL_MS,
+} = {}) {
+  const cleanTable = String(leadTable || '').trim();
+  const cleanId = String(leadId || '').trim();
+  const cleanAction = String(action || '').trim();
+  if (
+    !ALLOWED_TRIAGE_TABLES.has(cleanTable) ||
+    !ALLOWED_TRIAGE_ACTIONS.has(cleanAction) ||
+    !cleanId ||
+    cleanId.length > 120
+  ) {
+    return null;
+  }
+  const safeTtl =
+    Number.isFinite(Number(ttlMs)) && Number(ttlMs) > 0
+      ? Math.min(90 * 24 * 60 * 60 * 1000, Math.round(Number(ttlMs)))
+      : DEFAULT_TRIAGE_TTL_MS;
+  const payloadObj = {
+    t: cleanTable,
+    id: cleanId,
+    a: cleanAction,
+    exp: Date.now() + safeTtl,
+  };
+  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const mac = crypto
+    .createHmac('sha256', getGrowthTokenSecret())
+    .update(`triage|${payload}`)
+    .digest('hex')
+    .slice(0, 40);
+  return `${payload}.${mac}`;
+}
+
+export function verifyOwnerLeadTriageToken(token) {
+  const clean = String(token || '').trim();
+  const dotIdx = clean.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const payload = clean.slice(0, dotIdx);
+  const sig = clean.slice(dotIdx + 1);
+  if (!/^[A-Za-z0-9_-]{8,600}$/.test(payload) || !/^[a-f0-9]{40}$/.test(sig)) return null;
+  const expected = crypto
+    .createHmac('sha256', getGrowthTokenSecret())
+    .update(`triage|${payload}`)
+    .digest('hex')
+    .slice(0, 40);
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!ALLOWED_TRIAGE_TABLES.has(parsed.t)) return null;
+    if (!ALLOWED_TRIAGE_ACTIONS.has(parsed.a)) return null;
+    if (typeof parsed.id !== 'string' || !parsed.id.trim() || parsed.id.length > 120) return null;
+    if (!Number.isFinite(Number(parsed.exp)) || Number(parsed.exp) <= Date.now()) return null;
+    return {
+      leadTable: parsed.t,
+      leadId: parsed.id.trim(),
+      action: parsed.a,
+      expiresAt: Number(parsed.exp),
+    };
+  } catch {
+    return null;
+  }
+}

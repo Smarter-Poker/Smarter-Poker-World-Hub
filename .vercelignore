@@ -646,3 +646,24 @@ _legacy_sql/
 /scripts/agent-*.sh
 /scripts/charity_*.py
 /scripts/bravo-*.py
+# Offline Python scrapers, OpenClaw cron workers, and Python test suites under /scripts/
+# (never imported or executed by Next.js runtime or build:vercel; /scripts/ci/measure-build-memory.py
+# lives in /scripts/ci/ and remains explicitly re-included above).
+/scripts/*.py
+/scripts/research/
+/scripts/preflop-deep/
+/scripts/product-video/
+/scripts/e2e/
+/scripts/qa/
+/scripts/render-marketplace/
+/scripts/harness/
+/scripts/ops/
+/scripts/dev/
+/scripts/release/
+/scripts/solver/
+/scripts/training-pio-v31/
+/scripts/tools/
+/scripts/migrations/
+/scripts/aeo/
+/scripts/perf/
+/scripts/utils/
