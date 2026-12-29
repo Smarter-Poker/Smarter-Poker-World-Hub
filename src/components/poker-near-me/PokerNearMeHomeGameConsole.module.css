@@ -557,3 +557,12 @@
     transition: none;
   }
 }
+
+.hostOffer {
+  display: block;
+  margin-top: 4px;
+  color: #e1efff;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  white-space: normal;
+}

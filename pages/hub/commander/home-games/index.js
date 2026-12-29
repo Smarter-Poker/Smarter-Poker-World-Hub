@@ -4,7 +4,7 @@
  * /hub/commander/home-games - Find and join home games
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import HubPageSummary from '../../../../src/components/seo/HubPageSummary';
@@ -23,6 +23,7 @@ import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../../../src/lib/h
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
+import { checkCommanderAccess, HOME_GAME_OFFER } from '../../../../src/lib/home-games/signupIntent.mjs';
 import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
@@ -30,7 +31,17 @@ import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { resolveCommanderHref } from '../../../../src/lib/commander/openClubCommander';
 
-/* Inline HomeGameCard replaced by shared GroupCard component */
+const HOME_GAMES = '/hub/commander/home-games';
+const loginFor = destination => '/auth/login?redirect=' + encodeURIComponent(destination);
+const REGISTER = '/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate';
+
+// Only a room identifier may survive sign-in. Never send an invite code,
+// arbitrary return URL or automatic membership request through login.
+function roomPath(game) {
+  const safe = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]*$/i.test(value);
+  if (safe(game?.slug)) return '/hub/home-games/'+encodeURIComponent(game.slug);
+  return safe(game?.id) ? HOME_GAMES+'/'+encodeURIComponent(game.id) : HOME_GAMES;
+}
 
 export default function PlayerHomeGamesHub() {
   const router = useRouter();
@@ -82,13 +93,33 @@ export default function PlayerHomeGamesHub() {
   const setActiveTab = (val) => setPersistedFilter('activeTab', val);
 
   const [loadError,setLoadError] = useState('');
+  const [signedOut,setSignedOut] = useState(false);
+  const [checkingHost,setCheckingHost] = useState(false);
+  const hostCheck = useRef(null);
+  const activeUser = useRef(null);
+  const resumed = useRef(false);
   const [revision,setRevision] = useState(0);
   const joinOperation = useRef(createHomeGameJoinOperation(() => crypto.randomUUID()));
   useEffect(() => {
     const {data} = supabase.auth.onAuthStateChange((_event,session) => {
+      const next = session?.user?.id || null;
+      if (activeUser.current !== next) {
+        activeUser.current = next;
+        hostCheck.current = null;
+        setCheckingHost(false);
+        setJoinCode('');
+        setShowJoinModal(false);
+        setAgeConfirmed(false);
+        setMessage(null);
+        joinOperation.current = createHomeGameJoinOperation(() => crypto.randomUUID());
+      }
       setUser(session?.user || null);
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      hostCheck.current = null;
+      activeUser.current = null;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   // Focus and realtime ask for the list again in the background. What this
@@ -105,6 +136,7 @@ export default function PlayerHomeGamesHub() {
       shownFor.current = null;
       clear();
       setLoadError('');
+      setSignedOut(false);
       setIsLoading(true);
     }
     async function refresh() {
@@ -114,10 +146,12 @@ export default function PlayerHomeGamesHub() {
         if (account && !navigator.onLine) throw readFailure({},'Offline');
         clear();
         shownFor.current = null;
-        setLoadError('Sign In To View Your Games');
+        setLoadError('');
+        setSignedOut(true);
         setIsLoading(false);
         return;
       }
+      setSignedOut(false);
       const headers = {Authorization:'Bearer '+token};
       const load = async (path,field) => {
         const res = await fetch('/api/commander/home-games/'+path,{headers,signal,cache:'no-store'});
@@ -243,24 +277,34 @@ export default function PlayerHomeGamesHub() {
   }, [games, searchQuery, filters]);
 
   const handleJoinByCode = async () => {
-    if (!joinCode.trim()) return;
+    const actor = user?.id;
+    if (!actor || !joinCode.trim() || !ageConfirmed) return;
+    const sameViewer = () => actor === activeUser.current;
     // bug-hunt-zero/B-IDX-1: re-entry guard
     if (joinInFlightRef.current) return;
     joinInFlightRef.current = true;
 
     try {
       const authUser = await ensureAuthReady(supabase);
-      if (!authUser) {
-        router.push('/auth/login?redirect=/hub/commander/home-games');
+      if (!sameViewer()) return;
+      if (!authUser || (authUser.id || authUser.user_id) !== actor) {
+        router.push(loginFor(HOME_GAMES + '?join=1'));
         return;
       }
       const token = await getFreshAccessToken();
+      if (!sameViewer()) return;
       if (!token) throw new Error('Sign In Required');
       // The database refuses a join request without the player age confirmation.
       try {
         await ensurePlayerAge(supabase, ageConfirmed);
       } catch (ageError) {
+        if (!sameViewer()) return;
         setMessage({ type: 'error', text: trustErrorMessage(ageError) || 'Confirm Your Age Before Joining.' });
+        return;
+      }
+      if (!sameViewer()) return;
+      if (token !== getAccessToken()) {
+        setMessage({type:'error',text:'Session Changed. Check Your Account And Retry.'});
         return;
       }
       const code = joinCode.trim();
@@ -271,6 +315,7 @@ export default function PlayerHomeGamesHub() {
         const payload = await res.json();
         return res.ok ? payload : {...payload,success:false};
       });
+      if (!sameViewer()) return;
       const result = homeGameJoinOutcome(data);
       const accepted = result.state==='joined' || result.state==='pending';
       setMessage({type:accepted ? 'success':'error',text:result.message});
@@ -279,15 +324,20 @@ export default function PlayerHomeGamesHub() {
         setJoinCode('');
         setRevision(n=>n+1);
       }
-    } catch (err) {
-      console.warn('Join error:', err);
+    } catch {
+      if (!sameViewer()) return;
       setMessage({ type: 'error', text: 'Unable To Verify Membership. Check My Games Before Retrying.' });
     } finally {
       // bug-hunt-zero/B-IDX-1: always clear the in-flight ref
       joinInFlightRef.current = false;
     }
-    setTimeout(() => setMessage(null), 4000);
   };
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
 
   const loadDiscoverGames = async(signal) => {
     setDiscoverLoading(true);
@@ -312,14 +362,57 @@ export default function PlayerHomeGamesHub() {
   };
 
   const handleJoinGame = async (game) => {
+    const destination = roomPath(game);
     const authUser = await ensureAuthReady(supabase);
-    if (!authUser) {
-      router.push('/auth/login?redirect=/hub/commander/home-games');
-      return;
-    }
-    if (game.slug) router.push('/hub/home-games/'+encodeURIComponent(game.slug));
-    else router.push('/hub/commander/home-games/'+encodeURIComponent(game.id));
+    router.push(authUser ? destination : loginFor(destination));
   };
+
+  const startHosting = useCallback(async (resume=false) => {
+    if (hostCheck.current) return;
+    const operation = {};
+    hostCheck.current = operation;
+    setCheckingHost(true);
+    setMessage(null);
+    try {
+      const actor = await ensureAuthReady(supabase);
+      if (hostCheck.current !== operation) return;
+      if (!actor) {
+        if (user?.id || resume) throw Error();
+        window.location.href = resolveCommanderHref(REGISTER);
+        return;
+      }
+      const token = await getFreshAccessToken();
+      if (hostCheck.current !== operation) return;
+      if (!token || activeUser.current !== (actor.id || actor.user_id)) throw Error();
+      const entitled = await checkCommanderAccess(token);
+      if (hostCheck.current !== operation) return;
+      if (token !== getAccessToken() || typeof entitled !== 'boolean') throw Error();
+      if (entitled) {
+        if (resume) await router.replace(HOME_GAMES+'/create');
+        else await router.push(HOME_GAMES+'/create');
+      } else if (resume) window.location.replace(resolveCommanderHref(REGISTER));
+      else window.location.href = resolveCommanderHref(REGISTER);
+    } catch {
+      if (hostCheck.current === operation)
+        setMessage({type:'error',text:'Unable To Check Hosting Access. Try Host Game Again.'});
+    } finally {
+      if (hostCheck.current === operation) {
+        hostCheck.current = null;
+        setCheckingHost(false);
+      }
+    }
+  }, [router,user?.id]);
+
+  useEffect(() => {
+    if (!router.isReady || !user?.id || resumed.current) return;
+    if (router.query.join === '1') {
+      resumed.current = true;
+      setShowJoinModal(true);
+    } else if (router.query.host === '1') {
+      resumed.current = true;
+      void startHosting(true);
+    }
+  },[router.isReady,router.query.join,router.query.host,user?.id,startHosting]);
 
   return (
     <CommanderPageShell>
@@ -342,7 +435,7 @@ export default function PlayerHomeGamesHub() {
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         {/* Notification Banner */}
         {message && (
-          <div className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold uppercase tracking-wide ${
+          <div role={message.type === 'error' ? 'alert' : 'status'} className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold uppercase tracking-wide ${
             message.type === 'success'
               ? 'bg-[#86DAFF]/20 border-b-2 border-[#86DAFF] text-[#86DAFF]'
               : 'bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444]'
@@ -374,7 +467,7 @@ export default function PlayerHomeGamesHub() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.location.href = resolveCommanderHref('/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                  onClick={() => startHosting()} disabled={checkingHost} aria-busy={checkingHost}
                   className="cmd-btn cmd-btn-primary"
                 >
                   <UserPlus size={18} />
@@ -382,6 +475,9 @@ export default function PlayerHomeGamesHub() {
                 </button>
               </div>
             </div>
+            <p className="mt-2 text-sm text-[#CBD5E1]">
+              {HOME_GAME_OFFER}
+            </p>
           </div>
         </header>
 
@@ -464,13 +560,17 @@ export default function PlayerHomeGamesHub() {
           <div className="flex justify-end mb-4">
             <PlayerLocaleSwitcher />
           </div>
+          {activeTab !== 'discover' && signedOut && <div className="cmd-panel p-4">
+            <p className="mb-2">Sign In To View Your Games</p>
+            <a className="cmd-btn" href="/auth/login?redirect=/hub/commander/home-games">Sign In</a>
+          </div>}
           {activeTab !== 'discover' && loadError && <div role="alert" className="cmd-panel p-4">
             {loadError} <button type="button" className="cmd-btn" onClick={()=>setRevision(n=>n+1)}>Retry</button>
             {!user && <a className="cmd-btn" href="/auth/login?redirect=/hub/commander/home-games">Sign In</a>}
           </div>}
           {activeTab !== 'discover' && stale && <p role="status" className="cmd-panel p-4">{MAY_HAVE_CHANGED}</p>}
-          {activeTab === 'my-games' && !isLoading && <PlayerSchedule userId={user?.id} events={calendarEvents} groups={games}/>}
-          {activeTab === 'calendar' ? (
+          {activeTab === 'my-games' && !signedOut && !isLoading && <PlayerSchedule userId={user?.id} events={calendarEvents} groups={games}/>}
+          {activeTab === 'calendar' ? signedOut ? null : (
             calendarLoading ? (
               <div className="cmd-panel p-12 text-center">
                 <div className="w-8 h-8 animate-spin rounded-full border-2 border-[#22D3EE] border-t-transparent mx-auto" />
@@ -534,7 +634,7 @@ export default function PlayerHomeGamesHub() {
                 />
               ))}
             </div>
-          ) : loadError && !games.length ? null : filteredGames.length === 0 ? (
+          ) : signedOut || (loadError && !games.length) ? null : filteredGames.length === 0 ? (
             <div className="cmd-panel p-12 text-center">
               <div className="cmd-icon-box mx-auto mb-4">
                 <Home className="w-8 h-8" />
@@ -562,7 +662,7 @@ export default function PlayerHomeGamesHub() {
                 </button>
               ) : (
                 <button
-                  onClick={() => window.location.href = resolveCommanderHref('/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                  onClick={() => startHosting()} disabled={checkingHost} aria-busy={checkingHost}
                   className="cmd-btn cmd-btn-primary mt-4"
                 >
                   HOST A GAME
@@ -614,8 +714,12 @@ export default function PlayerHomeGamesHub() {
               <span className="cmd-light cmd-light-br" />
               <h3 id="home-games-join-title" className="text-lg font-bold text-white mb-4 uppercase tracking-wide">{tx('hg_modal_join_title', 'Join By Invite Code')}</h3>
               <p id="home-games-join-description" className="text-sm text-[#9FB3C8] mb-4">
-                Enter The Invite Code Or Club Code Shared By The Host
+                {user?.id ? 'Enter The Invite Code Or Club Code Shared By The Host' : 'Sign In Before Entering Your Private Code.'}
               </p>
+              {!user?.id ? <div className="flex gap-2 mt-4">
+                <button type="button" ref={joinDialog.initialFocusRef} className="cmd-btn cmd-btn-primary flex-1" onClick={() => router.push(loginFor(HOME_GAMES + '?join=1'))}>Sign In</button>
+                <button type="button" className="cmd-btn cmd-btn-secondary flex-1" onClick={() => setShowJoinModal(false)}>Cancel</button>
+              </div> : <React.Fragment>
               <label htmlFor="home-games-join-code" className="sr-only">Invite Or Club Code</label>
               <input
                 ref={joinDialog.initialFocusRef}
@@ -645,6 +749,7 @@ export default function PlayerHomeGamesHub() {
                   JOIN
                 </button>
               </div>
+              </React.Fragment>}
             </div>
           </div>
         )}

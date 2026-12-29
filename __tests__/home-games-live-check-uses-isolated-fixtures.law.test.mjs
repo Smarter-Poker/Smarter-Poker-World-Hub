@@ -204,3 +204,119 @@ test('staff report exposure stops qualification before scheduling', async()=>{
   assert.ok(h.calls.includes('GET /api/admin/pnm-search-gaps?home=1'));
   assert.ok(!h.calls.some(c=>c.startsWith('POST ')));
 });
+
+test('a separate pair requires explicit setup on main and never accepts identity inputs', async () => {
+  const { isWalkthrough } = await import('../scripts/ci/home-games-qa-identity.mjs');
+  const env = { HOME_GAMES_QA_JOURNEY: '1', GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main' };
+  assert.equal(isWalkthrough({}), false);
+  assert.equal(isWalkthrough(env), true);
+  for (const change of [{ GITHUB_ACTIONS: 'false' }, { GITHUB_EVENT_NAME: 'schedule' }, { GITHUB_EVENT_NAME: 'deployment_status' },
+    { GITHUB_REF: 'refs/heads/another' }, { HOME_GAMES_QA_JOURNEY: 'another-user' }]) {
+    assert.throws(() => isWalkthrough({ ...env, ...change }));
+  }
+  const wf = readFileSync(new URL('../.github/workflows/home-games-live-check.yml', import.meta.url), 'utf8');
+  assert.match(wf, /fresh_walkthrough:\s+description:[^\n]+\s+type: boolean\s+default: false/);
+  assert.match(wf, /inputs\.fresh_walkthrough &&\s+\(!inputs\.identity_setup \|\| github\.ref != 'refs\/heads\/main'\)/);
+});
+
+test('walkthrough creates only passwordless isolated accounts, proves private enrollment, and resumes safely', async (t) => {
+  const env = { HOME_GAMES_QA_JOURNEY: '1', GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main' };
+  const saved = { ...process.env };
+  let qa;
+  try {
+    Object.assign(process.env, env);
+    // Instantiate the module separately from the scheduled fixtures above.
+    const fixtureModule = new URL('../scripts/ci/home-games-qa-identity.mjs', import.meta.url);
+    fixtureModule.searchParams.set('scenario', 'walkthrough');
+    qa = await import(fixtureModule.href);
+  } finally {
+    for (const key of Object.keys(env)) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+  const users = [];
+  const rows = { commander_home_groups: [], profiles: [], social_pages: [], commander_home_members: [] };
+  const admin = {
+    auth: { admin: {
+      listUsers: async () => ({ data: { users } }),
+      createUser: async (input) => {
+        assert.ok(!('password' in input));
+        const role = input.app_metadata.fixture_role;
+        assert.equal(input.email, `home-games-journey-${role}@probe.smarter.poker`);
+        const user = { ...input, id: marked(role).id };
+        users.push(user);
+        rows.profiles.push({ id: user.id, username: input.user_metadata.username, role: 'player', is_horse: false });
+        return { data: { user } };
+      },
+      getUserById: async (id) => ({ data: { user: users.find(user => user.id === id) } }),
+      generateLink: async ({ email }) => ({ data: { properties: { hashed_token: email } } }),
+    } },
+    from(table) {
+      let data = rows[table];
+      return {
+        select() { return this; },
+        eq(key, value) { data = data.filter(row => row[key] === value); return this; },
+        then(resolve) { resolve({ data }); },
+        maybeSingle: async () => ({ data: data[0] }),
+        upsert: async ({ email_enabled }) => {
+          assert.equal(table, 'notification_preferences');
+          assert.equal(email_enabled, false);
+          return {};
+        },
+      };
+    },
+  };
+  const anon = { auth: { verifyOtp: async ({ token_hash }) => {
+    const user = users.find(u => u.email === token_hash);
+    return { data: { session: { user, access_token: user.app_metadata.fixture_role } } };
+  } } };
+  let accepted = true;
+  const createClient = (_, __, options) => ({
+    rpc: async (name, { p_kind, p_version }) => {
+      assert.equal(name, 'hg_accept_terms');
+      assert.equal(options.global.headers.Authorization, p_kind === 'host' ? 'Bearer host' : 'Bearer player');
+      return { data: { accepted, kind: p_kind, version: p_version, acceptedAt: '2026-12-26T12:00:00Z' } };
+    },
+  });
+  const setup = () => qa.setupHomeGamesQa({ admin, anon, createClient });
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { method, headers, body, redirect } = options;
+    const route = new URL(url);
+    assert.equal(route.origin, qa.SITE_ORIGIN);
+    assert.equal(redirect, 'error');
+    requests.push([method, headers.Authorization]);
+    if (route.pathname === '/api/commander/home-games/groups') {
+      const group = { ...JSON.parse(body), owner_id: users[0].id, id: 'group', club_code: 'QA-CODE', is_active: true };
+      rows.commander_home_groups.push(group);
+      rows.social_pages.push({ linked_entity_type: 'home_group', linked_entity_id: group.id, owner_id: group.owner_id, is_public: false });
+      return Response.json({ group }, { status: 201 });
+    }
+    if (route.pathname === '/api/commander/home-games/join/QA-CODE') {
+      rows.commander_home_members.push({ user_id: users[1].id, group_id: 'group', id: 'member', role: 'member', status: 'pending' });
+      return Response.json({ group: { id: 'group' }, status: 'pending' });
+    }
+    assert.equal(route.pathname, '/api/commander/home-games/groups/group/members');
+    assert.deepEqual(JSON.parse(body), { member_id: 'member', action: 'approve' });
+    rows.commander_home_members[0].status = 'approved';
+    return Response.json({ member: rows.commander_home_members[0] });
+  });
+  const receipt = await setup();
+  assert.deepEqual(receipt.created, { host: true, player: true, group: true, membership: true });
+  assert.equal(receipt.initialMembership, 'pending');
+  assert.doesNotMatch(JSON.stringify(receipt), /QA-CODE|@|token|session/i);
+  for (const role of ['host', 'player']) assert.throws(() => qa.assertHomeGamesQaUser(marked(role), role));
+  assert.deepEqual((await setup()).created, { host: false, player: false, group: false, membership: false });
+  assert.equal(users.length, 2);
+  assert.deepEqual(requests, [['POST', 'Bearer host'], ['POST', 'Bearer player'], ['PUT', 'Bearer host']]);
+  rows.commander_home_members[0].status = 'banned';
+  await assert.rejects(setup(), /only pending/);
+  rows.social_pages[0].is_public = true;
+  await assert.rejects(setup(), /must be private/);
+  accepted = false;
+  await assert.rejects(setup(), /Terms Not Recorded/);
+  users[0].app_metadata.purpose = 'home-games-qualification';
+  await assert.rejects(setup());
+  assert.equal(requests.length, 3);
+});

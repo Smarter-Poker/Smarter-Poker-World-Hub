@@ -32,6 +32,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
+import { HOME_GAME_BENEFITS, HOME_GAME_HOST, HOME_GAME_PRICE } from '../../lib/home-games/signupIntent.mjs';
 import SmarterConversionCta from './SmarterConversionCta';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import { currentRoomLabel } from '../../lib/venueClaims.mjs';
@@ -69,7 +70,7 @@ export const HUB_PAGE_SUMMARIES = {
   'home-games': {
     heading: 'About Home Games On Smarter Poker',
     lead:
-      'Home Games Is The Smarter Poker Directory Of Private Home Poker Games. Find Games Near You By State And City, See The Stakes, Format And Schedule A Host Has Published, Ask To Join, And Host Your Own Game With A Public Page Players Can Find. Home Games Are Free To List And Free To Join: Smarter Poker Takes No Rake And Handles No Money.',
+      'Home Games Is The Smarter Poker Directory Of Private Home Poker Games. Find Games Near You By State And City, See The Stakes, Format And Schedule A Host Has Published, Ask To Join, And Host Your Own Game With A Public Page Players Can Find. Browsing Is Free. Hosting Requires A Club Commander Plan. Contact The Host Directly For The Address.',
     links: [
       { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby', text: 'Live Poker Rooms, Card Rooms And Casinos By State And City.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Take The Game Online In A Private Club With Chips And Hand Histories.' },
@@ -394,7 +395,7 @@ export const HUB_PAGE_SUMMARIES = {
   'commander-home-games': {
     heading: 'About Home Games On Club Commander',
     lead:
-      'Recurring Private Games Run On The Same Rails As A Card Room: An Invite List, Reserved Seats Up To The Table Limit, A Waitlist When The Table Is Full, And A Schedule Of The Games Coming Up. A Host Publishes The Stakes, Format And Schedule Once, And Players Join From Their Phones Instead Of A Group Chat. Hosting Is Free, And Smarter Poker Takes No Rake And Handles No Money.',
+      'Recurring Private Games Run On The Same Rails As A Card Room: An Invite List, Reserved Seats Up To The Table Limit, A Waitlist When The Table Is Full, And A Schedule Of The Games Coming Up. A Host Publishes The Stakes, Format And Schedule Once, And Players Join From Their Phones Instead Of A Group Chat. A Player Account Is Free. Hosting Requires A Club Commander Plan. Players Contact The Host Directly For The Address.',
     links: [
       { name: 'Home Games Directory', href: '/hub/home-games', text: 'Find A Public Home Game Near You By State And City.' },
       { name: 'Live Poker Rooms', href: '/hub/commander/venues', text: 'Venues Running The Same Software For Their Public Games.' },
@@ -1754,21 +1755,38 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         </Heading>
         <p className="sd-hub-summary__lead">{entry.lead}</p>
       </div>
-      <SmarterScheduleAlertBar
-        variant="daily"
-        label={entry.heading || 'Smarter.Poker Hub'}
-        redirectPath={safeRedirectPath}
-      />
-      <SmarterConversionCta
-        compact
-        eyebrow="Free Smarter.Poker Account"
-        title={isDiscovery ? 'Save Your Poker Rooms' : 'Save Progress, Track Sessions & Try 107 GTO Games'}
-        description={isDiscovery ? 'Keep Your Favorite Venues And Trip Plans Together Across Devices.' : 'Create Your Free Account In Seconds To Save Custom Ranges, Bookmark Live Poker Rooms, Track Your Bankroll, And Earn Daily Rewards.'}
-        primaryLabel="Create Free Account"
-        primaryHref={`/auth/signup?redirect=${encodeURIComponent(safeRedirectPath)}&src=hub-summary`}
-        secondaryLabel="Sign In"
-        secondaryHref="/auth/login"
-      />
+      {page === 'home-games' || page === 'commander-home-games' ? (
+        <SmarterConversionCta
+          compact
+          context="home-game-host"
+          eyebrow="Club Commander"
+          title="Host A Home Game"
+          description={HOME_GAME_PRICE}
+          highlights={HOME_GAME_BENEFITS}
+          primaryLabel="Create Free Account"
+          redirectPath={HOME_GAME_HOST}
+          secondaryLabel="Sign In"
+          secondaryHref={`/auth/login?redirect=${encodeURIComponent(HOME_GAME_HOST)}`}
+        />
+      ) : (
+        <>
+          <SmarterScheduleAlertBar
+            variant="daily"
+            label={entry.heading || 'Smarter.Poker Hub'}
+            redirectPath={safeRedirectPath}
+          />
+          <SmarterConversionCta
+            compact
+            eyebrow="Free Smarter.Poker Account"
+            title={isDiscovery ? 'Save Your Poker Rooms' : 'Save Progress, Track Sessions & Try 107 GTO Games'}
+            description={isDiscovery ? 'Keep Your Favorite Venues And Trip Plans Together Across Devices.' : 'Create Your Free Account In Seconds To Save Custom Ranges, Bookmark Live Poker Rooms, Track Your Bankroll, And Earn Daily Rewards.'}
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=${encodeURIComponent(safeRedirectPath)}&src=hub-summary`}
+            secondaryLabel="Sign In"
+            secondaryHref="/auth/login"
+          />
+        </>
+      )}
       <ul className="sd-hub-summary__list">
         {entry.links.map((link) => (
           <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile`}>

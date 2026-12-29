@@ -15,15 +15,10 @@
 //       via getAccessToken() from src/lib/authUtils). Falls back to 200 +
 //       hasAccess:false on any error so the client never sees a 5xx.
 
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY,
-  { auth: { persistSession: false, autoRefreshToken: false } }
-);
+import { getSupabaseAdmin } from '../../lib/supabaseAdmin';
 
 const NO_ACCESS = Object.freeze({
+  confirmed: false,
   hasAccess: false,
   isClubOwner: false,
   hasSubscription: false,
@@ -53,6 +48,7 @@ export default async function handler(req, res) {
       return res.status(200).json(NO_ACCESS);
     }
 
+    const supabaseAdmin = getSupabaseAdmin();
     // Validate the Bearer token via Supabase Auth.
     const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token);
     if (userErr || !userData?.user?.id) {
@@ -71,7 +67,8 @@ export default async function handler(req, res) {
       return res.status(200).json(NO_ACCESS);
     }
 
-    return res.status(200).json(data || NO_ACCESS);
+    if (typeof data?.hasAccess !== 'boolean') return res.status(200).json(NO_ACCESS);
+    return res.status(200).json({ ...data, confirmed: true });
   } catch (err) {
     console.error('[check-access] handler error:', err);
     return res.status(200).json(NO_ACCESS);

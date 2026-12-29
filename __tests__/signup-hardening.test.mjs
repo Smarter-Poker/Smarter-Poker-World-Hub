@@ -261,6 +261,9 @@ test('the verification screen passes the fresh six digits to Auth and renders re
     const ts = require('typescript');
     const React = require('react');
     const { create, act } = require('react-test-renderer');
+    const signupIntent = await import('../src/lib/home-games/signupIntent.mjs');
+    const referralEntry = await import('../src/lib/signupReferralEntry.mjs');
+    const query = {};
     const submitted = [];
     const redirects = [];
     const invitedClub = '/hub/club-arena/invite/shark-club?ref=1&i=ZG9YGMZ';
@@ -280,7 +283,9 @@ test('the verification screen passes the fresh six digits to Auth and renders re
             ) };
             if (name === 'react/jsx-runtime' || name === 'lucide-react') return require(name);
             if (name.endsWith('/useSignupReferral')) return { default: () => ({ hasInput: false, field: null, clearDraft() {} }) };
-            if (name === 'next/router') return { useRouter: () => ({ query: {} }) };
+            if (name === 'next/router') return { useRouter: () => ({ query }) };
+            if (name.endsWith('/signupIntent.mjs')) return signupIntent;
+            if (name.endsWith('/signupReferralEntry.mjs')) return referralEntry;
             if (name.endsWith('/CinematicIntro')) return { useSignInOpening: () => ({ beginOpening: () => Promise.resolve(), cancelOpening() {}, OpeningComponent: null }) };
             if (name.endsWith('/SEOHead') || name.endsWith('/ExistingAccountDialog') || name.endsWith('/AuthEntryChoices')) return { default: () => null };
             if (name.endsWith('/firstTouch.mjs')) return { firstTouchMetadata: () => ({}), beginOAuthAttribution: () => null, withAttributionNonce: (url) => url };
@@ -327,6 +332,20 @@ test('the verification screen passes the fresh six digits to Auth and renders re
     assert.equal(destination.searchParams.get('welcome'), '1');
     assert.equal(destination.searchParams.get('next'), invitedClub);
     await act(async () => { tree.unmount(); });
+
+    // Same stored club, but only a fresh link may override the game return.
+    query.redirect = signupIntent.HOME_GAME_HOST;
+    for (const invite of [null, 'ZG9YGMZ']) {
+        query.invite = invite;
+        await act(async () => { tree = create(React.createElement(module.exports.default)); });
+        await act(async () => { input().props.onChange({ target: { value: '126235' } }); });
+        await act(async () => { await submit(); });
+        const next = new URL(redirects.at(-1), 'https://example.invalid');
+        assert.equal(next.pathname, '/hub/verify-phone');
+        assert.equal(next.searchParams.get('next'), invite ? invitedClub : query.redirect);
+        await act(async () => { tree.unmount(); });
+    }
+    assert.equal(redirects.length, 3);
 });
 
 test('Auth duplicate responses are recovered without treating unrelated database errors as an existing account', async () => {
