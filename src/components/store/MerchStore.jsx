@@ -1,5 +1,5 @@
 import { sortMerch } from '../../lib/store/sortMerch.mjs';
-import { alternateMerchPhoto, isApprovedMerch, signatureMerch } from '../../data/signatureMerch.mjs';
+import { alternateMerchPhoto, isApprovedMerch, signatureMerch, teeChoice, teeColors } from '../../data/signatureMerch.mjs';
 import { formatStoreUsd } from '../../lib/store/wholeDollarPrice.mjs';
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -325,6 +325,103 @@ function PhotoPicker({ item, alternate, showAlternate, select }) {
   );
 }
 
+// Draw the selected garment and ink together. Original provider views remain available separately.
+function TeeStudio({ item }) {
+  const [fit, setFit] = useState('Classic');
+  const [color, setColor] = useState('Black');
+  const [failed, setFailed] = useState(false);
+  const ref = useRef(null);
+  const choice = useMemo(() => teeChoice(item.key, fit, color), [item.key, fit, color]);
+  useEffect(() => {
+    if (!choice || !ref.current) return;
+    const image = new Image();
+    const canvas = ref.current;
+    const { rgb, art, light } = choice;
+    const dry = fit === 'Dry Fit';
+    let active = true;
+    image.onload = () => {
+      if (!active) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { setFailed(true); return; }
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 440;
+      const brush = tile.getContext('2d', { willReadFrequently: true });
+      if (!brush) { setFailed(true); return; }
+      function draw(index, garment = false) {
+        brush.clearRect(0, 0, 440, 440);
+        brush.drawImage(image, index % 7 * 440, Math.floor(index / 7) * 440, 440, 440, 0, 0, 440, 440);
+        const frame = brush.getImageData(0, 0, 440, 440);
+        const pixels = frame.data;
+        const lettering = index === 40 || /-(f2[1-8]|a0[12356])$/.test(item.key);
+        for (let p = 0; p < pixels.length; p += 4) {
+          if (!pixels[p + 3]) continue;
+          if (garment) {
+            const shade = (pixels[p] - 122) / 122;
+            for (let j = 0; j < 3; j++) {
+              pixels[p + j] = rgb[j] + shade * (shade < 0 ? rgb[j] : (255 - rgb[j]) * .65);
+            }
+          } else if (index === 40 || (lettering && Math.abs(pixels[p] - pixels[p+2]) < 32)) {
+            const ink = light ? 13 : 252;
+            pixels[p] = ink; pixels[p+1] = ink; pixels[p+2] = light ? 26 : 255;
+          }
+        }
+        brush.putImageData(frame, 0, 0);
+        return tile;
+      }
+      ctx.clearRect(0, 0, 620, 620);
+      ctx.drawImage(draw(dry ? 39 : 38, true), 0, 0, 620, 620);
+      ctx.save();
+      ctx.shadowColor = light ? '#071327' : '#bfdfff';
+      ctx.shadowBlur = 2;
+      const width = fit === 'Oversized' ? 195 : dry ? 206 : 223;
+      ctx.drawImage(draw(art), 310 - width / 2, art === 40 ? 70 : 103, width, width);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(122, dry ? 214 : 192);
+      ctx.rotate(.38);
+      ctx.drawImage(draw(40), -32, -32, 64, 64);
+      ctx.restore();
+      setFailed(false);
+    };
+    image.onerror = () => { if (active) setFailed(true); };
+    image.src = '/images/merch/printful/tee-studio.webp';
+    return () => { active = false; };
+  }, [item.key, fit, choice]);
+  if (!choice) return null;
+  return (
+    <div className={merchStyles.teeStudio}>
+      <div className={merchStyles.teeFits} role="group" aria-label="Shirt Style">
+        {Object.keys(teeColors).map(style => (
+          <button type="button" key={style} aria-pressed={style === fit}
+            className={merchStyles.categoryControl}
+            onClick={() => {
+              setFit(style);
+              const match = Object.keys(teeColors[style]).find(name => name.replace(/^Faded /, '') === color.replace(/^Faded /, ''));
+              setColor(match || (style === 'Oversized' ? 'Faded Black' : 'Black'));
+            }}>{style}</button>
+        ))}
+      </div>
+      <canvas ref={ref} width="620" height="620" role="img" hidden={failed}
+        aria-label={item.name + ' on ' + color + ' · ' + fit} />
+      {failed && <p role="alert">Color Preview Unavailable. Select Original To See The Printful Photos.</p>}
+      <label>Shirt Color
+        <select value={color} onChange={event => setColor(event.target.value)} className={merchStyles.sortSelect}>
+          {Object.keys(teeColors[fit]).map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <div className={merchStyles.swatches} role="group" aria-label="Fabric Colors">
+        {Object.entries(teeColors[fit]).map(([name, hex]) => (
+          <button key={name} type="button" aria-label={name} title={name} aria-pressed={color === name}
+            style={{ '--fabric': hex }} onClick={() => setColor(name)} />
+        ))}
+      </div>
+      <p>{fit === 'Dry Fit' ? 'A4 N3142 · Moisture-wicking polyester · DTF print' : fit === 'Oversized' ? 'AS Colour 5082 · Faded cotton' : 'Bella + Canvas 3001 · Jersey'}
+        {' · '}{choice.light ? 'Dark' : 'White'} Sleeve Lettering{choice.unavailable ? ' · Out Of Stock' : ''}</p>
+      <p>Color Simulation Only. Fit, Print Size And Shade May Vary. Original Shows The Printful Mockup.</p>
+    </div>
+  );
+}
+
 function PreviewTile({ item, open }) {
   const alternate = alternateMerchPhoto(item);
   const [showAlternate, select] = useState(false);
@@ -338,22 +435,31 @@ function PreviewTile({ item, open }) {
         <strong>{item.name}</strong>
       </button>
       <PhotoPicker item={item} alternate={alternate} showAlternate={showAlternate} select={select} />
+      {teeChoice(item.key, 'Classic', 'Black') && (
+        <button type="button" className={merchStyles.teeOpen} aria-haspopup="dialog"
+          aria-label={'Colors and Dry Fit for ' + item.name} onClick={() => open(false, true)}>
+          Colors &amp; Dry Fit
+        </button>
+      )}
     </div>
   );
 }
 
 function PreviewCollection({ items }) {
+  const [studio, setStudio] = useState(false);
   const [showAlternate, select] = useState(false);
   const dialog = useRef(null);
   const [index, setIndex] = useState(0);
   const current = items[index] || items[0];
   const alternate = alternateMerchPhoto(current);
+  const tee = teeChoice(current.key, 'Classic', 'Black');
   const heading = useId();
   return (
     <>
       <div className={merchStyles.previewGrid}>
         {items.map((item, position) => (
-          <PreviewTile key={item.key} item={item} open={(selectedAlternate) => {
+          <PreviewTile key={item.key} item={item} open={(selectedAlternate, customize = false) => {
+            setStudio(customize);
             setIndex(position);
             select(selectedAlternate);
             dialog.current.showModal();
@@ -367,12 +473,24 @@ function PreviewCollection({ items }) {
             onClick={() => dialog.current.close()}>Close</button>
         </div>
         <div aria-live="polite">
+          {tee && (
+            <div className={merchStyles.teeFits} role="group" aria-label="Preview Mode">
+              <button type="button" className={merchStyles.categoryControl} aria-pressed={!studio}
+                onClick={() => setStudio(false)}>Original</button>
+              <button type="button" className={merchStyles.categoryControl} aria-pressed={studio}
+                onClick={() => setStudio(true)}>Colors &amp; Dry Fit</button>
+            </div>
+          )}
+          {studio && tee ? <TeeStudio item={current} /> : <>
           <img src={showAlternate && alternate ? alternate.image : current.image}
             loading="lazy" alt={`${current.name}${showAlternate && alternate ? ' · ' + alternate.label : ''}`} />
           <PhotoPicker item={current} alternate={alternate} showAlternate={showAlternate} select={select} />
+          </>}
           <h4 id={heading}>{current.name}</h4>
+          {studio && tee ? <strong>Color Preview · Not For Sale</strong> : <>
           <p>{current.description}</p>
           <strong>{usd(current.launchUsd)} · Coming Soon · Not For Sale</strong>
+          </>}
         </div>
         {items.length > 1 && <div className={merchStyles.viewerBar}>
           {['Previous', 'Next'].map((label, direction) => (

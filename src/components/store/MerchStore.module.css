@@ -1375,3 +1375,65 @@
   line-height: 1.12;
   white-space: normal;
 }
+
+.teeOpen, .teeFits button {
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #f9fcff;
+}
+
+.storefront .teeOpen {
+  margin: 8px 8px 0;
+  border: 1px solid #659acb;
+  border-radius: 0;
+  background: #0d233e;
+  box-shadow: inset 0 1px 2px #c2ebff66, 0 3px 6px #0006;
+  font-size: clamp(13px, 2vw, 16px);
+}
+
+.teeFits {
+  display: flex;
+  gap: 6px;
+  margin: 6px auto;
+}
+.teeFits button { flex: 1; padding: 5px; }
+.storefront .teeFits button[aria-pressed="true"] {
+  background: #074ca7;
+  border-color: #8ad7ff;
+  box-shadow: inset 0 1px 4px #b4ecff, 0 0 8px #007bff66;
+}
+
+.teeStudio canvas {
+  width: min(100%, 40dvh);
+  height: auto;
+  margin: auto;
+  background: #182e45;
+}
+.teeStudio canvas:not([hidden]) { display: block; }
+.teeStudio label { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+.teeStudio select { flex: 1; min-width: 0; width: 100%; max-width: 100%; }
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px,1fr));
+  gap: 3px;
+  max-height: 144px;
+  overflow: auto;
+  margin: 8px 0;
+  padding: 3px;
+  scrollbar-color: #65adff #07172d;
+}
+.storefront .swatches button {
+  background: var(--fabric);
+  border-radius: 50%;
+  height: 39px;
+  width: 39px;
+  align-self: center;
+  justify-self: center;
+  border: 1px solid #97b7d4;
+  box-shadow: inset 1px 2px 4px #ffffff4a, inset -2px -3px 6px #0005;
+  margin: 3px;
+  cursor: pointer;
+}
+.swatches button[aria-pressed="true"] { outline: 3px solid #38bbff; outline-offset: 1px; }
+.swatches button:focus-visible, .teeOpen:focus-visible, .teeFits button:focus-visible { outline: 2px solid var(--sd-ice) !important; outline-offset: 2px; }

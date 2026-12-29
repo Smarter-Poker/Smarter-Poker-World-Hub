@@ -646,3 +646,18 @@ _legacy_sql/
 /scripts/agent-*.sh
 /scripts/charity_*.py
 /scripts/bravo-*.py
+# Offline artwork preparation and logo collection only.
+/scripts/art/crop-pnm-console-sheet.py
+/scripts/art/seat-pnm-console-crest.py
+/scripts/clean_icons_opencv.py
+/scripts/clean_tablet_icons.py
+/scripts/composite_icons_perfect.py
+/scripts/download_tour_logos.py
+/scripts/enrich_venue_logos.py
+/scripts/fix_icons_perfect.py
+/scripts/generate_series_logos.py
+/scripts/rembg-trivia.py
+/scripts/remove-avatar-backgrounds.py
+/scripts/scrape-venue-logos-v2.py
+/scripts/scrape-venue-logos.py
+/scripts/venue-logo-scraper.py
