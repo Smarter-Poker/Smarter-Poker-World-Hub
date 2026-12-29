@@ -570,3 +570,54 @@ describe('game readiness and late seat recovery',()=>{
     }finally{await view.close();}
   });
 });
+
+test("tonight's sheet separates confirmed seats, guests, waiting players and the approved host pool",async()=>{
+  const game={id:'night',title:'Friday',scheduled_date:'2031-01-02',status:'scheduled'};
+  const counts={yes:2,waiting:1,max:2,checked:0};
+  const data={ok:true,can_manage:true,waitlist:[{user_id:'b',name:'Blair'}],confirmed:[{is_confirmed:true,id:'r',user_id:'a',name:'Avery',bringing_guests:1,guest_names:['Sam']}],
+    offers:[{id:'q',user_id:'b',name:'Blair',status:'waiting'}]};
+  let fail=false;
+  const env=world({server:({rpc})=>rpc==='hg_waitlist_offer'
+    ? fail?{status:403,body:{message:'Denied'}}:{status:200,body:data}
+    :{status:200,body:{ok:true,items:[]}}});
+  let copied='';
+  const Tools=load('src/components/home-games/GameNightPhase3Tools.jsx',env,{
+    clipboard:{safeCopyToClipboard:async value=>{copied=value;return false;}},
+  }).default;
+  const props={gameId:game.id,groupId:'room',game,canManage:true,board:'/hub/home-games/friday',
+    row:{game:game.id,staff:true,counts,zone:'America/Chicago'},
+    members:[{user_id:'c',status:'approved',display_name:'CoHost'},{user_id:'d',status:'pending',display_name:'Pending'}]};
+  const view=await mount(Tools,props,env);
+  const click=label=>view.do(()=>view.button(label).props.onClick());
+  try{
+    await click('Draw Random Seats');
+    await click('Copy Tonight');
+    assert.match(copied,/CONFIRMED SEATS:[\s\S]*Avery/);
+    assert.match(copied,/Seat \d+: Sam/);
+    assert.match(copied,/WAITLIST:\s+#1: Blair/);
+    assert.doesNotMatch(copied,/CoHost|Pending/);
+    assert.equal(view.root.findByType('textarea').props.value,copied);
+    assert.match(view.text(),/CoHost/);
+    assert.doesNotMatch(view.text(),/Pending|Fill Rescue Draft/);
+    await click('Copy SMS');
+    assert.match(copied,/\/hub\/home-games\/friday\?seatEvent=night/);
+    await click('Try Dry-Run');
+    await click('Draw Random Seats');
+    await click('Copy Tonight');
+    assert.match(copied,/Demo/);
+    assert.doesNotMatch(copied,/Avery|Blair|Sam/);
+    fail=true;
+    await click('Exit Dry-Run');
+    assert.equal(view.button('Copy Tonight').props.disabled,true);
+    assert.doesNotMatch(view.text(),/Demo|Avery|Blair/);
+    fail=false;
+    await click('Refresh Roster');
+    assert.equal(view.button('Copy Tonight').props.disabled,false);
+    await click('Copy Tonight');
+    assert.doesNotMatch(copied,/Demo/);
+    fail=true;
+    await click('Refresh Seat Offers');
+    assert.match(view.text(),/unavailable/i);
+    assert.equal(view.button('Copy Tonight').props.disabled,true);
+  }finally{await view.close();}
+});

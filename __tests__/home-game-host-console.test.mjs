@@ -578,3 +578,32 @@ test('repeated approvals submit once and a lost receipt rechecks the roster with
   assert.match(text(view),/Change Not Confirmed/);
   await act(async()=>view.unmount());
 });
+
+test('host deadlines follow room time, including changes of offset and day', () => {
+  const {registrationDeadline, eventProblem} = libs.hostSchedule;
+  const draft = { scheduled_date:'2030-03-10', scheduled_time:'03:30', cutoff_hours:2,
+    game_type:'nlhe', max_players:9, min_players:2 };
+  const zone = 'America/Chicago';
+  assert.equal(registrationDeadline(draft,zone),'2030-03-10T06:30:00.000Z');
+  assert.equal(registrationDeadline({...draft,scheduled_time:'02:30'},zone),null);
+  assert.equal(registrationDeadline({...draft,scheduled_date:'2030-11-03',scheduled_time:'02:30'},zone),'2030-11-03T06:30:00.000Z');
+  assert.match(eventProblem(draft,zone,Date.parse('2030-03-10T06:30Z')), /Deadline Has Passed/);
+  for (const cutoff_hours of ['1.2',-1,169,'abc'])
+    assert.match(eventProblem({...draft,cutoff_hours},zone,0),/Cutoff Hours/);
+  for (const cutoff_hours of [0,'',undefined]) assert.equal(registrationDeadline({...draft,cutoff_hours},zone),null);
+});
+
+test('host sees the local cutoff, sends the exact instant and verifies the saved deadline', async () => {
+  for (const matches of [true,false]) {
+    const deadline = '2036-07-16T00:00:00Z';
+    const editor = await scheduleDialog(answer(201,{event:{id:GROUP,group_id:GROUP,
+      scheduled_date:'2036-07-15',start_time:'19:00',max_players:9,rsvp_closes_at:matches ? deadline : null}}));
+    editor.change('schedule-home-game-date','2036-07-15');
+    editor.change('schedule-cutoff-hours','2');
+    assert.match(text(editor.view),/RSVPs Close.*5:00 PM/);
+    await act(async () => { await editor.submit(); });
+    assert.equal(Date.parse(JSON.parse(editor.requests[0].init.body).rsvp_closes_at),Date.parse(deadline));
+    assert.equal(editor.saved.length,Number(matches));
+    if (!matches) assert.match(text(editor.view),/Saving Is Unconfirmed/);
+  }
+});

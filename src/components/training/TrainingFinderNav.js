@@ -1,18 +1,18 @@
 import styles from './TrainingFinder.module.css';
 
 const destinations = [
-  ['home', 'Home'], ['games', 'All Games'], ['tools', 'Tools'],
-  ['plan', 'Study Plan'], ['progress', 'Progress'],
+  ['home', 'Train'], ['learn', 'Learn'], ['progress', 'Progress'],
 ];
 
 export default function TrainingFinderNav({ tab, onTab }) {
+  const section = tab === 'games' ? 'home' : ['plan', 'tools'].includes(tab) ? 'learn' : tab;
   return (
     <nav className={styles.menu} aria-label="Training Games Menu">
       {destinations.map(([id, label]) => (
         <a
           key={id}
           href={id === 'home' ? '/hub/training' : `/hub/training?tab=${id}`}
-          aria-current={tab === id ? 'page' : undefined}
+          aria-current={section === id ? (tab === id ? 'page' : 'location') : undefined}
           onClick={(event) => {
             if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
             event.preventDefault();

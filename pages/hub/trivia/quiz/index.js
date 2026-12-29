@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import NextStepSessionChain from '../../../../src/components/seo/NextStepSessionChain';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -43,7 +44,7 @@ export async function getServerSideProps({ req, query, res }) {
         return { props: {} };
     }
 
-    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true, req });
     const topics = allTopics.map((entry) => ({
         slug: entry.slug,
         title: entry.title,
@@ -727,6 +728,15 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                             </Link>
                         </div>
                     </section>
+                    <NextStepSessionChain
+                        heading="Keep Testing Your Poker IQ On Smarter.Poker"
+                        steps={[
+                            { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+                            { href: '/tools/poker-odds-calculator', label: 'Multiway Poker Odds Calculator' },
+                            { href: '/freerolls', label: '5 Free Daily Poker Freerolls' },
+                            { href: '/auth/signup?redirect=/hub/trivia/quiz&src=session-chain', label: 'Free Account + 500 Diamonds' },
+                        ]}
+                    />
                 </div>
             </main>
             {offlineRunnerTopic ? (() => {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "name": "Smarter.Poker Quantitative Poker & GTO Intelligence Agent",
-  "description": "Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, 85 MCP tools, 44 streamer bot commands, 500+ live cardroom directory, public charity & bar poker events directory, creator & streamer affiliate kit, bilingual ES/PT hubs, and TDA floor rules agent.",
+  "description": "Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, 86 MCP tools, 44 streamer bot commands, 500+ live cardroom directory, public charity & bar poker events directory, live poker league season standings & iframe embed kit, creator & streamer affiliate kit, ?format=md Markdown twins across /start/*, /charity & /league/[code], bilingual ES/PT hubs, and TDA floor rules agent.",
   "version": "2.2.0",
   "packageVersion": "1.0.8",
   "url": "https://smarter.poker/api/mcp",
@@ -19,7 +19,7 @@
     "streaming": false,
     "pushNotifications": false,
     "stateTransitionHistory": false,
-    "mcpTools": 85,
+    "mcpTools": 86,
     "mcpPrompts": 14,
     "mcpResources": 24,
     "interactiveCalculators": 52,
@@ -75,7 +75,16 @@
     "https://smarter.poker/es/herramientas-poker",
     "https://smarter.poker/pt/ferramentas-poker",
     "https://smarter.poker/charity",
-    "https://smarter.poker/start/creator"
+    "https://smarter.poker/charity?format=md",
+    "https://smarter.poker/start/hub",
+    "https://smarter.poker/start/hub?format=md",
+    "https://smarter.poker/start/bar-league",
+    "https://smarter.poker/start/bar-league?format=md",
+    "https://smarter.poker/start/creator",
+    "https://smarter.poker/start/creator?format=md",
+    "https://smarter.poker/league/BL-SEASON",
+    "https://smarter.poker/league/BL-SEASON?format=md",
+    "https://smarter.poker/embed/league-standings?code=BL-SEASON"
   ],
   "skills": [
     {

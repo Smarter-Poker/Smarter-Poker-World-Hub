@@ -1,16 +1,49 @@
 import React from 'react';
 import Link from 'next/link';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+import { openQuickSignup } from './SmarterQuickSignupSheet';
 
 /**
  * Lightweight, zero-CLS, self-styled Next-Step Session Chaining strip
  * (zero inline style objects, works on both ToolPageShell and standalone pages)
- * to turn single-page organic visits into multi-page high-dwell sessions.
+ * to turn single-page organic visits into multi-page high-dwell sessions
+ * with funnel telemetry and instant in-page Quick-Signup on /auth/signup CTAs.
  */
 export default function NextStepSessionChain({
   heading = 'Recommended Next Step On Smarter.Poker',
   steps = [],
 }) {
   if (!Array.isArray(steps) || steps.length === 0) return null;
+
+  const handleStepClick = (e, step, idx) => {
+    const href = String(step?.href || '');
+    const fromPath = typeof window !== 'undefined' ? window.location?.pathname || '' : '';
+    trackSeoFunnelEvent('session_chain_click', {
+      from_path: fromPath,
+      to_href: href,
+      label: step?.label || '',
+      position: idx + 1,
+    });
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (!href.startsWith('/auth/signup')) return;
+    e.preventDefault();
+    let redirectPath = fromPath || '/';
+    try {
+      const parsed = new URL(href, 'https://smarter.poker');
+      redirectPath = parsed.searchParams.get('redirect') || redirectPath;
+    } catch (_) {
+      /* keep fallback */
+    }
+    openQuickSignup({
+      unlockKey: 'session_chain',
+      eyebrow: 'Free Smarter.Poker Account',
+      title: 'Claim 500 Free Diamonds & Save Your Progress',
+      subtitle: 'Unlock Free GTO Tools, Live Venue Alerts, Saved Spots & Play KINGS CLUB Free.',
+      redirectPath,
+      source: 'session_chain',
+    });
+  };
+
   return (
     <section
       className="sp-next-step-chain"
@@ -23,6 +56,7 @@ export default function NextStepSessionChain({
           <Link
             key={step.href}
             href={step.href}
+            onClick={(e) => handleStepClick(e, step, idx)}
             className={idx === 0 ? 'sp-next-step-btn sp-next-step-primary' : 'sp-next-step-btn'}
           >
             {step.label}

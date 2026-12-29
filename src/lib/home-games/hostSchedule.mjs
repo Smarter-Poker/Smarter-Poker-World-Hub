@@ -67,7 +67,16 @@ export function setupScheduleProblem(form, now = Date.now()) {
 
 export const guestCapacity = seats => Math.max(0, Math.min(10, Number(seats) - 1));
 
+// Measure elapsed hours from the room's actual instant, even across a DST change.
+export function registrationDeadline(event, zone) {
+  if (empty(event.cutoff_hours) || !whole(event.cutoff_hours, 1, 168) || !validTime(event.scheduled_time)) return null;
+  const start = gameStart({ scheduled_date:event.scheduled_date, start_time:event.scheduled_time },zone);
+  return start == null ? null : new Date(start - Number(event.cutoff_hours) * 3600000).toISOString();
+}
+
 export function templateProblem(event) {
+  if (!empty(event.cutoff_hours) && !whole(event.cutoff_hours, 0, 168))
+    return 'Choose A Whole Number Of RSVP Cutoff Hours From 0 To 168.';
   const privacy = locationProblem(event.title, event.notes, event.food_drinks, event.stakes, event.game_type);
   if (privacy) return privacy;
   if (!validTime(event.scheduled_time)) return 'Choose A Start Time.';
@@ -84,7 +93,11 @@ export function eventProblem(event, zone, now = Date.now()) {
   const {buyin_min:min,buyin_max:max} = event;
   if ([min,max].some(value=>!empty(value) && !whole(value,0,1000000))) return 'Choose Whole Buy-Ins From 0 To 1,000,000.';
   if (!empty(min) && !empty(max) && Number(max)<Number(min)) return 'Maximum Buy-In Must Cover The Minimum.';
-  return templateProblem(event) || startProblem(event.scheduled_date, event.scheduled_time, zone, now);
+  const problem = templateProblem(event) || startProblem(event.scheduled_date, event.scheduled_time, zone, now);
+  if (problem) return problem;
+  if (Number(event.cutoff_hours) > 0 && !(Date.parse(registrationDeadline(event,zone)) > now))
+    return 'The RSVP Deadline Has Passed. Shorten The Cutoff Or Choose A Later Start.';
+  return null;
 }
 
 // Typical days are suggestions, never reservations. Use calendar days in
@@ -128,7 +141,9 @@ export function suggestedNights(group, events, now = Date.now()) {
 }
 
 export function savedScheduleMatches(event, groupId, draft, zone) {
-  return event?.group_id === groupId && event.scheduled_date === draft.scheduled_date
+  const deadline = registrationDeadline(draft,zone);
+  return (deadline ? Date.parse(event?.rsvp_closes_at) === Date.parse(deadline) : event?.rsvp_closes_at == null)
+    && event?.group_id === groupId && event.scheduled_date === draft.scheduled_date
     && validTime(event.start_time) && event.start_time.slice(0,5) === draft.scheduled_time.slice(0,5)
     && (!event.timezone || event.timezone === zone)
     && (!event.status || ['scheduled','confirmed'].includes(event.status))

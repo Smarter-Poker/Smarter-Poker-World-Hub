@@ -54,6 +54,14 @@ export const TOOL_SHELL_SESSION_CHAIN_PROBES = [
   '/tools/variance-calculator',
 ];
 
+export const SECONDARY_HUB_SESSION_CHAIN_PROBES = [
+  '/learn',
+  '/research',
+  '/compare',
+  '/poker-series/2027',
+  '/hub/trivia/quiz',
+];
+
 export const NOINDEX_QUERY_PROBES = [
   '/tools/home-game-director?embed=1',
   '/tools/poker-odds-calculator?embed=1',
@@ -61,12 +69,29 @@ export const NOINDEX_QUERY_PROBES = [
   '/daily-spot?embed=1',
   '/club-commander/demo?embed=1',
   '/tools/rake-calculator?embed=1',
+  '/daily-tournaments?embed=1',
+  '/daily-tournaments/tonight?embed=1',
 ];
+
+function validateJsonLdBlocks(html) {
+  const matches = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  let valid = 0;
+  let invalid = 0;
+  for (const m of matches) {
+    try {
+      JSON.parse(m[1]);
+      valid += 1;
+    } catch (_) {
+      invalid += 1;
+    }
+  }
+  return { valid, invalid };
+}
 
 async function run() {
   if (process.argv.includes('--dry-run')) {
     console.log(
-      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes configured.`
+      `[top-25-money-audit] dry-run: ${TOP_25_MONEY_PAGES.length} money pages, ${SESSION_CHAIN_REQUIRED_PATHS.size} session-chain pages, ${TOOL_SHELL_SESSION_CHAIN_PROBES.length} universal tool-shell probes, ${SECONDARY_HUB_SESSION_CHAIN_PROBES.length} secondary hub probes, ${NOINDEX_QUERY_PROBES.length} crawl-hygiene probes configured.`
     );
     return;
   }
@@ -88,17 +113,21 @@ async function run() {
     const descLen = descMatch ? descMatch[1].trim().length : 0;
     const needsChain = SESSION_CHAIN_REQUIRED_PATHS.has(rel);
     const hasChain = !needsChain || html.includes('next-step-session-chain');
+    const jsonLd = validateJsonLdBlocks(html);
+    const direct200 = res.status === 200 && !res.redirected;
     const ok =
-      res.status === 200 &&
+      direct200 &&
       titleLen >= 20 &&
       titleLen <= 62 &&
       descLen >= 80 &&
       descLen <= 160 &&
       canonCount === 1 &&
+      jsonLd.valid >= 1 &&
+      jsonLd.invalid === 0 &&
       hasChain;
     if (!ok) failures += 1;
     console.log(
-      `${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (title=${titleLen}ch, desc=${descLen}ch, canon=${canonCount}${needsChain ? `, chain=${hasChain}` : ''})`
+      `${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (title=${titleLen}ch, desc=${descLen}ch, canon=${canonCount}, ld=${jsonLd.valid}/${jsonLd.invalid}${needsChain ? `, chain=${hasChain}` : ''})`
     );
   }
 
@@ -110,7 +139,20 @@ async function run() {
     const ms = Date.now() - t0;
     const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
     const hasChain = html.includes('next-step-session-chain');
-    const ok = res.status === 200 && canonCount === 1 && hasChain;
+    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasChain;
+    if (!ok) failures += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
+  }
+
+  // Verify Phase 99 secondary content & discovery hubs
+  for (const rel of SECONDARY_HUB_SESSION_CHAIN_PROBES) {
+    const t0 = Date.now();
+    const res = await fetch(`${BASE}${rel}`, { headers: { 'User-Agent': 'SmarterPokerTop25Audit/1.0' } });
+    const html = await res.text();
+    const ms = Date.now() - t0;
+    const canonCount = (html.match(/<link[^>]+rel=["']canonical["'][^>]*>/gi) || []).length;
+    const hasChain = html.includes('next-step-session-chain');
+    const ok = res.status === 200 && !res.redirected && canonCount === 1 && hasChain;
     if (!ok) failures += 1;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${res.status} ${ms}ms ${rel} (canon=${canonCount}, chain=${hasChain})`);
   }
@@ -125,7 +167,10 @@ async function run() {
   }
 
   const totalChecks =
-    TOP_25_MONEY_PAGES.length + TOOL_SHELL_SESSION_CHAIN_PROBES.length + NOINDEX_QUERY_PROBES.length;
+    TOP_25_MONEY_PAGES.length +
+    TOOL_SHELL_SESSION_CHAIN_PROBES.length +
+    SECONDARY_HUB_SESSION_CHAIN_PROBES.length +
+    NOINDEX_QUERY_PROBES.length;
   console.log(`[top-25-money-audit] Summary: ${totalChecks - failures}/${totalChecks} passed.`);
   if (failures > 0) process.exit(1);
 }

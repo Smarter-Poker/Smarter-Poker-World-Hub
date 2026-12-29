@@ -40,6 +40,7 @@ import {
   matchCommentKeyword,
   normalizeGrowthLang,
   normalizeHandle,
+  normalizePhoneE164,
   projectCapturedLeadRow,
   projectSocialLeadRow,
   sanitizeHttpUrl,
@@ -136,49 +137,247 @@ function csvSafeEnum(raw, fallback = 'unknown') {
   return clean || fallback;
 }
 
+function escapeCsvCell(raw) {
+  if (raw === null || raw === undefined) return '';
+  let str = String(raw).replace(/\r\n|\r|\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+const CAPTURED_CSV_HEADER =
+  'id,created_at,vertical,table_code,step_completed,organizer_name,email,phone,city,state,whale_score,b2b_domain_tier,triage_status,demo_requested_at,dealer_referral_code,converted_user_id';
+
+async function exportCapturedLeadsCsv(adm, res, rawVerticalFilter = '') {
+  let csvQuery = adm
+    .from('growth_captured_leads')
+    .select(
+      'id, created_at, vertical, role_type, table_code, step_completed, display_name, organization_name, email, phone_e164, city, state, dealer_referral_code, converted_user_id, tool_config'
+    )
+    .order('created_at', { ascending: false })
+    .limit(1000);
+
+  const requestedVert = rawVerticalFilter
+    ? resolveValidVertical(rawVerticalFilter)
+    : { ok: false, vertical: null };
+  if (requestedVert.ok && rawVerticalFilter) {
+    csvQuery = csvQuery.eq('vertical', toDbGrowthVertical(requestedVert.vertical));
+  }
+
+  const { data: rows, error: csvErr } = await csvQuery;
+  if (csvErr) {
+    return res.status(500).json({ error: 'Failed To Export Captured Leads CSV.' });
+  }
+
+  const csvLines = [CAPTURED_CSV_HEADER];
+  for (const rawRow of rows || []) {
+    const r = projectCapturedLeadRow(rawRow);
+    if (r.merged_into_lead_id) continue;
+    if (requestedVert.ok && rawVerticalFilter && r.vertical !== requestedVert.vertical) {
+      continue;
+    }
+    const organizerName = r.organization_name || r.display_name || '';
+    const cells = [
+      r.id || '',
+      r.created_at || '',
+      r.vertical || '',
+      r.table_code || '',
+      Number(r.step_completed) >= 2 ? 2 : 1,
+      organizerName,
+      r.email || '',
+      r.phone_e164 || '',
+      r.city || '',
+      r.state || '',
+      Number.isFinite(Number(r.whale_score)) ? Number(r.whale_score) : '',
+      r.b2b_domain_tier || 'freemail',
+      r.triage_status || 'new',
+      r.demo_requested_at || '',
+      r.dealer_referral_code || '',
+      r.converted_user_id || '',
+    ].map(escapeCsvCell);
+    csvLines.push(cells.join(','));
+  }
+
+  const vertSuffix =
+    requestedVert.ok && rawVerticalFilter ? `-${requestedVert.vertical}` : '';
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="smarter-poker-captured-leads${vertSuffix}.csv"`
+  );
+  return res.status(200).send(`${csvLines.join('\r\n')}\r\n`);
+}
+
+function computeDuplicateLeadGroups(capturedRows = []) {
+  const emailBuckets = new Map();
+  const phoneBuckets = new Map();
+
+  for (const row of Array.isArray(capturedRows) ? capturedRows : []) {
+    if (!row?.id) continue;
+    if (row.merged_into_lead_id || row.tool_config?.mergedIntoLeadId) continue;
+
+    const cleanEmail =
+      typeof row.email === 'string' && row.email.trim().includes('@')
+        ? row.email.trim().toLowerCase()
+        : null;
+    const cleanPhone = row.phone_e164 ? normalizePhoneE164(row.phone_e164) : null;
+
+    if (cleanEmail) {
+      const eKey = `email:${cleanEmail}`;
+      if (!emailBuckets.has(eKey)) emailBuckets.set(eKey, []);
+      emailBuckets.get(eKey).push(row);
+    }
+    if (cleanPhone) {
+      const pKey = `phone:${cleanPhone}`;
+      if (!phoneBuckets.has(pKey)) phoneBuckets.set(pKey, []);
+      phoneBuckets.get(pKey).push(row);
+    }
+  }
+
+  const rankPrimary = (a, b) => {
+    const aConv = a.converted_user_id ? 1 : 0;
+    const bConv = b.converted_user_id ? 1 : 0;
+    if (bConv !== aConv) return bConv - aConv;
+    const aStep = Number(a.step_completed || 1);
+    const bStep = Number(b.step_completed || 1);
+    if (bStep !== aStep) return bStep - aStep;
+    const aWhale = Number(a.whale_score || 0);
+    const bWhale = Number(b.whale_score || 0);
+    if (bWhale !== aWhale) return bWhale - aWhale;
+    return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+  };
+
+  const seenIdSets = new Set();
+  const groups = [];
+
+  const collectFromMap = (bucketMap, matchType) => {
+    for (const [contactKey, list] of bucketMap.entries()) {
+      const uniqueById = new Map();
+      for (const item of list) uniqueById.set(item.id, item);
+      if (uniqueById.size < 2) continue;
+
+      const sorted = [...uniqueById.values()].sort(rankPrimary);
+      const idSignature = [...uniqueById.keys()].sort().join('|');
+      if (seenIdSets.has(idSignature)) continue;
+      seenIdSets.add(idSignature);
+
+      const primary = sorted[0];
+      const duplicateIds = sorted.slice(1).map((r) => r.id);
+      const tableCodes = [...new Set(sorted.map((r) => r.table_code).filter(Boolean))];
+      const verticals = [...new Set(sorted.map((r) => r.vertical).filter(Boolean))];
+      const organizerName =
+        sorted.map((r) => r.organization_name || r.display_name).find(Boolean) || null;
+
+      groups.push({
+        contactKey,
+        matchType,
+        count: sorted.length,
+        primaryId: primary.id,
+        duplicateIds,
+        tableCodes,
+        verticals,
+        organizerName,
+      });
+    }
+  };
+
+  collectFromMap(emailBuckets, 'email');
+  collectFromMap(phoneBuckets, 'phone');
+
+  groups.sort((a, b) => b.count - a.count);
+  return groups.slice(0, 25);
+}
+
 function buildWebhookHealth(env = process.env) {
+  const metaSecretConfigured = Boolean(
+    String(env.META_SOCIAL_DM_APP_SECRET || env.META_LEADS_APP_SECRET || '').trim()
+  );
+  const metaVerifyTokenConfigured = Boolean(
+    String(env.META_SOCIAL_DM_VERIFY_TOKEN || env.META_LEADS_VERIFY_TOKEN || '').trim()
+  );
+  const metaAccessTokenConfigured = Boolean(
+    String(
+      env.META_SOCIAL_PAGE_ACCESS_TOKEN ||
+        env.META_IG_ACCESS_TOKEN ||
+        env.META_SOCIAL_IG_ACCESS_TOKEN ||
+        ''
+    ).trim()
+  );
+  const metaReady = Boolean(
+    metaSecretConfigured && metaVerifyTokenConfigured && metaAccessTokenConfigured
+  );
+  const twilioInboundConfigured = Boolean(
+    String(env.TWILIO_AUTH_TOKEN || '').trim() &&
+      String(env.TWILIO_PHONE_NUMBER || env.TWILIO_FROM_NUMBER || '').trim()
+  );
+  const resendConfigured = Boolean(resendApiKey(env));
+  const vapidConfigured = Boolean(
+    String(env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || env.VAPID_PUBLIC_KEY || '').trim() &&
+      String(env.VAPID_PRIVATE_KEY || '').trim()
+  );
+
   return {
-    metaSecretConfigured: Boolean(
-      String(env.META_SOCIAL_DM_APP_SECRET || env.META_LEADS_APP_SECRET || '').trim()
-    ),
-    metaVerifyTokenConfigured: Boolean(
-      String(env.META_SOCIAL_DM_VERIFY_TOKEN || env.META_LEADS_VERIFY_TOKEN || '').trim()
-    ),
-    metaAccessTokenConfigured: Boolean(
-      String(env.META_SOCIAL_PAGE_ACCESS_TOKEN || '').trim()
-    ),
-    twilioInboundConfigured: Boolean(
-      String(env.TWILIO_AUTH_TOKEN || '').trim() && String(env.TWILIO_PHONE_NUMBER || '').trim()
-    ),
-    resendConfigured: Boolean(resendApiKey(env)),
+    metaSecretConfigured,
+    metaVerifyTokenConfigured,
+    metaAccessTokenConfigured,
+    twilioInboundConfigured,
+    resendConfigured,
+    vapidConfigured,
+    metaCommentToDm: metaReady,
+    twilioInboundScanToText: twilioInboundConfigured,
+    resendCaptureReceipts: resendConfigured,
   };
 }
 
 function buildWebhookDiagnostics(env = process.env) {
+  const metaVerifyTokenConfigured = Boolean(
+    String(env.META_SOCIAL_DM_VERIFY_TOKEN || env.META_LEADS_VERIFY_TOKEN || '').trim()
+  );
+  const metaAppSecretConfigured = Boolean(
+    String(env.META_SOCIAL_DM_APP_SECRET || env.META_LEADS_APP_SECRET || '').trim()
+  );
+  const igAccessTokenConfigured = Boolean(
+    String(
+      env.META_IG_ACCESS_TOKEN ||
+        env.META_SOCIAL_IG_ACCESS_TOKEN ||
+        env.META_SOCIAL_PAGE_ACCESS_TOKEN ||
+        ''
+    ).trim()
+  );
+  const pageAccessTokenConfigured = Boolean(
+    String(env.META_SOCIAL_PAGE_ACCESS_TOKEN || '').trim()
+  );
+  const resendConfigured = Boolean(resendApiKey(env));
+  const twilioConfigured = Boolean(
+    String(env.TWILIO_ACCOUNT_SID || '').trim() &&
+      String(env.TWILIO_AUTH_TOKEN || '').trim() &&
+      String(env.TWILIO_PHONE_NUMBER || env.TWILIO_FROM_NUMBER || '').trim()
+  );
+  const twilioInboundConfigured = Boolean(
+    String(env.TWILIO_AUTH_TOKEN || '').trim() &&
+      String(env.TWILIO_PHONE_NUMBER || env.TWILIO_FROM_NUMBER || '').trim()
+  );
+  const vapidConfigured = Boolean(
+    String(env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || env.VAPID_PUBLIC_KEY || '').trim() &&
+      String(env.VAPID_PRIVATE_KEY || '').trim()
+  );
+
   return {
-    metaVerifyTokenConfigured: Boolean(
-      String(env.META_SOCIAL_DM_VERIFY_TOKEN || env.META_LEADS_VERIFY_TOKEN || '').trim()
-    ),
-    metaAppSecretConfigured: Boolean(
-      String(env.META_SOCIAL_DM_APP_SECRET || env.META_LEADS_APP_SECRET || '').trim()
-    ),
-    igAccessTokenConfigured: Boolean(
-      String(
-        env.META_IG_ACCESS_TOKEN ||
-          env.META_SOCIAL_IG_ACCESS_TOKEN ||
-          env.META_SOCIAL_PAGE_ACCESS_TOKEN ||
-          ''
-      ).trim()
-    ),
-    pageAccessTokenConfigured: Boolean(
-      String(env.META_SOCIAL_PAGE_ACCESS_TOKEN || '').trim()
-    ),
-    resendConfigured: Boolean(resendApiKey(env)),
-    twilioConfigured: Boolean(
-      String(env.TWILIO_ACCOUNT_SID || '').trim() &&
-        String(env.TWILIO_AUTH_TOKEN || '').trim() &&
-        String(env.TWILIO_PHONE_NUMBER || env.TWILIO_FROM_NUMBER || '').trim()
-    ),
+    metaVerifyTokenConfigured,
+    metaAppSecretConfigured,
+    metaSecretConfigured: metaAppSecretConfigured,
+    igAccessTokenConfigured,
+    pageAccessTokenConfigured,
+    metaAccessTokenConfigured: Boolean(pageAccessTokenConfigured || igAccessTokenConfigured),
+    resendConfigured,
+    twilioConfigured,
+    twilioInboundConfigured,
+    vapidConfigured,
     callbackUrl: 'https://smarter.poker/api/webhooks/social-comment-dm',
   };
 }
@@ -325,7 +524,7 @@ async function matchLocalVenueByCity(adm, city) {
 }
 
 async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST, PATCH');
 
   if (!['GET', 'POST', 'PATCH'].includes(req.method)) {
@@ -348,8 +547,12 @@ async function handler(req, res) {
 
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
 
-    // ── GET: Lookalike Hashed CSV Export OR Dashboard Listing & Cohort Telemetry ──
+    // ── GET: CSV Exports OR Dashboard Listing & Cohort Telemetry ──
     if (req.method === 'GET') {
+      if (req.query.export === 'captured_csv') {
+        return await exportCapturedLeadsCsv(adm, res, req.query.vertical || '');
+      }
+
       if (req.query.export === 'lookalike_csv') {
         let csvQuery = adm
           .from('growth_captured_leads')
@@ -471,6 +674,37 @@ async function handler(req, res) {
           .gte('created_at', since24hIso)
       ).catch(() => ({ count: 0, error: null }));
 
+      const captures24hPromise = Promise.resolve(
+        adm
+          .from('growth_captured_leads')
+          .select('id', { count: 'exact', head: true })
+          .gte('created_at', since24hIso)
+      ).catch(() => ({ count: 0, error: null }));
+
+      const receipts24hPromise = Promise.resolve(
+        adm
+          .from('growth_captured_leads')
+          .select('id', { count: 'exact', head: true })
+          .gte('receipt_sent_at', since24hIso)
+      ).catch(() => ({ count: 0, error: null }));
+
+      const social24hPromise = Promise.resolve(
+        adm
+          .from('growth_social_leads')
+          .select('id', { count: 'exact', head: true })
+          .gte('created_at', since24hIso)
+      ).catch(() => ({ count: 0, error: null }));
+
+      const roiAggregatePromise = Promise.resolve(
+        adm
+          .from('growth_captured_leads')
+          .select(
+            'vertical, role_type, step_completed, parent_table_code, converted_user_id, utm_source, source_ref_code, dealer_referral_code, tool_config'
+          )
+          .order('created_at', { ascending: false })
+          .limit(2000)
+      ).catch(() => ({ data: null, error: null }));
+
       const [
         { data: socialLeads, error: slErr },
         { data: capturedLeads, error: clErr },
@@ -479,12 +713,16 @@ async function handler(req, res) {
         creatorCardsRes,
         suppressionsCountRes,
         dmFailCountRes,
+        captures24hRes,
+        receipts24hRes,
+        social24hRes,
+        roiAggregateRes,
       ] = await Promise.all([
         q,
         adm
           .from('growth_captured_leads')
           .select(
-            'id, table_code, vertical, role_type, language, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, receipt_sent_at, tool_config, created_at'
+            'id, table_code, vertical, role_type, language, email, phone_e164, contact_key, display_name, organization_name, city, state, expected_players, table_count, step_completed, source_ref_code, parent_table_code, invite_count, converted_user_id, converted_at, seat_status, dealer_referral_code, recurrence_rule, max_seats, utm_source, utm_medium, utm_campaign, receipt_sent_at, tool_config, created_at'
           )
           .order('created_at', { ascending: false })
           .limit(250),
@@ -497,6 +735,10 @@ async function handler(req, res) {
         creatorCardsPromise,
         suppressionsCountPromise,
         dmFailCountPromise,
+        captures24hPromise,
+        receipts24hPromise,
+        social24hPromise,
+        roiAggregatePromise,
       ]);
 
       if (slErr || clErr || vdErr) {
@@ -615,7 +857,12 @@ async function handler(req, res) {
       const orphanedVenues = buildOrphanedVenues(rawVenues, demand);
       const webhookHealth = buildWebhookHealth(process.env);
       const webhookDiagnostics = buildWebhookDiagnostics(process.env);
-      const roiLeaderboard = buildClosedLoopRoiLeaderboard(captured);
+      const roiSourceRows =
+        !roiAggregateRes?.error && Array.isArray(roiAggregateRes?.data)
+          ? roiAggregateRes.data
+          : captured;
+      const roiLeaderboard = buildClosedLoopRoiLeaderboard(roiSourceRows);
+      const duplicateGroups = computeDuplicateLeadGroups(captured);
 
       // Merge authenticated creator cards + unauthenticated creator funnel captures
       const creatorByCode = new Map();
@@ -673,25 +920,57 @@ async function handler(req, res) {
       }
       const creatorPartners = [...creatorByCode.values()].slice(0, 50);
 
-      const capturedLast24h = captured.filter((c) => c.created_at && c.created_at >= since24hIso).length;
-      const receiptsDeliveredLast24h = captured.filter(
+      const fallbackCaptures24h = captured.filter((c) => c.created_at && c.created_at >= since24hIso).length;
+      const fallbackReceipts24h = captured.filter(
         (c) => c.receipt_sent_at && c.receipt_sent_at >= since24hIso
       ).length;
-      const socialHarvestedLast24h = leads.filter((l) => l.created_at && l.created_at >= since24hIso).length;
+      const fallbackSocial24h = leads.filter((l) => l.created_at && l.created_at >= since24hIso).length;
+
+      const capturedLast24h =
+        !captures24hRes?.error && Number.isFinite(Number(captures24hRes?.count))
+          ? Math.max(fallbackCaptures24h, Number(captures24hRes.count))
+          : fallbackCaptures24h;
+      const receiptsDeliveredLast24h =
+        !receipts24hRes?.error && Number.isFinite(Number(receipts24hRes?.count))
+          ? Math.max(fallbackReceipts24h, Number(receipts24hRes.count))
+          : fallbackReceipts24h;
+      const socialHarvestedLast24h =
+        !social24hRes?.error && Number.isFinite(Number(social24hRes?.count))
+          ? Math.max(fallbackSocial24h, Number(social24hRes.count))
+          : fallbackSocial24h;
+      const suppressionsTotal = Number(suppressionsCountRes?.count || 0);
+      const dmFailuresLast24h = Number(dmFailCountRes?.count || 0);
+      const creatorPartnersTotal = creatorPartners.length;
+      const metaWebhookReady = Boolean(webhookHealth.metaCommentToDm);
+      const twilioReady = Boolean(webhookHealth.twilioInboundScanToText);
+      const resendReady = Boolean(webhookHealth.resendCaptureReceipts);
+      const vapidReady = Boolean(webhookHealth.vapidConfigured);
 
       const pipelineHealth = {
+        captures24h: capturedLast24h,
         capturedLast24h,
+        receiptDeliveries24h: receiptsDeliveredLast24h,
         receiptsDeliveredLast24h,
-        suppressionsTotal: Number(suppressionsCountRes?.count || 0),
+        suppressionsCount: suppressionsTotal,
+        suppressionsTotal,
+        socialLeadsHarvested24h: socialHarvestedLast24h,
         socialHarvestedLast24h,
-        dmFailuresLast24h: Number(dmFailCountRes?.count || 0),
-        creatorPartnersTotal: creatorPartners.length,
+        dmFailures24h: dmFailuresLast24h,
+        dmFailuresLast24h,
+        creatorPartnersCount: creatorPartnersTotal,
+        creatorPartnersTotal,
+        webhookReady: metaWebhookReady,
+        metaWebhookReady,
+        twilioReady,
+        resendReady,
+        vapidReady,
       };
 
       return res.status(200).json({
         ok: true,
         leads,
         capturedLeads: captured,
+        duplicateGroups,
         venueDemand: demand,
         orphanedVenues,
         webhookHealth,
@@ -725,16 +1004,131 @@ async function handler(req, res) {
       });
     }
 
-    // ── POST: Diagnostics Simulator, Lead Triage, Or Batch Ingest ──
+    // ── POST: Diagnostics Simulator, CSV Export, Duplicate Coalescing, Lead Triage, Or Batch Ingest ──
     if (req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+      if (body.action === 'export_captured_csv') {
+        return await exportCapturedLeadsCsv(adm, res, body.vertical || '');
+      }
+
+      if (body.action === 'coalesce_duplicate_leads') {
+        const primaryId = String(body.primaryId || '').trim();
+        if (!UUID_RE.test(primaryId)) {
+          return res.status(400).json({ error: 'Valid primaryId UUID Is Required.' });
+        }
+        const rawDupIds = Array.isArray(body.duplicateIds) ? body.duplicateIds : [];
+        const duplicateIds = [
+          ...new Set(
+            rawDupIds
+              .map((id) => String(id || '').trim())
+              .filter((id) => UUID_RE.test(id) && id !== primaryId)
+          ),
+        ].slice(0, 50);
+
+        if (duplicateIds.length === 0) {
+          return res.status(400).json({
+            error: 'Provide At Least One Valid Secondary UUID In duplicateIds.',
+          });
+        }
+
+        const allIds = [primaryId, ...duplicateIds];
+        const { data: rowsToMerge, error: mergeReadErr } = await adm
+          .from('growth_captured_leads')
+          .select('id, table_code, tool_config')
+          // in-list: bounded max 51 coalesced lead UUIDs (1 primary + max 50 duplicates)
+          .in('id', allIds);
+
+        if (mergeReadErr || !Array.isArray(rowsToMerge)) {
+          return res.status(500).json({ error: 'Failed To Load Duplicate Lead Records.' });
+        }
+
+        const primaryRow = rowsToMerge.find((r) => r.id === primaryId);
+        if (!primaryRow) {
+          return res.status(404).json({ error: 'Primary Lead Not Found.' });
+        }
+
+        const secondaryRows = rowsToMerge.filter((r) => r.id !== primaryId);
+        if (secondaryRows.length === 0) {
+          return res.status(404).json({ error: 'No Matching Duplicate Lead Rows Found.' });
+        }
+
+        const nowIso = new Date().toISOString();
+        const primaryTc =
+          primaryRow.tool_config && typeof primaryRow.tool_config === 'object' && !Array.isArray(primaryRow.tool_config)
+            ? primaryRow.tool_config
+            : {};
+        const prevMergedCodes = Array.isArray(primaryTc.mergedTableCodes) ? primaryTc.mergedTableCodes : [];
+        const prevMergedIds = Array.isArray(primaryTc.mergedLeadIds) ? primaryTc.mergedLeadIds : [];
+        const mergedTableCodes = [
+          ...new Set([
+            ...prevMergedCodes,
+            ...secondaryRows.map((r) => r.table_code).filter(Boolean),
+          ]),
+        ];
+        const mergedLeadIds = [
+          ...new Set([
+            ...prevMergedIds,
+            ...secondaryRows.map((r) => r.id),
+          ]),
+        ];
+
+        const nextPrimaryTc = {
+          ...primaryTc,
+          mergedTableCodes,
+          mergedLeadIds,
+          lastCoalescedAt: nowIso,
+        };
+
+        const { data: updPrimary, error: updPrimaryErr } = await adm
+          .from('growth_captured_leads')
+          .update({ tool_config: nextPrimaryTc, updated_at: nowIso })
+          .eq('id', primaryId)
+          .select('id, table_code, tool_config')
+          .maybeSingle();
+
+        if (updPrimaryErr || !updPrimary) {
+          return res.status(500).json({ error: 'Failed To Update Primary Coalesced Lead.' });
+        }
+
+        let coalescedCount = 0;
+        for (const sec of secondaryRows) {
+          const secTc =
+            sec.tool_config && typeof sec.tool_config === 'object' && !Array.isArray(sec.tool_config)
+              ? sec.tool_config
+              : {};
+          const nextSecTc = {
+            ...secTc,
+            mergedIntoLeadId: primaryId,
+            mergedAt: nowIso,
+          };
+          const { data: updSec, error: updSecErr } = await adm
+            .from('growth_captured_leads')
+            .update({ tool_config: nextSecTc, updated_at: nowIso })
+            .eq('id', sec.id)
+            .select('id')
+            .maybeSingle();
+          if (updSecErr || !updSec) {
+            return res.status(500).json({ error: 'Failed To Mark Duplicate Lead As Coalesced.' });
+          }
+          coalescedCount += 1;
+        }
+
+        return res.status(200).json({
+          ok: true,
+          primaryId,
+          coalescedCount,
+          mergedLeadIds,
+          mergedTableCodes,
+        });
+      }
 
       if (body.action === 'simulate_comment_dm') {
         const rawComment = String(body.commentText || body.keyword || '').trim().slice(0, 500);
         if (!rawComment) {
           return res.status(400).json({ error: 'Provide keyword Or commentText To Simulate.' });
         }
-        const cleanPlatform = ['instagram', 'facebook', 'youtube', 'tiktok', 'x', 'linkedin'].includes(
+        const cleanPlatform = ['instagram', 'facebook', 'youtube', 'tiktok', 'x', 'linkedin', 'twitch', 'kick'].includes(
           String(body.platform || '').toLowerCase()
         )
           ? String(body.platform).toLowerCase()
@@ -760,6 +1154,8 @@ async function handler(req, res) {
         });
         const webhookDiagnostics = buildWebhookDiagnostics(process.env);
         const simCommentId = `sim_${crypto.randomBytes(6).toString('hex')}`;
+        const funnelUrl = `https://smarter.poker${drafted.prebuiltAssetPath}`;
+        const dmPreview = `Here is your Smarter.Poker setup link: ${funnelUrl}`;
 
         return res.status(200).json({
           ok: true,
@@ -767,13 +1163,18 @@ async function handler(req, res) {
           dryRun: true,
           simulationId: simCommentId,
           matched: Boolean(match),
+          matchedKeyword: match?.keyword || null,
           keywordMatched: match?.keyword || null,
+          matchedVertical: resolvedVertical,
           vertical: resolvedVertical,
           platform: cleanPlatform,
           handle: normHandle,
           refCode,
+          funnelUrl,
           prebuiltAssetPath: drafted.prebuiltAssetPath,
-          dmPreview: `Here is your Smarter.Poker setup link: https://smarter.poker${drafted.prebuiltAssetPath}`,
+          dmText: dmPreview,
+          dmPreview,
+          publicReply: drafted.publicKeywordReply,
           publicKeywordReply: drafted.publicKeywordReply,
           disclosureDraft,
           webhookDiagnostics,
@@ -781,12 +1182,15 @@ async function handler(req, res) {
       }
 
       if (body.action === 'triage_lead') {
-        const leadTable = body.leadTable === 'social' ? 'social' : 'captured';
-        const leadId = String(body.leadId || '').trim();
+        const leadTable =
+          body.leadTable === 'social' || body.targetTable === 'growth_social_leads'
+            ? 'social'
+            : 'captured';
+        const leadId = String(body.leadId || body.id || '').trim();
         if (!UUID_RE.test(leadId)) {
           return res.status(400).json({ error: 'Valid Lead UUID Is Required.' });
         }
-        const rawStatus = String(body.triageStatus || '').trim().toLowerCase();
+        const rawStatus = String(body.triageStatus || body.triage_status || '').trim().toLowerCase();
         const allowedTriage = new Set([
           'new',
           'contacted',
@@ -926,7 +1330,13 @@ async function handler(req, res) {
       }
 
       // Preload handle suppressions for incoming normalized handles
-      const normHandles = [...new Set(incoming.map((l) => normalizeHandle(l.authorHandle || l.author)))].slice(0, 100);
+      const normHandles = [
+        ...new Set(
+          incoming.map((l) =>
+            normalizeHandle(l?.authorHandle || l?.author_handle || l?.author)
+          )
+        ),
+      ].slice(0, 100);
       const suppressedHandles = new Set();
       if (normHandles.length > 0) {
         const { data: supRows, error: supErr } = await adm
@@ -941,23 +1351,49 @@ async function handler(req, res) {
       }
 
       const rejected = [];
-      const toUpsert = [];
+      const dedupedUpserts = new Map();
 
       for (let idx = 0; idx < incoming.length; idx += 1) {
         const item = incoming[idx] || {};
-        const authorHandle = String(item.authorHandle || item.author || '').trim().slice(0, 120);
+        const authorHandle = String(
+          item.authorHandle || item.author_handle || item.author || ''
+        )
+          .trim()
+          .slice(0, 120);
         const vertCheck = resolveValidVertical(item.vertical);
         if (!vertCheck.ok) {
           rejected.push({ index: idx, authorHandle, reason: vertCheck.error });
           continue;
         }
         const vertical = vertCheck.vertical;
-        const platform = ALLOWED_PLATFORMS.includes(item.platform) ? item.platform : 'web';
+        const rawPlat = String(item.platform || 'web').trim().toLowerCase();
+        const normLogicalPlat = rawPlat === 'twitter' ? 'x' : rawPlat;
+        const platform = ALLOWED_PLATFORMS.includes(normLogicalPlat) ? normLogicalPlat : 'web';
         const language = normalizeGrowthLang(item.language);
-        const rawText = typeof item.rawText === 'string' ? item.rawText.trim() : typeof item.text === 'string' ? item.text.trim() : '';
-        const rawPostUrl = typeof item.postUrl === 'string' ? item.postUrl.trim() : typeof item.url === 'string' ? item.url.trim() : '';
+        const rawText =
+          typeof item.rawText === 'string'
+            ? item.rawText.trim()
+            : typeof item.raw_text === 'string'
+              ? item.raw_text.trim()
+              : typeof item.text === 'string'
+                ? item.text.trim()
+                : '';
+        const rawPostUrl =
+          typeof item.postUrl === 'string'
+            ? item.postUrl.trim()
+            : typeof item.post_url === 'string'
+              ? item.post_url.trim()
+              : typeof item.url === 'string'
+                ? item.url.trim()
+                : '';
         const postUrl = sanitizeHttpUrl(rawPostUrl, 500);
-        const authorUrl = typeof item.authorUrl === 'string' ? sanitizeHttpUrl(item.authorUrl, 300) : null;
+        const rawAuthorUrl =
+          typeof item.authorUrl === 'string'
+            ? item.authorUrl
+            : typeof item.author_url === 'string'
+              ? item.author_url
+              : null;
+        const authorUrl = rawAuthorUrl ? sanitizeHttpUrl(rawAuthorUrl, 300) : null;
 
         if (!rawText || !postUrl || !authorHandle) {
           rejected.push({ index: idx, reason: 'Missing rawText, valid http(s) postUrl, or authorHandle' });
@@ -971,9 +1407,9 @@ async function handler(req, res) {
         }
 
         const quoteCheck = verifyVerbatimQuotes(rawText, {
-          problem: item.problem || item.quoteProblem,
-          wish: item.wish || item.quoteWish,
-          objection: item.objection || item.quoteObjection,
+          problem: item.problem || item.quoteProblem || item.quote_problem,
+          wish: item.wish || item.quoteWish || item.quote_wish,
+          objection: item.objection || item.quoteObjection || item.quote_objection,
         });
         if (!quoteCheck.ok) {
           rejected.push({ index: idx, authorHandle, reason: quoteCheck.errors.join('; ') });
@@ -992,13 +1428,15 @@ async function handler(req, res) {
           matchedVenueSlug: matchedVenue?.slug || null,
         });
 
+        const rawEventMonth = item.eventMonth ?? item.event_month;
         const { eventMonth, nextAnniversaryRemindAt } = detectEventMonthAndAnniversary(
           rawText,
-          Number.isInteger(item.eventMonth) ? item.eventMonth : null
+          Number.isInteger(rawEventMonth) ? rawEventMonth : null
         );
 
-        const refCode = typeof item.refCode === 'string' && /^lf_[a-z0-9_]{4,32}$/i.test(item.refCode)
-          ? item.refCode
+        const rawRefCode = item.refCode || item.ref_code;
+        const refCode = typeof rawRefCode === 'string' && /^lf_[a-z0-9_]{4,32}$/i.test(rawRefCode)
+          ? rawRefCode
           : generateRefCode();
 
         const drafted = draftLeadMessages({
@@ -1026,19 +1464,27 @@ async function handler(req, res) {
           ref_code: refCode,
           prebuilt_asset_path: drafted.prebuiltAssetPath,
         });
+        const tagParts = [];
+        if (vertical !== dbVertical) tagParts.push(`[${vertical.toUpperCase()}]`);
+        if (platform !== dbPlatform) tagParts.push(`[PLATFORM: ${platform.toUpperCase()}]`);
+        const rawOperatorNote = typeof item.admin_notes === 'string' ? item.admin_notes.trim() : '';
+        const noteWithTags = [tagParts.join(' '), rawOperatorNote].filter(Boolean).join(' ').trim();
         const adminNotes = serializeSocialLeadMeta('', {
+          note: noteWithTags,
           originalPlatform: platform !== dbPlatform ? platform : null,
           verticalSubtype: vertical !== dbVertical ? vertical : null,
           approvalDraftText: approvalDraft,
         });
 
-        toUpsert.push({
+        const rawSourceKind = item.sourceKind || item.source_kind;
+        const dedupeKey = `${dbPlatform}|${normalizedHandle}|${postUrl}`;
+        dedupedUpserts.set(dedupeKey, {
           ref_code: refCode,
           vertical: dbVertical,
           language,
           platform: dbPlatform,
-          source_kind: ['post', 'comment', 'group_post', 'listing', 'review', 'inbound_comment'].includes(item.sourceKind)
-            ? item.sourceKind
+          source_kind: ['post', 'comment', 'group_post', 'listing', 'review', 'inbound_comment'].includes(rawSourceKind)
+            ? rawSourceKind
             : 'post',
           author_handle: authorHandle,
           normalized_handle: normalizedHandle,
@@ -1048,7 +1494,7 @@ async function handler(req, res) {
           quote_problem: quoteCheck.verified.problem,
           quote_wish: quoteCheck.verified.wish,
           quote_objection: quoteCheck.verified.objection,
-          why_fit: typeof item.whyFit === 'string' ? item.whyFit.trim().slice(0, 300) : null,
+          why_fit: typeof (item.whyFit ?? item.why_fit) === 'string' ? String(item.whyFit ?? item.why_fit).trim().slice(0, 300) : null,
           whale_score: whaleScore,
           lead_tier: leadTier,
           city: city || matchedVenue?.city || null,
@@ -1057,18 +1503,20 @@ async function handler(req, res) {
           matched_venue_name: matchedVenue?.name || null,
           event_month: eventMonth,
           next_anniversary_remind_at: nextAnniversaryRemindAt,
-          search_query: typeof item.searchQuery === 'string' ? item.searchQuery.trim().slice(0, 160) : null,
-          public_keyword_reply: typeof item.publicKeywordReply === 'string' && item.publicKeywordReply.trim()
-            ? item.publicKeywordReply.trim().slice(0, 600)
+          search_query: typeof (item.searchQuery ?? item.search_query) === 'string' ? String(item.searchQuery ?? item.search_query).trim().slice(0, 160) : null,
+          public_keyword_reply: typeof (item.publicKeywordReply ?? item.public_keyword_reply) === 'string' && String(item.publicKeywordReply ?? item.public_keyword_reply).trim()
+            ? String(item.publicKeywordReply ?? item.public_keyword_reply).trim().slice(0, 600)
             : drafted.publicKeywordReply,
-          outreach_message: typeof item.outreachMessage === 'string' && item.outreachMessage.trim()
-            ? item.outreachMessage.trim().slice(0, 1000)
+          outreach_message: typeof (item.outreachMessage ?? item.outreach_message) === 'string' && String(item.outreachMessage ?? item.outreach_message).trim()
+            ? String(item.outreachMessage ?? item.outreach_message).trim().slice(0, 1000)
             : drafted.outreachMessage,
           prebuilt_asset_path: drafted.prebuiltAssetPath,
           admin_notes: adminNotes,
           updated_at: new Date().toISOString(),
         });
       }
+
+      const toUpsert = [...dedupedUpserts.values()];
 
       let saved = [];
       if (toUpsert.length > 0) {

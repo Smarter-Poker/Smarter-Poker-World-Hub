@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { lessons } from '../src/lib/training/catalogLessons.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
-import { placementGames, pokerDNA, skillReview } from '../src/lib/training/skillReview.mjs';
+import { placementGames, pokerDNA, skillReview, skillLabel } from '../src/lib/training/skillReview.mjs';
 
 function attempt(id, game, answers) {
   return {
@@ -95,7 +95,8 @@ test('mobile picker switches examples and ten-question practice and clears stale
   const component = {};
   new Function('require', 'exports', compiled)(specifier => {
     if (specifier === 'react' || specifier === 'react/jsx-runtime') return require(specifier);
-    if (specifier.endsWith('/skillReview.mjs')) return { skillReview, placementGames, pokerDNA };
+    if (specifier.endsWith('/skillReview.mjs')) return { skillReview, placementGames, pokerDNA, skillLabel };
+    if (specifier.endsWith('/academyPrefs')) return { useAcademyPrefs: () => [{}], resolveCourseLang: lang => lang || 'en' };
     if (specifier === './TrainingSkillReview.module.css') return { default: {} };
     throw Error(specifier);
   }, component);

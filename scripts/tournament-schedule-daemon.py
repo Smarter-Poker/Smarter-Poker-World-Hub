@@ -3214,8 +3214,21 @@ def pokeratlas_room_hours(html: str) -> dict:
     pairs = re.findall(r'<dt [^>]*>([^<]+)</dt>\s*<dd [^>]*>([^<]+)</dd>', block)
     if tuple(day for day, _ in pairs) != PA_HOUR_DAYS:
         return {}
+    # Some rooms publish door times but let the last game decide closing.
+    # Require all seven cells to explicitly agree on this convention or be
+    # closed. A missing/malformed end in an otherwise timed week stays unknown.
+    door_times = {}
+    for day, raw in pairs:
+        door = re.fullmatch(PA_HOUR_CLOCK + r" - TBD", " ".join(raw.split()))
+        if door:
+            hour, minute, meridian = door.groups()
+            door_times[day] = "opens " + hour + (":" + minute if minute != "00" else "") + meridian
+    opening_only = bool(door_times) and all(day in door_times or raw.strip() == "Closed" for day, raw in pairs)
     days = {}
     for day, value in pairs:
+        if opening_only and day in door_times:
+            days[day] = door_times[day]
+            continue
         value = " ".join(value.split())
         if value in ("All Day", "Closed"):
             days[day] = "24 hours" if value == "All Day" else value
@@ -3245,6 +3258,9 @@ def pokeratlas_room_hours(html: str) -> dict:
         hours = "24/7" if runs[0][2] == "24 hours" else "Daily " + runs[0][2]
     else:
         hours = ", ".join((a if a == b else f"{a}-{b}") + " " + value for a, b, value in runs)
+    if opening_only:
+        hours += " (call for closing)"
+        proof["opening_only"] = True
     if len(hours) <= 80:  # reliableVenueHours rejects longer labels
         proof["hours"] = hours
     return proof
@@ -3294,6 +3310,7 @@ def same_hours_publisher(vid, old, proof):
     previous = prior.get("scrape_proof") or {}
     return (prior.get("agent_id") == "DAILY VENUE TOURNAMENT SCRAPER"
             and isinstance(previous, dict)
+            and (not proof.get("opening_only") or previous.get("opening_only") is True)
             and prior.get("new_data", {}).get("hours") == old["hours"] == previous.get("hours")
             and previous.get("room_key") == proof["room_key"]
             and previous.get("slug") == proof["slug"]
@@ -4148,6 +4165,74 @@ def rotating_record(venue, batch_id, day, clock, amount, game, name, url, digest
                     url, "website", digest, state="IL", buyin_labelled=True)
 
 
+def ccg_calendar_document(rendered):
+    """EventON moves data-sc into JS and empties the DOM attribute on load."""
+    if not re.search(r"""class=["']evo_cal_data["']\s+data-sc=(?:""|'')""", rendered):
+        return rendered
+    # Only use a complete response from the fixed original URL. Never splice
+    # filter settings from one snapshot into event cards from another.
+    request = urllib.request.Request(CCG_EVENTS, headers={"User-Agent":"PokerNearMe/1.0 (+https://smarter.poker)"})
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            if response.status == 200 and response.url == CCG_EVENTS:
+                body = response.read(2000001)
+                if len(body) <= 2000000:
+                    return body.decode("utf-8")
+    except (OSError, ValueError):
+        pass
+    return ""
+
+
+def ccg_other_hosts_window(venue, page, today):
+    """Recognize only the unfiltered EventON list with every card accounted for."""
+    settings = re.findall(r"""<div\b[^>]*\bclass=["']evo_cal_data["'][^>]*>""", page, re.I)
+    if len(settings) != 1 or not rotating_address(venue, ROTATING_IL[3479][1]):
+        return None
+    try:
+        cfg = json.loads(_pa_attr(settings[0], "data-sc"))
+        if (cfg["calendar_type"] != "list" or cfg["event_count"] != 0 or cfg["show_limit"] != "no"
+                or cfg["event_location"] != "all" or cfg["event_type"] != "all"
+                or cfg["event_organizer"] != "all" or cfg["event_status"] != "all"
+                or cfg["search"] or cfg["x_ids"] or cfg["only_ft"] != "no"
+                or date(*[int(cfg["fixed_"+part]) for part in ("year","month","day")]) != today):
+            return None
+        zone = ZoneInfo("America/Chicago")
+        start, end = [datetime.fromtimestamp(int(cfg["focus_"+k+"_date_range"]),zone).date()
+                      for k in ("start","end")]
+        links = [_pa_attr(m["attrs"],"href") for m in _PA_CAL_ANCHOR_RE.finditer(page)
+                 if "evcal_list_a" in _pa_attr(m["attrs"],"class").split()]
+        if not links or len(set(links)) != len(links) or not start <= today <= end:
+            return None
+        days = []
+        targets = []
+        for raw in re.findall(r"""<script[^>]*type=["']application/ld\+json["'][^>]*>(.*?)</script>""",page,re.S|re.I):
+            item = json.loads(raw)
+            if not isinstance(item,dict) or item.get("@type") != "Event":
+                continue
+            if (not re.fullmatch(re.escape(CCG_EVENTS)+r"[a-z0-9-]+/",item["url"])
+                    or item["eventStatus"] != "https://schema.org/EventScheduled"):
+                return None
+            targets.append(item["url"])
+            if re.match(r"^No Poker Event\b",item["name"],re.I) and "No Charity Poker will be held" in item["description"]:
+                continue
+            place, = item["location"]
+            address = place["address"]["streetAddress"]
+            words = location_words(address)
+            if (not re.fullmatch(r"\d\w* .+ il \d{5}",words)
+                    or not location_words(item["description"]).startswith("event location "+words+" ")
+                    or "willowbrook" in location_words(str(item)).split() or "kingery" in words.split()):
+                return None
+            stamp = datetime.strptime(item["startDate"],"%Y-%m-%dT%H:%M%z")
+            if stamp.utcoffset() != stamp.astimezone(zone).utcoffset() or not start <= stamp.date() <= end:
+                return None
+            if today <= stamp.date() <= today + timedelta(days=PA_CALENDAR_HORIZON_DAYS):
+                days.append(stamp.date())
+        if sorted(links) == sorted(targets) and days:
+            return today, max(days)
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
 def ccg_event_rows(venue, batch_id, page, url, today):
     # EventON prints other rooms and cash hours elsewhere on this page.
     events = []
@@ -4261,13 +4346,46 @@ def rcg_public_calendar(home):
         return body.decode("utf-8")
 
 
-async def windy_calendar_page_action(page):
-    # The official list renders after DOMContentLoaded. Do not extend the
-    # deadline indefinitely on empty months or make extra requests here.
+def windy_empty_window(url, payload, today):
+    # FullCalendar shows its empty state even before the network reply.
+    # The actual tournament feed must explicitly confirm this exact window.
+    if not url.startswith("https://windycity.poker/index.php?") or not isinstance(payload,dict):
+        return None
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query, keep_blank_values=True)
+    end = today + timedelta(days=30)
+    expected = {"option":"com_dpcalendar", "view":"events", "format":"raw", "limit":"0",
+                "list[start-date]":today.isoformat()+"T00:00:00",
+                "list[end-date]":end.isoformat()+"T00:00:00",
+                "filter[search]":"", "filter[location]":"", "filter[created_by]":""}
+    if (any(q.get(k) != [v] for k,v in expected.items())
+            or "g-28" not in q.get("filter[calendars][]",[])
+            or any(k.startswith("filter[") and k not in expected
+                   and k not in {"filter[calendars][]","filter[radius]","filter[length-type]"} for k in q)
+            or payload.get("success") is not True or payload.get("messages") or payload.get("message")
+            or not isinstance(payload.get("data"),dict) or payload["data"].get("events") != []
+            or payload["data"].get("location")):
+        return None
+    return today, end - timedelta(days=1)
+
+
+async def windy_calendar_page_action(page, observation=None):
     try:
         await page.wait_for_selector('a[href*="/calendar/g-28-"]', state="attached", timeout=3500)
     except Exception:
-        pass  # Evaluate the available DOM and retain the verified PA fallback.
+        if observation is not None:
+            try:
+                # Read the browser's own completed request. Never infer
+                # coverage from a timeout, placeholder or blocked calendar.
+                import asyncio
+                requests = [r for r in await page.requests()
+                            if r.url.startswith("https://windycity.poker/index.php?option=com_dpcalendar&view=events&")]
+                if len(requests) == 1:
+                    response = await asyncio.wait_for(requests[0].response(), timeout=4)
+                    if response and response.status == 200 and response.url == requests[0].url:
+                        payload = await asyncio.wait_for(response.json(), timeout=2)
+                        observation["window"] = windy_empty_window(response.url, payload, local_today("America/Chicago"))
+            except Exception:
+                observation.clear()
     return page
 
 
@@ -4290,6 +4408,11 @@ def windy_event_row(venue,batch_id,html,url,today,session=None):
         day = datetime.strptime(details[1],"%m.%d.%Y").date()
     except ValueError:
         note_probe_outcome(session, "windy_official_invalid_date")
+        return None
+    start = datetime.strptime(day.isoformat()+canonical_start_time(details[2]),"%Y-%m-%d%I:%M%p")
+    key = start.replace(tzinfo=ZoneInfo("America/Chicago")).astimezone(timezone.utc).strftime("%Y%m%d%H%M")
+    if not re.fullmatch(r"https://(?:www\.)?windycity\.poker/calendar/g-28-[a-z0-9]+_"+key,url):
+        note_probe_outcome(session, "windy_official_slot_mismatch")
         return None
     body = text[details.end():][:1400]
     fees = re.findall(r"\bBuy[- ]in:\s*\$(\d{1,5})\b",body,re.I)
@@ -4360,14 +4483,18 @@ def pa_windy_occurrences(venue,batch_id,session,today):
     return []
 
 
-def rotating_schedule(venue,session,batch_id):
+def rotating_schedule(venue,session,batch_id,result=None):
     vid = venue["id"]
     today = local_today("America/Chicago")
     url = {2803:WINDY_CALENDAR,3479:CCG_EVENTS,3480:RCG_SITE}[vid]
     if not response_preserves_origin(venue.get("website"),url):
         return [], url
+    observation = {}
     if vid == 2803:
-        page = exact_event_page(session, url, page_action=windy_calendar_page_action)
+        async def read_calendar(browser):
+            observation.clear()
+            return await windy_calendar_page_action(browser, observation)
+        page = exact_event_page(session, url, page_action=read_calendar)
     else:
         page = exact_event_page(session, url)
     if vid==3480:
@@ -4404,11 +4531,237 @@ def rotating_schedule(venue,session,batch_id):
         rows = pa_windy_occurrences(venue,batch_id,session,today)
         if rows:
             return rows,rows[0]["source_url"]
+    if not rows and not seen and page and result is not None:
+        window = None
+        if vid == 3479:
+            page = ccg_calendar_document(page)
+            window = ccg_other_hosts_window(venue,page,today)
+        elif (observation.get("window") and rotating_address(venue, ROTATING_IL[2803][1])
+                and "Windy City Poker - Tournaments" in page and 'class="fc-list-empty-cushion">No event found.' in page
+                and "/calendar/g-28-" not in page):
+            window = observation["window"]
+        if window:
+            result["scope_check"] = {"url":url, "start":window[0].isoformat(), "end":window[1].isoformat(),
+                                     "reason":"ccg_other_hosts" if vid == 3479 else "windy_empty_tournament_window",
+                                     "html_hash":sha256h(page.encode())}
     return rows,url
 
 
 
+# A secondary directory can identify a cash-only room. It cannot replace
+# an organizer's feed, retire any dates, or certify a week-only message.
+CASH_ROOM_LISTINGS = {
+    2928: ("PrymeTyme Poker House", "Canton", "17445 FM 17",
+           "17445 FM 17, Canton, TX 75103", "cash games only (no tournaments)"),
+    2939: ("The Office Card House", "San Antonio", "23535 W I-10, Suite 3002",
+           "23535 I-10 West Suite 3002, San Antonio, TX 78257", "A cash-game-only card house"),
+}
+
+
+def cash_room_page(venue, session, url):
+    vid = venue["id"]
+    name, city, street, address, statement = CASH_ROOM_LISTINGS[vid]
+    if (venue.get("venue_type") != "poker_club"
+            or any(venue.get(k) for k in ("is_claimed", "commander_enabled", "is_sandbox", "is_suppressed"))
+            or (venue.get("name"), venue.get("city"), venue.get("address")) != (name, city, street)):
+        return ""
+    page = room_index_page(url) if vid == 2928 else exact_event_page(session, url)
+    copy = event_copy(page).replace("’", "'")
+    headings = re.findall(r"<h1\b[^>]*>(.*?)</h1>", page, re.I | re.S)
+    if len(headings) != 1 or event_copy(headings[0]) != name + (
+            " Poker Room" if vid == 2928 else ": San Antonio") or address not in copy:
+        return ""
+    marker = statement if vid == 2928 else "There's no tournament schedule"
+    if statement not in copy or marker not in copy or re.search(
+            r"tournament|tourney|buy.in event|freeroll|permanently closed|formerly cash|no longer",
+            copy.replace(marker, "", 1), re.I):
+        return ""
+    return page
+
+
 # ── Per-venue scraper (returns records, does NOT upsert) ─────────────────────
+# These sources cover a bounded window. They cannot authorize occurrence
+# retirement, synthetic future dates, or a permanent no_tournaments flag.
+TX_DAY = "https://www.pokeratlas.com/poker-tournaments/texas/upcoming/"
+ROOM_INDEX = "https://pokerlog.app/poker-rooms/texas/"
+OFFICE_GAMES = "https://pokerattheoffice.com/san-antonio-poker-room-cash-games/"
+WINDOW_SOURCES = {
+    1996: ("commander_window", "https://smarter.poker/hub/venues/1996"),
+    2803: ("windy_empty_tournament_window", WINDY_CALENDAR),
+    3479: ("ccg_other_hosts", CCG_EVENTS),
+    2930: ("rustlers_this_week", "https://rustlersclub.cardopz.com/"),
+    2945: ("speakeasy_month", "https://thespeakeasycardroom.com/schedule/"),
+    2939: ("office_cash", "https://texangambler.com/clubs/the-office-card-house-san-antonio/"),
+    2928: ("prymetyme_cash", ROOM_INDEX + "prymetyme-poker-house-poker-room"),
+}
+# The statewide feed alone never establishes whether a room runs tournaments.
+TX_ROOMS = {
+    2908: ("Broadway Social Club", "Richmond", "640 Crabb River Road", "broadway"),
+    2932: ("Sportsbook Bishop Arts", "Dallas", "233 W 7th St #100", "sportsbook|bishop arts"),
+    2934: ("Texas Double Deuce Social Club", "Burleson", "3509 SW Wilshire blvd", "double deuce|double 2"),
+    2948: ("The White Rabbit", "San Antonio", "20626 Stone Oak Pkwy", "white rabbit|winpoker|stone oak"),
+}
+WINDOW_SOURCES.update({vid: ("texas_public_day", TX_DAY) for vid in TX_ROOMS})
+
+
+def room_index_page(url):
+    if not re.fullmatch(re.escape(ROOM_INDEX) + "[a-z0-9-]+-poker-room", url):
+        return ""
+    request = urllib.request.Request(url, headers={"User-Agent":"PokerNearMe/1.0 (+https://smarter.poker)"})
+    with urllib.request.urlopen(request, timeout=12) as response:
+        if response.status == 200 and response.url == url:
+            return response.read(2000000).decode("utf-8")
+    return ""
+
+
+async def load_texas_day(page):
+    for _ in range(10):
+        if await page.locator("section.paginated-upcoming-tournaments-list:not(.today)").count():
+            return
+        await page.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+        await page.wait_for_timeout(1800)
+
+
+def texas_day_count(page, today, aliases):
+    if ('rel="canonical" href="' + TX_DAY + '"' not in page
+            or "Texas Upcoming Tournaments" not in event_copy(page)):
+        return 0
+    sections = re.findall(r'<section id="upcoming-tournaments-list-(\d+)" class="([^"]+)">\s*'
+                          r'<h2 id="header-([\d-]+)"[^>]*>(.*?)</section>', page, re.S)
+    if len(sections) != page.count('<section id="upcoming-tournaments-list-'):
+        return 0
+    total = 0
+    for index, classes, day, body in sections:
+        if int(index) != total // 25:
+            return 0
+        if "today" not in classes.split():
+            return total if day == (today + timedelta(days=1)).isoformat() else 0
+        items = re.findall(r'<li class="tournament-item[^"]*">(.*?)</li>', body, re.S)
+        if (day != today.isoformat() or total % 25 or not 1 <= len(items) <= 25
+                or len(items) != body.count('<li class="tournament-item')):
+            return 0
+        for item in items:
+            names = re.findall(r'<h2 class="venue-name">(.*?)</h2>', item, re.S)
+            if (len(names) != 1 or not event_copy(names[0]) or 'class="venue" href="/poker-tournament/' not in item
+                    or re.search(aliases, location_words(item))):
+                return 0
+        total += len(items)
+    return 0
+
+
+def schedule_window(venue, session, batch_id, result):
+    vid = venue["id"]
+    reason, url = WINDOW_SOURCES[vid]
+    today = local_today("America/New_York" if vid == 1996 else "America/Chicago")
+    end = today
+    extra = {}
+    if vid == 1996:
+        if sb_get_checked("poker_venues", "?select=id&id=eq.1996&commander_enabled=eq.true") != [{"id":1996}]:
+            return
+        end += timedelta(days=30)
+        def midnight(day):
+            return datetime.combine(day,datetime.min.time(),ZoneInfo("America/New_York")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = sb_get_checked("commander_tournaments",
+            "?select=id,status,scheduled_start&venue_id=eq.1996"
+            "&and=(or(broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true),or(settings-%3E%3Eis_test_data.is.null,settings-%3E%3Eis_test_data.neq.true))"
+            "&settings-%3E%3Etest_batch=is.null"
+            "&status=in.(scheduled,registering,registration,running,paused,break,hand_for_hand,final_table)"
+            f"&scheduled_start=gte.{midnight(today)}&scheduled_start=lt.{midnight(end+timedelta(days=1))}&limit=1000")
+        if rows is None or len(rows) >= 1000:
+            return
+        # Commander already publishes these through its own bridge.
+        page = json.dumps(rows, sort_keys=True)
+        extra["public_count"] = len(rows)
+    elif venue.get("state") != "TX":
+        return
+    elif vid in TX_ROOMS:
+        name, city, address, aliases = TX_ROOMS[vid]
+        if any(location_words(venue.get(k)) != location_words(v)
+               for k,v in zip(("name","city","address"), (name,city,address))):
+            return
+        directory = ROOM_INDEX + name.lower().replace(" ", "-") + "-poker-room"
+        profile = room_index_page(directory)
+        copy = location_words(event_copy(profile))
+        if location_words(name) not in copy or location_words(city + " TX") not in copy:
+            return
+        cache = getattr(session, "_texas_day", None)
+        page = cache[2] if cache and cache[:2] == (batch_id,today) else exact_event_page(
+            session, url, page_action=load_texas_day)
+        count = texas_day_count(page, today, aliases)
+        if not count:
+            return
+        session._texas_day = (batch_id,today,page)
+        extra.update(regional_count=count, profile_url=directory, profile_hash=sha256h(profile.encode()),
+                     street_confirmed=location_words(address) in copy)
+    elif vid == 2930:
+        info = result.get("official_site") or {}
+        if info.get("observation") != "no_tournaments_this_week" or info.get("url") != url:
+            return
+        page = None
+    elif vid in CASH_ROOM_LISTINGS:
+        if result.get("undated_only"):
+            return
+        page = cash_room_page(venue, session, url)
+        if not page:
+            return
+        if vid == 2939:
+            games = exact_event_page(session, OFFICE_GAMES)
+            copy = event_copy(games)
+            if "23535 I-10 West Suite 3002, San Antonio" not in copy or "tournament" in copy.lower():
+                return
+            extra.update(games_url=OFFICE_GAMES, games_hash=sha256h(games.encode()))
+    elif vid == 2945:
+        page = exact_event_page(session, url)
+        if ("76500 I-20, Gordon, TX" not in event_copy(page)
+                or re.findall(r'<p id="evcal_cur"[^>]*>\s*([^<]+)</p>',page) != [today.strftime("%B %Y")]
+                or page.count('class="eventon_list_event') != 1
+                or not re.search(r'class="eventon_list_event no_events"[^>]*>\s*<p class="no_events">No Events</p>',page)
+                or re.search(r'"@type"\s*:\s*"\w*Event"',page)):
+            return
+        end = (today.replace(day=1)+timedelta(days=32)).replace(day=1)-timedelta(days=1)
+    else:
+        return
+    result["scope_check"] = dict(reason=reason, url=url, start=today.isoformat(), end=end.isoformat(),
+        html_hash=sha256h(page.encode()) if page else info["html_hash"], **extra)
+
+
+def verified_window(vr):
+    check = vr.get("scope_check")
+    vid = vr.get("vid")
+    if (not isinstance(check,dict) or vr.get("found") or vr.get("records") or vr.get("valid_empty")
+            or vr.get("venue_exception") or vid not in WINDOW_SOURCES
+            or WINDOW_SOURCES[vid] != (check.get("reason"),check.get("url"))
+            or not re.fullmatch("[0-9a-f]{64}",str(check.get("html_hash")))):
+        return False
+    today = local_today("America/New_York" if vid == 1996 else "America/Chicago")
+    try:
+        return date.fromisoformat(check["start"]) <= today <= date.fromisoformat(check["end"])
+    except (KeyError,ValueError,TypeError):
+        return False
+
+
+def persist_schedule_windows(results, batch_id):
+    global WRITE_FAILURES
+    for vr in results:
+        if not verified_window(vr):
+            continue
+        ts = datetime.now(timezone.utc).isoformat()
+        vid = vr["vid"]
+        regional = vid in TX_ROOMS
+        patch = {"scrape_status":"regional_checked" if regional else "window_checked"}
+        if not regional:
+            patch.update(schedule_last_scraped_at=ts)
+        audit = dict(table_name="poker_venues", action="UPDATE", batch_id=batch_id,
+            agent_id="DAILY VENUE TOURNAMENT SCRAPER", record_id=f"poker_venues:{vid}",
+            old_data={"scrape_status":vr.get("scrape_status")},
+            new_data=dict(schedule_window=vr["scope_check"], checked_at=ts, **patch), created_at=ts)
+        if not sb_insert_audit_rows([audit]) or not sb_patch_venue(vid, patch):
+            WRITE_FAILURES += 1
+            log(f"  [WINDOW WRITE FAILED] venue {vid}")
+        else:
+            log(f"  [WINDOW] venue {vid} {vr['scope_check']['reason']}")
+
+
 def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                  name_states:dict[str, set[str]] | None=None) -> dict:
     """
@@ -4461,7 +4814,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
 
     if vid in ROTATING_IL:
         try:
-            rows, url = rotating_schedule(venue,session,batch_id)
+            rows, url = rotating_schedule(venue,session,batch_id,result)
             if rows and anti_hallucination_ok(rows):
                 add(rows,rows[0]["scrape_source"],url)
             else:
@@ -4867,7 +5220,14 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
 
     if result["found"] or result.get("undated_only"):
         result["valid_empty"] = False
+    if vid in WINDOW_SOURCES and not result["found"] and not result["valid_empty"]:
+        try:
+            schedule_window(venue, session, batch_id, result)
+        except Exception as exc:
+            note_source_error(session, "window_unavailable")
+            log(f"  [WINDOW] venue {vid}: {type(exc).__name__}")
     result["source_unresolvable"] = (
+        vid not in WINDOW_SOURCES and
         not result["found"] and not result["valid_empty"]
         and venue_has_no_configured_source(venue)
     )
@@ -4880,6 +5240,7 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
         "batch_id":batch_id,"found":result["found"],"record_count":len(result["records"]),
         "valid_empty":result["valid_empty"],
         "primary_source":result["source"],"primary_url":result["primary_url"],
+        "scope_check":result.get("scope_check"),
         "official_site":result.get("official_site"),
         "records":result["records"],
         "timestamp":datetime.now(timezone.utc).isoformat(),
@@ -4918,6 +5279,7 @@ def flush_chunk(chunk_results: list, batch_id: str) -> dict:
     # Source-confirmed empty schedules are persisted before (and independently
     # of) the row upsert. See persist_confirmed_empty_schedules.
     persist_verified_room_hours(chunk_results, batch_id)
+    persist_schedule_windows(chunk_results, batch_id)
     confirmed_empty = persist_confirmed_empty_schedules(chunk_results, batch_id)
     persist_unresolvable_sources(chunk_results)
     persist_failed_reads(chunk_results, batch_id)
@@ -5096,6 +5458,7 @@ def venue_read_failed(vr: dict) -> bool:
         vr.get("vid")
         and not vr.get("found") and not vr.get("records")
         and not vr.get("valid_empty")
+        and not verified_window(vr)
         and not vr.get("source_unresolvable")
     )
 
@@ -6586,6 +6949,8 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
                     if vr["found"]:
                         consecutive_fails=0; watchdog_last=time.time()
                         cycle_venues_with_data+=1
+                    elif verified_window(vr) or vr.get("valid_empty"):
+                        consecutive_fails=0
                     else: consecutive_fails+=1
                 except Exception as e:
                     log(f"    VENUE EXCEPTION: {e}")

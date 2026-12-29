@@ -537,7 +537,7 @@ export default function StartBarLeaguePage() {
                 {`$${plan.totalSeasonPrizeCost.toLocaleString()}`}
               </div>
               <div style={{ fontSize: '12px', color: '#34d399', fontWeight: 800, marginTop: '3px' }}>
-                {roiMultiple > 0 ? `${roiMultiple}x Gross Bar Tab Return Vs. Prizes` : '100% Free-To-Play Format'}
+                {roiMultiple > 0 ? `${roiMultiple}x Gross Bar Tab Return Vs. Prizes` : 'No-Cost Pub Poker Format'}
               </div>
             </div>
           </section>
@@ -680,7 +680,7 @@ export default function StartBarLeaguePage() {
                       background: '#070b14',
                       color: '#ffffff',
                       padding: '0 10px',
-                      fontSize: '14px',
+                      fontSize: '16px',
                       boxSizing: 'border-box',
                     }}
                   />
@@ -705,7 +705,7 @@ export default function StartBarLeaguePage() {
                       background: '#070b14',
                       color: '#ffffff',
                       padding: '0 10px',
-                      fontSize: '14px',
+                      fontSize: '16px',
                       boxSizing: 'border-box',
                     }}
                   />
@@ -730,7 +730,7 @@ export default function StartBarLeaguePage() {
                       background: '#070b14',
                       color: '#ffffff',
                       padding: '0 10px',
-                      fontSize: '14px',
+                      fontSize: '16px',
                       boxSizing: 'border-box',
                     }}
                   />
@@ -1169,7 +1169,7 @@ export default function StartBarLeaguePage() {
                         background: '#070b14',
                         color: '#ffffff',
                         padding: '0 12px',
-                        fontSize: '15px',
+                        fontSize: '16px',
                       }}
                     />
                     <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.8fr', gap: '8px' }}>
@@ -1186,7 +1186,7 @@ export default function StartBarLeaguePage() {
                           background: '#070b14',
                           color: '#ffffff',
                           padding: '0 12px',
-                          fontSize: '15px',
+                          fontSize: '16px',
                         }}
                       />
                       <input
@@ -1202,7 +1202,7 @@ export default function StartBarLeaguePage() {
                           background: '#070b14',
                           color: '#ffffff',
                           padding: '0 12px',
-                          fontSize: '15px',
+                          fontSize: '16px',
                         }}
                       />
                     </div>

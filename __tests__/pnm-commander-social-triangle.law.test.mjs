@@ -661,3 +661,53 @@ test('live listings honor paused, unreadable and conflicting publication decisio
   const live=read('pages/api/poker/live-tables.js');
   assert.match(live,/if \(commanderBridge\.homeGameVenues\?\.length\) \{[^]*?private, no-store[^]*?return res\.status\(200\)\.json\(livePayload\);[^]*?ltRouteCache\.set/);
 });
+
+import { jitterCoord, publicDistanceToGroup } from '../src/lib/home-games/geoPrivacy.js';
+
+test('Home Game venue, discovery and social projections suppress legacy location text including encoded links', () => {
+  const data = {
+    venue_type: 'home_game', slug: '123-main-street', description: '25% off at 123%20Main%20Street',
+    social_page_slug: '123-main-street', detailUrl: '/home-game/123-main-street',
+    city: 'Oak Lawn', settings: { schedule_summary: '123 Main Pkwy', full_address: 'private' },
+    cover_url: 'https://example.org/photos/123%2520Main%2520Street.jpg',
+    daily_tournaments: [{ tournament_name: '41.75231, -87.72345' }],
+    stakes_cash: ['$1/$2', 'https://maps.apple.com/?q=home'],
+  };
+  for (const view of [publicSchedule.publicLocationFilter(data), shieldPublicHomeGameAddress(data)]) {
+    assert.equal(view.city, 'Oak Lawn');
+    assert.deepEqual(view.stakes_cash, ['$1/$2']);
+    assert.doesNotMatch(JSON.stringify(view), /123|41\.75231|apple\.com/);
+    assert.match(view.description, /Contact The Host/);
+  }
+  assert.equal(shieldPublicHomeGameAddress(data).settings.full_address, undefined);
+  assert.equal(data.settings.full_address, 'private');
+});
+
+test('Home Game public distances cannot distinguish two homes in one cell and reject invalid points', () => {
+  for (const [lat, lng] of [[41.7,-87], [39,-90], [42.9,-88]]) {
+    const a = publicDistanceToGroup('room', 41.76001, -87.76001, lat, lng);
+    const b = publicDistanceToGroup('room', 41.76999, -87.76999, lat, lng);
+    assert.deepEqual(a, b);
+    assert.ok(Number.isInteger(a.miles));
+  }
+  for (const point of [['', 10], [true, 4], [91, 10], [5, -180.01], [12, []]]) {
+    assert.deepEqual(jitterCoord('room', ...point), { lat: null, lng: null });
+  }
+});
+
+import { privateHomeGameVenuePayload, privateHomeGameFloorPayload, homeGameVenuePayload } from '../src/lib/home-games/pageReadAccess.mjs';
+
+test('Home Game venue and floor aliases apply location redaction even for approved viewers', async () => {
+  const page = { id: 'room', name: '123 Main Street', avatar_url: 'https://maps.apple.com/?q=home', slug: '123-main-street' };
+  const group = { id: 'group', city: 'Oak Lawn', default_stakes: '123 Main Street' };
+  const db = { from: () => ({
+    select() { return this; }, eq() { return this; }, in() { return this; }, gte() { return this; },
+    order() { return this; }, range() { return { data: [] }; },
+  }) };
+  const approved = await homeGameVenuePayload(db, page, group);
+  for (const item of [privateHomeGameVenuePayload(page), privateHomeGameFloorPayload(page), approved]) {
+    assert.doesNotMatch(JSON.stringify(item), /123|maps\.apple/);
+  }
+  assert.equal(approved.venue.city, 'Oak Lawn');
+  assert.match(approved.venue.about, /Contact The Host/);
+});

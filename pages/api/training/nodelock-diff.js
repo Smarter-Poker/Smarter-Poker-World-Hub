@@ -69,13 +69,13 @@ export default async function handler(req, res) {
       Promise.all([
         supabase
           .from('solved_spots_gold')
-          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, solver_version, machine_id, quality_status')
           .eq('game_type', 'gto_v31_training_nodelock')
           .eq('quality_status', 'validated')
           .limit(300),
         supabase
           .from('solved_spots_gold')
-          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, solver_version, machine_id, quality_status')
           .eq('game_type', 'gto_v31_training_cash')
           .eq('quality_status', 'validated')
           .eq('stack_depth', 100)

@@ -282,6 +282,7 @@ export default async function handler(req, res) {
                 .eq('venue_id', venueIdForCommander)
                 .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
                 .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'hand_for_hand', 'final_table'])
+                .or(`status.in.(running,paused,break,hand_for_hand,final_table),scheduled_start.gte.${new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()}`)
                 .order('scheduled_start', { ascending: true })
                 .limit(20);
               return (tourneys || [])
@@ -489,6 +490,7 @@ export default async function handler(req, res) {
               .eq('venue_id', id)
               .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
               .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'hand_for_hand', 'final_table'])
+              .or(`status.in.(running,paused,break,hand_for_hand,final_table),scheduled_start.gte.${new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()}`)
               .order('scheduled_start', { ascending: true })
               .limit(20);
             if (tourneysError) console.warn('[venue-detail] Commander tournaments query error (pv path):', tourneysError.message);

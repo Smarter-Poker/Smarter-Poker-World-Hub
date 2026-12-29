@@ -7,7 +7,7 @@ import { planner } from '../../../lib/home-games/plannerRpc';
 import { getLocalDateKey, nextGameDate } from '../../../lib/home-games/playerSchedule.mjs';
 import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
 import { venueTimeZone, scheduleTimeZoneForVenue } from '../../../lib/poker-near-me/pnmToday.mjs';
-import { suggestedNights, savedScheduleMatches, eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
+import { registrationDeadline, suggestedNights, savedScheduleMatches, eventProblem, guestCapacity, locationProblem, templateProblem } from '../../../lib/home-games/hostSchedule.mjs';
 import { makeIdemKey } from './requests';
 
 // The manage page keeps this mounted after it is first opened, so a game the
@@ -68,7 +68,8 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
       confirmZone('');
       setMinDate(getLocalDateKey(zone));
     }
-  }, [isOpen, zone]);
+  }, [isOpen, zone, group?.id, areaZone]);
+  const deadline = registrationDeadline(eventData,zone);
   // Transport failures and throttling can follow a committed write. Keep the
   // operation key, and require schedule review before risking another write.
   const idemKeyRef = useRef(makeIdemKey());
@@ -104,14 +105,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
           scheduled_date: eventData.scheduled_date,
           start_time: eventData.scheduled_time,
           ...(eventData.end_time ? { end_time: eventData.end_time } : {}),
-          ...(eventData.cutoff_hours !== '' && Number(eventData.cutoff_hours) > 0 && Number(eventData.cutoff_hours) <= 168
-            ? (() => {
-                const startMs = Date.parse(`${eventData.scheduled_date}T${eventData.scheduled_time.slice(0,5)}:00Z`);
-                return Number.isFinite(startMs)
-                  ? { rsvp_closes_at: new Date(startMs - Number(eventData.cutoff_hours) * 3600000).toISOString() }
-                  : {};
-              })()
-            : {}),
+          ...(deadline ? { rsvp_closes_at: deadline } : {}),
           buyin_min:eventData.buyin_min === '' ? undefined : Number(eventData.buyin_min),
           buyin_max:eventData.buyin_max === '' ? undefined : Number(eventData.buyin_max),
           title: eventData.title.trim() || undefined,
@@ -278,11 +272,16 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, onReview
                 className="w-full h-10 px-3 cmd-input mt-1" />
             </label>
             <label className="block text-sm font-medium text-white">RSVP Cutoff Hours Before Start
-              <input id="schedule-cutoff-hours" type="number" min="0" max="168" step="1" placeholder="Optional"
+              <input aria-describedby="schedule-deadline" id="schedule-cutoff-hours" type="number" min="0" max="168" step="1" placeholder="Optional"
                 value={eventData.cutoff_hours}
                 onChange={(e) => setEventData(prev => ({ ...prev, cutoff_hours: e.target.value }))}
                 className="w-full h-10 px-3 cmd-input mt-1" />
             </label>
+            <p id="schedule-deadline" aria-live="polite" className="col-span-full text-sm text-[#C9E4FF]">
+              {deadline ? 'RSVPs Close · '+new Date(deadline).toLocaleString('en-US',{
+                timeZone:zone,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+              }) : Number(eventData.cutoff_hours) > 0 ? 'Choose A Valid Date And Start Time To Preview The Deadline.' : 'Blank Or Zero Keeps RSVPs Open Until Game Time.'}
+            </p>
           </div>
 
           <div>

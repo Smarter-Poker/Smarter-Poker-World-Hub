@@ -133,7 +133,7 @@ export default async function handler(req) {
               left: 0,
               width: '100%',
               height: 6,
-              background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 52%, #34d399 100%)',
+              background: 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 52%, #10b981 100%)',
               display: 'flex',
             }}
           />
@@ -183,9 +183,9 @@ export default async function handler(req) {
                 alignItems: 'center',
                 padding: '8px 16px',
                 borderRadius: 0,
-                background: 'rgba(52,211,153,0.12)',
-                border: '1px solid rgba(52,211,153,0.45)',
-                color: '#34D399',
+                background: 'rgba(16,185,129,0.14)',
+                border: '1px solid #10b981',
+                color: '#10b981',
                 fontSize: 14,
                 fontWeight: 800,
                 letterSpacing: 1,
@@ -236,7 +236,7 @@ export default async function handler(req) {
                 display: 'flex',
                 fontSize: 22,
                 fontWeight: 600,
-                color: '#BDD0E2',
+                color: '#cbd5e1',
                 lineHeight: 1.4,
                 marginTop: 16,
                 maxWidth: 1040,
@@ -321,7 +321,7 @@ export default async function handler(req) {
                     display: 'flex',
                     fontSize: 24,
                     fontWeight: 900,
-                    color: '#34D399',
+                    color: '#10b981',
                     marginTop: 5,
                   }}
                 >

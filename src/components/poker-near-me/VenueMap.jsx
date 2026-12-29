@@ -524,7 +524,8 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(initialUserLatLng, {
         icon: userIcon,
-        zIndexOffset: 1000,
+        // A ZIP center can cover the only room. Keep venue taps above the search pin.
+        zIndexOffset: -1000,
         keyboard: true,
         title: 'Your location',
         alt: 'Your location map marker',
@@ -778,7 +779,8 @@ export default function VenueMap({
 
       userMarkerRef.current = L.marker(nextUserLatLng, {
         icon: userIcon,
-        zIndexOffset: 1000,
+        // A ZIP center can cover the only room. Keep venue taps above the search pin.
+        zIndexOffset: -1000,
         keyboard: true,
         title: 'Your location',
         alt: 'Your location map marker',

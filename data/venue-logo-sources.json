@@ -1147,5 +1147,12 @@
     "found_on": "https://www.pokeratlas.com/poker-room/sky-dancer-casino-belcourt",
     "kind": "PokerAtlas listing image",
     "reviewed": "2026-12-01"
+  },
+  "3651": {
+    "name": "Rimrock Lodge Poker Room",
+    "source_url": "https://images.squarespace-cdn.com/content/v1/69420b85a09699586d04fdaa/9cc640d5-ff78-47d4-b77d-0b5ce1085c7c/ezgif-5e93d3ccadfe7baa.jpg",
+    "found_on": "https://sanderscochamber.org/memberinfo",
+    "kind": "chamber member listing",
+    "reviewed": "2026-12-29"
   }
 }

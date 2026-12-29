@@ -32,7 +32,27 @@ import {
   generateRefCode,
   matchCommentKeyword,
   normalizeHandle,
+  serializeSocialLeadMeta,
+  toDbGrowthVertical,
 } from '../../../src/lib/growth/pokerLeadEngine.mjs';
+
+const ES_TRIGGER_KEYWORDS = new Set(['RELOJ', 'BENEFICO', 'JUGAR', 'EVENTOS', 'CREADOR']);
+const PT_TRIGGER_KEYWORDS = new Set([
+  'RELOGIO',
+  'CLUBE',
+  'BENEFICENTE',
+  'JOGAR',
+  'ATLETICA',
+  'FACULDADE',
+  'CRIADOR',
+]);
+
+function inferKeywordLanguage(keyword) {
+  const kw = String(keyword || '').toUpperCase();
+  if (PT_TRIGGER_KEYWORDS.has(kw)) return 'pt';
+  if (ES_TRIGGER_KEYWORDS.has(kw)) return 'es';
+  return 'en';
+}
 
 export const config = {
   api: {
@@ -85,7 +105,7 @@ async function sendMetaPrivateReply({ platform, commentId, messageText, accessTo
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
   if (req.method === 'GET') {
@@ -143,6 +163,11 @@ export default async function handler(req, res) {
 
     const events = extractSocialCommentEvents(payload);
     const pageAccessToken = String(process.env.META_SOCIAL_PAGE_ACCESS_TOKEN || '').trim();
+    const igAccessToken = String(
+      process.env.META_IG_ACCESS_TOKEN ||
+        process.env.META_SOCIAL_IG_ACCESS_TOKEN ||
+        pageAccessToken
+    ).trim();
     const siteOrigin = String(process.env.NEXT_PUBLIC_SITE_URL || 'https://smarter.poker').replace(/\/$/, '');
     const results = [];
 
@@ -163,19 +188,37 @@ export default async function handler(req, res) {
       }
 
       const refCode = generateRefCode();
+      const detectedLang = inferKeywordLanguage(match.keyword);
       const cfg = VERTICAL_CONFIG[match.vertical] || VERTICAL_CONFIG.home_games;
-      const assetPath = buildPrebuiltAssetPath({ vertical: match.vertical, refCode });
-      const dmText = `Here is your Smarter.Poker setup link (${cfg.offerHookEn}): ${siteOrigin}${assetPath}`;
+      const assetPath = buildPrebuiltAssetPath({
+        vertical: match.vertical,
+        refCode,
+        language: detectedLang,
+      });
+      const funnelUrl = `${siteOrigin}${assetPath}`;
+      const hookCopy =
+        detectedLang === 'es'
+          ? cfg.offerHookEs
+          : detectedLang === 'pt'
+            ? cfg.offerHookPt
+            : cfg.offerHookEn;
+      const dmText =
+        detectedLang === 'es'
+          ? `Aqui tienes tu enlace de Smarter.Poker (${hookCopy}): ${funnelUrl}`
+          : detectedLang === 'pt'
+            ? `Aqui esta o seu link do Smarter.Poker (${hookCopy}): ${funnelUrl}`
+            : `Here is your Smarter.Poker setup link (${hookCopy}): ${funnelUrl}`;
 
       let dmStatus = 'queued_dry_run';
       let errorDetail = null;
+      const activeAccessToken = ev.platform === 'instagram' ? igAccessToken : pageAccessToken;
 
-      if (pageAccessToken) {
+      if (activeAccessToken) {
         const sendRes = await sendMetaPrivateReply({
           platform: ev.platform,
           commentId: ev.commentId,
           messageText: dmText,
-          accessToken: pageAccessToken,
+          accessToken: activeAccessToken,
         });
         dmStatus = sendRes.ok ? 'sent' : 'failed';
         errorDetail = sendRes.error;
@@ -203,14 +246,20 @@ export default async function handler(req, res) {
         continue;
       }
 
+      const dbVertical = toDbGrowthVertical(match.vertical);
+      const adminNotes = serializeSocialLeadMeta('', {
+        note: match.vertical !== dbVertical ? `[${match.vertical.toUpperCase()}]` : '',
+        verticalSubtype: match.vertical !== dbVertical ? match.vertical : null,
+      });
+
       const syntheticPostUrl = `https://www.${ev.platform}.com/comment/${encodeURIComponent(ev.commentId)}`;
       const { data: leadRow, error: leadErr } = await adm
         .from('growth_social_leads')
         .upsert(
           {
             ref_code: refCode,
-            vertical: match.vertical,
-            language: 'en',
+            vertical: dbVertical,
+            language: detectedLang,
             platform: ev.platform,
             source_kind: 'inbound_comment',
             author_handle: ev.commenterHandle,
@@ -223,6 +272,7 @@ export default async function handler(req, res) {
             lead_tier: cfg.defaultTier,
             outreach_message: dmText,
             prebuilt_asset_path: assetPath,
+            admin_notes: adminNotes || null,
             status: dmStatus === 'sent' ? 'messaged' : 'found',
             messaged_at: dmStatus === 'sent' ? new Date().toISOString() : null,
             updated_at: new Date().toISOString(),
@@ -233,7 +283,13 @@ export default async function handler(req, res) {
         .maybeSingle();
       if (leadErr) void leadRow;
 
-      results.push({ commentId: ev.commentId, keyword: match.keyword, vertical: match.vertical, status: dmStatus });
+      results.push({
+        commentId: ev.commentId,
+        keyword: match.keyword,
+        vertical: match.vertical,
+        funnelUrl,
+        status: dmStatus,
+      });
     }
 
     return res.status(200).json({ ok: true, processed: results.length, results });
