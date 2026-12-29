@@ -53,6 +53,25 @@ const MAX_PROMO_PHONES = 5000;
 export const DEFAULT_PROMO_FROM = 'Smarter.Poker News <news@smarter.poker>';
 export const DEFAULT_SITE_URL = 'https://smarter.poker';
 export const DEFAULT_POSTAL_ADDRESS = 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453';
+export const DEFAULT_AGENT_SENDER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+export const UNDER_15_CHIP_LIMIT = 15;
+
+export const DEFAULT_UNDER_15_MATCH_BONUS_DRAFT = {
+    subject: 'TODAY ONLY: 100% Match Bonus Up To 100 Chips (Ends Midnight CST)',
+    headline: '100% Match Bonus Up To 100 Chips - Today Only',
+    body: 'We are having a 100% Today Only Match Bonus up to 100 chips if you deposit before Midnight CST.\n\nDeposit up to 100 chips before Midnight CST and we will match it 100% so you can jump right back into the action.\n\nYou can reach your agent at 708-886-3172 or through the Smarter.Poker Messenger.\n\nYou can deposit via Zelle, CashApp, Venmo, Apple Cash, or Crypto.',
+    ctaLabel: 'Message Your Agent',
+    ctaUrl: 'https://smarter.poker/hub/messenger',
+    smsBody: 'Smarter.Poker: TODAY ONLY 100% Match Bonus up to 100 chips if you deposit before Midnight CST! Deposit via Zelle, CashApp, Venmo, Apple Cash or Crypto. Reach your agent at 708-886-3172 or Smarter.Poker Messenger. Reply STOP to opt out.',
+    pushTitle: '100% Match Bonus Up To 100 Chips - Today Only',
+    pushBody: 'Deposit before Midnight CST via Zelle, CashApp, Venmo, Apple Cash or Crypto. Reach your agent at 708-886-3172 or through the Smarter.Poker Messenger.',
+    pushLink: '/hub/messenger',
+    dmBody: 'Hey! Today only we are having a 100% Match Bonus up to 100 chips if you deposit before Midnight CST. You can deposit via Zelle, CashApp, Venmo, Apple Cash, or Crypto. Reach me right here in Smarter.Poker Messenger or at 708-886-3172!',
+    agentSenderId: DEFAULT_AGENT_SENDER_ID,
+    postalAddress: DEFAULT_POSTAL_ADDRESS,
+    channels: 'all',
+    scope: 'under_15_chips',
+};
 
 export const DEFAULT_PROMO_DRAFT = {
     subject: 'Get 500 Free Diamonds On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
@@ -502,14 +521,16 @@ async function claimBroadcastDay(sb, { campaignId, channel, recipients, userOf, 
  */
 export async function resolvePromoAudience(
     sb,
-    { scope = 'non_accounts', nowMs = Date.now(), minInactiveDays = WELCOME_BACK_INACTIVE_DAYS } = {}
+    { scope = 'non_accounts', nowMs = Date.now(), minInactiveDays = WELCOME_BACK_INACTIVE_DAYS, maxChips = UNDER_15_CHIP_LIMIT } = {}
 ) {
-    const cleanScope = ['non_accounts', 'inactive_21d', 'subscribers_only', 'all'].includes(scope)
+    const cleanScope = ['non_accounts', 'inactive_21d', 'under_15_chips', 'subscribers_only', 'all'].includes(scope)
         ? scope
         : 'non_accounts';
     const suppressedEmails = new Set();
     const suppressedPhones = new Set();
     const emailMutedUsers = new Set();
+    const rgLimitedUsers = new Set();
+    const muteAllUsers = new Set();
     const existingAccountUserIds = new Set();
     const existingAccountEmails = new Set();
     const existingAccountPhones = new Set();
@@ -600,6 +621,7 @@ export async function resolvePromoAudience(
     );
     for (const p of prefs) {
         if (!p?.user_id) continue;
+        if (p.mute_all === true) muteAllUsers.add(String(p.user_id));
         if (p.mute_all === true || p.marketing_enabled === false || p.email_enabled === false) {
             emailMutedUsers.add(p.user_id);
         }
@@ -607,7 +629,12 @@ export async function resolvePromoAudience(
     const limits = await fetchPaged((from, to) =>
         sb.from('responsible_gaming_limits').select(`user_id, ${PLAY_LIMIT_COLUMNS}`).order('user_id', { ascending: true }).range(from, to)
     );
-    for (const row of limits) if (hasPlayLimit(row, nowMs)) emailMutedUsers.add(String(row.user_id));
+    for (const row of limits) {
+        if (hasPlayLimit(row, nowMs)) {
+            emailMutedUsers.add(String(row.user_id));
+            rgLimitedUsers.add(String(row.user_id));
+        }
+    }
 
     // The unsubscribe link in every other promotional email writes here.
     const unsubscribed = await fetchPaged((from, to) =>
@@ -638,11 +665,13 @@ export async function resolvePromoAudience(
     let loadedProfiles = [];
     const loadedAuthUsers = [];
     const clubActivityByUser = new Map();
+    const clubChipsByUser = new Map();
+    const seatChipsByUser = new Map();
     const browserSeenByUser = new Map();
     const trainingSeenByUser = new Map();
     const alreadyRedeemedWelcomeBackUsers = new Set();
 
-    if (cleanScope === 'non_accounts' || cleanScope === 'inactive_21d' || cleanScope === 'all') {
+    if (cleanScope === 'non_accounts' || cleanScope === 'inactive_21d' || cleanScope === 'under_15_chips' || cleanScope === 'all') {
         loadedProfiles = await fetchPaged(
             (from, to) =>
                 sb
@@ -650,7 +679,9 @@ export async function resolvePromoAudience(
                     .select(
                         cleanScope === 'inactive_21d'
                             ? 'id, email, phone, username, is_horse, created_at, last_login, last_active, last_seen'
-                            : 'id, email, phone, username'
+                            : cleanScope === 'under_15_chips'
+                                ? 'id, email, phone, username, is_horse'
+                                : 'id, email, phone, username'
                     )
                     .order('id', { ascending: true })
                     .range(from, to),
@@ -680,7 +711,7 @@ export async function resolvePromoAudience(
             }
         }
 
-        if (cleanScope === 'non_accounts' || cleanScope === 'inactive_21d') {
+        if (cleanScope === 'non_accounts' || cleanScope === 'inactive_21d' || cleanScope === 'under_15_chips') {
             try {
                 const clubMembers = await fetchPaged(
                     (from, to) =>
@@ -689,7 +720,9 @@ export async function resolvePromoAudience(
                             .select(
                                 cleanScope === 'inactive_21d'
                                     ? 'user_id, is_bot, last_active_at, last_active'
-                                    : 'user_id'
+                                    : cleanScope === 'under_15_chips'
+                                        ? 'user_id, chip_balance'
+                                        : 'user_id'
                             )
                             .order('user_id', { ascending: true })
                             .range(from, to),
@@ -703,9 +736,39 @@ export async function resolvePromoAudience(
                         const prev = clubActivityByUser.get(uid) || 0;
                         clubActivityByUser.set(uid, Math.max(prev, maxTs(m.last_active_at, m.last_active)));
                     }
+                    if (cleanScope === 'under_15_chips') {
+                        const chips = Number(m.chip_balance || 0);
+                        if (Number.isFinite(chips)) {
+                            clubChipsByUser.set(uid, (clubChipsByUser.get(uid) || 0) + chips);
+                        }
+                    }
                 }
             } catch (_clubMembersErr) {
                 // Non-fatal in lightweight test doubles without club_members.
+            }
+        }
+
+        if (cleanScope === 'under_15_chips') {
+            try {
+                const activeSeats = await fetchPaged(
+                    (from, to) =>
+                        sb
+                            .from('table_seats')
+                            .select('user_id, stack, left_at')
+                            .order('user_id', { ascending: true })
+                            .range(from, to),
+                    25000
+                );
+                for (const s of activeSeats) {
+                    if (!s?.user_id || s.left_at) continue;
+                    const uid = String(s.user_id);
+                    const stack = Number(s.stack || 0);
+                    if (Number.isFinite(stack) && stack > 0) {
+                        seatChipsByUser.set(uid, (seatChipsByUser.get(uid) || 0) + stack);
+                    }
+                }
+            } catch (_seatsErr) {
+                // Non-fatal in lightweight mocks without table_seats.
             }
         }
 
@@ -813,7 +876,7 @@ export async function resolvePromoAudience(
     // A promotional text goes only to someone who said yes to them: a subscriber
     // row for the phone, or an account's own recorded choice (sendRules.mjs).
     const phoneToUserId = new Map();
-    const textAllowedUsers = cleanScope === 'inactive_21d' || cleanScope === 'all'
+    const textAllowedUsers = cleanScope === 'inactive_21d' || cleanScope === 'under_15_chips' || cleanScope === 'all'
         ? await loadTextAllowedUsers(sb, loadedProfiles, nowMs)
         : new Set();
     const addPhone = (raw, bucket, userId = '') => {
@@ -836,6 +899,74 @@ export async function resolvePromoAudience(
         phones.add(clean);
         breakdown[bucket] = (breakdown[bucket] || 0) + 1;
     };
+
+    if (cleanScope === 'under_15_chips') {
+        const chipCeiling = Number.isFinite(Number(maxChips)) && Number(maxChips) > 0 ? Number(maxChips) : UNDER_15_CHIP_LIMIT;
+        const authById = new Map();
+        for (const u of loadedAuthUsers) {
+            if (u?.id) authById.set(String(u.id), u);
+        }
+        const pushUserIds = new Set();
+        const dmUserIds = new Set();
+        breakdown.under15EligibleAccounts = 0;
+        breakdown.excludedAboveChipLimit = 0;
+        breakdown.pushRecipients = 0;
+        breakdown.dmRecipients = 0;
+
+        for (const p of loadedProfiles) {
+            const id = String(p?.id || '');
+            const uname = String(p?.username || '');
+            const authUser = authById.get(id);
+            const rawEmail = String(p?.email || authUser?.email || '').trim().toLowerCase();
+            if (
+                !id ||
+                id === DEFAULT_AGENT_SENDER_ID ||
+                id.startsWith('00000000-0000-0000-0000-') ||
+                p?.is_horse === true ||
+                authUser?.is_anonymous === true ||
+                SYNTHETIC_USERNAME_RE.test(uname) ||
+                (rawEmail && (SYNTHETIC_EMAIL_RE.test(rawEmail) || rawEmail.includes('@guerrillamail')))
+            ) {
+                continue;
+            }
+            if (rgLimitedUsers.has(id)) continue;
+
+            const totalChips = (clubChipsByUser.get(id) || 0) + (seatChipsByUser.get(id) || 0);
+            if (totalChips >= chipCeiling) {
+                breakdown.excludedAboveChipLimit += 1;
+                continue;
+            }
+
+            breakdown.under15EligibleAccounts += 1;
+            const candidateEmail = p.email || authUser?.email || '';
+            const candidatePhone = p.phone || authUser?.phone || '';
+            if (!emailMutedUsers.has(id) && candidateEmail) addEmail(candidateEmail, 'profileEmails', id);
+            if (candidatePhone) addPhone(candidatePhone, 'profilePhones', id);
+            if (!muteAllUsers.has(id)) {
+                pushUserIds.add(id);
+                dmUserIds.add(id);
+            }
+        }
+
+        const under15Suppressed = await filterSuppressedPhones(sb, [...phones]);
+        if (under15Suppressed.size > 0) {
+            for (const sp of under15Suppressed) phones.delete(sp);
+            breakdown.profilePhones = Math.max(0, breakdown.profilePhones - under15Suppressed.size);
+        }
+
+        breakdown.pushRecipients = pushUserIds.size;
+        breakdown.dmRecipients = dmUserIds.size;
+
+        return {
+            emails: [...emails],
+            phones: [...phones],
+            pushUserIds: [...pushUserIds],
+            dmUserIds: [...dmUserIds],
+            emailToUserId,
+            phoneToUserId,
+            breakdown,
+        };
+    }
 
     if (cleanScope === 'inactive_21d') {
         const cutoffMs = nowMs - Math.max(1, Number(minInactiveDays) || WELCOME_BACK_INACTIVE_DAYS) * 86_400_000;
@@ -1050,8 +1181,13 @@ export async function dispatchPromoCampaign(
         ctaLabel,
         ctaUrl,
         smsBody,
+        pushTitle,
+        pushBody,
+        pushLink,
+        dmBody,
+        agentSenderId,
         postalAddress = DEFAULT_POSTAL_ADDRESS,
-        channels = 'both',
+        channels = undefined,
         scope = DEFAULT_PROMO_DRAFT.scope,
         dryRun = true,
         testOnly = false,
@@ -1064,10 +1200,14 @@ export async function dispatchPromoCampaign(
         now = new Date(),
     } = {}
 ) {
-    const cleanScope = ['non_accounts', 'inactive_21d', 'subscribers_only', 'all'].includes(scope)
+    const cleanScope = ['non_accounts', 'inactive_21d', 'under_15_chips', 'subscribers_only', 'all'].includes(scope)
         ? scope
         : 'non_accounts';
-    const baseDraft = cleanScope === 'inactive_21d' ? DEFAULT_WELCOME_BACK_DRAFT : DEFAULT_PROMO_DRAFT;
+    const baseDraft = cleanScope === 'under_15_chips'
+        ? DEFAULT_UNDER_15_MATCH_BONUS_DRAFT
+        : cleanScope === 'inactive_21d'
+            ? DEFAULT_WELCOME_BACK_DRAFT
+            : DEFAULT_PROMO_DRAFT;
     const effectiveResendFactory = resendFactory || ((key) => createHttpResendBatchSender(key));
     const cleanSubject = String(subject ?? baseDraft.subject).trim().slice(0, 180);
     const cleanHeadline = String(headline ?? baseDraft.headline).trim().slice(0, 200);
@@ -1075,10 +1215,18 @@ export async function dispatchPromoCampaign(
     const cleanCtaLabel = String(ctaLabel ?? baseDraft.ctaLabel).trim().slice(0, 80);
     const cleanCtaUrl = String(ctaUrl ?? baseDraft.ctaUrl).trim();
     const cleanPostal = String(postalAddress || DEFAULT_POSTAL_ADDRESS).trim().slice(0, 240);
-    const cleanChannels = ['email', 'sms', 'both'].includes(channels) ? channels : 'both';
-    const wantEmail = cleanChannels === 'email' || cleanChannels === 'both';
-    const wantSms = cleanChannels === 'sms' || cleanChannels === 'both';
+    const defaultChannels = cleanScope === 'under_15_chips' ? 'all' : 'both';
+    const cleanChannels = ['email', 'sms', 'both', 'all'].includes(channels) ? channels : defaultChannels;
+    const wantEmail = cleanChannels === 'email' || cleanChannels === 'both' || cleanChannels === 'all';
+    const wantSms = cleanChannels === 'sms' || cleanChannels === 'both' || cleanChannels === 'all';
+    const wantPush = cleanChannels === 'all';
+    const wantDm = cleanChannels === 'all';
     const finalSmsBody = ensureSmsStopFooter(smsBody ?? baseDraft.smsBody);
+    const cleanPushTitle = String(pushTitle ?? baseDraft.pushTitle ?? cleanHeadline).trim().slice(0, 120);
+    const cleanPushBody = String(pushBody ?? baseDraft.pushBody ?? finalSmsBody).trim().slice(0, 300);
+    const cleanPushLink = String(pushLink ?? baseDraft.pushLink ?? '/hub/messenger').trim().slice(0, 200);
+    const cleanDmBody = String(dmBody ?? baseDraft.dmBody ?? cleanBody).trim().slice(0, 1800);
+    const cleanAgentSenderId = String(agentSenderId ?? baseDraft.agentSenderId ?? DEFAULT_AGENT_SENDER_ID).trim();
 
     if (wantEmail && (!cleanSubject || !cleanHeadline || !cleanBody)) {
         throw new Error('Subject, headline, and body are required for email campaigns');
@@ -1187,7 +1335,9 @@ export async function dispatchPromoCampaign(
     const audience = await resolvePromoAudience(sb, { scope: cleanScope });
     const targetEmails = wantEmail ? audience.emails : [];
     const targetPhones = wantSms ? audience.phones : [];
-    const totalRecipients = targetEmails.length + targetPhones.length;
+    const targetPushUserIds = wantPush ? (audience.pushUserIds || []) : [];
+    const targetDmUserIds = wantDm ? (audience.dmUserIds || []) : [];
+    const totalRecipients = targetEmails.length + targetPhones.length + targetPushUserIds.length + targetDmUserIds.length;
 
     const sampleUnsubUrl = `${siteUrl}/api/news/subscribe?unsubscribe=preview`;
     const samplePrefsUrl = `${siteUrl}/hub/email-preferences?token=preview`;
@@ -1215,6 +1365,8 @@ export async function dispatchPromoCampaign(
             smsConfigured,
             emailRecipients: targetEmails.length,
             smsRecipients: targetPhones.length,
+            ...(wantPush ? { pushRecipients: targetPushUserIds.length, pushPreview: { title: cleanPushTitle, body: cleanPushBody, link: cleanPushLink } } : {}),
+            ...(wantDm ? { dmRecipients: targetDmUserIds.length, dmPreview: { senderId: cleanAgentSenderId, body: cleanDmBody } } : {}),
             recipients: totalRecipients,
             breakdown: audience.breakdown,
             subject: cleanSubject,
@@ -1246,11 +1398,13 @@ export async function dispatchPromoCampaign(
     }
 
     const auditLabel =
-        cleanChannels === 'both'
-            ? `[PROMO EMAIL+SMS] ${cleanSubject}`.slice(0, 200)
-            : cleanChannels === 'sms'
-                ? `[PROMO SMS] ${finalSmsBody}`.slice(0, 200)
-                : `[PROMO EMAIL] ${cleanSubject}`.slice(0, 200);
+        cleanChannels === 'all'
+            ? `[PROMO 4-CH] ${cleanSubject}`.slice(0, 200)
+            : cleanChannels === 'both'
+                ? `[PROMO EMAIL+SMS] ${cleanSubject}`.slice(0, 200)
+                : cleanChannels === 'sms'
+                    ? `[PROMO SMS] ${finalSmsBody}`.slice(0, 200)
+                    : `[PROMO EMAIL] ${cleanSubject}`.slice(0, 200);
 
     const { data: campaign, error: campaignErr } = await sb
         .from('newsletter_campaigns')
@@ -1275,6 +1429,10 @@ export async function dispatchPromoCampaign(
     let smsSent = 0;
     let smsFailed = 0;
     let smsSuppressed = 0;
+    let pushSent = 0;
+    let pushFailed = 0;
+    let dmSent = 0;
+    let dmFailed = 0;
     const errors = [];
     const report = (why) => { if (errors.length < 5 && !errors.includes(why)) errors.push(why); };
 
@@ -1354,8 +1512,91 @@ export async function dispatchPromoCampaign(
             }
         }
 
-        const totalSent = emailSent + smsSent;
-        const totalFailed = emailFailed + smsFailed;
+        if (wantPush && targetPushUserIds.length > 0 && cleanPushTitle && cleanPushBody) {
+            const uniquePushUsers = [...new Set(targetPushUserIds)];
+            const pushUserOf = new Map(uniquePushUsers.map((uid) => [uid, uid]));
+            for (let i = 0; i < uniquePushUsers.length; i += 20) {
+                const { send: wave, finish } = await claimBroadcastDay(sb, {
+                    campaignId: campaign.id, channel: 'push', recipients: uniquePushUsers.slice(i, i + 20), userOf: pushUserOf, report,
+                });
+                const waveResults = await Promise.all(
+                    wave.map(async (uid) => {
+                        try {
+                            const { error: nErr } = await sb.rpc('fn_raise_notification', {
+                                p_user_id: uid,
+                                p_type: 'player_announcement',
+                                p_title: cleanPushTitle,
+                                p_message: cleanPushBody,
+                                p_link: cleanPushLink,
+                                p_data: { campaign_id: campaign.id, scope: cleanScope, campaign_key: `promo-${campaign.id}` },
+                            });
+                            await finish(uid, nErr ? `failed: ${String(nErr.message || 'refused').slice(0, 160)}` : 'sent');
+                            return nErr ? { ok: false, error: nErr.message } : { ok: true };
+                        } catch (e) {
+                            await finish(uid, `failed: ${String(e?.message || e).slice(0, 160)}`);
+                            return { ok: false, error: e?.message || String(e) };
+                        }
+                    })
+                );
+                for (const r of waveResults) {
+                    if (r.ok) pushSent += 1;
+                    else {
+                        pushFailed += 1;
+                        report(`push: ${r.error}`);
+                    }
+                }
+            }
+        }
+
+        if (wantDm && targetDmUserIds.length > 0 && cleanDmBody && cleanAgentSenderId) {
+            const uniqueDmUsers = [...new Set(targetDmUserIds)].filter((uid) => uid !== cleanAgentSenderId);
+            const deterministicUuid = (seed) => {
+                const h = crypto.createHash('md5').update(seed).digest('hex');
+                return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+            };
+            for (let i = 0; i < uniqueDmUsers.length; i += 10) {
+                const wave = uniqueDmUsers.slice(i, i + 10);
+                const waveResults = await Promise.all(
+                    wave.map(async (uid) => {
+                        try {
+                            const { data: convRes, error: convErr } = await sb.rpc('fn_get_or_create_conversation', {
+                                p_user_id: cleanAgentSenderId,
+                                p_other_user_id: uid,
+                            });
+                            const convId = convRes?.conversation_id;
+                            if (convErr || !convRes?.success || !convId) {
+                                return { ok: false, error: convErr?.message || convRes?.error || 'conversation failed' };
+                            }
+                            const requestId = deterministicUuid(`promo-dm:${campaign.id}:${uid}`);
+                            const { data: msgRes, error: msgErr } = await sb.rpc('fn_send_message_once', {
+                                p_conversation_id: convId,
+                                p_sender_id: cleanAgentSenderId,
+                                p_request_id: requestId,
+                                p_content: cleanDmBody,
+                                p_message_type: 'text',
+                                p_metadata: { campaign_id: campaign.id, scope: cleanScope },
+                            });
+                            if (msgErr || msgRes?.success !== true) {
+                                return { ok: false, error: msgErr?.message || 'dm send failed' };
+                            }
+                            return { ok: true };
+                        } catch (e) {
+                            return { ok: false, error: e?.message || String(e) };
+                        }
+                    })
+                );
+                for (const r of waveResults) {
+                    if (r.ok) dmSent += 1;
+                    else {
+                        dmFailed += 1;
+                        report(`dm: ${r.error}`);
+                    }
+                }
+            }
+        }
+
+        const totalSent = emailSent + smsSent + pushSent + dmSent;
+        const totalFailed = emailFailed + smsFailed + pushFailed + dmFailed;
         const status = totalFailed === 0 ? 'sent' : totalSent > 0 ? 'partial' : 'failed';
 
         let existingErrSummary = null;
@@ -1393,6 +1634,8 @@ export async function dispatchPromoCampaign(
                 smsSent,
                 smsFailed,
                 smsSuppressed,
+                ...(wantPush ? { pushSent, pushFailed } : {}),
+                ...(wantDm ? { dmSent, dmFailed } : {}),
                 error: 'Campaign sent but history row could not be finalized',
             };
         }
@@ -1410,6 +1653,8 @@ export async function dispatchPromoCampaign(
             smsSent,
             smsFailed,
             smsSuppressed,
+            ...(wantPush ? { pushSent, pushFailed } : {}),
+            ...(wantDm ? { dmSent, dmFailed } : {}),
             errors: errors.length ? errors : undefined,
         };
     } catch (err) {

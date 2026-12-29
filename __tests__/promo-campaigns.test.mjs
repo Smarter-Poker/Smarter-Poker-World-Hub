@@ -5,8 +5,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+    DEFAULT_AGENT_SENDER_ID,
     DEFAULT_POSTAL_ADDRESS,
     DEFAULT_PROMO_DRAFT,
+    DEFAULT_UNDER_15_MATCH_BONUS_DRAFT,
     DEFAULT_WELCOME_BACK_DRAFT,
     dispatchPromoCampaign,
     ensureSmsStopFooter,
@@ -54,6 +56,8 @@ function createMockDb(initial = {}) {
         sms_delivery_receipts: [...(initial.sms_delivery_receipts || [])],
         profiles: [...(initial.profiles || [])],
         club_members: [...(initial.club_members || [])],
+        table_seats: [...(initial.table_seats || [])],
+        responsible_gaming_limits: [...(initial.responsible_gaming_limits || [])],
         ca_browser_bindings: [...(initial.ca_browser_bindings || [])],
         training_progress: [...(initial.training_progress || [])],
         promo_codes: [...(initial.promo_codes || [])],
@@ -898,4 +902,117 @@ test('acceptWelcomeBackOffer enforces HMAC + 3-week inactivity, grants 25 Chips 
     assert.equal(secondClick.alreadyClaimed, true);
     assert.equal(rpcCalls.length, callCountAfterFirst, 'duplicate click must not re-run chip or diamond RPCs');
     assert.equal(db.tables.promo_codes[0].code, WELCOME_BACK_CODE);
+});
+
+test('under_15_chips scope targets real players under 15 total chips (wallet + table stack) and dispatches all 4 channels (email, SMS, push, agent DM)', async () => {
+    assert.equal(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.scope, 'under_15_chips');
+    assert.equal(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.channels, 'all');
+    assert.equal(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.agentSenderId, DEFAULT_AGENT_SENDER_ID);
+    assert.match(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.body, /100% Today Only Match Bonus up to 100 chips/i);
+    assert.match(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.body, /708-886-3172/);
+    assert.match(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.body, /Zelle.*CashApp.*Venmo.*Apple Cash.*Crypto/i);
+    assert.match(DEFAULT_UNDER_15_MATCH_BONUS_DRAFT.smsBody, /Reply STOP to opt out/i);
+
+    const uLow = '11111111-1111-4111-8111-111111111112';
+    const uZeroNoClub = '22222222-2222-4222-8222-222222222223';
+    const uAboveWallet = '33333333-3333-4333-8333-333333333334';
+    const uAboveTable = '44444444-4444-4444-8444-444444444445';
+    const uHorse = '55555555-5555-4555-8555-555555555556';
+    const uRgLimited = '66666666-6666-4666-8666-666666666667';
+
+    const rpcCalls = [];
+    const db = createMockDb({
+        profiles: [
+            { id: uLow, username: 'lowstack', email: 'low@gmail.com', phone: '+17083334444', is_horse: false },
+            { id: uZeroNoClub, username: 'newplayer', email: 'newplayer@yahoo.com', phone: '+13124445555', is_horse: false },
+            { id: uAboveWallet, username: 'highroller', email: 'high@gmail.com', phone: '+16305556666', is_horse: false },
+            { id: uAboveTable, username: 'atthetable', email: 'table@gmail.com', phone: '+17736667777', is_horse: false },
+            { id: uHorse, username: 'horsebot', email: 'horse@gmail.com', phone: '+18477778888', is_horse: true },
+            { id: uRgLimited, username: 'limited', email: 'limited@gmail.com', phone: '+12178889999', is_horse: false },
+            { id: DEFAULT_AGENT_SENDER_ID, username: 'kingfish', email: 'agent@gmail.com', phone: '+17088863172', is_horse: false },
+        ],
+        club_members: [
+            { user_id: uLow, chip_balance: 14.5 },
+            { user_id: uAboveWallet, chip_balance: 15 },
+            { user_id: uAboveTable, chip_balance: 2 },
+        ],
+        table_seats: [
+            { user_id: uAboveTable, stack: 20, left_at: null },
+            { user_id: uLow, stack: 100, left_at: '2026-12-28T00:00:00Z' },
+        ],
+        player_text_choices: [
+            { user_id: uLow, opted_in: true },
+        ],
+        responsible_gaming_limits: [
+            { user_id: uRgLimited, self_excluded_until: '2027-06-01T00:00:00Z' },
+        ],
+        rpc: async (fnName, args) => {
+            rpcCalls.push({ fnName, args });
+            if (fnName === 'fn_player_text_choice') {
+                return { data: args.p_user === uLow ? { opted_in: true, chosen_at: '2026-12-20T00:00:00Z', phone_verified: true } : { opted_in: false }, error: null };
+            }
+            if (fnName === 'fn_promo_message_claim') {
+                return { data: { ok: true, id: `claim-${args.p_user}-${args.p_channel}` }, error: null };
+            }
+            if (fnName === 'fn_promo_message_finish' || fnName === 'fn_raise_notification') {
+                return { data: { ok: true }, error: null };
+            }
+            if (fnName === 'fn_get_or_create_conversation') {
+                return { data: { success: true, conversation_id: `conv-${args.p_other_user_id}`, created: true }, error: null };
+            }
+            if (fnName === 'fn_send_message_once') {
+                return { data: { success: true, message_id: `msg-${args.p_conversation_id}`, replayed: false }, error: null };
+            }
+            return { data: [], error: null };
+        },
+    });
+
+    const audience = await resolvePromoAudience(db, { scope: 'under_15_chips', nowMs: Date.parse('2026-12-29T23:00:00Z') });
+    assert.deepEqual(audience.emails.sort(), ['low@gmail.com', 'newplayer@yahoo.com']);
+    assert.deepEqual(audience.phones, ['+17083334444']);
+    assert.deepEqual(audience.pushUserIds.sort(), [uLow, uZeroNoClub]);
+    assert.deepEqual(audience.dmUserIds.sort(), [uLow, uZeroNoClub]);
+    assert.equal(audience.breakdown.under15EligibleAccounts, 2);
+    assert.equal(audience.breakdown.excludedAboveChipLimit, 2);
+
+    const savedEnv = { ...process.env };
+    process.env.RESEND_BULK_API_KEY = 'pro-bulk-key';
+    process.env.TWILIO_ACCOUNT_SID = 'AC123';
+    process.env.TWILIO_AUTH_TOKEN = 'tok';
+    process.env.TWILIO_PHONE_NUMBER = '+18885551234';
+    try {
+        const smsSentTo = [];
+        const emailBatches = [];
+        const res = await dispatchPromoCampaign(db, {
+            scope: 'under_15_chips',
+            dryRun: false,
+            now: new Date('2026-12-29T23:00:00Z'), // 5:00 PM CST
+            resendFactory: () => ({
+                batch: {
+                    send: async (msgs) => {
+                        emailBatches.push(msgs);
+                        return { data: msgs.map((_, idx) => ({ id: `em-${idx}` })) };
+                    },
+                },
+            }),
+            sendSms: async (body, { to }) => {
+                smsSentTo.push({ to, body });
+                return { ok: true, id: 'SM123' };
+            },
+        });
+        assert.equal(res.success, true);
+        assert.equal(res.emailSent, 2);
+        assert.equal(res.smsSent, 1);
+        assert.equal(res.pushSent, 2);
+        assert.equal(res.dmSent, 2);
+        assert.equal(emailBatches.length, 1);
+        assert.equal(smsSentTo.length, 1);
+        assert.equal(smsSentTo[0].to, '+17083334444');
+        assert.equal(rpcCalls.filter((c) => c.fnName === 'fn_raise_notification').length, 2);
+        const dmCalls = rpcCalls.filter((c) => c.fnName === 'fn_send_message_once');
+        assert.equal(dmCalls.length, 2);
+        assert.ok(dmCalls.every((c) => c.args.p_sender_id === DEFAULT_AGENT_SENDER_ID));
+    } finally {
+        process.env = savedEnv;
+    }
 });
