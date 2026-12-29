@@ -15,7 +15,7 @@ export function alertGameMatches(types, gameType) {
 }
 
 // A weekday alone cannot establish an alert, even on a fresh raw database row.
-export function alertOccurrences(row, room, now, raw = false) {
+export function alertOccurrences(row, room, now, raw = false, frequency) {
   if (!row || !Number.isFinite(now) || privateCalendarEntry(row) || privateCalendarEntry(room) ||
       calendarStatus(row) !== 'CONFIRMED' || row.is_cancelled || row.is_canceled ||
       /^(completed|expired|deleted)$/i.test(row.status || '')) return [];
@@ -26,7 +26,7 @@ export function alertOccurrences(row, room, now, raw = false) {
   }
   const event = {...row,day_of_week:weekdayOfIsoDate(row.event_date)};
   const start = calendarStart(event,room);
-  if (!start || start.instant <= now || start.instant > now + DAY) return [];
+  if (!start || start.instant <= now || start.instant > now + DAY * (frequency === 'weekly' ? 7 : 1)) return [];
   return [{event,at:start.instant}];
 }
 
@@ -37,9 +37,9 @@ export function calendarLinkForMatch(event) {
   return query ? '/api/poker/calendar-feed?day=all&'+query : null;
 }
 
-export function upcomingAlertMatches(rows, rooms, now) {
+export function upcomingAlertMatches(rows, rooms, now, frequency) {
   const seen = new Set();
-  return rows.flatMap(row=>alertOccurrences(row,rooms.get(String(row.venue_id)),now))
+  return rows.flatMap(row=>alertOccurrences(row,rooms.get(String(row.venue_id)),now,false,frequency))
     .sort((a,b)=>a.at-b.at).flatMap(({event,at})=>{
       const key = JSON.stringify([event.venue_id,at,event.tournament_name || event.name,event.buy_in,event.flight]);
       if (seen.has(key)) return [];

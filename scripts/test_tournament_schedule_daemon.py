@@ -1868,6 +1868,21 @@ class PokerAtlasProbeAccountingTests(unittest.TestCase):
         self.assertEqual(session.source_errors, 1)
         self.assertEqual(session.failure_causes, {"http_403_blocked": 1})
 
+    def test_slow_property_preserves_saved_and_discovered_links_but_bounds_guesses(self):
+        root = "https://slow.test"
+        venue = dict(id=10, name="Slow Casino", city="Reno", state="NV",
+                     website=root, schedule_scrape_url=root+"/published")
+        session = self.Session({root: '<title>Slow Casino</title><a href="/events">Poker tournaments</a>'})
+        with mock.patch.object(DAEMON.time,"monotonic",side_effect=[0]+[50]*30), \
+                mock.patch.object(DAEMON,"official_website_page_identity",return_value=(True,"ok")):
+            result = self._scrape(venue, session)
+        self.assertEqual([u for u in session.fetched if u.startswith(root)],
+                         [root,root+"/events",root+"/published"])
+        self.assertEqual(session.probe_outcomes["website_guess_budget"],1)
+        self.assertFalse(result["valid_empty"])
+        self.assertFalse(result["found"])
+        self.assertTrue(DAEMON.venue_read_failed(result))
+
     def test_website_page_of_another_room_is_a_probe_not_an_error(self):
         venue = {"id": 9, "name": "Victim Casino", "city": "Reno", "state": "NV",
                  "website": "https://victim.test"}
@@ -3569,6 +3584,9 @@ class ScheduleWindowTests(unittest.TestCase):
                 self.assertEqual("schedule_last_scraped_at" in fields,vid not in DAEMON.TX_ROOMS)
                 self.assertNotIn("has_tournaments",fields)
                 self.assertNotIn("schedule_scrape_url",fields)
+            self.assertTrue(DAEMON.flush_after_read(result,1,100,101))
+            self.assertFalse(DAEMON.flush_after_read(dict(result, records=[{}]),1,100,101))
+            self.assertTrue(DAEMON.flush_after_read({},1,100,401))
             self.assertFalse(DAEMON.verified_window(dict(result,records=[{}])))
             for field,value in (("end","2026-12-28"),("url","https://wrong.test"),("html_hash","")):
                 self.assertTrue(DAEMON.venue_read_failed(dict(result,scope_check=dict(result["scope_check"],**{field:value}))))
