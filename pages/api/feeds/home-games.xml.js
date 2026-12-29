@@ -167,6 +167,30 @@ const FEED_ITEMS = [
     guid: 'sp-2027-home-game-benchmark',
     description: 'Open-Data Benchmark Covering Optimal Blind Pacing, 300 Vs. 500 Chip Set Allocations, Big Blind Ante Adoption, And Buy-In Tiers.',
   },
+  {
+    title: 'Club Commander Vs. Chips Of Fury (Live Felt Home Games)',
+    link: `${SITE}/club-commander/vs-chips-of-fury`,
+    guid: 'sp-vs-chips-of-fury',
+    description: 'Compare Purpose-Built Live In-Person Felt Home Game Software, Smart TV Clocks, And Cash Payout Calculators Against Virtual Table Apps.',
+  },
+  {
+    title: 'Club Commander Vs. Poker Ledger (Cash & League Suite)',
+    link: `${SITE}/club-commander/vs-poker-ledger`,
+    guid: 'sp-vs-poker-ledger',
+    description: 'Compare All-In-One Live Home Game Software With Free Cash Payout Calculators, Smart TV Clocks, And Local Discovery.',
+  },
+  {
+    title: 'Nonprofit & Community Poker Fundraiser Software',
+    link: `${SITE}/club-commander/nonprofit-and-community-poker-fundraisers`,
+    guid: 'sp-nonprofit-community-poker-fundraisers',
+    description: 'Run Multi-Table Community And Nonprofit Poker Fundraisers With Browser Smart TV Clocks, QR Posters, And Automated Waitlists.',
+  },
+  {
+    title: 'Home Game Bounty, PKO & Re-Entry Tournament Guide',
+    link: `${SITE}/club-commander/home-game-bounty-and-reentry-tournaments`,
+    guid: 'sp-home-game-bounty-reentry-tournaments',
+    description: 'Structure Exciting Knockout, Mystery Bounty, And Re-Entry Home Poker Tournaments With Exact Prize Pool And Bounty Splits.',
+  },
 ];
 
 function escapeXml(str) {

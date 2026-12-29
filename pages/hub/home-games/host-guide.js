@@ -47,6 +47,7 @@ export default function HomeGameHostGuide() {
     />
     <Head>
       <link rel="alternate" type="application/rss+xml" title="Smarter.Poker Home Game Host Guide RSS Feed" href="https://smarter.poker/api/feeds/home-games.xml" />
+      <link rel="alternate" type="application/feed+json" title="Smarter.Poker Home Game Host Guide JSON Feed" href="https://smarter.poker/api/feeds/home-games.json" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(howTo).replace(/</g, '\\u003c') }} />
     </Head>
@@ -78,6 +79,21 @@ export default function HomeGameHostGuide() {
                 </Link>
               </div>
             ))}
+          </div>
+        </section>
+        <section className="hg-guide-card" data-testid="host-night-planner">
+          <h2>First-Time Host Night Planner (30-Second Recommender)</h2>
+          <p>Choose Your Group Size And Format To Jump Directly Into Pre-Loaded Smarter.Poker Host Tools:</p>
+          <div className="hg-guide-actions">
+            <Link href="/tools/home-game-director?players=8&buyin=40&levelMins=20" className="hg-guide-btn hg-guide-primary">
+              8-Player Beginner Night (3.5-Hour MTT)
+            </Link>
+            <Link href="/tools/home-game-director?players=10&buyin=50&levelMins=20#cash-ledger" className="hg-guide-btn">
+              Casual Cash Night ($0.25/$0.50 Ledger)
+            </Link>
+            <Link href="/tools/home-game-kit?format=tournament&players=9&set=500&preset=t10000" className="hg-guide-btn">
+              500-Chip Set Setup Card
+            </Link>
           </div>
         </section>
         <section className="hg-guide-card">

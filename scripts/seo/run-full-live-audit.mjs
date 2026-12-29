@@ -112,8 +112,22 @@ const PHASE59_PROBES = [
   { path: '/club-commander/home-game-poker-rules-and-variants.md', type: 'text/markdown' },
   { path: '/club-commander/2027-home-game-benchmark', type: 'text/html' },
   { path: '/club-commander/2027-home-game-benchmark.md', type: 'text/markdown' },
+  { path: '/club-commander/vs-chips-of-fury', type: 'text/html' },
+  { path: '/club-commander/vs-chips-of-fury.md', type: 'text/markdown' },
+  { path: '/club-commander/vs-poker-ledger', type: 'text/html' },
+  { path: '/club-commander/vs-poker-ledger.md', type: 'text/markdown' },
+  { path: '/club-commander/nonprofit-and-community-poker-fundraisers', type: 'text/html' },
+  { path: '/club-commander/nonprofit-and-community-poker-fundraisers.md', type: 'text/markdown' },
+  { path: '/club-commander/home-game-bounty-and-reentry-tournaments', type: 'text/html' },
+  { path: '/club-commander/home-game-bounty-and-reentry-tournaments.md', type: 'text/markdown' },
   { path: '/es/juegos-poker-caseros.md', type: 'text/markdown' },
   { path: '/pt/jogos-poker-caseiros.md', type: 'text/markdown' },
+  { path: '/fr/parties-poker-maison', type: 'text/html' },
+  { path: '/fr/parties-poker-maison?format=md', type: 'text/markdown' },
+  { path: '/de/poker-heimspiele', type: 'text/html' },
+  { path: '/de/poker-heimspiele?format=md', type: 'text/markdown' },
+  { path: '/api/datasets/home-games-2027.json', type: 'application/json' },
+  { path: '/api/datasets/home-games-2027.json?format=csv', type: 'text/csv' },
   { path: '/api/feeds/home-games.xml', type: 'application/rss+xml' },
   { path: '/api/feeds/home-games.json', type: 'application/feed+json' },
   { path: '/es/juegos-poker-caseros', type: 'text/html' },
@@ -278,10 +292,30 @@ async function main() {
     process.exit(1);
   }
   console.log('[full-live-audit] /api/mcp generate_home_game_invite_kit: OK');
+  const seatsMcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'tools/call',
+      params: {
+        name: 'draw_home_game_seats',
+        arguments: { players: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], maxPerTable: 6, seed: 42 },
+      },
+    }),
+  });
+  const seatsMcpJson = await seatsMcpRes.json();
+  const seatsPayload = seatsMcpJson?.result?.content?.[0]?.text ? JSON.parse(seatsMcpJson.result.content[0].text) : null;
+  if (!seatsMcpRes.ok || seatsMcpJson?.error || seatsPayload?.tableCount !== 2 || seatsPayload?.playerCount !== 10) {
+    console.error('[full-live-audit] FAIL /api/mcp draw_home_game_seats:', JSON.stringify(seatsMcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp draw_home_game_seats: OK (10 players -> 2 balanced tables)');
   const rssRes = await fetch(`${BASE_URL}/api/feeds/home-games.xml`);
   const rssBody = await rssRes.text();
   const rssItems = (rssBody.match(/<item>/g) || []).length;
-  if (!rssRes.ok || !rssBody.includes('<rss version="2.0"') || rssItems < 26) {
+  if (!rssRes.ok || !rssBody.includes('<rss version="2.0"') || rssItems < 30) {
     console.error(`[full-live-audit] FAIL /api/feeds/home-games.xml: status=${rssRes.status} items=${rssItems}`);
     process.exit(1);
   }
@@ -293,8 +327,16 @@ async function main() {
   }
   const esHtml = await (await fetch(`${BASE_URL}/es/juegos-poker-caseros`)).text();
   const ptHtml = await (await fetch(`${BASE_URL}/pt/jogos-poker-caseiros`)).text();
-  if (!/hreflang="pt"/i.test(esHtml) || !/hreflang="es"/i.test(ptHtml)) {
-    console.error('[full-live-audit] FAIL ES/PT hreflang reciprocity check');
+  const frHtml = await (await fetch(`${BASE_URL}/fr/parties-poker-maison`)).text();
+  const deHtml = await (await fetch(`${BASE_URL}/de/poker-heimspiele`)).text();
+  if (
+    !/hreflang="pt"/i.test(esHtml) ||
+    !/hreflang="fr"/i.test(esHtml) ||
+    !/hreflang="es"/i.test(ptHtml) ||
+    !/hreflang="de"/i.test(frHtml) ||
+    !/hreflang="fr"/i.test(deHtml)
+  ) {
+    console.error('[full-live-audit] FAIL ES/PT/FR/DE 5-language hreflang reciprocity check');
     process.exit(1);
   }
   const aiHgRes = await fetch(`${BASE_URL}/api/ai/home-games`);

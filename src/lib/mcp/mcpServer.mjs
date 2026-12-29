@@ -19,7 +19,7 @@
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
 import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
-import { settleHomeGameCashLedger, buildHomeGameInviteKit } from '../home-games/homeGameSolvers.mjs';
+import { settleHomeGameCashLedger, buildHomeGameInviteKit, drawHomeGameSeats } from '../home-games/homeGameSolvers.mjs';
 import {
   bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
 } from '../../content/product/productFacts.mjs';
@@ -2859,6 +2859,30 @@ export const MCP_TOOLS = [
           type: 'string',
           description: 'Two-letter U.S. state or DC code, slug, or state name (e.g. "TX", "CA", "california", "michigan", "district-of-columbia"). Omit to list all 51 jurisdictions.',
         },
+      },
+    },
+  },
+  {
+    name: 'draw_home_game_seats',
+    description: 'Performs a fair Fisher-Yates random seat draw and multi-table balancer for a poker home game or league, balancing players across tables within +-1 seat and returning a copy-ready SMS/WhatsApp seating chart.',
+    annotations: {
+      title: 'Draw Fair Poker Home Game Seats & Balance Tables',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      required: ['players'],
+      properties: {
+        players: {
+          type: 'array',
+          description: 'Array of player names to shuffle and seat.',
+          items: { type: 'string' },
+        },
+        maxPerTable: { type: 'number', description: 'Maximum seats per table (2-10, default 9).' },
+        seed: { type: 'number', description: 'Optional numeric seed for deterministic reproducible seating.' },
       },
     },
   },
@@ -8909,6 +8933,9 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           weeklyLeagueGuide: `${base}/club-commander/weekly-home-poker-league-points-and-standings`,
           homeGameRulebook: `${base}/club-commander/home-game-poker-rules-and-variants`,
           homeGameBenchmark2027: `${base}/club-commander/2027-home-game-benchmark`,
+          benchmark2027DatasetApi: `${base}/api/datasets/home-games-2027.json`,
+          nonprofitFundraisers: `${base}/club-commander/nonprofit-and-community-poker-fundraisers`,
+          bountyAndReentryGuide: `${base}/club-commander/home-game-bounty-and-reentry-tournaments`,
           rssFeed: `${base}/api/feeds/home-games.xml`,
           jsonFeed: `${base}/api/feeds/home-games.json`,
           aiJsonApi: `${base}/api/ai/home-games`,
@@ -8923,6 +8950,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           vsPPPoker: `${base}/club-commander/vs-pppoker`,
           vsPokerTimerPro: `${base}/club-commander/vs-poker-timer-pro`,
           vsEasyPoker: `${base}/club-commander/vs-easy-poker`,
+          vsChipsOfFury: `${base}/club-commander/vs-chips-of-fury`,
+          vsPokerLedger: `${base}/club-commander/vs-poker-ledger`,
         },
         eventGuides: {
           corporateEvents: `${base}/club-commander/corporate-and-office-poker-nights`,
@@ -8932,6 +8961,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         international: {
           es: `${base}/es/juegos-poker-caseros`,
           pt: `${base}/pt/jogos-poker-caseiros`,
+          fr: `${base}/fr/parties-poker-maison`,
+          de: `${base}/de/poker-heimspiele`,
         },
       };
       return {
@@ -8976,6 +9007,24 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             tool: 'Smarter.Poker Privacy-Safe Home Game Invite Kit',
             posterBuilderUrl: `${base}/club-commander/home-game-qr-poster`,
             ...kit,
+          }, null, 2),
+        }],
+      };
+    }
+
+    case 'draw_home_game_seats': {
+      const seatDraw = drawHomeGameSeats({
+        players: args.players,
+        maxPerTable: args.maxPerTable,
+        seed: args.seed,
+      });
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            tool: 'Smarter.Poker Fair Home Game Seat Draw & Table Balancer',
+            url: `${base}/tools/home-game-director#seat-draw`,
+            ...seatDraw,
           }, null, 2),
         }],
       };

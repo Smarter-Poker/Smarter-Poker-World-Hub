@@ -267,4 +267,32 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Open-Data 2027 Benchmark Covering Optimal Home Game Blind Pacing, 300 Vs. 500 Chip Set Standards, Big Blind Ante Adoption, And Buy-In Tiers.',
   },
+  {
+    slug: 'vs-chips-of-fury',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. Chips Of Fury',
+    summary:
+      'Compare Real-World Physical Chip Home Game Software, Smart TV Blind Clocks, And Cash Payout Calculators Against Virtual Chip Apps.',
+  },
+  {
+    slug: 'vs-poker-ledger',
+    category: 'Comparison',
+    cardHeading: 'Club Commander Vs. Poker Ledger',
+    summary:
+      'Compare Free Multi-Currency Cash Payout Calculators, CSV Exports, Smart TV Clocks, And Fair Seat Draws Against Single-Phone Ledger Apps.',
+  },
+  {
+    slug: 'nonprofit-and-community-poker-fundraisers',
+    category: 'Feature',
+    cardHeading: 'Nonprofit Poker Fundraiser Software',
+    summary:
+      'Run Multi-Table Nonprofit, Church, And Community Poker Fundraisers With Browser Smart TV Clocks, Fair Seat Draws, And Printable QR Posters.',
+  },
+  {
+    slug: 'home-game-bounty-and-reentry-tournaments',
+    category: 'Feature',
+    cardHeading: 'Home Game Bounty & Re-Entry Guide',
+    summary:
+      'Structure Knockout, Progressive Bounty (PKO), Mystery Bounty, And Re-Entry Home Poker Tournaments With Exact Bounty Splits And Rebuy Cutoffs.',
+  },
 ];

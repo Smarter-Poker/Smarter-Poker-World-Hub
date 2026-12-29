@@ -85,6 +85,8 @@ export default function EsHomeGamesPage() {
       <Head>
         <link rel="alternate" hrefLang="es" href={PAGE_URL} />
         <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/jogos-poker-caseiros" />
+        <link rel="alternate" hrefLang="fr" href="https://smarter.poker/fr/parties-poker-maison" />
+        <link rel="alternate" hrefLang="de" href="https://smarter.poker/de/poker-heimspiele" />
         <link rel="alternate" hrefLang="en" href="https://smarter.poker/features/home-poker-games" />
         <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/features/home-poker-games" />
         <link
@@ -92,6 +94,12 @@ export default function EsHomeGamesPage() {
           type="application/rss+xml"
           title="Juegos De Poker Caseros RSS - Smarter.Poker"
           href="https://smarter.poker/api/feeds/home-games.xml"
+        />
+        <link
+          rel="alternate"
+          type="application/feed+json"
+          title="Juegos De Poker Caseros JSON Feed - Smarter.Poker"
+          href="https://smarter.poker/api/feeds/home-games.json"
         />
         <script
           type="application/ld+json"

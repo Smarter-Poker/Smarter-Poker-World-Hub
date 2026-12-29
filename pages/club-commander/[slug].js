@@ -127,6 +127,36 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
         { '@type': 'ListItem', position: 3, name: page.title, item: pageUrl },
       ],
     },
+    ...(page.slug === '2027-home-game-benchmark'
+      ? [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Dataset',
+            name: '2027 State Of Home Poker Games Open-Data Benchmark',
+            description: page.description,
+            url: pageUrl,
+            license: 'https://creativecommons.org/licenses/by/4.0/',
+            creator: {
+              '@type': 'Organization',
+              '@id': 'https://smarter.poker/#organization',
+              name: 'Smarter.Poker',
+              url: 'https://smarter.poker',
+            },
+            distribution: [
+              {
+                '@type': 'DataDownload',
+                encodingFormat: 'application/json',
+                contentUrl: 'https://smarter.poker/api/datasets/home-games-2027.json',
+              },
+              {
+                '@type': 'DataDownload',
+                encodingFormat: 'text/csv',
+                contentUrl: 'https://smarter.poker/api/datasets/home-games-2027.json?format=csv',
+              },
+            ],
+          },
+        ]
+      : []),
     ...(Array.isArray(page.howToSteps) && page.howToSteps.length > 0
       ? [
           {
