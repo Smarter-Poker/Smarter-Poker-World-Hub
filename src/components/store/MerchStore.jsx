@@ -390,7 +390,7 @@ function TeeStudio({ item }) {
   if (!choice) return null;
   return (
     <div className={merchStyles.teeStudio}>
-      <div className={merchStyles.teeFits} role="group" aria-label="Shirt style">
+      <div className={merchStyles.teeFits} role="group" aria-label="Shirt Style">
         {Object.keys(teeColors).map(style => (
           <button type="button" key={style} aria-pressed={style === fit}
             className={merchStyles.categoryControl}
@@ -403,21 +403,21 @@ function TeeStudio({ item }) {
       </div>
       <canvas ref={ref} width="620" height="620" role="img" hidden={failed}
         aria-label={item.name + ' on ' + color + ' · ' + fit} />
-      {failed && <p role="alert">Color preview unavailable. Select Original to see the Printful photos.</p>}
-      <label>Shirt color
+      {failed && <p role="alert">Color Preview Unavailable. Select Original To See The Printful Photos.</p>}
+      <label>Shirt Color
         <select value={color} onChange={event => setColor(event.target.value)} className={merchStyles.sortSelect}>
           {Object.keys(teeColors[fit]).map(name => <option key={name}>{name}</option>)}
         </select>
       </label>
-      <div className={merchStyles.swatches} role="group" aria-label="Fabric colors">
+      <div className={merchStyles.swatches} role="group" aria-label="Fabric Colors">
         {Object.entries(teeColors[fit]).map(([name, hex]) => (
           <button key={name} type="button" aria-label={name} title={name} aria-pressed={color === name}
             style={{ '--fabric': hex }} onClick={() => setColor(name)} />
         ))}
       </div>
       <p>{fit === 'Dry Fit' ? 'A4 N3142 · Moisture-wicking polyester · DTF print' : fit === 'Oversized' ? 'AS Colour 5082 · Faded cotton' : 'Bella + Canvas 3001 · Jersey'}
-        {' · '}{choice.light ? 'Dark' : 'White'} sleeve lettering{choice.unavailable ? ' · Out of stock' : ''}</p>
-      <p>Color simulation only. Fit, print size and shade may vary. Original shows the Printful mockup.</p>
+        {' · '}{choice.light ? 'Dark' : 'White'} Sleeve Lettering{choice.unavailable ? ' · Out Of Stock' : ''}</p>
+      <p>Color Simulation Only. Fit, Print Size And Shade May Vary. Original Shows The Printful Mockup.</p>
     </div>
   );
 }
@@ -474,7 +474,7 @@ function PreviewCollection({ items }) {
         </div>
         <div aria-live="polite">
           {tee && (
-            <div className={merchStyles.teeFits} role="group" aria-label="Preview mode">
+            <div className={merchStyles.teeFits} role="group" aria-label="Preview Mode">
               <button type="button" className={merchStyles.categoryControl} aria-pressed={!studio}
                 onClick={() => setStudio(false)}>Original</button>
               <button type="button" className={merchStyles.categoryControl} aria-pressed={studio}
