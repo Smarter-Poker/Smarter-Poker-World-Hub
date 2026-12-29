@@ -55,6 +55,9 @@ export default function StartCampusLeaguePage() {
   const [displayName, setDisplayName] = useState('');
   const [city, setCity] = useState('');
   const [stateCode, setStateCode] = useState('');
+  const [isPublicLeague, setIsPublicLeague] = useState(false);
+  const [circuitCode, setCircuitCode] = useState('');
+  const [qualifyingSpots, setQualifyingSpots] = useState(9);
   const [step2Loading, setStep2Loading] = useState(false);
   const [step2Saved, setStep2Saved] = useState(false);
   const [step2Error, setStep2Error] = useState('');
@@ -202,6 +205,13 @@ export default function StartCampusLeaguePage() {
     setStep2Error('');
     try {
       const dealerReferralCode = typeof router.query.dealer === 'string' ? router.query.dealer : '';
+      const cleanCircuit = circuitCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      const normalizedCircuit = cleanCircuit
+        ? cleanCircuit.startsWith('CIRCUIT-')
+          ? cleanCircuit
+          : `CIRCUIT-${cleanCircuit}`
+        : '';
+      const safeCutline = [9, 18, 27].includes(Number(qualifyingSpots)) ? Number(qualifyingSpots) : 9;
       const res = await fetch('/api/growth/capture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -213,6 +223,11 @@ export default function StartCampusLeaguePage() {
           organizationName: clubTitle.trim() || 'Campus Poker League',
           city,
           state: stateCode,
+          isPublicLeague,
+          circuitCode: normalizedCircuit || undefined,
+          leagueCity: city || undefined,
+          leagueState: stateCode || undefined,
+          qualifyingSpots: safeCutline,
           expectedPlayers: fieldSize,
           tableCount: turboPlan.tablesNeeded,
           durationHours: 2.5,
@@ -228,6 +243,11 @@ export default function StartCampusLeaguePage() {
             formula: '100 * sqrt(Field / Finish)',
             pointsPreview,
             blindLevels: turboPlan.blindLevels,
+            isPublicLeague,
+            circuitCode: normalizedCircuit || null,
+            leagueCity: city || null,
+            leagueState: stateCode || null,
+            qualifyingSpots: safeCutline,
           },
         }),
       });
@@ -236,7 +256,24 @@ export default function StartCampusLeaguePage() {
         setStep2Error(data.error || 'Could Not Save League Officer Details.');
         return;
       }
+      const syncedCode = data.tableCode || tableCode;
       if (data.tableCode) setTableCode(data.tableCode);
+      if (syncedCode) {
+        fetch('/api/growth/clock-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            captureToken,
+            tableCode: syncedCode,
+            eventTitle: clubTitle.trim() || 'Campus Poker League',
+            isPublicLeague,
+            circuitCode: normalizedCircuit || null,
+            leagueCity: city || null,
+            leagueState: stateCode || null,
+            qualifyingSpots: safeCutline,
+          }),
+        }).catch(() => {});
+      }
       setStep2Saved(true);
     } catch {
       setStep2Error('Connection Error Saving League Details.');
@@ -329,6 +366,25 @@ export default function StartCampusLeaguePage() {
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <Link
+                href="/leagues"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '0 14px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(16, 185, 129, 0.42)',
+                  background: 'rgba(16, 185, 129, 0.12)',
+                  color: '#10b981',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                }}
+              >
+                Public Leagues Directory
+              </Link>
               <a
                 href="/hub/club-arena"
                 style={{
@@ -430,7 +486,7 @@ export default function StartCampusLeaguePage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 285px), 1fr))',
               gap: '22px',
               alignItems: 'start',
             }}
@@ -918,7 +974,7 @@ export default function StartCampusLeaguePage() {
                       }}
                     />
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '8px' }}>
                       <input
                         type="text"
                         value={city}
@@ -929,9 +985,9 @@ export default function StartCampusLeaguePage() {
                           width: '100%',
                           minHeight: '46px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(255, 255, 255, 0.16)',
-                          background: '#070b14',
-                          color: '#ffffff',
+                          border: '1px solid rgba(148, 184, 224, 0.28)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
                           padding: '0 12px',
                           fontSize: '16px',
                           boxSizing: 'border-box',
@@ -947,15 +1003,81 @@ export default function StartCampusLeaguePage() {
                           width: '100%',
                           minHeight: '46px',
                           borderRadius: '10px',
-                          border: '1px solid rgba(255, 255, 255, 0.16)',
-                          background: '#070b14',
-                          color: '#ffffff',
+                          border: '1px solid rgba(148, 184, 224, 0.28)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
                           padding: '0 10px',
                           fontSize: '16px',
                           boxSizing: 'border-box',
                         }}
                       />
                     </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={circuitCode}
+                        onChange={(e) => setCircuitCode(e.target.value.toUpperCase())}
+                        placeholder="Regional Circuit (CIRCUIT-UNI1)"
+                        aria-label="Regional Circuit Code"
+                        style={{
+                          width: '100%',
+                          minHeight: '46px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
+                          padding: '0 12px',
+                          fontSize: '16px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+
+                      <select
+                        value={qualifyingSpots}
+                        onChange={(e) => setQualifyingSpots(Number(e.target.value) || 9)}
+                        aria-label="Semester Playoff Cutline"
+                        style={{
+                          width: '100%',
+                          minHeight: '46px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(16, 185, 129, 0.4)',
+                          background: '#060d1a',
+                          color: '#f8fafc',
+                          padding: '0 10px',
+                          fontSize: '16px',
+                          fontWeight: 700,
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        <option value={9}>Cutline: Top 9</option>
+                        <option value={18}>Cutline: Top 18</option>
+                        <option value={27}>Cutline: Top 27</option>
+                      </select>
+                    </div>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        background: '#060d1a',
+                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        fontSize: '12.5px',
+                        color: '#cbd5e1',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isPublicLeague}
+                        onChange={(e) => setIsPublicLeague(e.target.checked)}
+                        style={{ width: '18px', height: '18px', accentColor: '#10b981', flexShrink: 0 }}
+                      />
+                      <span>Opt In To Public Leagues Directory &amp; Regional Standings</span>
+                    </label>
 
                     <button
                       type="submit"

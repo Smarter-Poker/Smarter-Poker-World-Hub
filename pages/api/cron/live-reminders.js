@@ -24,6 +24,10 @@ import {
   runHourlyPublicLeadHarvesterAndDigest,
   runMorningLeadOutreachPlaybook,
 } from '../../../src/lib/growth/growthEventLifecycle.server.mjs';
+import {
+  detectSocialLeadUrgency,
+  scoreSocialLead,
+} from '../../../src/lib/growth/pokerLeadEngine.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -274,6 +278,7 @@ const INGEST_DB_VERTICALS = new Set([
   'casino_vendors',
   'college_corporate',
   'bar_leagues',
+  'creators',
 ]);
 
 const INGEST_ALLOWED_PLATFORMS = Object.freeze([
@@ -298,11 +303,15 @@ const INGEST_DB_PLATFORMS = new Set([
   'instagram',
   'tiktok',
   'youtube',
+  'twitch',
+  'kick',
   'reddit',
   'meetup',
   'eventbrite',
   'app_store',
   'google_play',
+  'linkedin',
+  'x',
   'web',
 ]);
 
@@ -559,14 +568,27 @@ async function growthIngestHandler(req, res) {
       const city = typeof item.city === 'string' ? item.city.trim().slice(0, 80) : null;
       const state = typeof item.state === 'string' ? item.state.trim().slice(0, 32) : null;
       const vMeta = INGEST_VERTICAL_META[logicalVertical] || INGEST_VERTICAL_META.home_games;
+      const itemPublishedAt =
+        item.publishedAt || item.published_at || item.createdAt || item.created_at || null;
+      const urgency = detectSocialLeadUrgency({
+        text: rawText,
+        publishedAt: itemPublishedAt,
+      });
+      const scored = scoreSocialLead({
+        vertical: logicalVertical,
+        rawText,
+        quoteProblem: verifiedProblems,
+        quoteWish: verifiedWishes,
+        publishedAt: itemPublishedAt,
+      });
 
       const rawWhale = Number(item.whale_score ?? item.whaleScore);
       const whaleScore = Number.isFinite(rawWhale)
         ? Math.max(0, Math.min(100, Math.round(rawWhale)))
-        : vMeta.score;
+        : scored.whaleScore;
       const allowedTiers = ['organizer_whale', 'partner_multiplier', 'competitor_switcher', 'active_seeker'];
       const rawTier = String(item.lead_tier || item.leadTier || '').trim();
-      const leadTier = allowedTiers.includes(rawTier) ? rawTier : vMeta.tier;
+      const leadTier = allowedTiers.includes(rawTier) ? rawTier : scored.leadTier || vMeta.tier;
 
       const rawRefCode = item.refCode || item.ref_code;
       const refCode =
@@ -588,16 +610,19 @@ async function growthIngestHandler(req, res) {
         : 'web';
 
       const tagParts = [];
+      if (urgency.adminTag) tagParts.push(urgency.adminTag);
       if (logicalVertical !== dbVertical) tagParts.push(`[${logicalVertical.toUpperCase()}]`);
       if (logicalPlatform !== dbPlatform) tagParts.push(`[PLATFORM: ${logicalPlatform.toUpperCase()}]`);
       const rawNote = typeof item.admin_notes === 'string' ? item.admin_notes.trim() : '';
-      const noteText = [tagParts.join(' '), rawNote].filter(Boolean).join(' ').trim();
+      const cleanedNote = urgency.adminTag ? rawNote.replace(urgency.adminTag, '').trim() : rawNote;
+      const noteText = [tagParts.join(' '), cleanedNote].filter(Boolean).join(' ').trim();
 
       const approvalDraftText = `Full Disclosure: I Work With Smarter.Poker. We offer a no-cost browser setup for this with zero app install required: ${fullUrl}`;
       const metaObj = {
         note: noteText,
         ...(logicalPlatform !== dbPlatform ? { originalPlatform: logicalPlatform } : {}),
         ...(logicalVertical !== dbVertical ? { verticalSubtype: logicalVertical } : {}),
+        ...(urgency.urgencyTier !== 'standard' ? { urgencyTier: urgency.urgencyTier } : {}),
         approvalDraftText,
       };
       const adminNotes = JSON.stringify(metaObj).slice(0, 3800);
@@ -632,6 +657,7 @@ async function growthIngestHandler(req, res) {
             : null,
         whale_score: whaleScore,
         lead_tier: leadTier,
+        urgency_tier: urgency.urgencyTier,
         city,
         state,
         event_month: eventMonth,

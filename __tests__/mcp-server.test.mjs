@@ -21,7 +21,7 @@ test('MCP Server Protocol Engine initializes properly', async () => {
   assert.equal(res.result.serverInfo.name, MCP_SERVER_INFO.name);
   assert.equal(res.result.serverInfo.version, '2.2.0');
   assert.ok(typeof res.result.instructions === 'string' && res.result.instructions.includes('calculate_poker_odds'));
-  assert.equal(MCP_TOOLS.length, 86);
+  assert.equal(MCP_TOOLS.length, 87);
   for (const tool of MCP_TOOLS) {
     assert.ok(tool.annotations && typeof tool.annotations.title === 'string', `${tool.name} has annotations.title`);
     assert.equal(tool.annotations.readOnlyHint, true, `${tool.name} has readOnlyHint: true`);
@@ -448,4 +448,231 @@ test('MCP Server Phase 3 growth tools: rebalance_multi_table_poker_seats, plan_b
   assert.equal(liveLeagueData.standings[0].displayName, 'Alex M.');
   assert.equal(liveLeagueData.standings[0].seasonPoints, 445);
   assert.equal(liveLeagueData.standings[0].winsCount, 2);
+});
+
+test('MCP Server Phase 6 87th tool: discover_public_poker_leagues_and_circuits (offline + mocked-DB + secret redaction + /leagues sitemap)', async () => {
+  const { STATIC_PAGES, buildStaticCoreUrls } = await import('../src/lib/seo/sitemapBuilders.mjs');
+
+  const staticPaths = new Set(STATIC_PAGES.map((p) => p.path));
+  assert.ok(staticPaths.has('/charity'), 'STATIC_PAGES includes /charity');
+  assert.ok(staticPaths.has('/leagues'), 'STATIC_PAGES includes /leagues');
+  for (const coreUrl of buildStaticCoreUrls()) {
+    assert.notEqual(coreUrl.path, '/start', 'bare /start must remain excluded from sitemap');
+    assert.equal(coreUrl.path.startsWith('/embed/'), false, '/embed/* must remain excluded from sitemap');
+    assert.equal(coreUrl.path.startsWith('/tv/'), false, '/tv/* must remain excluded from sitemap');
+    assert.equal(coreUrl.path.startsWith('/table-tent/'), false, '/table-tent/* must remain excluded from sitemap');
+    assert.equal(coreUrl.path.startsWith('/admin/'), false, '/admin/* must remain excluded from sitemap');
+  }
+
+  // 1. Offline / no-DB execution succeeds cleanly
+  const offlineRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 8701,
+    method: 'tools/call',
+    params: {
+      name: 'discover_public_poker_leagues_and_circuits',
+      arguments: {},
+    },
+  });
+  assert.equal(offlineRes.result.isError, undefined);
+  const offlineData = JSON.parse(offlineRes.result.content[0].text);
+  assert.equal(offlineData.leaguesCount, 0);
+  assert.deepEqual(offlineData.leagues, []);
+  assert.deepEqual(offlineData.directoryUrls, {
+    leaguesDirectoryUrl: 'https://smarter.poker/leagues',
+    leaguesMarkdownUrl: 'https://smarter.poker/leagues?format=md',
+    startBarLeagueUrl: 'https://smarter.poker/start/bar-league',
+    startCampusLeagueUrl: 'https://smarter.poker/start/campus-league',
+    startCreatorLeagueUrl: 'https://smarter.poker/start/creator',
+  });
+  assert.deepEqual(offlineData.obsOverlayGuide, {
+    compactUrlTemplate: 'https://smarter.poker/tv/BL-SEASON?obs=1',
+    bannerUrlTemplate: 'https://smarter.poker/tv/BL-SEASON?obs=banner',
+  });
+
+  // 2. Mocked-DB execution: column manifest check, opt-in filtering, state/vertical/circuit filters, and PIN hash scrubbing
+  let capturedSelectCols = null;
+  const fixtureClocks = [
+    {
+      table_code: 'BL-ATX01',
+      vertical: 'bar_leagues',
+      event_title: 'Austin Tavern Tuesdays',
+      cobrand_vendor_name: 'Lone Star Pub Felt',
+      max_seats: 27,
+      game_mode: 'tournament',
+      updated_at: '2026-12-29T16:00:00Z',
+      payout_structure: [
+        { place: 1, pct: 50 },
+        {
+          __clockMeta: true,
+          is_public_league: true,
+          circuit_code: 'CIRCUIT-ATX',
+          league_city: 'Austin',
+          league_state: 'TX',
+          qualifying_spots: 10,
+          championship_date: '2027-06-15',
+          qr_scans_total: 142,
+          host_pin_hash: 'NEVER_LEAK_HOST_PIN_HASH_1',
+          assistant_pin_hash: 'NEVER_LEAK_ASST_PIN_HASH_1',
+        },
+      ],
+    },
+    {
+      table_code: 'CC-ATX02',
+      vertical: 'college_corporate',
+      event_title: 'UT Campus Championship Series',
+      cobrand_vendor_name: null,
+      max_seats: 36,
+      game_mode: 'tournament',
+      updated_at: '2026-12-29T15:00:00Z',
+      payout_structure: [
+        {
+          __clockMeta: true,
+          is_public_league: true,
+          circuit_code: 'CIRCUIT-ATX',
+          league_city: 'Austin',
+          league_state: 'TX',
+          qualifying_spots: 8,
+          championship_date: '2027-05-10',
+          qr_scans_total: 88,
+          host_pin_hash: 'NEVER_LEAK_HOST_PIN_HASH_2',
+        },
+      ],
+    },
+    {
+      table_code: 'HG-PRIV99',
+      vertical: 'home_games',
+      event_title: 'Private Friday Home Game',
+      cobrand_vendor_name: null,
+      max_seats: 9,
+      game_mode: 'cash',
+      updated_at: '2026-12-29T14:00:00Z',
+      payout_structure: [
+        {
+          __clockMeta: true,
+          is_public_league: false,
+          league_city: 'Austin',
+          league_state: 'TX',
+          host_pin_hash: 'NEVER_LEAK_PRIVATE_HASH',
+        },
+      ],
+    },
+    {
+      table_code: 'CR-MIA01',
+      vertical: 'online_players',
+      event_title: 'Miami Streamer Viewer League',
+      cobrand_vendor_name: 'Brickell Felt Live',
+      max_seats: 45,
+      game_mode: 'tournament',
+      updated_at: '2026-12-29T13:00:00Z',
+      payout_structure: [
+        {
+          __clockMeta: true,
+          is_public_league: true,
+          vertical_subtype: 'creators',
+          circuit_code: 'CIRCUIT-MIA',
+          league_city: 'Miami',
+          league_state: 'FL',
+          qualifying_spots: 9,
+          championship_date: '2027-07-20',
+          qr_scans_total: 215,
+          assistant_pin_hash: 'NEVER_LEAK_ASST_PIN_HASH_3',
+        },
+      ],
+    },
+  ];
+
+  const mockLeaguesSupabase = {
+    from(table) {
+      assert.equal(table, 'growth_live_clocks');
+      const chain = {
+        select(cols) {
+          capturedSelectCols = cols;
+          return chain;
+        },
+        eq() { return chain; },
+        order() { return chain; },
+        limit() {
+          return Promise.resolve({ data: fixtureClocks, error: null });
+        },
+      };
+      return chain;
+    },
+  };
+
+  const allPublicRes = await handleMcpRpc(
+    {
+      jsonrpc: '2.0',
+      id: 8702,
+      method: 'tools/call',
+      params: {
+        name: 'discover_public_poker_leagues_and_circuits',
+        arguments: { limit: 20 },
+      },
+    },
+    { supabase: mockLeaguesSupabase }
+  );
+  assert.equal(allPublicRes.result.isError, undefined);
+  const rawAllText = allPublicRes.result.content[0].text;
+  assert.equal(rawAllText.includes('host_pin_hash'), false);
+  assert.equal(rawAllText.includes('assistant_pin_hash'), false);
+  assert.equal(rawAllText.includes('NEVER_LEAK_'), false);
+  assert.equal(
+    capturedSelectCols,
+    'table_code, vertical, event_title, cobrand_vendor_name, max_seats, game_mode, payout_structure, is_public_league, circuit_code, league_city, league_state, qualifying_spots, championship_date, qr_scans_count, updated_at'
+  );
+
+  const allPublicData = JSON.parse(rawAllText);
+  assert.equal(allPublicData.leaguesCount, 3);
+  assert.deepEqual(
+    allPublicData.leagues.map((l) => l.tableCode),
+    ['BL-ATX01', 'CC-ATX02', 'CR-MIA01']
+  );
+  assert.equal(allPublicData.leagues[0].eventTitle, 'Austin Tavern Tuesdays');
+  assert.equal(allPublicData.leagues[0].vertical, 'bar_leagues');
+  assert.equal(allPublicData.leagues[0].circuitCode, 'CIRCUIT-ATX');
+  assert.equal(allPublicData.leagues[0].city, 'Austin');
+  assert.equal(allPublicData.leagues[0].state, 'TX');
+  assert.equal(allPublicData.leagues[0].qualifyingSpots, 10);
+  assert.equal(allPublicData.leagues[0].championshipDate, '2027-06-15');
+  assert.equal(allPublicData.leagues[0].leaderboardUrl, 'https://smarter.poker/league/BL-ATX01');
+  assert.equal(allPublicData.leagues[0].checkInUrl, 'https://smarter.poker/table-scan/BL-ATX01');
+  assert.equal(allPublicData.leagues[0].embedWidgetUrl, 'https://smarter.poker/embed/league-standings?code=BL-ATX01');
+
+  // Filter by state + circuit_code
+  const txCircuitRes = await handleMcpRpc(
+    {
+      jsonrpc: '2.0',
+      id: 8703,
+      method: 'tools/call',
+      params: {
+        name: 'discover_public_poker_leagues_and_circuits',
+        arguments: { state: 'tx', circuit_code: 'circuit-atx' },
+      },
+    },
+    { supabase: mockLeaguesSupabase }
+  );
+  const txCircuitData = JSON.parse(txCircuitRes.result.content[0].text);
+  assert.equal(txCircuitData.leaguesCount, 2);
+  assert.equal(txCircuitData.directoryUrls.leaguesDirectoryUrl, 'https://smarter.poker/leagues?state=TX');
+  assert.equal(txCircuitData.directoryUrls.leaguesMarkdownUrl, 'https://smarter.poker/leagues?format=md');
+
+  // Filter by vertical: creators
+  const creatorsRes = await handleMcpRpc(
+    {
+      jsonrpc: '2.0',
+      id: 8704,
+      method: 'tools/call',
+      params: {
+        name: 'discover_public_poker_leagues_and_circuits',
+        arguments: { vertical: 'creators' },
+      },
+    },
+    { supabase: mockLeaguesSupabase }
+  );
+  const creatorsData = JSON.parse(creatorsRes.result.content[0].text);
+  assert.equal(creatorsData.leaguesCount, 1);
+  assert.equal(creatorsData.leagues[0].tableCode, 'CR-MIA01');
+  assert.equal(creatorsData.leagues[0].vertical, 'creators');
+  assert.equal(creatorsData.leagues[0].state, 'FL');
 });

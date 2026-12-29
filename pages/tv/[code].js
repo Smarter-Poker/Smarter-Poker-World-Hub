@@ -26,6 +26,7 @@ export async function getServerSideProps({ params, query }) {
   const rawCode = typeof params?.code === 'string' ? params.code.trim().toUpperCase() : 'HG-LIVE01';
   const initialCode = CODE_RE.test(rawCode) ? rawCode : 'HG-LIVE01';
   const initialLang = normalizeGrowthLang(query?.lang);
+  const initialObsMode = typeof query?.obs === 'string' ? query.obs.trim().toLowerCase() : '';
   let initialEventTitle = 'Live Poker Tournament & Seat Display';
   let initialVertical = 'home_games';
 
@@ -56,6 +57,7 @@ export async function getServerSideProps({ params, query }) {
     props: {
       initialCode,
       initialLang,
+      initialObsMode,
       initialEventTitle,
       initialVertical,
     },

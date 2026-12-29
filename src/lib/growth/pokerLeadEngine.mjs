@@ -76,6 +76,30 @@ export const ALLOWED_LEAD_STATUSES = Object.freeze([
   'suppressed',
 ]);
 
+export const ALLOWED_QR_SCAN_SURFACES = Object.freeze([
+  'qr_tent',
+  'tv_bug',
+  'obs_overlay',
+  'brag_card',
+  'direct',
+]);
+
+export function normalizeQrScanSurface(rawSurface) {
+  const clean = String(rawSurface ?? '').trim().toLowerCase();
+  if (ALLOWED_QR_SCAN_SURFACES.includes(clean)) return clean;
+  return 'direct';
+}
+
+const CIRCUIT_CODE_RE = /^[A-Z0-9-]{4,24}$/;
+
+export function normalizeCircuitCode(raw) {
+  const clean = String(raw ?? '').trim().toUpperCase();
+  if (!clean || !CIRCUIT_CODE_RE.test(clean) || !/[A-Z0-9]/.test(clean)) {
+    return null;
+  }
+  return clean;
+}
+
 export const DISPOSABLE_CAPTURE_DOMAINS = Object.freeze([
   'mailinator.com',
   'guerrillamail.com',
@@ -668,13 +692,104 @@ const ORGANIZER_RE = /\b(host|hosting|running|organizing|organizer|fundraiser|50
 const PARTNER_RE = /\b(casino\s*(party|night|event)\s*rental|table\s*rental|bar\s*poker\s*league|tavern\s*poker|traveling\s*dealer|aluguel\s*de\s*mesas)\b/i;
 const PLAYER_SCALE_RE = /\b(\d{2,4})\s*(players|people|runners|seats|jugadores|jogadores|tables|mesas)\b/i;
 
+const PAST_TENSE_URGENCY_GUARD_RE =
+  /\b(last|past|ago|yesterday|fue|pasado|passado)\s+(night|friday|saturday|sunday|weekend|noche|sabado|fim de semana)\b/gi;
+const EXTRA_PAST_TENSE_RE =
+  /\b(yesterday|ayer|ontem|\d+\s+(?:days?|weeks?|months?)\s+ago|hace\s+\d+\s+(?:dias?|semanas?)|ha\s+\d+\s+(?:dias?|semanas?))\b/gi;
+const RECURRING_CADENCE_STRIP_RE =
+  /\b(every|each|all|todos?\s+los|todas?\s+las|todo|toda)\s+(night|friday|saturday|sunday|weekend|noche|viernes|sabado|domingo|fin\s+de\s+semana|fim\s+de\s+semana)\b/gi;
+
+const HOST_URGENCY_INTENT_RE =
+  /\b(host|hosting|run|running|organize|organizing|organizer|our\s+game|my\s+game|home\s*game|poker\s+night|game\s+night|cash\s+game|tournament|tourney|freeroll|fundraiser|charity|nonprofit|501c3|club|card\s*room|bar\s*league|pub\s*poker|league|clock|timer|blind|blinds|chip|chips|waitlist|rsvp|seat|seats|table|tables|runners|players|dealer|dealers|buy[\s-]?in|rebuy|bounty|cards\s+in\s+the\s+air|doors\s+open|starting\s+in|starts?\s+in|need\s+\d+\s+more|spots?\s+(?:left|open)|organizar|organizando|partida|torneo|torneio|reloj|relogio|ciegas|fichas|mesa|mesas|assentos|lugares|jugadores|jogadores|liga|benefico|beneficente|clube)\b/i;
+
+const URGENT_TONIGHT_SIGNAL_RE =
+  /\b(tonight|this\s+evening|today|starting\s+in\s+\d+\s*(?:h|hr|hrs|hours?|mins?|minutes?)|starts?\s+in\s+\d+\s*(?:h|hr|hrs|hours?|mins?|minutes?)|in\s+\d+\s*(?:hr|hrs|hours?)|doors\s+open\s+(?:at|in)|cards\s+in\s+the\s+air|esta\s+noche|hoy(?:\s+en\s+la\s+noche|\s+por\s+la\s+noche)?|empezamos\s+en\s+\d+\s*horas?|comienza\s+en\s+\d+\s*horas?|hoje(?:\s+a\s+noite)?|esta\s+noite|comeca\s+em\s+\d+\s*horas?)\b/i;
+
+const THIS_WEEKEND_SIGNAL_RE =
+  /\b(tomorrow(?:\s+night)?|this\s+(?:friday|saturday|sunday|weekend)|coming\s+weekend|friday\s+night|saturday\s+night|sunday\s+night|manana(?:\s+por\s+la\s+noche)?|este\s+(?:viernes|sabado|domingo|fin\s+de\s+semana)|proximo\s+fin\s+de\s+semana|amanha(?:\s+a\s+noite)?|neste\s+(?:sabado|domingo|fim\s+de\s+semana)|este\s+(?:sabado|domingo|fim\s+de\s+semana)|nessa\s+sexta|nesta\s+sexta)\b/i;
+
+export function detectSocialLeadUrgency({
+  text = '',
+  publishedAt = null,
+  referenceDate = null,
+} = {}) {
+  const standard = {
+    urgencyTier: 'standard',
+    urgencyBoost: 0,
+    badgeLabel: null,
+    adminTag: '',
+  };
+
+  const raw = String(text || '').trim();
+  const normalized = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2013\u2014]/g, '-');
+
+  let hadPastTenseFalsePositive = false;
+  const stripped = normalized
+    .replace(PAST_TENSE_URGENCY_GUARD_RE, () => {
+      hadPastTenseFalsePositive = true;
+      return ' ';
+    })
+    .replace(EXTRA_PAST_TENSE_RE, () => {
+      hadPastTenseFalsePositive = true;
+      return ' ';
+    })
+    .replace(RECURRING_CADENCE_STRIP_RE, ' ');
+
+  const hasHostIntent = HOST_URGENCY_INTENT_RE.test(stripped);
+
+  if (hasHostIntent && URGENT_TONIGHT_SIGNAL_RE.test(stripped)) {
+    return {
+      urgencyTier: 'urgent_tonight',
+      urgencyBoost: 18,
+      badgeLabel: 'Urgent Tonight',
+      adminTag: '[URGENT-TONIGHT]',
+    };
+  }
+
+  if (hasHostIntent && THIS_WEEKEND_SIGNAL_RE.test(stripped)) {
+    return {
+      urgencyTier: 'this_weekend',
+      urgencyBoost: 10,
+      badgeLabel: 'This Weekend',
+      adminTag: '[THIS-WEEKEND]',
+    };
+  }
+
+  if (publishedAt && hasHostIntent && !hadPastTenseFalsePositive) {
+    const pubMs = publishedAt instanceof Date ? publishedAt.getTime() : Date.parse(String(publishedAt));
+    const refMs = referenceDate
+      ? referenceDate instanceof Date
+        ? referenceDate.getTime()
+        : Date.parse(String(referenceDate))
+      : Date.now();
+    if (Number.isFinite(pubMs) && Number.isFinite(refMs)) {
+      const ageMs = refMs - pubMs;
+      if (ageMs >= -5 * 60 * 1000 && ageMs <= 12 * 60 * 60 * 1000) {
+        return {
+          urgencyTier: 'urgent_tonight',
+          urgencyBoost: 18,
+          badgeLabel: 'Urgent Tonight',
+          adminTag: '[URGENT-TONIGHT]',
+        };
+      }
+    }
+  }
+
+  return standard;
+}
+
 export function scoreSocialLead({
   vertical = 'home_games',
   rawText = '',
   quoteProblem = [],
   quoteWish = [],
   matchedVenueSlug = null,
-}) {
+  publishedAt = null,
+  referenceDate = null,
+} = {}) {
   const cfg = VERTICAL_CONFIG[vertical] || VERTICAL_CONFIG.home_games;
   let score = cfg.baseWhaleScore;
   let tier = cfg.defaultTier;
@@ -704,9 +819,18 @@ export function scoreSocialLead({
   if (Array.isArray(quoteWish) && quoteWish.length > 0) score += 3;
   if (matchedVenueSlug) score += 4;
 
+  const urgency = detectSocialLeadUrgency({
+    text,
+    publishedAt,
+    referenceDate,
+  });
+  score += urgency.urgencyBoost;
+
   return {
-    whaleScore: Math.max(10, Math.min(100, Math.round(score))),
+    whaleScore: Math.max(0, Math.min(100, Math.round(score))),
     leadTier: tier,
+    urgencyTier: urgency.urgencyTier,
+    urgencyBoost: urgency.urgencyBoost,
   };
 }
 
@@ -1207,6 +1331,185 @@ export function extractSocialCommentEvents(payload) {
 }
 
 export const BAR_LEAGUE_POINTS_SCALE = Object.freeze([100, 80, 68, 58, 50, 44, 38, 34, 30, 26]);
+
+export function computeLeaguePlayoffCutline(standings = [], qualifyingSpots = 9) {
+  const spots = Math.max(1, Math.min(500, Math.round(Number(qualifyingSpots) || 9)));
+  const list = (Array.isArray(standings) ? standings : []).filter(
+    (r) => r && typeof r === 'object'
+  );
+  const getPoints = (r) =>
+    Math.max(0, Math.round(Number(r.season_points ?? r.seasonPoints ?? r.points ?? 0) || 0));
+  const getWins = (r) =>
+    Math.max(0, Math.round(Number(r.wins_count ?? r.winsCount ?? r.wins ?? 0) || 0));
+  const getPodiums = (r) =>
+    Math.max(0, Math.round(Number(r.podiums_count ?? r.podiumsCount ?? r.podiums ?? 0) || 0));
+  const getBounties = (r) =>
+    Math.max(0, Math.round(Number(r.bounties_won ?? r.bountiesWon ?? r.bounties ?? 0) || 0));
+
+  const sorted = [...list].sort(
+    (a, b) =>
+      getPoints(b) - getPoints(a) ||
+      getWins(b) - getWins(a) ||
+      getPodiums(b) - getPodiums(a) ||
+      getBounties(b) - getBounties(a)
+  );
+
+  const cutlinePoints = sorted.length >= spots ? getPoints(sorted[spots - 1]) : 0;
+
+  const annotated = sorted.map((row, idx) => {
+    const rank = idx + 1;
+    const rowPoints = getPoints(row);
+    const inPlayoffPosition = rank <= spots;
+    const pointsFromCutline = inPlayoffPosition
+      ? rowPoints - cutlinePoints
+      : cutlinePoints - rowPoints + 1;
+    return {
+      ...row,
+      rank,
+      inPlayoffPosition,
+      pointsFromCutline,
+    };
+  });
+
+  Object.defineProperties(annotated, {
+    qualifyingSpots: { value: spots, enumerable: false },
+    cutlinePoints: { value: cutlinePoints, enumerable: false },
+    standings: { value: annotated, enumerable: false },
+    rows: { value: annotated, enumerable: false },
+  });
+
+  return annotated;
+}
+
+export function formatWeeklyLeagueSocialPost({
+  leagueCode,
+  leagueTitle,
+  seasonLabel,
+  circuitCode,
+  qualifyingSpots = 9,
+  standings = [],
+} = {}) {
+  const cleanCode =
+    normalizeTableCode(leagueCode) ||
+    String(leagueCode || 'BL-SEASON')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '') ||
+    'BL-SEASON';
+  const cleanTitle = String(leagueTitle || `Smarter.Poker League (${cleanCode})`)
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim();
+  const cleanSeason = String(seasonLabel || 'Active Season')
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim();
+  const cleanCircuit = normalizeCircuitCode(circuitCode);
+  const spots = Math.max(1, Math.min(500, Math.round(Number(qualifyingSpots) || 9)));
+  const annotated = computeLeaguePlayoffCutline(standings, spots);
+  const top10 = annotated.slice(0, 10);
+  const checkInUrl = `https://smarter.poker/table-scan/${cleanCode}`;
+  const standingsUrl = `https://smarter.poker/league/${cleanCode}`;
+
+  const headerParts = [cleanTitle, cleanSeason];
+  if (cleanCircuit) headerParts.push(`Circuit: ${cleanCircuit}`);
+
+  const lines = [
+    `${headerParts.join(' | ')} - Weekly Top-10 Standings`,
+    `Championship Playoff Cutline: Top ${spots} Qualify (${annotated.cutlinePoints} pts)`,
+    '',
+  ];
+
+  if (top10.length === 0) {
+    lines.push('Standings Open - Next Game Night Points Up For Grabs!');
+  } else {
+    for (const row of top10) {
+      const playerName = String(
+        row.display_name ?? row.displayName ?? row.player_name ?? row.player_key ?? `Player ${row.rank}`
+      )
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim();
+      const pts = Math.max(0, Math.round(Number(row.season_points ?? row.seasonPoints ?? row.points ?? 0) || 0));
+      const wins = Math.max(0, Math.round(Number(row.wins_count ?? row.winsCount ?? row.wins ?? 0) || 0));
+      const bounties = Math.max(0, Math.round(Number(row.bounties_won ?? row.bountiesWon ?? row.bounties ?? 0) || 0));
+      const statSuffix = bounties > 0 ? ` (${wins}W, ${bounties} KOs)` : ` (${wins}W)`;
+      lines.push(`#${row.rank} ${playerName} - ${pts} pts${statSuffix}`);
+      if (row.rank === spots && spots < top10.length) {
+        lines.push(`--- TOP ${spots} PLAYOFF CUTLINE (${annotated.cutlinePoints} PTS) ---`);
+      }
+    }
+    if (spots >= top10.length) {
+      lines.push(`--- TOP ${spots} PLAYOFF CUTLINE (${annotated.cutlinePoints} PTS) ---`);
+    }
+  }
+
+  lines.push('');
+  lines.push(`Full Season Standings: ${standingsUrl}`);
+  lines.push(`Next Game Seat Check-In & Pocket Blind Clock: ${checkInUrl}`);
+
+  return lines.join('\n').replace(/[\u2013\u2014]/g, '-');
+}
+
+function escapeLeagueCsvCell(raw) {
+  if (raw === null || raw === undefined) return '';
+  let str = String(raw).replace(/\r\n|\r|\n/g, ' ').replace(/[\u2013\u2014]/g, '-');
+  if (/^[=+\-@\t\r]/.test(str) || /^\s+[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function formatLeagueStandingsCsv(standings = []) {
+  const list = Array.isArray(standings) ? standings : [];
+  const hasAnnotatedCutline = list.some(
+    (r) => typeof r?.inPlayoffPosition === 'boolean' || typeof r?.in_playoff_position === 'boolean'
+  );
+  const rows = hasAnnotatedCutline ? list : computeLeaguePlayoffCutline(list, 9);
+  const csvLines = [
+    'rank,player_name,season_points,wins,podiums,bounties,games_played,in_playoff_position',
+  ];
+
+  rows.forEach((r, idx) => {
+    if (!r || typeof r !== 'object') return;
+    const rank = Number(r.rank) > 0 ? Math.round(Number(r.rank)) : idx + 1;
+    const playerName =
+      r.player_name ?? r.display_name ?? r.displayName ?? r.player_key ?? r.playerKey ?? `Player ${rank}`;
+    const seasonPoints = Math.max(
+      0,
+      Math.round(Number(r.season_points ?? r.seasonPoints ?? r.points ?? 0) || 0)
+    );
+    const wins = Math.max(0, Math.round(Number(r.wins_count ?? r.winsCount ?? r.wins ?? 0) || 0));
+    const podiums = Math.max(
+      0,
+      Math.round(Number(r.podiums_count ?? r.podiumsCount ?? r.podiums ?? 0) || 0)
+    );
+    const bounties = Math.max(
+      0,
+      Math.round(Number(r.bounties_won ?? r.bountiesWon ?? r.bounties ?? 0) || 0)
+    );
+    const gamesPlayed = Math.max(
+      0,
+      Math.round(Number(r.games_played ?? r.gamesPlayed ?? 0) || 0)
+    );
+    const inPlayoff = Boolean(r.inPlayoffPosition ?? r.in_playoff_position) ? 'true' : 'false';
+
+    csvLines.push(
+      [
+        escapeLeagueCsvCell(rank),
+        escapeLeagueCsvCell(playerName),
+        escapeLeagueCsvCell(seasonPoints),
+        escapeLeagueCsvCell(wins),
+        escapeLeagueCsvCell(podiums),
+        escapeLeagueCsvCell(bounties),
+        escapeLeagueCsvCell(gamesPlayed),
+        escapeLeagueCsvCell(inPlayoff),
+      ].join(',')
+    );
+  });
+
+  return `${csvLines.join('\r\n')}\r\n`;
+}
 
 export function calculateLeaguePoints({
   finishPlace = null,
@@ -1873,6 +2176,7 @@ const DB_ALLOWED_VERTICALS = new Set([
   'casino_vendors',
   'college_corporate',
   'bar_leagues',
+  'creators',
 ]);
 
 const DB_ALLOWED_ROLES = new Set([
@@ -1884,6 +2188,7 @@ const DB_ALLOWED_ROLES = new Set([
   'vendor_operator',
   'campus_organizer',
   'bar_league_host',
+  'creator_partner',
   'dealer_ambassador',
   'sponsor',
   'player',
@@ -1899,17 +2204,20 @@ const DB_ALLOWED_PLATFORMS = new Set([
   'eventbrite',
   'app_store',
   'google_play',
+  'linkedin',
+  'x',
+  'twitch',
+  'kick',
   'web',
 ]);
 
 export function toDbGrowthVertical(vertical) {
-  if (vertical === 'creators') return 'online_players';
   if (DB_ALLOWED_VERTICALS.has(vertical)) return vertical;
   return 'home_games';
 }
 
 export function toDbGrowthRoleType(roleType, vertical = 'home_games') {
-  if (roleType === 'creator_partner' || vertical === 'creators') return 'dealer_ambassador';
+  if (roleType === 'creator_partner' || vertical === 'creators') return 'creator_partner';
   if (roleType === 'bar_league_director' || roleType === 'bar_owner') return 'bar_league_host';
   if (DB_ALLOWED_ROLES.has(roleType)) return roleType;
   return 'player';
@@ -1917,9 +2225,7 @@ export function toDbGrowthRoleType(roleType, vertical = 'home_games') {
 
 export function toDbSocialPlatform(platform) {
   const clean = String(platform || '').trim().toLowerCase();
-  if (clean === 'linkedin' || clean === 'x' || clean === 'twitter' || clean === 'twitch' || clean === 'kick') {
-    return 'web';
-  }
+  if (clean === 'twitter') return 'x';
   if (DB_ALLOWED_PLATFORMS.has(clean)) return clean;
   return 'web';
 }
@@ -1936,6 +2242,7 @@ export function parseSocialLeadMeta(adminNotesRaw) {
           originalPlatform: typeof parsed.originalPlatform === 'string' ? parsed.originalPlatform : null,
           verticalSubtype: typeof parsed.verticalSubtype === 'string' ? parsed.verticalSubtype : null,
           approvalDraftText: typeof parsed.approvalDraftText === 'string' ? parsed.approvalDraftText : null,
+          urgencyTier: typeof parsed.urgencyTier === 'string' ? parsed.urgencyTier : null,
           hourlyDigestIncludedAt:
             typeof parsed.hourlyDigestIncludedAt === 'string' ? parsed.hourlyDigestIncludedAt : null,
           morningPlaybookIncludedAt:
@@ -1950,7 +2257,13 @@ export function parseSocialLeadMeta(adminNotesRaw) {
   }
   let verticalSubtype = null;
   let originalPlatform = null;
+  let urgencyTier = null;
   let cleanedNote = raw;
+  if (/\[URGENT-TONIGHT\]/i.test(cleanedNote)) {
+    urgencyTier = 'urgent_tonight';
+  } else if (/\[THIS-WEEKEND\]/i.test(cleanedNote)) {
+    urgencyTier = 'this_weekend';
+  }
   if (/\[CREATORS\]/i.test(cleanedNote)) {
     verticalSubtype = 'creators';
     cleanedNote = cleanedNote.replace(/\[CREATORS\]\s*/gi, '').trim();
@@ -1967,6 +2280,7 @@ export function parseSocialLeadMeta(adminNotesRaw) {
     note: cleanedNote,
     ...(verticalSubtype ? { verticalSubtype } : {}),
     ...(originalPlatform ? { originalPlatform } : {}),
+    ...(urgencyTier ? { urgencyTier } : {}),
   };
 }
 
@@ -2029,6 +2343,14 @@ export function projectCapturedLeadRow(row) {
     reengage_count: Number(tc.reengageCount || 0),
     reengage_alerted_at: tc.reengageAlertedAt ?? null,
     first_touch_utm: tc.firstTouchUtm ?? null,
+    circuit_code: normalizeCircuitCode(tc.circuitCode) || null,
+    is_public_league: Boolean(tc.isPublicLeague),
+    league_city: tc.leagueCity ?? null,
+    league_state: tc.leagueState ?? null,
+    qualifying_spots: Number.isFinite(Number(tc.qualifyingSpots))
+      ? Math.max(1, Math.min(500, Math.round(Number(tc.qualifyingSpots))))
+      : 9,
+    championship_date: tc.championshipDate ?? null,
     merged_into_lead_id: tc.mergedIntoLeadId ?? null,
     merged_lead_ids: Array.isArray(tc.mergedLeadIds) ? tc.mergedLeadIds : [],
     merged_table_codes: Array.isArray(tc.mergedTableCodes) ? tc.mergedTableCodes : [],
@@ -2144,6 +2466,9 @@ const MARKDOWN_PAGE_KEY_ALIASES = Object.freeze({
   charity_directory: 'charity_directory',
   charity: 'charity_directory',
   '/charity': 'charity_directory',
+  leagues_directory: 'leagues_directory',
+  leagues: 'leagues_directory',
+  '/leagues': 'leagues_directory',
   league_standings: 'league_standings',
   league: 'league_standings',
   '/league': 'league_standings',
@@ -2162,6 +2487,7 @@ export function renderGrowthPageMarkdown({
   pageKey = 'hub',
   lang = 'en',
   events = [],
+  leagues = [],
   stateFilter = '',
   leagueCode = '',
   leagueTitle = '',
@@ -2296,6 +2622,81 @@ export function renderGrowthPageMarkdown({
       `- **Charity Poker Night-In-A-Box (No-Cost)**: ${site}/start/charity-poker`,
       `- **No-Cost Bar & Pub Poker League Suite**: ${site}/start/bar-league`,
       `- **50-State + DC Charity Poker Regulatory Directory**: ${site}/guides/charity-poker-by-state`,
+      '',
+    ]
+      .join('\n')
+      .replace(/[\u2013\u2014]/g, '-');
+  }
+
+  if (resolvedKey === 'leagues_directory') {
+    const cleanState = String(stateFilter || '').trim().toUpperCase();
+    const rawLeagues = Array.isArray(leagues) && leagues.length > 0 ? leagues : events;
+    const filteredLeagues = (Array.isArray(rawLeagues) ? rawLeagues : []).filter((lg) => {
+      if (!lg || typeof lg !== 'object') return false;
+      if (!cleanState) return true;
+      const st = String(lg.leagueState ?? lg.league_state ?? lg.state ?? '').trim().toUpperCase();
+      return st === cleanState;
+    });
+
+    const heading = cleanState
+      ? `${tr(
+          'Active Smarter.Poker Bar, Campus & Creator Poker Leagues & Regional Circuits',
+          'Directorio De Ligas De Poker En Bares, Campus Y Circuitos Regionales',
+          'Diretorio De Ligas De Poker Em Bares, Campus E Circuitos Regionais'
+        )} (${cleanState})`
+      : tr(
+          'Smarter.Poker Bar, Campus & Creator Poker Leagues & Regional Circuits Directory',
+          'Directorio De Ligas De Poker En Bares, Campus Y Circuitos Regionales De Smarter.Poker',
+          'Diretorio De Ligas De Poker Em Bares, Campus E Circuitos Regionais Do Smarter.Poker'
+        );
+
+    const leagueRows =
+      filteredLeagues.length > 0
+        ? [
+            '| League / Event Title | Table Code | Regional Circuit | Location | Playoff Cutline | Standings & QR Check-In |',
+            '| --- | --- | --- | --- | --- | --- |',
+            ...filteredLeagues.slice(0, 120).map((lg) => {
+              const code = sanitizeMdText(lg.tableCode || lg.table_code || 'BL-SEASON');
+              const title = sanitizeMdText(lg.eventTitle || lg.event_title || lg.title || 'Public Poker League');
+              const circuit = sanitizeMdText(normalizeCircuitCode(lg.circuitCode || lg.circuit_code) || 'Single-Venue');
+              const city = lg.leagueCity || lg.league_city || lg.city || '';
+              const st = lg.leagueState || lg.league_state || lg.state || '';
+              const loc = sanitizeMdText([city, st].filter(Boolean).join(', ') || 'United States');
+              const spots = Math.max(1, Math.min(500, Math.round(Number(lg.qualifyingSpots ?? lg.qualifying_spots) || 9)));
+              const champDate = lg.championshipDate || lg.championship_date;
+              const cutlineText = champDate ? `Top ${spots} (Final: ${sanitizeMdText(champDate)})` : `Top ${spots} Qualify`;
+              return `| ${title} | \`${code}\` | \`${circuit}\` | ${loc} | ${cutlineText} | ${site}/league/${encodeURIComponent(code)} |`;
+            }),
+          ]
+        : [
+            tr(
+              'No active public poker leagues or regional circuits match this filter yet. Bar directors, campus clubs, and creators can launch a No-Cost season leaderboard and 4K TV blind clock in 60 seconds below.',
+              'No hay ligas publicas ni circuitos regionales listados para este filtro todavia. Los organizadores pueden lanzar un ranking de temporada sin costo abajo.',
+              'Nenhuma liga publica ou circuito regional listado para este filtro no momento. Organizadores podem criar um ranking de temporada sem custo abaixo.'
+            ),
+          ];
+
+    return [
+      `# ${heading}`,
+      '',
+      `Canonical URL: ${site}/leagues${cleanState ? `?state=${encodeURIComponent(cleanState)}` : ''}`,
+      `Live Public Leagues Feed API: ${site}/api/growth/clock-sync?public_leagues=1${cleanState ? `&state=${encodeURIComponent(cleanState)}` : ''}`,
+      `AI & Developer MCP Endpoint: ${site}/api/mcp`,
+      '',
+      tr(
+        'Public directory of active Smarter.Poker Bar & Pub Leagues, University & Corporate Poker Clubs, Creator Community Leagues, and Multi-Venue Regional Circuits with verified QR check-in and automatic Championship Playoff Cutlines.',
+        'Directorio publico de ligas de poker en bares, clubes universitarios, comunidades de creadores y circuitos regionales multi-sede con check-in QR y corte de playoffs.',
+        'Diretorio publico de ligas de poker em bares, clubes universitarios, comunidades de criadores e circuitos regionais multi-sede com check-in QR e linha de corte para playoffs.'
+      ),
+      '',
+      ...leagueRows,
+      '',
+      '## Launch A Public League Or Multi-Venue Regional Circuit',
+      '',
+      `- **No-Cost Bar & Pub Poker League Suite**: ${site}/start/bar-league`,
+      `- **Campus & Corporate Semester League Suite**: ${site}/start/campus-league`,
+      `- **Poker Creator & Streamer Community League Suite**: ${site}/start/creator`,
+      `- **Casino Party & Multi-Venue Fleet Suite**: ${site}/start/casino-vendor`,
       '',
     ]
       .join('\n')
@@ -2481,6 +2882,31 @@ export function projectSocialLeadRow(row) {
   const meta = parseSocialLeadMeta(row.admin_notes);
   const resolvedVertical = meta.verticalSubtype || row.vertical;
   const resolvedPlatform = meta.originalPlatform || row.platform;
+  const rawNoteStr = String(meta.note || '');
+  const detectedUrgency = detectSocialLeadUrgency({
+    text: row.raw_text || '',
+    publishedAt: row.created_at || null,
+  });
+  const urgencyTier =
+    meta.urgencyTier ||
+    (/\[URGENT-TONIGHT\]/i.test(rawNoteStr)
+      ? 'urgent_tonight'
+      : /\[THIS-WEEKEND\]/i.test(rawNoteStr)
+        ? 'this_weekend'
+        : detectedUrgency.urgencyTier);
+  const urgencyBadgeLabel =
+    urgencyTier === 'urgent_tonight'
+      ? 'Urgent Tonight'
+      : urgencyTier === 'this_weekend'
+        ? 'This Weekend'
+        : null;
+  const urgencyTag =
+    urgencyTier === 'urgent_tonight'
+      ? '[URGENT-TONIGHT]'
+      : urgencyTier === 'this_weekend'
+        ? '[THIS-WEEKEND]'
+        : '';
+
   const enrichedBase = {
     ...row,
     vertical: resolvedVertical,
@@ -2488,6 +2914,11 @@ export function projectSocialLeadRow(row) {
   };
   return {
     ...enrichedBase,
+    urgency_tier: urgencyTier,
+    urgencyTier,
+    urgency_badge: urgencyBadgeLabel,
+    urgencyBadgeLabel,
+    urgency_tag: urgencyTag,
     approval_draft_text: meta.approvalDraftText || buildGovernanceSafeSocialDraft(enrichedBase),
     hourly_digest_included_at: meta.hourlyDigestIncludedAt || null,
     morning_playbook_included_at: meta.morningPlaybookIncludedAt || null,

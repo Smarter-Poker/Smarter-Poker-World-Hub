@@ -685,8 +685,8 @@ test('Phase 3 end-to-end hardening: 84 MCP tools, SSR unfurling, Markdown noinde
   // 1. 84 MCP tools live execution + per-state guide URL
   const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
-  assert.equal(MCP_TOOLS_COUNT, 86);
-  assert.equal(MCP_TOOLS.length, 86);
+  assert.equal(MCP_TOOLS_COUNT, 87);
+  assert.equal(MCP_TOOLS.length, 87);
 
   const rebRpc = await handleMcpRpc({
     jsonrpc: '2.0',
@@ -1075,8 +1075,8 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
   const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
 
   // 1. 86th MCP tool live execution & embed iframe parity
-  assert.equal(MCP_TOOLS_COUNT, 86);
-  assert.equal(MCP_TOOLS.length, 86);
+  assert.equal(MCP_TOOLS_COUNT, 87);
+  assert.equal(MCP_TOOLS.length, 87);
   const leagueMcpRes = await handleMcpRpc({
     jsonrpc: '2.0',
     id: 501,
@@ -1211,9 +1211,11 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
   assert.deepEqual(engine.matchCommentKeyword('RENTALS for corporate night'), { keyword: 'RENTALS', vertical: 'casino_vendors' });
   assert.deepEqual(engine.matchCommentKeyword('CRIADOR poker live'), { keyword: 'CRIADOR', vertical: 'creators' });
   assert.deepEqual(engine.matchCommentKeyword('ATLETICA poker'), { keyword: 'ATLETICA', vertical: 'college_corporate' });
-  assert.equal(engine.toDbGrowthVertical('creators'), 'online_players');
-  assert.equal(engine.toDbSocialPlatform('twitch'), 'web');
-  assert.equal(engine.toDbSocialPlatform('kick'), 'web');
+  assert.equal(engine.toDbGrowthVertical('creators'), 'creators');
+  assert.equal(engine.toDbGrowthRoleType('creator_partner', 'creators'), 'creator_partner');
+  assert.equal(engine.toDbSocialPlatform('twitch'), 'twitch');
+  assert.equal(engine.toDbSocialPlatform('kick'), 'kick');
+  assert.equal(engine.toDbSocialPlatform('twitter'), 'x');
 
   // 7. VM Route E2E Proof: Seat-phone rebuy/bounty request + 60s dedupe + 403 unauthorized + Host PIN approval + host_pin_hash redaction on table-scan (#37, #44)
   const vm = await import('node:vm');
@@ -1420,5 +1422,433 @@ test('Phase 5 & Forensic Root-Cause Hardening: 11 Markdown twins, 86th MCP tool,
     assert.equal(scanJsonStr.includes('host_pin_hash'), false, 'table-scan GET must never leak host_pin_hash');
     assert.equal(scanJsonStr.includes('__clockMeta'), false, 'table-scan GET must unpack and strip __clockMeta from payout_structure');
     assert.equal(scanGetRes.body.liveClock.metadata.player_bounties['Sarah River'], 1);
+  }
+});
+
+test('Phase 6 Master Build & Forensic Hardening: native Postgres Phase 6 constraints, 87th MCP tool, /leagues directory + Markdown twin, WakeLock & OBS overlays, EN/ES/PT table-tents, player_rank OG Brag card, playoff cutline/CSV/social post, urgency scorer, QR telemetry, pass_seat promotion, and scoped Assistant PIN + running-clock timer preservation (#46-#48)', async () => {
+  const engine = await import('../src/lib/growth/pokerLeadEngine.mjs');
+  const tokens = await import('../src/lib/growth/pokerLeadTokens.server.mjs');
+  const { handleMcpRpc, MCP_TOOLS } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { MCP_TOOLS_COUNT } = await import('../src/lib/mcp/mcpToolCount.mjs');
+
+  // 1. Phase 6 Migration Lineage & Native Constraint Promotion (#48)
+  const p6MigPath = join(REPO_ROOT, 'supabase/migrations/20261229170446_poker_growth_lead_engine_phase6.sql');
+  assert.equal(existsSync(p6MigPath), true, 'Phase 6 migration file must exist');
+  const p6Sql = readFileSync(p6MigPath, 'utf8');
+  assert.match(p6Sql, /'creators'/);
+  assert.match(p6Sql, /'twitch'/);
+  assert.match(p6Sql, /'kick'/);
+  assert.match(p6Sql, /'creator_partner'/);
+  assert.match(p6Sql, /circuit_code/);
+  assert.match(p6Sql, /is_public_league/);
+  assert.match(p6Sql, /qr_scans_count/);
+  const installedHist = JSON.parse(readFileSync(join(REPO_ROOT, 'supabase/history/installed-after-baseline.json'), 'utf8'));
+  assert.equal(installedHist.files.some((f) => f.installedVersion === '20261229170446'), true);
+
+  // 2. 87th MCP Tool (discover_public_poker_leagues_and_circuits)
+  assert.equal(MCP_TOOLS_COUNT, 87);
+  assert.equal(MCP_TOOLS.length, 87);
+  const discRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 601,
+    method: 'tools/call',
+    params: {
+      name: 'discover_public_poker_leagues_and_circuits',
+      arguments: { state: 'TX', vertical: 'bar_leagues', limit: 10 },
+    },
+  });
+  const discPayload = JSON.parse(discRes.result.content[0].text);
+  assert.match(discPayload.directoryUrls.leaguesDirectoryUrl, /https:\/\/smarter\.poker\/leagues/);
+  assert.equal(discPayload.directoryUrls.leaguesMarkdownUrl, 'https://smarter.poker/leagues?format=md');
+  assert.match(discPayload.obsOverlayGuide.compactUrlTemplate, /\?obs=1/);
+
+  // 3. Public /leagues SSR Page, Markdown Twin, Search UX, WakeLock, OBS Overlay, and EN/ES/PT Table-Tents
+  const leaguesPageSrc = readFileSync(join(REPO_ROOT, 'pages/leagues/index.js'), 'utf8');
+  assert.ok(leaguesPageSrc.split('\n').length <= 180, 'pages/leagues/index.js must remain a thin SSR shell');
+  assert.match(leaguesPageSrc, /ssr:\s*false/);
+  assert.match(leaguesPageSrc, /<title>[^{}<]{10,55}<\/title>/);
+  assert.match(leaguesPageSrc, /text\/markdown;\s*charset=utf-8/);
+  assert.match(leaguesPageSrc, /noindex,\s*follow/);
+  assert.match(leaguesPageSrc, /EventSeries/);
+
+  const leaguesClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/LeaguesDirectoryClient.jsx'), 'utf8');
+  assert.match(leaguesClientSrc, /type="search"/);
+  assert.match(leaguesClientSrc, /autoComplete="off"/);
+  assert.match(leaguesClientSrc, /spellCheck=\{false\}/);
+  assert.match(leaguesClientSrc, /Escape/);
+
+  const leaguesMd = engine.renderGrowthPageMarkdown({
+    pageKey: 'leagues_directory',
+    lang: 'en',
+    stateFilter: 'TX',
+    leagues: [{ tableCode: 'BL-ATXPUB', eventTitle: 'Austin Tuesday Pub Poker', leagueCity: 'Austin', leagueState: 'TX', circuitCode: 'CIRCUIT-ATX', qualifyingSpots: 9 }],
+  });
+  assert.ok(leaguesMd.includes('https://smarter.poker/leagues'));
+  assert.ok(leaguesMd.includes('CIRCUIT-ATX'));
+  assert.doesNotMatch(leaguesMd, /[\u2013\u2014]/);
+
+  const tvClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TvSpectatorClient.jsx'), 'utf8');
+  assert.match(tvClientSrc, /wakeLock/);
+  assert.match(tvClientSrc, /obs_overlay/);
+  assert.match(tvClientSrc, /start_break/);
+  assert.match(tvClientSrc, /start_new_session_night/);
+
+  const tentClientSrc = readFileSync(join(REPO_ROOT, 'src/components/growth/clients/TableTentClient.jsx'), 'utf8');
+  assert.match(tentClientSrc, /src=qr_tent/);
+  assert.match(tentClientSrc, /'es'/);
+  assert.match(tentClientSrc, /'pt'/);
+
+  const podiumOgSrc = readFileSync(join(REPO_ROOT, 'pages/api/og/podium-card.js'), 'utf8');
+  assert.match(podiumOgSrc, /player_rank/);
+  assert.doesNotMatch(podiumOgSrc, /#fbbf24|#f59e0b|#eab308|#a855f7|#ec4899/i);
+
+  // 4. Playoff Cutline, Weekly Social Post, Formula-Safe CSV, and Same-Day Urgency Scorer
+  const cutlineRows = engine.computeLeaguePlayoffCutline(
+    [
+      { displayName: 'Alice', seasonPoints: 220, wins: 2, podiums: 3, bounties: 4, gamesPlayed: 4 },
+      { displayName: '=CMD()', seasonPoints: 180, wins: 1, podiums: 2, bounties: 2, gamesPlayed: 4 },
+      { displayName: 'Charlie', seasonPoints: 140, wins: 0, podiums: 1, bounties: 1, gamesPlayed: 4 },
+    ],
+    2
+  );
+  assert.equal(cutlineRows.length, 3);
+  assert.equal(cutlineRows[0].inPlayoffPosition, true);
+  assert.equal(cutlineRows[1].inPlayoffPosition, true);
+  assert.equal(cutlineRows[2].inPlayoffPosition, false);
+  assert.equal(cutlineRows[2].pointsFromCutline, 41);
+
+  const socialPost = engine.formatWeeklyLeagueSocialPost({
+    leagueCode: 'BL-ATXPUB',
+    leagueTitle: 'Austin Pub League',
+    circuitCode: 'CIRCUIT-ATX',
+    qualifyingSpots: 2,
+    standings: cutlineRows,
+  });
+  assert.ok(socialPost.includes('https://smarter.poker/table-scan/BL-ATXPUB'));
+  assert.doesNotMatch(socialPost, /[\u2013\u2014]/);
+
+  const csvOut = engine.formatLeagueStandingsCsv(cutlineRows);
+  assert.ok(csvOut.startsWith('rank,player_name,season_points'));
+  assert.ok(csvOut.includes("'=CMD()"), 'CSV export must neutralize leading = formula injection');
+
+  const urgentTonight = engine.detectSocialLeadUrgency({
+    text: 'Hosting a 30-person poker tournament tonight and our blind timer app crashed!',
+    referenceDate: new Date('2026-12-29T18:00:00Z'),
+  });
+  assert.equal(urgentTonight.urgencyTier, 'urgent_tonight');
+  assert.equal(urgentTonight.urgencyBoost, 18);
+
+  const pastStory = engine.detectSocialLeadUrgency({
+    text: 'Last saturday we played a fun home game with friends',
+    referenceDate: new Date('2026-12-29T18:00:00Z'),
+  });
+  assert.equal(pastStory.urgencyTier, 'standard');
+  assert.equal(pastStory.urgencyBoost, 0);
+
+  // 5. VM Route E2E Proof: QR Scan Telemetry, PIN Hash Redaction, Scoped Assistant PIN, Running-Clock Preservation (#46/#47), Break/Session Rollover, and Waitlist pass_seat
+  const vm = await import('node:vm');
+  if (typeof vm.SourceTextModule === 'function') {
+    const { createRouteContext, loadModule, response } = await import('./helpers/api-route-vm.mjs');
+    const lifecycle = await import('../src/lib/growth/growthEventLifecycle.server.mjs');
+    const homeGameSolvers = await import('../src/lib/home-games/homeGameSolvers.mjs');
+
+    const hostPinHash = tokens.hashHostPin('8421');
+    const fixedStartedAt = '2026-12-29T17:00:00.000Z';
+    const dbClock = {
+      table_code: 'BL-P6TEST',
+      vertical: 'bar_leagues',
+      event_title: 'Austin Circuit Night',
+      current_level: 3,
+      remaining_seconds: 960,
+      is_paused: false,
+      level_started_at: fixedStartedAt,
+      players_remaining: 15,
+      total_entrants: 18,
+      max_seats: 18,
+      rebuy_count: 4,
+      blind_structure: [{ level: 1, smallBlind: 25, bigBlind: 50, minutes: 20 }],
+      payout_structure: [
+        { place: 1, pct: 60 },
+        {
+          __clockMeta: true,
+          host_pin_hash: hostPinHash,
+          circuit_code: 'CIRCUIT-ATX',
+          is_public_league: true,
+          league_city: 'Austin',
+          league_state: 'TX',
+          qualifying_spots: 9,
+          seat_requests: [],
+          rebuy_count: 4,
+          addon_count: 2,
+          bounty_claims_approved: 1,
+          player_bounties: { 'Alice Ace': 1 },
+          qr_scans_total: 0,
+          qr_scans_by_surface: {},
+        },
+      ],
+    };
+    const dbHostLead = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      table_code: 'BL-P6TEST',
+      vertical: 'bar_leagues',
+      display_name: 'Circuit Director',
+      organization_name: 'Austin Taproom',
+      max_seats: 18,
+      created_at: new Date().toISOString(),
+      tool_config: { hostPinHash },
+    };
+    const dbGuests = [
+      {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        parent_table_code: 'BL-P6TEST',
+        table_code: 'HG-G1',
+        display_name: 'Seated Dan',
+        contact_key: 'dan@example.com',
+        seat_status: 'confirmed',
+        created_at: '2026-12-29T16:00:00.000Z',
+      },
+      {
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        parent_table_code: 'BL-P6TEST',
+        table_code: 'HG-G2',
+        display_name: 'Waitlist Wendy',
+        contact_key: 'wendy@example.com',
+        seat_status: 'waitlist',
+        created_at: '2026-12-29T16:05:00.000Z',
+      },
+    ];
+
+    const mockP6Sb = {
+      from(tbl) {
+        const st = { patch: null, headCount: false, filters: {} };
+        const q = {
+          select(_cols, opts) { if (opts?.head) st.headCount = true; return q; },
+          eq(col, val) { st.filters[col] = val; return q; },
+          in(col, vals) { st.filters[col] = vals; return q; },
+          order() { return q; },
+          limit(n) {
+            if (tbl === 'growth_captured_leads') {
+              let rows = dbGuests.filter((g) => !st.filters.seat_status || g.seat_status === st.filters.seat_status);
+              if (st.filters.id) rows = rows.filter((g) => g.id === st.filters.id);
+              return {
+                maybeSingle: () => Promise.resolve({ data: rows[0] ? { ...rows[0] } : null, error: null }),
+                then: (done) => Promise.resolve({ data: rows.slice(0, n), error: null }).then(done),
+              };
+            }
+            return Promise.resolve({ data: [{ ...dbClock }], error: null });
+          },
+          update(patch) { st.patch = patch; return q; },
+          upsert(row) { Object.assign(dbClock, row); return q; },
+          maybeSingle() {
+            if (tbl === 'growth_live_clocks') {
+              if (st.patch) Object.assign(dbClock, st.patch);
+              return Promise.resolve({ data: { ...dbClock }, error: null });
+            }
+            if (tbl === 'growth_captured_leads') {
+              if (st.filters.id) {
+                const g = dbGuests.find((x) => x.id === st.filters.id);
+                if (g && st.patch) Object.assign(g, st.patch);
+                return Promise.resolve({ data: g ? { ...g } : null, error: null });
+              }
+              if (st.filters.seat_status === 'waitlist') {
+                const w = dbGuests.find((x) => x.seat_status === 'waitlist');
+                return Promise.resolve({ data: w ? { ...w } : null, error: null });
+              }
+              if (st.patch) Object.assign(dbHostLead, st.patch);
+              return Promise.resolve({ data: { ...dbHostLead }, error: null });
+            }
+            return Promise.resolve({ data: null, error: null });
+          },
+          single() { return q.maybeSingle(); },
+          then(done) {
+            if (st.headCount) {
+              const cnt = dbGuests.filter((g) => g.seat_status === st.filters.seat_status).length;
+              return Promise.resolve({ count: cnt, error: null }).then(done);
+            }
+            if (tbl === 'growth_live_clocks' && st.patch) {
+              Object.assign(dbClock, st.patch);
+              return Promise.resolve({ data: [{ ...dbClock }], error: null }).then(done);
+            }
+            if (tbl === 'growth_captured_leads' && st.patch && st.filters.id) {
+              const g = dbGuests.find((x) => x.id === st.filters.id);
+              if (g) Object.assign(g, st.patch);
+              return Promise.resolve({ data: g ? [{ ...g }] : [], error: null }).then(done);
+            }
+            return Promise.resolve({ data: [], error: null }).then(done);
+          },
+        };
+        return q;
+      },
+    };
+
+    const p6Deps = {
+      apiSupabase: { getServiceSupabase: () => mockP6Sb },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError() {} },
+      pokerLeadEngine: engine,
+      'pokerLeadTokens.server': tokens,
+      'growthEventLifecycle.server': lifecycle,
+      homeGameSolvers,
+      'web-push': { vapidConfig: () => ({ publicKey: null }) },
+      'push-endpoint': { validatePushEndpoint: () => true, validatePushKeys: () => true },
+      'growthReceiptDelivery.server': await import('../src/lib/growth/growthReceiptDelivery.server.mjs'),
+      serverAuth: { getServerUserWithFallback: async () => ({ user: null }) },
+    };
+
+    const clockSyncMod = await loadModule('pages/api/growth/clock-sync.js', p6Deps, createRouteContext());
+    const tableScanMod = await loadModule('pages/api/growth/table-scan.js', p6Deps, createRouteContext());
+
+    // 5a. Host sets scoped Assistant PIN ('DEAL42') while clock is RUNNING -> level_started_at is NOT rewound (#46/#47)!
+    const setAsstRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: { action: 'set_assistant_pin', code: 'BL-P6TEST', hostPin: '8421', setAssistantPin: 'DEAL42' },
+      },
+      setAsstRes
+    );
+    assert.equal(setAsstRes.statusCode, 200);
+    assert.equal(dbClock.level_started_at, fixedStartedAt, 'Setting Assistant PIN on running clock must NOT rewind level_started_at');
+    assert.equal(JSON.stringify(setAsstRes.body).includes('assistant_pin_hash'), false);
+
+    // 5b. Assistant PIN ('DEAL42') CAN start and end a 15-min break
+    const brkRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: { action: 'start_break', code: 'BL-P6TEST', assistantPin: 'DEAL42', durationMinutes: 15 },
+      },
+      brkRes
+    );
+    assert.equal(brkRes.statusCode, 200);
+    assert.equal(brkRes.body.role, 'assistant');
+    assert.ok(brkRes.body.activeBreak);
+
+    // 5c. Assistant PIN ('DEAL42') is REFUSED with 403 on host-only start_new_session_night & set_assistant_pin
+    const asstRollRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: { action: 'start_new_session_night', code: 'BL-P6TEST', assistantPin: 'DEAL42' },
+      },
+      asstRollRes
+    );
+    assert.equal(asstRollRes.statusCode, 403);
+
+    const asstPinMutateRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: { action: 'set_assistant_pin', code: 'BL-P6TEST', assistantPin: 'DEAL42', setAssistantPin: 'HACK99' },
+      },
+      asstPinMutateRes
+    );
+    assert.equal(asstPinMutateRes.statusCode, 403);
+
+    // 5d. Primary Host PIN ('8421') rolls over to Session 2 cleanly while preserving circuit_code & qualifying_spots
+    const hostRollRes = response();
+    await clockSyncMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: { action: 'start_new_session_night', code: 'BL-P6TEST', hostPin: '8421' },
+      },
+      hostRollRes
+    );
+    assert.equal(hostRollRes.statusCode, 200);
+    assert.equal(hostRollRes.body.sessionNumber, 2);
+    assert.equal(hostRollRes.body.clock.rebuy_count, 0);
+    assert.equal(hostRollRes.body.clock.metadata.circuit_code, 'CIRCUIT-ATX');
+    assert.equal(hostRollRes.body.clock.metadata.qualifying_spots, 9);
+
+    // 5e. QR scan telemetry increments obs_overlay count & redacts BOTH host_pin_hash and assistant_pin_hash
+    const qrTrackRes = response();
+    await tableScanMod.namespace.default(
+      { method: 'GET', headers: {}, query: { code: 'BL-P6TEST', track: '1', src: 'obs_overlay' } },
+      qrTrackRes
+    );
+    assert.equal(qrTrackRes.statusCode, 200);
+    const qrJson = JSON.stringify(qrTrackRes.body);
+    assert.equal(qrJson.includes('host_pin_hash'), false);
+    assert.equal(qrJson.includes('assistant_pin_hash'), false);
+    assert.equal(qrTrackRes.body.liveClock.metadata.qr_scans_total, 1);
+    assert.equal(qrTrackRes.body.liveClock.metadata.qr_scans_by_surface.obs_overlay, 1);
+    assert.equal(dbClock.qr_scans_count, 1, 'First-class qr_scans_count column must sync in lockstep with __clockMeta');
+
+    // 5f. Confirmed player passes seat -> Waitlist Wendy is atomically promoted!
+    const passRes = response();
+    await tableScanMod.namespace.default(
+      {
+        method: 'POST',
+        headers: {},
+        query: {},
+        body: { action: 'pass_seat', code: 'BL-P6TEST', leadId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
+      },
+      passRes
+    );
+    assert.equal(passRes.statusCode, 200);
+    assert.equal(passRes.body.passed, true);
+    assert.equal(passRes.body.promotedPlayerName, 'Waitlist Wendy');
+    assert.equal(dbGuests[0].seat_status, 'declined');
+    assert.equal(dbGuests[1].seat_status, 'confirmed');
+
+    // 5g. Forensic source guards (#50-#51): live-reminders native Phase 6 enums + urgency_tier & /leagues opt-out privacy
+    const liveRemindersSrc = readFileSync(join(REPO_ROOT, 'pages/api/cron/live-reminders.js'), 'utf8');
+    assert.match(liveRemindersSrc, /urgency_tier:\s*urgency\.urgencyTier/);
+    assert.match(liveRemindersSrc, /'creators'/);
+    assert.match(liveRemindersSrc, /'twitch'/);
+    assert.match(leaguesPageSrc, /explicitlyOptedOut/);
+    const optOutMcpRes = await handleMcpRpc(
+      {
+        jsonrpc: '2.0',
+        id: 602,
+        method: 'tools/call',
+        params: { name: 'discover_public_poker_leagues_and_circuits', arguments: {} },
+      },
+      {
+        supabase: {
+          from: () => ({
+            select: () => ({
+              order: () => ({
+                limit: async () => ({
+                  data: [
+                    {
+                      table_code: 'BL-PRIV01',
+                      vertical: 'bar_leagues',
+                      event_title: 'Private Opt-Out Bar League',
+                      is_public_league: false,
+                      payout_structure: [{ __clockMeta: true, is_public_league: false, league_state: 'TX' }],
+                    },
+                    {
+                      table_code: 'BL-PUB01',
+                      vertical: 'bar_leagues',
+                      event_title: 'Public Austin Bar League',
+                      is_public_league: true,
+                      league_state: 'TX',
+                      qr_scans_count: 14,
+                      payout_structure: [{ __clockMeta: true, is_public_league: true, league_state: 'TX' }],
+                    },
+                  ],
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        },
+      }
+    );
+    const optOutParsed = JSON.parse(optOutMcpRes.result.content[0].text);
+    assert.equal(optOutParsed.leaguesCount, 1, 'Explicit is_public_league: false bar league must never leak into public discovery');
+    assert.equal(optOutParsed.leagues[0].tableCode, 'BL-PUB01');
+    assert.equal(optOutParsed.leagues[0].qrScansTotal, 14);
   }
 });
