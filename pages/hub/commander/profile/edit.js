@@ -3,23 +3,29 @@
  * Edit display name, avatar, contact info
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { ArrowLeft, Save, User } from 'lucide-react';
-import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
+
 export default function ProfileEditPage() {
   const router = useRouter();
   const { t } = usePlayerLocale();
   const [saving, setSaving] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const [formData, setFormData] = useState({
@@ -30,7 +36,7 @@ export default function ProfileEditPage() {
   useTrainingBus('profile-edit-commander');
 
   const { data: swrData, isLoading: loading } = useSWR(authChecking ? null : 'commander:profile:edit', async () => {
-    const token = getAccessToken();
+    const token = await resolveToken();
     if (!token) return null;
     return fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json());
@@ -43,15 +49,17 @@ export default function ProfileEditPage() {
     }
   }, [swrData]);
 
-  async function handleSave(signal) {
+  async function handleSave() {
+    if (submittingRef.current) return;
     if (!formData.display_name.trim()) {
       setError('Display Name Is Required');
       return;
     }
+    submittingRef.current = true;
     setSaving(true);
     setError(null);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const res = await fetch('/api/commander/profile', {
         method: 'PATCH',
         headers: {
@@ -72,6 +80,7 @@ export default function ProfileEditPage() {
     } catch (err) {
       setError('Failed To Save Profile');
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   }

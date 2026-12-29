@@ -16,11 +16,16 @@ import {
   ChevronRight,
   Spade
 } from 'lucide-react';
-import { getAccessToken } from '../../../../src/lib/authUtils';
+import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 export function formatHandProfitDisplay(profit) {
   if (profit === null || profit === undefined || profit === '') {
@@ -250,7 +255,7 @@ export default function HandHistoryPage() {
   async function fetchSessions(sourceMode = 'all') {
     setLoading(true);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const qs = sourceMode === 'rfid' ? '?source=rfid' : '';
       const res = await fetch(`/api/commander/hands/sessions${qs}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -271,7 +276,7 @@ export default function HandHistoryPage() {
   async function fetchHands(gameId, sourceMode = 'all') {
     setHandsLoading(true);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const sourceQs = sourceMode === 'rfid' ? '&source=rfid' : '';
       const res = await fetch(`/api/commander/hands/game/${gameId}?limit=50${sourceQs}`, {
         headers: { Authorization: `Bearer ${token}` }

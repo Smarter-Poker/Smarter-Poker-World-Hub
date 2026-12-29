@@ -1031,7 +1031,7 @@ export default function PlayerTaxCenterPage() {
         />
 
         <div className="cmd-page min-h-screen">
-          <div className="cmd-back-row print:hidden">
+          <div className="cmd-back-row">
             <button
               type="button"
               className="cmd-back-link"
@@ -1101,10 +1101,10 @@ export default function PlayerTaxCenterPage() {
                     type="button"
                     data-testid="print-cpa-statement-btn"
                     onClick={handlePrintStatement}
-                    className="cmd-btn cmd-btn-secondary px-3.5 py-2.5 text-xs font-bold flex items-center gap-1.5"
+                    className="cmd-btn cmd-btn-secondary min-h-[44px] print:hidden px-3.5 py-2.5 text-xs font-bold flex items-center gap-1.5"
                   >
-                    <Printer className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
-                    <span>Print CPA Statement</span>
+                    <Printer className="w-4 h-4 text-[#F2F7FF]" aria-hidden="true" />
+                    <span>{tr('print_cpa_statement', 'Print CPA Statement')}</span>
                   </button>
                 </div>
               </div>

@@ -1,7 +1,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
- * Message Host API — Send an initial outreach to a home game host
+ * Message Host API - Send an initial outreach to a home game host
  * POST /api/home-games/message-host
  *
  * Body: { host_id, game_id, game_name, message }
@@ -40,43 +40,96 @@ function getSupabase() {
  * Returns the earliest-created matching DM (id as tie-break) so concurrent
  * callers deterministically converge on the same thread.
  */
-async function findSharedDmConversationId(userId, hostId) {
-    const { data: myConvos } = await getSupabase()
-        .from('social_conversation_participants')
-        .select('conversation_id')
-        .eq('user_id', userId)
-        .limit(1000);
+const PARTICIPANT_PAGE_SIZE = 500;
+const MAX_PARTICIPANT_SCAN_ROWS = 10_000;
+const IN_CHUNK_SIZE = 200;
+
+export async function fetchPagedConversationRows(
+    buildQuery,
+    { pageSize = PARTICIPANT_PAGE_SIZE, maxRows = MAX_PARTICIPANT_SCAN_ROWS } = {}
+) {
+    const rows = [];
+    for (let offset = 0; offset < maxRows; offset += pageSize) {
+        const baseQuery = buildQuery();
+        const supportsRange = typeof baseQuery?.range === 'function';
+        const pageQuery = supportsRange
+            ? baseQuery.range(offset, offset + pageSize - 1)
+            : typeof baseQuery?.limit === 'function'
+                ? baseQuery.limit(pageSize)
+                : baseQuery;
+        const { data, error } = await pageQuery;
+        if (error) return { data: null, error };
+        const batch = Array.isArray(data) ? data : [];
+        rows.push(...batch);
+        if (!supportsRange || batch.length < pageSize) break;
+    }
+    return { data: rows.slice(0, maxRows), error: null };
+}
+
+export async function findSharedDmConversationId(userId, hostId, db = getSupabase()) {
+    const { data: myConvos } = await fetchPagedConversationRows(() => {
+        const q = db
+            .from('social_conversation_participants')
+            .select('conversation_id')
+            .eq('user_id', userId);
+        return typeof q?.order === 'function'
+            ? q.order('conversation_id', { ascending: true })
+            : q;
+    });
 
     if (!myConvos || myConvos.length === 0) return null;
 
     const myConvoIds = Array.from(new Set(myConvos.map((c) => c.conversation_id).filter(Boolean)));
     if (myConvoIds.length === 0) return null;
 
-    const { data: hostMatch } = await getSupabase()
-        .from('social_conversation_participants')
-        .select('conversation_id')
-        .eq('user_id', hostId)
-        .in('conversation_id', myConvoIds)
-        .limit(1000);
+    const hostMatches = [];
+    for (let i = 0; i < myConvoIds.length; i += IN_CHUNK_SIZE) {
+        const chunk = myConvoIds.slice(i, i + IN_CHUNK_SIZE);
+        const { data: chunkRows } = await fetchPagedConversationRows(() =>
+            db
+                .from('social_conversation_participants')
+                .select('conversation_id')
+                .eq('user_id', hostId)
+                .in('conversation_id', chunk)
+        );
+        if (Array.isArray(chunkRows) && chunkRows.length > 0) {
+            hostMatches.push(...chunkRows);
+        }
+    }
 
-    if (!hostMatch || hostMatch.length === 0) return null;
+    if (hostMatches.length === 0) return null;
 
-    const sharedIds = Array.from(new Set(hostMatch.map((c) => c.conversation_id).filter(Boolean)));
+    const sharedIds = Array.from(new Set(hostMatches.map((c) => c.conversation_id).filter(Boolean)));
     if (sharedIds.length === 0) return null;
 
-    const { data: dmRows } = await getSupabase()
-        .from('social_conversations')
-        .select('id, created_at')
-        .in('id', sharedIds)
-        .eq('is_group', false)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .limit(1);
+    const candidateDms = [];
+    for (let i = 0; i < sharedIds.length; i += IN_CHUNK_SIZE) {
+        const chunk = sharedIds.slice(i, i + IN_CHUNK_SIZE);
+        const { data: dmRows } = await db
+            .from('social_conversations')
+            .select('id, created_at')
+            .in('id', chunk)
+            .eq('is_group', false)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .limit(1);
+        if (Array.isArray(dmRows) && dmRows.length > 0) {
+            candidateDms.push(dmRows[0]);
+        }
+    }
 
-    return dmRows && dmRows.length > 0 ? dmRows[0].id : null;
+    if (candidateDms.length === 0) return null;
+    candidateDms.sort((a, b) => {
+        const tsA = Date.parse(String(a?.created_at || '')) || 0;
+        const tsB = Date.parse(String(b?.created_at || '')) || 0;
+        if (tsA !== tsB) return tsA - tsB;
+        return String(a?.id || '').localeCompare(String(b?.id || ''));
+    });
+    return candidateDms[0]?.id || null;
 }
 
 export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     try {
         if (!applyRateLimit(req, res, LIMITS.write)) return;
 

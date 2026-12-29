@@ -4,12 +4,17 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Users, Shield, ShieldAlert, BadgeInfo, MessageSquare, Megaphone, Loader2, UserX } from 'lucide-react';
-import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken } from '../../../../../src/lib/authUtils';
 import { toast } from '../../../../../src/stores/toastStore';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../../src/lib/commander/usePlayerLocale';
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
+
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -67,7 +72,7 @@ function Roster({ id, checking, viewerId }) {
     setLoading(true);
     setLoadError(false);
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const headers = { Authorization: `Bearer ${token}` };
 
       const options = { headers, signal: controller.signal };
@@ -109,6 +114,7 @@ function Roster({ id, checking, viewerId }) {
   }, [router.isReady, checking, fetchRoster]);
 
   const dmBusy = useRef(false);
+  const removingRef = useRef(false);
   const [messaging, setMessaging] = useState(false);
   async function handleStartDm(targetUserId) {
     if (!targetUserId || targetUserId === viewerId || dmBusy.current) return;
@@ -116,7 +122,7 @@ function Roster({ id, checking, viewerId }) {
     setMessaging(true);
     const origin = router.asPath;
     try {
-      const token = await getAccessToken();
+      const token = await resolveToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
         method: 'POST',
         headers: {
@@ -148,13 +154,15 @@ function Roster({ id, checking, viewerId }) {
   }
 
   async function handleRemove(memberId) {
+    if (removingRef.current) return;
     const normalizedMemberId = normalizeMemberId(memberId);
     if (!normalizedMemberId) {
       toast.error('This Roster Entry Cannot Be Removed Until Its Membership ID Is Available.');
       return;
     }
+    removingRef.current = true;
     try {
-      const token = getAccessToken();
+      const token = await resolveToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}/members`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -168,6 +176,8 @@ function Roster({ id, checking, viewerId }) {
       }
     } catch {
       toast.error('Removal Unconfirmed. Check The Roster.');
+    } finally {
+      removingRef.current = false;
     }
     // Read back even after a lost acknowledgement. Never replay a deletion.
     if (!read.current?.signal.aborted) await fetchRoster();

@@ -9,5 +9,6 @@ import { relayTournamentWatch } from '../../../src/lib/commanderTournamentWatchR
 export const config = { maxDuration: 60 };
 
 export default function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   return relayTournamentWatch(req, res, 'money');
 }

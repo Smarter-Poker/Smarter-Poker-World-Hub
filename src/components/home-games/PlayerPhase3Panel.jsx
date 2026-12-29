@@ -1,5 +1,5 @@
 /**
- * PlayerPhase3Panel — Dynamically loaded (ssr: false) on public Home Game profiles & lineups.
+ * PlayerPhase3Panel - Dynamically loaded (ssr: false) on public Home Game profiles & lineups.
  * Provides: EN/ES/PT switcher, Dual-Timezone Guard, Waitlist Auto-Offer Countdown & Claim,
  * Potluck Claim Checklist, Safe Check-In Ping, Bankroll & JARVIS Hand Review Handoffs,
  * One-Tap Member Self-Exit, and $0 Rake Social Compliance Badge.
@@ -88,7 +88,11 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
     };
     loadAll();
     const unsub = nextGame?.id ? subscribeHomeGameLive(supabase, nextGame.id, () => { if (active) loadAll(); }) : () => {};
-    return () => { active = false; request.current = null; unsub(); };
+    return () => {
+      active = false;
+      request.current = null;
+      unsub();
+    };
   }, [currentUserId, groupId, nextGame?.id]);
 
   const handleAckRules = async () => {
@@ -135,8 +139,25 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
   const offerState = pendingOffer ? getWaitlistOfferState(pendingOffer.expires_at, now) : null;
   useEffect(() => {
     if (!offerState?.active) return undefined;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setNow(Date.now());
+    }, 1000);
+    const onVisibilityTick = () => {
+      if (typeof document !== 'undefined' && !document.hidden && document.visibilityState !== 'hidden') {
+        setNow(Date.now());
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibilityTick);
+    }
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibilityTick);
+      }
+    };
   }, [offerState?.active]);
 
   const handleClaimPotluck = async (item) => {

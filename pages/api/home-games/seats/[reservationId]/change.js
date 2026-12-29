@@ -13,6 +13,7 @@ import { bridgeRequest, mapRpcError, LIMITS } from '../../../../../src/lib/home-
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   try {
     const bridge = await bridgeRequest(req, res, { method: 'POST', limit: LIMITS.write });
     if (!bridge.ok) {
