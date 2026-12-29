@@ -44,8 +44,9 @@ export const QA_SEARCH = 'Release Check';
 
 /** Tomorrow's date in Chicago, YYYY-MM-DD: always a future game, never today. */
 export function tomorrowInChicago(now = new Date()) {
-  const later = new Date(now.getTime() + 24 * 3600 * 1000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(later);
+  // Advance the local calendar date even on a 23 or 25 hour day.
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 }
 
 /** The board's view of one game: every seat number taken, and the caller's own. */
@@ -55,6 +56,9 @@ export function seatsOf(board, gameId) {
   const game = (board?.events || []).find((e) => e.id === gameId);
   if (!game) return null;
   const seats = (game.tables || []).flatMap((t) => (t.seats || []).map((s) => ({ table: t.id, seat: s.seat, mine: typeof s.mine === 'string' ? s.mine : null })));
+  assert.equal(new Set(seats.map(s=>JSON.stringify([s.table,s.seat]))).size,seats.length,'duplicate table seat');
+  const owned=seats.map(s=>s.mine).filter(Boolean);
+  assert.equal(new Set(owned).size,owned.length,'duplicate reservation');
   return { taken: seats.map((s) => s.seat), mine: seats.filter((s) => s.mine).map((s) => s.seat), reservations: seats.map((s) => s.mine).filter(Boolean) };
 }
 
@@ -114,6 +118,10 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
         assert.ok(!error && data?.private === true && data.owner === expectedOwner &&
           data.staff === expectedOwner && Array.isArray(data.posts), 'community permissions changed');
       }
+    });
+    await step('ordinary player cannot read staff operations', async () => {
+      const denied=await call(player,'GET','/api/admin/pnm-search-gaps?home=1');
+      assert.ok([401,403].includes(denied.status) && !denied.json?.home,'staff report access was not denied');
     });
     gameId = await step('host schedules tomorrow', async () => {
       const r = await call(host, 'POST', '/api/commander/home-games/events', {

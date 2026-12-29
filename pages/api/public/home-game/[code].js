@@ -14,7 +14,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
 import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
-import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { publicGameWindow, addPublicHomeGameSeatCounts, publicHomeGamesUnavailable, publicLocationFilter } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -122,7 +122,7 @@ export default async function handler(req, res) {
       if (group.is_private !== false || !isGroupPubliclyVisible(group) || !Array.isArray(linkedPages) || linkedPages.some(homeListingHidden)) {
         res.setHeader('Cache-Control', 'private, no-store');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-        return res.status(200).json({
+        return res.status(200).json(publicLocationFilter({
           success: true,
           data: {
             group: {
@@ -143,7 +143,7 @@ export default async function handler(req, res) {
               smarter_poker: canonicalPublicUrl(`/home-game/${encodeURIComponent(code)}`),
             }
           }
-        });
+        }));
       }
 
       // For public groups, fetch upcoming games
@@ -211,7 +211,7 @@ export default async function handler(req, res) {
 
       const publicSlug = linkedPages.find((p) => p?.is_public !== false && !homeListingHidden(p) && typeof p?.slug === 'string')?.slug || null;
 
-      return res.status(200).json({
+      return res.status(200).json(publicLocationFilter({
         success: true,
         data: {
           group: {
@@ -256,7 +256,7 @@ export default async function handler(req, res) {
             smarter_poker: canonicalPublicUrl(`/home-game/${encodeURIComponent(code)}`),
           }
         }
-      });
+      }));
     } catch (error) {
       console.warn('Public home game API error:', error);
       return publicHomeGamesUnavailable(res);

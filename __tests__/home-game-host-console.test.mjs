@@ -301,7 +301,7 @@ test('the operations report outlives a token refresh in another tab and a failed
   const Page = load('pages/hub/admin/home-game-operations.js', {
     'admin/adminClientFetch': { buildAdminMfaHref: nothing, decodeJwtSub: (t) => t.split('.')[0], readLocalAccessToken: () => local, resolveFreshAccessToken: async () => local },
     'featureSwitches.mjs': { FEATURE_SWITCHES: {} }, 'safety.mjs': { SAFETY_KINDS: {} }, 'next/head': { __esModule: true, default: nothing }, 'next/link': { __esModule: true, default: nothing },
-    'operationsReport.mjs': { OPERATIONS_SECTIONS: [{ title: 'Section', figures: [['today', 'Games Today']] }], DELIVERY_SECTIONS: [], JOURNEY_FIGURES: [], allAttentionCount: () => 0, diagnosticRows: () => [], figureText: (r, k) => String(r[k]), journeyRate: nothing },
+    'operationsReport.mjs': { OPERATIONS_SECTIONS: [{ title: 'Section', figures: [['today', 'Games Today']] }], DELIVERY_SECTIONS: [], JOURNEY_FIGURES: [], incompleteReport:()=>true, allAttentionCount: () => 0, diagnosticRows: () => [], figureText: (r, k) => String(r[k]), journeyRate: nothing },
   }, { fetch: async () => reply(), window: { addEventListener: (n, fn) => { listeners[n] = fn; }, removeEventListener: nothing } }).default;
   let view;
   const open = async () => { await act(async () => { view = create(h(Page)); }); await settle(); };

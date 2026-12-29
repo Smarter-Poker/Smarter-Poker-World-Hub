@@ -1143,7 +1143,7 @@ test('directory admits only explicitly advertised amenities and current host con
 });
 
 test('closed games remain listed without bookable seats and partial pins are removed', async () => {
-  for (const [fields, closed] of [[{rsvps_closed:true},true], [{rsvp_closes_at:'2020-01-01T00:00:00Z'},true], [{rsvp_closes_at:'2099-01-01T00:00:00Z'},false]]) {
+  for (const [fields, closed] of [[{rsvps_closed:true},true], [{rsvp_closes_at:'invalid'},true], [{rsvp_closes_at:'2020-01-01T00:00:00Z'},true], [{rsvp_closes_at:'2099-01-01T00:00:00Z'},false]]) {
     const tables = {
       commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture],
       commander_home_games: [{id:'ev',group_id:'group-a',status:'scheduled',max_players:8,
@@ -1274,4 +1274,123 @@ test('host conversation honors refusal and locks repeated taps', async () => {
   assert.equal(calls.length, 1);
   assert.equal(pushes.length, 0);
   assert.equal(alerts.length, 1);
+});
+
+test('old addresses, GPS values and map links are filtered in public profiles, directory and social posts', async()=>{
+  const tables={
+    commander_home_groups:[{...publicGroupFixture,typical_buyin_min:0,description:'123 Main Street',tagline:'geo:41.1111,-87.1111'}],
+    social_pages:[{...publicPageFixture,name:'Friday',description:'https://maps.app.goo.gl/secret'}],
+    social_page_posts:[{page_id:'page-a',visibility:'public',is_approved:true,content:'44 River Drive',media_urls:['https://maps.apple.com/?q=secret']}],
+    commander_home_games:[{id:'e',group_id:'group-a',scheduled_date:'2099-01-03',start_time:'19:00',timezone:'UTC',
+      status:'scheduled',game_type:'PLO',title:'123 Main St',food_drinks:'41.1234,-87.1234',stakes:'$1/$2'}]
+  };
+  for(const [path,query] of [[DISCOVER_API,{}],['pages/api/public/home-games/[slug].js',{slug:'scoped-game'}],['pages/api/public/home-game/[code].js',{code:'SHARE1'}]]){
+    const result=await runPublicHomeGameHandler(path,tables,query);
+    assert.equal(result.statusCode,200,path);
+    const data=result.body.data;
+    const row=path===DISCOVER_API?result.body.groups[0]:data.group;
+    assert.equal(row.typical_buyin_min,0);
+    assert.equal(path===DISCOVER_API?row.next_game_stakes:data.upcoming_games[0].stakes,'$1/$2');
+    assert.doesNotMatch(JSON.stringify(result.body),/123 Main|44 River|maps\.|geo:|41\.1234/);
+    if(query.slug)assert.equal(data.posts[0].content,'Contact The Host Directly For The Address.');
+  }
+});
+
+test('a player reviews changed terms before submitting, and a transferred profile cannot be shared',async()=>{
+  const group={id:'g'},page={id:'p',slug:'friday',name:'Friday'};
+  const chosen={id:'game',status:'scheduled',scheduled_date:'2099-01-01',start_time:'19:00',stakes:'1/2',max_players:9,allow_guests:true,guest_limit:2};
+  const data={page,group,host:{id:'new'},upcoming_games:[chosen]};
+  const rules=publicRules(async()=>({ok:true,json:async()=>({success:true,data})}));
+  assert.equal(await rules.verifiedShare(page,group,chosen.id,'old'),false);
+  assert.equal(await rules.verifiedShare(page,group,chosen.id,'new'),true);
+  assert.equal(rules.sameSeatOffer(chosen,{...chosen,rsvp_seats:8}),true);
+  for(const patch of [{id:'wrong'},{status:'cancelled'},{rsvps_closed:true},{scheduled_date:'2099-01-02'},
+    {start_time:'21:00'},{stakes:'5/10'},{allow_guests:false},{guest_limit:1},{max_players:12}]){
+    assert.equal(rules.sameSeatOffer(chosen,{...chosen,...patch}),false);
+  }
+});
+
+test('a public join only unlocks a verified membership and only approved outcomes earn attribution',async()=>{
+  const {homeGameJoinOutcome}=await import('../src/lib/home-games/joinOutcome.mjs');
+  const source=read(PUBLIC_SLUG);
+  const action=source.slice(source.indexOf('  const handleJoinGroup = async'),source.indexOf('  // Compute Host Reputation'));
+  for(const [response,status] of [
+    [{success:true},null],[{status:'banned'},null],[{status:'approved',membership:{status:'pending'}},null],
+    [{membership:{status:'approved',group_id:'wrong'}},null],[{status:'pending'},'pending'],
+    [{data:{membership:{status:'approved',group_id:'g',user_id:'user'}}},'approved']
+  ]){
+    const updates=[],stages=[],errors=[];
+    const context=vm.createContext({joinBusy:false,joinLockRef:{current:false},currentUserId:'user',mounted:{current:true},
+      getAccessToken:async()=>'session',data:{group:{id:'g',club_code:'share'}},supabase:{},ageConfirmed:true,
+      ensurePlayerAge:async()=>{},setJoinBusy(){},setMembershipError(){},membershipRevision:{current:0},
+      fetch:async()=>({ok:true,json:async()=>response}),homeGameJoinOutcome,recordOutcome:stage=>stages.push(stage),
+      setMemberStatus:v=>updates.push(v),toast:{error:m=>errors.push(m),success(){}}});
+    vm.runInContext(action+';this.run=handleJoinGroup',context);
+    await Promise.all([context.run(),context.run()]);
+    assert.deepEqual(updates,status?[status]:[]);
+    assert.deepEqual(stages,status==='approved'?['join']:[]);
+    assert.equal(errors.length,status?0:1);
+  }
+});
+
+test('the source label survives a seat login and sends no raw URL, note or referral data',async()=>{
+  const {readAttributionSource}=await import('../src/lib/home-games/powerPack.mjs');
+  const page=read(PUBLIC_SLUG);
+  const functions=page.slice(page.indexOf('  function sourceLabel()'),page.indexOf('  const [mutualRegulars'));
+  const calls=[];
+  const context=vm.createContext({sourceRef:{current:null},readAttributionSource,encodedSlug:'friday',
+    window:{location:{search:'?src=pnm&secret=hidden'}},document:{referrer:'https://example.com/private'},
+    currentUserId:'u',groupIdForMemberCheck:'g',groupIsPrivate:false,mounted:{current:true},supabase:{rpc:(...args)=>calls.push(args)}});
+  vm.runInContext(functions,context);
+  assert.equal(context.seatDestination('game'),'/hub/home-games/friday?seatEvent=game&src=pnm_directory');
+  context.window.location.search='';
+  context.recordOutcome('rsvp','game');
+  context.groupIsPrivate=true;
+  context.recordOutcome('join');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['hg_record_attribution',{p_group:'g',p_source:'pnm_directory',p_stage:'rsvp',p_game:'game'}]]);
+  assert.match(page,/if \(receipt\.confirmed\) recordOutcome\('rsvp',seatEvent.id\)/);
+});
+
+test('a restored public page loses access on a paused listing or unverified response',async()=>{
+  const initial={page:{name:'Friday',slug:'friday'},group:{id:'g'},upcoming_games:[]};
+  let data=initial,revoked=false;
+  const env=publicRules(async()=>{
+    if(revoked) throw Error('offline');
+    return {ok:true,json:async()=>({success:true,data})};
+  });
+  const listeners={};
+  const target={addEventListener:(event,fn)=>{listeners[event]=fn},removeEventListener:event=>{delete listeners[event]}};
+  let current,dispose;
+  Object.assign(env,{document:target,window:target,initial,serverError:false,setRefreshed:v=>{current=v.room},useEffect:fn=>{dispose=fn()}});
+  const source=read(PUBLIC_SLUG);
+  vm.runInContext(source.slice(source.indexOf('useEffect(()=>{',source.indexOf('const [refreshed,setRefreshed]')),source.indexOf('// The Pages router reuses')),env);
+  await listeners.online();
+  assert.equal(current,initial);
+  data={...initial,page:{...initial.page,home_listing:{paused:true}}};
+  await listeners.visibilitychange();
+  assert.equal(current,null);
+  data=initial;
+  await listeners.online();
+  revoked=true;
+  await listeners.online();
+  assert.equal(current,null);
+  dispose();
+  assert.deepEqual(Object.keys(listeners),[]);
+});
+
+test('listing the same room twice never gives a second pin or raw coordinates', async()=>{
+  const tables={commander_home_groups:[publicGroupFixture],social_pages:[publicPageFixture]};
+  const pins=[];
+  for(const id of ['ev1','ev2']){
+    tables.commander_home_games=[{id,group_id:'group-a',status:'scheduled',max_players:8,
+      scheduled_date:new Date(Date.now()+3*86400000).toISOString().slice(0,10),
+      approximate_lat:41.67321,approximate_lng:-87.51234}];
+    const profile=await runPublicHomeGameHandler('pages/api/public/home-games/[slug].js',tables,{slug:'scoped-game'});
+    const {approximate_lat:lat,approximate_lng:lng}=profile.body.data.upcoming_games[0];
+    assert.ok(Number.isFinite(lat)&&Number.isFinite(lng));
+    assert.notEqual(lat,41.67321);
+    assert.notEqual(lng,-87.51234);
+    pins.push([lat,lng]);
+  }
+  assert.deepEqual(pins[0],pins[1]);
 });

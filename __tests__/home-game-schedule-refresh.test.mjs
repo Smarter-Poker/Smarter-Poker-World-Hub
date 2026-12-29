@@ -186,3 +186,50 @@ test('an unanswered read keeps the last schedule and says so; a refusal still cl
   assert.equal(latest.error,true);
   await act(async()=>{tree.unmount();});
 });
+
+test('cross-room conflicts include held seats, object replies, and only overlapping intervals',()=>{
+  const base={group_id:'r',status:'scheduled',timezone:'America/Chicago',scheduled_date:'2027-01-03',start_time:'23:00',end_time:'01:00'};
+  const held={...base,id:'held',spot:{seat:3,status:'reserved'}};
+  const visiting={...base,id:'away',group_id:'s',timezone:'America/New_York',scheduled_date:'2027-01-04',
+    start_time:'01:15',end_time:'01:55',my_rsvp:{response:'yes',is_confirmed:true}};
+  const after={...visiting,id:'after',start_time:'02:00',end_time:null};
+  const slots=schedule.playerSchedule([held,visiting,{...base,id:'gone',status:'cancelled'},after,held]);
+  assert.deepEqual(slots.map(e=>[e.id,e.conflictWith]),[['held','away'],['away','held'],['after',null]]);
+  assert.equal(slots[1].my_confirmed,true);
+  assert.equal(slots[1].my_rsvp,'yes');
+});
+
+test('the availability preview follows room dates, opt-in votes, vacations, travel limits and overnight preferences',()=>{
+  const now=Date.parse('2027-01-04T01:00:00Z');
+  const group='room';
+  const zone='America/Chicago';
+  const value={zone,today:false,days:[0],dates:['2027-01-03','2027-01-04'],preferences:{
+    games:'NLHE, PLO',stakes:'$1 / $2',format:'cash',earliest:'22:00',latest:'02:00',
+    max_miles:25,miles:12,invites:true,vote:'2027-01-04'
+  }};
+  const game={id:'first',group_id:group,status:'scheduled',timezone:zone,format:'cash',game_type:'nlhe',
+    scheduled_date:'2027-01-03',start_time:'22:00',stakes:'$1/$2',open:2};
+  const nights=schedule.playerSchedule([game,{...game,id:'other',group_id:'no'},
+    {...game,id:'late',start_time:'02:00',scheduled_date:'2027-01-04'}]);
+  const review=(prefs={},extra={})=>schedule.availabilityCalendar(group,{...value,preferences:{...value.preferences,...prefs}},nights.map(n=>({...n,...extra})),now);
+  assert.deepEqual(review().map(d=>d.choices.map(c=>c.id)),[['first'],['late']]);
+  assert.ok(review().every(d=>d.available && d.choices[0].reason==='Matches Your Preferences'));
+  assert.equal(review({invites:false})[1].available,false);
+  assert.equal(review({vacation:'2027-01-03'})[0].available,false);
+  assert.equal(review({miles:26})[0].choices[0].reason,'Outside Travel Limit');
+  assert.equal(review({},{conflict:true})[0].choices[0].reason,'Schedule Conflict');
+  assert.equal(review({},{format:undefined})[0].choices[0].reason,'Check Format');
+  assert.equal(review({},{open:0})[0].choices[0].reason,'Check Seat Availability');
+  assert.equal(review({latest:'01:00'})[1].choices[0].reason,'Outside Start Window');
+  assert.deepEqual(schedule.availabilityCalendar(group,value,nights,now+86400000),[]);
+});
+
+test('calendar summaries never carry a hidden address, map or event link into a calendar provider',()=>{
+  for(const title of ['123 Lake Ave','https://maps.app.goo.gl/test','41.12345,-87.12345','Hi\r\nLOCATION:private']){
+    const game={id:'night',start:Date.now(),title};
+    const links=schedule.calendarLinks(game);
+    assert.equal(new URL(links.google).searchParams.get('text'),'Home Game');
+    assert.equal(new URL(links.outlook).searchParams.get('subject'),'Home Game');
+    assert.match(schedule.calendarFile(game),/SUMMARY:Home Game\r\n/);
+  }
+});

@@ -109,3 +109,9 @@ export function diagnosticRows(diagnostics) {
   errors.forEach((message, i) => rows.push([`Recent Error ${i + 1}`, message]));
   return rows;
 }
+
+export function incompleteReport(report) {
+  return !Array.isArray(report?.review?.safety) || !Array.isArray(report?.review?.ageFlags) ||
+    [...OPERATIONS_SECTIONS,...DELIVERY_SECTIONS].some(section=>section.attention &&
+      section.figures.some(([key])=>!Number.isSafeInteger(report[key]) || report[key]<0));
+}
