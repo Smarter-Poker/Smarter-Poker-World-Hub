@@ -6,6 +6,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import HomeGameSeoFooterKit from '../../../src/components/home-games/HomeGameSeoFooterKit';
+import NextStepSessionChain from '../../../src/components/seo/NextStepSessionChain';
 import { ZERO_RAKE_SOCIAL_PLEDGE_TEXT } from '../../../src/lib/home-games/homeGameSolvers.mjs';
 import { safeCopyToClipboard } from '../../../src/lib/clipboard';
 import { HOST_GUIDE_DESCRIPTION, HOST_GUIDE_FAQ, HOST_GUIDE_PATH, HOST_GUIDE_SECTIONS, HOST_GUIDE_TITLE } from '../../../src/lib/home-games/hostGuide.mjs';
@@ -128,6 +129,15 @@ export default function HomeGameHostGuide() {
           <Link href="/hub/home-games/in" className="hg-guide-btn">Find Home Games By State</Link>
           <Link href="/club-commander/home-game-partners" className="hg-guide-btn">Partner Badges &amp; Embeds</Link>
         </div>
+        <NextStepSessionChain
+          heading="Launch & Grow Your Poker Home Game"
+          steps={[
+            { href: '/tools/home-game-director', label: 'Live Home Game Director' },
+            { href: '/tools/home-game-kit', label: 'Home Game Kit & Seating' },
+            { href: '/hub/home-games', label: 'Browse Local Home Games' },
+            { href: '/club-commander/demo', label: 'Try Club Commander Free Demo' },
+          ]}
+        />
         <HomeGameSeoFooterKit
           canonicalPath={HOST_GUIDE_PATH}
           title={HOST_GUIDE_TITLE}

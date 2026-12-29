@@ -20,6 +20,7 @@ import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculator
 import SmarterShareableResultCard from '../../src/components/seo/SmarterShareableResultCard';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -380,6 +381,16 @@ export default function BankrollCalculatorPage({
           </div>
         </section>
 
+        <NextStepSessionChain
+          heading="Continue Building Your Poker Edge On Smarter.Poker"
+          steps={[
+            { href: '/tools/pot-odds-calculator', label: 'Pot Odds & MDF Calculator' },
+            { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+            { href: '/freerolls', label: '5 Free Daily Poker Freerolls' },
+            { href: '/auth/signup?redirect=/tools/bankroll-calculator&src=session-chain', label: 'Free Account + 500 Diamonds' },
+          ]}
+        />
+
         <SmarterConversionCta
           compact
           eyebrow="Free Smarter.Poker Account"
@@ -432,7 +443,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   const initial = solveBankroll(query || {});
   return {
     props: {
