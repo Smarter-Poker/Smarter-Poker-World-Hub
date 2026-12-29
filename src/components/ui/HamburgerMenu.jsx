@@ -2436,7 +2436,7 @@ function HamburgerMenuContent({
         }
         .sp-drawer[data-menu-finish='navy'] :is(.sp-menu-row,.sp-grid-tile,.sp-command-grid-mark) > span[aria-hidden]:first-child { color: #8bd8ff !important; }
         .sp-drawer[data-menu-finish='navy'] .sp-menu-row > span:empty:first-child { display: none !important; }
-        .sp-drawer[data-menu-finish='navy'] :is([data-menu-guide],[data-menu-primary],.sp-command-utility-button[aria-pressed=true],.sp-menu-row[aria-expanded='true'],.sp-menu-row[aria-current='page'],.sp-grid-tile[aria-current='page'],[data-hub-theme-toggle] button[aria-pressed='true']) {
+        .sp-drawer[data-menu-finish='navy'] :is([data-menu-guide],[data-menu-primary],.sp-command-utility-button[aria-pressed=true],.sp-menu-row[aria-expanded='true'],.sp-menu-row[aria-current='page'],.sp-grid-tile[aria-current='page'],[data-hub-theme-toggle] :where(button)[aria-pressed='true']) {
           background: var(--menu-blue) !important;
           box-shadow: var(--menu-depth), inset 0 0 12px #1471ee66 !important;
           border-color: #78bbf5 !important;
