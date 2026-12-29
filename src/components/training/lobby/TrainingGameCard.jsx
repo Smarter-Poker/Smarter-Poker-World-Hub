@@ -1,4 +1,4 @@
-import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
+import { lobbyName, lobbyLabel, lobbyFocus, canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import { memo } from 'react';
 import { Play, Star, SlidersHorizontal, Lock, Check, Sparkles, Target, CircleDashed } from 'lucide-react';
 import TrainingGameArt from '../TrainingGameArt';
@@ -7,6 +7,7 @@ import styles from './TrainingLobby.module.css';
 
 /** Artwork-first presentation of the existing catalog and launch/favorite actions. */
 const TrainingGameCard = memo(function TrainingGameCard({
+  pt,
   item,
   index = 0,
   onStart,
@@ -18,18 +19,21 @@ const TrainingGameCard = memo(function TrainingGameCard({
   viewMode = 'grid',
 }) {
   const { game, meta, isFavorite, isRecommended, isLeakTarget } = item;
+  const title = pt ? lobbyName(game) : game.name;
   const available = canStartTrainingGame(game);
   const progress = Math.max(0, Math.min(100, Number(item.progress) || 0));
-  const statusLabel = !available && !progress ? 'Not Started' : isLeakTarget ? 'Leak Fix'
+  const status = !available && !progress ? 'Not Started' : isLeakTarget ? 'Leak Fix'
     : progress >= 100 ? 'Mastered'
       : progress > 0 ? `${Math.round(progress)}% Complete`
         : isRecommended ? 'For You' : 'Not Started';
+  const statusLabel = pt ? (progress > 0 && progress < 100 && !isLeakTarget ? `${Math.round(progress)}% concluído` : lobbyLabel(status)) : status;
   const StatusIcon = isLeakTarget ? Target : progress >= 100 ? Check
     : isRecommended ? Sparkles : CircleDashed;
   const variant = !game.isCatalogExercise && !['adv-002', 'adv-006', 'adv-013'].includes(game.id) && selectedVariant && selectedVariant !== 'ALL'
     ? selectedVariant.toUpperCase() : meta.variantShort;
   // Set by the lobby filter from the page's answer-source resolver.
-  const answerSourceLabel = game.isCatalogExercise ? 'Poker Math' : game.id === 'adv-002' ? 'Suit Comparison' : game.id === 'adv-006' ? 'Pot Math' : game.id === 'adv-013' ? 'Card Removal' : ANSWER_SOURCE_LABELS[item.answerSource] || null;
+  const source = game.isCatalogExercise ? 'Poker Math' : game.id === 'adv-002' ? 'Suit Comparison' : game.id === 'adv-006' ? 'Pot Math' : game.id === 'adv-013' ? 'Card Removal' : ANSWER_SOURCE_LABELS[item.answerSource] || null;
+  const answerSourceLabel = pt ? lobbyLabel(source) : source;
   const titleId = `training-card-title-${game.id}`;
   const handleCardClick = (event) => {
     if (!available || event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
@@ -56,7 +60,7 @@ const TrainingGameCard = memo(function TrainingGameCard({
           if (!available) return;
           onStart(game);
         }}
-        aria-label={available ? `Play ${game.name}` : `${game.name} Under Review`}
+        aria-label={pt ? (available ? `Jogar ${title}` : `${title} em revisão`) : available ? `Play ${game.name}` : `${game.name} Under Review`}
         tabIndex={-1}
       >
         <TrainingGameArt
@@ -71,14 +75,14 @@ const TrainingGameCard = memo(function TrainingGameCard({
       <div className={styles.cardBody}>
         <div className={styles.cardIdentity}>
           <div className={styles.cardCopy}>
-            <h3 id={titleId} className={`${styles.cardTitle} sp-arena-row__title`}>{game.name}</h3>
-            <p className={styles.cardFocus} data-game-preset-summary="true">{game.focus}</p>
+            <h3 id={titleId} className={`${styles.cardTitle} sp-arena-row__title`}>{title}</h3>
+            <p className={styles.cardFocus} data-game-preset-summary="true">{pt ? lobbyFocus(game) : game.focus}</p>
           </div>
           <button
             type="button"
             className={`${styles.chromeButton} ${styles.favoriteButton}`}
             aria-pressed={Boolean(isFavorite)}
-            aria-label={isFavorite ? `Remove ${game.name} From Favorites` : `Add ${game.name} To Favorites`}
+            aria-label={pt ? (isFavorite ? `Remover ${title} dos favoritos` : `Adicionar ${title} aos favoritos`) : isFavorite ? `Remove ${game.name} From Favorites` : `Add ${game.name} To Favorites`}
             data-favorite-game={game.id}
             disabled={favoritesUnavailable}
             onClick={() => onToggleFavorite(game.id)}
@@ -89,8 +93,8 @@ const TrainingGameCard = memo(function TrainingGameCard({
 
         <div className={styles.cardMeta}>
           <p className={styles.cardDetails}>
-            <span>{meta.styleLabel}</span><span aria-hidden="true">·</span>
-            <span>Level {meta.difficulty}</span>
+            <span>{pt ? lobbyLabel(meta.styleLabel) : meta.styleLabel}</span><span aria-hidden="true">·</span>
+            <span>{pt ? 'Nível' : 'Level'} {meta.difficulty}</span>
             {answerSourceLabel && (
               <><span aria-hidden="true">·</span><span data-training-answer-source={item.answerSource}>{answerSourceLabel}</span></>
             )}
@@ -103,7 +107,7 @@ const TrainingGameCard = memo(function TrainingGameCard({
           </span>
         </div>
         {progress > 0 && (
-          <div className={styles.progressTrack} role="progressbar" aria-label={`${game.name} Progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+          <div className={styles.progressTrack} role="progressbar" aria-label={pt ? `Progresso de ${title}` : `${game.name} Progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
             <span style={{ width: `${progress}%` }} />
           </div>
         )}
@@ -113,29 +117,29 @@ const TrainingGameCard = memo(function TrainingGameCard({
               type="button"
               className={`${styles.chromeButton} ${styles.primaryButton}`}
               onClick={() => onStart(game)}
-              aria-label={`Play ${game.name}, ${variant}, ${meta.plaqueLabel}, Level ${meta.difficulty}`}
+              aria-label={pt ? `Jogar ${title}, ${variant}, ${lobbyLabel(meta.plaqueLabel)}, nível ${meta.difficulty}` : `Play ${game.name}, ${variant}, ${meta.plaqueLabel}, Level ${meta.difficulty}`}
               data-play-game={game.id}
             >
-              <Play size={21} aria-hidden="true" /><span>Play</span>
+              <Play size={21} aria-hidden="true" /><span>{pt ? 'Jogar' : 'Play'}</span>
             </button>
           ) : (
-            <span className={styles.reviewStatus}>Under Review</span>
+            <span className={styles.reviewStatus}>{pt ? 'Em revisão' : 'Under Review'}</span>
           )}
           {available && onLearn && (
             <button type="button" className={styles.chromeButton} aria-haspopup="dialog"
-              aria-label={`Learn ${game.name}`} data-learn-game={game.id} onClick={() => onLearn(game)}>
-              Learn
+              aria-label={pt ? `Aprender ${title}` : `Learn ${game.name}`} data-learn-game={game.id} onClick={() => onLearn(game)}>
+              {pt ? 'Aprender' : 'Learn'}
             </button>
           )}
           {onOpenPreview && (
             <button
               type="button"
               className={styles.chromeButton}
-              aria-label={`Customize And Preview ${game.name}`}
+              aria-label={pt ? `Configurar ${title}` : `Customize And Preview ${game.name}`}
               data-preview-game={game.id}
               onClick={() => onOpenPreview(item)}
             >
-              <SlidersHorizontal size={20} aria-hidden="true" /><span>Configure</span>
+              <SlidersHorizontal size={20} aria-hidden="true" /><span>{pt ? 'Configurar' : 'Configure'}</span>
             </button>
           )}
         </div>

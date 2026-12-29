@@ -120,7 +120,7 @@ test('removed thumb mode cannot keep narrowing the action area through an old pr
 // Mount the owning arena and its real guided modal. Infrastructure, unrelated
 // panels and card/dialog paint are isolated; eligibility, React state, both
 // layout branches, answer callbacks and continuation remain production code.
-async function mountArena(t, gameId, initialQuestion) {
+async function mountArena(t, gameId, initialQuestion, language) {
   process.env.NODE_ENV = 'test';
   const require = createRequire(import.meta.url);
   const React = require('react');
@@ -180,6 +180,9 @@ async function mountArena(t, gameId, initialQuestion) {
     '../../lib/training/reviewedHandPresentation.mjs': { reviewedHandPresentation, flopFrequencyFeedback, FLOP_FREQUENCY_LABELS },
     '../../lib/training/pioV31GameIds.mjs': pioGameIds,
     '../../lib/training/catalogLessons.mjs': catalogLessons,
+    '../../lib/training/flopPortuguese.mjs': await import('../src/lib/training/flopPortuguese.mjs'),
+    '../../lib/training/lessonLanguage.mjs': await import('../src/lib/training/lessonLanguage.mjs'),
+    '../../lib/training/trainingPortugueseTitles.mjs': await import('../src/lib/training/trainingPortugueseTitles.mjs'),
     '../../lib/training/trainingPresets.mjs': {},
     './LeaderboardPanel': nothing,
     './SessionShareCard': nothing,
@@ -201,6 +204,7 @@ async function mountArena(t, gameId, initialQuestion) {
     '../../engine/EventBus': { eventBus: { on: () => nothing } },
   });
   const stored = new Map();
+  if (language) stored.set('sp_training_language_v1', language);
   const storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
   const previous = ['window', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
@@ -314,4 +318,17 @@ test('C-Bet Academy announces a missed frequency with zero EV loss and distingui
   });
   assert.match(announce(), /Missed the assigned roll.*EV loss 0\.03 big blinds/);
   assert.doesNotMatch(announce(), /threshold/i);
+});
+
+test('Portuguese review opens the signed hand and clears it on a cardless question', async t => {
+  const arena = await mountArena(t, 'psy-003', hand(), 'pt');
+  arena.update({ showFeedback: true });
+  const review = arena.view.root.findByProps({ 'data-play-full-hand-pio': 'true' });
+  assert.equal(textOf(review), 'Rever esta mão');
+  arena.act(() => review.props.onClick());
+  assert.equal(arena.modal().length, 1);
+  arena.update({ currentQuestion: concept(), showFeedback: false });
+  assert.equal(arena.modal().length, 0);
+  assert.equal(arena.router().onOpenMultiStreetSim, null);
+  assert.deepEqual(arena.submitted, []);
 });

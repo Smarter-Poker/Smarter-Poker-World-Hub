@@ -58,7 +58,8 @@ def frame(row,lang,stage,caption,i,art):
     d.rectangle((0,0,S,82),fill='#041429')
     d.text((45,44),'SMARTER.POKER',font=font(34),fill=WHITE,anchor='lm')
     headings={'idea':('The Idea','La idea'),'scene':('The Spot','La situación'),'ask':('Your Turn','Tu turno'),'answer':('The Answer','La respuesta'),'why':('Review','Repaso'),'chapter':('Poker Academy','Academia de póker')}
-    d.text((1032,44),headings[stage][int(es)],font=font(34),fill=ICE,anchor='rm')
+    pt={'idea':'Conceito','scene':'Situação','ask':'Sua vez','answer':'Resposta','why':'Revisão','chapter':'Academia de poker'}
+    d.text((1032,44),pt[stage] if lang=='pt' else headings[stage][int(es)],font=font(34),fill=ICE,anchor='rm')
     d.line((0,81,S,81),fill=METAL,width=3)
     d.line((0,373,S,373),fill=METAL,width=4)
     d.ellipse((-152,399,1232,995),fill='#041526',outline='#a8c6dd',width=8)
@@ -161,12 +162,16 @@ def render(job):
         finally:proc.stdin.close()
         if proc.wait():raise RuntimeError(key)
     meta=dict(inputs=digest.hexdigest(),file=hashlib.sha256(target.read_bytes()).hexdigest(),size=target.stat().st_size,seconds=round(n/FPS,3),captions=captions)
+    if lang=='pt':
+        if [m[0] for m in marks] != ['idea','scene','ask','answer','why']:
+            raise ValueError('Missing decision chapter: '+key)
+        meta['stages']=[round(round(m[2]*FPS)/FPS,3) for m in marks[1:]]
     stamp.write_text(json.dumps(meta,ensure_ascii=False))
     return key
 
 if __name__=='__main__':
     folder,out=map(Path,sys.argv[2:4])
     out.mkdir(exist_ok=True,parents=True)
-    jobs=[(json.loads(line),l,folder,out) for line in open(sys.argv[1]) for l in ('en','es') if l in json.loads(line)]
+    jobs=[(json.loads(line),l,folder,out) for line in open(sys.argv[1]) for l in ('en','es','pt') if l in json.loads(line)]
     with ProcessPoolExecutor(max_workers=int(sys.argv[4])) as pool:
         for result in pool.map(render,jobs):print(result,flush=True)

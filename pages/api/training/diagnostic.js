@@ -17,6 +17,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { DIAGNOSTIC_PILLARS, computeLeakIndexFromAnswers } from '../../../src/lib/training/wave8Logic.mjs';
+import { coachCheck } from '../../../src/lib/training/coachCheck.server.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
@@ -35,8 +36,17 @@ export default async function handler(req, res) {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
+    if (req.method === 'POST') {
+      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      if (!req.headers?.authorization) return res.status(401).json({ success: false });
+      if (JSON.stringify(req.body || {}).length > 1024) return res.status(413).json({ success: false });
+      const { user, error, status } = await getServerUserWithFallback(req, getSupabase());
+      if (error || !user?.id) return res.status(status === 503 ? 503 : 401).json({ success: false });
+      const check = coachCheck(req.body, user.id);
+      return res.status(check.status).json(check.data);
+    }
     if (req.method !== 'GET') {
-      res.setHeader('Allow', 'GET');
+      res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
     if (!applyRateLimit(req, res, LIMITS.read)) return;

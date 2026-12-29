@@ -93,3 +93,26 @@
 .history caption { text-align: left; padding: 6px 0; }
 .history td, .history th { border-bottom: 1px solid #405d7b; padding: 5px 0; }
 .history a { color: #bce3ff; display: flex; align-items: center; min-height: 46px; }
+.check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 12px;
+}
+.check label {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.check input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid #96b5ce;
+  background: #081c34;
+  border-radius: 8px;
+  color: #fff;
+}
+.check input:focus-visible { outline: 2px solid #afe4ff; outline-offset: 3px; }

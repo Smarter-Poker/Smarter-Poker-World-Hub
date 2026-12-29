@@ -227,7 +227,39 @@ const translations = new Map([
   ...Object.entries(topics).map(([id, name]) => [name, spanishLabels[id]]),
   ['Cash', 'Dinero'], ['Tournaments', 'Torneos'], ['Mental Game', 'Juego mental'], ['Strategy', 'Estrategia'],
 ]);
-export const skillLabel = (label, es) => es ? translations.get(label) || label : label;
+const portugueseLabels = {
+  jam: 'Preço para pagar um all-in', steal: 'Ponto de equilíbrio do roubo', jamEV: 'Valor ao pagar um all-in',
+  first: 'Primeiro lugar', second: 'Segundo lugar', prize: 'Equidade em prêmios',
+  risk: 'Limites de premiação', satellite: 'Eliminações', premium: 'Prêmio de risco',
+  ladder: 'Saltos de premiação', bounty: 'Divisão da recompensa', cover: 'Cobertura de fichas',
+  knockout: 'Prêmios por eliminação', short: 'Fichas restantes', orbit: 'Custo da órbita',
+  depth: 'Stacks efetivos', spr: 'Relação stack/pote', deep: 'Relação com stacks grandes',
+  resteal: 'Lucro do contra-roubo', squeeze: 'Lucro do squeeze', threeBet: 'Potes com 3-bet',
+  ante: 'Blinds e antes', blind: 'Pagar nos blinds', headsUp: 'Equidade em prêmios no heads-up',
+  huLimp: 'Limp no heads-up', call: 'Preço para pagar', side: 'Potes paralelos',
+  defend: 'Defesa dos blinds', raise: 'Pote após aumento', clock: 'Mãos por nível',
+  levels: 'Aumento dos blinds', fees: 'Taxas de entrada', entry: 'Complemento da premiação',
+  barrel: 'Apostas nas três rodadas', bluff: 'Equilíbrio do blefe', size: 'Tamanho da aposta',
+  open: 'Pote de abertura', combos: 'Combinações de mãos', ev: 'Valor ao pagar no river',
+  called: 'Valor extra recebido', value: 'Valor quando pagam', plo: 'Aumentos pot-limit',
+  ploRaise: 'Pagar um aumento do tamanho do pote', ploHands: 'Pares de cartas no Omaha', fourBet: 'Potes com 4-bet',
+  lead: 'Pagar no flop', outs: 'Outs no river', catch: 'Captura de blefes',
+  probe: 'Tamanho da aposta de sondagem', price: 'Pagar um aumento', over: 'Tamanho da overbet',
+  overCall: 'Pagar uma overbet', overFold: 'Desistências contra overbets', multi: 'Potes com vários oponentes',
+  rake: 'Limite de rake', net: 'Lucro líquido por mão', rakedCall: 'Preço após o rake',
+  limp: 'Pagar após um limp', straddle: 'Lucro do straddle', straddleDepth: 'Stack em straddles',
+  straddleCall: 'Pagar o straddle', sample: 'Frequência de aumento', denial: 'Negação de equidade',
+  check: 'Relação após mesa', jackpot: 'Prêmios do jackpot', topTwo: 'Dois primeiros lugares',
+  mix: 'Apostas esperadas', weighted: 'Equidade ponderada', lock: 'Variação nas desistências',
+  bluffEV: 'Valor do blefe', range: 'Remoção de cartas', nut: 'Combinações máximas',
+  rate: 'Frequência de aposta', mdf: 'Defesa mínima', gap: 'Diferença de equidade',
+};
+const portuguese = new Map([
+  ...Object.entries(topics).map(([id, name]) => [name, portugueseLabels[id]]),
+  ['Cash', 'Dinheiro'], ['Tournaments', 'Torneios'], ['Mental Game', 'Jogo mental'], ['Strategy', 'Estratégia'],
+]);
+export const skillLabel = (label, es, pt) => pt ? portuguese.get(label) || label : es ? translations.get(label) || label : label;
+export const skillId = label => Object.keys(topics).find(id => topics[id] === label);
 
 export function skillTrends(data, gameId) {
   if (data?.success !== true || data.gameId !== gameId || !reviewedGameId(gameId)

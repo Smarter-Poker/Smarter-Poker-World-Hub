@@ -6,6 +6,8 @@
  * Training Games lobby without mutating canonical catalog records.
  */
 
+import { lobbyName, lobbyFocus, lobbyLabel } from './trainingLobbyPortuguese.mjs';
+export { lobbyName, lobbyFocus, lobbyLabel };
 import { isFixedFlopGame } from './pioV31GameIds.mjs';
 import { resolvePresetForGame, VARIANT_METADATA } from './trainingPresets.mjs';
 
@@ -118,7 +120,7 @@ const STYLE_LABELS = Object.freeze({
 
 // Players type poker terms with or without spaces, apostrophes and hyphens.
 function searchWords(value) {
-  return String(value).toLowerCase()
+  return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[’']/g, '')
     .replace(/\bthree[\s-]*bets?\b/g, '3bet')
     .replace(/\b([3-5])[\s-]*bets?\b/g, '$1bet')
@@ -306,8 +308,11 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
       if (f.variant !== 'nlh' && !omahaPreset && meta.category !== 'CASH') continue;
     }
 
-    if (queryTerms.length > 0 && !queryTerms.every((term) => meta.searchWords.some((word) => word.startsWith(term)))) {
-      continue;
+    if (queryTerms.length > 0) {
+      const words = ctx.pt
+        ? meta.searchWords.concat(searchWords([lobbyName(game), lobbyFocus(game), lobbyLabel(meta.categoryLabel)].join(' ')))
+        : meta.searchWords;
+      if (!queryTerms.every((term) => words.some((word) => word.startsWith(term)))) continue;
     }
 
     enriched.push({
@@ -326,6 +331,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
 
   enriched.sort((a, b) => {
     if (f.sortKey === 'name') {
+      if (ctx.pt) return lobbyName(a.game).localeCompare(lobbyName(b.game), 'pt-BR') * dir;
       return a.game.name.localeCompare(b.game.name) * dir;
     }
     if (f.sortKey === 'difficulty') {

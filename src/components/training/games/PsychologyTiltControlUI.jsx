@@ -1,3 +1,5 @@
+import { savedLanguage, watchLanguage } from '../../../lib/training/lessonLanguage.mjs';
+import { portugueseCatalog } from '../../../lib/training/catalogPortuguese.mjs';
 import React, { useEffect, useState } from 'react';
 import GTOQuestionCard from '../GTOQuestionCard';
 import PlayingCard from '../../poker/PlayingCard';
@@ -40,6 +42,13 @@ export default function PsychologyTiltControlUI({
     isFocused = true,
 }) {
     const scenario = question?.scenario || {};
+    const [language, setLanguage] = useState(savedLanguage);
+    useEffect(() => {
+        if ((scenario.isConceptQuestion || scenario.isPsychology) && typeof window !== 'undefined' && window.addEventListener) {
+            return watchLanguage(setLanguage);
+        }
+    }, [scenario.isConceptQuestion, scenario.isPsychology]);
+    const pt = language === 'pt' ? portugueseCatalog(gameId, question) : null;
     const heroPos = typeof scenario.heroPosition === 'string' ? scenario.heroPosition.trim().toUpperCase() : '';
     const villainPos = typeof scenario.villainPosition === 'string' ? scenario.villainPosition.trim().toUpperCase() : '';
     const heroCards = exactQuestionCards(question?.heroCards ?? scenario.heroCards ?? scenario.heroHand);
@@ -91,7 +100,7 @@ export default function PsychologyTiltControlUI({
         contextParts.push(value.trim());
     }
     const isComparison = gameId === 'adv-002' && scenario.isSuitComparison === true;
-    const scenarioDescription = isComparison ? '' : contextParts.join('\n\n');
+    const scenarioDescription = pt?.context || (isComparison ? '' : contextParts.join('\n\n'));
     const seats = [
         { role: 'Opponent', position: villainPos, stack: villainStackBb, avatar: '/avatars/table/free_business.webp' },
         { role: 'Hero', position: heroPos, stack: heroStackBb, avatar: arenaAvatarUrl || '/avatars/table/free_cowboy.webp' },
@@ -100,6 +109,7 @@ export default function PsychologyTiltControlUI({
     return (
         <div
             className="smarterdesign"
+            lang={pt ? 'pt' : undefined}
             data-training-game-id={gameId}
             data-training-ui="psychology-scenario"
             data-training-question-kind={hasRecordedHand ? 'recorded-hand' : 'standalone-concept'}
@@ -114,9 +124,9 @@ export default function PsychologyTiltControlUI({
                 flexWrap: 'wrap', gap: 10, padding: '8px 14px',
             }}>
                 <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-white-ink)' }}>{gameName}</span>
+                    <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-white-ink)' }}>{pt?.title || gameName}</span>
                     {gameId === 'adv-013' && scenario.isExactArithmetic === true && (
-                        <span style={{ fontSize: 13, color: 'var(--sd-ice)' }}>AKs = Suited · AKo = Offsuit</span>
+                        <span style={{ fontSize: 13, color: 'var(--sd-ice)' }}>{pt ? 'AKs = mesmo naipe · AKo = naipes diferentes' : 'AKs = Suited · AKo = Offsuit'}</span>
                     )}
                     {tiltMeta.tiltLevel && (
                         <span data-psychology-tilt-badge="true" style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-ice)' }}>
@@ -132,7 +142,7 @@ export default function PsychologyTiltControlUI({
                         onClick={onExit}
                         style={{ minHeight: 44, minWidth: 74, padding: '8px 14px', flexShrink: 0 }}
                     >
-                        ← Exit
+                        {pt ? '← Sair' : '← Exit'}
                     </button>
                 )}
             </div>
@@ -186,7 +196,7 @@ export default function PsychologyTiltControlUI({
                     </section>
                 )}
                 {isComparison && (
-                    <div role="group" aria-label="Flop And Alternative Holdings" style={{
+                    <div role="group" aria-label={pt ? 'Flop e mãos alternativas' : 'Flop And Alternative Holdings'} style={{
                         display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center',
                         background: '#071929', padding: '10px 4px', borderRadius: 6,
                     }}>
@@ -208,6 +218,7 @@ export default function PsychologyTiltControlUI({
                     gameId={gameId}
                     question={question}
                     scenarioDescription={scenarioDescription}
+                    portuguesePrompt={pt?.prompt}
                     level={level}
                     questionNumber={questionNumber}
                     totalQuestions={totalQuestions}

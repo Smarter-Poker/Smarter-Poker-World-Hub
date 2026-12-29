@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ import { createHash } from 'node:crypto';
 import games from '../src/data/TRAINING_LIBRARY.js';
 import { trainingFilm } from '../src/lib/training/trainingFilm.mjs';
 import { trainingSampleLesson } from '../src/lib/training/trainingSampleLessons.mjs';
+import { trainingPortuguese } from '../src/lib/training/trainingPortuguese.mjs';
 import { trainingSampleSpanish } from '../src/lib/training/trainingSampleSpanish.mjs';
 import { relatedSpanish } from '../src/lib/training/trainingRelatedSpanish.mjs';
 import { clipHasSpanishCaptions } from '../src/content/academy/englishOnlyClips.mjs';
@@ -44,7 +46,7 @@ test('a changed example or recording requires review of the paired film edition'
   const script = games.map(({id, name}) => [id, name, ...[trainingSampleLesson(id), trainingSampleSpanish(id)]
     .map(({principle, facts, question, answer, choices, why}) => [principle, facts, question, answer, choices, why])]);
   const digest = createHash('sha256').update(JSON.stringify([script, relatedSpanish, films])).digest('hex');
-  assert.equal(digest, '37dcc9f1161dd3653d1941e60800f79e2f40dbd6cf983c6c980f5d09a47676c6');
+  assert.equal(digest, '9e374ac8215bf9f8dac92f4824552afbb144805d81e4a9ca13a706d70a65d434');
 });
 
 test('invalid media records cannot supply a foreign path or language', () => {
@@ -63,6 +65,7 @@ test('home offers a spaced review and only uses accessible games', () => {
 });
 
 const lobby = new URL('../src/components/training/lobby/', import.meta.url);
+const portugueseFilms = JSON.parse(readFileSync(new URL('../src/lib/training/trainingFilmsPt.json', import.meta.url)));
 const answers = JSON.parse(readFileSync(new URL('TrainingFilmAnswers.json', lobby)));
 
 test('the answer timeline matches every localized drill recording, never a related clip', () => {
@@ -70,7 +73,7 @@ test('the answer timeline matches every localized drill recording, never a relat
   // 900 px rail over 1.8 s. Recover each answer boundary as the median of
   // frame / 24 + remainingPixels / 500 at (90,786), across 39+ countdown frames.
   assert.equal(createHash('sha256').update(JSON.stringify(answers)).digest('hex'),
-    'a6ac20818fa71ea7f8756c65c0f5334ae100b28dc5c97478a80f1c25a8071671');
+    'bebb6f3398bd07bb0a11cd6e6a4b305510744549f69abb031f35a1968021ec81');
   assert.equal(Object.keys(answers).length, games.length * 2);
   for (const [id, [hash, seconds]] of Object.entries(films)) {
     if (id.startsWith('related-')) assert.equal(answers[hash], undefined);
@@ -91,6 +94,7 @@ new Function('require', 'exports', outputText)(name => {
   if (name.endsWith('.css')) return {};
   if (name.endsWith('trainingFilm.mjs')) return { trainingFilm };
   if (name.endsWith('trainingFilms.json')) return films;
+  if (name.endsWith('trainingFilmsPt.json')) return portugueseFilms;
   if (name.endsWith('TrainingFilmAnswers.json')) return answers;
   return require(name);
 }, compiled);
@@ -98,7 +102,7 @@ new Function('require', 'exports', outputText)(name => {
 function mountFilm(id, lang, sample) {
   const events = [];
   const node = {
-    readyState: 4, currentTime: 0, duration: trainingFilm(films, id, lang).seconds,
+    readyState: 4, currentTime: 0, duration: trainingFilm(lang === 'pt' ? portugueseFilms : films, id, lang).seconds,
     play: async () => { events.push('play'); },
     pause: () => events.push('pause'),
   };
@@ -180,4 +184,62 @@ test('supplementary Spanish films stay linear and report only native completion'
   fire('onEnded');
   assert.deepEqual(events, ['ended']);
   act(() => view.unmount());
+});
+
+test('Portuguese movies have distinct recordings, ordered captions and a decision before the reveal', () => {
+  const seen = new Set(Object.values(films).map(([hash]) => hash));
+  assert.equal(Object.keys(portugueseFilms).length, games.length);
+  for (const { id } of games) {
+    const [hash, seconds, timeline] = portugueseFilms[id + '-pt'];
+    assert.ok(trainingFilm(portugueseFilms, id, 'pt'));
+    assert.ok(!seen.has(hash));
+    seen.add(hash);
+    const [scene, ask, reveal, review] = timeline;
+    assert.ok(scene > 0 && scene < ask && ask < reveal - 1.2 && reveal < review && review < seconds, id);
+    const sample = trainingPortuguese(id);
+    const { view, fire, click, events } = mountFilm(id, 'pt', sample);
+    const subtitle = () => view.root.findAllByType('p')[0].children.join('');
+    assert.equal(view.root.findByType('video').props.src, trainingFilm(portugueseFilms, id, 'pt').src);
+    assert.equal(subtitle(), sample.principle);
+    fire('onTimeUpdate', scene);
+    assert.equal(subtitle(), sample.facts.join(' · '));
+    fire('onTimeUpdate', ask);
+    assert.equal(subtitle(), sample.question);
+    fire('onTimeUpdate', reveal - 1);
+    assert.deepEqual(events, ['pause']);
+    assert.equal(subtitle(), sample.question);
+    click(sample.answer);
+    assert.deepEqual(events, ['pause', sample.answer, 'play']);
+    fire('onTimeUpdate', reveal);
+    assert.equal(subtitle(), 'Resposta: ' + sample.answer);
+    fire('onTimeUpdate', review);
+    assert.equal(subtitle(), sample.why);
+    act(() => view.unmount());
+  }
+});
+
+test('film narration distinguishes ordinary As from the ace of spades', () => {
+  const examples = [
+    ['en', 'The answer is ' + trainingSampleLesson('psy-002').answer + '.', 'The answer is Review As Usual.'],
+    ['es', trainingSampleSpanish('adv-004').facts.join('. '), 'Manos permitidas. As y rey del mismo palo. As y dama del mismo palo'],
+    ['en', 'As stacks change, adjust.', 'As stacks change, adjust.'],
+    ['en', 'You Hold As Kd', 'You Hold ace of spades king of diamonds'],
+    ['es', '¿Podría tu rival tener As Qs?', '¿Podría tu rival tener as de picas reina de picas?'],
+    ['es', 'Quedan Ah As', 'Quedan as de corazones as de picas'],
+    ['en', 'Known Card As', 'Known Card ace of spades'],
+    ['pt', 'As cartas são As Kd.', 'As cartas são ás de espadas rei de ouros.'],
+  ];
+  const spoken = execFileSync('python3', ['-B', '-c', `
+import json, runpy, sys
+cards = runpy.run_path('scripts/training-films/narrate.py')['spoken_cards']
+print(json.dumps([cards(text, lang) for lang, text, _ in json.load(sys.stdin)]))
+`], { cwd: new URL('../', import.meta.url), input: JSON.stringify(examples), encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(spoken), examples.map(([, , expected]) => expected));
+});
+
+test('the Portuguese film, subtitle transitions and spoken script are reviewed together', () => {
+  const rows = execFileSync(process.execPath, ['scripts/training-films/lessons.mjs', '--pt'],
+    { encoding: 'utf8' }).trim().split('\n').map(line => JSON.parse(line));
+  const digest = createHash('sha256').update(JSON.stringify([rows, portugueseFilms])).digest('hex');
+  assert.equal(digest, 'ea6f157b8bafb18c0fe52b916bcdca1856e303ddd06ab72fdec44cf0b601d322');
 });

@@ -37,3 +37,4 @@
 .player :is(button, summary, video):focus-visible { outline: 2px solid #b9e4ff; outline-offset: 2px; }
 .player p + p { margin-top: 8px; }
 .decision { display: grid; gap: 8px; scroll-margin-block: 12px; }
+.subtitle { padding: 8px; background: #041426; color: white; line-height: 1.35; }

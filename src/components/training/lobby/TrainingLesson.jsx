@@ -1,8 +1,12 @@
+import { savedLanguage, selectLanguage } from '../../../lib/training/lessonLanguage.mjs';
+import { trainingPortuguese, trainingPortugueseTitle } from '../../../lib/training/trainingPortuguese.mjs';
+import { authedFetch } from '../../../lib/authUtils';
+import TrainingPortugueseVoice from './TrainingPortugueseVoice';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { trainingSampleSpanish } from '../../../lib/training/trainingSampleSpanish.mjs';
 import { useAcademyPrefs, resolveCourseLang } from '../../../lib/academy/academyPrefs';
 import Link from 'next/link';
-import { readShelf, saveExample, offlineLesson } from '../../../lib/training/lessonShelf.mjs';
+import { watchShelf, readShelf, saveExample, offlineLesson } from '../../../lib/training/lessonShelf.mjs';
 import TrainingFilm from './TrainingFilm';
 import TrainingHandLab from './TrainingHandLab';
 import TrainingChallenge from './TrainingChallenge';
@@ -22,14 +26,19 @@ import styles from './TrainingLesson.module.css';
 
 const VideoPlayer = dynamic(() => import('../academy/AcademyLessonVideoPlayer'), { ssr: false });
 
-function LessonContent({ sample: original, gameId, lang }) {
+function LessonContent({ sample: original, gameId, lang, ownerId, sync }) {
+  const syncStatus = sync?.status;
   const es = lang === 'es';
+  const pt = lang === 'pt';
   const feedback = useRef(null);
   const [choice, setChoice] = useState(null);
   const [watch, setWatch] = useState(null);
-  const [initial] = useState(() => readShelf().saved[gameId]);
+  const [initial] = useState(() => readShelf(ownerId).saved[gameId]);
   const [index, setIndex] = useState(() => initial <= extraCount(gameId) ? initial : 0);
   const [saved, setSaved] = useState(initial !== undefined);
+  useEffect(() => {
+    if (sync) setSaved(Object.hasOwn(sync.shelf.saved, gameId));
+  }, [sync, gameId]);
   const [saveError, setSaveError] = useState(false);
   const [large, setLarge] = useState(false);
   const [contrast, setContrast] = useState(false);
@@ -39,7 +48,7 @@ function LessonContent({ sample: original, gameId, lang }) {
   const [reviewing, setReviewing] = useState(false);
   const fromFilm = useRef(false);
   function bookmark(next) {
-    const ok = saveExample(gameId, next);
+    const ok = saveExample(gameId, next, ownerId);
     setSaveError(!ok);
     if (ok) setSaved(next !== null);
   }
@@ -87,10 +96,10 @@ function LessonContent({ sample: original, gameId, lang }) {
   return (
     <div lang={lang} className={styles.lesson} data-large={large} data-contrast={contrast}>
       <div ref={top} tabIndex={-1}>
-        <span>{es ? 'Ejemplo' : 'Example'} {index + 1} / {extraCount(gameId) + 1}</span>
+        <span>{pt ? 'Exemplo' : es ? 'Ejemplo' : 'Example'} {index + 1} / {extraCount(gameId) + 1}</span>
       </div>
-      {(!recall || choice) && <p>{es ? sample.principle : formatTrainingQuestionPrompt(sample.principle)}</p>}
-      <ul className={styles.scene} aria-label={es ? 'Situación de práctica' : 'Practice Situation'}>
+      {(!recall || choice) && <p>{pt || es ? sample.principle : formatTrainingQuestionPrompt(sample.principle)}</p>}
+      <ul className={styles.scene} aria-label={pt ? 'Situação de prática' : es ? 'Situación de práctica' : 'Practice Situation'}>
         {sample.facts.map((fact) => (
           <li key={fact}><QuestionCardText text={fact} /></li>
         ))}
@@ -107,34 +116,40 @@ function LessonContent({ sample: original, gameId, lang }) {
       <div role="status" aria-atomic="true">
         {choice && (
           <p ref={feedback} className={styles.feedback}>
-            <strong>{choice === sample.answer ? (es ? 'Correcto.' : 'Correct.') : (es ? 'Respuesta: ' : 'Answer: ') + sample.answer + '.'}</strong>
-            {' '}{es ? sample.why : formatTrainingQuestionPrompt(sample.why)}
+            <strong>{choice === sample.answer ? (pt ? 'Correto.' : es ? 'Correcto.' : 'Correct.') : (pt ? 'Resposta: ' : es ? 'Respuesta: ' : 'Answer: ') + sample.answer + '.'}</strong>
+            {' '}{pt || es ? sample.why : formatTrainingQuestionPrompt(sample.why)}
           </p>
         )}
       </div>
       {choice && extraCount(gameId) > 0 && (
         <button type="button" className={lobby.chromeButton} onClick={advance}>
-          {reviewing || index === extraCount(gameId) ? (retry.length ? (es ? 'Repasar' : 'Review Again') : (es ? 'Volver al inicio' : 'First Example')) : (es ? 'Otro ejemplo' : 'Next Example')}
+          {reviewing || index === extraCount(gameId) ? (retry.length ? (pt ? 'Revisar' : es ? 'Repasar' : 'Review Again') : (pt ? 'Voltar ao início' : es ? 'Volver al inicio' : 'First Example')) : (pt ? 'Próximo exemplo' : es ? 'Otro ejemplo' : 'Next Example')}
         </button>
       )}
+      {pt && !watch && <TrainingPortugueseVoice key={index} sample={sample} answered={!!choice} hideHint={recall} />}
       {index === 0 && <TrainingFilm sample={original} onAnswer={item => answer(item, true)} id={gameId} lang={lang} active={watch} select={setWatch}
-        title={es ? 'Ver explicación' : 'Watch Explanation'}
+        title={pt ? 'Ver explicação' : es ? 'Ver explicación' : 'Watch Explanation'}
         transcript={[original.principle, ...original.facts, original.question, original.answer, original.why]} />}
       <details className={styles.options}>
-        <summary>{es ? 'Opciones de estudio' : 'Study Options'}</summary>
+        <summary>{pt ? 'Opções de estudo' : es ? 'Opciones de estudio' : 'Study Options'}</summary>
         <label><input type="checkbox" checked={saved} onChange={() => bookmark(saved ? null : index)} />
-          {es ? 'Guardar en este dispositivo' : 'Bookmark On This Device'}</label>
-        {saveError && <p role="alert">{es ? 'No se pudo guardar.' : 'Could Not Save Changes'}</p>}
+          {ownerId ? (pt ? 'Salvar na conta' : es ? 'Guardar en mi cuenta' : 'Bookmark In My Account')
+            : pt ? 'Salvar neste dispositivo' : es ? 'Guardar en este dispositivo' : 'Bookmark On This Device'}</label>
+        {saved && syncStatus && <p role="status">{syncStatus === 'synced'
+          ? (pt ? 'Sincronizado.' : es ? 'Sincronizado.' : 'Synced.')
+          : syncStatus === 'pending' ? (pt ? 'Sincronizando…' : es ? 'Sincronizando…' : 'Syncing…')
+            : (pt ? 'Salvo no dispositivo. Sincronização pendente.' : es ? 'Guardado en el dispositivo. Sincronización pendiente.' : 'Saved on this device. Sync pending.')}</p>}
+        {saveError && <p role="alert">{pt ? 'Não foi possível salvar.' : es ? 'No se pudo guardar.' : 'Could Not Save Changes'}</p>}
         <label><input type="checkbox" checked={recall} onChange={() => setRecall(!recall)} />
-          {es ? 'Ocultar pista hasta responder' : 'Hide Hint Until Answered'}</label>
+          {pt ? 'Ocultar dica até responder' : es ? 'Ocultar pista hasta responder' : 'Hide Hint Until Answered'}</label>
         <label><input type="checkbox" checked={large} onChange={() => setLarge(!large)} />
-          {es ? 'Texto grande' : 'Large Text'}</label>
+          {pt ? 'Texto grande' : es ? 'Texto grande' : 'Large Text'}</label>
         <label><input type="checkbox" checked={contrast} onChange={() => setContrast(!contrast)} />
-          {es ? 'Alto contraste' : 'High Contrast'}</label>
+          {pt ? 'Alto contraste' : es ? 'Alto contraste' : 'High Contrast'}</label>
         <button type="button" className={lobby.chromeButton} onClick={download}>
-          {es ? 'Descargar ejemplos sin conexión' : 'Download Offline Examples'}</button>
+          {pt ? 'Baixar exemplos para usar offline' : es ? 'Descargar ejemplos sin conexión' : 'Download Offline Examples'}</button>
         {!choice && <label><input type="checkbox" checked={guessed} onChange={() => setGuessed(!guessed)} />
-          {es ? 'No estoy seguro' : 'I Am Guessing'}</label>}
+          {pt ? 'Estou em dúvida' : es ? 'No estoy seguro' : 'I Am Guessing'}</label>}
       </details>
       {choice && <TrainingHandLab gameId={gameId} lang={lang} />}
       {choice && <TrainingWhiteboard gameId={gameId} lang={lang} />}
@@ -146,18 +161,18 @@ function LessonContent({ sample: original, gameId, lang }) {
           if (event.currentTarget.open) setWatch('academy');
           else if (watch === 'academy') setWatch(null);
         }}>
-          <summary>{es ? (media.captions.es ? 'Video con subtítulos en español' : 'Video en inglés') : 'Related Video'} · {clip.seconds}s</summary>
+          <summary>{pt ? 'Vídeo relacionado em inglês' : es ? (media.captions.es ? 'Video con subtítulos en español' : 'Video en inglés') : 'Related Video'} · {clip.seconds}s</summary>
           {watch === 'academy' && (
             <>
               <p>{clip.title}</p>
-              <VideoPlayer lang={lang} media={media} autoPlay={false} onEnded={() => markVideoWatched(clip.slug)} />
+              <VideoPlayer lang={pt ? 'en' : lang} media={media} autoPlay={false} onEnded={() => markVideoWatched(clip.slug)} />
             </>
           )}
         </details>
       )}
       {original.lessonHref && original.lessonTitle && (
-        <Link className={styles.academy} href={es ? original.lessonHref + '&lang=es' : original.lessonHref} prefetch={false}>
-          {es ? 'Ver lección en la Academia' : 'Academy · ' + original.lessonTitle}
+        <Link className={styles.academy} href={pt ? original.lessonHref + '&lang=en' : es ? original.lessonHref + '&lang=es' : original.lessonHref} prefetch={false}>
+          {pt ? 'Ver aula em inglês' : es ? 'Ver lección en la Academia' : 'Academy · ' + original.lessonTitle}
         </Link>
       )}
     </div>
@@ -166,37 +181,49 @@ function LessonContent({ sample: original, gameId, lang }) {
 
 // Hosted in TrainingLobbyDialog. Answers are disposable and never become
 // graded attempts, personal records or credits toward a reward.
-export default function TrainingLesson({ game, onPlay, onClose }) {
+export default function TrainingLesson({ game, onPlay, onClose, ownerId, shelfMounted }) {
   const [prefs] = useAcademyPrefs();
-  const [selected, setSelected] = useState(null);
-  const lang = resolveCourseLang(selected, prefs);
+  const [selected, setSelected] = useState(savedLanguage);
+  const [sync, setSync] = useState(null);
+  useEffect(() => {
+    setSync(null);
+    if (ownerId) return watchShelf(ownerId, authedFetch, (shelf, status) =>
+      setSync({ shelf, status }), { observeOnly: shelfMounted });
+  }, [ownerId, shelfMounted]);
+  function changeLanguage(value) {
+    if (selectLanguage(value)) setSelected(value);
+  }
+  const lang = selected || resolveCourseLang(null, prefs);
   const es = lang === 'es';
+  const pt = lang === 'pt';
   const original = trainingSampleLesson(game?.id);
-  const sample = original && es ? { ...original, ...trainingSampleSpanish(game.id) } : original;
+  const sample = pt ? trainingPortuguese(game?.id) : original && es ? { ...original, ...trainingSampleSpanish(game.id) } : original;
   return (
     <>
-      <div className={lobby.dialogHeader}>
+      <div lang={lang} className={lobby.dialogHeader + ' ' + styles.lessonHeader}>
         <div>
-          <span className={lobby.previewCategory}>{es ? 'Sin puntuación' : 'Ungraded Example'}</span>
-          <h2 id="training-lesson-title">{game?.exerciseTitle || game?.name || 'Sample Lesson'}</h2>
+          <span className={lobby.previewCategory}>{pt ? 'Exemplo sem pontuação' : es ? 'Sin puntuación' : 'Ungraded Example'}</span>
+          <h2 id="training-lesson-title">{(pt && trainingPortugueseTitle(game?.id)) || game?.exerciseTitle || game?.name || 'Sample Lesson'}</h2>
         </div>
+        <select className={styles.language} aria-label={pt ? 'Idioma da aula' : es ? 'Idioma de la lección' : 'Lesson language'}
+          value={lang} onChange={event => changeLanguage(event.target.value)}>
+          <option value="en" lang="en" aria-label="English">EN</option>
+          <option value="es" lang="es" aria-label="Español">ES</option>
+          <option value="pt" lang="pt" aria-label="Português">PT</option>
+        </select>
         <button type="button" className={lobby.chromeButton + ' ' + lobby.iconButton}
-          aria-label={es ? 'Switch to English' : 'Cambiar a español'} onClick={() => setSelected(es ? 'en' : 'es')}>
-          {es ? 'EN' : 'ES'}
-        </button>
-        <button type="button" className={lobby.chromeButton + ' ' + lobby.iconButton}
-          aria-label={es ? 'Cerrar lección' : 'Close Lesson'} onClick={onClose}>
+          aria-label={pt ? 'Fechar aula' : es ? 'Cerrar lección' : 'Close Lesson'} onClick={onClose}>
           <X size={21} aria-hidden="true" />
         </button>
       </div>
-      <div className={lobby.dialogBody} key={game?.id}>
-        {sample ? <LessonContent key={lang} lang={lang} gameId={game.id} sample={sample} /> : <p>No Example Available For This Game.</p>}
+      <div className={lobby.dialogBody} key={game?.id + lang}>
+        {sample ? <LessonContent key={lang + ownerId} ownerId={ownerId} sync={sync} lang={lang} gameId={game.id} sample={sample} /> : <p>{pt ? 'Exemplo indisponível.' : es ? 'Ejemplo no disponible.' : 'No Example Available For This Game.'}</p>}
         {sample && <TrainingChallenge gameId={game.id} lang={lang} />}
       </div>
       {onPlay && (
-        <div className={lobby.dialogFooter}>
+        <div lang={lang} className={lobby.dialogFooter}>
           <button type="button" className={lobby.chromeButton + ' ' + lobby.primaryButton}
-            onClick={() => onPlay()}>{es ? 'Practicar' : 'Play Drill'}</button>
+            onClick={() => onPlay()}>{pt ? 'Praticar' : es ? 'Practicar' : 'Play Drill'}</button>
         </div>
       )}
     </>

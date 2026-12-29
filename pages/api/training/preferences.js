@@ -12,6 +12,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { TRAINING_PREFERENCES_SAVE } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { validShelf, normalizedShelf } from '../../../src/lib/training/lessonShelfData.mjs';
 import { normalizeUserPreferences } from '../../../src/lib/training/wave16Core.mjs';
 
 export const config = {
@@ -64,6 +65,13 @@ export default async function handler(req, res) {
     }
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
+    }
+
+    if (req.query?.scope === 'lessons') {
+      return await lessonPreferences(req, res, supabase, user.id);
+    }
+    if (req.query?.scope !== undefined) {
+      return res.status(400).json({ success: false, error: 'Invalid preference scope' });
     }
 
     if (req.method === 'GET') {
@@ -196,4 +204,41 @@ export default async function handler(req, res) {
     }
     return undefined;
   }
+}
+
+// A colon reserves this ID outside the generic tool-records API.
+// Separate record from the table preferences. Supabase enforces a unique
+// (user_id, tool_id, record_key). Every update must match the revision read.
+async function lessonPreferences(req, res, supabase, owner) {
+  const record = { user_id: owner, tool_id: 'lesson:shelf', record_type: RECORD_TYPE, record_key: RECORD_KEY };
+  const table = supabase.from('training_tool_records');
+  const owned = query => query.eq('user_id', owner).eq('tool_id', record.tool_id)
+    .eq('record_type', RECORD_TYPE).eq('record_key', RECORD_KEY);
+  const writing = req.method === 'PUT';
+  let query;
+  if (writing) {
+    const { owner: expected, revision, shelf } = req.body || {};
+    if (expected !== owner) {
+      return res.status(403).json({ success: false, error: 'Training account changed' });
+    }
+    if (!Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER || !validShelf(shelf)) {
+      return res.status(400).json({ success: false, error: 'Invalid lesson bookmarks' });
+    }
+    const row = { data: { revision: revision + 1, shelf: normalizedShelf(shelf) }, updated_at: new Date().toISOString() };
+    query = revision === 0 ? table.insert({ ...record, ...row })
+      : owned(table.update(row)).eq('data->>revision', String(revision));
+    query = query.select('data');
+  } else {
+    query = owned(table.select('data'));
+  }
+  const { data, error } = await withTrainingQueryTimeout(query.maybeSingle(), 6500, 'TRAINING_PREFERENCES_TIMEOUT');
+  if (writing && (error?.code === '23505' || (!error && !data))) {
+    return res.status(409).json({ success: false, error: 'Lesson bookmarks changed' });
+  }
+  if (error || (data && (!Number.isSafeInteger(data.data?.revision) || data.data.revision < 1 || !validShelf(data.data.shelf)))) {
+    return res.status(503).json({ success: false, error: 'Lesson bookmarks unavailable' });
+  }
+  return res.status(200).json({
+    success: true, owner, revision: data?.data.revision ?? 0, shelf: normalizedShelf(data?.data.shelf),
+  });
 }

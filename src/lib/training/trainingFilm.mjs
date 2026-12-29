@@ -1,7 +1,7 @@
 import { VOICE_ORIGIN } from '../academy/lessonVoice.mjs';
 
 export function trainingFilm(manifest, id, lang) {
-  if (!['en', 'es'].includes(lang) || typeof id !== 'string') return null;
+  if (!['en', 'es', 'pt'].includes(lang) || typeof id !== 'string') return null;
   const record = manifest?.[id + '-' + lang];
   if (!Array.isArray(record)) return null;
   const [hash, seconds] = record;

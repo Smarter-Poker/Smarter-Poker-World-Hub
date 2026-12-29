@@ -1,3 +1,4 @@
+import { portugueseOption, portugueseExplanation, portugueseMethod } from '../../lib/training/catalogPortuguese.mjs';
 /**
  * MillionaireQuestion Component
  * ═══════════════════════════════════════════════════════════════════════════
@@ -236,6 +237,7 @@ export default function GTOQuestionCard({
     gameId,
     question,
     scenarioDescription,
+    portuguesePrompt,
     level = 1,
     questionNumber = 1,
     totalQuestions = 25,
@@ -417,6 +419,13 @@ export default function GTOQuestionCard({
     // question. An explicit empty string suppresses duplicate poker summaries.
     const scenarioText = scenarioDescription !== undefined
         ? scenarioDescription : question.scenario ? formatScenario(question.scenario, viewMode) : '';
+    const pt = !!portuguesePrompt;
+    const translated = pt && question.scenario?.isPsychology && question.ptText;
+    const optionText = value => {
+        if (!pt) return value;
+        if (translated) return translated.labels[question.options.findIndex(option => option.text === value)] || value;
+        return portugueseOption(value) || value;
+    };
     const progress = roundCompletion(questionNumber, totalQuestions, showFeedback, question);
 
     return (
@@ -427,7 +436,7 @@ export default function GTOQuestionCard({
             style={{ ...styles.container, position: 'relative' }}
         >
             {/* Progress Bar */}
-            <div role="progressbar" aria-label="Round Completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} style={styles.progressBar}>
+            <div role="progressbar" aria-label={pt ? 'Progresso da rodada' : 'Round Completion'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} style={styles.progressBar}>
                 <div
                     style={{
                         ...styles.progressFill,
@@ -436,22 +445,33 @@ export default function GTOQuestionCard({
                 />
             </div>
             <div style={{ padding: '8px 16px 0', textAlign: 'right', color: 'var(--sd-silver, #bdd0e2)', fontSize: 12, fontWeight: 700 }}>
-                {progress.percent}% Complete
+                {progress.percent}% {pt ? 'concluído' : 'Complete'}
             </div>
 
             {/* Question Area */}
             <div style={styles.questionArea}>
                 <div style={styles.levelBadge}>
-                    Level {level} • Question {questionNumber}/{totalQuestions}
+                    {pt ? 'Nível' : 'Level'} {level} • {pt ? 'Pergunta' : 'Question'} {questionNumber}/{totalQuestions}
                 </div>
 
+                {translated && (
+                    <details style={{ color: 'var(--sd-ice)', fontSize: 14, lineHeight: 1.45 }}>
+                        <summary style={{ paddingBlock: 14 }}>{'Tradução automática · Ver original'}</summary>
+                        <div lang="en">
+                            <p>{question.scenario.description}</p>
+                            <p>{question.question}</p>
+                            <ol>{shuffledOptions.map(option => <li key={option.id}>{option.text}</li>)}</ol>
+                            {showFeedback && <p>{question.explanation || explanation}</p>}
+                        </div>
+                    </details>
+                )}
                 <div style={styles.questionBox}>
                     {scenarioText && (
                         <div data-training-scenario-context="true" style={styles.scenarioText}>
                             {scenarioText}
                         </div>
                     )}
-                    <div data-training-question-text="true" style={styles.questionText}>{question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise ? question.question : formatTrainingQuestionPrompt(question.question)}</div>
+                    <div data-training-question-text="true" style={styles.questionText}>{pt ? portuguesePrompt : question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise ? question.question : formatTrainingQuestionPrompt(question.question)}</div>
                 </div>
             </div>
 
@@ -473,7 +493,7 @@ export default function GTOQuestionCard({
                             disabled={showFeedback || answerSaveState !== 'ready'}
                         >
                             <span style={styles.answerLetter}>{question.scenario?.isSuitComparison ? index + 1 : LETTERS[index]}</span>
-                            <span>{option.text}</span>
+                            <span>{optionText(option.text)}</span>
                         </button>
                     ))}
                 </div>
@@ -484,6 +504,8 @@ export default function GTOQuestionCard({
                 {showFeedback && (() => {
                     const isCorrect = feedbackResult === 'correct';
                     const coach = catalogCoach(gameId, question, selectedId);
+                    const cue = (pt && coach && portugueseMethod(coach.method)) || coach;
+                    const localizedExplanation = translated ? question.ptReview : pt && portugueseExplanation(question.explanation || explanation);
                     const resultColor = isCorrect ? '#53f2a0' : '#ff6670';
                     const selectedText = question.options?.find(option => option.id === selectedId)?.text || selectedId || 'No Answer';
                     const correctText = question.options?.find(option => option.id === question.correctAnswer)?.text || question.correctAnswer || 'Not Available';
@@ -517,7 +539,7 @@ export default function GTOQuestionCard({
                                 {isCorrect ? '✓' : '✕'}
                             </motion.div>
                             <div style={{ ...styles.feedbackText, color: resultColor, textShadow: '0 2px 0 #000, 0 0 22px currentColor' }}>
-                                {isCorrect ? 'Correct' : 'Incorrect'}
+                                {pt ? (isCorrect ? 'Correto' : 'Incorreto') : isCorrect ? 'Correct' : 'Incorrect'}
                             </div>
                             <div style={{
                                 display: 'grid',
@@ -528,12 +550,12 @@ export default function GTOQuestionCard({
                                 marginBottom: 14,
                             }}>
                                 <div style={{ padding: 12, background: 'rgba(0,0,0,.42)', border: `1px solid ${isCorrect ? 'rgba(83,242,160,.5)' : 'rgba(255,102,112,.55)'}` }}>
-                                    <div style={{ color: '#91a9b7', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>Your Answer</div>
-                                    <div style={{ color: resultColor, fontSize: 15, fontWeight: 850, marginTop: 4 }}>{selectedText}</div>
+                                    <div style={{ color: '#91a9b7', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>{pt ? 'Sua resposta' : 'Your Answer'}</div>
+                                    <div style={{ color: resultColor, fontSize: 15, fontWeight: 850, marginTop: 4 }}>{optionText(selectedText)}</div>
                                 </div>
                                 <div style={{ padding: 12, background: 'rgba(0,0,0,.42)', border: '1px solid rgba(83,242,160,.55)' }}>
-                                    <div style={{ color: '#91a9b7', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>Correct Answer</div>
-                                    <div style={{ color: '#53f2a0', fontSize: 15, fontWeight: 850, marginTop: 4 }}>{correctText}</div>
+                                    <div style={{ color: '#91a9b7', fontSize: 12, fontWeight: 850, letterSpacing: 1.4, textTransform: 'uppercase' }}>{pt ? 'Resposta correta' : 'Correct Answer'}</div>
+                                    <div style={{ color: '#53f2a0', fontSize: 15, fontWeight: 850, marginTop: 4 }}>{optionText(correctText)}</div>
                                 </div>
                             </div>
                             <div
@@ -546,7 +568,7 @@ export default function GTOQuestionCard({
                                     color: '#d8e6ed',
                                 }}
                             >
-                                {question.explanation || explanation || `The answer for this drill is ${correctText}.`}
+                                {localizedExplanation || question.explanation || explanation || `The answer for this drill is ${correctText}.`}
                             </div>
                             {coach && (
                                 <details
@@ -555,13 +577,13 @@ export default function GTOQuestionCard({
                                     style={{ width: '100%', maxWidth: 620, flexShrink: 0, fontSize: 15, lineHeight: 1.45, color: 'var(--sd-silver, #bdd0e2)' }}
                                 >
                                     <summary style={{ minHeight: 44, lineHeight: '44px', cursor: 'pointer', color: 'var(--sd-ice, #86daff)', fontWeight: 700, textAlign: 'center' }}>
-                                        How It Works
+                                        {pt ? 'Como funciona' : 'How It Works'}
                                     </summary>
-                                    <strong style={{ color: 'var(--sd-white-ink, #fff)' }}>{coach.method}</strong>
-                                    <div style={{ marginTop: 6 }}>{coach.reminder}</div>
+                                    <strong style={{ color: 'var(--sd-white-ink, #fff)' }}>{cue.method}</strong>
+                                    <div style={{ marginTop: 6 }}>{cue.reminder}</div>
                                     {coach.comparison?.map(({ label, value }, index) => (
                                         <div key={label} style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-                                            {index ? 'Correct' : 'Yours'} · {label}
+                                            {pt ? (index ? 'Correta' : 'Sua') : index ? 'Correct' : 'Yours'} · {optionText(label)}
                                             <div aria-hidden="true" style={{ background: '#1c3550', height: 8 }}>
                                                 <div style={{ width: `${value}%`, height: '100%', background: index ? '#86daff' : '#bccbd9' }} />
                                             </div>
@@ -578,7 +600,7 @@ export default function GTOQuestionCard({
                                         background: 'linear-gradient(180deg, #4c7387 0%, #173849 12%, #071722 56%, #02080d 100%)',
                                         boxShadow: 'inset 0 2px rgba(255,255,255,.35), inset 0 -6px rgba(0,0,0,.42), 0 9px 22px rgba(0,0,0,.5), 0 0 18px rgba(34,211,238,.18)',
                                     }} className="sd-button sd-primary" data-training-next-decision onClick={onNextHand}>
-                                        {questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}
+                                        {pt ? (questionNumber >= totalQuestions ? 'Ver resultados' : 'Próxima pergunta') : questionNumber >= totalQuestions ? 'See Results' : 'Next Question'}
                                     </button>
                                 )}
                                 {onNextHand && (
@@ -594,7 +616,7 @@ export default function GTOQuestionCard({
                                             color: '#86daff',
                                         }}
                                     >
-                                        Practice Again
+                                        {pt ? 'Praticar de novo' : 'Practice Again'}
                                     </button>
                                 )}
                                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
