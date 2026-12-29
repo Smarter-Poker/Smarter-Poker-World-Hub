@@ -116,7 +116,7 @@ function Schedule({userId}) {
       <p>{game.name} · {game.scheduled_date} · {game.start_time?.slice(0,5)} {game.zone}</p>
       <p>{game.game_type?.toUpperCase()} {game.stakes}{game.end_time?' · Ends '+game.end_time.slice(0,5):''}</p>
       {game.format && <p>{game.format}</p>}
-      {(game.buyin_min!=null || game.buyin_max!=null) && <p>Buy-In · {game.buyin_min ?? '—'} – {game.buyin_max ?? '—'}</p>}
+      {(game.buyin_min!=null || game.buyin_max!=null) && <p>Buy-In · Minimum {game.buyin_min ?? 'Unspecified'} · Maximum {game.buyin_max ?? 'Unspecified'}</p>}
       <p>Review Your Calendar. This Does Not Change Your RSVP.</p>
       <div className={styles.groups}>
         <button type="button" className="cmd-btn min-h-[44px]" disabled={Boolean(offline || stale)} onClick={()=>{

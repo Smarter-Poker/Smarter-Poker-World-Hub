@@ -535,10 +535,11 @@ test('a changed registration requires local review, survives a stale read and ne
   assert.match(view.text(),/0 Assigned Seats/);
   assert.match(view.text(),/1 Confirmed Without A Seat Assignment/);
   assert.doesNotMatch(view.text(),/Game Details Changed/);
-  game={...game,start_time:'20:00',stakes:'2/4',host_id:'new'};
+  game={...game,start_time:'20:00',stakes:'2/4',host_id:'new',buyin_min:0,buyin_max:125};
   await env.change();
   assert.match(view.text(),/Game Details Changed/);
   assert.match(view.text(),/Start · Host · Stakes/);
+  assert.match(view.text(),/Buy-In · Minimum 0 · Maximum 125/);
   assert.equal(view.button('Accept').props.disabled,true);
   await view.do(()=>view.button('Accept').props.onClick());
   await env.connect(false);
