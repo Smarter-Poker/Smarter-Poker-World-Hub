@@ -389,7 +389,7 @@ export default function PlayerPhase3Panel({ groupId, nextGame, groupName, areaLa
             <div style={{ fontSize: 12, color: '#e2e8f0', marginBottom: 6 }}>{policy.rules_summary}</div>
           )}
           {policy.acknowledged ? (
-            <span style={{ fontSize: 12, color: '#86efac', fontWeight: 700 }}>{tPhase5('Rules Acknowledged', locale)}</span>
+            <span style={{ fontSize: 12, color: '#7dd3fc', fontWeight: 700 }}>{tPhase5('Rules Acknowledged', locale)}</span>
           ) : (
             <button type="button" onClick={handleAckRules} style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
               {tPhase5('Acknowledge House Rules', locale)}

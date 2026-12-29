@@ -644,7 +644,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
           </button>
         </div>
         {clonePreview && (
-          <div style={{ fontSize: 12, color: '#86efac', marginBottom: 6 }}>
+          <div style={{ fontSize: 12, color: '#7dd3fc', marginBottom: 6 }}>
             Clone Ready: {clonePreview.title} On {clonePreview.scheduled_date} At {clonePreview.start_time} ({clonePreview.early_access_invitees.length} Regulars Pre-Selected)
           </div>
         )}
@@ -654,7 +654,7 @@ export default function GameNightPhase3Tools({ groupId, gameId, game, members = 
             {sponsoredGuests.map((g) => (
               <span key={g.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginRight: 8 }}>
                 {g.guest_name} ({g.status})
-                <button type="button" onClick={() => handleGuestAction(g.id, 'checkin')} style={{ background: 'transparent', border: 'none', color: '#86efac', cursor: 'pointer', fontWeight: 700 }}>Check In</button>
+                <button type="button" onClick={() => handleGuestAction(g.id, 'checkin')} style={{ background: 'transparent', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 700 }}>Check In</button>
                 <button type="button" onClick={() => handleGuestAction(g.id, 'convert')} style={{ background: 'transparent', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 700 }}>Convert</button>
               </span>
             ))}

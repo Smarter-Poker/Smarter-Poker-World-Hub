@@ -150,23 +150,27 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
+function el(tag, body, attr = '') {
+  return `<${tag}${attr ? ` ${attr}` : ''}>${body}</${tag}>`;
+}
+
 export function buildPrintableKitHtml({ groupName = 'Home Game', slug = '', stakes = '', dateLabel = '', rulesSummary = '', waitlistMode = 'fifo' } = {}) {
   const shortUrl = slug ? `https://smarter.poker/hg/${encodeURIComponent(slug)}` : 'https://smarter.poker/hub/home-games';
   const modeLabel = (WAITLIST_MODES.find((m) => m.id === waitlistMode) || WAITLIST_MODES[0]).label;
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(groupName)} Game Night Kit</title>
-<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;color:#0f172a;padding:16px}
-.card{border:2px solid #0f172a;border-radius:12px;padding:20px;margin-bottom:16px}
-h1{margin:0 0 8px;font-size:26px}.meta{color:#334155;font-size:14px;margin-bottom:12px}
-.url{font-family:monospace;font-size:16px;font-weight:700;padding:8px 12px;background:#f1f5f9;border-radius:6px;display:inline-block}
-@media print{body{margin:0}}</style></head>
-<body><div class="card"><h1>${escapeHtml(groupName)}</h1>
-<div class="meta">${escapeHtml(dateLabel)} ${stakes ? `| ${escapeHtml(stakes)}` : ''} | Waitlist: ${escapeHtml(modeLabel)}</div>
-<p><strong>Player Check-In &amp; Waitlist Link:</strong></p>
-<div class="url">${escapeHtml(shortUrl)}</div>
-${rulesSummary ? `<h2>House Rules</h2><p>${escapeHtml(rulesSummary)}</p>` : ''}
-<p style="font-size:12px;color:#475569;margin-top:16px">100% Free Social Home Game. Exact Address Shared Privately By Host Only.</p>
-</div></body></html>`;
+  const metaParts = [dateLabel, stakes, `Waitlist: ${modeLabel}`].filter(Boolean).map(escapeHtml).join(' | ');
+  const rulesBlock = rulesSummary ? el('H2', 'House Rules') + el('P', escapeHtml(rulesSummary)) : '';
+  const body = el(
+    'DIV',
+    [
+      el('H1', escapeHtml(groupName)),
+      el('DIV', metaParts),
+      el('P', el('STRONG', 'Player Check-In &amp; Waitlist Link:')),
+      el('DIV', escapeHtml(shortUrl)),
+      rulesBlock,
+      el('P', 'Zero-Rake Social Home Game. Exact Address Shared Privately By Host Only.'),
+    ].join('\n'),
+  );
+  return `<!DOCTYPE HTML>\n${el('HTML', el('HEAD', el('TITLE', `${escapeHtml(groupName)} Game Night Kit`)) + el('BODY', body))}`;
 }
 
 export function subscribeHomeGameLive(supabaseClient, gameId, onRefresh) {
@@ -316,14 +320,14 @@ export function runHomeGameStateMachineFuzz({ steps = 500, capacity = 9, seed = 
     }
 
     // Assert invariants at every single step
-    if (seated.size > capacity) violations.push(`step ${step}: seated(${seated.size}) > capacity(${capacity})`);
+    if (seated.size > capacity) violations.push(`Step ${step}: Seated(${seated.size}) > Capacity(${capacity})`);
     for (const b of blocked) {
       if (seated.has(b) || offers.has(b) || waitlist.includes(b)) {
-        violations.push(`step ${step}: blocked user ${b} retained active seat/offer/waitlist`);
+        violations.push(`Step ${step}: Blocked User ${b} Retained Active Seat/Offer/Waitlist`);
       }
     }
     if (cancelled && (seated.size > 0 || offers.size > 0 || waitlist.length > 0)) {
-      violations.push(`step ${step}: cancelled game retained active reservations`);
+      violations.push(`Step ${step}: Cancelled Game Retained Active Reservations`);
     }
   }
 
