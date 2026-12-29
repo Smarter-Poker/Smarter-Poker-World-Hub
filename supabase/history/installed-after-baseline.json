@@ -3447,6 +3447,12 @@
       "installedName": "poker_growth_lead_engine_phase2"
     },
     {
+      "path": "supabase/migrations/20261229021200_pnm_amarillo_social_club_move.sql",
+      "sha256": "633230a379d38fe957a5001f87125bedf931295e12e115c83b93d8ba78e4b035",
+      "installedVersion": "20261229021642",
+      "installedName": "pnm_amarillo_social_club_move"
+    },
+    {
       "path": "supabase/migrations/20261229025000_home_game_recipient_invitations.sql",
       "sha256": "ede9231b47ab3ac2ccaf2d04d022358e6ea3bd2cebcda12577840f0df0848c25",
       "installedVersion": "20261229030412",

@@ -661,6 +661,9 @@
       "LIMITS.read": "Sized for one new player (a verified sign-in is counted by account) opening the World Hub: one read, and only until the device has remembered the cards; no timer",
       "{ ...LIMITS.write, sampled: true }": "Sized for one new player (a verified sign-in is counted by account) moving through the first screens: at most 10 different steps ever. Nobody waits on it, so past the cap it is sampled (202, not stored), never refused."
     },
+    "pages/api/internal/commander-evaluate-game-alerts.js": {
+      "LIMITS.write": "Sized for internal cron and probe workers evaluating live Commander game-start alerts every few minutes; generic LIMITS.write 30 a minute; no browser timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/internal/horse-solver-v31.js": {
       "{ max: 240, windowMs: 60_000, scope: ':horse-solver-v31' }": "Sized for our own servers and workers calling it; typed cap { max: 240, windowMs: 60_000, scope: ':horse-solver-v31' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

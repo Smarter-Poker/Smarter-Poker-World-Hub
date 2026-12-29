@@ -3,8 +3,8 @@
 
 Run by hand (never scheduled): it picks a random sample of listed rooms that
 have a PokerAtlas slug, reads each room's PokerAtlas tournament page now, parses
-it with the collector's own parser (weekly schedule and dated calendar), and
-compares every event (weekday, start time, buy-in) with the active PokerAtlas
+it with the collector's own parser (dated calendar), and
+compares every event (date, start time, buy-in) with the active PokerAtlas
 rows the directory serves for the next seven days. It writes nothing to the database.
 
     python3 scripts/pnm-accuracy-spot-check.py --rooms 15 [--seed 7] [--out report.json]
@@ -36,40 +36,17 @@ def _load_daemon():
     return module
 
 
-WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-
-
-def event_key(day: str, start_time, buy_in, canonical) -> tuple:
-    return (str(day or "").strip().title(), canonical(start_time), int(buy_in or 0))
-
-
 def source_events(rows: list[dict], canonical, window=None) -> set[tuple]:
-    """Weekly (weekday, time, buy-in) events the source page lists: the
-    recurring schedule, plus dated calendar rows inside the window."""
-    out = set()
-    for row in rows:
-        date = row.get("event_date")
-        if date and date != "1970-01-01":
-            if window and window[0] <= dt.date.fromisoformat(date) < window[1]:
-                out |= served_events([row], canonical)
-            continue
-        day = str(row.get("day_of_week") or "").strip().title()
-        days = WEEKDAYS if day == "Daily" else [day] if day in WEEKDAYS else []
-        for d in days:
-            out.add(event_key(d, row.get("start_time"), row.get("buy_in"), canonical))
-    return out
+    """Compare exact occurrences, never the same weekday in another week."""
+    return served_events([row for row in rows if row.get("event_date")
+                          and (not window or window[0] <= dt.date.fromisoformat(row["event_date"]) < window[1])],
+                         canonical)
 
 
 def served_events(rows: list[dict], canonical) -> set[tuple]:
-    """Weekly events the directory serves, from dated rows."""
-    out = set()
-    for row in rows:
-        date = row.get("event_date")
-        if not date or date == "1970-01-01":
-            continue
-        day = WEEKDAYS[dt.date.fromisoformat(date).weekday()]
-        out.add(event_key(day, row.get("start_time"), row.get("buy_in"), canonical))
-    return out
+    return {(row["event_date"], canonical(row.get("start_time")), int(row.get("buy_in") or 0))
+            for row in rows if row.get("event_date") not in (None, "", "1970-01-01")
+            and "pnm_recurring_projection" not in (row.get("flags") or [])}
 
 
 def compare(source: set[tuple], served: set[tuple]) -> dict:
@@ -114,15 +91,18 @@ def main(argv=None) -> int:
         if not html:
             report.append({"venue_id": vid, "slug": slug, "status": "unread"})
             continue
-        read += 1
-        # The collector's own PokerAtlas path: the weekly schedule, then the
-        # dated calendar. Only rows this source wrote are compared.
-        parsed = daemon.parse_pa_html(html, slug, vid, "spot-check", url)
-        parsed += daemon.parse_pa_calendar(html, slug, vid, "spot-check", url, "", recurring=parsed)
-        served = daemon.sb_get(
+        parsed = daemon.parse_pa_calendar(html, slug, vid, "spot-check", url, "", today=today)
+        if not parsed and not daemon.pokeratlas_schedule_confirms_empty(html, slug.replace("-", " "))[0]:
+            report.append({"venue_id": vid, "slug": slug, "status": "unread"})
+            continue
+        served = daemon.sb_get_checked(
             "venue_daily_tournaments",
-            f"?select=event_date,start_time,buy_in&venue_id=eq.{vid}&is_active=eq.true&scrape_source=eq.pokeratlas"
+            f"?select=event_date,start_time,buy_in,flags&venue_id=eq.{vid}&is_active=eq.true&scrape_source=eq.pokeratlas"
             f"&event_date=gte.{today.isoformat()}&event_date=lt.{until.isoformat()}&limit=1000")
+        if served is None:
+            report.append({"venue_id": vid, "slug": slug, "status": "unread"})
+            continue
+        read += 1
         result = compare(source_events(parsed, daemon.canonical_start_time, (today, until)),
                          served_events(served or [], daemon.canonical_start_time))
         result.update({"venue_id": vid, "slug": slug,
@@ -140,7 +120,7 @@ def main(argv=None) -> int:
         return 2
     disagreeing = [r for r in report if r.get("status") == "disagrees"]
     print(f"\n{read} rooms read, {len(disagreeing)} disagree")
-    return 1 if disagreeing else 0
+    return 1 if disagreeing or read != len(sample) else 0
 
 
 if __name__ == "__main__":
