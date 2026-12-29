@@ -3559,6 +3559,12 @@
       "sha256": "f7611e31efa589de33692857a6556f3222ac6098753c16af0d4cd50fee6e4bca",
       "installedVersion": "20261229101527",
       "installedName": "pnm_rotating_schedule_guard"
+    },
+    {
+      "path": "supabase/migrations/20261229130300_home_game_offer_queue.sql",
+      "sha256": "39baacff9fe9c9d07066d7647c7065a74009b38acb5c2657dab164a5688a8ee2",
+      "installedVersion": "20261229130805",
+      "installedName": "home_game_offer_queue"
     }
   ]
 }
