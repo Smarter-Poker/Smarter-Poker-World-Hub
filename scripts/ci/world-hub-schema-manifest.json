@@ -5,8 +5,8 @@
   "sources": {
     "live-supabase-gen-types": "information_schema.columns of the live project, schema public"
   },
-  "tableCount": 990,
-  "liveVerifiedTableCount": 988,
+  "tableCount": 995,
+  "liveVerifiedTableCount": 995,
   "migrationDefinedTableCount": 0,
   "tables": {
     "abuse_logs": {
@@ -17792,6 +17792,17 @@
         "surface",
         "verification_status",
         "video_id"
+      ]
+    },
+    "ca_signup_bonus_reviews": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "decided_at",
+        "decided_by",
+        "decision",
+        "note",
+        "reason_at_review",
+        "user_id"
       ]
     }
   }
