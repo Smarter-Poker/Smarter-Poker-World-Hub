@@ -3577,6 +3577,12 @@
       "sha256": "7b0e68f87ebde7090f527679e44d86c0c24fbc1ce044b03519a047a31cb858dc",
       "installedVersion": "20261229134623",
       "installedName": "home_game_offer_guest_privacy"
+    },
+    {
+      "path": "supabase/migrations/20261229164700_pnm_room_schedule_evidence.sql",
+      "sha256": "616b076a0c2def1b0cfac7ebfc6d0c92562518ee45bef322038733d649c6a74f",
+      "installedVersion": "20261229164839",
+      "installedName": "pnm_room_schedule_evidence"
     }
   ]
 }
