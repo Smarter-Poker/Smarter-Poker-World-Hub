@@ -353,7 +353,7 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
     if (isPublishableStreetAddress(venue.address)) address.streetAddress = String(venue.address);
     if (venue.city) address.addressLocality = String(venue.city);
     if (venue.state) address.addressRegion = String(venue.state);
-    if (venue.zip_code) address.postalCode = String(venue.zip_code);
+    if (venue.zip || venue.zip_code) address.postalCode = String(venue.zip || venue.zip_code);
     if (Object.keys(address).length > 0) {
       venueNode.address = Object.assign({ '@type': 'PostalAddress' }, address);
     }
@@ -3369,7 +3369,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </button>
                   {venue.address && (
                     <span className="map-address-text">
-                      {venue.address}{venue.city ? ', ' + venue.city : ''}{venue.state ? ', ' + venue.state : ''}
+                      {buildVenueAddress(venue)}
                     </span>
                   )}
                 </div>
@@ -3550,9 +3550,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
                         className="info-link venue-fact__link"
                       >
-                        {venue.address}
-                        {venue.city && (', ' + venue.city)}
-                        {venue.state && (', ' + venue.state)}
+                        {buildVenueAddress(venue)}
                       </button>
                     </dd>
                   ) : (
