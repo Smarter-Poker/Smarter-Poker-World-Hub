@@ -2130,6 +2130,8 @@ const nextConfig = {
     return [
       // Standard RSS alias -> canonical syndication feed
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
+      // Short Home Games table-tent vanity link -> public profile with table_tent attribution
+      { source: '/hg/:slug', destination: '/hub/home-games/:slug?utm_source=table_tent', permanent: false },
       // The Stable Admin console moved from /horses to /admin on 2026-12-24 (owner:
       // no smarter.poker address may say horses). Old bookmarks and links already
       // sent in messages keep working; the query string is carried over.

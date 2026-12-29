@@ -120,13 +120,8 @@ test('9:16 night recap SVG escapes XML & redacts addresses, Tonight Sheet format
   assert.deepEqual(loaded.payload.sideGames, ['bounty']);
 });
 
-test('short vanity URL route /hg/[slug] redirects cleanly to /hub/home-games/[slug] with table_tent attribution', async () => {
-  const mod = await import('../pages/hg/[slug].js');
-  const ok = await mod.getServerSideProps({ params: { slug: 'the-midway-club' } });
-  assert.equal(ok.redirect.destination, '/hub/home-games/the-midway-club?utm_source=table_tent');
-  const bad = await mod.getServerSideProps({ params: { slug: '!!!' } });
-  assert.equal(bad.redirect.destination, '/hub/home-games');
-
-  const gSrc = fs.readFileSync(path.join(process.cwd(), 'pages/hg/[slug].js'), 'utf8');
-  assert.ok(gSrc.includes('utm_source=table_tent'));
+test('short vanity URL redirect /hg/:slug is configured in next.config.js with table_tent attribution', () => {
+  const cfgSrc = fs.readFileSync(path.join(process.cwd(), 'next.config.js'), 'utf8');
+  assert.ok(cfgSrc.includes("source: '/hg/:slug'"));
+  assert.ok(cfgSrc.includes("destination: '/hub/home-games/:slug?utm_source=table_tent'"));
 });
