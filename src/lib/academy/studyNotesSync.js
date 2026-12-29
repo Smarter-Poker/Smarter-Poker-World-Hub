@@ -242,6 +242,7 @@ function clearSixStudyNoteStorageKeys() {
 
 export function clearUserScopedStudyNotesOnSignOut() {
   resetReaderPositionCoalescer();
+  studyHydrationsByOwner.clear();
   const cleared = clearSixStudyNoteStorageKeys();
   safeRemoveItem(ACADEMY_STUDY_NOTES_OWNER_KEY);
   return cleared;
@@ -564,6 +565,8 @@ function mergeHydratedItems(before, current, remote, deleted = []) {
   return mergeStudyItems(current, remote.filter(item => !removedIds.has(item?.id)));
 }
 
+const studyHydrationsByOwner = new Map();
+
 export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOptions = {}) {
   const opts =
     typeof userIdOrOptions === 'string'
@@ -602,10 +605,17 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
     };
   }
 
+  const inflightKey = resolvedUserId || String(getAccessTokenFn() || '__active__');
+  const existingHydration = studyHydrationsByOwner.get(inflightKey);
+  if (existingHydration) {
+    return existingHydration;
+  }
+
   const sameAccount = () => {
     const currentOwner = resolveCurrentAuthUserId(null, getAccessTokenFn);
     return Boolean(getAccessTokenFn()) && (!resolvedUserId || !currentOwner || resolvedUserId === currentOwner);
   };
+  const runHydration = async () => {
   try {
     const res = await authedFetchFn(`/api/training/tool-records?tool_id=${TOOL_ID}&limit=5`);
     if (!res.ok) {
@@ -777,6 +787,16 @@ export async function hydrateAcademyStudyNotes(userIdOrOptions = {}, maybeOption
       gradBridge: localGradBridge,
       synced: false,
     };
+  }
+  };
+  const promise = runHydration();
+  studyHydrationsByOwner.set(inflightKey, promise);
+  try {
+    return await promise;
+  } finally {
+    if (studyHydrationsByOwner.get(inflightKey) === promise) {
+      studyHydrationsByOwner.delete(inflightKey);
+    }
   }
 }
 

@@ -362,7 +362,8 @@ export async function evaluateSilentFunnelHealth(
         return Promise.resolve({ data: [], error });
       }
     };
-    const [capiRes, leadsRes, funnelRes, offersRes, crashRes, termsRes] = await Promise.all([
+    const cutoff7dMs = nowMs - 7 * 24 * 3600 * 1000;
+    const [capiRes, leadsRes, funnelRes, offersRes, offersClaimedRes, crashRes, termsRes] = await Promise.all([
       safeQuery(() => supabase
         .from('meta_conversion_receipts')
         .select('event_name, dedupe_key, meta_sent')
@@ -382,8 +383,15 @@ export async function evaluateSilentFunnelHealth(
         .limit(1000)),
       safeQuery(() => supabase
         .from('club_invite_chip_offers')
-        .select('status')
+        .select('id, status')
         .gte('created_at', cutoff7d)
+        .limit(500)),
+      // 72h follow-up reminder emails convert offers 3-6 days after creation, so an
+      // offer created >7d ago and claimed within the last 7d proves the claim path works.
+      safeQuery(() => supabase
+        .from('club_invite_chip_offers')
+        .select('id, status, claimed_at')
+        .gte('claimed_at', cutoff7d)
         .limit(500)),
       safeQuery(() => supabase
         .from('client_crash_log')
@@ -429,10 +437,26 @@ export async function evaluateSilentFunnelHealth(
       else if (f?.step === 'oauth_blocked_iab') oauthBlockedIab += 1;
       else if (f?.step === 'oauth_error') oauthErrors += 1;
     }
+    const claimedOfferIds7d = new Set();
+    let claimedWithoutIdCreated = 0;
+    let claimedWithoutIdWindow = 0;
     for (const o of offersRes?.data || []) {
       if (o?.status === 'pending') chipOffersPending7d += 1;
-      else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
+      else if (o?.status === 'claimed') {
+        if (o.id) claimedOfferIds7d.add(String(o.id));
+        else claimedWithoutIdCreated += 1;
+      }
     }
+    for (const o of offersClaimedRes?.data || []) {
+      if (o?.status !== 'claimed') continue;
+      if (o.claimed_at) {
+        const claimedMs = Date.parse(o.claimed_at);
+        if (!Number.isFinite(claimedMs) || claimedMs < cutoff7dMs) continue;
+      }
+      if (o.id) claimedOfferIds7d.add(String(o.id));
+      else claimedWithoutIdWindow += 1;
+    }
+    chipOffersClaimed7d = claimedOfferIds7d.size + Math.max(claimedWithoutIdCreated, claimedWithoutIdWindow);
     termsRefusedPlayers2h = new Set((termsRes?.data || []).map((e) => e?.user_id).filter(Boolean)).size;
     const authRows = Array.isArray(crashRes?.data) ? crashRes.data : [];
     // A provider that shares no email is not an error: the callback page asks for
@@ -444,7 +468,7 @@ export async function evaluateSilentFunnelHealth(
     if (capiRes?.error) unreadCodes.push('meta_capi_zero_delivery', 'meta_capi_partial_failures');
     if (leadsRes?.error && !usedLeadRpc) unreadCodes.push('meta_lead_followups_stalled');
     if (funnelRes?.error) unreadCodes.push('oauth_error_spike');
-    if (offersRes?.error) unreadCodes.push('chip_offers_zero_claims');
+    if (offersRes?.error || offersClaimedRes?.error) unreadCodes.push('chip_offers_zero_claims');
     if (termsRes?.error) unreadCodes.push('club_arena_terms_refused');
     if (crashRes?.error) unreadCodes.push('client_auth_errors_spike', 'oauth_email_step_failing');
     else if (emailStep.error) unreadCodes.push('oauth_email_step_failing');

@@ -163,7 +163,10 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             // Staff evidence navigation must not initialize player records or rewards.
             if (!automaticPlayerWrites || !user) return;
             const ensureKey = `sp_ensure_profile_ok:${user.id}`;
+            const inflightKey = `sp_ensure_profile_inflight:${user.id}`;
             const ENSURE_PROFILE_TTL_MS = 10 * 60 * 1000;
+            const ENSURE_PROFILE_INFLIGHT_TTL_MS = 20 * 1000;
+            const ENSURE_PROFILE_RETRY_BACKOFF_MS = 60 * 1000;
             const nowMs = Date.now();
             try {
                 // Check both per-tab sessionStorage and cross-tab localStorage so
@@ -178,12 +181,22 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                     readFresh(typeof localStorage !== 'undefined' ? localStorage : undefined)) {
                     return;
                 }
+                // Synchronous cross-tab lease closes the sub-millisecond window before
+                // async BroadcastChannel messages arrive across 30+ Commander tabs.
+                if (typeof localStorage !== 'undefined') {
+                    const leaseUntil = Number(localStorage.getItem(inflightKey) || 0);
+                    if (Number.isFinite(leaseUntil) && leaseUntil > nowMs) {
+                        return;
+                    }
+                }
             } catch (_) { /* SSR / private-mode Safari */ }
             if (ensureInFlightUserId === user.id) return;
             if (remoteEnsureInFlight.get(user.id) && (Date.now() - remoteEnsureInFlight.get(user.id)) < 15_000) {
                 return;
             }
             ensureInFlightUserId = user.id;
+            let attemptedNetwork = false;
+            let ensureSucceeded = false;
             try { ensureChannel?.postMessage?.({ type: 'in_flight', userId: user.id, ts: Date.now() }); } catch (_) {}
             const generation = identityRef.current.generation;
             try {
@@ -201,6 +214,12 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 }
 
                 if (!playerWritesAllowedRef.current) return;
+                attemptedNetwork = true;
+                try {
+                    if (typeof localStorage !== 'undefined') {
+                        localStorage.setItem(inflightKey, String(Date.now() + ENSURE_PROFILE_INFLIGHT_TTL_MS));
+                    }
+                } catch (_) { /* SSR / private-mode Safari */ }
                 const data = await fetchJsonWithDeadline('/api/auth/ensure-profile', {
                     requestOptions: { method: 'POST',
                     headers: {
@@ -218,6 +237,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 });
                 if (!data || identityRef.current.id !== user.id ||
                     identityRef.current.generation !== generation || !playerWritesAllowedRef.current) return;
+                ensureSucceeded = true;
                 const stampedAt = String(Date.now());
                 try {
                     if (typeof sessionStorage !== 'undefined') {
@@ -227,6 +247,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 try {
                     if (typeof localStorage !== 'undefined') {
                         localStorage.setItem(ensureKey, stampedAt);
+                        localStorage.removeItem(inflightKey);
                     }
                 } catch (_) { /* SSR / private-mode Safari */ }
                 // THE WELCOME POPUP NO LONGER OPENS (2026-12-17). Its art
@@ -245,6 +266,13 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                     console.warn('[ANTIGRAVITY] ensure-profile failed:', err);
                 }
             } finally {
+                if (attemptedNetwork && !ensureSucceeded) {
+                    try {
+                        if (typeof localStorage !== 'undefined') {
+                            localStorage.setItem(inflightKey, String(Date.now() + ENSURE_PROFILE_RETRY_BACKOFF_MS));
+                        }
+                    } catch (_) { /* SSR / private-mode Safari */ }
+                }
                 if (ensureInFlightUserId === user.id) ensureInFlightUserId = null;
                 try { ensureChannel?.postMessage?.({ type: 'done', userId: user.id, ts: Date.now() }); } catch (_) {}
             }
@@ -351,6 +379,7 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                     }
                     if (typeof localStorage !== 'undefined' && prevUserId) {
                         localStorage.removeItem(`sp_ensure_profile_ok:${prevUserId}`);
+                        localStorage.removeItem(`sp_ensure_profile_inflight:${prevUserId}`);
                     }
                 } catch (_) { /* SSR / private-mode Safari */ }
                 // Same reason, different cache: getHeaderStats memoises the
