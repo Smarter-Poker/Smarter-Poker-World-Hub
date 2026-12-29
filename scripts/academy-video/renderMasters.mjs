@@ -1,3 +1,4 @@
+import { masterIdentity, reusableMaster } from './masterIdentity.mjs';
 import { arenaCamera } from './arenaCamera.mjs';
 import { direction, readingCards, reelKeys } from './direction.mjs';
 // Render the complete catalogue or a zero-based slice. All I/O stays in
@@ -13,7 +14,7 @@ import { COURSE2_LESSON_CONTENT } from '../../src/content/academy/course2/course
 import { createSpanishLoader, lessonForCourseLang } from '../../src/content/academy/es/loadSpanish.mjs';
 import { authoredKeyFor } from '../../src/content/academy/activities/authoredKey.mjs';
 import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
-import { filmPlan, usesMatrix } from '../../src/components/training/academy/filmPlan.mjs';
+import { filmPlan } from '../../src/components/training/academy/filmPlan.mjs';
 import { voiceManifestUrl, pageVoiceUrl, pageVoiceTimings } from '../../src/lib/academy/lessonVoice.mjs';
 import {PLAY_LIMITS_PAGES,playLimitsPageNarration} from '../../src/content/academy/playWithinLimits.mjs';
 import {NARRATION_BASE,narrationHash,speakable} from '../../src/lib/academy/narrationScript.mjs';
@@ -102,30 +103,37 @@ async function prepare(n){
   const item=catalogue[n];
   const demo=item.topic==='supplement';
   const hash=demo?createHash('sha256').update(await fs.readFile(item.url)).digest('hex'):path.basename(item.url,'.m4a');
+  const backdrop='/images/smarterdesign/headers/'+(item.beats?'tool-session-planner':scenes[item.topic])+'-scene.webp';
+  const identity=masterIdentity(item,renderEdition,backdrop,direction(item.topic,item.index)?.name,hash);
+  const receipt=path.join(output,String(n).padStart(4,'0')+'.json');
+  if(await exists(receipt)){
+    const prior=JSON.parse(await fs.readFile(receipt,'utf8'));
+    if(await reusableMaster(output,prior,identity))return null;
+  }
   const audio=path.join(source,hash+'.m4a');
-  if(demo&&!await exists(audio))await command('ffmpeg',['-v','error','-nostdin','-i',item.url,'-vn','-c:a','copy',audio]);
+  const tempAudio=audio+'.'+process.pid+'.m4a';
+  if(demo&&!await exists(audio)){
+    await command('ffmpeg',['-v','error','-nostdin','-i',item.url,'-vn','-c:a','copy',tempAudio]);
+    await fs.rename(tempAudio,audio);
+  }
   if(!await exists(audio)){
     const res=await fetch(item.url,{signal:AbortSignal.timeout(60000)});
     if(!res.ok)throw Error('Audio '+res.status+' '+hash);
     const bytes=Buffer.from(await res.arrayBuffer());
     if(bytes.toString('ascii',4,8)!=='ftyp')throw Error('Bad audio '+hash);
-    await fs.writeFile(audio,bytes);
+    await fs.writeFile(tempAudio,bytes);
+    await fs.rename(tempAudio,audio);
   }
   const [voice]=await probe(audio);
   const duration=demo?Number((await probe(item.url))[0].duration):Number(voice.duration);
   const plan=item.beats?{beats:item.beats,seed:147+item.index*158}:filmPlan(item.page,item.lang,item.url,duration,item.timings,item.topic);
   readingCards(plan,item.topic,item.index,item.lang);
-  const backdrop='/images/smarterdesign/headers/'+(item.beats?'tool-session-planner':scenes[item.topic])+'-scene.webp';
-  return {n,item,audio,hash,duration,plan,backdrop};
+  return {n,item,audio,hash,duration,plan,backdrop,identity};
 }
-async function render({n,item,audio,hash,duration,plan,backdrop}){
+async function render({n,item,audio,hash,duration,plan,backdrop,identity}){
   const start=Date.now();
   const base=path.join(output,String(n).padStart(4,'0'));
   const result=base+'.json';
-  if(await exists(result)){
-    const prior=JSON.parse(await fs.readFile(result,'utf8'));
-    if(prior.renderEdition===renderEdition && prior.direction===direction(item.topic,item.index)?.name && (prior.matrix||false)===plan.matrix && prior.voice===hash && await exists(path.join(output,prior.file)))return;
-  }
   const {topic,index,lang,page}=item;
   const frames=topic==='supplement'?Math.round(duration*30):Math.ceil(duration*30);
   // A resumed export can reach a shot still being encoded by another worker.
@@ -156,19 +164,15 @@ async function render({n,item,audio,hash,duration,plan,backdrop}){
   const name=createHash('sha256').update(bytes).digest('hex')+'.mp4';
   await fs.rename(mp4,path.join(output,name));
   await fs.unlink(video);
-  await fs.writeFile(scratch+'.receipt',JSON.stringify({n,topic,index,lang,renderEdition,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
+  await fs.writeFile(scratch+'.receipt',JSON.stringify({n,topic,index,lang,identity,renderEdition,direction:direction(topic,index)?.name,matrix:plan.matrix,voice:hash,file:name,duration,frames,size:bytes.length})+'\n');
   await fs.rename(scratch+'.receipt',result);
   console.log(n,topic,index,lang,frames,bytes.length,Math.round(frames*1000/(Date.now()-start))+'fps');
 }
 try{
   for(let n=+first;n<Math.min(+limit,catalogue.length);n+=+step){
-    const receipt=path.join(output,String(n).padStart(4,'0')+'.json');
-    if(await exists(receipt)){
-      const prior=JSON.parse(await fs.readFile(receipt,'utf8'));
-      if(prior.renderEdition===renderEdition && prior.direction===direction(catalogue[n].topic,catalogue[n].index)?.name && (prior.matrix||false)===usesMatrix(catalogue[n].topic) && prior.voice===path.basename(catalogue[n].url,'.m4a') && await exists(path.join(output,prior.file)))continue;
-    }
     try {
-      await render(await prepare(n));
+      const job=await prepare(n);
+      if(job)await render(job);
     } catch(error) {
       console.error('Render failed',n,error.message);
       process.exitCode=1;

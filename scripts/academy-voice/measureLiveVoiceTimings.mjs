@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Measures real acoustic [startMs, endMs] sentence timings for every live
-// English Poker Academy voice recording on Supabase Storage and writes the
+// English or Spanish Poker Academy voice recording on Supabase Storage and writes the
 // canonical deterministic map to scripts/academy-voice/voiceTimings.json.
 //
 // Each live recording was rendered by scripts/academy-voice/renderNarration.py:
@@ -27,6 +27,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 import {
+  SPANISH_TIMINGS_FILE,
   buildNarrationCatalog,
   normalizeSentenceTimings,
 } from './exportNarrationManifest.mjs';
@@ -605,28 +606,33 @@ async function main() {
   const limit = Number(option('--limit', 0)) || 0;
   const dlConcurrency = Math.max(1, Number(option('--concurrency', 16)) || 16);
   const measureConcurrency = Math.max(1, Number(option('--measure-concurrency', Math.min(8, os.cpus().length || 4))) || 8);
-  const outPath = path.resolve(option('--out', DEFAULT_VOICE_TIMINGS_OUT));
+  const language = option('--lang', 'en');
+  if (!['en','es'].includes(language)) throw new Error('Use --lang en or --lang es');
+  const outPath = path.resolve(option('--out', language === 'es' ? SPANISH_TIMINGS_FILE : DEFAULT_VOICE_TIMINGS_OUT));
+  if (limit && !dryRun && [DEFAULT_VOICE_TIMINGS_OUT, SPANISH_TIMINGS_FILE].includes(outPath)) {
+    throw new Error('Use --out with a separate file for a partial measurement');
+  }
   const defaultCacheRoot = process.env.TMPDIR || os.tmpdir();
   const cacheDir = path.resolve(option('--cache-dir', path.join(defaultCacheRoot, 'audio-cache')));
 
   const catalog = await buildNarrationCatalog();
-  const uniqueEnMap = new Map();
+  const uniqueRecordings = new Map();
   for (const entry of catalog) {
-    if (entry.lang !== 'en') continue;
-    if (!uniqueEnMap.has(entry.hash)) uniqueEnMap.set(entry.hash, entry);
+    if (entry.lang !== language) continue;
+    if (!uniqueRecordings.has(entry.hash)) uniqueRecordings.set(entry.hash, entry);
   }
-  let targets = [...uniqueEnMap.values()].sort((a, b) => a.hash.localeCompare(b.hash));
+  let targets = [...uniqueRecordings.values()].sort((a, b) => a.hash.localeCompare(b.hash));
   if (limit > 0) targets = targets.slice(0, limit);
 
   fs.mkdirSync(cacheDir, { recursive: true });
   const startedAt = Date.now();
-  console.log(`Downloading ${targets.length} live English recordings to ${cacheDir} (concurrency=${dlConcurrency})...`);
+  console.log(`Downloading ${targets.length} live ${language} recordings to ${cacheDir} (concurrency=${dlConcurrency})...`);
 
   let cachedCount = 0;
   let fetchedCount = 0;
   let downloadedBytes = 0;
   await runPool(targets, dlConcurrency, async (entry, idx) => {
-    const url = narrationAudioUrl(NARRATION_BASE, 'en', entry.hash);
+    const url = narrationAudioUrl(NARRATION_BASE, entry.lang, entry.hash);
     const filePath = path.join(cacheDir, `${entry.hash}.m4a`);
     const res = await downloadWithRetry(url, filePath);
     if (res.cached) cachedCount += 1;
