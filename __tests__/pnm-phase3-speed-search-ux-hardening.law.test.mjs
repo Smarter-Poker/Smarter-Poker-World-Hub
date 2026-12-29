@@ -250,8 +250,13 @@ test('Phase 3 Wave C: tournament badges, itinerary webcal, print schedules, map 
   assert.doesNotMatch(gso, /findNearestFallbackVenues|fallbackParams\.delete\('(lat|lng|radius)'\)/);
   assert.match(gso, /fallbackParams = new URLSearchParams\(params\)/);
   assert.match(gso, /venueNameMatchScore\(apiQuery, venue\)/);
-  assert.match(gso, /localTours\(allTours, userLocation, radius, rooms\)/);
-  assert.match(gso, /localEvents\(allSeries, userLocation, radius, rooms\)/);
+  assert.match(gso, /const searchRadius = intent\.miles == null \? radius : Math\.min\(Number\(radius\) \|\| 150,intent\.miles,150\)/);
+  for (const matcher of ['matchTours','matchSeries']) {
+    assert.ok(gso.includes('const ' + matcher + ' = useCallback((q, limit = 8, miles = radius)'));
+    assert.ok(gso.includes(matcher + '(keyword, Infinity, searchRadius)'));
+  }
+  assert.match(gso, /localTours\(allTours, userLocation, miles, rooms\)/);
+  assert.match(gso, /localEvents\(allSeries, userLocation, miles, rooms\)/);
 });
 
 test('Phase 3 Wave D: admin venue-integrity supports missing-field sub-filter triage chips', () => {
