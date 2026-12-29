@@ -127,6 +127,7 @@ const TRAINING_WORKSPACES = Object.freeze([
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { mobileWarmup } from '../../src/lib/training/mobileWarmup.mjs';
+import TrainingSkillReview from '../../src/components/training/lobby/TrainingSkillReview';
 import TrainingLessonDialog from '../../src/components/training/lobby/TrainingLessonDialog';
 import { normalizeLaunchFormat } from '../../src/lib/training/customTrainingLaunchContract.mjs';
 import { scrollLockCount, clearBodyScrollLockIfUnheld } from '../../src/lib/scrollLock';
@@ -1437,6 +1438,9 @@ export default function TrainingPage() {
                     {fiveMinuteLeakFix.basis === 'daily-warmup' ? '10-Question Warmup' : '10-Question Review'}
                   </button>
                 </div>
+              )}
+              {authUser?.id && !progressLoading && !progressError && (
+                <TrainingSkillReview key={authUser.id} sessions={lifetimeSessions} onLearn={setLessonGame} onPlay={playGame} />
               )}
               <GradeCard
                 stats={stats}

@@ -537,3 +537,55 @@ test('mobile warmup signs ten distinct questions across reviewed bank types', as
     }
   }
 });
+
+test('synced hand stays an authenticated reference beside ten independently reviewed questions', async () => {
+  const gameId = 'cash-022';
+  const syncedHandId = 'history-901';
+  const sessionId = 'session-reviewed-history-901';
+  const db = database(structuredClone(allRows.filter(row => row.game_id === gameId)));
+  const cards = { heroCards: ['As', 'Kd'], boardCards: ['Qs', '7d', '2c'] };
+  const history = {
+    id: syncedHandId, user_id: userId, tool_id: 'synced-hand-history', record_key: syncedHandId,
+    data: { handId: syncedHandId, ...cards, street: 'flop', variant: 'nlh', pot: 6.5, stackDepth: 100 },
+  };
+  db.tables.set('training_tool_records', [history]);
+  const request = (overrides = {}) => invokeBatchPreload({
+    db, authUserId: userId, editorialServices, env: { TRAINING_GRADING_RECEIPT_SECRET: secret },
+    query: { gameId, level: '1', count: '10', sessionId, syncedHandId, heroCards: 'AhAd', board: 'Ac2s3c', ...overrides },
+  });
+  const { response, serverLog } = await request();
+  assert.equal(response.statusCode, 200, JSON.stringify({ body: response.body, serverLog }).slice(0, 800));
+  assert.deepEqual(response.body.syncedHand, {
+    handId: syncedHandId, participantVerified: true, sessionId, gameId, ...cards,
+  });
+  assert.equal(response.body.sessionKind, 'custom');
+  assert.equal(response.body.targetHands, 10);
+  assert.equal(response.body.questions.length, 10);
+  assert.equal(new Set(response.body.questions.map(q => q.id)).size, 10);
+  for (const question of response.body.questions) {
+    assert.equal(question.correctAnswer, undefined);
+    assert.equal(question.scenario?.syncedHandId, undefined);
+    const canonicalQuestion = cacheQuestionFromRow(sourceRows.get(question.id));
+    runtimeGate.assertTrainingQuestionReviewed(canonicalQuestion);
+    runtimeReceipts.verifyTrainingGradingReceipt(question._gradingContext.receipt, { userId, canonicalQuestion, secret });
+  }
+  const retry = { count: '1', handOrdinalStart: '1' };
+  const recovered = await request(retry);
+  assert.equal(recovered.response.statusCode, 200);
+  assert.deepEqual(recovered.response.body.syncedHand, response.body.syncedHand);
+  assert.equal(recovered.response.body.questions[0].id, response.body.questions[0].id);
+
+  assert.equal(recovered.response.body.attemptId, response.body.attemptId);
+  const startsBeforeDenial = db.attemptStarts.length;
+  db.tables.set('training_tool_records', [{ ...history, user_id: 'other-player' }]);
+  for (const query of [retry, {}]) {
+    const denied = await request(query);
+    assert.equal(denied.response.statusCode, 403);
+    assert.equal(denied.response.body.code, 'PARTICIPANT_ACCESS_DENIED');
+    assert.equal(denied.response.body.questions, undefined);
+    assert.equal(denied.response.body.syncedHand, undefined);
+  }
+  assert.equal((await request({ syncedHandId: 'history-90/1' })).response.statusCode, 400);
+  assert.equal((await request({ syncedHandId: 'missing' })).response.statusCode, 404);
+  assert.equal(db.attemptStarts.length, startsBeforeDenial);
+});

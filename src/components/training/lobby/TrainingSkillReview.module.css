@@ -1,0 +1,63 @@
+.panel.panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px;
+  color: #f4f8ff;
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.panel h2, .panel p { margin: 0; }
+.panel h2 { font-size: 20px; }
+.panel p { color: #c6d9eb; }
+.panel strong { color: #fff; }
+.panel select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px;
+  font: inherit;
+  font-weight: 650;
+  background: #081c34;
+  color: #fff;
+  border: 1px solid #96b5ce;
+  border-radius: 8px;
+}
+.skills {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  list-style: none;
+  padding: 0;
+}
+.skills li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.skills progress {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  appearance: none;
+  background: #243d59;
+  border: 0;
+  border-radius: 4px;
+  accent-color: #91dfff;
+}
+.skills progress::-webkit-progress-bar { background: #243d59; }
+.skills progress::-webkit-progress-value { background: #91dfff; }
+.skills progress::-moz-progress-bar { background: #91dfff; }
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 8px;
+}
+.panel .actions button { min-height: 46px; padding: 8px; white-space: normal; font-size: 16px; }
+.panel :is(button, select):focus-visible { outline: 2px solid #afe4ff; outline-offset: 3px; }

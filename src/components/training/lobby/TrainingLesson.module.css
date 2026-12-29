@@ -40,3 +40,11 @@
 }
 .lesson .feedback { color: var(--training-silver); }
 .feedback strong { color: var(--training-ice); }
+
+.academy {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--training-ice);
+  text-underline-offset: 3px;
+}
