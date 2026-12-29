@@ -555,6 +555,7 @@ jobs:
           __tests__/world-hub-phase94-home-games-indexnow-bounty-recap.law.test.mjs
           __tests__/world-hub-phase95-site-quality-behavioral-signals.law.test.mjs
           __tests__/world-hub-phase96-top-pages-ctr-session-chain.law.test.mjs
+          __tests__/world-hub-phase97-full-top25-session-chain-hygiene.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that

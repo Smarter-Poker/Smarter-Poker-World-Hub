@@ -20,6 +20,7 @@ import { stateCodeToName, stateCodeToSlug, US_STATES_BY_CODE,
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import PokerNearMeFamilyNav from '../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import HomeGameSeoFooterKit from '../../../../src/components/home-games/HomeGameSeoFooterKit';
+import NextStepSessionChain from '../../../../src/components/seo/NextStepSessionChain';
 import {
   fetchAllHomeGameDirectoryRows,
   fetchHomeGameGroupsInChunks,
@@ -435,6 +436,16 @@ export default function HomeGamesByStateIndex({ states, totalGames, publicGames 
               Public Pages Are Discoverable On Google, Indexed On Smarter.Poker, And Shareable Via QR Code.
             </p>
           </section>
+
+          <NextStepSessionChain
+            heading="Plan & Host Your Next Local Poker Home Game"
+            steps={[
+              { href: '/tools/home-game-director', label: 'Live Home Game Director' },
+              { href: '/tools/home-game-kit', label: 'Home Game Kit & Seating' },
+              { href: '/hub/home-games/host-guide', label: 'Host Guide & Zero-Rake Pledge' },
+              { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Home Games' },
+            ]}
+          />
 
           <HomeGameSeoFooterKit
             canonicalPath="/hub/home-games/in"

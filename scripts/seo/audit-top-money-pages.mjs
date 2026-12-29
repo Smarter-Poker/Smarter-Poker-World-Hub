@@ -42,22 +42,16 @@ export const TOP_25_MONEY_PAGES = [
   '/hub/home-games/host-guide',
 ];
 
-export const SESSION_CHAIN_REQUIRED_PATHS = new Set([
-  '/tools/poker-odds-calculator',
-  '/tools/icm-calculator',
-  '/tools/pot-odds-calculator',
-  '/tools/bankroll-calculator',
-  '/tools/home-game-director',
-  '/tools/home-game-kit',
-  '/club-commander/vs-blind-valet',
-  '/hub/home-games',
-  '/hub/home-games/host-guide',
-]);
+export const SESSION_CHAIN_REQUIRED_PATHS = new Set(
+  TOP_25_MONEY_PAGES.filter((p) => p !== '/')
+);
 
 export const NOINDEX_QUERY_PROBES = [
   '/tools/home-game-director?embed=1',
   '/tools/poker-odds-calculator?embed=1',
   '/tools/home-game-kit?print=1',
+  '/daily-spot?embed=1',
+  '/club-commander/demo?embed=1',
 ];
 
 async function run() {

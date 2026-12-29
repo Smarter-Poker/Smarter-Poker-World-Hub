@@ -5,6 +5,7 @@ import Link from 'next/link';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import SEOHead from '../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../src/components/seo/NextStepSessionChain';
 import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
 import SmarterExitIntentOffer from '../src/components/seo/SmarterExitIntentOffer';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
@@ -2973,6 +2974,15 @@ export default function FreerollsPage() {
             headline="Before You Go: Unlock Daily Freeroll Alerts & 500 Free Diamonds"
             subline="Create Your Free Account To Track Daily Freerolls, Save Poker Rooms & Join KINGS CLUB."
           />
+          <NextStepSessionChain
+            heading="Sharpen Your Edge Between Daily Freerolls"
+            steps={[
+              { href: '/daily-spot', label: 'Daily GTO Poker Spot' },
+              { href: '/tools/icm-calculator', label: 'Tournament ICM Calculator' },
+              { href: '/daily-tournaments', label: 'Live U.S. Daily Tournaments' },
+              { href: '/auth/signup?redirect=/freerolls&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
+          />
           <SmarterAccountUnlockGate
             variant="dataset-export"
             context="freerolls-page"
@@ -3000,7 +3010,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
-  setPublicSeoHtmlCache(res);
+  setPublicSeoHtmlCache(res, { req });
   return { props: {} };
 }
 

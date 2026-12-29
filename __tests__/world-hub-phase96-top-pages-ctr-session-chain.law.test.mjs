@@ -98,6 +98,6 @@ test('Phase 96 Law 4: NextStepSessionChain is wired onto all 9 core Top-25 calcu
     assert.match(src, /<NextStepSessionChain\b/, `${rel} must render <NextStepSessionChain />`);
   }
   assert.equal(TOP_25_MONEY_PAGES.length, 25);
-  assert.equal(SESSION_CHAIN_REQUIRED_PATHS.size, 9);
-  assert.equal(NOINDEX_QUERY_PROBES.length, 3);
+  assert.ok(SESSION_CHAIN_REQUIRED_PATHS.size >= 9);
+  assert.ok(NOINDEX_QUERY_PROBES.length >= 3);
 });

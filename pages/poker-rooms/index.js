@@ -23,6 +23,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
@@ -165,7 +166,7 @@ export async function getServerSideProps(context) {
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(context.res);
+  setPublicSeoHtmlCache(context.res, { req: context.req });
   return { props: { venueCountLabel: stats.label, venueCountSource: stats.source } };
 }
 
@@ -468,6 +469,15 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
             variant="map"
             label="US Poker Rooms"
             redirectPath="/poker-rooms"
+          />
+          <NextStepSessionChain
+            heading="Plan Your Next Live Cardroom Session"
+            steps={[
+              { href: '/daily-tournaments', label: 'Daily Poker Tournaments' },
+              { href: '/tools/bankroll-calculator', label: 'Bankroll & Risk Of Ruin Calculator' },
+              { href: '/hub/home-games', label: 'Find Local Home Games' },
+              { href: '/auth/signup?redirect=/poker-rooms&src=session-chain', label: 'Free Account + 500 Diamonds' },
+            ]}
           />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"

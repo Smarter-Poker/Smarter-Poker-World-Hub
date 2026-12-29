@@ -8,6 +8,7 @@ import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import NextStepSessionChain from '../../src/components/seo/NextStepSessionChain';
 import SmarterExitIntentOffer from '../../src/components/seo/SmarterExitIntentOffer';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
@@ -709,6 +710,15 @@ export default function ClubCommanderSeoHubPage() {
               { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room' },
               { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
               { href: '/club-commander/best-poker-room-management-software', label: 'Compare Cardroom Software' },
+            ]}
+          />
+          <NextStepSessionChain
+            heading="Next Steps For Poker Room Operators & League Hosts"
+            steps={[
+              { href: '/club-commander/demo', label: 'Interactive Club Commander Demo' },
+              { href: '/club-commander/best-poker-room-management-software', label: 'Compare Cardroom Software' },
+              { href: '/club-commander/pricing', label: 'Pricing & Hardware ROI' },
+              { href: '/hub/poker-near-me/claim-venue', label: 'Claim Your Poker Room Free' },
             ]}
           />
           <SmarterAccountUnlockGate
