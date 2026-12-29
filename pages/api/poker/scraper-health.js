@@ -23,6 +23,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { POKERATLAS_HEALTH } from '../../../src/lib/poker-near-me/scraperCadence.mjs';
+import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import {
   classifyScraperHealth,
@@ -451,7 +452,7 @@ export default async function handler(req, res) {
       directoryHygiene = {
         total_venues: snapVenues.length,
         missing_logo: snapVenues.filter((v) => !v?.logo_url).length,
-        missing_hours: snapVenues.filter((v) => !(v?.hours_weekday || v?.hours_weekend || v?.hours)).length,
+        missing_hours: snapVenues.filter((v) => !reliableVenueHours(v)).length,
         missing_stakes: snapVenues.filter((v) => !(Array.isArray(v?.games_offered) && v.games_offered.length > 0) && !v?.stakes_cash).length,
         missing_phone: snapVenues.filter((v) => !v?.phone).length,
         missing_website: snapVenues.filter((v) => !v?.website).length,
