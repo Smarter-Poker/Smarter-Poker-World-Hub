@@ -354,7 +354,7 @@ function Command({row,game,act,draft,groupId,seating,events,members,userId,stale
       <a href="?tab=events">Check Schedule And Capacity</a>
       {row.owner&&<>
         <p>{plan.backup===null?'Check Backup Host Access':plan.backup?plan.backup+' Other Approved Hosts · Confirm Availability Privately':'No Approved Backup Host In This Roster'}</p>
-        <a href="?tab=members">Review Co-Host Access</a>
+        <a href="?tab=members">Review Backup Host Access</a>
       </>}
     </details>}
     {plan?.collision&&<p role="alert">Another Game In This Room Overlaps This Time. Review The Schedule And Host Coverage.</p>}
