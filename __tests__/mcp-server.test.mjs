@@ -21,7 +21,7 @@ test('MCP Server Protocol Engine initializes properly', async () => {
   assert.equal(res.result.serverInfo.name, MCP_SERVER_INFO.name);
   assert.equal(res.result.serverInfo.version, '2.2.0');
   assert.ok(typeof res.result.instructions === 'string' && res.result.instructions.includes('calculate_poker_odds'));
-  assert.equal(MCP_TOOLS.length, 85);
+  assert.equal(MCP_TOOLS.length, 86);
   for (const tool of MCP_TOOLS) {
     assert.ok(tool.annotations && typeof tool.annotations.title === 'string', `${tool.name} has annotations.title`);
     assert.equal(tool.annotations.readOnlyHint, true, `${tool.name} has readOnlyHint: true`);
@@ -364,4 +364,88 @@ test('MCP Server Phase 3 growth tools: rebalance_multi_table_poker_seats, plan_b
   const stateGuideData = JSON.parse(stateGuideRes.result.content[0].text);
   assert.equal(stateGuideData.canonical_url, 'https://smarter.poker/guides/charity-poker-by-state/texas');
   assert.equal(stateGuideData.all_states_hub_url, 'https://smarter.poker/guides/charity-poker-by-state');
+
+  const offlineLeagueRes = await handleMcpRpc({
+    jsonrpc: '2.0',
+    id: 8601,
+    method: 'tools/call',
+    params: {
+      name: 'get_poker_league_standings_and_embed_kit',
+      arguments: { code: 'bad!script<tag>', entrants_sample: 36, bounties_sample: 3 },
+    },
+  });
+  assert.equal(offlineLeagueRes.result.isError, undefined);
+  const offlineLeagueData = JSON.parse(offlineLeagueRes.result.content[0].text);
+  assert.equal(offlineLeagueData.code, 'BL-SEASON');
+  assert.equal(offlineLeagueData.pointsScalePreview.length, 10);
+  assert.equal(offlineLeagueData.pointsScalePreview[0].placementPoints, 125);
+  assert.equal(offlineLeagueData.pointsScalePreview[0].bountyPoints, 15);
+  assert.equal(offlineLeagueData.pointsScalePreview[0].totalPoints, 150);
+  assert.equal(offlineLeagueData.urls.leaderboardUrl, 'https://smarter.poker/league/BL-SEASON');
+  assert.equal(offlineLeagueData.urls.markdownUrl, 'https://smarter.poker/league/BL-SEASON?format=md');
+  assert.equal(offlineLeagueData.urls.embedWidgetUrl, 'https://smarter.poker/embed/league-standings?code=BL-SEASON');
+  assert.ok(offlineLeagueData.iframeEmbedHtml.includes('https://smarter.poker/embed/league-standings?code=BL-SEASON'));
+
+  const mockSupabase = {
+    from(table) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        order() { return chain; },
+        limit() {
+          if (table === 'growth_live_clocks') {
+            return Promise.resolve({
+              data: [{ table_code: 'CC-FALL01', event_title: 'UT Austin Semester League', vertical: 'college_corporate' }],
+              error: null,
+            });
+          }
+          if (table === 'growth_league_standings') {
+            return Promise.resolve({
+              data: [
+                {
+                  league_code: 'CC-FALL01',
+                  season_label: 'Fall 2027',
+                  player_key: 'alex-m',
+                  display_name: 'Alex M.',
+                  season_points: 445,
+                  games_played: 4,
+                  wins_count: 2,
+                  podiums_count: 3,
+                  bounties_won: 7,
+                  last_finish_place: 1,
+                  last_played_at: '2026-12-28T20:00:00Z',
+                },
+              ],
+              error: null,
+            });
+          }
+          return Promise.resolve({ data: [], error: null });
+        },
+      };
+      return chain;
+    },
+  };
+
+  const liveLeagueRes = await handleMcpRpc(
+    {
+      jsonrpc: '2.0',
+      id: 8602,
+      method: 'tools/call',
+      params: {
+        name: 'get_poker_league_standings_and_embed_kit',
+        arguments: { code: 'cc-fall01' },
+      },
+    },
+    { supabase: mockSupabase }
+  );
+  assert.equal(liveLeagueRes.result.isError, undefined);
+  const liveLeagueData = JSON.parse(liveLeagueRes.result.content[0].text);
+  assert.equal(liveLeagueData.code, 'CC-FALL01');
+  assert.equal(liveLeagueData.leagueTitle, 'UT Austin Semester League');
+  assert.equal(liveLeagueData.vertical, 'college_corporate');
+  assert.equal(liveLeagueData.seasonLabel, 'Fall 2027');
+  assert.equal(liveLeagueData.standingsCount, 1);
+  assert.equal(liveLeagueData.standings[0].displayName, 'Alex M.');
+  assert.equal(liveLeagueData.standings[0].seasonPoints, 445);
+  assert.equal(liveLeagueData.standings[0].winsCount, 2);
 });

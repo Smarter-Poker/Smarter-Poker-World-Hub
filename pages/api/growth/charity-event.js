@@ -41,7 +41,7 @@ function cleanInt(val, min, max) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Allow', 'GET, POST');
 
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -105,6 +105,22 @@ export default async function handler(req, res) {
     const contact = validateAndNormalizeContact({ email: body.email, phone: body.phone });
     if (!contact.ok) {
       return res.status(400).json({ error: contact.error, suggestion: contact.suggestion });
+    }
+
+    const supValues = [contact.email, contact.phoneE164].filter(Boolean);
+    if (supValues.length > 0) {
+      const { data: supHit, error: supErr } = await adm
+        .from('growth_suppressions')
+        .select('id')
+        // in-list: bounded max 2 normalized email/phone values on charity RSVP
+        .in('normalized_value', supValues)
+        .limit(1);
+      if (supErr) {
+        return res.status(500).json({ error: 'Unable To Verify Contact Preferences.' });
+      }
+      if (Array.isArray(supHit) && supHit.length > 0) {
+        return res.status(403).json({ error: 'This Contact Has Opted Out Of Communications.' });
+      }
     }
 
     const { data: ev, error: evErr } = await adm

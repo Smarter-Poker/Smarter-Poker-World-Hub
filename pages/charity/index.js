@@ -4,7 +4,9 @@ import dynamic from 'next/dynamic';
 import FaqSection from '../../src/components/seo/FaqSection';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import * as pokerLeadEngine from '../../src/lib/growth/pokerLeadEngine.mjs';
 
+const CANONICAL_URL = 'https://smarter.poker/charity';
 const CHARITY_DIRECTORY_FAQS = [
   {
     question: 'How Do Nonprofits List A Public Charity Poker Fundraiser On Smarter.Poker?',
@@ -35,12 +37,16 @@ const CharityDirectoryClient = dynamic(
   }
 );
 
-export async function getServerSideProps({ res }) {
-  try {
-    if (res) setPublicSeoHtmlCache(res);
-  } catch {
-    /* ignore in unit tests */
-  }
+export async function getServerSideProps({ req, res, query }) {
+  const wantsMd =
+    query?.format === 'md' ||
+    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+  const lang = pokerLeadEngine.normalizeGrowthLang(query?.lang);
+  const stateFilter =
+    typeof query?.state === 'string' ? query.state.trim().toUpperCase().slice(0, 2) : '';
+
+  let initialCharityEvents = [];
+  let initialBarLeagues = [];
 
   const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const hasServerKey = Boolean(
@@ -69,23 +75,50 @@ export async function getServerSideProps({ res }) {
           .limit(40),
       ]);
 
-      return {
-        props: {
-          initialCharityEvents:
-            !charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : [],
-          initialBarLeagues:
-            !barRes.error && Array.isArray(barRes.data) ? barRes.data : [],
-        },
-      };
+      initialCharityEvents =
+        !charityRes.error && Array.isArray(charityRes.data) ? charityRes.data : [];
+      initialBarLeagues = !barRes.error && Array.isArray(barRes.data) ? barRes.data : [];
     } catch {
       /* graceful offline fallback */
     }
   }
 
+  if (wantsMd && res) {
+    const filteredEvents = stateFilter
+      ? initialCharityEvents.filter((ev) => String(ev?.state || '').toUpperCase() === stateFilter)
+      : initialCharityEvents;
+    const md =
+      typeof pokerLeadEngine.renderGrowthPageMarkdown === 'function'
+        ? pokerLeadEngine.renderGrowthPageMarkdown({
+            pageKey: 'charity_directory',
+            lang,
+            events: filteredEvents,
+            stateFilter,
+          })
+        : `# Public Charity Poker Fundraisers & Bar Leagues | Smarter.Poker\n\nCanonical URL: ${CANONICAL_URL}\n\n${PAGE_DESC}\n`;
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+    res.setHeader('Link', `<${CANONICAL_URL}>; rel="canonical"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=86400');
+    res.statusCode = 200;
+    res.end(md);
+    return { props: {} };
+  }
+
+  try {
+    if (res) {
+      setPublicSeoHtmlCache(res);
+      res.setHeader('Vary', 'Accept');
+    }
+  } catch {
+    /* ignore in unit tests */
+  }
+
   return {
     props: {
-      initialCharityEvents: [],
-      initialBarLeagues: [],
+      initialCharityEvents,
+      initialBarLeagues,
     },
   };
 }
@@ -100,7 +133,7 @@ export default function CharityDirectoryPage({
       '@id': 'https://smarter.poker/charity#webpage',
       name: 'Public Charity Poker Fundraisers And Free Bar Poker Leagues',
       description: PAGE_DESC,
-      url: 'https://smarter.poker/charity',
+      url: CANONICAL_URL,
     };
     const itemElements = (Array.isArray(initialCharityEvents) ? initialCharityEvents : [])
       .filter((ev) => ev && ev.slug)
@@ -143,7 +176,8 @@ export default function CharityDirectoryPage({
           content="Browse Public Charity Poker Fundraisers, Nonprofit Casino Galas, And Free Bar Poker Leagues Across All 50 States With Official State Charitable Gaming Guides And Table Sponsorships."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="canonical" href="https://smarter.poker/charity" />
+        <link rel="canonical" href={CANONICAL_URL} />
+        <link rel="alternate" type="text/markdown" href={`${CANONICAL_URL}?format=md`} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

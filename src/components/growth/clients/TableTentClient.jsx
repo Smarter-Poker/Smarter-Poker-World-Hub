@@ -446,7 +446,7 @@ export default function PrintableTableTentPage() {
                       background: '#070b14',
                       color: '#ffffff',
                       padding: '0 10px',
-                      fontSize: '15px',
+                      fontSize: '16px',
                       fontWeight: 800,
                       boxSizing: 'border-box',
                     }}
@@ -475,7 +475,7 @@ export default function PrintableTableTentPage() {
                     background: '#070b14',
                     color: '#ffffff',
                     padding: '0 12px',
-                    fontSize: '15px',
+                    fontSize: '16px',
                     boxSizing: 'border-box',
                   }}
                 />
