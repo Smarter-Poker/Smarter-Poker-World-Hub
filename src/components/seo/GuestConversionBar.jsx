@@ -36,10 +36,11 @@ export function acceptGuestOffer({ offer, spot, currentPath, unlockKey, source, 
       .catch(() => {});
   }
   openQuickSignup({
-    unlockKey,
+    unlockKey: offer.id === 'home-game' ? offer.unlockKey : unlockKey,
+    benefits: offer.benefits,
     eyebrow: eyebrow || 'Free Smarter.Poker Account',
     title: title || offer.line,
-    subtitle: 'Free To Join. Verify Your Phone For 500 Free Diamonds.',
+    subtitle: offer.subtitle || 'Free To Join. Verify Your Phone For 500 Free Diamonds.',
     redirectPath: spot?.redirectPath || offer.redirectPath || currentPath,
     source,
   });
@@ -291,7 +292,7 @@ export default function GuestConversionBar() {
           >
             {contextualCopy}
           </span>
-          {!aiWelcome ? (
+          {!aiWelcome && offer.id !== 'home-game' ? (
             <span className="sd-guest-bar__vip" data-testid="guest-bar-vip-hook">
               + 500 Free Diamonds On Phone Verify
             </span>

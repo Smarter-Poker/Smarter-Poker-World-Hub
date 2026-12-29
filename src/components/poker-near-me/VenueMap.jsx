@@ -180,6 +180,7 @@ export default function VenueMap({
   onSearchBounds = null,
   daylight = false,
   rememberView = false,
+  homeGameDirectory = false,
 }) {
   // A state-only location has no coordinates: it filters the list, it is never a pin.
   const userLocation = mapPoint(requestedUserLocation);
@@ -344,7 +345,8 @@ export default function VenueMap({
       mapOptions: {
         maxBounds: usBounds.pad(0.05),
         maxBoundsViscosity: 1.0,
-        minZoom: 4,
+        // Zoom four crops a coast on phones even after fitBounds.
+        minZoom: homeGameDirectory ? 2 : 4,
         dragging: true,
         tap: true,
         touchZoom: true,
@@ -572,8 +574,10 @@ export default function VenueMap({
       overrideColor: normalizedUniformColor,
       isFavorited,
     });
-    if (signature === renderedSignatureRef.current) return;
-    renderedSignatureRef.current = signature;
+    const renderKey = homeGameDirectory ? JSON.stringify([signature, radiusMiles]) : signature;
+    if (renderKey === renderedSignatureRef.current) return;
+    renderedSignatureRef.current = renderKey;
+    if (homeGameDirectory && (radiusMiles || !drawnVenues.length)) fittedGeographyRef.current = null;
 
     // Clear existing markers
     clusterGroup.clearLayers();
@@ -720,7 +724,7 @@ export default function VenueMap({
           return toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng);
         })
         .filter(Boolean);
-      if (userLatLng) framePoints.push(userLatLng);
+      if (userLatLng && !homeGameDirectory) framePoints.push(userLatLng);
       if (framePoints.length > 0) {
         const resultBounds = L.latLngBounds(framePoints);
         if (resultBounds.isValid()) {
@@ -755,7 +759,7 @@ export default function VenueMap({
   // [VM2 FIX] Added isFavorited and userLocation to deps — missing caused:
   //   - Favorites gold ring never appearing after a favorite action
   //   - Distance/nearest venue not recomputing when GPS location resolves
-  }, [scopedVenues, normalizedUniformColor, mapReady, isFavorited, userLocation, radiusMiles, clusterTourStops, integritySummary]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [homeGameDirectory, scopedVenues, normalizedUniformColor, mapReady, isFavorited, userLocation, radiusMiles, clusterTourStops, integritySummary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update user location marker
   useEffect(() => {
@@ -791,6 +795,17 @@ export default function VenueMap({
   const viewLat = viewCenter?.lat;
   const viewLng = viewCenter?.lng;
   const [cameraMoved, setCameraMoved] = useState(false);
+  const fitHomeGames = () => {
+    const map = mapInstanceRef.current;
+    if (!map || !homeGameDirectory) return;
+    // Never refetch or widen the user's search. Only the eligible redacted
+    // markers already drawn on this map participate in the reset.
+    const points = venuesRef.current.filter(isVenueMapEligible)
+      .map(v => toLeafletLatLng(v.latitude ?? v.lat, v.longitude ?? v.lng)).filter(Boolean);
+    if (!points.length) return;
+    map.invalidateSize({pan:false});
+    map.fitBounds(window.L.latLngBounds(points), {padding:[34,34], maxZoom:12, animate:false});
+  };
   const recenter = () => {
     const map = mapInstanceRef.current;
     if (!map || !viewCenter) return;
@@ -985,6 +1000,7 @@ export default function VenueMap({
         )}
 
         <MapCoverageReadout
+          onFitAll={homeGameDirectory && mapReady && viewportCount < visibleCount ? fitHomeGames : undefined}
           onRecenter={cameraMoved && viewCenter ? recenter : undefined}
           total={visibleCount}
           visible={viewportCount}

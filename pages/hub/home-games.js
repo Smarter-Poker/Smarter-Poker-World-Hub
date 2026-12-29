@@ -975,7 +975,8 @@ export default function HomeGamesPage() {
                                                 venues={sortedVenues}
                                                 userLocation={userLocation}
                                                 hideLegend={true}
-                                                radiusMiles={filters.radius}
+                                                homeGameDirectory
+                                                radiusMiles={userLocation && Number(filters.radius)>0 ? filters.radius : undefined}
                                                 mapEyebrow="Community Game Map"
                                                 mapTitle="Home Games Near You"
                                                 mapDetail={`${sortedVenues.length} Privacy Safe Locations · Exact Addresses Stay Private`}

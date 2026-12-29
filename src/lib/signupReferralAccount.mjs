@@ -1,3 +1,4 @@
+import { homeGameDestination } from './home-games/signupIntent.mjs';
 import { refFromRedirect } from './pendingSignupCodes.mjs';
 import { safeClubArenaPath } from './clubInvite.js';
 const normalizeAdOffer = (raw) => {
@@ -26,14 +27,15 @@ export function signupReferralMetadata(referral) {
 }
 
 export function referralDestination(current, referral) {
+    const game = homeGameDestination(current);
     const club = referral?.kind === 'club' && safeClubArenaPath(referral.joinPath);
     // A referral added at Step 2 moves the player from the no-referral welcome
     // to the offer page: with a referral code, the offer comes first.
     if (referral && typeof current === 'string' && current.split('?')[0] === '/hub/welcome') {
         const headed = new URLSearchParams(current.split('?')[1] || '').get('next');
-        return '/hub/verify-phone?' + new URLSearchParams({ welcome: '1', next: club || headed || '/hub/club-arena/' });
+        return '/hub/verify-phone?' + new URLSearchParams({ welcome: '1', next: game || club || headed || '/hub/club-arena/' });
     }
-    if (!club) return current;
+    if (game || !club) return current;
     if (current?.split('?')[0] === '/hub/verify-phone') {
         const params = new URLSearchParams(current.split('?')[1] || '');
         params.set('next', club);

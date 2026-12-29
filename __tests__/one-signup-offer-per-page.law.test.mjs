@@ -224,3 +224,22 @@ test('the offer says what this page can keep for you, and lands where it says', 
   assert.equal(guestOfferForPath('/hub/diamond-store').id, 'store');
   assert.equal(guestOfferForPath('/about').id, 'default');
 });
+
+test('Home Games guests see paid hosting terms and return to the Commander access check', async () => {
+  for (const width of [390, 1280]) {
+    const page = await mountPage('/hub/home-games', { width });
+    try {
+      assert.doesNotMatch(page.text(), /Host A Home Game Free|500 Free Diamonds/);
+      const host = page.root.findByProps({ 'data-testid': 'guest-bar-signup' });
+      assert.equal(new URL(host.props.href, 'https://smarter.poker').searchParams.get('redirect'), '/hub/commander/home-games?host=1');
+      await page.press((n) => n.props['data-testid'] === 'guest-bar-signup');
+      const [sheet] = page.sheets;
+      assert.equal(sheet.unlockKey, 'home-game-host');
+      assert.equal(sheet.redirectPath, '/hub/commander/home-games?host=1');
+      assert.match(sheet.subtitle, /\$1 For The First Month, Then \$49 Monthly/);
+      assert.match(sheet.benefits.join(' '), /Contact The Host Directly/);
+    } finally {
+      await page.close();
+    }
+  }
+});

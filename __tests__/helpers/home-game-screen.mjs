@@ -30,7 +30,7 @@ export function sourceOf(file) {
   return readFileSync(path.join(ROOT, file), 'utf8');
 }
 
-const REAL = /^src\/lib\/home-games\/[\w-]+\.(mjs|js)$|^src\/components\/home-games\/(listenToLineup|usePokerNights)\.js$|^src\/lib\/security\/[\w-]+\.mjs$/;
+const REAL = /^src\/lib\/commanderPlans\.mjs$|^src\/lib\/home-games\/[\w-]+\.(mjs|js)$|^src\/components\/home-games\/(listenToLineup|usePokerNights)\.js$|^src\/lib\/security\/[\w-]+\.mjs$/;
 
 /** The world around a screen. `server(request)` answers every read and write. */
 export function world({ server = () => ({ status: 200, body: {} }), user = 'ana', search = '' } = {}) {

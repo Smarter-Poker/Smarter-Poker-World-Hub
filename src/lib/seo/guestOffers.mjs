@@ -1,3 +1,4 @@
+import { HOME_GAME_BENEFITS, HOME_GAME_HOST, HOME_GAME_PRICE } from '../home-games/signupIntent.mjs';
 /**
  * The one place that decides which signup offer a signed-out visitor sees.
  *
@@ -167,10 +168,12 @@ const OFFERS = [
   {
     id: 'home-game',
     match: /home-(?:poker-)?games?(?:-|\/|$)/,
-    line: 'Set Up Your Next Home Game With A Free Account',
-    cta: 'Host A Home Game Free',
-    unlockKey: 'engaged-seo',
-    redirectPath: '/hub/home-games',
+    line: 'Plan Your Next Home Game With Club Commander',
+    cta: 'Host A Home Game',
+    unlockKey: 'home-game-host',
+    subtitle: HOME_GAME_PRICE,
+    benefits: HOME_GAME_BENEFITS,
+    redirectPath: HOME_GAME_HOST,
   },
   {
     id: 'bankroll',

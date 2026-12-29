@@ -31,7 +31,7 @@ export const HUB_PAGE_SUMMARIES = {
   'home-games': {
     heading: 'About Home Games On Smarter Poker',
     lead:
-      'Home Games Is The Smarter Poker Directory Of Private Home Poker Games. Find Games Near You By State And City, See The Stakes, Format And Schedule A Host Has Published, Ask To Join, And Host Your Own Game With A Public Page Players Can Find. Home Games Are Free To List And Free To Join: Smarter Poker Takes No Rake And Handles No Money.',
+      'Home Games Is The Smarter Poker Directory Of Private Home Poker Games. Find Games Near You By State And City, See The Stakes, Format And Schedule A Host Has Published, Ask To Join, And Host Your Own Game With A Public Page Players Can Find. Browsing Is Free. Hosting Requires A Club Commander Plan. Contact The Host Directly For The Address.',
     links: [
       { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby', text: 'Live Poker Rooms, Card Rooms And Casinos By State And City.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Take The Game Online In A Private Club With Chips And Hand Histories.' },
@@ -356,7 +356,7 @@ export const HUB_PAGE_SUMMARIES = {
   'commander-home-games': {
     heading: 'About Home Games On Club Commander',
     lead:
-      'Recurring Private Games Run On The Same Rails As A Card Room: An Invite List, Reserved Seats Up To The Table Limit, A Waitlist When The Table Is Full, And A Schedule Of The Games Coming Up. A Host Publishes The Stakes, Format And Schedule Once, And Players Join From Their Phones Instead Of A Group Chat. Hosting Is Free, And Smarter Poker Takes No Rake And Handles No Money.',
+      'Recurring Private Games Run On The Same Rails As A Card Room: An Invite List, Reserved Seats Up To The Table Limit, A Waitlist When The Table Is Full, And A Schedule Of The Games Coming Up. A Host Publishes The Stakes, Format And Schedule Once, And Players Join From Their Phones Instead Of A Group Chat. A Player Account Is Free. Hosting Requires A Club Commander Plan. Players Contact The Host Directly For The Address.',
     links: [
       { name: 'Home Games Directory', href: '/hub/home-games', text: 'Find A Public Home Game Near You By State And City.' },
       { name: 'Live Poker Rooms', href: '/hub/commander/venues', text: 'Venues Running The Same Software For Their Public Games.' },
