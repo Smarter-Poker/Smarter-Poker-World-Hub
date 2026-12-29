@@ -257,3 +257,26 @@ test('public catalog excludes hidden garments and unlisted swatches before count
   assert.equal(item.variants[0].color, 'Classic - Black');
   assert.equal(item.stock, 1);
 });
+
+test('direct product pages filter colors before checking stock even with an active retired shade', async () => {
+  const source = await readFile(new URL('../pages/hub/merch-store/[productId].js', import.meta.url), 'utf8');
+  const bindings = source.match(/import \{ ([^}]+) \} from '[^']+signatureMerch\.mjs'/)[1].split(', ');
+  const id = 'graphic-tee-r01';
+  const item = { id, has_variants: true, price_usd: 39 };
+  const rows = [{ color: 'Classic - Navy', stock: 0 }, { color: 'Classic - Mint', stock: 4 }];
+  const catalogProduct = runInNewContext(source.slice(source.indexOf('async function catalogProduct('),
+    source.indexOf('async function boundedCatalogProduct(')) + '\ncatalogProduct', {
+    ...Object.fromEntries(bindings.map(name => [name, signatureMerch[name]])),
+    process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'test' } },
+    serviceRoleKeyOrNull: () => 'test',
+    createServerClient: () => ({ from: () => ({
+      select() { return this; }, eq() { return this; }, order() { return this; },
+      abortSignal() { return this; }, maybeSingle() { return { data: item }; }, data: rows,
+    }) }),
+    resolveReviewedMerchArt: () => ({}), publicGallery: () => [],
+  });
+  const result = await catalogProduct(id);
+  assert.equal(result.variants.length, 1);
+  assert.equal(result.variants[0].color, 'Classic - Navy');
+  assert.equal(result.inStock, false);
+});

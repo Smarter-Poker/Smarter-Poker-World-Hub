@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
 import MerchStore from '../../../src/components/store/MerchStore';
-import { alternateMerchPhoto, approvedMerchById, signatureMerch } from '../../../src/data/signatureMerch.mjs';
+import { alternateMerchPhoto, approvedMerchById, isStoreOption, signatureMerch } from '../../../src/data/signatureMerch.mjs';
 import { useAuthUser } from '../../../src/lib/authUtils';
 import { resolveReviewedMerchArt } from '../../../src/lib/store/merchProductArt';
 import { createClient as createServerClient } from '../../../src/lib/supabaseServerClient';
