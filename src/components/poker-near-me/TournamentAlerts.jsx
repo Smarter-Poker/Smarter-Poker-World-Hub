@@ -4,6 +4,7 @@
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getRegistration, enablePush as enrollDevice } from '../../lib/push-client';
+import { alertDates, loadAlertSchedule } from '../../lib/poker-near-me/alertSchedule.mjs';
 import { alertGameMatches, calendarLinkForMatch, upcomingAlertMatches } from '../../lib/poker-near-me/alertWindow.mjs';
 import { milesFrom } from '../../lib/poker-near-me/localDiscovery.mjs';
 import { showTournamentMatch, withinAlertRadius } from '../../lib/poker-near-me/showTournamentMatch.mjs';
@@ -179,7 +180,7 @@ export default function TournamentAlerts(props) {
     return <AccountAlerts key={props.userId || 'guest'} {...props} />;
 }
 
-function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
+function AccountAlerts({ searchRadius, onSearchRadiusChange, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
     // Initialize identically on server and client to avoid SSR hydration mismatches,
     // then load saved device preferences and sync from the server after mount.
     const [prefs, setPrefs] = useState(DEFAULT_ALERT_PREFS);
@@ -312,13 +313,34 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
     }, [account]);
     const [previewTime, setPreviewTime] = useState(Date.now);
     useEffect(() => {
-        if (!loaded || !prefs.enabled || !dailyTournaments.length || typeof document === 'undefined') return;
+        if (!loaded || !prefs.enabled || typeof document === 'undefined') return;
         const tick = () => { if (!document.hidden) setPreviewTime(Date.now()); };
         tick();
         const timer = setInterval(tick, 30000);
         document.addEventListener('visibilitychange', tick);
         return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
-    }, [loaded, prefs.enabled, dailyTournaments]);
+    }, [loaded, prefs.enabled]);
+    const [schedule, setSchedule] = useState(null);
+    const [retry, setRetry] = useState(0);
+    const radius = Number(searchRadius ?? prefs.distanceMi);
+    const lat = center?.lat;
+    const lng = center?.lng;
+    const dates = useMemo(() => alertDates(previewTime).join(','), [previewTime]);
+    const scheduleKey = loaded && prefs.enabled && center
+        ? JSON.stringify([lat,lng,radius,dates,retry]) : null;
+    useEffect(() => {
+        if (!scheduleKey) { setSchedule(null); return; }
+        let current = true;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+        loadAlertSchedule(lat,lng,radius,dates.split(','),controller.signal)
+            .then(rows => { if (current) setSchedule({key:scheduleKey,rows}); })
+            .catch(() => { if (current) setSchedule({key:scheduleKey,failed:true}); })
+            .finally(() => clearTimeout(timeout));
+        return () => { current=false; clearTimeout(timeout); controller.abort(); };
+    }, [scheduleKey,lat,lng,radius,dates]);
+    const currentSchedule = scheduleKey && schedule?.key === scheduleKey ? schedule : null;
+    const dailyTournaments = currentSchedule?.rows ?? EMPTY_LIST;
     // Keep the rendered list and the notification tied to the same area.
     // Waiting for an effect here briefly exposed rows from the previous radius.
     const matches = useMemo(() => {
@@ -595,10 +617,18 @@ function AccountAlerts({ searchRadius, onSearchRadiusChange, dailyTournaments = 
                 </div>
             )}
 
+            {loaded && prefs.enabled && center && currentSchedule && (
+                <button type="button" className="ta-setup-toggle" onClick={() => setRetry(n => n + 1)}>
+                    <PokerNearMeConsoleIcon name="alert" />
+                    {currentSchedule.failed ? 'Retry Preview' : 'Refresh Preview'}
+                </button>
+            )}
             {loaded && prefs.enabled && matches.length === 0 && (
                 <div className="ta-no-matches">
                     <PokerNearMeConsoleIcon name="search" className="pnm-console-tool__state-icon" />
                     <p>{!center ? 'Choose A Search Area To Preview Matches.'
+                        : !currentSchedule ? 'Checking The Next 24 Hours…'
+                        : currentSchedule.failed ? 'Could Not Load The Full Schedule.'
                         : dailyTournaments.length === 0 ? 'No Schedule Available To Preview.'
                         : 'No Tournaments Match Your Current Preferences.'}</p>
                     {center && <p className="ta-no-matches__hint">

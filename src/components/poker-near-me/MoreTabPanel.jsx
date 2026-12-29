@@ -205,7 +205,6 @@ export default function MoreTabPanel({
                     )}
                     <TournamentAlerts
                         searchRadius={searchRadius} onSearchRadiusChange={onSearchRadiusChange}
-                        dailyTournaments={dailyTournaments}
                         venues={effectiveVenues}
                         userId={userId}
                         authToken={authToken}

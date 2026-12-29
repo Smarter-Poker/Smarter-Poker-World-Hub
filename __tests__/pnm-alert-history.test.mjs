@@ -101,6 +101,9 @@ test('history uses the authenticated account on every query and never treats a b
 test('real Alerts component limits history to its account, explains distance and clears old matches on radius change',async()=>{
     let reads=0, owner='me';
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
+        'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[{id:528,venue_id:12,tournament_name:'Deepstack',buy_in:60,
+            timezone:'Etc/UTC',event_date:new Date(Date.now()+3600000).toISOString().slice(0,10),
+            start_time:new Date(Date.now()+3600000).toISOString().slice(11,16)}]},
         react:React,authUtils:{getFreshAccessToken:async()=>'session'},
         'alertWindow.mjs':windowRules,'tournamentValue.mjs':value,'normalize-game':games,
         'showTournamentMatch.mjs':foreground,'localDiscovery.mjs':discovery,
@@ -120,9 +123,6 @@ test('real Alerts component limits history to its account, explains distance and
         }});
     const element=(radius,userId='me')=>React.createElement(Alerts,{
         userId,authToken:'session',userLocation:{lat:41,lng:-87},searchRadius:radius,
-        dailyTournaments:[{id:528,venue_id:12,tournament_name:'Deepstack',buy_in:60,
-            timezone:'Etc/UTC',event_date:new Date(Date.now()+3600000).toISOString().slice(0,10),
-            start_time:new Date(Date.now()+3600000).toISOString().slice(11,16)}],
         venues:[{id:12,latitude:41.25,longitude:-87}],
     });
     let tree;
@@ -155,6 +155,7 @@ test('a delayed preference read cannot put the digest back on yesterday’s radi
     const data=new Promise(resolve=>{resolveRead=resolve;});
     const events=new EventTarget();
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
+        'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
         react:React,authUtils:{getFreshAccessToken:async()=>'session'},
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null},
     },{window:events,localStorage:{getItem:()=>null,setItem(){}},

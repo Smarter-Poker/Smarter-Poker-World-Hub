@@ -71,6 +71,7 @@ test('signed-in Alerts waits for enrollment and confirmed save, restores without
     const calls=[];
     let row=null,ok=false, registered=false;
     const Alerts=load('src/components/poker-near-me/TournamentAlerts.jsx',{
+        'alertSchedule.mjs':{alertDates:()=>['2026-12-28'],loadAlertSchedule:async()=>[]},
         react:React, 'push-client':{enablePush:async()=>({ok:registered})},
         authUtils:{getFreshAccessToken:async()=>'session'},
         PokerNearMeConsole:{PokerNearMePanelShell:'section',PokerNearMeConsoleIcon:()=>null}
