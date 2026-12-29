@@ -26,9 +26,10 @@ export default function ReviewConfidence({owner,lang}) {
   },[owner,lang]);
   if (!plan?.nextAt) return null;
   const date = new Date(plan.nextAt);
+  const empty = es ? 'Sin respuestas' : 'No Answers Yet';
   const metrics = [
-    [es ? 'Aciertos con confianza' : 'Confident And Correct',plan.sure ? plan.right+'/'+plan.sure : '—'],
-    [es ? 'Aciertos con dudas' : 'Unsure And Correct',plan.unsure ? plan.unsureRight+'/'+plan.unsure : '—'],
+    [es ? 'Aciertos con confianza' : 'Confident And Correct',plan.sure ? plan.right+'/'+plan.sure : empty],
+    [es ? 'Aciertos con dudas' : 'Unsure And Correct',plan.unsure ? plan.unsureRight+'/'+plan.unsure : empty],
     [es ? 'Errores con confianza' : 'Confident Misses',plan.confidentMisses],
     [es ? 'Para repasar' : 'Due Now',plan.due],
   ];
