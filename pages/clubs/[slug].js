@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import GameAlertSubscribeWidget from '../../src/components/clubs/GameAlertSubscribeWidget';
 import { getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { usePrefersReducedMotion } from '../../src/hooks/usePrefersReducedMotion';
 import { createClient } from '../../src/lib/supabaseServerClient.js';
@@ -729,6 +730,14 @@ export default function PublicLiveClubMicrositePage({ venue, snapshot, featuredS
             </div>
           )}
         </section>
+
+        {/* Player-Facing "Alert Me When This Game Runs" Widget (P7-19) */}
+        <GameAlertSubscribeWidget
+          venueId={venue.id}
+          venueName={venue.name}
+          cashTables={cashTables}
+          regularStakes={venue.stakes_cash}
+        />
 
         {/* Live Tournament Clocks & Daily Schedule */}
         <section
