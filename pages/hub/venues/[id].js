@@ -1331,6 +1331,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     }
   }, [routeId, initialVenue?.id, liveVenue, error, isGone]);
   const venue = liveVenue || offlineFallback?.data || null;
+  const shareUrl = publicVenueShareUrl(venue);
   // Canonical database venue ID used by every sub-API and child widget on the page.
   // Never pass a raw URL slug ("bellagio-poker-room") into integer-keyed sub-APIs.
   const id = venue?.id != null
@@ -2180,7 +2181,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     });
   };
 
-  const shareUrl = publicVenueShareUrl(venue);
   var handleShare = async function () {
     if (!shareUrl) return;
     try {
