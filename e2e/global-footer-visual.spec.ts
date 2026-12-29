@@ -5,7 +5,7 @@ import footerRegistry from '../src/config/world-footer-navigation.json';
 import { signatureMerch } from '../src/data/signatureMerch.mjs';
 import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
 import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.mjs';
-import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
+import { budgetWindowDates, weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 import { localHttpsTest } from './fixtures/loopbackHttps';
 
@@ -140,7 +140,7 @@ const reachableRouteOverrides: Record<string, string> = {
   // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
   // "sample" is not a tournament intent, so the page 404s before the footer
-  // is painted. Illinois under $100 is a live page with that footer.
+  // is painted. The running test resolves a qualifying state from the inventory.
   '/hub/poker-near-me/in/[state]/tournaments/[intent]': '/hub/poker-near-me/in/il/tournaments/under-100',
   // oak-lawn has no weekend tournament page, so the generic city sample 404s.
   // Las Vegas does, and it renders the Poker Near Me footer.
@@ -204,13 +204,10 @@ async function playerFooterSample(request: APIRequestContext): Promise<string> {
 
 const CITY_WEEKEND_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/[city]/this-weekend';
 
-/** Pick a city route that the same live tournament inventory says currently exists. */
-async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
-  complete: boolean;
-  path: string | null;
-}> {
-  const dates = weekendWindowDates();
-  const results = await Promise.all(dates.map(async (date) => {
+const STATE_BUDGET_SOURCE_ROUTE = '/hub/poker-near-me/in/[state]/tournaments/[intent]';
+
+async function tournamentDays(request: APIRequestContext, dates: string[]) {
+  return Promise.all(dates.map(async (date) => {
     const response = await request.get(`/api/poker/daily-tournaments?exact_date=${encodeURIComponent(date)}`, {
       failOnStatusCode: false,
       timeout: 30_000,
@@ -221,6 +218,28 @@ async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
       rows: Array.isArray(payload?.tournaments) ? payload.tournaments : [],
     };
   }));
+}
+
+/** Illinois is not guaranteed to have qualifying games in every seven-day window. */
+async function stateBudgetFooterSample(request: APIRequestContext): Promise<string> {
+  const budgetDates = budgetWindowDates().filter((date): date is string => Boolean(date));
+  const results = await tournamentDays(request, budgetDates);
+  expect(results.every(result => result.ok), 'Budget sample requires complete live inventory').toBe(true);
+  const page = tournamentIntentInventory(results.flatMap(result => result.rows), {
+    budgetDates, weekendDates: [],
+  }).filter(entry => entry.intent === 'under-100' && !entry.city)
+    .sort((a, b) => b.count - a.count)[0];
+  if (!page?.path) throw new Error('No eligible under-100 state to verify the footer');
+  return page.path;
+}
+
+/** Pick a city route that the same live tournament inventory says currently exists. */
+async function cityWeekendFooterSample(request: APIRequestContext): Promise<{
+  complete: boolean;
+  path: string | null;
+}> {
+  const dates = weekendWindowDates();
+  const results = await tournamentDays(request, dates);
   if (results.length === 0 || results.some((result) => !result.ok)) {
     return { complete: false, path: null };
   }
@@ -539,6 +558,7 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     const watchRoute = await watchFooterSample(request);
     const channelRoute = await channelFooterSample(request);
     const playerRoute = await playerFooterSample(request);
+    const budgetRoute = await stateBudgetFooterSample(request);
     const cityWeekendSample = await cityWeekendFooterSample(request);
     const newsArchivePageRoute = await archivePageFooterSample(request, '/hub/news/archive');
     const videoArchivePageRoute = await archivePageFooterSample(request, '/hub/video-library/archive');
@@ -546,7 +566,8 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
       const batch = routeMatrix.slice(offset, offset + 8);
       await Promise.all(
         batch.map(async ({ sourceRoute, reachableRoute, world }) => {
-          const sampledRoute = sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && cityWeekendSample.path
+          const sampledRoute = sourceRoute === STATE_BUDGET_SOURCE_ROUTE ? budgetRoute
+            : sourceRoute === CITY_WEEKEND_SOURCE_ROUTE && cityWeekendSample.path
             ? cityWeekendSample.path
             : sourceRoute === NEWS_ARCHIVE_PAGE_SOURCE_ROUTE
               ? newsArchivePageRoute
@@ -559,6 +580,9 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
             timeout: 30_000,
           });
           expect(response.status(), `${sourceRoute} returned a server error`).toBeLessThan(500);
+          if (sourceRoute === STATE_BUDGET_SOURCE_ROUTE) {
+            expect(response.status(), budgetRoute).toBe(200);
+          }
           if (sourceRoute === '/hub/merch-store/[productId]') {
             expect(response.status(), `${sampledRoute} must be an approved detail page`).toBe(200);
           }
