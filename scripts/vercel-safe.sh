@@ -49,6 +49,29 @@ if [[ $1 == env && ${2:-} == run ]]; then
     echo "Usage: vercel-safe.sh env run [-e environment] [--git-branch branch] -- command" >&2
     exit 2
   fi
+  # Vercel's native CLI can dispatch a bare "node" child back to itself,
+  # interpreting its script argument as a deploy path. Bind the actual
+  # runtime before handing the command to the provider.
+  provider_args=()
+  while [[ $1 != -- ]]; do
+    provider_args+=("$1" "$2")
+    shift 2
+  done
+  shift
+  if [[ $1 == node ]]; then
+    node_bin="$(type -P node || true)"
+    if [[ $node_bin != /* || ! -x $node_bin || $node_bin -ef "$(type -P vercel)" ]]; then
+      echo "vercel-safe: an independent absolute Node executable is required" >&2
+      exit 2
+    fi
+    shift
+    set -- "$node_bin" "$@"
+  fi
+  if (( ${#provider_args[@]} )); then
+    set -- "${provider_args[@]}" -- "$@"
+  else
+    set -- -- "$@"
+  fi
   exec vercel env run --project prj_op66GkZyZcygXQKm76iyycfVFAQx \
     --scope smarter-poker --non-interactive "$@"
 fi

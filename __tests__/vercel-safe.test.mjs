@@ -20,14 +20,25 @@ test('World Hub verification from an unlinked directory never provisions a proje
   const run = (...args) => spawnSync('bash', [helper, ...args], {
     cwd: dir, encoding: 'utf8', env: { HOME: dir, PATH: dir + ':/usr/bin:/bin' },
   });
+  const node = join(dir, 'node');
+  writeFileSync(node, '#!/bin/sh\nexit 1\n');
+  chmodSync(node, 0o700);
   const child = ['--', 'node', 'check receipt.mjs', '--project', 'child'];
   const check = run('env', 'run', '-e', 'production', ...child);
   assert.equal(check.status, 0, check.stderr);
   assert.deepEqual(check.stdout.trim().split('\n'), [
     'env', 'run', '--project', 'prj_op66GkZyZcygXQKm76iyycfVFAQx',
-    '--scope', 'smarter-poker', '--non-interactive', '-e', 'production', ...child,
+    '--scope', 'smarter-poker', '--non-interactive', '-e', 'production', '--', node, ...child.slice(2),
   ]);
   assert.equal(run('env', 'run', '--', 'true').status, 0);
+  assert.deepEqual(run('env', 'run', '--', 'node', '--version').stdout.trim().split('\n').slice(-3), ['--', node, '--version']);
+  assert.deepEqual(run('env', 'run', '--', 'other', 'node').stdout.trim().split('\n').slice(-3), ['--', 'other', 'node']);
+  rmSync(node);
+  const noNode = spawnSync('/bin/bash', [helper, 'env', 'run', '--', 'node', 'check.mjs'], {
+    cwd:dir, encoding:'utf8', env:{ HOME:dir, PATH:dir },
+  });
+  assert.equal(noNode.status,2);
+  assert.equal(noNode.stdout,'');
   assert.equal(existsSync(join(dir, '.vercel')), false);
   for (const args of [
     [], ['--yes'], ['env', 'run', '-e', '--project', ...child], ['link', '--yes'], ['project', 'add', 'scratch'], ['env', 'run', '--project=other', ...child],
