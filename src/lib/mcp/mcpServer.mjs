@@ -8933,7 +8933,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           weeklyLeagueGuide: `${base}/club-commander/weekly-home-poker-league-points-and-standings`,
           homeGameRulebook: `${base}/club-commander/home-game-poker-rules-and-variants`,
           homeGameBenchmark2027: `${base}/club-commander/2027-home-game-benchmark`,
-          benchmark2027DatasetApi: `${base}/api/datasets/home-games-2027.json`,
+          benchmark2027DatasetApi: `${base}/api/ai/home-games?dataset=2027`,
           nonprofitFundraisers: `${base}/club-commander/nonprofit-and-community-poker-fundraisers`,
           bountyAndReentryGuide: `${base}/club-commander/home-game-bounty-and-reentry-tournaments`,
           rssFeed: `${base}/api/feeds/home-games.xml`,
@@ -8961,8 +8961,6 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         international: {
           es: `${base}/es/juegos-poker-caseros`,
           pt: `${base}/pt/jogos-poker-caseiros`,
-          fr: `${base}/fr/parties-poker-maison`,
-          de: `${base}/de/poker-heimspiele`,
         },
       };
       return {

@@ -86,8 +86,6 @@ export const PRIORITY_EDGE_URLS = [
   '/club-commander/home-game-bounty-and-reentry-tournaments',
   '/es/juegos-poker-caseros',
   '/pt/jogos-poker-caseiros',
-  '/fr/parties-poker-maison',
-  '/de/poker-heimspiele',
   '/features/home-poker-games',
   '/compare/best-poker-home-game-apps',
   '/compare/smarter-poker-vs-chips-of-fury',

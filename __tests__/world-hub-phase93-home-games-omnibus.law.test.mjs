@@ -86,9 +86,9 @@ test('Phase 93: 81 MCP tools parity including draw_home_game_seats RPC and updat
     params: { name: 'get_home_game_host_kit', arguments: {} },
   });
   const kit = JSON.parse(kitRpc.result.content[0].text);
-  assert.ok(kit.urls.benchmark2027DatasetApi.endsWith('/api/datasets/home-games-2027.json'));
-  assert.ok(kit.international.fr.endsWith('/fr/parties-poker-maison'));
-  assert.ok(kit.international.de.endsWith('/de/poker-heimspiele'));
+  assert.ok(kit.urls.benchmark2027DatasetApi.endsWith('/api/ai/home-games?dataset=2027'));
+  assert.ok(kit.international.es.endsWith('/es/juegos-poker-caseros'));
+  assert.ok(kit.international.pt.endsWith('/pt/jogos-poker-caseiros'));
 });
 
 test('Phase 93: 34/34 Club Commander catalog parity + 30-item RSS/JSON feed + zero-drift audit sync', () => {
@@ -118,13 +118,11 @@ test('Phase 93: 34/34 Club Commander catalog parity + 30-item RSS/JSON feed + ze
   assert.equal(HOME_GAMES_FEED_ITEMS.length, 30);
 });
 
-test('Phase 93: FR/DE 5-language hrefLang reciprocity, Dataset API, and UI/GEO upgrades', () => {
+test('Phase 93: ES/PT JSON Feed 1.1, Dataset API, and UI/GEO upgrades (0 new routes)', () => {
   const es = read('pages/es/juegos-poker-caseros.js');
   const pt = read('pages/pt/jogos-poker-caseiros.js');
-  const fr = read('pages/fr/parties-poker-maison.js');
-  const de = read('pages/de/poker-heimspiele.js');
-  for (const [label, src] of [['es', es], ['pt', pt], ['fr', fr], ['de', de]]) {
-    for (const lang of ['es', 'pt', 'fr', 'de', 'en', 'x-default']) {
+  for (const [label, src] of [['es', es], ['pt', pt]]) {
+    for (const lang of ['es', 'pt', 'en', 'x-default']) {
       assert.ok(src.includes(`hrefLang="${lang}"`), `${label} page missing hrefLang="${lang}"`);
     }
     assert.ok(src.includes('type="application/feed+json"'), `${label} page missing JSON Feed 1.1 link`);
@@ -153,9 +151,9 @@ test('Phase 93: FR/DE 5-language hrefLang reciprocity, Dataset API, and UI/GEO u
 
   const slugPage = read('pages/club-commander/[slug].js');
   assert.ok(slugPage.includes("page.slug === '2027-home-game-benchmark'"));
-  assert.ok(slugPage.includes('/api/datasets/home-games-2027.json'));
+  assert.ok(slugPage.includes('/api/ai/home-games?dataset=2027'));
 
-  const datasetApi = read('pages/api/datasets/home-games-2027.json.js');
-  assert.ok(datasetApi.includes('applyRateLimit'));
-  assert.equal(datasetApi.includes('Access-Control-Allow-Origin'), false);
+  const aiHg = read('pages/api/ai/home-games.js');
+  assert.ok(aiHg.includes("String(req.query?.dataset || '') === '2027'"));
+  assert.ok(aiHg.includes('formatBenchmark2027Csv'));
 });

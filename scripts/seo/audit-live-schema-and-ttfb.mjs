@@ -63,8 +63,6 @@ export const CANARY_URLS = [
   '/club-commander/home-game-bounty-and-reentry-tournaments',
   '/es/juegos-poker-caseros',
   '/pt/jogos-poker-caseiros',
-  '/fr/parties-poker-maison',
-  '/de/poker-heimspiele',
   '/features/home-poker-games',
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',

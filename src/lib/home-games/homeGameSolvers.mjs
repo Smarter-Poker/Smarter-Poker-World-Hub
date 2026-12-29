@@ -507,7 +507,7 @@ export const HOME_GAMES_BENCHMARK_2027_DATASET = {
   publisher: 'Smarter.Poker',
   license: 'https://creativecommons.org/licenses/by/4.0/',
   canonicalUrl: `${SITE}/club-commander/2027-home-game-benchmark`,
-  apiUrl: `${SITE}/api/datasets/home-games-2027.json`,
+  apiUrl: `${SITE}/api/ai/home-games?dataset=2027`,
   metrics: [
     {
       category: 'Single-Table MTT Structure',

@@ -122,12 +122,8 @@ const PHASE59_PROBES = [
   { path: '/club-commander/home-game-bounty-and-reentry-tournaments.md', type: 'text/markdown' },
   { path: '/es/juegos-poker-caseros.md', type: 'text/markdown' },
   { path: '/pt/jogos-poker-caseiros.md', type: 'text/markdown' },
-  { path: '/fr/parties-poker-maison', type: 'text/html' },
-  { path: '/fr/parties-poker-maison?format=md', type: 'text/markdown' },
-  { path: '/de/poker-heimspiele', type: 'text/html' },
-  { path: '/de/poker-heimspiele?format=md', type: 'text/markdown' },
-  { path: '/api/datasets/home-games-2027.json', type: 'application/json' },
-  { path: '/api/datasets/home-games-2027.json?format=csv', type: 'text/csv' },
+  { path: '/api/ai/home-games?dataset=2027', type: 'application/json' },
+  { path: '/api/ai/home-games?dataset=2027&format=csv', type: 'text/csv' },
   { path: '/api/feeds/home-games.xml', type: 'application/rss+xml' },
   { path: '/api/feeds/home-games.json', type: 'application/feed+json' },
   { path: '/es/juegos-poker-caseros', type: 'text/html' },
@@ -327,16 +323,8 @@ async function main() {
   }
   const esHtml = await (await fetch(`${BASE_URL}/es/juegos-poker-caseros`)).text();
   const ptHtml = await (await fetch(`${BASE_URL}/pt/jogos-poker-caseiros`)).text();
-  const frHtml = await (await fetch(`${BASE_URL}/fr/parties-poker-maison`)).text();
-  const deHtml = await (await fetch(`${BASE_URL}/de/poker-heimspiele`)).text();
-  if (
-    !/hreflang="pt"/i.test(esHtml) ||
-    !/hreflang="fr"/i.test(esHtml) ||
-    !/hreflang="es"/i.test(ptHtml) ||
-    !/hreflang="de"/i.test(frHtml) ||
-    !/hreflang="fr"/i.test(deHtml)
-  ) {
-    console.error('[full-live-audit] FAIL ES/PT/FR/DE 5-language hreflang reciprocity check');
+  if (!/hreflang="pt"/i.test(esHtml) || !/hreflang="es"/i.test(ptHtml)) {
+    console.error('[full-live-audit] FAIL ES/PT hreflang reciprocity check');
     process.exit(1);
   }
   const aiHgRes = await fetch(`${BASE_URL}/api/ai/home-games`);

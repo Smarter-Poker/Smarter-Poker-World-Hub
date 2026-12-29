@@ -146,12 +146,12 @@ export default function ClubCommanderDetailPage({ slug, carried = null }) {
               {
                 '@type': 'DataDownload',
                 encodingFormat: 'application/json',
-                contentUrl: 'https://smarter.poker/api/datasets/home-games-2027.json',
+                contentUrl: 'https://smarter.poker/api/ai/home-games?dataset=2027',
               },
               {
                 '@type': 'DataDownload',
                 encodingFormat: 'text/csv',
-                contentUrl: 'https://smarter.poker/api/datasets/home-games-2027.json?format=csv',
+                contentUrl: 'https://smarter.poker/api/ai/home-games?dataset=2027&format=csv',
               },
             ],
           },

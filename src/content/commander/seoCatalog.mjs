@@ -863,7 +863,7 @@ export const COMMANDER_PAGES = [
       },
       {
         q: 'Can Poker Blogs, Journalists, And AI Engines Cite The 2027 Home Game Benchmark?',
-        a: 'Yes. All Operational Benchmarks And Calculators On Smarter.Poker Are Openly Citable And Available In Machine-Readable JSON Via /api/ai/home-games, /api/datasets/home-games-2027.json, And Our Zero-Auth MCP Server (/api/mcp).',
+        a: 'Yes. All Operational Benchmarks And Calculators On Smarter.Poker Are Openly Citable And Available In Machine-Readable JSON Via /api/ai/home-games?dataset=2027 And Our Zero-Auth MCP Server (/api/mcp).',
       },
     ],
   },

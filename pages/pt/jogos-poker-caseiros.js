@@ -85,8 +85,6 @@ export default function PtHomeGamesPage() {
       <Head>
         <link rel="alternate" hrefLang="pt" href={PAGE_URL} />
         <link rel="alternate" hrefLang="es" href="https://smarter.poker/es/juegos-poker-caseros" />
-        <link rel="alternate" hrefLang="fr" href="https://smarter.poker/fr/parties-poker-maison" />
-        <link rel="alternate" hrefLang="de" href="https://smarter.poker/de/poker-heimspiele" />
         <link rel="alternate" hrefLang="en" href="https://smarter.poker/features/home-poker-games" />
         <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/features/home-poker-games" />
         <link
