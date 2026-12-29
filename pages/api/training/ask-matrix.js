@@ -122,7 +122,7 @@ export default async function handler(req, res) {
 
     let query = supabase
       .from('solved_spots_gold')
-      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status, audited_at')
+      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, manifest_checksum, solver_version, machine_id, quality_status, audited_at')
       .eq('quality_status', 'validated')
       .limit(1);
 
