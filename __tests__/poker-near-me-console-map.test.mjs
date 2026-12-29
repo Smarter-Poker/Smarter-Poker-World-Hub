@@ -837,3 +837,18 @@ test('Home Games can reframe only eligible public points after a phone pan',asyn
   run(mapRef,true,...args)();
   assert.deepEqual(fits,[[[42,-88],[36,-115]]]);
 });
+
+test('a nearby ZIP center cannot take the first tap on an overlapping room pin', async () => {
+  for (const [file, expected] of [['VenueMap.jsx', 2], ['VenueMapPanel.jsx', 1]]) {
+    const js = await source('src/components/poker-near-me/' + file);
+    const markers = [...js.matchAll(/userMarkerRef\.current = L\.marker\([^,]+, \{([^}]+)\}/g)];
+    assert.equal(markers.length, expected, file);
+    for (const [, options] of markers) {
+      const offset = Number(options.match(/zIndexOffset:\s*(-?\d+)/)?.[1]);
+      // Leaflet adds the projected y coordinate. Even 40px lower (the full
+      // location icon height), the center must sit below ordinary venues.
+      assert.ok(40 + offset < 0, file);
+      assert.match(options, /keyboard: true/);
+    }
+  }
+});
