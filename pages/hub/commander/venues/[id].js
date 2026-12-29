@@ -4,6 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
@@ -27,11 +28,15 @@ import {
   buildPrepaidTimeServicePayload,
 } from '../../../../src/lib/commander/prepaidTimeTopUpHelpers';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
-import ExpressDoorPassModal from '../../../../src/components/commander/ExpressDoorPassModal';
 import CalendarSubscribeButton from '../../../../src/components/commander/CalendarSubscribeButton';
 import LeagueCareerHallOfFamePanel from '../../../../src/components/commander/LeagueCareerHallOfFamePanel';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { normalizeActiveVenueYield } from '../../../../src/lib/commander/activeYieldUtils';
+
+const ExpressDoorPassModal = dynamic(
+  () => import('../../../../src/components/commander/ExpressDoorPassModal'),
+  { ssr: false }
+);
 
 const VENUE_WAIT_ALIASES = {
   nlhe: 'nlh',

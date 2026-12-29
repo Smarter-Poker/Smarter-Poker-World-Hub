@@ -83,10 +83,11 @@ export default function InSeatServiceAndTransferPanel({
     return undefined;
   }, []);
 
-  // Tick every 15s while open so 5-minute presence token expiry stays accurate
+  // Tick every 15s while open & visible so 5-minute presence token expiry stays accurate
   useEffect(() => {
     if (!expanded) return undefined;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setNowMs(Date.now());
     }, 15_000);
     return () => clearInterval(timer);
@@ -178,7 +179,21 @@ export default function InSeatServiceAndTransferPanel({
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void refreshLiveState();
     }, 20_000);
-    return () => clearInterval(pollId);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+        void refreshLiveState();
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      clearInterval(pollId);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [expanded, effectiveVenueId, effectiveTableNumber, initialRequests, refreshLiveState, runnerOrders.length]);
 
   const handleTransferSubmit = async (e) => {

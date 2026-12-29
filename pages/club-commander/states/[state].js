@@ -219,7 +219,7 @@ export default function ClubCommanderStateMarketPage({ market, liveStateCount = 
             <h2 style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 12px' }}>
               Featured {market.name} Poker Rooms On Smarter.Poker
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
               {topRooms.map((room) => (
                 <div key={room.id} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: 14, borderRadius: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginBottom: 4 }}>{room.name}</div>

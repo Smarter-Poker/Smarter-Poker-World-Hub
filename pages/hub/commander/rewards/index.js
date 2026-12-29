@@ -10,9 +10,10 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import { Gift, Clock, TrendingUp, History, Star, ChevronRight, Utensils, CreditCard, ShieldCheck, CheckCircle } from 'lucide-react';
 import CompBalanceCard from '../../../../src/components/commander/comps/CompBalanceCard';
 import CompTransactionList from '../../../../src/components/commander/comps/CompTransactionList';
+import { ScannableQrSvg } from '../../../../src/components/commander/player/TournamentExpressAndMysteryBounty';
 import { supabase } from '../../../../src/lib/supabase';
 // 2026-07-25 audit fix: getAuthUser added as a fallback source for player_id.
-import { useRequireAuth, getAccessToken, getAuthUser } from '../../../../src/lib/authUtils';
+import { useRequireAuth, getAccessToken, getFreshAccessToken, getAuthUser } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -26,13 +27,31 @@ import PlayerLocaleSwitcher from '../../../../src/components/commander/player/Pl
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale.js';
 
 const REWARD_CATEGORIES = [
-  { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#3B82F6' },
-  { id: 'merchandise', label: 'Merchandise', icon: Gift, color: '#5AA9FF' },
+  { id: 'food', label: 'Food & Beverage', icon: Utensils, color: '#1054AE' },
+  { id: 'merchandise', label: 'Merchandise', icon: Gift, color: '#2563EB' },
   { id: 'freeplay', label: 'Free Play', icon: CreditCard, color: '#10B981' },
   { id: 'tournament', label: 'Tournament Entry', icon: Star, color: '#2563EB' }
 ];
 
-function StatCard({ icon: Icon, label, value, subtext, color = '#3B82F6' }) {
+const resolveToken = async () =>
+  typeof getFreshAccessToken === 'function'
+    ? (await getFreshAccessToken().catch(() => null)) || getAccessToken()
+    : getAccessToken();
+
+function readPairedKioskCredential() {
+  if (typeof window === 'undefined' || !window.localStorage) return '';
+  try {
+    const raw =
+      window.localStorage.getItem('commander_kiosk_device_credential')
+      || window.localStorage.getItem('commander_device_credential')
+      || '';
+    return typeof raw === 'string' ? raw.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function StatCard({ icon: Icon, label, value, subtext, color = '#1054AE' }) {
   return (
     <div className="cmd-panel p-4">
       <div className="flex items-start gap-3">
@@ -65,11 +84,12 @@ function Rewards({ playerId }) {
   const [venue, setVenue] = useState('');
   const [amount, setAmount] = useState('');
   const [notice, setNotice] = useState(null);
+  const [cageRedemptionPass, setCageRedemptionPass] = useState(null);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
 
   const { data: swrData, error, isLoading: loading, mutate: refreshRewards } = useSWR(playerId ? ['/api/commander/comps/balances', playerId] : null, async () => {
-    const token = getAccessToken();
+    const token = await resolveToken();
     if (!token) throw new Error('Sign In Required');
     const authHeaders = { Authorization: `Bearer ${token}` };
     async function read(url) {
@@ -133,7 +153,7 @@ function Rewards({ playerId }) {
     playerId ? ['/api/commander/loyalty/arena-flywheel', playerId] : null,
     async () => {
       try {
-        const token = getAccessToken();
+        const token = await resolveToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
         const res = await fetch('/api/commander/loyalty/arena-flywheel', {
           headers,
@@ -173,6 +193,7 @@ function Rewards({ playerId }) {
   function selectCategory(category) {
     if (submitting.current) return;
     setNotice(null);
+    setCageRedemptionPass(null);
     setAmount('');
     setVenue(options.length === 1 ? String(options[0].venue_id) : '');
     setActive(category?.id || null);
@@ -180,27 +201,67 @@ function Rewards({ playerId }) {
 
   async function redeem(category) {
     if (submitting.current || !valid || !target || error || active !== category.id) return;
-    const token = getAccessToken();
-    if (!token || getAuthUser()?.id !== playerId) {
-      setNotice({ id: category.id, text: 'Sign In Again To Redeem' });
-      return;
-    }
     submitting.current = true;
-    setSaving(true);
-    setNotice(null);
     try {
+      const token = await resolveToken();
+      const authUser = getAuthUser();
+      if (!token || (authUser?.id && authUser.id !== playerId)) {
+        setNotice({ id: category.id, text: 'Sign In Again To Redeem' });
+        return;
+      }
+      setSaving(true);
+      setNotice(null);
+      setCageRedemptionPass(null);
+      const kioskCred = readPairedKioskCredential();
+      const redeemHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(kioskCred ? { 'x-device-credential': kioskCred } : {}),
+      };
       const res = await fetch('/api/commander/comps/redeem', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: redeemHeaders,
         body: JSON.stringify({
           venue_id: target.venue_id, player_id: playerId, amount: parsed,
           redemption_type: category.id, description: `${category.label} redemption`,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success === true && !data.error) {
         setNotice({ id: category.id, text: `Redeemed $${parsed.toFixed(2)} For ${category.label}` });
         busEmit.dataMutated('rewards');
+      } else if (
+        res.status === 403
+        && (
+          data?.code === 'STAFF_OR_KIOSK_REQUIRED'
+          || data?.error?.code === 'STAFF_OR_KIOSK_REQUIRED'
+          || /staff|kiosk/i.test(String(data?.error?.message || data?.error || ''))
+        )
+      ) {
+        const venueLabel = target.poker_venues?.name || `Venue ${target.venue_id}`;
+        const issuedAt = new Date().toISOString();
+        const qrValue = `smarterpoker://comp-redeem?${new URLSearchParams({
+          player_id: String(playerId),
+          venue_id: String(target.venue_id),
+          amount: parsed.toFixed(2),
+          category: String(category.id),
+          issued_at: issuedAt,
+        }).toString()}`;
+        setCageRedemptionPass({
+          categoryId: category.id,
+          categoryLabel: category.label,
+          venueId: target.venue_id,
+          venueName: venueLabel,
+          amount: parsed,
+          playerId,
+          issuedAt,
+          qrValue,
+        });
+        setNotice({
+          id: category.id,
+          text: 'Present Pass At Venue Cage Or Paired Kiosk To Complete Comp Redemption',
+        });
+        return;
       } else if (res.status < 500 && data?.success === false) {
         const reason = data.error?.message || data.error;
         setNotice({ id: category.id, text: typeof reason === 'string' ? reason : 'Redemption Declined' });
@@ -253,6 +314,7 @@ function Rewards({ playerId }) {
                 lifetime_redeemed: lifetimeEarned - balance
               }}
               compact={true}
+              t={t}
             />
           </div>
         </header>
@@ -275,7 +337,7 @@ function Rewards({ playerId }) {
               label="Hours Played"
               value={hoursPlayed}
               subtext="All Time"
-              color="#5AA9FF"
+              color="#2563EB"
             />
           </div>
 
@@ -299,7 +361,7 @@ function Rewards({ playerId }) {
               </div>
               <span
                 data-testid="flywheel-current-vip-tier"
-                className="px-3 py-1 rounded-full bg-[#2563EB]/25 border border-[#3B82F6] text-xs font-extrabold text-[#F8FAFC]"
+                className="px-3 py-1 rounded-full bg-[#2563EB]/25 border border-[#1054AE] text-xs font-extrabold text-[#F8FAFC]"
               >
                 {`${flywheel.current_tier} VIP Tier`}
               </span>
@@ -365,7 +427,7 @@ function Rewards({ playerId }) {
                       data-testid={`flywheel-tier-pill-${tier.key}`}
                       className={`rounded-md py-1 px-1 text-center text-[10px] font-extrabold border ${
                         isCurrent
-                          ? 'bg-[#2563EB]/30 border-[#3B82F6] text-[#F8FAFC]'
+                          ? 'bg-[#2563EB]/30 border-[#1054AE] text-[#F8FAFC]'
                           : isUnlocked
                             ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
                             : 'bg-[#0B1120] border-[#1E293B] text-[#A9BDD1]'
@@ -463,6 +525,40 @@ function Rewards({ playerId }) {
                       </form>
                     ) : <p className="p-4" role="status">No Balance Available To Redeem</p>)}
                     {notice?.id === category.id && <p className="p-4 break-words" role="status">{notice.text}</p>}
+                    {cageRedemptionPass?.categoryId === category.id && (
+                      <div
+                        data-testid="cage-kiosk-comp-redemption-pass"
+                        role="region"
+                        aria-label="Cage Or Kiosk Comp Redemption Pass"
+                        className="mx-4 mb-4 rounded-xl bg-[#0A1829] border border-[#1054AE] p-4 space-y-3 text-center"
+                      >
+                        <div className="space-y-1">
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-[#F2F7FF]">
+                            Cage &amp; Kiosk Comp Redemption Pass
+                          </p>
+                          <p className="text-sm font-bold text-[#10B981]">
+                            {`$${Number(cageRedemptionPass.amount).toFixed(2)} · ${cageRedemptionPass.categoryLabel} · ${cageRedemptionPass.venueName}`}
+                          </p>
+                          <p className="text-xs text-[#CBD5E1]">
+                            Present Pass At Venue Cage Or Paired Kiosk To Complete Comp Redemption
+                          </p>
+                        </div>
+                        <div className="flex justify-center">
+                          <ScannableQrSvg
+                            value={cageRedemptionPass.qrValue}
+                            pixelSize={188}
+                            ariaLabel={`Comp Redemption Pass For ${cageRedemptionPass.categoryLabel} At ${cageRedemptionPass.venueName}`}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCageRedemptionPass(null)}
+                          className="cmd-btn min-h-11 min-h-[44px] w-full text-xs font-bold"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -482,12 +578,13 @@ function Rewards({ playerId }) {
                 amount: tx.type === 'earn' ? Math.abs(tx.amount) : -Math.abs(tx.amount)
               }))}
               isLoading={loading}
+              t={t}
             /> : <button className="cmd-btn min-h-11" onClick={() => refreshRewards()}>Retry Recent Activity</button>}
           </div>
 
           {/* Info */}
           <div className="cmd-inset rounded-xl p-5">
-            <h3 className="font-bold text-[#5AA9FF] mb-3 uppercase tracking-wide text-sm">How It Works</h3>
+            <h3 className="font-bold text-[#F2F7FF] mb-3 uppercase tracking-wide text-sm">How It Works</h3>
             <ul className="text-sm text-[#CBD5E1] space-y-2">
               {earnRate != null && <li>Earn ${earnRate} For Every Hour You Play</li>}
               <li>Bonus Rewards During Promotional Hours</li>

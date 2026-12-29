@@ -5,6 +5,7 @@
  * Dark industrial #SMARTERDESIGN theme, zero emojis, zero em/en-dashes, Title Case
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -28,10 +29,13 @@ import { supabase } from '../../../../src/lib/supabase';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
-import BragCardModal from '../../../../src/components/commander/BragCardModal';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import PostSessionGtoFlywheelCard from '../../../../src/components/commander/player/PostSessionGtoFlywheelCard';
+
+const BragCardModal = dynamic(() => import('../../../../src/components/commander/BragCardModal'), {
+  ssr: false,
+});
 import {
   buildBankrollSessionImportPayload,
   extractSyncedCommanderSessionIds,

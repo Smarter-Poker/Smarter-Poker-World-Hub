@@ -281,6 +281,7 @@ test('the list keeps this week, listed rooms and public games, and invents nothi
             EVENT, { ...EVENT, id: 2, venue_id: 99 }, { ...EVENT, id: 3, event_date: '2027-02-10' }, { ...EVENT, id: 4, is_suppressed: true },
             { ...EVENT, id: 5, venue_id: 11, tournament_name: 'No Price Listed', buy_in: null, event_date: '2027-01-01', day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
             { ...EVENT, id: 6, event_date: '2026-12-31' }, { ...EVENT, id: 7, event_date: '2027-01-01' }, { ...EVENT, id: 8, event_date: '2027-01-02' },
+            { ...EVENT, id: 9, venue_id: 11, tournament_name: 'Undated Weekday Only', event_date: null, day_of_week: 'Friday', last_scraped: '2026-12-29T00:00:00Z' },
         ],
         commanderGroups: [group(), group({ id: 'b', name: 'Private Game', is_private: true })],
         homeGameGroups: [group(), group({ id: 'c', name: 'City Private Group', is_private: true })],

@@ -594,6 +594,7 @@ export default function MyTournamentStatus() {
                                 tournamentId={id}
                                 refreshKey={myEntry.id}
                                 className="mx-4 mt-4 bg-[#0A1829] border border-[#445E77] rounded-2xl p-4"
+                                t={tLocale}
                             />
                         )}
 
@@ -762,6 +763,7 @@ export default function MyTournamentStatus() {
                     tournamentId={id}
                     tournamentName={t.name}
                     className="mx-4 mt-4"
+                    t={tLocale}
                 />
 
                 {/* Branding */}

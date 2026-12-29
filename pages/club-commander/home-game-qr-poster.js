@@ -347,7 +347,7 @@ export default function HomeGameQrPosterPage() {
                   </a>
                   <a
                     href={shortHref}
-                    style={{ minHeight: 40, padding: '8px 14px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' }}
+                    style={{ minHeight: 44, padding: '10px 14px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' }}
                   >
                     Short Table-Tent Link: Smarter.Poker/Hg/{slugMatch[1]}
                   </a>
@@ -366,7 +366,7 @@ export default function HomeGameQrPosterPage() {
                     setTimeout(() => setCopiedInvite(''), 2500);
                   }
                 }}
-                style={{ flex: '1 1 140px', minHeight: 40, padding: '0 12px', background: '#06101f', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}
+                style={{ flex: '1 1 140px', minHeight: 44, padding: '0 12px', background: '#06101f', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}
               >
                 {copiedInvite === 'sms' ? 'Copied SMS/WhatsApp!' : 'Copy SMS / WhatsApp Invite'}
               </button>
@@ -381,9 +381,24 @@ export default function HomeGameQrPosterPage() {
                     setTimeout(() => setCopiedInvite(''), 2500);
                   }
                 }}
-                style={{ flex: '1 1 140px', minHeight: 40, padding: '0 12px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}
+                style={{ flex: '1 1 140px', minHeight: 44, padding: '0 12px', background: '#06101f', color: '#cbd5e1', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}
               >
                 {copiedInvite === 'discord' ? 'Copied Discord Invite!' : 'Copy Discord Invite'}
+              </button>
+              <button
+                type="button"
+                disabled={!shareUrl}
+                onClick={async () => {
+                  if (!shareUrl) return;
+                  const ok = await safeCopyToClipboard(shareUrl);
+                  if (ok) {
+                    setCopiedInvite('url');
+                    setTimeout(() => setCopiedInvite(''), 2500);
+                  }
+                }}
+                style={{ flex: '1 1 140px', minHeight: 44, padding: '0 12px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.45)', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}
+              >
+                {copiedInvite === 'url' ? 'Copied Share URL!' : 'Copy Share URL'}
               </button>
             </div>
           </div>

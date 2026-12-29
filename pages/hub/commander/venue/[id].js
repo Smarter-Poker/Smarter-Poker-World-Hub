@@ -4,6 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import CommanderDiscoverySeoHead from '../../../../src/components/commander/CommanderDiscoverySeoHead';
 import Link from 'next/link';
@@ -24,11 +25,15 @@ import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUti
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import PlayerLocaleSwitcher from '../../../../src/components/commander/player/PlayerLocaleSwitcher';
 import VenueLiveSnapshotBadges from '../../../../src/components/commander/player/VenueLiveSnapshotBadges';
-import ExpressDoorPassModal from '../../../../src/components/commander/ExpressDoorPassModal';
 import CalendarSubscribeButton from '../../../../src/components/commander/CalendarSubscribeButton';
 import LeagueCareerHallOfFamePanel from '../../../../src/components/commander/LeagueCareerHallOfFamePanel';
 import { usePlayerLocale } from '../../../../src/lib/commander/usePlayerLocale';
 import { safeExternalHttpUrl } from '../../../../src/lib/commander/safeExternalHttpUrl.mjs';
+
+const ExpressDoorPassModal = dynamic(
+  () => import('../../../../src/components/commander/ExpressDoorPassModal'),
+  { ssr: false }
+);
 
 /**
  * Permanent 308 redirect from legacy singular `/hub/commander/venue/[id]`

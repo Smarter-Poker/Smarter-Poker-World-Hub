@@ -276,18 +276,21 @@ export default function PlayerWaitlistPage() {
       fetchData(controller.signal);
       const interval = setInterval(() => {
         if (typeof document !== 'undefined' && document.hidden) return;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         fetchData(controller.signal);
       }, 30000); // fallback - real-time sync handles instant updates
       const handleVisibilityChange = () => {
-        if (typeof document !== 'undefined' && !document.hidden) fetchData(controller.signal);
+        if (typeof document !== 'undefined' && document.visibilityState !== 'hidden' && !document.hidden) {
+          fetchData(controller.signal);
+        }
       };
-      if (typeof document !== 'undefined') {
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         document.addEventListener('visibilitychange', handleVisibilityChange);
       }
       return () => {
         controller.abort();
         clearInterval(interval);
-        if (typeof document !== 'undefined') {
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
           document.removeEventListener('visibilitychange', handleVisibilityChange);
         }
       };
@@ -316,7 +319,10 @@ export default function PlayerWaitlistPage() {
   const hasCalledEntry = myEntries.some((e) => e.status === 'called');
   useEffect(() => {
     if (!hasCalledEntry) return undefined;
-    const timer = setInterval(() => setHoldNowMs(Date.now()), 1000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setHoldNowMs(Date.now());
+    }, 1000);
     return () => clearInterval(timer);
   }, [hasCalledEntry]);
 

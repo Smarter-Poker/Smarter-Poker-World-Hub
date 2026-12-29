@@ -131,7 +131,7 @@ export default function ClubCommanderPayoutStructuresPage() {
             {PAGE_DESC}
           </p>
 
-          <div className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 16 }}>
+          <div className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 14, marginBottom: 16 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: '#94a3b8' }}>
               <span>Total Entrants ({entrants})</span>
               <input

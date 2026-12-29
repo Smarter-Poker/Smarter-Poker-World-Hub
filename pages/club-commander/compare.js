@@ -68,9 +68,9 @@ const MATRIX_ROWS = [
 
 const SHIPPED_ENTERPRISE_CAPABILITIES = [
   {
-    title: 'FinCEN CTR XML & IRS FIRE Pub. 1220 E-Filing + Confidential 30-Day SAR Vault & OFAC Gate',
+    title: 'FinCEN CTR XML, IRS IRIS XML (W-2G & $600+ 1099-MISC), Form 8027 & IRS FIRE Pub. 1220 E-Filing + Confidential 30-Day SAR Vault & OFAC Gate',
     detail:
-      'Cage And Compliance Officers Export FinCEN CTR XML And IRS FIRE Publication 1220 W-2G Files, Run OFAC Sanctions Screening Before Disbursement, And Seal Confidential 30-Day SAR Investigations.',
+      'Cage And Compliance Officers Export FinCEN CTR XML, IRS IRIS XML (W-2G & $600+ 1099-MISC), Form 8027 Tip Reporting, And IRS FIRE Pub. 1220 Files, Run OFAC Sanctions Screening Before Disbursement, And Seal Confidential 30-Day SAR Investigations.',
   },
   {
     title: '4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue',
@@ -109,7 +109,7 @@ const FAQS = [
   },
   {
     q: 'Does Club Commander Support Cage Compliance, Offline Continuity, And RFID Feature Streams?',
-    a: 'Yes. Club Commander Ships FinCEN CTR XML And IRS FIRE Pub. 1220 E-Filing With A Confidential 30-Day SAR Vault And OFAC Gate, A 4-Hour LAN Offline Relay With IndexedDB Cryptographic Queueing, And A Signed 1920x1080 RFID OBS Stream Overlay With A 15-Minute Security Embargo.',
+    a: 'Yes. Club Commander Ships FinCEN CTR XML, IRS IRIS XML (W-2G & $600+ 1099-MISC), Form 8027, And IRS FIRE Pub. 1220 E-Filing With A Confidential 30-Day SAR Vault And OFAC Gate, A 4-Hour LAN Offline Relay With IndexedDB Cryptographic Queueing, And A Signed 1920x1080 RFID OBS Stream Overlay With A 15-Minute Security Embargo.',
   },
 ];
 

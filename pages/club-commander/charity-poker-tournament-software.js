@@ -225,7 +225,7 @@ export default function CharityPokerTournamentSoftwarePage() {
           </div>
         </header>
 
-        <section aria-label="Charity Tournament Features" data-testid="charity-software-features" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14, marginBottom: 24 }}>
+        <section aria-label="Charity Tournament Features" data-testid="charity-software-features" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 14, marginBottom: 24 }}>
           {CHARITY_FEATURES.map((feat) => (
             <div key={feat.title} style={{ background: '#0a1628', border: '1px solid rgba(148,184,224,0.24)', padding: 18 }}>
               <h2 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>{feat.title}</h2>

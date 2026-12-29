@@ -151,26 +151,26 @@ export default function ClubCommanderStartupCostPage() {
         </header>
 
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16, marginBottom: 20 }}>
             <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 8 }}>Planned Poker Tables</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button type="button" onClick={() => setTables((t) => Math.max(2, t - 2))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>-</button>
+                <button type="button" aria-label="Decrease Planned Poker Tables" onClick={() => setTables((t) => Math.max(2, t - 2))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>-</button>
                 <div style={{ flex: 1, textAlign: 'center', fontSize: 24, fontWeight: 900, color: '#00d4ff' }}>{tables} Tables</div>
-                <button type="button" onClick={() => setTables((t) => Math.min(60, t + 2))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>+</button>
+                <button type="button" aria-label="Increase Planned Poker Tables" onClick={() => setTables((t) => Math.min(60, t + 2))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>+</button>
               </div>
             </div>
             <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 8 }}>Floor Smart TV Displays</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button type="button" onClick={() => setTvs((v) => Math.max(1, v - 1))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>-</button>
+                <button type="button" aria-label="Decrease Floor Smart TV Displays" onClick={() => setTvs((v) => Math.max(1, v - 1))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>-</button>
                 <div style={{ flex: 1, textAlign: 'center', fontSize: 24, fontWeight: 900, color: '#00d4ff' }}>{tvs} TVs</div>
-                <button type="button" onClick={() => setTvs((v) => Math.min(20, v + 1))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>+</button>
+                <button type="button" aria-label="Increase Floor Smart TV Displays" onClick={() => setTvs((v) => Math.min(20, v + 1))} style={{ minWidth: 44, minHeight: 44, background: '#0d2238', color: '#f8fafc', border: '1px solid rgba(148,184,224,0.35)', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>+</button>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12, marginBottom: 18 }}>
             <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.2)', padding: 14 }}>
               <div style={{ fontSize: 11.5, color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Tables, Chairs &amp; Chips</div>
               <div style={{ fontSize: 21, fontWeight: 900, color: '#f8fafc', marginTop: 4 }}>${(tableCost + chairCost + chipCost).toLocaleString()}</div>

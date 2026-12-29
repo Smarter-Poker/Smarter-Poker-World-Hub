@@ -180,7 +180,10 @@ export default function TournamentLiveMediaCard({
   tournamentId,
   tournamentName = '',
   className = '',
+  t = null,
 }) {
+  const tr = (key, fallback) =>
+    typeof t === 'function' && t(key) && t(key) !== key ? t(key) : fallback;
   const [feed, setFeed] = useState({ chipLeaders: [], updates: [], rfidHands: [], shareCard: null });
   const [loading, setLoading] = useState(true);
   const [copiedShare, setCopiedShare] = useState(false);
@@ -228,12 +231,23 @@ export default function TournamentLiveMediaCard({
     const controller = new AbortController();
     loadMediaFeed(controller.signal);
     const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) return;
       loadMediaFeed(controller.signal);
     }, 30000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !document.hidden) {
+        loadMediaFeed(controller.signal);
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
     return () => {
       controller.abort();
       clearInterval(timer);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
     };
   }, [tournamentId, loadMediaFeed]);
 
@@ -365,10 +379,10 @@ export default function TournamentLiveMediaCard({
           </div>
           <div>
             <h2 id="tournament-live-media-heading" className="font-bold text-[#F2F7FF] text-base">
-              Live Media Blog &amp; Chip Leaderboard
+              {tr('media_feed_title', 'Live Media Blog & Chip Leaderboard')}
             </h2>
             <p className="text-xs text-[#D7E5F8]/80">
-              Verified Floor Updates, Public Stacks, &amp; Embargo-Cleared RFID Hands
+              {tr('media_feed_subtitle', 'Verified Floor Updates, Public Stacks, & Embargo-Cleared RFID Hands')}
             </p>
           </div>
         </div>
@@ -382,12 +396,14 @@ export default function TournamentLiveMediaCard({
           {copiedShare ? (
             <>
               <CheckCircle className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
-              <span data-testid="tournament-share-card-copied-status">Share Card Copied</span>
+              <span data-testid="tournament-share-card-copied-status">
+                {tr('media_feed_copied', 'Share Card Copied')}
+              </span>
             </>
           ) : (
             <>
               <Share2 className="w-3.5 h-3.5 text-[#86DAFF]" aria-hidden="true" />
-              <span>Share Result</span>
+              <span>{tr('media_feed_share_btn', 'Share Result')}</span>
             </>
           )}
         </button>
@@ -396,13 +412,13 @@ export default function TournamentLiveMediaCard({
       {loading ? (
         <div className="p-6 flex items-center justify-center gap-2 text-sm text-[#D7E5F8]">
           <Loader2 className="w-5 h-5 animate-spin text-[#86DAFF]" aria-hidden="true" />
-          <span>Loading Live Media Feed...</span>
+          <span>{tr('media_feed_loading', 'Loading Live Media Feed...')}</span>
         </div>
       ) : !hasAnyContent ? (
         <div className="p-6 text-center">
           <Users className="w-8 h-8 text-[#5A7590] mx-auto mb-2" aria-hidden="true" />
           <p className="text-sm font-semibold text-[#D7E5F8]">
-            No Media Posts Yet For This Tournament
+            {tr('media_feed_empty', 'No Media Posts Yet For This Tournament')}
           </p>
           <p className="text-xs text-[#9FB3C8] mt-1">
             Chip Leaders, Eliminations, And Embargo-Cleared RFID Hands Appear Automatically As Play Progresses.
@@ -491,7 +507,7 @@ export default function TournamentLiveMediaCard({
               <div className="flex items-center gap-2 mb-3">
                 <Trophy className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
                 <h3 className="text-xs font-bold uppercase tracking-wide text-[#86DAFF]">
-                  Public Chip-Count Leaders
+                  {tr('media_feed_chip_leaders', 'Public Chip-Count Leaders')}
                 </h3>
               </div>
               <div className="space-y-2">
@@ -539,7 +555,7 @@ export default function TournamentLiveMediaCard({
               <div className="flex items-center gap-2 mb-3">
                 <Newspaper className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
                 <h3 className="text-xs font-bold uppercase tracking-wide text-[#86DAFF]">
-                  Live Tournament Blog &amp; Bustouts
+                  {tr('media_feed_blog_bustouts', 'Live Tournament Blog & Bustouts')}
                 </h3>
               </div>
               <div className="space-y-2.5">
@@ -577,7 +593,7 @@ export default function TournamentLiveMediaCard({
               <div className="flex items-center gap-2 mb-3">
                 <Spade className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
                 <h3 className="text-xs font-bold uppercase tracking-wide text-[#10B981]">
-                  Embargo-Cleared RFID Feature Hands
+                  {tr('media_feed_rfid_hands', 'Embargo-Cleared RFID Feature Hands')}
                 </h3>
               </div>
               <div className="space-y-2">
@@ -614,7 +630,7 @@ export default function TournamentLiveMediaCard({
                         href={`/hub/commander/hand-history/${encodeURIComponent(String(hand.hand_id))}`}
                         className="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg bg-[#1054AE] border border-[#86DAFF]/60 text-[#F2F7FF] text-xs font-bold hover:bg-[#1981EC] transition-colors shrink-0"
                       >
-                        Replay Hand
+                        {tr('media_feed_replay_hand', 'Replay Hand')}
                       </Link>
                     )}
                   </div>

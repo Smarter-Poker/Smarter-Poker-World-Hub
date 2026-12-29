@@ -35,7 +35,7 @@ function ClubCommanderFeaturePage() {
       step: '4',
       title: 'Switch Over And Run Enterprise Floor Operations',
       description:
-        'Use The 10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer, 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk With Apple/Google Wallet Live Push & 250m Geofence Passes, 4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue, Signed 1920x1080 RFID OBS Stream Overlay With 15-Minute Security Embargo, And FinCEN CTR XML & IRS FIRE Pub. 1220 E-Filing With Confidential 30-Day SAR Vault & OFAC Gate.',
+        'Use The 10-Minute Bravo / PokerAtlas / Tournament Director TDT Switchover Importer, 5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk With Apple/Google Wallet Live Push & 250m Geofence Passes, 4-Hour LAN Offline Relay & IndexedDB Cryptographic Queue, Signed 1920x1080 RFID OBS Stream Overlay With 15-Minute Security Embargo, And FinCEN CTR XML, IRS IRIS XML (W-2G & 1099-MISC), Form 8027 & IRS FIRE Pub. 1220 E-Filing With Confidential 30-Day SAR Vault & OFAC Gate.',
     },
   ];
 
@@ -55,7 +55,7 @@ function ClubCommanderFeaturePage() {
         Enterprise Cardroom Compliance, Broadcast And Continuity
       </h2>
       <ul style={{ margin: 0, paddingLeft: 20, color: '#DCE8F5', lineHeight: 1.65, fontSize: 14 }}>
-        <li>FinCEN CTR XML &amp; IRS FIRE Pub. 1220 E-Filing + Confidential 30-Day SAR Vault &amp; OFAC Gate</li>
+        <li>FinCEN CTR XML, IRS IRIS XML (W-2G &amp; $600+ 1099-MISC), Form 8027 &amp; IRS FIRE Pub. 1220 E-Filing + Confidential 30-Day SAR Vault &amp; OFAC Gate</li>
         <li>4-Hour LAN Offline Relay &amp; IndexedDB Cryptographic Queue</li>
         <li>Signed 1920x1080 RFID OBS Stream Overlay &amp; 15-Minute Security Embargo</li>
         <li>5-Locale (EN/ES/VI/ZH/KO) Walk-Up Kiosk + Apple/Google Wallet Live Push &amp; 250m Geofence Passes</li>

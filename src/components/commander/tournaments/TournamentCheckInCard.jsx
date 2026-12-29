@@ -27,7 +27,7 @@ export function describeChannels(channels) {
   return `${names.slice(0, -1).join(', ')} And ${names[names.length - 1]}`;
 }
 
-export default function TournamentCheckInCard({ tournamentId, refreshKey, className = '' }) {
+export default function TournamentCheckInCard({ tournamentId, refreshKey, className = '', t = null }) {
   // Navigation and a replacement registration must discard the old entry's
   // QR immediately, before any new request or effect can finish.
   return (
@@ -35,11 +35,14 @@ export default function TournamentCheckInCard({ tournamentId, refreshKey, classN
       key={JSON.stringify([tournamentId, refreshKey])}
       tournamentId={tournamentId}
       className={className}
+      t={t}
     />
   );
 }
 
-function TournamentCheckInCardState({ tournamentId, className }) {
+function TournamentCheckInCardState({ tournamentId, className, t = null }) {
+  const tr = (key, fallback) =>
+    typeof t === 'function' && t(key) && t(key) !== key ? t(key) : fallback;
   // state: 'loading' | 'ready' | 'hidden' | 'error'
   const [state, setState] = useState('loading');
   const [checkin, setCheckin] = useState(null);
@@ -158,9 +161,11 @@ function TournamentCheckInCardState({ tournamentId, className }) {
     return (
       <div className={className}>
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-[#BDD0E2]">Your Check-In Code Could Not Load Right Now</p>
+          <p className="text-sm text-[#BDD0E2]">
+            {tr('checkin_card_load_error', 'Your Check-In Code Could Not Load Right Now')}
+          </p>
           <button type="button" onClick={load} className="cmd-btn cmd-btn-secondary px-3 min-h-11 text-xs shrink-0">
-            Try Again
+            {tr('checkin_card_try_again', 'Try Again')}
           </button>
         </div>
       </div>
@@ -174,12 +179,12 @@ function TournamentCheckInCardState({ tournamentId, className }) {
     <div className={className}>
       <h3 className="font-semibold text-white mb-1 flex items-center gap-2">
         <QrCode className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
-        Your Check-In Code
+        {tr('checkin_card_title', 'Your Check-In Code')}
       </h3>
       <p className="text-sm text-[#BDD0E2] mb-4">
         {checkin?.paid
-          ? 'Show This At The Cage If Asked'
-          : 'Show This At The Cage To Pay Your Buy-In And Get Seated'}
+          ? tr('checkin_card_paid_sub', 'Show This At The Cage If Asked')
+          : tr('checkin_card_unpaid_sub', 'Show This At The Cage To Pay Your Buy-In And Get Seated')}
       </p>
       <div className="flex justify-center mb-4">
         {qrUrl ? (
@@ -192,9 +197,11 @@ function TournamentCheckInCardState({ tournamentId, className }) {
           />
         ) : qrError ? (
           <div role="alert" className="w-[220px] min-h-[220px] rounded-lg bg-[#0D192E] flex flex-col items-center justify-center gap-3 p-4 text-center">
-            <p className="text-sm text-[#BDD0E2]">Your Check-In QR Code Could Not Load</p>
+            <p className="text-sm text-[#BDD0E2]">
+              {tr('checkin_card_qr_error', 'Your Check-In QR Code Could Not Load')}
+            </p>
             <button type="button" onClick={() => setQrAttempt((attempt) => attempt + 1)} className="cmd-btn cmd-btn-secondary px-3 min-h-11 text-xs">
-              Try Again
+              {tr('checkin_card_try_again', 'Try Again')}
             </button>
           </div>
         ) : (
@@ -209,7 +216,7 @@ function TournamentCheckInCardState({ tournamentId, className }) {
           <div className="flex items-center gap-2 min-w-0">
             <Bell className="w-4 h-4 text-[#86DAFF] shrink-0" aria-hidden="true" />
             <span id={`checkin-remind-${tournamentId}`} className="text-sm font-medium text-white">
-              Remind Me Before It Starts
+              {tr('checkin_card_remind_label', 'Remind Me Before It Starts')}
             </span>
           </div>
           <button
@@ -233,7 +240,7 @@ function TournamentCheckInCardState({ tournamentId, className }) {
         </div>
         <p className="text-xs text-[#93A9C0] mt-2">
           {!alertsOn
-            ? 'Reminders Are Off For This Tournament'
+            ? tr('checkin_card_reminders_off', 'Reminders Are Off For This Tournament')
             : channelText
               ? `We Will Notify You By ${channelText}`
               : 'Reminders Are On, But No Way To Reach You Is Set Up Yet'}

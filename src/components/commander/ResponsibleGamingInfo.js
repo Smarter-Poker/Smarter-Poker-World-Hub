@@ -24,6 +24,7 @@
  */
 
 import Link from 'next/link';
+import { usePlayerLocale } from '../../lib/commander/usePlayerLocale';
 
 export const HELPLINE = {
   name: 'National Problem Gambling Helpline',
@@ -40,33 +41,43 @@ export const HELPLINE = {
 
 export const CONTROLS = [
   {
+    key: 'rg_info_ctrl_spending',
     name: 'Spending Limits',
     text:
       'Set A Daily, Weekly Or Monthly Ceiling On What You Buy In For At Venues Running Club Commander. Once A Limit Is Set, Lowering It Takes Effect At Once And Raising It Waits Out A Cooling Off Period, So A Limit Cannot Be Undone In The Moment It Matters.',
   },
   {
+    key: 'rg_info_ctrl_session',
     name: 'Session Limits',
     text:
       'Cap How Long A Single Session Runs. Club Commander Warns You As The Cap Approaches And Records The Session Against Your Own History, So The Limit Is Something You Can See Working Rather Than Something You Have To Remember.',
   },
   {
+    key: 'rg_info_ctrl_cooling',
     name: 'Cooling Off Periods',
     text:
       'Step Away For A Set Number Of Days Without Closing Anything. During A Cooling Off Period You Cannot Join Waitlists, Register For Tournaments Or Check In At Participating Venues, And Everything Returns On Its Own When The Period Ends.',
   },
   {
+    key: 'rg_info_ctrl_exclusion',
     name: 'Self Exclusion',
     text:
       'Block Your Own Access For A Fixed Term Or Permanently. A Self Exclusion Cannot Be Lifted Early, By You Or By A Venue, Which Is The Point Of It. Participating Venues Honour It Through Club Commander At Check In.',
   },
 ];
 
-export default function ResponsibleGamingInfo({ as = 'h2' }) {
+export default function ResponsibleGamingInfo({ as = 'h2', t = null }) {
+  const localeApi = usePlayerLocale();
+  const activeT = typeof t === 'function' ? t : localeApi?.t;
+  const tr = (key, fallback) => {
+    const val = typeof activeT === 'function' ? activeT(key) : '';
+    return val && val !== key ? val : fallback;
+  };
   const Heading = as === 'h1' ? 'h1' : 'h2';
   return (
     <section style={styles.section} aria-labelledby="responsible-gaming-info">
       <Heading id="responsible-gaming-info" style={styles.heading}>
-        Responsible Gaming On Club Commander
+        {tr('rg_info_heading', 'Responsible Gaming On Club Commander')}
       </Heading>
       <p style={styles.lead}>
         Club Commander Is Room Management Software For Live Poker Venues, So The Controls Below Govern
@@ -79,13 +90,13 @@ export default function ResponsibleGamingInfo({ as = 'h2' }) {
       <ul style={styles.list}>
         {CONTROLS.map((control) => (
           <li key={control.name} style={styles.item}>
-            <span style={styles.itemName}>{control.name}</span>
+            <span style={styles.itemName}>{tr(control.key, control.name)}</span>
             <span style={styles.itemText}>{control.text}</span>
           </li>
         ))}
       </ul>
 
-      <h2 style={styles.heading}>Where To Get Help</h2>
+      <h2 style={styles.heading}>{tr('rg_info_help_heading', 'Where To Get Help')}</h2>
       <p style={styles.lead}>
         If Gambling Has Stopped Being A Game For You Or For Someone You Know, The{' '}
         {HELPLINE.name} Is Free, Confidential And Open Every Day Of The Year. Call Or Text{' '}
@@ -104,7 +115,7 @@ export default function ResponsibleGamingInfo({ as = 'h2' }) {
       </p>
 
       <p style={styles.compliance}>
-        Free To Play. Diamonds And Chips Have No Cash Value.{' '}
+        {tr('rg_info_free_to_play', 'Free To Play. Diamonds And Chips Have No Cash Value.')}{' '}
         <Link href="/hub/commander" style={styles.inlineLink}>
           Club Commander
         </Link>

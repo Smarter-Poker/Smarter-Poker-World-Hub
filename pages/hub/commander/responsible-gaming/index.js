@@ -373,7 +373,7 @@ export default function ResponsibleGamingPage() {
           <div className="flex items-center justify-center py-10">
             <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE]" />
           </div>
-          <ResponsibleGamingInfo as="h1" />
+          <ResponsibleGamingInfo as="h1" t={t} />
         </div>
       </>
     );
@@ -682,7 +682,7 @@ export default function ResponsibleGamingPage() {
           </section>
         </main>
 
-        <ResponsibleGamingInfo />
+        <ResponsibleGamingInfo t={t} />
 
         {/* Exclusion Confirmation Modal */}
         {showExclusionConfirm && (
